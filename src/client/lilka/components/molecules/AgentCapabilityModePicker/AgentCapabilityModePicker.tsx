@@ -57,6 +57,14 @@ const optionButtonStyle: CSSProperties = {
 };
 
 export function AgentCapabilityModePicker({ label, description, value, onChange, disabled = false }: AgentCapabilityModePickerProps) {
+  const currentIndex = AGENT_CAPABILITY_MODE_OPTIONS.findIndex((option) => option.value === value);
+
+  const moveSelection = (direction: 1 | -1) => {
+    if (disabled) return;
+    const nextIndex = (currentIndex + direction + AGENT_CAPABILITY_MODE_OPTIONS.length) % AGENT_CAPABILITY_MODE_OPTIONS.length;
+    onChange(AGENT_CAPABILITY_MODE_OPTIONS[nextIndex].value);
+  };
+
   return (
     <div style={rowStyle}>
       <div style={headerStyle}>
@@ -73,8 +81,19 @@ export function AgentCapabilityModePicker({ label, description, value, onChange,
               type="button"
               role="radio"
               aria-checked={active}
+              aria-label={`${option.label}: ${option.help}`}
               disabled={disabled}
               onClick={() => onChange(option.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  moveSelection(1);
+                }
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  moveSelection(-1);
+                }
+              }}
               style={{
                 ...optionButtonStyle,
                 borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',

@@ -1,5 +1,6 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 
 export interface ToastProps {
   message: string;
@@ -10,52 +11,95 @@ export interface ToastProps {
 
 export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration = 5000, onClose }) => {
   const [isVisible, setIsVisible] = useState(true);
+  const autoCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = useCallback(() => {
+    if (autoCloseTimerRef.current) {
+      clearTimeout(autoCloseTimerRef.current);
+      autoCloseTimerRef.current = null;
+    }
+
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const dismiss = useCallback(() => {
+    clearTimers();
+    setIsVisible(false);
+    closeTimerRef.current = setTimeout(onClose, 180);
+  }, [clearTimers, onClose]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsVisible(false);
-      setTimeout(onClose, 300);
-    }, duration);
+    if (duration <= 0) return clearTimers;
 
-    return () => clearTimeout(timer);
-  }, [duration, onClose]);
+    autoCloseTimerRef.current = setTimeout(dismiss, duration);
 
-  const typeStyles = {
-    error: 'bg-red-600 border-red-400',
-    success: 'bg-green-600 border-green-400',
-    info: 'bg-blue-600 border-blue-400',
+    return clearTimers;
+  }, [clearTimers, dismiss, duration]);
+
+  const tone: Record<NonNullable<ToastProps['type']>, { bg: string; fg: string; border: string; icon: IconName }> = {
+    error: { bg: 'var(--lk-err-soft)', fg: 'var(--lk-err)', border: 'var(--lk-err)', icon: 'Flag' },
+    success: { bg: 'var(--lk-ok-soft)', fg: 'var(--lk-ok)', border: 'var(--lk-ok)', icon: 'Check' },
+    info: { bg: 'var(--lk-info-soft)', fg: 'var(--lk-info)', border: 'var(--lk-info)', icon: 'File' },
   };
 
-  const icon = {
-    error: '✕',
-    success: '✓',
-    info: 'ℹ',
-  };
+  const currentTone = tone[type];
+  const role = type === 'error' ? 'alert' : 'status';
+  const ariaLive = type === 'error' ? 'assertive' : 'polite';
+  const closeLabel = type === 'error' ? 'Fechar alerta' : 'Fechar aviso';
 
   return (
     <div
-      className={`
-        fixed bottom-4 right-4 z-50
-        ${typeStyles[type]}
-        text-white px-4 py-3 rounded-lg
-        border shadow-lg
-        transition-all duration-300 ease-in-out
-        ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}
-      `}
-      role="alert"
+      style={{
+        position: 'fixed',
+        right: 16,
+        bottom: 16,
+        zIndex: 80,
+        boxSizing: 'border-box',
+        minWidth: 'min(260px, calc(100vw - 32px))',
+        maxWidth: 'min(420px, calc(100vw - 32px))',
+        padding: '10px 12px',
+        border: `1px solid color-mix(in oklab, ${currentTone.border} 42%, var(--lk-border))`,
+        borderRadius: 'var(--lk-r-md)',
+        background: currentTone.bg,
+        color: currentTone.fg,
+        boxShadow: 'var(--lk-sh-pop)',
+        opacity: isVisible ? 1 : 0,
+        transform: isVisible ? 'translateY(0)' : 'translateY(6px)',
+        transition: 'opacity 180ms ease, transform 180ms ease',
+        overflow: 'hidden',
+      }}
+      role={role}
+      aria-live={ariaLive}
     >
-      <div className="flex items-center gap-2">
-        <span>{icon[type]}</span>
-        <span>{message}</span>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
+        <span style={{ display: 'grid', minWidth: 20, height: 44, placeItems: 'center' }} aria-hidden="true">
+          <Icon name={currentTone.icon} size="sm" />
+        </span>
+        <span style={{ minWidth: 0, paddingBlock: 11, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{message}</span>
         <button
           type="button"
-          onClick={() => {
-            setIsVisible(false);
-            setTimeout(onClose, 300);
+          onClick={dismiss}
+          aria-label={closeLabel}
+          style={{
+            marginLeft: 'auto',
+            minWidth: 44,
+            width: 44,
+            height: 44,
+            border: 0,
+            borderRadius: 'var(--lk-r-sm)',
+            background: 'transparent',
+            color: 'inherit',
+            display: 'grid',
+            placeItems: 'center',
+            cursor: 'pointer',
+            flexShrink: 0,
           }}
-          className="ml-2 text-white/80 hover:text-white"
         >
-          ✕
+          <Icon name="X" size="sm" aria-hidden="true" />
         </button>
       </div>
     </div>

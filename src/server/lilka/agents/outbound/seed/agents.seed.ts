@@ -3,12 +3,14 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
-import { DEFAULT_SYSTEM_PROMPT, TURBO_SYSTEM_PROMPT } from './agent-system.prompts';
+import { DEFAULT_SYSTEM_PROMPT, ORCH_SYSTEM_PROMPT } from './agent-system.prompts';
 
 @Injectable()
 export class AgentSeed implements OnApplicationBootstrap {
-  private readonly defaultAgentName = 'Lilka';
-  private readonly turboAgentName = 'Turbo';
+  private readonly defaultAgentName = 'Assistente Geral';
+  private readonly legacyDefaultAgentNames = ['Lilka', 'General Assistant'];
+  private readonly orchAgentName = 'Orch';
+  private readonly legacyOrchAgentNames = ['Turbo'];
 
   constructor(
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
@@ -18,16 +20,17 @@ export class AgentSeed implements OnApplicationBootstrap {
 
   async onApplicationBootstrap() {
     await this.seedDefaultAgent();
-    await this.seedTurboAgent();
+    await this.seedOrchAgent();
   }
 
   private async seedDefaultAgent() {
     const agents = await this.queryAgentsUseCase.execute();
-    const existing = agents.find((a) => a.name === this.defaultAgentName);
+    const existing = agents.find((agent) => agent.name === this.defaultAgentName) ?? agents.find((agent) => this.legacyDefaultAgentNames.includes(agent.name));
 
     if (existing) {
+      // Only migrate name and structural fields — don't overwrite user's systemPrompt
       await this.updateAgentUseCase.execute(existing.id, {
-        systemPrompt: DEFAULT_SYSTEM_PROMPT,
+        name: this.defaultAgentName,
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
@@ -46,13 +49,13 @@ export class AgentSeed implements OnApplicationBootstrap {
     });
   }
 
-  private async seedTurboAgent() {
+  private async seedOrchAgent() {
     const agents = await this.queryAgentsUseCase.execute();
-    const existing = agents.find((a) => a.name === this.turboAgentName);
+    const existing = agents.find((a) => a.name === this.orchAgentName) ?? agents.find((a) => this.legacyOrchAgentNames.includes(a.name));
 
     if (existing) {
       await this.updateAgentUseCase.execute(existing.id, {
-        systemPrompt: TURBO_SYSTEM_PROMPT,
+        name: this.orchAgentName,
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
@@ -61,9 +64,9 @@ export class AgentSeed implements OnApplicationBootstrap {
     }
 
     await this.createAgentUseCase.execute({
-      name: this.turboAgentName,
-      description: 'Middleware agent that interacts with the main assistant like a human expert would, iterating until reaching the best result.',
-      systemPrompt: TURBO_SYSTEM_PROMPT,
+      name: this.orchAgentName,
+      description: 'Orchestration agent that decomposes complex requests into subtasks and delegates to specialized subagents.',
+      systemPrompt: ORCH_SYSTEM_PROMPT,
       temperature: 0.4,
       toolUseMode: AgentCapabilityMode.DIRECT,
       skillUseMode: AgentCapabilityMode.DIRECT,

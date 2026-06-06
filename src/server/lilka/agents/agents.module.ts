@@ -10,10 +10,11 @@ import { QueryAgentsUseCase } from './domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentSeed } from './outbound/seed/agents.seed';
+import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity])],
-  providers: [AgentRouter, AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase, AgentSeed],
+  providers: [AgentRouter, AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase, AgentSeed, MemoryManagerAgentSeed],
   exports: [AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase],
 })
 export class AgentsModule {}

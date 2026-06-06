@@ -1,5 +1,6 @@
 import type { CSSProperties, MouseEvent } from 'react';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import type { GitTreeStatus } from '@/client/lilka/features/workspace-files';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import type { EnrichedFile } from '../../types';
@@ -26,17 +27,17 @@ export interface FileGridProps {
 
 const sectionHeaderStyle: CSSProperties = {
   fontSize: 10.5,
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
   color: 'var(--lk-fg-4)',
   fontWeight: 600,
   marginBottom: 10,
+  overflowWrap: 'anywhere',
 };
 
 const gridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
-  gap: 6,
+  gridTemplateColumns: 'repeat(auto-fill, minmax(136px, 1fr))',
+  gap: 8,
+  minWidth: 0,
 };
 
 /**
@@ -59,13 +60,21 @@ export function FileGrid({
   onFolderContextMenu,
 }: FileGridProps) {
   if (buckets.length === 0) {
-    return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Pasta vazia.</div>;
+    return (
+      <EmptyState
+        icon="Folder"
+        title="Nenhum item visível"
+        description="Esta pasta não tem arquivos que passem pelos filtros atuais. Ajuste a busca, mostre itens ocultos ou escolha outra pasta no painel lateral."
+        density="fill"
+        role="status"
+      />
+    );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
       {buckets.map((bucket) => (
-        <section key={bucket.label}>
+        <section key={bucket.label} style={{ minWidth: 0 }}>
           <div style={sectionHeaderStyle}>{bucket.label}</div>
           <div style={gridStyle}>
             {bucket.files.map((file) => (

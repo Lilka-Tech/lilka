@@ -18,7 +18,13 @@ export interface AgencyVersionsDrawerProps {
  */
 export function AgencyVersionsDrawer({ agencyId, onClose }: AgencyVersionsDrawerProps) {
   return (
-    <DrawerShell title="Versões" icon="Git" ariaLabel="Versões da agência" closeBackdropLabel="Fechar versões" onClose={onClose}>
+    <DrawerShell
+      title="Histórico de versões"
+      icon="Git"
+      ariaLabel="Histórico de versões da agência"
+      closeBackdropLabel="Fechar histórico de versões"
+      onClose={onClose}
+    >
       <div style={{ flex: 1, overflow: 'auto' }}>
         <VersionsTab agencyId={agencyId} />
       </div>

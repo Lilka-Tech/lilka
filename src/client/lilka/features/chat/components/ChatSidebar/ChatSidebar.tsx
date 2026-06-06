@@ -4,7 +4,6 @@ import { ConversationKindBadge } from '@/client/lilka/components/atoms/Conversat
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { type SidebarView, SidebarViewToggle } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
@@ -13,12 +12,6 @@ export interface ChatSidebarProps {
   activeId: string | null;
   onSelect: (id: string) => void;
   onNewChat: () => void;
-  sidebarView: SidebarView;
-  onSidebarViewChange: (view: SidebarView) => void;
-  showViewToggle?: boolean;
-  activeProjectId?: string | null;
-  onClearProject?: () => void;
-  viewCounts?: Partial<Record<SidebarView, number>>;
   targetIdentity: TargetIdentityMap;
 }
 
@@ -30,13 +23,32 @@ type ConversationSection = {
   items: ConversationListItemResponse[];
 };
 
+type TargetFilterOption = {
+  key: string;
+  label: string;
+  kind: ConversationListItemResponse['kind'];
+};
+
 const sectionHeaderStyle: CSSProperties = {
-  fontSize: 10,
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  color: 'var(--lk-fg-4)',
+  fontSize: 11.5,
+  color: 'var(--lk-fg-3)',
   fontWeight: 600,
-  padding: '6px 8px',
+  padding: '8px 8px 6px',
+};
+
+const sidebarControlStyle: CSSProperties = {
+  ...inputStyle,
+  minHeight: 44,
+  fontSize: 12.5,
+};
+
+const emptyStateStyle: CSSProperties = {
+  padding: '18px 14px',
+  fontSize: 12,
+  lineHeight: 1.45,
+  color: 'var(--lk-fg-3)',
+  textAlign: 'center',
+  overflowWrap: 'anywhere',
 };
 
 function bucketConversations(conversations: ConversationListItemResponse[]): ConversationSection[] {
@@ -71,6 +83,7 @@ function getConversationSection(date: Date, diffDays: number): Omit<Conversation
 
 function formatWhen(value: Date | string): string {
   const date = toDate(value);
+  if (Number.isNaN(date.getTime())) return 'sem data';
   const diffMs = Date.now() - date.getTime();
   const minutes = Math.floor(diffMs / 60000);
   if (minutes < 1) return 'agora';
@@ -91,14 +104,38 @@ function getTargetLabel(conversation: ConversationListItemResponse, targetIdenti
   return (
     targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.name ??
     conversation.targetName ??
-    (conversation.kind === 'agency' ? 'Agencia' : 'Agente')
+    (conversation.kind === 'agency' ? 'Agência' : 'Agente')
   );
+}
+
+function getTargetFilterKey(conversation: ConversationListItemResponse): string {
+  return conversation.targetId ? `${conversation.kind}:${conversation.targetId}` : '';
 }
 
 function matchesConversationQuery(conversation: ConversationListItemResponse, targetIdentity: TargetIdentityMap, query: string): boolean {
   if (!query) return true;
   const target = getTargetLabel(conversation, targetIdentity);
-  return `${conversation.title} ${target}`.toLowerCase().includes(query);
+  return `${conversation.title} ${target} ${conversation.kind}`.toLowerCase().includes(query);
+}
+
+function buildTargetOptions(conversations: ConversationListItemResponse[], targetIdentity: TargetIdentityMap): TargetFilterOption[] {
+  const seen = new Set<string>();
+  const options: TargetFilterOption[] = [];
+  for (const conversation of conversations) {
+    const key = getTargetFilterKey(conversation);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    options.push({
+      key,
+      label: getTargetLabel(conversation, targetIdentity),
+      kind: conversation.kind,
+    });
+  }
+  return options.sort((left, right) => {
+    const kindOrder = left.kind.localeCompare(right.kind);
+    if (kindOrder !== 0) return kindOrder;
+    return left.label.localeCompare(right.label, 'pt-BR', { sensitivity: 'base', numeric: true });
+  });
 }
 
 function renderConversationRow(
@@ -109,11 +146,11 @@ function renderConversationRow(
 ) {
   const target = getTargetLabel(conversation, targetIdentity);
   return (
-    <div key={conversation.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+    <li key={conversation.id} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <ConvItem
           id={conversation.id}
-          title={conversation.title.trim() || 'Sem titulo'}
+          title={conversation.title.trim() || 'Sem título'}
           agentOrAgencyName={target}
           emoji={targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.emoji}
           when={formatWhen(conversation.updatedAt)}
@@ -123,42 +160,29 @@ function renderConversationRow(
         />
       </div>
       <ConversationKindBadge kind={conversation.kind} style={{ flexShrink: 0, marginRight: 4 }} />
-    </div>
+    </li>
   );
 }
 
-export function ChatSidebar({
-  conversations,
-  activeId,
-  onSelect,
-  onNewChat,
-  sidebarView,
-  onSidebarViewChange,
-  showViewToggle = false,
-  activeProjectId,
-  onClearProject,
-  viewCounts,
-  targetIdentity,
-}: ChatSidebarProps) {
+export function ChatSidebar({ conversations, activeId, onSelect, onNewChat, targetIdentity }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
+  const [targetFilter, setTargetFilter] = useState('all');
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return conversations.filter((conversation) => matchesConversationQuery(conversation, targetIdentity, normalizedQuery));
-  }, [conversations, query, targetIdentity]);
+    return conversations.filter((conversation) => {
+      const matchesTarget = targetFilter === 'all' || getTargetFilterKey(conversation) === targetFilter;
+      return matchesTarget && matchesConversationQuery(conversation, targetIdentity, normalizedQuery);
+    });
+  }, [conversations, query, targetFilter, targetIdentity]);
 
   const sections = useMemo(() => bucketConversations(filtered), [filtered]);
+  const targetOptions = useMemo(() => buildTargetOptions(conversations, targetIdentity), [conversations, targetIdentity]);
 
   return (
     <WorkspaceSidebar title="Chat" icon="Chat" ariaLabel="Lista de conversas">
-      {showViewToggle && (
-        <div style={{ padding: '10px 10px 0' }}>
-          <SidebarViewToggle view={sidebarView} onChange={onSidebarViewChange} counts={viewCounts} />
-        </div>
-      )}
-
       <div style={{ padding: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
-        <Button variant="primary" size="sm" onClick={onNewChat} style={{ flex: 1, justifyContent: 'center', minWidth: 0 }}>
+        <Button variant="primary" size="sm" onClick={onNewChat} style={{ flex: 1, justifyContent: 'center', minWidth: 0, minHeight: 44 }}>
           <Icon name="Plus" size="sm" /> Nova conversa
         </Button>
       </div>
@@ -169,47 +193,58 @@ export function ChatSidebar({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar conversas"
-            style={{ ...inputStyle, paddingLeft: 28 }}
-            aria-label="Buscar conversas"
+            placeholder="Buscar por título ou destino"
+            style={{ ...sidebarControlStyle, paddingLeft: 32 }}
+            aria-label="Buscar conversas por título ou agente"
           />
         </div>
       </div>
 
-      {activeProjectId && onClearProject && (
-        <div style={{ padding: '4px 10px', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--lk-accent)' }}>
-          <Icon name="Folder" size="sm" />
-          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Filtrando por projeto</span>
-          <button
-            type="button"
-            onClick={onClearProject}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--lk-fg-3)',
-              fontSize: 11,
-              padding: '2px 4px',
-              borderRadius: 4,
-              fontFamily: 'var(--lk-ff)',
-            }}
-            aria-label="Limpar filtro de projeto"
+      {targetOptions.length > 0 && (
+        <div style={{ padding: '0 10px 8px' }}>
+          <select
+            value={targetFilter}
+            onChange={(event) => setTargetFilter(event.target.value)}
+            style={sidebarControlStyle}
+            aria-label="Filtrar por agente ou agência"
           >
-            x
-          </button>
+            <option value="all">Todos os agentes e agências</option>
+            <optgroup label="Agentes">
+              {targetOptions
+                .filter((option) => option.kind === 'agent')
+                .map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
+                  </option>
+                ))}
+            </optgroup>
+            <optgroup label="Agências">
+              {targetOptions
+                .filter((option) => option.kind === 'agency')
+                .map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
+                  </option>
+                ))}
+            </optgroup>
+          </select>
         </div>
       )}
 
-      <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <div style={{ padding: '6px 8px 10px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }} aria-live="polite">
         {sections.map((section, sectionIndex) => (
-          <div key={section.key}>
-            <div style={{ ...sectionHeaderStyle, padding: sectionIndex > 0 ? '12px 8px 6px' : '6px 8px' }}>{section.label}</div>
-            {section.items.map((conversation) => renderConversationRow(conversation, activeId, targetIdentity, onSelect))}
-          </div>
+          <section key={section.key} aria-label={section.label}>
+            <div style={{ ...sectionHeaderStyle, paddingTop: sectionIndex > 0 ? 14 : 8 }}>{section.label}</div>
+            <ul style={{ display: 'flex', flexDirection: 'column', gap: 2, margin: 0, padding: 0, listStyle: 'none' }}>
+              {section.items.map((conversation) => renderConversationRow(conversation, activeId, targetIdentity, onSelect))}
+            </ul>
+          </section>
         ))}
         {sections.length === 0 && (
-          <div style={{ padding: 16, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa ainda.'}
+          <div style={emptyStateStyle} role="status">
+            {query || targetFilter !== 'all'
+              ? 'Nenhuma conversa corresponde aos filtros atuais.'
+              : 'Nenhuma conversa ainda. Crie uma conversa e escolha um agente ou agência para começar.'}
           </div>
         )}
       </div>

@@ -4,6 +4,8 @@ import type React from 'react';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { type TerminalSession, useTerminalContext } from '@/client/lilka/features/code/contexts/TerminalContext';
 import { trpc } from '@/client/lilka/service';
 
@@ -11,7 +13,7 @@ const TERMINAL_MIN_HEIGHT = 120;
 const TERMINAL_MAX_HEIGHT_VH = 0.65;
 
 const headerStyle: CSSProperties = {
-  height: 24,
+  minHeight: 28,
   flexShrink: 0,
   display: 'flex',
   alignItems: 'center',
@@ -22,6 +24,55 @@ const headerStyle: CSSProperties = {
   fontSize: 11,
   color: 'var(--lk-fg-3)',
   fontFamily: 'var(--lk-ff-mono)',
+  minWidth: 0,
+};
+
+const sessionTabsStyle: CSSProperties = {
+  display: 'flex',
+  minWidth: 0,
+  flex: 1,
+  gap: 4,
+  overflowX: 'auto',
+  overflowY: 'hidden',
+  scrollbarWidth: 'none',
+};
+
+const terminalButtonStyle: CSSProperties = {
+  width: 44,
+  height: 44,
+  margin: '-10px',
+  flexShrink: 0,
+};
+
+const terminalButtonVisualStyle: CSSProperties = {
+  width: 24,
+  height: 24,
+};
+
+const terminalTabHitTargetStyle: CSSProperties = {
+  height: 44,
+  margin: '-11px 0',
+};
+
+const terminalTabVisualStyle: CSSProperties = {
+  height: 22,
+  padding: '0 7px',
+};
+
+const terminalContainerStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 120,
+  padding: 4,
+  overflow: 'hidden',
+};
+
+const terminalStateOverlayStyle: CSSProperties = {
+  position: 'absolute',
+  inset: '32px 0 0',
+  display: 'grid',
+  placeItems: 'center',
+  padding: 12,
+  minWidth: 0,
 };
 
 export interface CodeTerminalPanelProps {
@@ -40,6 +91,7 @@ export function CodeTerminalPanel({ open, onClose, dock = 'bottom', focusSignal 
   const { createSessionMutation, destroySessionMutation } = useBottomPanelTerminal();
   const { sessions, activeSessionId, addSession, removeSession, syncSessions, setActiveSession } = useTerminalContext();
   const [panelHeight, setPanelHeight] = useState(280);
+  const [maxPanelHeight, setMaxPanelHeight] = useState(() => getTerminalMaxHeight());
   const sectionRef = useRef<HTMLElement | null>(null);
   const dragStartRef = useRef<{ y: number; height: number } | null>(null);
   const [resizing, setResizing] = useState(false);
@@ -50,6 +102,18 @@ export function CodeTerminalPanel({ open, onClose, dock = 'bottom', focusSignal 
   const { toast, showError, hideToast } = useToast();
   const activeSession = useMemo(() => sessions.find((session) => session.id === activeSessionId) ?? sessions[0] ?? null, [activeSessionId, sessions]);
   const { containerRef, fit, focus } = useTerminal({ sessionId: open ? (activeSession?.id ?? null) : null, onError: showError });
+
+  useEffect(() => {
+    if (!open) return;
+    const updateMaxHeight = () => {
+      const nextMaxHeight = getTerminalMaxHeight();
+      setMaxPanelHeight(nextMaxHeight);
+      setPanelHeight((height) => Math.min(nextMaxHeight, Math.max(TERMINAL_MIN_HEIGHT, height)));
+    };
+    updateMaxHeight();
+    window.addEventListener('resize', updateMaxHeight);
+    return () => window.removeEventListener('resize', updateMaxHeight);
+  }, [open]);
 
   trpc.terminalRouter.subscribeSessions.useSubscription(undefined, {
     enabled: open,
@@ -104,11 +168,10 @@ export function CodeTerminalPanel({ open, onClose, dock = 'bottom', focusSignal 
 
   useEffect(() => {
     if (!resizing) return;
-    const maxH = Math.floor(window.innerHeight * TERMINAL_MAX_HEIGHT_VH);
     const onMove = (e: PointerEvent) => {
       const start = dragStartRef.current;
       if (!start) return;
-      const next = Math.min(maxH, Math.max(TERMINAL_MIN_HEIGHT, start.height - (e.clientY - start.y)));
+      const next = Math.min(maxPanelHeight, Math.max(TERMINAL_MIN_HEIGHT, start.height - (e.clientY - start.y)));
       setPanelHeight(next);
     };
     const onUp = () => {
@@ -125,7 +188,7 @@ export function CodeTerminalPanel({ open, onClose, dock = 'bottom', focusSignal 
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     };
-  }, [resizing]);
+  }, [maxPanelHeight, resizing]);
 
   const startResize = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -136,6 +199,17 @@ export function CodeTerminalPanel({ open, onClose, dock = 'bottom', focusSignal 
       document.body.style.userSelect = 'none';
     },
     [panelHeight],
+  );
+
+  const handleResizeKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      setPanelHeight((height) => {
+        return Math.min(maxPanelHeight, Math.max(TERMINAL_MIN_HEIGHT, height + (event.key === 'ArrowUp' ? 16 : -16)));
+      });
+    },
+    [maxPanelHeight],
   );
 
   const createTerminal = useCallback(() => {
@@ -152,7 +226,7 @@ export function CodeTerminalPanel({ open, onClose, dock = 'bottom', focusSignal 
       })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
-        showError(`Falha ao abrir terminal: ${message}`);
+        showError(`Não foi possível abrir terminal: ${message}`);
       })
       .finally(() => {
         creatingSessionRef.current = false;
@@ -177,7 +251,7 @@ export function CodeTerminalPanel({ open, onClose, dock = 'bottom', focusSignal 
       { sessionId: activeSession.id },
       {
         onError: (err) => {
-          showError(`Falha ao encerrar terminal: ${err.message}`);
+          showError(`Não foi possível encerrar terminal: ${err.message}`);
         },
         onSuccess: () => {
           removeSession(activeSession.id);
@@ -195,6 +269,7 @@ export function CodeTerminalPanel({ open, onClose, dock = 'bottom', focusSignal 
     borderLeft: open && dock === 'right' ? '1px solid var(--lk-border)' : 0,
     display: 'flex',
     flexDirection: 'column',
+    minWidth: 0,
     minHeight: open && dock === 'bottom' ? TERMINAL_MIN_HEIGHT : 0,
     overflow: 'hidden',
     position: 'relative',
@@ -204,99 +279,230 @@ export function CodeTerminalPanel({ open, onClose, dock = 'bottom', focusSignal 
     pointerEvents: open ? 'auto' : 'none',
   };
 
+  const isWaitingForSessions = open && !hasSessionSnapshot;
+  const isCreatingInitialSession = open && hasSessionSnapshot && sessions.length === 0 && (creatingSessionRef.current || createSessionMutation.isPending);
+
   return (
-    <section ref={sectionRef} style={shellStyle} aria-label="Terminal" aria-hidden={!open}>
+    <section ref={sectionRef} style={shellStyle} aria-label="Terminal integrado" aria-hidden={!open}>
+      <style>{terminalInteractionStyles}</style>
       {dock === 'bottom' && (
+        // biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role.
         <div
+          role="separator"
+          tabIndex={0}
+          aria-label="Redimensionar altura do terminal"
+          aria-orientation="horizontal"
+          aria-valuemin={TERMINAL_MIN_HEIGHT}
+          aria-valuemax={maxPanelHeight}
+          aria-valuenow={panelHeight}
+          aria-valuetext={`${panelHeight} pixels de altura`}
           onPointerDown={startResize}
+          onKeyDown={handleResizeKeyDown}
           style={{
-            height: 4,
+            height: 8,
+            margin: '-2px 0',
+            border: 0,
             flexShrink: 0,
             cursor: 'row-resize',
-            background: resizing ? 'var(--lk-accent)' : 'transparent',
+            background: resizing
+              ? 'linear-gradient(to bottom, transparent 3px, var(--lk-accent) 3px, var(--lk-accent) 5px, transparent 5px)'
+              : 'linear-gradient(to bottom, transparent 3px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 3px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 4px, transparent 4px)',
             transition: 'background 0.15s',
           }}
-          title="Arraste para redimensionar"
+          title="Arraste ou use setas para redimensionar o terminal"
         />
       )}
       <div style={headerStyle}>
         <Icon name="Terminal" size="sm" />
-        <div style={{ display: 'flex', minWidth: 0, flex: 1, gap: 4, overflowX: 'auto' }}>
+        <div style={sessionTabsStyle} role="tablist" aria-label="Sessões de terminal">
           {sessions.map((session, index) => {
             const active = session.id === activeSession?.id;
             return (
               <button
                 key={session.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
+                aria-label={`Selecionar ${session.label || `Terminal ${index + 1}`} em ${session.cwd}`}
                 onClick={() => setActiveSession(session.id)}
-                className="lk-btn lk-ghost lk-sm"
+                className="lk-terminal-tab"
                 style={{
-                  height: 20,
-                  padding: '0 7px',
+                  ...terminalTabHitTargetStyle,
                   maxWidth: 180,
-                  color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                  background: active ? 'var(--lk-bg-3)' : 'transparent',
-                  border: active ? '1px solid var(--lk-border)' : '1px solid transparent',
+                  minWidth: 0,
                 }}
                 title={session.cwd}
               >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{session.label || `Terminal ${index + 1}`}</span>
+                <span
+                  className="lk-terminal-tab-visual"
+                  data-active={active ? 'true' : undefined}
+                  style={{
+                    ...terminalTabVisualStyle,
+                    color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                    background: active ? 'var(--lk-bg-3)' : 'transparent',
+                    borderColor: active ? 'var(--lk-border)' : 'transparent',
+                  }}
+                >
+                  {session.label || `Terminal ${index + 1}`}
+                </span>
               </button>
             );
           })}
         </div>
         <button
           type="button"
-          aria-label="Novo terminal"
-          title={`Novo terminal em ${cwd || '.'}`}
+          aria-label={`Abrir novo terminal em ${cwd || '.'}`}
+          title={`Abrir novo terminal em ${cwd || '.'}`}
           onClick={createTerminal}
-          className="lk-btn lk-ghost lk-sm lk-icon"
-          style={{ width: 20, height: 20 }}
+          disabled={createSessionMutation.isPending || creatingSessionRef.current}
+          className="lk-terminal-action"
+          style={terminalButtonStyle}
         >
-          <Icon name="Plus" size="sm" />
+          <span className="lk-terminal-action-visual" style={terminalButtonVisualStyle} aria-hidden="true">
+            <Icon name="Plus" size="sm" />
+          </span>
+          <span className="lk-sr-only">Abrir novo terminal</span>
         </button>
         <button
           type="button"
           aria-label="Encerrar terminal ativo"
           title="Encerrar terminal ativo"
           onClick={killActiveTerminal}
-          disabled={!activeSession}
-          className="lk-btn lk-ghost lk-sm lk-icon"
-          style={{ width: 20, height: 20, color: 'var(--lk-err)' }}
+          disabled={!activeSession || destroySessionMutation.isPending}
+          className="lk-terminal-action"
+          data-tone="danger"
+          style={terminalButtonStyle}
         >
-          <Icon name="Trash" size="sm" />
+          <span className="lk-terminal-action-visual" style={terminalButtonVisualStyle} aria-hidden="true">
+            <Icon name="Trash" size="sm" />
+          </span>
+          <span className="lk-sr-only">Encerrar terminal ativo</span>
         </button>
         <button
           type="button"
           aria-label="Ocultar terminal"
           title="Ocultar terminal"
           onClick={onClose}
-          className="lk-btn lk-ghost lk-sm lk-icon"
-          style={{ width: 20, height: 20 }}
+          className="lk-terminal-action"
+          style={terminalButtonStyle}
         >
-          <Icon name="X" size="sm" />
+          <span className="lk-terminal-action-visual" style={terminalButtonVisualStyle} aria-hidden="true">
+            <Icon name="X" size="sm" />
+          </span>
+          <span className="lk-sr-only">Ocultar terminal</span>
         </button>
       </div>
-      <div ref={containerRef} style={{ flex: 1, minHeight: 120, padding: 4, overflow: 'hidden' }} />
-      {!activeSession && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: '28px 0 0',
-            display: 'grid',
-            placeItems: 'center',
-            pointerEvents: 'none',
-            color: 'var(--lk-fg-3)',
-            fontSize: 12,
-          }}
-        >
-          Nenhum terminal ativo
+      <div ref={containerRef} style={terminalContainerStyle} />
+      {(isWaitingForSessions || isCreatingInitialSession || !activeSession) && (
+        <div style={terminalStateOverlayStyle}>
+          {isWaitingForSessions || isCreatingInitialSession ? (
+            <InlineStatus compact icon="Terminal">
+              Sincronizando sessões de terminal.
+            </InlineStatus>
+          ) : (
+            <EmptyState
+              icon="Terminal"
+              title="Nenhum terminal ativo"
+              description="Abra uma sessão para executar comandos na pasta atual do projeto."
+              density="inline"
+              role="note"
+              actions={[{ label: 'Abrir terminal', onClick: createTerminal }]}
+            />
+          )}
         </div>
       )}
       <ToastRenderer toast={toast} hideToast={hideToast} />
     </section>
   );
 }
+
+function getTerminalMaxHeight(): number {
+  if (typeof window === 'undefined') return 520;
+  return Math.max(TERMINAL_MIN_HEIGHT, Math.floor(window.innerHeight * TERMINAL_MAX_HEIGHT_VH));
+}
+
+const terminalInteractionStyles = `
+.lk-terminal-tab,
+.lk-terminal-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg-3);
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lk-terminal-tab {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.lk-terminal-tab-visual,
+.lk-terminal-action-visual {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--lk-r-sm);
+  box-sizing: border-box;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.lk-terminal-tab-visual {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  line-height: 20px;
+}
+
+.lk-terminal-action:hover:not(:disabled) .lk-terminal-action-visual,
+.lk-terminal-tab:hover .lk-terminal-tab-visual {
+  background: var(--lk-bg-3);
+  color: var(--lk-fg);
+}
+
+.lk-terminal-action[data-tone='danger'] .lk-terminal-action-visual {
+  color: var(--lk-err);
+}
+
+.lk-terminal-action[data-tone='danger']:hover:not(:disabled) .lk-terminal-action-visual {
+  background: var(--lk-err-soft);
+  border-color: color-mix(in srgb, var(--lk-err) 26%, transparent);
+}
+
+.lk-terminal-action:focus-visible .lk-terminal-action-visual,
+.lk-terminal-tab:focus-visible .lk-terminal-tab-visual {
+  box-shadow: 0 0 0 2px var(--lk-accent-ring);
+}
+
+.lk-terminal-action:active:not(:disabled) .lk-terminal-action-visual,
+.lk-terminal-tab:active .lk-terminal-tab-visual {
+  transform: translateY(0.5px);
+}
+
+.lk-terminal-action:disabled {
+  cursor: not-allowed;
+}
+
+.lk-terminal-action:disabled .lk-terminal-action-visual {
+  color: var(--lk-fg-4);
+  opacity: 0.72;
+}
+`;
 
 function basename(path: string): string {
   return path.split('/').filter(Boolean).at(-1) ?? path;

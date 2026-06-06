@@ -1,11 +1,11 @@
-// @ts-nocheck
 import { Command } from 'cmdk';
-import type { CSSProperties } from 'react';
-import { useEffect } from 'react';
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Kbd } from '@/client/lilka/components/atoms/Kbd';
 import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
-import type { ConsoleNavId } from '@/client/lilka/layouts/ConsoleSidebar';
+import { APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
+import { CONSOLE_NAV_ITEMS, type ConsoleNavId } from '@/client/lilka/layouts/ConsoleSidebar';
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -20,13 +20,16 @@ const backdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.45)',
   display: 'grid',
   placeItems: 'start center',
-  paddingTop: 96,
+  padding: 'min(96px, 12vh) 12px 12px',
   zIndex: 80,
+  overflowY: 'auto',
+  boxSizing: 'border-box',
 };
 
 const dialogStyle: CSSProperties = {
-  width: 520,
-  maxWidth: '94vw',
+  width: 'min(520px, calc(100vw - 24px))',
+  maxWidth: 'calc(100vw - 24px)',
+  maxHeight: 'calc(100dvh - 24px)',
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
@@ -51,62 +54,180 @@ const itemStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 10,
-  padding: '8px 12px',
-  fontSize: 12.5,
+  minHeight: 44,
+  padding: '8px 10px',
+  boxSizing: 'border-box',
+  fontSize: 13,
   color: 'var(--lk-fg-2)',
   cursor: 'pointer',
   borderRadius: 6,
+  minWidth: 0,
+  outlineOffset: -2,
 };
 
 const groupHeadingStyle: CSSProperties = {
-  padding: '8px 12px 4px',
-  fontSize: 10,
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
+  display: 'block',
+  padding: '10px 10px 5px',
+  fontSize: 11,
+  letterSpacing: 0,
   color: 'var(--lk-fg-4)',
   fontWeight: 600,
 };
 
-const APP_MODE_ITEMS: Array<{ id: AppMode; label: string; icon: IconName }> = [
-  { id: 'cowork', label: 'Cowork', icon: 'Cowork' },
-  { id: 'scout', label: 'Scout', icon: 'Search' },
-  { id: 'forge', label: 'Forge', icon: 'Terminal' },
-  { id: 'vault', label: 'Vault', icon: 'Box' },
-  { id: 'logs', label: 'Logs', icon: 'File' },
-  { id: 'agents', label: 'Agents', icon: 'Agents' },
-  { id: 'agencies', label: 'Agencies', icon: 'Agency' },
-  { id: 'projects', label: 'Projects', icon: 'FolderOpen' },
-];
+const itemIconStyle: CSSProperties = {
+  width: 24,
+  height: 24,
+  borderRadius: 6,
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg-3)',
+  display: 'grid',
+  placeItems: 'center',
+  flexShrink: 0,
+};
+
+const itemTextStyle: CSSProperties = {
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const itemHintStyle: CSSProperties = {
+  marginLeft: 'auto',
+  flexShrink: 0,
+  color: 'var(--lk-fg-4)',
+  fontSize: 10.5,
+  fontFamily: 'var(--lk-ff-mono)',
+  maxWidth: '35%',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const screenReaderOnlyStyle: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
+
+const APP_MODE_ITEMS: Array<{ id: AppMode; label: string; icon: IconName }> = APP_MODE_NAV_ITEMS.map(({ id, label, icon }) => ({ id, label, icon }));
+const CONSOLE_ITEM_SEARCH: Partial<Record<ConsoleNavId, string>> = {
+  skills: 'skills comandos slash agentes instrucoes',
+  mcp: 'mcp model context protocol servidores tools',
+  commands: 'commands comandos reutilizaveis slash prompts',
+  triggers: 'triggers gatilhos pastas watcher automacao',
+  memories: 'memories memorias contexto persistente',
+  improvements: 'improvements melhorias sugestões ia',
+  appearance: 'aparencia temas icones cores vscode symbols dracula',
+  ai: 'ai modelos providers model provider inteligencia artificial llm',
+};
 
 /**
- * CommandPalette — the Console's ⌘K launcher. Built on top of `cmdk`
+ * CommandPalette: the Agent Stack Cmd+K launcher. Built on top of `cmdk`
  * (already in deps) to keep keyboard navigation, filtering and selection
  * wired by default. Lists Console destinations and cross-mode shortcuts.
  */
 export function CommandPalette({ open, onClose, onNavigate, onNavigateMode }: CommandPaletteProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const focusFrame = window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      window.removeEventListener('keydown', onKey);
+      restoreFocusRef.current?.focus();
+      restoreFocusRef.current = null;
+    };
   }, [open, onClose]);
 
   if (!open) return null;
 
+  const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') return;
+
+    const focusable = Array.from(
+      dialogRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    ).filter((element) => element.offsetParent !== null);
+
+    if (focusable.length === 0) {
+      event.preventDefault();
+      return;
+    }
+
+    const first = focusable[0];
+    const last = focusable.at(-1);
+    if (!first || !last) return;
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+      return;
+    }
+
+    if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  const handleDialogKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  };
+
   return (
     <div style={backdropStyle}>
-      <button type="button" aria-label="Fechar command palette" onClick={onClose} style={backdropButtonStyle} />
-      <div style={dialogStyle} role="dialog" aria-modal="true" aria-label="Command palette do Console">
-        <Command label="Buscar no Console" style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+      <div aria-hidden="true" onClick={onClose} style={backdropButtonStyle} />
+      <div
+        ref={dialogRef}
+        style={dialogStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="command-palette-title"
+        aria-describedby="command-palette-description"
+        onKeyDownCapture={handleDialogKeyDownCapture}
+        onKeyDown={handleDialogKeyDown}
+      >
+        <h2 id="command-palette-title" style={screenReaderOnlyStyle}>
+          Paleta de comandos do Agent Stack
+        </h2>
+        <p id="command-palette-description" style={screenReaderOnlyStyle}>
+          Busque destinos do Console, modos principais e ações de configuração. Use as setas para navegar e Enter para abrir.
+        </p>
+        <Command label="Buscar no Agent Stack" style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--lk-border)' }}>
             <Icon name="Search" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
             <Command.Input
+              ref={inputRef}
               autoFocus
-              placeholder="Buscar configurações, ferramentas ou ações…"
+              aria-label="Buscar destino ou ação"
+              placeholder="Buscar destino ou ação"
               style={{
                 flex: 1,
+                minWidth: 0,
                 border: 0,
                 outline: 'none',
                 background: 'transparent',
@@ -118,96 +239,51 @@ export function CommandPalette({ open, onClose, onNavigate, onNavigateMode }: Co
             <Kbd>esc</Kbd>
           </div>
 
-          <Command.List style={{ maxHeight: 360, overflowY: 'auto', padding: '4px 6px 10px' }}>
-            <Command.Empty style={{ padding: '18px 12px', color: 'var(--lk-fg-3)', fontSize: 12 }}>Nada encontrado.</Command.Empty>
+          <Command.List style={{ maxHeight: 'min(360px, calc(100dvh - 112px))', overflowY: 'auto', padding: '4px 6px 10px' }}>
+            <Command.Empty style={{ padding: '20px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.45 }}>
+              Nenhum destino encontrado. Tente buscar por "MCP", "Aparência", "Agents" ou "Projects".
+            </Command.Empty>
 
-            <Command.Group heading="Ir para">
-              <div style={groupHeadingStyle}>Ir para</div>
-              <Command.Item
-                onSelect={() => {
-                  onNavigate('skills');
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name="Sparkles" size="sm" />
-                <span>Skills</span>
-              </Command.Item>
-              <Command.Item
-                value="mcp model context protocol servidores"
-                onSelect={() => {
-                  onNavigate('mcp');
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name="Web" size="sm" />
-                <span>MCP</span>
-              </Command.Item>
-              <Command.Item
-                onSelect={() => {
-                  onNavigate('triggers');
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name="Bolt" size="sm" />
-                <span>Triggers</span>
-              </Command.Item>
-              <Command.Item
-                onSelect={() => {
-                  onNavigate('market');
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name="Market" size="sm" />
-                <span>Marketplace</span>
-              </Command.Item>
+            <Command.Group heading={<span style={groupHeadingStyle}>Agent Stack</span>}>
+              {CONSOLE_NAV_ITEMS.map((item) => (
+                <Command.Item
+                  key={item.id}
+                  value={`${item.label} ${CONSOLE_ITEM_SEARCH[item.id] ?? ''}`}
+                  aria-label={`Abrir ${item.label} no Agent Stack`}
+                  onSelect={() => {
+                    onNavigate(item.id);
+                    onClose();
+                  }}
+                  style={itemStyle}
+                >
+                  <span style={itemIconStyle}>
+                    <Icon name={item.icon} size="sm" />
+                  </span>
+                  <span style={itemTextStyle}>{item.label}</span>
+                  <span style={itemHintStyle}>console</span>
+                </Command.Item>
+              ))}
             </Command.Group>
 
-            <Command.Group heading="Modos">
-              <div style={groupHeadingStyle}>Modos</div>
+            <Command.Group heading={<span style={groupHeadingStyle}>Modos</span>}>
               {APP_MODE_ITEMS.map((item) => (
                 <Command.Item
                   key={item.id}
                   value={`modo ${item.label}`}
+                  aria-label={`Abrir modo ${item.label}`}
                   onSelect={() => {
                     onNavigateMode(item.id);
                     onClose();
                   }}
                   style={itemStyle}
                 >
-                  <Icon name={item.icon} size="sm" />
-                  <span>{item.label}</span>
+                  <span style={itemIconStyle}>
+                    <Icon name={item.icon} size="sm" />
+                  </span>
+                  <span style={itemTextStyle}>{item.label}</span>
+                  <span style={itemHintStyle}>modo</span>
                 </Command.Item>
               ))}
-            </Command.Group>
-
-            <Command.Group heading="Ações">
-              <div style={groupHeadingStyle}>Ações</div>
-              <Command.Item
-                value="aparencia temas icones cores vscode symbols dracula"
-                onSelect={() => {
-                  onNavigate('appearance');
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name="Settings" size="sm" />
-                <span>Aparência</span>
-              </Command.Item>
-              <Command.Item
-                value="ai modelos providers model provider inteligencia artificial llm"
-                onSelect={() => {
-                  onNavigate('ai');
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name="Model" size="sm" />
-                <span>AI</span>
-              </Command.Item>
             </Command.Group>
           </Command.List>
         </Command>

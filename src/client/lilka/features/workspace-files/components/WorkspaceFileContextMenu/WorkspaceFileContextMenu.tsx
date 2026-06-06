@@ -1,4 +1,5 @@
-import { type CSSProperties, useEffect, useMemo } from 'react';
+import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 
 export interface WorkspaceFileContextMenuAction {
@@ -22,83 +23,198 @@ export interface WorkspaceFileContextMenuProps {
 const menuStyle: CSSProperties = {
   position: 'fixed',
   zIndex: 90,
-  minWidth: 210,
+  minWidth: 220,
+  maxWidth: 'calc(100vw - 16px)',
   padding: 6,
   borderRadius: 8,
-  border: '1px solid var(--lk-border)',
+  border: '1px solid var(--lk-border-strong)',
   background: 'var(--lk-panel)',
-  boxShadow: 'var(--lk-sh-3, 0 6px 24px rgba(0,0,0,.18))',
+  boxShadow: 'var(--lk-sh-3)',
+  overflowY: 'auto',
+  overscrollBehavior: 'contain',
 };
 
 const itemStyle: CSSProperties = {
   width: '100%',
+  minHeight: 44,
   display: 'flex',
   alignItems: 'center',
   gap: 8,
-  padding: '7px 8px',
+  padding: '8px 10px',
   border: 0,
   borderRadius: 6,
   background: 'transparent',
   cursor: 'pointer',
   fontFamily: 'inherit',
-  fontSize: 12,
+  fontSize: 12.5,
   textAlign: 'left',
+  minWidth: 0,
+  outlineOffset: -2,
+};
+
+const emptyStyle: CSSProperties = {
+  minHeight: 44,
+  display: 'flex',
+  alignItems: 'center',
+  padding: '8px 10px',
+  color: 'var(--lk-fg-3)',
+  fontSize: 12.5,
+  lineHeight: 1.35,
+};
+
+const separatorStyle: CSSProperties = {
+  height: 1,
+  margin: '5px 2px',
+  border: 0,
+  background: 'var(--lk-divider)',
 };
 
 export function WorkspaceFileContextMenu({ x, y, label, actions, onClose }: WorkspaceFileContextMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [viewportSize, setViewportSize] = useState(() => ({
+    width: typeof window === 'undefined' ? 0 : window.innerWidth,
+    height: typeof window === 'undefined' ? 0 : window.innerHeight,
+  }));
+
   useEffect(() => {
-    const onDocMouseDown = () => onClose();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
-    document.addEventListener('mousedown', onDocMouseDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onDocMouseDown);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [onClose]);
 
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    const updateViewportSize = () => {
+      setViewportSize({ width: window.innerWidth, height: window.innerHeight });
+    };
+    updateViewportSize();
+    window.addEventListener('resize', updateViewportSize);
+    window.addEventListener('scroll', updateViewportSize, true);
+    return () => {
+      window.removeEventListener('resize', updateViewportSize);
+      window.removeEventListener('scroll', updateViewportSize, true);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const firstEnabledItem = menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+    firstEnabledItem?.focus();
+  }, []);
+
   const position = useMemo(() => {
     if (typeof window === 'undefined') return { left: x, top: y };
+    const edgePadding = 8;
+    const estimatedWidth = 250;
+    const separatorCount = actions.filter((action) => action.separatorBefore).length;
+    const estimatedHeight = Math.min(viewportSize.height - edgePadding * 2, actions.length * 44 + separatorCount * 11 + 12);
     return {
-      left: Math.min(x, Math.max(8, window.innerWidth - 230)),
-      top: Math.min(y, Math.max(8, window.innerHeight - actions.length * 36 - 18)),
+      left: Math.min(Math.max(edgePadding, x), Math.max(edgePadding, viewportSize.width - estimatedWidth - edgePadding)),
+      top: Math.min(Math.max(edgePadding, y), Math.max(edgePadding, viewportSize.height - estimatedHeight - edgePadding)),
+      maxHeight: Math.max(44, viewportSize.height - edgePadding * 2),
     };
-  }, [actions.length, x, y]);
+  }, [actions, viewportSize.height, viewportSize.width, x, y]);
 
-  return (
-    <div
-      role="menu"
-      aria-label={label}
-      style={{ ...menuStyle, ...position }}
-      onMouseDown={(event) => event.stopPropagation()}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      {actions.map((action) => (
-        <button
-          key={action.id}
-          type="button"
-          role="menuitem"
-          disabled={action.disabled}
-          onClick={() => {
-            if (action.disabled) return;
-            onClose();
-            action.onSelect();
-          }}
-          style={{
-            ...itemStyle,
-            marginTop: action.separatorBefore ? 6 : 0,
-            borderTop: action.separatorBefore ? '1px solid var(--lk-divider)' : 0,
-            paddingTop: action.separatorBefore ? 10 : itemStyle.padding,
-            color: action.disabled ? 'var(--lk-fg-4)' : action.danger ? 'var(--lk-err)' : 'var(--lk-fg-2)',
-            cursor: action.disabled ? 'default' : 'pointer',
-          }}
-        >
-          {action.icon && <Icon name={action.icon} size="sm" style={{ color: action.disabled ? 'var(--lk-fg-4)' : 'currentColor' }} />}
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{action.label}</span>
-        </button>
-      ))}
-    </div>
+  const focusMenuItem = useCallback((direction: 'first' | 'last' | 'next' | 'previous') => {
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+    if (items.length === 0) return;
+
+    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (direction === 'first') {
+      items[0]?.focus();
+      return;
+    }
+    if (direction === 'last') {
+      items.at(-1)?.focus();
+      return;
+    }
+
+    const fallbackIndex = direction === 'next' ? 0 : items.length - 1;
+    const nextIndex = currentIndex === -1 ? fallbackIndex : (currentIndex + (direction === 'next' ? 1 : -1) + items.length) % items.length;
+    items[nextIndex]?.focus();
+  }, []);
+
+  const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      focusMenuItem('next');
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      focusMenuItem('previous');
+      return;
+    }
+    if (event.key === 'Home') {
+      event.preventDefault();
+      focusMenuItem('first');
+      return;
+    }
+    if (event.key === 'End') {
+      event.preventDefault();
+      focusMenuItem('last');
+    }
+  };
+
+  const menuLabel = label.trim() ? `Ações de arquivo: ${label}` : 'Ações de arquivo';
+
+  return createPortal(
+    <>
+      <button
+        type="button"
+        aria-label={`Fechar ${menuLabel.toLowerCase()}`}
+        onClick={onClose}
+        style={{ position: 'fixed', inset: 0, zIndex: 89, border: 0, background: 'transparent', padding: 0, cursor: 'default' }}
+      />
+      <div
+        ref={menuRef}
+        role="menu"
+        aria-label={menuLabel}
+        style={{ ...menuStyle, ...position }}
+        onContextMenu={(event) => event.preventDefault()}
+        onKeyDown={handleMenuKeyDown}
+      >
+        {actions.length === 0 ? (
+          <div role="status" style={emptyStyle}>
+            Nenhuma ação disponível para este arquivo.
+          </div>
+        ) : (
+          actions.map((action) => (
+            <div key={action.id} role="none">
+              {action.separatorBefore && <hr style={separatorStyle} />}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={action.disabled}
+                aria-disabled={action.disabled ? true : undefined}
+                title={action.label}
+                onClick={() => {
+                  if (action.disabled) return;
+                  onClose();
+                  action.onSelect();
+                }}
+                style={{
+                  ...itemStyle,
+                  color: action.disabled ? 'var(--lk-fg-4)' : action.danger ? 'var(--lk-err)' : 'var(--lk-fg)',
+                  cursor: action.disabled ? 'default' : 'pointer',
+                }}
+              >
+                {action.icon && <Icon name={action.icon} size="sm" style={{ color: action.disabled ? 'var(--lk-fg-4)' : 'currentColor', flexShrink: 0 }} />}
+                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{action.label}</span>
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </>,
+    document.body,
   );
 }

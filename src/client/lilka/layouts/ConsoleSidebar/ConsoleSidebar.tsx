@@ -58,8 +58,8 @@ export function ConsoleSidebar({ value, onChange }: ConsoleSidebarProps = {}) {
   );
 
   return (
-    <WorkspaceSidebar title="Console" icon="Console" ariaLabel="Navegação do Console">
-      <nav style={navListStyle} aria-label="Navegação principal">
+    <WorkspaceSidebar title="Agent Stack" icon="Console" ariaLabel="Navegação do Agent Stack">
+      <nav style={navListStyle} aria-label="Navegação do Agent Stack">
         {CONSOLE_NAV_ITEMS.map((item) => {
           const isActive = item.id === activeNav;
           return (

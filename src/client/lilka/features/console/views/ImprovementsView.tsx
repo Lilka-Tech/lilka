@@ -3,57 +3,37 @@ import { Lightbulb } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 
 const rootStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
-const headerStyle: CSSProperties = { padding: '18px 22px 14px', borderBottom: '1px solid var(--lk-border)', display: 'flex', alignItems: 'center', gap: 10 };
-const tabsStyle: CSSProperties = { display: 'flex', gap: 2, padding: '8px 22px', borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' };
 const listStyle: CSSProperties = { flex: 1, overflowY: 'auto', padding: 16 };
 const rowStyle: CSSProperties = { padding: '10px 14px', borderRadius: 6, border: '1px solid var(--lk-border)', marginBottom: 6 };
 
 type Tab = 'proposals' | 'signals' | 'policies' | 'revisions';
+
+const tabs: TopBarTabDef[] = [
+  { id: 'proposals', label: 'Propostas' },
+  { id: 'signals', label: 'Sinais' },
+  { id: 'policies', label: 'Políticas' },
+  { id: 'revisions', label: 'Revisões' },
+];
 
 export function ImprovementsView() {
   const [tab, setTab] = useState<Tab>('proposals');
 
   return (
     <section style={rootStyle} aria-label="Improvements">
-      <header style={headerStyle}>
-        <Icon name="Zap" size="md" />
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 16, fontWeight: 650 }}>Improvements</div>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 1 }}>Melhorias contínuas sugeridas pela IA.</div>
-        </div>
-      </header>
-      <div style={tabsStyle}>
-        {[
-          { id: 'proposals' as const, label: 'Propostas' },
-          { id: 'signals' as const, label: 'Sinais' },
-          { id: 'policies' as const, label: 'Políticas' },
-          { id: 'revisions' as const, label: 'Revisões' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            style={{
-              padding: '4px 14px',
-              borderRadius: 4,
-              border: 0,
-              background: tab === t.id ? 'var(--lk-panel)' : 'transparent',
-              color: tab === t.id ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-              fontSize: 11.5,
-              fontWeight: tab === t.id ? 600 : 500,
-              cursor: 'pointer',
-              boxShadow: tab === t.id ? 'var(--lk-sh-1)' : 'none',
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <TopBar
+        icon="Zap"
+        title="Improvements"
+        subtitle="Melhorias contínuas sugeridas pela IA."
+        tabs={tabs}
+        activeTab={tab}
+        onTabChange={(id) => setTab(id as Tab)}
+      />
       {tab === 'proposals' && <ProposalsTab />}
       {tab === 'signals' && <SignalsTab />}
       {tab === 'policies' && <PoliciesTab />}
@@ -79,9 +59,21 @@ function ProposalsTab() {
 
   return (
     <div style={listStyle}>
-      {proposalsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center', padding: 32 }}>Carregando…</div>}
-      {!proposalsQuery.isLoading && proposals.length === 0 && (
-        <EmptyState icon={Lightbulb} title="Nenhuma proposta" description="Propostas de melhoria aparecerão aqui quando a IA identificar oportunidades." />
+      {proposalsQuery.isLoading && <InlineStatus>Carregando propostas pendentes, aplicadas e rejeitadas.</InlineStatus>}
+      {proposalsQuery.isError && (
+        <InlineStatus tone="error">Não foi possível carregar propostas. Tente atualizar a Console antes de aplicar ou rejeitar melhorias.</InlineStatus>
+      )}
+      {(applyMutation.isError || rejectMutation.isError) && (
+        <InlineStatus tone="error" style={{ marginBottom: 8 }}>
+          {applyMutation.error?.message ?? rejectMutation.error?.message ?? 'A ação na proposta falhou.'}
+        </InlineStatus>
+      )}
+      {!proposalsQuery.isLoading && !proposalsQuery.isError && proposals.length === 0 && (
+        <EmptyState
+          icon={Lightbulb}
+          title="Propostas aparecerão após avaliação"
+          description="Quando a IA identificar uma melhoria concreta, ela entra aqui para revisão antes de ser aplicada."
+        />
       )}
       {proposals.map((p) => (
         <div key={p.id} style={rowStyle}>
@@ -94,10 +86,10 @@ function ProposalsTab() {
           {p.status === 'pending' && (
             <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
               <Button size="sm" variant="primary" onClick={() => applyMutation.mutate({ id: p.id })} disabled={applyMutation.isPending}>
-                Aplicar
+                {applyMutation.isPending ? 'Aplicando...' : 'Aplicar proposta'}
               </Button>
               <Button size="sm" onClick={() => rejectMutation.mutate({ id: p.id })} disabled={rejectMutation.isPending}>
-                Rejeitar
+                {rejectMutation.isPending ? 'Rejeitando...' : 'Rejeitar proposta'}
               </Button>
             </div>
           )}
@@ -113,9 +105,14 @@ function SignalsTab() {
 
   return (
     <div style={listStyle}>
-      {signalsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center', padding: 32 }}>Carregando…</div>}
-      {signals.length === 0 && !signalsQuery.isLoading && (
-        <EmptyState icon={Lightbulb} title="Nenhum sinal" description="Sinais de melhoria são coletados automaticamente durante conversas e execuções." />
+      {signalsQuery.isLoading && <InlineStatus>Carregando sinais coletados em conversas e execuções.</InlineStatus>}
+      {signalsQuery.isError && <InlineStatus tone="error">Não foi possível carregar sinais. As propostas existentes não foram alteradas.</InlineStatus>}
+      {signals.length === 0 && !signalsQuery.isLoading && !signalsQuery.isError && (
+        <EmptyState
+          icon={Lightbulb}
+          title="Sinais serão coletados automaticamente"
+          description="Conversas e execuções podem gerar sinais. Eles ficam aqui como matéria-prima para futuras propostas."
+        />
       )}
       {signals.map((s) => (
         <div key={s.id} style={rowStyle}>
@@ -136,7 +133,17 @@ function PoliciesTab() {
 
   return (
     <div style={listStyle}>
-      {policiesQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center', padding: 32 }}>Carregando…</div>}
+      {policiesQuery.isLoading && <InlineStatus>Carregando políticas de melhoria e limites de inatividade.</InlineStatus>}
+      {policiesQuery.isError && (
+        <InlineStatus tone="error">Não foi possível carregar políticas. Revise o serviço local antes de ajustar a automação.</InlineStatus>
+      )}
+      {!policiesQuery.isLoading && !policiesQuery.isError && policies.length === 0 && (
+        <EmptyState
+          icon={Lightbulb}
+          title="Políticas ainda não disponíveis"
+          description="Quando a política de melhoria for configurada, este painel mostrará modo, escopo e timeout."
+        />
+      )}
       {policies.map((p) => (
         <div key={p.id} style={{ ...rowStyle, display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1 }}>
@@ -158,9 +165,16 @@ function RevisionsTab() {
 
   return (
     <div style={listStyle}>
-      {revisionsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center', padding: 32 }}>Carregando…</div>}
-      {revisions.length === 0 && !revisionsQuery.isLoading && (
-        <EmptyState icon={Lightbulb} title="Nenhuma revisão" description="Revisões são criadas quando propostas são aplicadas." />
+      {revisionsQuery.isLoading && <InlineStatus>Carregando revisões aplicadas a partir de propostas.</InlineStatus>}
+      {revisionsQuery.isError && (
+        <InlineStatus tone="error">Não foi possível carregar revisões. O histórico de propostas aplicadas pode estar incompleto.</InlineStatus>
+      )}
+      {revisions.length === 0 && !revisionsQuery.isLoading && !revisionsQuery.isError && (
+        <EmptyState
+          icon={Lightbulb}
+          title="Revisões surgem após aplicar propostas"
+          description="Aplique uma proposta para registrar quem aplicou, o alvo revisado e o vínculo com a proposta original."
+        />
       )}
       {revisions.map((r) => (
         <div key={r.id} style={{ ...rowStyle, display: 'flex', alignItems: 'center', gap: 12 }}>

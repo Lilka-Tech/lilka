@@ -10,8 +10,10 @@ import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
-import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
+import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
+import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
@@ -42,6 +44,8 @@ import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case
 import { MessageRouter } from './inbound/routers/message.router';
 import { AgentAdapter } from './outbound/adapters/agent.adapter';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
+import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
+import { AcpStreamAdapter } from './outbound/adapters/acp-stream.adapter';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
@@ -69,11 +73,15 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     StepsModule,
     MemoriesModule,
     ImprovementsModule,
+    OAuthConnectionsModule,
   ],
   providers: [
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
+    { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
     MessagesRepository,
+    AcpProcessManager,
+    AcpStreamAdapter,
     GenerateConversationStreamUseCase,
     GenerateTaskStepMessageUseCase,
     UpdateMessageUseCase,

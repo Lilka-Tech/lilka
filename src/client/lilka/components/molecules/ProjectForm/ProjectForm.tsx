@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useState } from 'react';
+import { type FormEvent, useCallback, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Typography } from '../../ui/typography';
 import { FormField } from '../FormField/FormField';
@@ -18,6 +18,7 @@ export interface ProjectFormProps {
 const NAME_MAX = 100;
 const EMOJI_MAX = 10;
 const DESCRIPTION_MAX = 500;
+type ProjectFormErrors = Partial<Record<keyof ProjectFormValues, string>>;
 
 /**
  * ProjectForm — molecule form for creating / editing a project.
@@ -30,24 +31,50 @@ const DESCRIPTION_MAX = 500;
  * Performs client-side validation before calling `onSubmit`.
  */
 export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormProps) {
+  const generatedId = useId().replace(/:/g, '');
+  const fieldPrefix = `project-form-${generatedId}`;
+  const nameId = `${fieldPrefix}-name`;
+  const emojiId = `${fieldPrefix}-emoji`;
+  const descriptionId = `${fieldPrefix}-description`;
+  const descriptionHelperId = `${descriptionId}-helper`;
+  const descriptionErrorId = `${descriptionId}-error`;
   const [name, setName] = useState(initialValues?.name ?? '');
   const [emoji, setEmoji] = useState(initialValues?.emoji ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
-  const [errors, setErrors] = useState<{ name?: string }>({});
+  const [errors, setErrors] = useState<ProjectFormErrors>({});
+
+  const clearError = useCallback((field: keyof ProjectFormErrors) => {
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }, []);
 
   const validate = useCallback((): boolean => {
-    const next: { name?: string } = {};
+    const next: ProjectFormErrors = {};
     const trimmed = name.trim();
+    const trimmedEmoji = emoji.trim();
+    const trimmedDescription = description.trim();
 
     if (!trimmed) {
-      next.name = 'O nome do projeto é obrigatório';
+      next.name = 'Informe um nome para salvar o projeto.';
     } else if (trimmed.length > NAME_MAX) {
-      next.name = `O nome do projeto excede o limite de ${NAME_MAX} caracteres`;
+      next.name = `Use no máximo ${NAME_MAX} caracteres no nome do projeto.`;
+    }
+
+    if (trimmedEmoji.length > EMOJI_MAX) {
+      next.emoji = `Use no máximo ${EMOJI_MAX} caracteres no emoji.`;
+    }
+
+    if (trimmedDescription.length > DESCRIPTION_MAX) {
+      next.description = `Use no máximo ${DESCRIPTION_MAX} caracteres na descrição.`;
     }
 
     setErrors(next);
     return Object.keys(next).length === 0;
-  }, [name]);
+  }, [name, emoji, description]);
 
   const handleSubmit = useCallback(
     (e: FormEvent) => {
@@ -60,12 +87,12 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
       const trimmedEmoji = emoji.trim();
       if (trimmedEmoji) {
-        values.emoji = trimmedEmoji.slice(0, EMOJI_MAX);
+        values.emoji = trimmedEmoji;
       }
 
       const trimmedDescription = description.trim();
       if (trimmedDescription) {
-        values.description = trimmedDescription.slice(0, DESCRIPTION_MAX);
+        values.description = trimmedDescription;
       }
 
       onSubmit(values);
@@ -74,15 +101,15 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   );
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--spacing-2)]">
+    <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-[var(--spacing-2)]" noValidate>
       <FormField
-        id="project-name"
-        label="Nome"
-        placeholder="Nome do projeto"
+        id={nameId}
+        label="Nome do projeto"
+        placeholder="Ex: Planejamento Q3"
         value={name}
         onChange={(e) => {
           setName(e.target.value);
-          if (errors.name) setErrors({});
+          clearError('name');
         }}
         maxLength={NAME_MAX}
         errorText={errors.name}
@@ -90,41 +117,56 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
       />
 
       <FormField
-        id="project-emoji"
+        id={emojiId}
         label="Emoji"
         placeholder="Ex: 🚀"
         value={emoji}
-        onChange={(e) => setEmoji(e.target.value)}
+        onChange={(e) => {
+          setEmoji(e.target.value);
+          clearError('emoji');
+        }}
         maxLength={EMOJI_MAX}
-        helperText="Opcional"
+        helperText={`Opcional. Use um emoji ou texto curto, até ${EMOJI_MAX} caracteres.`}
+        errorText={errors.emoji}
       />
 
-      <div className="flex flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)] w-full">
-        <label htmlFor="project-description">
-          <Typography variant="label" className="text-[var(--on-surface-variant)]">
+      <div className="flex min-w-0 flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)] w-full">
+        <label htmlFor={descriptionId} className="min-w-0">
+          <Typography variant="label" className="block max-w-full [overflow-wrap:anywhere] text-[var(--on-surface-variant)]">
             Descrição
           </Typography>
         </label>
         <textarea
-          id="project-description"
-          placeholder="Descrição do projeto (opcional)"
+          id={descriptionId}
+          placeholder="O que esse projeto reúne?"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            clearError('description');
+          }}
           maxLength={DESCRIPTION_MAX}
           rows={3}
-          className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+          aria-describedby={errors.description ? descriptionErrorId : descriptionHelperId}
+          aria-invalid={Boolean(errors.description) || undefined}
+          className="flex min-h-24 min-w-0 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm leading-[1.55] text-foreground ring-offset-background placeholder:text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive"
         />
-        <Typography variant="body" color="surface-variant" className="text-xs mt-[var(--spacing-1)]">
-          Opcional
+        <Typography
+          id={errors.description ? descriptionErrorId : descriptionHelperId}
+          variant="body"
+          color={errors.description ? 'error' : 'surface-variant'}
+          role={errors.description ? 'alert' : undefined}
+          className="mt-[var(--spacing-1)] max-w-[65ch] [overflow-wrap:anywhere] text-xs leading-5"
+        >
+          {errors.description ?? `Opcional. Até ${DESCRIPTION_MAX} caracteres.`}
         </Typography>
       </div>
 
-      <div className="flex justify-end gap-[var(--spacing-3)]">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+      <div className="flex flex-col-reverse gap-[var(--spacing-3)] sm:flex-row sm:flex-wrap sm:justify-end">
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="min-h-11 px-4">
           Cancelar
         </Button>
-        <Button type="submit" variant="primary" size="sm">
-          Salvar
+        <Button type="submit" variant="primary" size="sm" className="min-h-11 px-4">
+          Salvar projeto
         </Button>
       </div>
     </form>

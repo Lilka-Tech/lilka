@@ -13,7 +13,7 @@ import { createPerplexity } from '@ai-sdk/perplexity';
 import { createReplicate } from '@ai-sdk/replicate';
 import { createTogetherAI } from '@ai-sdk/togetherai';
 import { createXai } from '@ai-sdk/xai';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -21,6 +21,9 @@ import { createOllama } from 'ollama-ai-provider-v2';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import type { AiModelConfig, ProviderFactory } from '@/server/shared/types/ai-provider.type';
 import { CustomOpenAiCompatibleProviderFactory } from './custom-openai.port';
+import type { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
+
+export const OAUTH_PROVIDER_ADAPTER = Symbol('OAUTH_PROVIDER_ADAPTER');
 
 @Injectable()
 export class AiPort {
@@ -28,7 +31,18 @@ export class AiPort {
     @InjectPinoLogger(AiPort.name)
     private readonly logger: PinoLogger,
     private readonly customOpenAiCompatibleProviderFactory: CustomOpenAiCompatibleProviderFactory,
+    @Inject(OAUTH_PROVIDER_ADAPTER) @Optional()
+    private readonly oauthProviderAdapter?: OAuthProviderAdapter,
   ) {}
+
+  async getModelInstanceAsync(model: AiModelConfig): Promise<LanguageModel> {
+    if (this.oauthProviderAdapter?.isOAuthProvider(model.provider.name)) {
+      const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name);
+      if (instance) return instance;
+      throw new Error(`OAuth connection not available for ${model.provider.name}. Please reconnect your account.`);
+    }
+    return this.getModelInstance(model);
+  }
 
   getModelInstance(model: AiModelConfig): LanguageModel {
     this.logger.info(`Creating model instance for ${model.name}`);

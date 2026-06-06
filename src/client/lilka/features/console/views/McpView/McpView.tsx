@@ -1,15 +1,17 @@
 // @ts-nocheck
+import { Plug } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { TopBar, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
+import { TopBar } from '@/client/lilka/components/molecules/TopBar';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 
-type DraftTransport = 'stdio' | 'streamable-http';
-type ServerTransport = DraftTransport | 'sse';
+type ServerTransport = 'stdio' | 'streamable-http' | 'sse';
 type ConnectStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'disconnected';
 type ServerStatus = { status: ConnectStatus; lastError: string | null };
 
@@ -30,29 +32,25 @@ function isMcpConnected(mcp: McpServer): boolean {
 
 type McpDraft = {
   name: string;
-  transport: DraftTransport;
   command: string;
   args: string;
-  url: string;
   env: string;
 };
 
 const emptyDraft = (): McpDraft => ({
   name: '',
-  transport: 'stdio',
   command: '',
   args: '',
-  url: '',
   env: '',
 });
 
-function normalizeTransport(transport: ServerTransport): DraftTransport {
-  return transport === 'sse' ? 'streamable-http' : transport;
-}
-
-function isRemoteTransport(transport: DraftTransport | ServerTransport): boolean {
-  return normalizeTransport(transport) === 'streamable-http';
-}
+const rootStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  background: 'var(--lk-bg)',
+};
 
 const splitStyle: CSSProperties = {
   flex: 1,
@@ -139,21 +137,14 @@ function formatEnv(envData: Record<string, string> | null | undefined): string {
 function draftFromServer(mcp: McpServer): McpDraft {
   return {
     name: mcp.name,
-    transport: normalizeTransport(mcp.transport),
     command: mcp.command ?? '',
     args: formatArgs(mcp.args),
-    url: mcp.url ?? '',
     env: formatEnv(mcp.envData),
   };
 }
 
 function endpointLabel(mcp: McpServer): string {
-  if (isRemoteTransport(mcp.transport)) return mcp.url ?? 'URL não configurada';
   return [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') || 'Comando não configurado';
-}
-
-function transportLabel(transport: DraftTransport | ServerTransport): DraftTransport {
-  return normalizeTransport(transport);
 }
 
 /**
@@ -251,7 +242,7 @@ export function McpView() {
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const isConnecting = connectMutation.isPending || disconnectMutation.isPending;
-  const canSave = draft.name.trim().length > 0 && (draft.transport === 'stdio' ? draft.command.trim().length > 0 : draft.url.trim().length > 0) && !isSaving;
+  const canSave = draft.name.trim().length > 0 && draft.command.trim().length > 0 && !isSaving;
 
   const selectServer = (mcp: McpServer) => {
     setSelectedId(mcp.id);
@@ -272,18 +263,17 @@ export function McpView() {
   const save = async () => {
     const name = draft.name.trim();
     const command = draft.command.trim();
-    const url = draft.url.trim();
-    if (!name || (draft.transport === 'stdio' && !command) || (isRemoteTransport(draft.transport) && !url)) return;
+    if (!name || !command) return;
 
     setFormError(null);
     setStatusMessage(null);
 
     const payload = {
       name,
-      transport: draft.transport,
-      command: draft.transport === 'stdio' ? command : undefined,
-      args: draft.transport === 'stdio' ? parseArgs(draft.args) : undefined,
-      url: isRemoteTransport(draft.transport) ? url : undefined,
+      transport: 'stdio' as const,
+      command,
+      args: parseArgs(draft.args),
+      url: undefined,
       envData: parseEnv(draft.env),
     };
 
@@ -325,22 +315,32 @@ export function McpView() {
   const editorTitle = isCreating ? 'Novo servidor MCP' : selected ? selected.name : 'Selecione um servidor';
 
   return (
-    <>
+    <section style={rootStyle} aria-label="MCP">
       <TopBar
-        title={<TopBarTitle icon="Web" title="MCP" subtitle="Servidores e conectores externos do Model Context Protocol." after={<Chip>{editorTitle}</Chip>} />}
+        icon="Web"
+        title="MCP"
+        subtitle="Servidores locais do Model Context Protocol via stdio."
         right={
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
-            Novo servidor
-          </Button>
+          <>
+            <Chip>{editorTitle}</Chip>
+            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
+              Novo servidor
+            </Button>
+          </>
         }
       />
       <div style={splitStyle}>
         <aside style={railStyle} aria-label="Lista de servidores MCP">
           <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {statusMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12 }}>{statusMessage}</div>}
+            {statusMessage && (
+              <InlineStatus tone="success" compact>
+                {statusMessage}
+              </InlineStatus>
+            )}
             <div style={{ position: 'relative' }}>
               <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
               <input
+                aria-label="Buscar servidor MCP"
                 placeholder="Buscar MCP..."
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -392,18 +392,25 @@ export function McpView() {
                       className="lk-mono"
                       style={{ fontSize: 11.5, lineHeight: 1.35, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                     >
-                      {transportLabel(mcp.transport)} · {status === 'idle' ? 'não testado' : status}
+                      {endpointLabel(mcp)} · {status === 'idle' ? 'não testado' : status}
                     </div>
                   </div>
                 </button>
               );
             })}
-            {filteredServers.length === 0 && !mcpsQuery.isLoading && (
-              <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, padding: '6px 8px' }}>
-                {servers.length === 0 ? 'Nenhum servidor MCP conectado.' : 'Nenhum servidor encontrado.'}
-              </div>
+            {mcpsQuery.isLoading ? <InlineStatus compact>Carregando servidores MCP e ferramentas descobertas.</InlineStatus> : null}
+            {mcpsQuery.isError ? (
+              <InlineStatus tone="error" compact>
+                Não foi possível carregar servidores MCP. Verifique o serviço local antes de conectar ou editar.
+              </InlineStatus>
+            ) : null}
+            {filteredServers.length === 0 && !mcpsQuery.isLoading && !mcpsQuery.isError && (
+              <InlineStatus compact>
+                {servers.length === 0
+                  ? 'Cadastre um servidor stdio para expor ferramentas ao workspace.'
+                  : 'A busca não encontrou servidores. Limpe o filtro para voltar à lista.'}
+              </InlineStatus>
             )}
-            {mcpsQuery.isLoading ? <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: '6px 8px' }}>Carregando...</div> : null}
           </div>
         </aside>
 
@@ -414,66 +421,41 @@ export function McpView() {
                 <Icon name="Web" size="md" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 650, fontSize: 15 }}>{isCreating ? 'Novo servidor MCP' : 'Configuração do MCP'}</div>
-                  <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Configure transporte, endpoint e variáveis de ambiente.</div>
+                  <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Configure comando, argumentos e variáveis de ambiente.</div>
                 </div>
                 {selected ? <ConnectionChip status={statuses[selected.id]?.status ?? (isMcpConnected(selected) ? 'connected' : 'idle')} /> : null}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: 10 }}>
+              <label style={labelStyle}>
+                <span style={labelTextStyle}>Nome</span>
+                <input
+                  value={draft.name}
+                  onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                  placeholder="github"
+                  style={inputStyle}
+                />
+              </label>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 10 }}>
                 <label style={labelStyle}>
-                  <span style={labelTextStyle}>Nome</span>
+                  <span style={labelTextStyle}>Comando</span>
                   <input
-                    value={draft.name}
-                    onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-                    placeholder="github"
+                    value={draft.command}
+                    onChange={(event) => setDraft((current) => ({ ...current, command: event.target.value }))}
+                    placeholder="npx"
                     style={inputStyle}
                   />
                 </label>
                 <label style={labelStyle}>
-                  <span style={labelTextStyle}>Transporte</span>
-                  <select
-                    value={draft.transport}
-                    onChange={(event) => setDraft((current) => ({ ...current, transport: event.target.value as DraftTransport }))}
+                  <span style={labelTextStyle}>Argumentos</span>
+                  <input
+                    value={draft.args}
+                    onChange={(event) => setDraft((current) => ({ ...current, args: event.target.value }))}
+                    placeholder="-y, @modelcontextprotocol/server-github"
                     style={inputStyle}
-                  >
-                    <option value="stdio">stdio</option>
-                    <option value="streamable-http">streamable-http</option>
-                  </select>
+                  />
                 </label>
               </div>
-
-              {draft.transport === 'stdio' ? (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 10 }}>
-                  <label style={labelStyle}>
-                    <span style={labelTextStyle}>Comando</span>
-                    <input
-                      value={draft.command}
-                      onChange={(event) => setDraft((current) => ({ ...current, command: event.target.value }))}
-                      placeholder="npx"
-                      style={inputStyle}
-                    />
-                  </label>
-                  <label style={labelStyle}>
-                    <span style={labelTextStyle}>Argumentos</span>
-                    <input
-                      value={draft.args}
-                      onChange={(event) => setDraft((current) => ({ ...current, args: event.target.value }))}
-                      placeholder="-y, @modelcontextprotocol/server-github"
-                      style={inputStyle}
-                    />
-                  </label>
-                </div>
-              ) : (
-                <label style={labelStyle}>
-                  <span style={labelTextStyle}>URL</span>
-                  <input
-                    value={draft.url}
-                    onChange={(event) => setDraft((current) => ({ ...current, url: event.target.value }))}
-                    placeholder="https://example.com/mcp"
-                    style={inputStyle}
-                  />
-                </label>
-              )}
 
               <label style={labelStyle}>
                 <span style={labelTextStyle}>Variáveis de ambiente</span>
@@ -525,7 +507,11 @@ export function McpView() {
                 </div>
               ) : null}
 
-              {formError && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{formError}</div>}
+              {formError && (
+                <InlineStatus tone="error" compact>
+                  {formError}
+                </InlineStatus>
+              )}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                 {selected ? (
@@ -574,7 +560,12 @@ export function McpView() {
               </div>
             </div>
           ) : (
-            <div style={{ color: 'var(--lk-fg-3)', fontSize: 13 }}>Selecione um servidor MCP ou crie um novo.</div>
+            <EmptyState
+              icon={Plug}
+              title="Configure um servidor MCP"
+              description="Servidores MCP adicionam ferramentas locais ao workspace. Crie um servidor stdio ou selecione um item existente para revisar comando, argumentos e ambiente."
+              actions={[{ label: 'Novo servidor MCP', variant: 'primary', onClick: startCreate }]}
+            />
           )}
         </section>
       </div>
@@ -597,7 +588,7 @@ export function McpView() {
           deleteMutation.mutate({ id: pendingDelete.id });
         }}
       />
-    </>
+    </section>
   );
 }
 

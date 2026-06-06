@@ -31,7 +31,7 @@ export class ResolveAppearanceIconsUseCase {
   ) {
     const assetKey = item.kind === 'folder' ? this.identifyFolderIconKey(item, theme.definition) : this.identifyFileIconKey(item, theme.definition);
 
-    return this.createResolutionResult(assetKey, item.kind, theme.assets);
+    return this.createResolutionResult(assetKey ?? this.identifyFallbackIconKey(item.kind, item.expanded, theme.fallback), item.kind, theme.assets);
   }
 
   private createResolutionResult(assetKey: string | null, kind: 'file' | 'folder', assets: Record<string, string>) {
@@ -63,12 +63,15 @@ export class ResolveAppearanceIconsUseCase {
   }
 
   private resolveExpandedFolderKey(lookupNames: string[], definition: Record<string, unknown>): string | null {
-    const specificMatch = this.findFirstMatch(this.ensureRecord(definition.folderNamesExpanded), lookupNames);
+    const specificMatch =
+      this.findFirstMatch(this.ensureRecord(definition.folderNamesExpanded), lookupNames) ??
+      this.findFirstMatch(this.ensureRecord(definition.folderIcons), lookupNames);
     return specificMatch ?? this.ensureValidString(definition.folderExpanded);
   }
 
   private resolveStandardFolderKey(lookupNames: string[], definition: Record<string, unknown>): string | null {
     return (
+      this.findFirstMatch(this.ensureRecord(definition.folderIcons), lookupNames) ??
       this.findFirstMatch(this.ensureRecord(definition.folderNames), lookupNames) ??
       this.ensureValidString(definition.folder) ??
       this.ensureValidString(definition.folderExpanded)
@@ -88,11 +91,18 @@ export class ResolveAppearanceIconsUseCase {
   }
 
   private findFileMatchByName(item: { name: string; path?: string }, definition: Record<string, unknown>) {
-    return this.findFirstMatch(this.ensureRecord(definition.fileNames), this.generateFolderLookupNames(item));
+    const lookupNames = this.generateFolderLookupNames(item);
+    return (
+      this.findFirstMatch(this.ensureRecord(definition.fileIcons), lookupNames) ?? this.findFirstMatch(this.ensureRecord(definition.fileNames), lookupNames)
+    );
   }
 
   private findFileMatchByExtension(item: { name: string; extension?: string }, definition: Record<string, unknown>) {
-    return this.findFirstMatch(this.ensureRecord(definition.fileExtensions), this.generateFileExtensionPossibilities(item));
+    const lookupNames = this.generateFileExtensionPossibilities(item);
+    return (
+      this.findFirstMatch(this.ensureRecord(definition.fileIcons), lookupNames) ??
+      this.findFirstMatch(this.ensureRecord(definition.fileExtensions), lookupNames)
+    );
   }
 
   private findFileMatchByLanguage(item: { languageId?: string }, definition: Record<string, unknown>) {
@@ -158,6 +168,12 @@ export class ResolveAppearanceIconsUseCase {
 
   private sanitizeKeyForComparison(key: string): string {
     return key.toLowerCase().replace(/^\./, '');
+  }
+
+  private identifyFallbackIconKey(kind: 'file' | 'folder', expanded: boolean | undefined, fallback: Record<string, unknown> | null): string | null {
+    if (kind === 'file') return this.ensureValidString(fallback?.file);
+    if (expanded) return this.ensureValidString(fallback?.folderOpen) ?? this.ensureValidString(fallback?.folder);
+    return this.ensureValidString(fallback?.folder) ?? this.ensureValidString(fallback?.folderOpen);
   }
 
   private getEmbeddedImageData(value: string): string | null {

@@ -32,12 +32,20 @@ export function messageContentToText(content: RenderableMessageContent | null | 
 
 export function MessageContent({ content }: { content: RenderableMessageContent }) {
   const parts = typeof content === 'string' ? [{ type: 'text' as const, text: content }] : content;
+  const visibleParts = parts.filter((part) => part.type !== 'text' || part.text.trim().length > 0);
+  if (visibleParts.length === 0) {
+    return (
+      <span style={{ color: 'var(--lk-fg-3)' }} role="note">
+        Mensagem sem conteúdo visível.
+      </span>
+    );
+  }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {parts.map((part) => {
+    <div style={{ display: 'flex', minWidth: 0, maxWidth: '100%', flexDirection: 'column', gap: 8 }}>
+      {visibleParts.map((part) => {
         if (part.type === 'text') {
           return (
-            <span key={`text-${part.text.slice(0, 32)}`} style={{ whiteSpace: 'pre-wrap' }}>
+            <span key={`text-${part.text.slice(0, 32)}`} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }} dir="auto">
               {part.text}
             </span>
           );
@@ -56,6 +64,7 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
                 borderRadius: 6,
                 border: '1px solid var(--lk-border)',
                 background: 'var(--lk-bg)',
+                display: 'block',
               }}
             />
           );
@@ -70,6 +79,7 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
               display: 'inline-flex',
               width: 'fit-content',
               maxWidth: '100%',
+              minWidth: 0,
               alignItems: 'center',
               gap: 6,
               padding: '4px 8px',

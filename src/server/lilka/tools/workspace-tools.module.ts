@@ -3,6 +3,7 @@ import { AgencyModule } from '../agencies/agencies.module';
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { McpsModule } from '../mcps/mcps.module';
+import { MemoriesModule } from '../memories/memories.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { SkillsModule } from '../skills/skills.module';
 import { StepsModule } from '../steps/steps.module';
@@ -17,6 +18,7 @@ import { AgencyTools } from './outbound/tools/lilka/agency.tools';
 import { AgentTools } from './outbound/tools/lilka/agent.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
 import { McpTools } from './outbound/tools/lilka/mcp.tools';
+import { MemoryTools } from './outbound/tools/lilka/memory.tools';
 import { ProjectTools } from './outbound/tools/lilka/project.tools';
 import { SkillTools } from './outbound/tools/lilka/skill.tools';
 import { StepTools } from './outbound/tools/lilka/step.tools';
@@ -35,6 +37,7 @@ import { ToolsModule } from './tools.module';
     CommandsModule,
     SkillsModule,
     McpsModule,
+    MemoriesModule,
     TriggersModule,
     TasksModule,
     ProjectsModule,
@@ -49,6 +52,7 @@ import { ToolsModule } from './tools.module';
     CommandTools,
     SkillTools,
     McpTools,
+    MemoryTools,
     TriggerTools,
     TaskTools,
     WorkspaceToolsMappers,

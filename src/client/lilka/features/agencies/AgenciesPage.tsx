@@ -1,11 +1,14 @@
 // @ts-nocheck
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
-import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { AgenciesSidebar } from '@/client/lilka/features/chat/components/AgenciesSidebar';
 import { AgencyKanbanPane } from '@/client/lilka/features/chat/components/AgencyKanbanPane';
-import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 
@@ -31,9 +34,7 @@ const emptyStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  padding: 32,
-  color: 'var(--lk-fg-3)',
-  fontSize: 13,
+  padding: 24,
 };
 
 export function AgenciesPage() {
@@ -72,6 +73,7 @@ export function AgenciesPage() {
         />
       </WorkspaceSidebar>
       <main style={mainStyle} aria-label="Gerenciamento de agências">
+        <h1 className="lk-sr-only">Gerenciamento de agências</h1>
         {activeAgencyId ? (
           <AgencyKanbanPane
             agencyId={activeAgencyId}
@@ -80,7 +82,29 @@ export function AgenciesPage() {
             onAgencyDeleted={() => setActiveAgencyId(null)}
           />
         ) : (
-          <div style={emptyStyle}>{agenciesQuery.isLoading ? 'Carregando agências.' : 'Nenhuma agência criada ainda.'}</div>
+          <div style={emptyStyle}>
+            {agenciesQuery.isLoading ? (
+              <EmptyState
+                icon="Refresh"
+                title="Carregando agências"
+                description="A lista de agências está sendo preparada para selecionar o próximo fluxo."
+                density="fill"
+                role="status"
+              />
+            ) : (
+              <EmptyState
+                icon="Agency"
+                title="Crie uma agência para orquestrar agentes"
+                description="Agências organizam etapas executáveis, responsáveis e histórico de execuções em uma fila acompanhável."
+                density="fill"
+                role="status"
+              >
+                <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setNewAgencyOpen(true)}>
+                  Criar agência
+                </Button>
+              </EmptyState>
+            )}
+          </div>
         )}
       </main>
 

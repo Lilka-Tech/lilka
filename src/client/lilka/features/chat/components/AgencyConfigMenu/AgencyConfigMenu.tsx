@@ -18,6 +18,7 @@ export function AgencyConfigMenu({ onAction }: AgencyConfigMenuProps) {
     <ActionMenu
       items={MENU_ITEMS}
       onAction={onAction}
+      ariaLabel="Ações da agência"
       trigger={(open, toggle) => (
         <Button size="sm" aria-label="Configuração da agência" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
           Configuração

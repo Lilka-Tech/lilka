@@ -36,6 +36,27 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
     }
   }
 
+  async createAgentTask(agentId: string, input: string): Promise<Result<{ id: string }>> {
+    this.logger.info({ agentId, input }, 'Creating agent task');
+    try {
+      const task = await this.createTaskUseCase.execute({
+        type: TaskType.AGENT,
+        agentId,
+        input,
+      });
+      if (!task) {
+        this.logger.error({ agentId, input }, 'Failed to create agent task');
+        return [null, new Error('Failed to create task')];
+      }
+      this.logger.info({ taskId: task.id }, 'Agent task created');
+      return [{ id: task.id }, null];
+    } catch (error) {
+      const taskError = error instanceof Error ? error : new Error(String(error));
+      this.logger.error({ agentId, input, error: taskError.message }, 'Failed to create agent task');
+      return [null, taskError];
+    }
+  }
+
   executeSafely(taskId: string): void {
     this.logger.info({ taskId }, 'Executing task safely');
     this.executeTaskUseCase.execute(taskId).catch((err) => {

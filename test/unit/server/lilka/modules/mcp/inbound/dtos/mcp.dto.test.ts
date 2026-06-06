@@ -58,6 +58,23 @@ describe('MCP DTOs', () => {
     }
   });
 
+  it('accepts nullable optional fields returned by TypeORM for stdio responses', () => {
+    const result = McpResponseSchema.safeParse({
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Local MCP',
+      transport: 'stdio',
+      command: 'node',
+      args: ['server.js'],
+      url: null,
+      envData: null,
+      tools: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   it('rejects denied stdio commands', () => {
     process.env.LILKA_MCP_STDIO_ALLOWLIST = 'node';
 

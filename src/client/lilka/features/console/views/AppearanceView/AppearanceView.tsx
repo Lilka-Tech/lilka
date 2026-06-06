@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import type { ColorThemeManifest, IconThemeManifest } from '@/server/shared/schemas/appearance-schemas';
 import { createThemeDraft, sourceLabel, type ThemeDraft, themeDraftFromLocal, themeDraftToArtifact } from './appearanceView.mappers';
 import { useAppearanceIcons } from './useAppearanceIcons';
@@ -36,26 +38,39 @@ const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 10,
+  minWidth: 0,
 };
 
 const tabButtonStyle: CSSProperties = {
-  height: 32,
+  minHeight: 44,
   display: 'inline-flex',
   alignItems: 'center',
   gap: 8,
-  padding: '0 10px',
+  padding: '0 12px',
   border: 0,
   borderRadius: 8,
   fontSize: 12.5,
   fontWeight: 500,
   fontFamily: 'var(--lk-ff)',
   cursor: 'pointer',
+  whiteSpace: 'nowrap',
+  flex: '0 0 auto',
+};
+
+const tabListStyle: CSSProperties = {
+  padding: '12px 22px 0',
+  display: 'flex',
+  gap: 4,
+  borderBottom: '1px solid var(--lk-border)',
+  overflowX: 'auto',
+  minWidth: 0,
 };
 
 const panelStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 'var(--lk-r-sm)',
   background: 'var(--lk-panel)',
+  minWidth: 0,
 };
 
 const responsiveManagerGridStyle: CSSProperties = {
@@ -73,12 +88,13 @@ const fieldLabelStyle: CSSProperties = {
   fontSize: 11,
   color: 'var(--lk-fg-3)',
   fontWeight: 600,
+  minWidth: 0,
 };
 
 const inputStyle: CSSProperties = {
   width: '100%',
   minWidth: 0,
-  height: 30,
+  minHeight: 44,
   borderRadius: 6,
   border: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
@@ -90,8 +106,53 @@ const inputStyle: CSSProperties = {
 
 const colorInputStyle: CSSProperties = {
   ...inputStyle,
+  width: 44,
+  flex: '0 0 44px',
   padding: 2,
   cursor: 'pointer',
+};
+
+const colorFieldControlStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  minWidth: 0,
+};
+
+const colorTextInputStyle: CSSProperties = {
+  ...inputStyle,
+  fontFamily: 'var(--lk-ff-mono)',
+  textTransform: 'uppercase',
+};
+
+const listBodyStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+  padding: 10,
+  minWidth: 0,
+};
+
+const listItemStyle: CSSProperties = {
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  padding: 10,
+  minWidth: 0,
+};
+
+const actionRowStyle: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'flex-end',
+  gap: 6,
+  marginTop: 8,
+  flexWrap: 'wrap',
+};
+
+const helperTextStyle: CSSProperties = {
+  fontSize: 11.5,
+  lineHeight: 1.45,
+  color: 'var(--lk-fg-3)',
+  overflowWrap: 'anywhere',
 };
 
 export function AppearanceView() {
@@ -109,20 +170,18 @@ export function AppearanceView() {
   };
 
   return (
-    <section style={rootStyle} aria-label="Aparência do Console">
+    <section style={rootStyle} aria-label="Aparência do Agent Stack">
       <header style={headerStyle}>
         <Icon name="Settings" size="md" />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 650 }}>Aparência</div>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Temas de cor e iconografia para Code e Cowork.</div>
+          <div style={{ fontSize: 16, fontWeight: 650, overflowWrap: 'anywhere' }}>Aparência</div>
+          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+            Temas de cor e iconografia usados em Code e Cowork.
+          </div>
         </div>
       </header>
 
-      <div
-        style={{ padding: '12px 22px 0', display: 'flex', gap: 4, borderBottom: '1px solid var(--lk-border)' }}
-        role="tablist"
-        aria-label="Seções de aparência"
-      >
+      <div style={tabListStyle} role="tablist" aria-label="Seções de aparência">
         {TABS.map((item) => {
           const active = item.id === tab;
           const tabId = `appearance-tab-${item.id}`;
@@ -174,6 +233,7 @@ function ThemeManager() {
   const { activeThemeId, availableThemes, busy, errorMessage, isLoading, localThemes, message, removeTheme, saveTheme, selectTheme } = useAppearanceThemes();
   const selectedTheme = useMemo(() => localThemes.find((theme) => theme.id === activeThemeId) ?? localThemes[0] ?? null, [activeThemeId, localThemes]);
   const [draft, setDraft] = useState<ThemeDraft>(() => (selectedTheme ? themeDraftFromLocal(selectedTheme) : createThemeDraft()));
+  const hasThemes = availableThemes.length > 0;
 
   useEffect(() => {
     setDraft(selectedTheme ? themeDraftFromLocal(selectedTheme) : createThemeDraft());
@@ -188,8 +248,25 @@ function ThemeManager() {
     <div style={responsiveManagerGridStyle}>
       <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <PanelHeader icon="Settings" title="Temas disponíveis" meta={`${availableThemes.length} itens`} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 10 }}>
-          <InlineStatus error={errorMessage} message={message} />
+        <div style={listBodyStyle}>
+          {errorMessage ? (
+            <InlineStatus tone="error" icon="X" compact>
+              Não foi possível atualizar a aparência. {errorMessage}
+            </InlineStatus>
+          ) : message ? (
+            <InlineStatus tone="success" icon="Check" compact>
+              {message}
+            </InlineStatus>
+          ) : null}
+          {isLoading ? <SmallMutedText role="status">Carregando temas salvos...</SmallMutedText> : null}
+          {!isLoading && !hasThemes ? (
+            <EmptyState
+              icon="Settings"
+              title="Nenhum tema instalado"
+              description="Salve o rascunho ao lado para criar um tema local. Temas instalados aparecerão nesta lista."
+              density="inline"
+            />
+          ) : null}
           {availableThemes.map((theme) => (
             <ThemeListItem
               key={theme.id}
@@ -202,7 +279,6 @@ function ThemeManager() {
               disabled={busy}
             />
           ))}
-          {isLoading ? <SmallMutedText>Carregando temas...</SmallMutedText> : null}
         </div>
       </div>
 
@@ -212,6 +288,7 @@ function ThemeManager() {
         onChange={setDraft}
         onSave={() => void handleSaveTheme()}
         sourceName={selectedTheme?.name ?? 'Tema custom'}
+        saving={busy}
       />
     </div>
   );
@@ -219,13 +296,31 @@ function ThemeManager() {
 
 function IconThemeManager() {
   const { activeIconThemeId, availableIconThemes, busy, errorMessage, isLoading, message, removeIconTheme, selectIconTheme } = useAppearanceIcons();
+  const hasIconThemes = availableIconThemes.length > 0;
 
   return (
     <div style={responsiveManagerGridStyle}>
       <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <PanelHeader icon="File" title="Ícones disponíveis" meta={`${availableIconThemes.length} itens`} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 10 }}>
-          <InlineStatus error={errorMessage} message={message} />
+        <div style={listBodyStyle}>
+          {errorMessage ? (
+            <InlineStatus tone="error" icon="X" compact>
+              Não foi possível atualizar a aparência. {errorMessage}
+            </InlineStatus>
+          ) : message ? (
+            <InlineStatus tone="success" icon="Check" compact>
+              {message}
+            </InlineStatus>
+          ) : null}
+          {isLoading ? <SmallMutedText role="status">Carregando temas de ícones...</SmallMutedText> : null}
+          {!isLoading && !hasIconThemes ? (
+            <EmptyState
+              icon="File"
+              title="Nenhum tema de ícones instalado"
+              description="Instale ou adicione um pacote de ícones para aplicar em Code e Cowork."
+              density="inline"
+            />
+          ) : null}
           {availableIconThemes.map((theme) => (
             <IconThemeListItem
               key={theme.id}
@@ -240,7 +335,6 @@ function IconThemeManager() {
               disabled={busy}
             />
           ))}
-          {isLoading ? <SmallMutedText>Carregando ícones...</SmallMutedText> : null}
         </div>
       </div>
     </div>
@@ -249,10 +343,14 @@ function IconThemeManager() {
 
 function PanelHeader({ icon, title, meta }: { icon: IconName; title: string; meta?: string }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--lk-border)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--lk-border)', minWidth: 0 }}>
       <Icon name={icon} size="sm" />
-      <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 650 }}>{title}</div>
-      {meta ? <Chip>{meta}</Chip> : null}
+      <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+      {meta ? (
+        <Chip style={{ maxWidth: 180, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={meta}>
+          {meta}
+        </Chip>
+      ) : null}
     </div>
   );
 }
@@ -275,18 +373,20 @@ function ThemeListItem({
   disabled?: boolean;
 }) {
   return (
-    <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)', padding: 10 }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+    <div style={{ ...listItemStyle, background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
         <ThemePreview theme={theme} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{theme.label}</div>
+          <div title={theme.label} style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {theme.label}
+          </div>
           <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {sourceLabel(theme.sourceExtensionId)}
           </div>
         </div>
         {active ? <Chip tone="ok">ativo</Chip> : null}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 8 }}>
+      <div style={actionRowStyle}>
         {editable ? (
           <Button size="sm" variant="ghost" onClick={onEdit}>
             Editar
@@ -294,11 +394,11 @@ function ThemeListItem({
         ) : null}
         {!active ? (
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onRemove(theme.id)} leftIcon={<Icon name="Trash" size="sm" />}>
-            Desinstalar
+            Remover tema
           </Button>
         ) : null}
         <Button size="sm" variant={active ? 'default' : 'primary'} disabled={disabled || active} onClick={() => onSelect(theme.id)}>
-          {active ? 'Selecionado' : 'Selecionar'}
+          {disabled && !active ? 'Aplicando...' : active ? 'Selecionado' : 'Aplicar tema'}
         </Button>
       </div>
     </div>
@@ -328,11 +428,13 @@ function IconThemeListItem({
 }) {
   const active = activeCode || activeCowork || activeDefault;
   return (
-    <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)', padding: 10 }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+    <div style={{ ...listItemStyle, background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
         <Icon name="File" size="sm" style={{ color: 'var(--lk-accent)' }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{theme.label}</div>
+          <div title={theme.label} style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {theme.label}
+          </div>
           <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {sourceLabel(theme.sourceExtensionId)}
           </div>
@@ -345,7 +447,7 @@ function IconThemeListItem({
         {theme.capabilities?.font ? <Chip>font</Chip> : null}
         {theme.capabilities?.svg ? <Chip>svg</Chip> : null}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 8 }}>
+      <div style={actionRowStyle}>
         {editable ? (
           <Button size="sm" variant="ghost" onClick={onEdit}>
             Editar
@@ -353,11 +455,11 @@ function IconThemeListItem({
         ) : null}
         {!active ? (
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onRemove(theme.id)} leftIcon={<Icon name="Trash" size="sm" />}>
-            Desinstalar
+            Remover ícones
           </Button>
         ) : null}
-        <Button size="sm" variant={active ? 'default' : 'primary'} disabled={disabled} onClick={() => onSelect(theme.id)}>
-          Aplicar
+        <Button size="sm" variant={active ? 'default' : 'primary'} disabled={disabled || active} onClick={() => onSelect(theme.id)}>
+          {disabled && !active ? 'Aplicando...' : active ? 'Selecionado' : 'Aplicar ícones'}
         </Button>
       </div>
     </div>
@@ -385,29 +487,33 @@ function ThemeSurfaceEditor({
   onChange,
   onSave,
   sourceName,
+  saving,
 }: {
   draft: ThemeDraft;
   busy: boolean;
   onChange: (draft: ThemeDraft) => void;
   onSave: () => void;
   sourceName: string;
+  saving: boolean;
 }) {
   const artifact = useMemo(() => themeDraftToArtifact(draft), [draft]);
   const editorColors = artifact.editor.colors as Record<string, string>;
   const update = <Key extends keyof ThemeDraft>(key: Key, value: ThemeDraft[Key]) => onChange({ ...draft, [key]: value });
+  const canSave = Boolean(draft.name.trim() && draft.semver.trim()) && !busy;
 
   return (
     <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       <PanelHeader icon="Settings" title="Editor visual" meta={sourceName} />
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={helperTextStyle}>Edite o tema local que será salvo para Code e Cowork. Nome e versão são obrigatórios.</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
           <label style={fieldLabelStyle}>
-            Nome
-            <input value={draft.name} onChange={(event) => update('name', event.target.value)} style={inputStyle} />
+            Nome do tema
+            <input value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="One Dark Modern" style={inputStyle} />
           </label>
           <label style={fieldLabelStyle}>
             Versão
-            <input value={draft.semver} onChange={(event) => update('semver', event.target.value)} style={inputStyle} />
+            <input value={draft.semver} onChange={(event) => update('semver', event.target.value)} placeholder="1.0.0" style={inputStyle} />
           </label>
           <label style={fieldLabelStyle}>
             Modo
@@ -420,17 +526,22 @@ function ThemeSurfaceEditor({
 
         <label style={fieldLabelStyle}>
           Descrição
-          <input value={draft.description} onChange={(event) => update('description', event.target.value)} style={inputStyle} />
+          <input
+            value={draft.description}
+            onChange={(event) => update('description', event.target.value)}
+            placeholder="Uso recomendado ou origem do tema"
+            style={inputStyle}
+          />
         </label>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
-          <ColorField label="Background" value={draft.background} onChange={(value) => update('background', value)} />
+          <ColorField label="Fundo" value={draft.background} onChange={(value) => update('background', value)} />
           <ColorField label="Panel" value={draft.panel} onChange={(value) => update('panel', value)} />
           <ColorField label="Texto" value={draft.foreground} onChange={(value) => update('foreground', value)} />
           <ColorField label="Accent" value={draft.accent} onChange={(value) => update('accent', value)} />
           <ColorField label="Borda" value={draft.border} onChange={(value) => update('border', value)} />
           <label style={fieldLabelStyle}>
-            Fit
+            Ajuste da imagem
             <select
               value={draft.backgroundFit}
               onChange={(event) => update('backgroundFit', event.target.value as ThemeDraft['backgroundFit'])}
@@ -444,11 +555,11 @@ function ThemeSurfaceEditor({
         </div>
 
         <label style={fieldLabelStyle}>
-          Imagem
+          Imagem de fundo
           <input
             value={draft.backgroundImage}
             onChange={(event) => update('backgroundImage', event.target.value)}
-            placeholder="https://..."
+            placeholder="https://host/imagem.png"
             style={inputStyle}
           />
         </label>
@@ -472,7 +583,7 @@ function ThemeSurfaceEditor({
               step={0.02}
               value={draft.textureOpacity}
               onChange={(event) => update('textureOpacity', Number(event.target.value))}
-              style={{ width: '100%' }}
+              style={{ width: '100%', minHeight: 44 }}
             />
           </label>
         </div>
@@ -486,9 +597,10 @@ function ThemeSurfaceEditor({
 
         <ThemeSurfacePreview draft={draft} editorColors={editorColors} />
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={busy} onClick={onSave}>
-            Salvar tema
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          {!draft.name.trim() || !draft.semver.trim() ? <SmallMutedText>Informe nome e versão antes de salvar.</SmallMutedText> : <span />}
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={onSave}>
+            {saving ? 'Salvando tema...' : 'Salvar tema'}
           </Button>
         </div>
       </div>
@@ -500,9 +612,28 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   return (
     <label style={fieldLabelStyle}>
       {label}
-      <input type="color" value={value} onChange={(event) => onChange(event.target.value)} style={colorInputStyle} />
+      <span style={colorFieldControlStyle}>
+        <input
+          type="color"
+          value={toColorInputValue(value)}
+          onChange={(event) => onChange(event.target.value)}
+          aria-label={`${label} no seletor de cor`}
+          style={colorInputStyle}
+        />
+        <input
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-label={`${label} em hexadecimal`}
+          spellCheck={false}
+          style={colorTextInputStyle}
+        />
+      </span>
     </label>
   );
+}
+
+function toColorInputValue(value: string): string {
+  return /^#[0-9a-f]{6}$/i.test(value) ? value : '#000000';
 }
 
 function ThemeSurfacePreview({ draft, editorColors }: { draft: ThemeDraft; editorColors: Record<string, string> }) {
@@ -517,45 +648,48 @@ function ThemeSurfacePreview({ draft, editorColors }: { draft: ThemeDraft; edito
         border: '1px solid var(--lk-border)',
         borderRadius: 8,
         overflow: 'hidden',
-        background: draft.background,
+        minWidth: 0,
+        backgroundColor: draft.background,
         backgroundImage: [texture, imageBackground].filter(Boolean).join(', ') || undefined,
         backgroundSize: [texture ? texture.size : null, imageBackground ? draft.backgroundFit : null].filter(Boolean).join(', ') || undefined,
         color: draft.foreground,
       }}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '76px 1fr', minHeight: 156 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(58px, 76px) minmax(0, 1fr)', minHeight: 156, minWidth: 0 }}>
         <div style={{ background: colorMix(draft.background, draft.panel, 0.45), borderRight: `1px solid ${draft.border}`, padding: 10 }}>
           <div style={{ height: 8, borderRadius: 4, background: draft.accent, marginBottom: 10 }} />
           <div style={{ height: 6, borderRadius: 3, background: draft.foreground, opacity: 0.62, marginBottom: 6 }} />
           <div style={{ height: 6, borderRadius: 3, background: draft.foreground, opacity: 0.38, width: '72%' }} />
         </div>
-        <div style={{ padding: 12 }}>
+        <div style={{ padding: 12, minWidth: 0 }}>
           <div style={{ background: draft.panel, border: `1px solid ${draft.border}`, borderRadius: 8, overflow: 'hidden' }}>
-            <div style={{ height: 24, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', borderBottom: `1px solid ${draft.border}` }}>
+            <div
+              style={{ height: 24, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', borderBottom: `1px solid ${draft.border}`, minWidth: 0 }}
+            >
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: draft.accent }} />
-              <span style={{ fontSize: 11, color: draft.foreground }}>theme.ts</span>
+              <span style={{ fontSize: 11, color: draft.foreground, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>theme.ts</span>
             </div>
             <div
               className="lk-mono"
-              style={{ background: editorColors['editor.background'], color: editorColors['editor.foreground'], fontSize: 11, padding: 10 }}
+              style={{ background: editorColors['editor.background'], color: editorColors['editor.foreground'], fontSize: 11, padding: 10, overflow: 'hidden' }}
             >
               <CodeLine n="1" text="const theme = {" muted={draft.foreground} />
               <div style={{ display: 'grid', gridTemplateColumns: '22px 1fr', background: editorColors['editor.lineHighlightBackground'] }}>
                 <span style={{ color: colorMix(draft.background, draft.foreground, 0.44), textAlign: 'right', paddingRight: 8 }}>2</span>
-                <span>
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                   <span style={{ color: draft.accent }}>background</span>: "{draft.background}",
                 </span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '22px 1fr' }}>
                 <span style={{ color: colorMix(draft.background, draft.foreground, 0.44), textAlign: 'right', paddingRight: 8 }}>3</span>
-                <span>
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                   <span style={{ background: editorColors['editor.selectionBackground'], color: draft.foreground }}>editor highlights</span>
                   <span style={{ color: editorColors['editorCursor.foreground'] }}> |</span>
                 </span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '22px 1fr' }}>
                 <span style={{ color: colorMix(draft.background, draft.foreground, 0.44), textAlign: 'right', paddingRight: 8 }}>4</span>
-                <span>
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                   match: <span style={{ background: editorColors['editor.findMatchBackground'], color: draft.background }}>texture</span>
                 </span>
               </div>
@@ -571,7 +705,7 @@ function CodeLine({ n, text, muted }: { n: string; text: string; muted: string }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '22px 1fr' }}>
       <span style={{ color: muted, opacity: 0.44, textAlign: 'right', paddingRight: 8 }}>{n}</span>
-      <span>{text}</span>
+      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{text}</span>
     </div>
   );
 }
@@ -612,11 +746,10 @@ function colorMix(base: string, target: string, amount: number): string {
   return `color-mix(in oklab, ${base} ${Math.round((1 - amount) * 100)}%, ${target})`;
 }
 
-function InlineStatus({ error, message }: { error: string | null; message: string | null }) {
-  if (!error && !message) return null;
-  return <div style={{ fontSize: 12, color: error ? 'var(--lk-err)' : 'var(--lk-ok)' }}>{error ?? message}</div>;
-}
-
-function SmallMutedText({ children }: { children: ReactNode }) {
-  return <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{children}</div>;
+function SmallMutedText({ children, role }: { children: ReactNode; role?: 'status' | 'note' }) {
+  return (
+    <div role={role} style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+      {children}
+    </div>
+  );
 }

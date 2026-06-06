@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
 
@@ -23,23 +23,11 @@ export interface AgentNodeProps {
 export const AGENT_NODE_W = 200;
 export const AGENT_NODE_H = 84;
 
-const STATUS_TONE: Record<AgentNodeStatus, ReactNode> = {
-  idle: null,
-  running: (
-    <Chip tone="run" leftIcon={<Icon name="Bolt" size="sm" />} style={{ fontSize: 10, height: 18 }}>
-      run
-    </Chip>
-  ),
-  done: (
-    <Chip tone="ok" leftIcon={<Icon name="Check" size="sm" />} style={{ fontSize: 10, height: 18 }}>
-      ok
-    </Chip>
-  ),
-  error: (
-    <Chip tone="err" leftIcon={<Icon name="X" size="sm" />} style={{ fontSize: 10, height: 18 }}>
-      err
-    </Chip>
-  ),
+const STATUS_META: Record<AgentNodeStatus, { label: string; ariaLabel: string; tone: 'default' | 'ok' | 'run' | 'err'; icon?: 'Bolt' | 'Check' | 'X' }> = {
+  idle: { label: 'pronto', ariaLabel: 'Status: pronto', tone: 'default' },
+  running: { label: 'em execução', ariaLabel: 'Status: em execução', tone: 'run', icon: 'Bolt' },
+  done: { label: 'concluído', ariaLabel: 'Status: concluído', tone: 'ok', icon: 'Check' },
+  error: { label: 'com erro', ariaLabel: 'Status: com erro', tone: 'err', icon: 'X' },
 };
 
 const ellipsisStyle: CSSProperties = {
@@ -47,6 +35,31 @@ const ellipsisStyle: CSSProperties = {
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
 };
+
+const compactNumber = (value: number) =>
+  new Intl.NumberFormat('pt-BR', {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(Math.max(0, value));
+
+const normalizeText = (value: string, fallback: string) => value.trim() || fallback;
+
+function StatusBadge({ status }: { status: AgentNodeStatus }) {
+  const meta = STATUS_META[status];
+  if (status === 'idle') return null;
+
+  return (
+    <Chip
+      tone={meta.tone}
+      leftIcon={meta.icon ? <Icon name={meta.icon} size="sm" aria-hidden="true" /> : undefined}
+      aria-label={meta.ariaLabel}
+      title={meta.ariaLabel}
+      style={{ fontSize: 10, height: 18, maxWidth: 76, minWidth: 0, flexShrink: 0, overflow: 'hidden' }}
+    >
+      <span style={ellipsisStyle}>{meta.label}</span>
+    </Chip>
+  );
+}
 
 /**
  * AgentNode — single agent step rendered on the flow canvas.
@@ -66,6 +79,15 @@ export function AgentNode({
   status = 'idle',
   onClick,
 }: AgentNodeProps) {
+  const safeName = normalizeText(agentName, 'Agente sem nome');
+  const safeRole = normalizeText(agentRole, 'Função não informada');
+  const safeAvatar = normalizeText(agentAvatar, '?').slice(0, 2);
+  const safeModel = normalizeText(modelLabel, 'Modelo não informado');
+  const safeSkillsCount = Math.max(0, skillsCount);
+  const safeToolsCount = Math.max(0, toolsCount);
+  const selectionLabel = selected ? ', selecionado' : '';
+  const statusLabel = STATUS_META[status].ariaLabel.toLocaleLowerCase('pt-BR');
+
   const containerStyle: CSSProperties = {
     position: 'absolute',
     left: x,
@@ -88,9 +110,19 @@ export function AgentNode({
   };
 
   return (
-    <button type="button" className="lk-agent-node" style={containerStyle} onClick={onClick} aria-pressed={selected} data-selected={selected ? '' : undefined}>
+    <button
+      type="button"
+      className="lk-agent-node"
+      style={containerStyle}
+      onClick={onClick}
+      aria-pressed={selected}
+      aria-label={`${safeName}, ${safeRole}, ${safeModel}, ${statusLabel}${selectionLabel}`}
+      title={`${safeName} · ${safeRole} · ${safeModel}`}
+      data-selected={selected ? '' : undefined}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div
+          aria-hidden="true"
           style={{
             width: 26,
             height: 26,
@@ -103,13 +135,14 @@ export function AgentNode({
             fontWeight: 600,
             fontFamily: 'var(--lk-ff-mono)',
             flexShrink: 0,
+            overflow: 'hidden',
           }}
         >
-          {agentAvatar}
+          {safeAvatar}
         </div>
         <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
-          <div style={{ ...ellipsisStyle, fontWeight: 600, fontSize: 12.5, lineHeight: 1.2 }} title={agentName}>
-            {agentName}
+          <div style={{ ...ellipsisStyle, fontWeight: 600, fontSize: 12.5, lineHeight: 1.2 }} title={safeName}>
+            {safeName}
           </div>
           <div
             style={{
@@ -117,34 +150,46 @@ export function AgentNode({
               fontSize: 10.5,
               color: 'var(--lk-fg-3)',
             }}
-            title={agentRole}
+            title={safeRole}
           >
-            {agentRole}
+            {safeRole}
           </div>
         </div>
-        {STATUS_TONE[status]}
+        <StatusBadge status={status} />
       </div>
       <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', overflow: 'hidden' }}>
         <Chip
-          leftIcon={<Icon name="Model" size="sm" style={{ opacity: 0.6, flexShrink: 0 }} />}
+          leftIcon={<Icon name="Model" size="sm" aria-hidden="true" style={{ opacity: 0.6, flexShrink: 0 }} />}
+          aria-label={`Modelo: ${safeModel}`}
           style={{ fontSize: 10, height: 18, minWidth: 0, maxWidth: '100%', overflow: 'hidden', flexShrink: 1 }}
-          title={modelLabel}
+          title={`Modelo: ${safeModel}`}
         >
-          <span style={ellipsisStyle}>{modelLabel}</span>
+          <span style={ellipsisStyle}>{safeModel}</span>
         </Chip>
-        {skillsCount > 0 && (
-          <Chip leftIcon={<Icon name="Sparkles" size="sm" style={{ opacity: 0.6 }} />} style={{ fontSize: 10, height: 18, flexShrink: 0 }}>
-            {skillsCount} skills
+        {safeSkillsCount > 0 && (
+          <Chip
+            leftIcon={<Icon name="Sparkles" size="sm" aria-hidden="true" style={{ opacity: 0.6 }} />}
+            aria-label={`${safeSkillsCount} skills disponíveis`}
+            title={`${safeSkillsCount} skills disponíveis`}
+            style={{ fontSize: 10, height: 18, maxWidth: 64, minWidth: 0, flexShrink: 0, overflow: 'hidden' }}
+          >
+            <span style={ellipsisStyle}>{compactNumber(safeSkillsCount)} skills</span>
           </Chip>
         )}
-        {toolsCount > 0 && (
-          <Chip leftIcon={<Icon name="Tool" size="sm" style={{ opacity: 0.6 }} />} style={{ fontSize: 10, height: 18, flexShrink: 0 }}>
-            {toolsCount}
+        {safeToolsCount > 0 && (
+          <Chip
+            leftIcon={<Icon name="Tool" size="sm" aria-hidden="true" style={{ opacity: 0.6 }} />}
+            aria-label={`${safeToolsCount} ferramentas disponíveis`}
+            title={`${safeToolsCount} ferramentas disponíveis`}
+            style={{ fontSize: 10, height: 18, maxWidth: 46, minWidth: 0, flexShrink: 0, overflow: 'hidden' }}
+          >
+            <span style={ellipsisStyle}>{compactNumber(safeToolsCount)}</span>
           </Chip>
         )}
       </div>
       {/* IO dots — left input port */}
       <div
+        aria-hidden="true"
         style={{
           position: 'absolute',
           left: -5,
@@ -159,6 +204,7 @@ export function AgentNode({
       />
       {/* IO dots — right output port */}
       <div
+        aria-hidden="true"
         style={{
           position: 'absolute',
           right: -5,

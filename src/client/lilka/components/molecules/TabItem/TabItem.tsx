@@ -6,23 +6,32 @@ export interface TabItemProps {
   label: string;
   active?: boolean;
   onClick?: () => void;
+  controlsId?: string;
 }
 
-export const TabItem: React.FC<TabItemProps> = ({ label, active, onClick }) => {
+export const TabItem: React.FC<TabItemProps> = ({ label, active, onClick, controlsId }) => {
+  const labelText = label.trim() || 'Aba';
   return (
     <button
       type="button"
+      role="tab"
+      aria-selected={Boolean(active)}
+      aria-controls={controlsId}
+      tabIndex={active ? 0 : -1}
+      title={labelText}
       className={cn(
         'lilka-tab-item',
-        '-mb-px cursor-pointer select-none whitespace-nowrap border-0 bg-transparent',
-        'px-[var(--spacing-3)] py-[var(--spacing-1-5)]',
+        '-mb-px min-h-11 min-w-11 cursor-pointer select-none whitespace-nowrap border-0 bg-transparent',
+        'max-w-full px-[var(--spacing-3)] py-[var(--spacing-2)]',
         'text-xs border-b border-transparent',
         'transition-[color,border-color] duration-80 ease-out',
         active ? 'active text-[var(--on-surface)] border-b-[var(--on-surface)]' : 'text-[var(--on-surface-variant)] hover:text-[var(--on-surface)]',
       )}
       onClick={onClick}
     >
-      <Typography variant="label">{label}</Typography>
+      <Typography variant="label" className="block min-w-0 truncate">
+        {labelText}
+      </Typography>
     </button>
   );
 };

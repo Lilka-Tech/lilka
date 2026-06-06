@@ -1,4 +1,5 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export type ActionMenuItem<Action extends string> = {
   action: Action;
@@ -13,18 +14,21 @@ export interface ActionMenuProps<Action extends string> {
   items: ActionMenuItem<Action>[];
   onAction: (action: Action) => void;
   minWidth?: number;
+  ariaLabel?: string;
 }
 
+const MENU_BACKDROP_Z_INDEX = 89;
+const MENU_PANEL_Z_INDEX = 90;
+
 const menuStyle: CSSProperties = {
-  position: 'absolute',
-  top: 'calc(100% + 6px)',
-  right: 0,
+  position: 'fixed',
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border-strong)',
   borderRadius: 8,
   boxShadow: 'var(--lk-sh-3)',
   padding: 4,
-  zIndex: 90,
+  zIndex: MENU_PANEL_Z_INDEX,
+  overflowY: 'auto',
 };
 
 const itemStyle: CSSProperties = {
@@ -32,7 +36,8 @@ const itemStyle: CSSProperties = {
   alignItems: 'center',
   gap: 8,
   width: '100%',
-  padding: '6px 10px',
+  minHeight: 40,
+  padding: '8px 10px',
   border: 0,
   background: 'transparent',
   textAlign: 'left',
@@ -41,6 +46,8 @@ const itemStyle: CSSProperties = {
   cursor: 'pointer',
   borderRadius: 6,
   fontFamily: 'inherit',
+  minWidth: 0,
+  overflowWrap: 'anywhere',
 };
 
 const dangerItemStyle: CSSProperties = {
@@ -54,49 +61,177 @@ const separatorStyle: CSSProperties = {
   background: 'var(--lk-border)',
 };
 
-export function ActionMenu<Action extends string>({ trigger, items, onAction, minWidth = 180 }: ActionMenuProps<Action>) {
+export function ActionMenu<Action extends string>({ trigger, items, onAction, minWidth = 180, ariaLabel = 'Menu de ações' }: ActionMenuProps<Action>) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [floatingStyle, setFloatingStyle] = useState<CSSProperties | null>(null);
+
+  const focusTrigger = useCallback(() => {
+    wrapperRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+  }, []);
+
+  const closeMenu = useCallback(
+    (restoreFocus = true) => {
+      setOpen(false);
+      if (restoreFocus) requestAnimationFrame(focusTrigger);
+    },
+    [focusTrigger],
+  );
+
+  const focusMenuItem = useCallback((index: number) => {
+    const enabledItems = itemRefs.current.filter(Boolean);
+    if (enabledItems.length === 0) return;
+    const nextIndex = (index + enabledItems.length) % enabledItems.length;
+    enabledItems[nextIndex]?.focus();
+  }, []);
+
+  const updateFloatingStyle = useCallback(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    const rect = wrapper.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const edgePadding = 8;
+    const gap = 6;
+    const estimatedHeight = items.reduce((height, item) => height + (item.separatorBefore ? 9 : 0) + 40, 8);
+    const maxHeight = viewportHeight - edgePadding * 2;
+    const panelHeight = Math.min(estimatedHeight, maxHeight);
+    const width = Math.min(Math.max(minWidth, rect.width), viewportWidth - edgePadding * 2);
+    const left = Math.min(Math.max(edgePadding, rect.right - width), Math.max(edgePadding, viewportWidth - width - edgePadding));
+    const spaceBelow = viewportHeight - rect.bottom - edgePadding;
+    const spaceAbove = rect.top - edgePadding;
+    const placeAbove = spaceBelow < panelHeight && spaceAbove > spaceBelow;
+    const top = placeAbove
+      ? Math.max(edgePadding, rect.top - gap - panelHeight)
+      : Math.min(rect.bottom + gap, Math.max(edgePadding, viewportHeight - panelHeight - edgePadding));
+
+    setFloatingStyle({ top, left, minWidth: width, maxWidth: viewportWidth - edgePadding * 2, maxHeight });
+  }, [items, minWidth]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setFloatingStyle(null);
+      return;
+    }
+
+    updateFloatingStyle();
+    window.addEventListener('resize', updateFloatingStyle);
+    window.addEventListener('scroll', updateFloatingStyle, true);
+    return () => {
+      window.removeEventListener('resize', updateFloatingStyle);
+      window.removeEventListener('scroll', updateFloatingStyle, true);
+    };
+  }, [open, updateFloatingStyle]);
 
   useEffect(() => {
     if (!open) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      closeMenu();
     };
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    window.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleKey);
-    return () => {
-      window.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleKey);
-    };
-  }, [open]);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [closeMenu, open]);
+
+  useEffect(() => {
+    if (!open || !floatingStyle) return;
+    const frame = requestAnimationFrame(() => focusMenuItem(0));
+    return () => cancelAnimationFrame(frame);
+  }, [floatingStyle, focusMenuItem, open]);
 
   const handleAction = (action: Action) => {
-    setOpen(false);
+    closeMenu();
     onAction(action);
+  };
+
+  const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const enabledItems = itemRefs.current.filter(Boolean);
+    const currentIndex = enabledItems.indexOf(document.activeElement as HTMLButtonElement);
+
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      closeMenu();
+      return;
+    }
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      focusMenuItem(currentIndex + 1);
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      focusMenuItem(currentIndex - 1);
+      return;
+    }
+
+    if (event.key === 'Home') {
+      event.preventDefault();
+      focusMenuItem(0);
+      return;
+    }
+
+    if (event.key === 'End') {
+      event.preventDefault();
+      focusMenuItem(enabledItems.length - 1);
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      enabledItems[currentIndex]?.click();
+    }
+  };
+
+  const toggleMenu = () => {
+    setOpen((current) => {
+      if (current) requestAnimationFrame(focusTrigger);
+      return !current;
+    });
   };
 
   return (
     <div ref={wrapperRef} style={{ position: 'relative' }}>
-      {trigger(open, () => setOpen((current) => !current))}
-      {open && (
-        <div role="menu" style={{ ...menuStyle, minWidth }}>
-          {items.map((item) => (
-            <span key={item.action}>
-              {item.separatorBefore && <div style={separatorStyle} />}
-              <button type="button" role="menuitem" style={item.danger ? dangerItemStyle : itemStyle} onClick={() => handleAction(item.action)}>
-                {item.icon}
-                {item.label}
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
+      {trigger(open, toggleMenu)}
+      {open &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              aria-label={`Fechar ${ariaLabel.toLowerCase()}`}
+              onClick={() => closeMenu()}
+              style={{ position: 'fixed', inset: 0, zIndex: MENU_BACKDROP_Z_INDEX, border: 0, background: 'transparent', padding: 0, cursor: 'default' }}
+            />
+            <div
+              role="menu"
+              aria-label={ariaLabel}
+              style={{ ...menuStyle, ...floatingStyle, visibility: floatingStyle ? 'visible' : 'hidden' }}
+              onKeyDown={handleMenuKeyDown}
+            >
+              {items.map((item, index) => (
+                <span key={item.action} role="none">
+                  {item.separatorBefore && <hr style={separatorStyle} />}
+                  <button
+                    ref={(element) => {
+                      itemRefs.current[index] = element;
+                    }}
+                    type="button"
+                    role="menuitem"
+                    style={item.danger ? dangerItemStyle : itemStyle}
+                    onClick={() => handleAction(item.action)}
+                  >
+                    {item.icon}
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.label}</span>
+                  </button>
+                </span>
+              ))}
+            </div>
+          </>,
+          document.body,
+        )}
     </div>
   );
 }

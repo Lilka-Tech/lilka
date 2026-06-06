@@ -1,5 +1,5 @@
 import { useFolderBrowserData } from '@client/lilka/features/code/hooks/useFolderBrowserData';
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 
@@ -19,17 +19,17 @@ const FAVORITES: Array<{ label: string; path: string; icon: IconName }> = [
 const overlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 1000,
+  zIndex: 90,
   display: 'grid',
   placeItems: 'center',
   background: 'oklch(0 0 0 / 0.42)',
-  padding: 24,
+  padding: 16,
 };
 
 const dialogStyle: CSSProperties = {
   position: 'relative',
-  width: 'min(760px, calc(100vw - 48px))',
-  height: 'min(560px, calc(100vh - 48px))',
+  width: 'min(760px, calc(100vw - 32px))',
+  height: 'min(560px, calc(100vh - 32px))',
   display: 'grid',
   gridTemplateRows: 'auto 1fr auto',
   background: 'var(--lk-panel)',
@@ -49,8 +49,9 @@ const headerStyle: CSSProperties = {
 
 const contentStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: '180px 1fr',
+  gridTemplateColumns: 'minmax(136px, 180px) minmax(0, 1fr)',
   minHeight: 0,
+  minWidth: 0,
 };
 
 const railStyle: CSSProperties = {
@@ -81,7 +82,7 @@ const pathBarStyle: CSSProperties = {
 const inputStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
-  height: 30,
+  height: 44,
   border: '1px solid var(--lk-border)',
   borderRadius: 7,
   background: 'var(--lk-bg)',
@@ -106,6 +107,18 @@ const footerStyle: CSSProperties = {
   gap: 10,
   padding: '12px 16px',
   borderTop: '1px solid var(--lk-border)',
+  minWidth: 0,
+  flexWrap: 'wrap',
+};
+
+const touchButtonStyle: CSSProperties = {
+  minWidth: 44,
+  minHeight: 44,
+};
+
+const iconTouchButtonStyle: CSSProperties = {
+  ...touchButtonStyle,
+  width: 44,
 };
 
 function joinChildPath(base: string, name: string): string {
@@ -135,18 +148,25 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
   const [currentPath, setCurrentPath] = useState('~');
   const [pathInput, setPathInput] = useState('~');
   const { entries, isLoading, error } = useFolderBrowserData(currentPath);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const pathInputRef = useRef<HTMLInputElement | null>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = window.requestAnimationFrame(() => {
+      pathInputRef.current?.focus();
+      pathInputRef.current?.select();
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      restoreFocusRef.current?.focus();
+    };
+  }, []);
 
   useEffect(() => {
     setPathInput(currentPath);
   }, [currentPath]);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onCancel]);
 
   const directories = useMemo(
     () => (entries ?? []).filter((entry) => entry.isDirectory && !entry.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name)),
@@ -159,15 +179,89 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
     if (next) setCurrentPath(next);
   };
 
+  const handleDialogKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCancel();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => !element.hasAttribute('aria-hidden') && element.offsetParent !== null);
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+        return;
+      }
+      if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    },
+    [onCancel],
+  );
+
   return (
     <div style={overlayStyle} role="presentation">
-      <button
-        type="button"
-        aria-label="Fechar seletor de pasta"
-        onClick={onCancel}
-        style={{ position: 'absolute', inset: 0, border: 0, background: 'transparent' }}
-      />
-      <section style={dialogStyle} role="dialog" aria-modal="true" aria-label="Escolher pasta do projeto">
+      <style>{`
+        @media (max-width: 640px) {
+          .lk-folder-browser-dialog {
+            width: calc(100vw - 16px) !important;
+            height: calc(100vh - 16px) !important;
+          }
+
+          .lk-folder-browser-content {
+            grid-template-columns: minmax(0, 1fr) !important;
+            grid-template-rows: auto minmax(0, 1fr) !important;
+          }
+
+          .lk-folder-browser-rail {
+            border-right: 0 !important;
+            border-bottom: 1px solid var(--lk-border) !important;
+            flex-direction: row !important;
+            overflow-x: auto !important;
+          }
+
+          .lk-folder-browser-rail-label {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            overflow: hidden !important;
+            clip: rect(0 0 0 0) !important;
+          }
+
+          .lk-folder-browser-pathbar {
+            flex-wrap: wrap !important;
+          }
+
+          .lk-folder-browser-pathbar input {
+            flex-basis: 100% !important;
+            order: 3 !important;
+          }
+        }
+      `}</style>
+      <div aria-hidden="true" onClick={onCancel} style={{ position: 'absolute', inset: 0, border: 0, background: 'transparent' }} />
+      <section
+        ref={dialogRef}
+        className="lk-folder-browser-dialog"
+        style={dialogStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="folder-browser-title"
+        aria-describedby="folder-browser-description"
+        onKeyDown={handleDialogKeyDown}
+      >
         <header style={headerStyle}>
           <div
             style={{
@@ -183,18 +277,27 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
             <Icon name="Folder" size="md" />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg)' }}>Abrir pasta no Code</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Escolha o diretório raiz do workspace.</div>
+            <div id="folder-browser-title" style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg)' }}>
+              Abrir pasta no Code
+            </div>
+            <div id="folder-browser-description" style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+              Escolha o diretório raiz do workspace.
+            </div>
           </div>
           <div style={{ flex: 1 }} />
-          <button type="button" className="lk-btn lk-ghost lk-sm lk-icon" aria-label="Fechar" onClick={onCancel}>
+          <button type="button" className="lk-btn lk-ghost lk-sm lk-icon" aria-label="Fechar seletor de pasta" onClick={onCancel} style={iconTouchButtonStyle}>
             <Icon name="X" size="sm" />
           </button>
         </header>
 
-        <div style={contentStyle}>
-          <nav style={railStyle} aria-label="Locais rápidos">
-            <div style={{ padding: '4px 8px 6px', fontSize: 10.5, fontWeight: 700, color: 'var(--lk-fg-4)', textTransform: 'uppercase' }}>Locais</div>
+        <div className="lk-folder-browser-content" style={contentStyle}>
+          <nav className="lk-folder-browser-rail" style={railStyle} aria-label="Locais rápidos">
+            <div
+              className="lk-folder-browser-rail-label"
+              style={{ padding: '4px 8px 6px', fontSize: 10.5, fontWeight: 700, color: 'var(--lk-fg-4)', textTransform: 'uppercase' }}
+            >
+              Locais
+            </div>
             {FAVORITES.map((favorite) => {
               const active = currentPath === favorite.path;
               return (
@@ -203,7 +306,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
                   type="button"
                   onClick={() => setCurrentPath(favorite.path)}
                   style={{
-                    height: 30,
+                    minHeight: 44,
                     border: 0,
                     borderRadius: 7,
                     background: active ? 'var(--lk-accent-soft)' : 'transparent',
@@ -215,6 +318,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
                     cursor: 'pointer',
                     fontSize: 12,
                     textAlign: 'left',
+                    minWidth: 0,
                   }}
                 >
                   <Icon name={favorite.icon} size="sm" />
@@ -225,17 +329,19 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
           </nav>
 
           <div style={bodyStyle}>
-            <div style={pathBarStyle}>
+            <div className="lk-folder-browser-pathbar" style={pathBarStyle}>
               <button
                 type="button"
                 className="lk-btn lk-ghost lk-sm lk-icon"
                 onClick={() => setCurrentPath(parentPath(currentPath))}
                 disabled={isHome}
                 aria-label="Subir pasta"
+                style={iconTouchButtonStyle}
               >
                 <Icon name="Arrow" size="sm" style={{ transform: 'rotate(180deg)' }} />
               </button>
               <input
+                ref={pathInputRef}
                 value={pathInput}
                 onChange={(e) => setPathInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -245,20 +351,22 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
                 spellCheck={false}
                 aria-label="Caminho da pasta"
               />
-              <button type="button" className="lk-btn lk-sm" onClick={goToPathInput}>
-                Ir
+              <button type="button" className="lk-btn lk-sm" onClick={goToPathInput} aria-label="Ir para caminho digitado" style={touchButtonStyle}>
+                Ir para pasta
               </button>
             </div>
 
             <div style={listStyle}>
-              {isLoading && <div style={{ margin: 'auto', fontSize: 12, color: 'var(--lk-fg-3)' }}>Carregando pastas…</div>}
+              {isLoading && <div style={{ margin: 'auto', fontSize: 12, color: 'var(--lk-fg-3)' }}>Carregando pastas...</div>}
               {error && (
                 <div style={{ margin: 'auto', maxWidth: 360, textAlign: 'center', fontSize: 12, color: 'var(--lk-err)' }}>
-                  {error.message.includes('EACCES') ? 'Sem permissão para abrir esta pasta.' : error.message}
+                  {error.message.includes('EACCES') ? 'Sem permissão para abrir esta pasta. Escolha outro local.' : error.message}
                 </div>
               )}
               {!isLoading && !error && directories.length === 0 && (
-                <div style={{ margin: 'auto', textAlign: 'center', fontSize: 12, color: 'var(--lk-fg-3)' }}>Nenhuma subpasta visível aqui.</div>
+                <div style={{ margin: 'auto', textAlign: 'center', fontSize: 12, color: 'var(--lk-fg-3)' }}>
+                  Nenhuma subpasta visível aqui. Você ainda pode abrir esta pasta.
+                </div>
               )}
               {directories.map((dir) => {
                 const nextPath = joinChildPath(currentPath, dir.name);
@@ -269,7 +377,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
                     onDoubleClick={() => onSelect(nextPath)}
                     onClick={() => setCurrentPath(nextPath)}
                     style={{
-                      height: 34,
+                      minHeight: 44,
                       border: 0,
                       borderRadius: 7,
                       background: 'transparent',
@@ -281,6 +389,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
                       cursor: 'pointer',
                       textAlign: 'left',
                       fontSize: 12.5,
+                      minWidth: 0,
                     }}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.background = 'var(--lk-bg-2)';
@@ -290,7 +399,9 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
                     }}
                   >
                     <Icon name="Folder" size="sm" style={{ color: 'var(--lk-accent)' }} />
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dir.name}</span>
+                    <span title={dir.name} style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {dir.name}
+                    </span>
                     <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-4)' }} />
                   </button>
                 );
@@ -300,7 +411,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
         </div>
 
         <footer style={footerStyle}>
-          <div style={{ minWidth: 0 }}>
+          <div style={{ minWidth: 0, flex: '1 1 180px' }}>
             <div style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>Pasta selecionada</div>
             <div
               style={{
@@ -311,15 +422,15 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
               }}
+              title={currentPath}
             >
               {currentPath}
             </div>
           </div>
-          <div style={{ flex: 1 }} />
-          <button type="button" className="lk-btn lk-sm" onClick={onCancel}>
+          <button type="button" className="lk-btn lk-sm" onClick={onCancel} style={touchButtonStyle}>
             Cancelar
           </button>
-          <button type="button" className="lk-btn lk-primary lk-sm" onClick={() => onSelect(currentPath)}>
+          <button type="button" className="lk-btn lk-primary lk-sm" onClick={() => onSelect(currentPath)} style={touchButtonStyle}>
             Abrir {directoryLabel(currentPath)}
           </button>
         </footer>

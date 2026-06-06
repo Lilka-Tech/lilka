@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect } from 'react';
+import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 
@@ -16,22 +16,68 @@ const overlayStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  zIndex: 9500,
+  padding: 16,
+  overflow: 'auto',
+  zIndex: 75,
 };
 
 const dialogStyle: CSSProperties = {
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border-strong)',
   borderRadius: 12,
-  boxShadow: 'var(--lk-sh-3)',
+  boxShadow: 'var(--lk-sh-pop)',
   padding: 20,
-  width: 'min(90vw, 480px)',
+  width: 'min(480px, calc(100vw - 32px))',
+  maxHeight: 'calc(100dvh - 32px)',
+  overflow: 'auto',
   display: 'flex',
   flexDirection: 'column',
   gap: 12,
+  position: 'relative',
+  zIndex: 1,
+};
+
+const dialogButtonStyle: CSSProperties = {
+  minHeight: 44,
+};
+
+const getFocusableElements = (container: HTMLElement) =>
+  Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
+
+const focusFirstDialogControl = (container: HTMLElement | null, preferred?: HTMLElement | null) => {
+  if (!container) return;
+  const focusTarget = preferred ?? getFocusableElements(container)[0];
+  focusTarget?.focus();
+};
+
+const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTMLElement | null) => {
+  if (event.key !== 'Tab' || !container) return;
+  const focusableElements = getFocusableElements(container);
+  if (focusableElements.length === 0) {
+    event.preventDefault();
+    return;
+  }
+  const firstElement = focusableElements[0];
+  const lastElement = focusableElements.at(-1);
+  if (!lastElement) return;
+  if (event.shiftKey && document.activeElement === firstElement) {
+    event.preventDefault();
+    lastElement.focus();
+  } else if (!event.shiftKey && document.activeElement === lastElement) {
+    event.preventDefault();
+    firstElement.focus();
+  }
 };
 
 export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareDialogProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -41,36 +87,72 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
     return () => window.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
+      return;
+    }
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = requestAnimationFrame(() => focusFirstDialogControl(dialogRef.current, closeButtonRef.current));
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
-    <div style={overlayStyle} role="dialog" aria-modal="true" aria-labelledby="share-dialog-title">
+    <div style={overlayStyle}>
       <button
         type="button"
-        aria-label="Fechar diálogo"
+        aria-label="Fechar diálogo de compartilhamento"
         onClick={onClose}
         style={{ position: 'absolute', inset: 0, border: 0, background: 'transparent', cursor: 'default' }}
       />
-      <div style={{ ...dialogStyle, position: 'relative' }}>
-        <div id="share-dialog-title" style={{ fontSize: 15, fontWeight: 600, color: 'var(--lk-fg)' }}>
-          Compartilhar conversa
+      <div
+        ref={dialogRef}
+        style={dialogStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-dialog-title"
+        aria-describedby="share-dialog-description"
+        onKeyDown={(event) => trapDialogFocus(event, dialogRef.current)}
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div id="share-dialog-title" style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)' }}>
+              Compartilhar conversa
+            </div>
+            <div id="share-dialog-description" style={{ marginTop: 3, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+              Links compartilháveis ainda não estão disponíveis neste build local. Conversa selecionada: {conversationId}.
+            </div>
+          </div>
+          <Button
+            ref={closeButtonRef}
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="Fechar diálogo de compartilhamento"
+            onClick={onClose}
+            style={dialogButtonStyle}
+          >
+            <Icon name="X" size="sm" aria-hidden="true" />
+          </Button>
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--lk-fg-3)' }}>
-          Compartilhamento por link ainda não está disponível neste build local. Conversa selecionada: {conversationId}.
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-          <Button variant="ghost" size="sm" onClick={onClose}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
+          <Button variant="ghost" size="sm" onClick={onClose} style={dialogButtonStyle}>
             Fechar
           </Button>
           <Button
             variant="default"
             size="sm"
+            aria-label="Manter esta conversa apenas local"
+            style={dialogButtonStyle}
             onClick={() => {
-              onToast('Compartilhamento indisponível neste build local');
+              onToast('Link de compartilhamento indisponível neste build local');
               onClose();
             }}
           >
-            <Icon name="Split" size="sm" /> Entendi
+            <Icon name="Split" size="sm" /> Manter conversa local
           </Button>
         </div>
       </div>

@@ -8,6 +8,8 @@ export interface StatProps {
  * Mirrors mock `Stat` (agent-config.jsx:71-78).
  */
 export function Stat({ label, value }: StatProps) {
+  const labelText = label.trim() || 'Métrica';
+  const valueText = String(value ?? '').trim() || 'Indisponível';
   return (
     <div style={{ minWidth: 0 }}>
       <div
@@ -15,11 +17,15 @@ export function Stat({ label, value }: StatProps) {
           fontSize: 10.5,
           color: 'var(--lk-fg-3)',
           fontFamily: 'var(--lk-ff)',
+          overflowWrap: 'anywhere',
         }}
+        title={labelText}
       >
-        {label}
+        {labelText}
       </div>
-      <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }}>{value}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }} title={valueText}>
+        {valueText}
+      </div>
     </div>
   );
 }

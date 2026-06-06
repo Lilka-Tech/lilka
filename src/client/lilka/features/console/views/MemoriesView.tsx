@@ -3,15 +3,14 @@ import { Brain } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 
 const rootStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
-const headerStyle: CSSProperties = { padding: '18px 22px 14px', borderBottom: '1px solid var(--lk-border)', display: 'flex', alignItems: 'center', gap: 10 };
-const tabsStyle: CSSProperties = { display: 'flex', gap: 2, padding: '8px 22px', borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' };
 const listStyle: CSSProperties = { flex: 1, overflowY: 'auto', padding: 16 };
 const rowStyle: CSSProperties = { padding: '10px 14px', borderRadius: 6, border: '1px solid var(--lk-border)', marginBottom: 6 };
 const formStyle: CSSProperties = {
@@ -25,40 +24,24 @@ const formStyle: CSSProperties = {
 
 type Tab = 'memories' | 'strategies';
 
+const tabs: TopBarTabDef[] = [
+  { id: 'memories', label: 'Memórias' },
+  { id: 'strategies', label: 'Estratégias' },
+];
+
 export function MemoriesView() {
   const [tab, setTab] = useState<Tab>('memories');
 
   return (
     <section style={rootStyle} aria-label="Memories">
-      <header style={headerStyle}>
-        <Icon name="Prompt" size="md" />
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 16, fontWeight: 650 }}>Memories</div>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 1 }}>Memórias persistentes e estratégias de retenção.</div>
-        </div>
-      </header>
-      <div style={tabsStyle}>
-        {(['memories', 'strategies'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            style={{
-              padding: '4px 14px',
-              borderRadius: 4,
-              border: 0,
-              background: tab === t ? 'var(--lk-panel)' : 'transparent',
-              color: tab === t ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-              fontSize: 11.5,
-              fontWeight: tab === t ? 600 : 500,
-              cursor: 'pointer',
-              boxShadow: tab === t ? 'var(--lk-sh-1)' : 'none',
-            }}
-          >
-            {t === 'memories' ? 'Memórias' : 'Estratégias'}
-          </button>
-        ))}
-      </div>
+      <TopBar
+        icon="Prompt"
+        title="Memories"
+        subtitle="Memórias persistentes e estratégias de retenção."
+        tabs={tabs}
+        activeTab={tab}
+        onTabChange={(id) => setTab(id as Tab)}
+      />
       {tab === 'memories' ? <MemoriesTab /> : <StrategiesTab />}
     </section>
   );
@@ -93,13 +76,25 @@ function MemoriesTab() {
           <input value={content} onChange={(e) => setContent(e.target.value)} placeholder="Sempre usar TypeScript strict…" style={inputStyle} />
         </label>
         <Button variant="primary" size="sm" onClick={handleCreate} disabled={createMutation.isPending || !title.trim() || !content.trim()}>
-          Criar
+          {createMutation.isPending ? 'Criando...' : 'Criar memória'}
         </Button>
       </div>
       <div style={listStyle}>
-        {memoriesQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center', padding: 32 }}>Carregando…</div>}
-        {!memoriesQuery.isLoading && memories.length === 0 && (
-          <EmptyState icon={Brain} title="Nenhuma memória" description="Crie memórias para que agentes retenham contexto entre conversas." />
+        {memoriesQuery.isLoading && (
+          <InlineStatus>Carregando memórias do usuário. Cada item mostra título, escopo e conteúdo que será reaproveitado pelos agentes.</InlineStatus>
+        )}
+        {memoriesQuery.isError && (
+          <InlineStatus tone="error">
+            Não foi possível carregar memórias. Verifique o servidor local antes de criar ou revisar contexto persistente.
+          </InlineStatus>
+        )}
+        {!memoriesQuery.isLoading && !memoriesQuery.isError && memories.length === 0 && (
+          <EmptyState
+            icon={Brain}
+            title="Registre uma memória do usuário"
+            description="Use memórias para guardar preferências ou contexto recorrente que deve acompanhar novas conversas."
+            actions={[{ label: 'Preparar memória', variant: 'primary', onClick: () => setTitle('Preferência de trabalho') }]}
+          />
         )}
         {memories.map((m) => (
           <div key={m.id} style={rowStyle}>
@@ -137,7 +132,15 @@ function StrategiesTab() {
 
   return (
     <div style={listStyle}>
-      {strategiesQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center', padding: 32 }}>Carregando…</div>}
+      {strategiesQuery.isLoading && <InlineStatus>Carregando estratégias de retenção e integrações externas disponíveis.</InlineStatus>}
+      {strategiesQuery.isError && <InlineStatus tone="error">Não foi possível carregar estratégias. As memórias existentes não foram alteradas.</InlineStatus>}
+      {!strategiesQuery.isLoading && !strategiesQuery.isError && strategies.length === 0 && (
+        <EmptyState
+          icon={Brain}
+          title="Estratégias ainda não configuradas"
+          description="Quando uma estratégia existir, este painel permitirá ativar retenção local ou integração externa por MCP."
+        />
+      )}
       {strategies.map((s) => (
         <div key={s.id} style={{ ...rowStyle, display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1 }}>
@@ -161,9 +164,9 @@ function StrategiesTab() {
         </div>
       ))}
       {updateMutation.isError && (
-        <div style={{ fontSize: 11.5, color: 'var(--lk-danger)', marginTop: 8 }}>
+        <InlineStatus tone="error" compact style={{ marginTop: 8 }}>
           {updateMutation.error?.message ?? 'Não foi possível atualizar a estratégia.'}
-        </div>
+        </InlineStatus>
       )}
     </div>
   );

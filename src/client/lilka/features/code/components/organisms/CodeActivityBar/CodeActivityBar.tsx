@@ -11,23 +11,26 @@ interface ActivityItem {
 }
 
 const ITEMS: readonly ActivityItem[] = [
-  { id: 'files', icon: 'Folder', label: 'Files' },
-  { id: 'search', icon: 'Search', label: 'Search' },
+  { id: 'files', icon: 'Folder', label: 'Arquivos' },
+  { id: 'search', icon: 'Search', label: 'Busca' },
 ];
 
 const toolbarStyle: CSSProperties = {
   width: '100%',
   minWidth: 0,
-  height: 30,
+  minHeight: 44,
   display: 'flex',
   alignItems: 'center',
   gap: 4,
   background: 'transparent',
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
 };
 
 const buttonBase: CSSProperties = {
-  width: 30,
-  height: 30,
+  minWidth: 44,
+  width: 44,
+  height: 44,
   borderRadius: 6,
   border: 0,
   background: 'transparent',
@@ -48,7 +51,7 @@ export interface CodeActivityBarProps {
 
 export function CodeActivityBar({ activePanel, onPanelChange, onSelectFolder, onRefresh, onToggleTerminal, terminalOpen = false }: CodeActivityBarProps) {
   return (
-    <div style={toolbarStyle} role="tablist" aria-label="Code activity bar">
+    <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas do Code">
       {ITEMS.map((item) => {
         const active = item.id === activePanel;
         return (
@@ -58,6 +61,7 @@ export function CodeActivityBar({ activePanel, onPanelChange, onSelectFolder, on
             title={item.label}
             aria-label={item.label}
             aria-pressed={active}
+            aria-current={active ? 'page' : undefined}
             onClick={() => onPanelChange(item.id)}
             style={{
               ...buttonBase,
@@ -94,7 +98,7 @@ export function CodeActivityBar({ activePanel, onPanelChange, onSelectFolder, on
         </button>
       )}
       {onRefresh && (
-        <button type="button" title="Recarregar explorer" aria-label="Recarregar explorer" onClick={onRefresh} style={buttonBase}>
+        <button type="button" title="Recarregar arquivos" aria-label="Recarregar arquivos" onClick={onRefresh} style={buttonBase}>
           <Icon name="Refresh" size="md" />
         </button>
       )}

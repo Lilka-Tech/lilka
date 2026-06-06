@@ -5,12 +5,15 @@ import {
   type FileNode,
   filterCodeExplorerProtectedNodes,
   isCodeExplorerVisiblePath,
+  sortCodeExplorerNodes,
   useFileTree,
 } from '@client/lilka/features/code/hooks/useFileTree';
 import { type GitStatusEntry, type GitTreeStatus, toRelativePath, useGitStatusDecorations } from '@client/lilka/features/code/hooks/useGitStatusDecorations';
 import { type CSSProperties, type DragEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import {
@@ -34,11 +37,9 @@ const asideStyle: CSSProperties = {
 
 const projectLabelStyle: CSSProperties = {
   minWidth: 0,
-  fontSize: 10.5,
+  fontSize: 11.5,
   color: 'var(--lk-fg-3)',
   fontWeight: 600,
-  letterSpacing: 0.4,
-  textTransform: 'uppercase',
 };
 
 const explorerHeaderStyle: CSSProperties = {
@@ -50,17 +51,19 @@ const explorerHeaderStyle: CSSProperties = {
 };
 
 const treeBodyStyle: CSSProperties = {
-  padding: '2px 6px 10px',
-  overflowY: 'auto',
+  padding: '6px 8px 10px',
+  overflow: 'auto',
   flex: 1,
   fontFamily: 'var(--lk-ff-mono)',
   fontSize: 12,
+  minWidth: 0,
 };
 
 const TREE_ROW_BASE_PADDING = 6;
 const TREE_ROW_INDENT = 12;
 const TREE_ROW_MAX_INDENT_DEPTH = 14;
 const TREE_FILE_ICON_OFFSET = 10;
+const TREE_ROW_MIN_HEIGHT = 44;
 
 interface CodeExplorerProps {
   refreshToken?: number;
@@ -131,7 +134,7 @@ function FileRow({
 
   if (node.isDirectory) {
     const accent = isSpecsNode(node);
-    const children = node.isExpanded ? [...(node.children ?? []), ...deletedChildrenForPath(node.path)] : [];
+    const children = node.isExpanded ? sortCodeExplorerNodes([...(node.children ?? []), ...deletedChildrenForPath(node.path)]) : [];
     const rowColor = iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-2)');
     return (
       <>
@@ -149,14 +152,20 @@ function FileRow({
             alignItems: 'center',
             gap: 4,
             padding: `3px 6px 3px ${pad}px`,
+            boxSizing: 'border-box',
             border: 0,
             background: 'transparent',
             cursor: 'pointer',
             color: rowColor,
             fontFamily: 'inherit',
             fontSize: 12,
-            minHeight: 22,
+            lineHeight: 1.2,
+            minHeight: TREE_ROW_MIN_HEIGHT,
+            minWidth: 0,
           }}
+          title={node.name}
+          aria-label={`${node.isExpanded ? 'Recolher' : 'Expandir'} pasta ${node.name}`}
+          aria-expanded={node.isExpanded}
         >
           <GitStatusSlot status={gitStatus} />
           <Icon
@@ -176,7 +185,7 @@ function FileRow({
             isDirectory
             color={iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)')}
           />
-          <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
+          <span style={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
         </button>
         {children.map((child) => (
           <FileRow
@@ -213,15 +222,19 @@ function FileRow({
         alignItems: 'center',
         gap: 4,
         padding: `3px 6px 3px ${treeRowPaddingLeft(depth, TREE_FILE_ICON_OFFSET)}px`,
+        boxSizing: 'border-box',
         border: 0,
         background: active ? 'var(--lk-panel)' : 'transparent',
         cursor: 'pointer',
         color: rowColor,
         fontSize: 12,
-        minHeight: 22,
+        lineHeight: 1.2,
+        minHeight: TREE_ROW_MIN_HEIGHT,
+        minWidth: 0,
       }}
       disabled={gitStatus?.kind === 'deleted'}
       title={gitStatus?.kind === 'deleted' ? `${node.name} (${gitStatus.title})` : node.name}
+      aria-label={gitStatus?.kind === 'deleted' ? `${node.name}, arquivo removido` : `Abrir arquivo ${node.name}`}
     >
       <GitStatusSlot status={gitStatus} />
       <FileSystemIconGlyph
@@ -233,6 +246,7 @@ function FileRow({
       <span
         style={{
           flex: 1,
+          minWidth: 0,
           textAlign: 'left',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -259,7 +273,7 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string, deletedCh
       isExpanded: node.isExpanded,
     });
     if (!node.isDirectory || !node.isExpanded) return;
-    const children = [...(node.children ?? []), ...deletedChildrenForPath(node.path)];
+    const children = sortCodeExplorerNodes([...(node.children ?? []), ...deletedChildrenForPath(node.path)]);
     for (const child of children) visit(child);
   };
   for (const node of nodes) visit(node);
@@ -284,21 +298,29 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
     }),
     [codeHiddenFilePatterns, preferences.codeHideConfiguredFiles, projectRoot],
   );
-  const { tree, loadRoot, toggleDirectory } = useFileTree(projectRoot, visibilityOptions);
+  const { tree, isLoading: isTreeLoading, error: treeError, refreshTree, toggleDirectory } = useFileTree(projectRoot, visibilityOptions);
   const lastStatusRefreshTokenRef = useRef(refreshToken);
   const fileIconFor = useFileSystemIconResolver('code');
   const [gitStatusSnapshot, setGitStatusSnapshot] = useState<CodeGitStatusSnapshot | null>(null);
+  const [gitStatusError, setGitStatusError] = useState<Error | null>(null);
   const refreshGitStatus = useCallback(async () => {
     if (!projectRoot) {
       setGitStatusSnapshot(null);
+      setGitStatusError(null);
       return;
     }
-    const status = (await trpcClient.gitStatusRouter.queryGitStatus.query({ cwd: projectRoot })) as unknown as ClientGitStatusResponse;
-    setGitStatusSnapshot({
-      root: status.root,
-      entries: status.entries,
-      ignoredPaths: status.ignoredPaths,
-    });
+    try {
+      const status = (await trpcClient.gitStatusRouter.queryGitStatus.query({ cwd: projectRoot })) as unknown as ClientGitStatusResponse;
+      setGitStatusSnapshot({
+        root: status.root,
+        entries: status.entries,
+        ignoredPaths: status.ignoredPaths,
+      });
+      setGitStatusError(null);
+    } catch (err) {
+      setGitStatusSnapshot(null);
+      setGitStatusError(err instanceof Error ? err : new Error(String(err)));
+    }
   }, [projectRoot]);
   const gitRoot = gitStatusSnapshot?.root || projectRoot;
   const statusEntries = gitStatusSnapshot?.entries ?? [];
@@ -312,7 +334,10 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
   );
   const { deletedChildrenForPath, isGitIgnoredPath, statusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, gitVisibilityOptions);
 
-  const visibleRootNodesRaw = useMemo(() => [...tree, ...deletedChildrenForPath(projectRoot)], [deletedChildrenForPath, projectRoot, tree]);
+  const visibleRootNodesRaw = useMemo(
+    () => sortCodeExplorerNodes([...tree, ...deletedChildrenForPath(projectRoot)]),
+    [deletedChildrenForPath, projectRoot, tree],
+  );
   const showProtectedFiles = !preferences.codeHideConfiguredFiles;
   const visibleRootNodes = useMemo(
     () => filterCodeExplorerProtectedNodes(visibleRootNodesRaw, visibilityOptions, isGitIgnoredPath),
@@ -327,7 +352,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
   const fileActions = useWorkspaceFileActions({
     onActionSettled: () => {
       setContextMenu(null);
-      void loadRoot();
+      void refreshTree();
       void refreshGitStatus();
     },
     onPathMoved: (source, destination, isDirectory) => {
@@ -348,8 +373,8 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
 
   useEffect(() => {
     if (refreshToken < 0) return;
-    loadRoot();
-  }, [loadRoot, refreshToken]);
+    refreshTree();
+  }, [refreshTree, refreshToken]);
 
   useEffect(() => {
     void refreshGitStatus();
@@ -434,10 +459,12 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
   }, [contextMenu]);
 
   return (
-    <aside style={asideStyle} aria-label="Project explorer">
+    <aside style={asideStyle} aria-label="Explorador do projeto">
       <div style={treeBodyStyle}>
         <div style={explorerHeaderStyle}>
-          <div style={{ ...projectLabelStyle, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{projectName || 'no project'}</div>
+          <div style={{ ...projectLabelStyle, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={projectName || undefined}>
+            {projectName || 'Sem projeto'}
+          </div>
           <button
             type="button"
             className="lk-btn lk-ghost lk-sm lk-icon"
@@ -445,14 +472,37 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
             aria-label={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
             title={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
             onClick={toggleProtectedFilesVisibility}
-            style={{ width: 24, height: 24 }}
+            style={{ width: 44, height: 44 }}
           >
             <Icon name={showProtectedFiles ? 'Eye' : 'EyeOff'} size="sm" />
           </button>
         </div>
-        {visibleRootNodes.length === 0 ? (
-          <div style={{ padding: '12px 8px', fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>No files</div>
-        ) : (
+        {gitStatusError && (
+          <InlineStatus tone="warning" compact title="Status Git indisponível" style={{ margin: '0 0 8px' }}>
+            As decorações Git não carregaram. A árvore continua disponível.
+          </InlineStatus>
+        )}
+        {treeError && (
+          <InlineStatus tone="error" compact title="Não foi possível carregar arquivos" style={{ margin: '0 0 8px' }}>
+            {treeError.message || 'Tente recarregar a árvore do projeto.'}
+          </InlineStatus>
+        )}
+        {isTreeLoading && visibleRootNodes.length === 0 && <InlineStatus compact>Carregando arquivos do projeto.</InlineStatus>}
+        {!isTreeLoading && visibleRootNodes.length === 0 ? (
+          <EmptyState
+            icon="Folder"
+            title={projectRoot ? 'Nenhum arquivo visível' : 'Abra uma pasta'}
+            description={
+              projectRoot
+                ? 'A árvore não encontrou arquivos dentro dos filtros atuais. Mostre arquivos protegidos ou recarregue o projeto.'
+                : 'Escolha uma pasta para carregar a árvore de arquivos do workspace.'
+            }
+            density="inline"
+            role="status"
+            actions={projectRoot ? [{ label: 'Recarregar árvore', onClick: () => void refreshTree() }] : undefined}
+          />
+        ) : null}
+        {visibleRootNodes.length > 0 &&
           visibleRootNodes.map((node) => (
             <FileRow
               key={node.path}
@@ -467,8 +517,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
               onToggle={handleToggle}
               onContextMenu={openNodeContextMenu}
             />
-          ))
-        )}
+          ))}
       </div>
       {contextMenu && (
         <WorkspaceFileContextMenu

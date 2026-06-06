@@ -98,14 +98,20 @@ const errorStyle: CSSProperties = {
 };
 
 const typeButtonStyle: CSSProperties = {
-  height: 30,
+  minHeight: 44,
   borderRadius: 6,
   border: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
   color: 'var(--lk-fg-2)',
+  display: 'grid',
+  placeItems: 'center',
+  padding: '6px 8px',
   fontSize: 11.5,
+  lineHeight: 1.2,
+  textAlign: 'center',
   fontFamily: 'var(--lk-ff)',
   cursor: 'pointer',
+  minWidth: 0,
 };
 
 function sortSteps(steps: StepResponse[]): StepResponse[] {
@@ -625,7 +631,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       {errorMessage ? <div style={errorStyle}>{errorMessage}</div> : null}
 
       <Field label="Tipo">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
           {(['agent', 'parallel', 'condition', 'subagency'] as StepKind[]).map((kind) => (
             <button
               key={kind}
@@ -645,15 +651,15 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       </Field>
 
       <Field label="Nome">
-        <input value={name} onChange={(event) => setName(event.target.value)} onBlur={commitTextFields} style={inputStyle} />
+        <input aria-label="Nome do step" value={name} onChange={(event) => setName(event.target.value)} onBlur={commitTextFields} style={inputStyle} />
       </Field>
 
       {stepKind === 'agent' && (
         <>
           <Field label="Agente">
             <SelectWrap>
-              <select value={step.agentId ?? ''} onChange={(event) => updateAgentStep(event.target.value)} style={selectStyle}>
-                <option value="">Selecione...</option>
+              <select aria-label="Agente do step" value={step.agentId ?? ''} onChange={(event) => updateAgentStep(event.target.value)} style={selectStyle}>
+                <option value="">Selecione um agente</option>
                 {agents.map((agent) => (
                   <option key={agent.id} value={agent.id}>
                     {agent.name}
@@ -663,7 +669,13 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             </SelectWrap>
           </Field>
           <Field label="Tarefa do agente">
-            <textarea value={task} onChange={(event) => setTask(event.target.value)} onBlur={commitTextFields} style={textareaStyle} />
+            <textarea
+              aria-label="Tarefa do agente"
+              value={task}
+              onChange={(event) => setTask(event.target.value)}
+              onBlur={commitTextFields}
+              style={textareaStyle}
+            />
           </Field>
         </>
       )}
@@ -672,8 +684,13 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         <>
           <Field label="Agente avaliador">
             <SelectWrap>
-              <select value={step.agentId ?? ''} onChange={(event) => updateConditionAgent(event.target.value)} style={selectStyle}>
-                <option value="">Selecione...</option>
+              <select
+                aria-label="Agente avaliador da condição"
+                value={step.agentId ?? ''}
+                onChange={(event) => updateConditionAgent(event.target.value)}
+                style={selectStyle}
+              >
+                <option value="">Selecione o agente avaliador</option>
                 {agents.map((agent) => (
                   <option key={agent.id} value={agent.id}>
                     {agent.name}
@@ -683,13 +700,24 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             </SelectWrap>
           </Field>
           <Field label="Condição que o agente avaliará">
-            <textarea value={task} onChange={(event) => setTask(event.target.value)} onBlur={commitTextFields} style={textareaStyle} />
+            <textarea
+              aria-label="Condição que o agente avaliará"
+              value={task}
+              onChange={(event) => setTask(event.target.value)}
+              onBlur={commitTextFields}
+              style={textareaStyle}
+            />
           </Field>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px', gap: 8 }}>
             <Field label="Voltar para">
               <SelectWrap>
-                <select value={step.returnToStepId ?? ''} onChange={(event) => updateConditionReturn(event.target.value)} style={selectStyle}>
-                  <option value="">Selecione...</option>
+                <select
+                  aria-label="Step de retorno da condição"
+                  value={step.returnToStepId ?? ''}
+                  onChange={(event) => updateConditionReturn(event.target.value)}
+                  style={selectStyle}
+                >
+                  <option value="">Selecione um step anterior</option>
                   {returnOptions.map((candidate) => (
                     <option key={candidate.id} value={candidate.id}>
                       {candidate.name}
@@ -701,6 +729,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             </Field>
             <Field label="Retries">
               <input
+                aria-label="Máximo de retries da condição"
                 type="number"
                 min={1}
                 max={10}
@@ -717,8 +746,13 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
       {stepKind === 'subagency' && (
         <Field label="Subagência">
           <SelectWrap>
-            <select value={step.subAgencyId ?? ''} onChange={(event) => updateSubAgencyStep(event.target.value)} style={selectStyle}>
-              <option value="">Selecione...</option>
+            <select
+              aria-label="Subagência do step"
+              value={step.subAgencyId ?? ''}
+              onChange={(event) => updateSubAgencyStep(event.target.value)}
+              style={selectStyle}
+            >
+              <option value="">Selecione uma subagência</option>
               {availableSubAgencies.map((agency) => (
                 <option key={agency.id} value={agency.id}>
                   {agency.name}
@@ -753,6 +787,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             <Field label="Adicionar branch">
               <SelectWrap>
                 <select
+                  aria-label="Tipo do branch a adicionar"
                   value={branchDraft.kind}
                   onChange={(event) => setBranchDraft((current) => ({ ...current, kind: event.target.value as BranchKind }))}
                   style={selectStyle}
@@ -766,11 +801,12 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               <Field label="Agente">
                 <SelectWrap>
                   <select
+                    aria-label="Agente do branch a adicionar"
                     value={branchDraft.agentId}
                     onChange={(event) => setBranchDraft((current) => ({ ...current, agentId: event.target.value }))}
                     style={selectStyle}
                   >
-                    <option value="">Selecione...</option>
+                    <option value="">Selecione um agente</option>
                     {agents.map((agent) => (
                       <option key={agent.id} value={agent.id}>
                         {agent.name}
@@ -783,11 +819,12 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               <Field label="Subagência">
                 <SelectWrap>
                   <select
+                    aria-label="Subagência do branch a adicionar"
                     value={branchDraft.subAgencyId}
                     onChange={(event) => setBranchDraft((current) => ({ ...current, subAgencyId: event.target.value }))}
                     style={selectStyle}
                   >
-                    <option value="">Selecione...</option>
+                    <option value="">Selecione uma subagência</option>
                     {availableSubAgencies.map((agency) => (
                       <option key={agency.id} value={agency.id}>
                         {agency.name}
@@ -799,6 +836,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             )}
             <Field label="Tarefa">
               <textarea
+                aria-label="Tarefa do branch a adicionar"
                 value={branchDraft.task}
                 onChange={(event) => setBranchDraft((current) => ({ ...current, task: event.target.value }))}
                 style={textareaStyle}
@@ -819,6 +857,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         <Field label="Tipo do novo step">
           <SelectWrap>
             <select
+              aria-label="Tipo do novo step"
               value={addDraft.kind}
               onChange={(event) => setAddDraft((current) => ({ ...current, kind: event.target.value as StepKind }))}
               style={selectStyle}
@@ -872,8 +911,13 @@ function AddStepFields({
       <>
         <Field label="Agente">
           <SelectWrap>
-            <select value={draft.agentId} onChange={(event) => setDraft((current) => ({ ...current, agentId: event.target.value }))} style={selectStyle}>
-              <option value="">Selecione...</option>
+            <select
+              aria-label="Agente do novo step"
+              value={draft.agentId}
+              onChange={(event) => setDraft((current) => ({ ...current, agentId: event.target.value }))}
+              style={selectStyle}
+            >
+              <option value="">Selecione um agente</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
@@ -883,7 +927,12 @@ function AddStepFields({
           </SelectWrap>
         </Field>
         <Field label="Tarefa">
-          <textarea value={draft.task} onChange={(event) => setDraft((current) => ({ ...current, task: event.target.value }))} style={textareaStyle} />
+          <textarea
+            aria-label="Tarefa do novo step"
+            value={draft.task}
+            onChange={(event) => setDraft((current) => ({ ...current, task: event.target.value }))}
+            style={textareaStyle}
+          />
         </Field>
       </>
     );
@@ -892,8 +941,13 @@ function AddStepFields({
     return (
       <Field label="Subagência">
         <SelectWrap>
-          <select value={draft.subAgencyId} onChange={(event) => setDraft((current) => ({ ...current, subAgencyId: event.target.value }))} style={selectStyle}>
-            <option value="">Selecione...</option>
+          <select
+            aria-label="Subagência do novo step"
+            value={draft.subAgencyId}
+            onChange={(event) => setDraft((current) => ({ ...current, subAgencyId: event.target.value }))}
+            style={selectStyle}
+          >
+            <option value="">Selecione uma subagência</option>
             {subAgencies.map((agency) => (
               <option key={agency.id} value={agency.id}>
                 {agency.name}
@@ -909,8 +963,13 @@ function AddStepFields({
       <>
         <Field label="Agente avaliador">
           <SelectWrap>
-            <select value={draft.agentId} onChange={(event) => setDraft((current) => ({ ...current, agentId: event.target.value }))} style={selectStyle}>
-              <option value="">Selecione...</option>
+            <select
+              aria-label="Agente avaliador do novo step"
+              value={draft.agentId}
+              onChange={(event) => setDraft((current) => ({ ...current, agentId: event.target.value }))}
+              style={selectStyle}
+            >
+              <option value="">Selecione o agente avaliador</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
@@ -920,16 +979,22 @@ function AddStepFields({
           </SelectWrap>
         </Field>
         <Field label="Condição">
-          <textarea value={draft.task} onChange={(event) => setDraft((current) => ({ ...current, task: event.target.value }))} style={textareaStyle} />
+          <textarea
+            aria-label="Condição do novo step"
+            value={draft.task}
+            onChange={(event) => setDraft((current) => ({ ...current, task: event.target.value }))}
+            style={textareaStyle}
+          />
         </Field>
         <Field label="Voltar para">
           <SelectWrap>
             <select
+              aria-label="Step de retorno do novo step"
               value={draft.returnToStepId}
               onChange={(event) => setDraft((current) => ({ ...current, returnToStepId: event.target.value }))}
               style={selectStyle}
             >
-              <option value="">Selecione...</option>
+              <option value="">Selecione um step anterior</option>
               {returnOptions.map((step) => (
                 <option key={step.id} value={step.id}>
                   {step.name}
@@ -946,6 +1011,7 @@ function AddStepFields({
       <Field label="Primeiro branch">
         <SelectWrap>
           <select
+            aria-label="Tipo do primeiro branch"
             value={draft.branchKind}
             onChange={(event) => setDraft((current) => ({ ...current, branchKind: event.target.value as BranchKind }))}
             style={selectStyle}
@@ -959,11 +1025,12 @@ function AddStepFields({
         <Field label="Agente">
           <SelectWrap>
             <select
+              aria-label="Agente do primeiro branch"
               value={draft.branchAgentId}
               onChange={(event) => setDraft((current) => ({ ...current, branchAgentId: event.target.value }))}
               style={selectStyle}
             >
-              <option value="">Selecione...</option>
+              <option value="">Selecione um agente</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
@@ -976,11 +1043,12 @@ function AddStepFields({
         <Field label="Subagência">
           <SelectWrap>
             <select
+              aria-label="Subagência do primeiro branch"
               value={draft.branchSubAgencyId}
               onChange={(event) => setDraft((current) => ({ ...current, branchSubAgencyId: event.target.value }))}
               style={selectStyle}
             >
-              <option value="">Selecione...</option>
+              <option value="">Selecione uma subagência</option>
               {subAgencies.map((agency) => (
                 <option key={agency.id} value={agency.id}>
                   {agency.name}
@@ -992,6 +1060,7 @@ function AddStepFields({
       )}
       <Field label="Tarefa do branch">
         <textarea
+          aria-label="Tarefa do primeiro branch"
           value={draft.branchTask}
           onChange={(event) => setDraft((current) => ({ ...current, branchTask: event.target.value }))}
           style={textareaStyle}
@@ -1047,7 +1116,7 @@ function ParallelBranchEditor({
       </div>
       <Field label="Executor">
         <SelectWrap>
-          <select value={value} onChange={(event) => onExecutorChange(event.target.value)} style={selectStyle}>
+          <select aria-label="Executor do branch" value={value} onChange={(event) => onExecutorChange(event.target.value)} style={selectStyle}>
             <optgroup label="Agentes">
               {agents.map((agent) => (
                 <option key={agent.id} value={`agent:${agent.id}`}>
@@ -1066,7 +1135,13 @@ function ParallelBranchEditor({
         </SelectWrap>
       </Field>
       <Field label="Tarefa">
-        <textarea value={description} onChange={(event) => setDescription(event.target.value)} onBlur={() => onTaskBlur(description)} style={textareaStyle} />
+        <textarea
+          aria-label="Tarefa do branch"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          onBlur={() => onTaskBlur(description)}
+          style={textareaStyle}
+        />
       </Field>
     </div>
   );
@@ -1142,7 +1217,12 @@ function PipelineEntryPanel({
         </div>
         <Field label="Tipo do passo">
           <SelectWrap>
-            <select value={draft.kind} onChange={(event) => setDraft((current) => ({ ...current, kind: event.target.value as StepKind }))} style={selectStyle}>
+            <select
+              aria-label="Tipo do passo a criar"
+              value={draft.kind}
+              onChange={(event) => setDraft((current) => ({ ...current, kind: event.target.value as StepKind }))}
+              style={selectStyle}
+            >
               <option value="agent">Agente</option>
               <option value="parallel">Paralelo</option>
               <option value="condition">Condição</option>

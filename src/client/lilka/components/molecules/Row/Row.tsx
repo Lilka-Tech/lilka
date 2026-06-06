@@ -10,19 +10,37 @@ export interface RowProps {
  * Mirrors mock `Row` (agent-config.jsx:207-214).
  */
 export function Row({ label, children }: RowProps) {
+  const normalizedLabel = label.trim() || 'Campo';
+
   return (
     <div
       style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(96px, 140px) minmax(0, 1fr)',
+        display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
         padding: '8px 0',
         gap: 12,
         minWidth: 0,
+        minHeight: 44,
       }}
     >
-      <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', fontWeight: 500 }}>{label}</div>
-      <div style={{ minWidth: 0 }}>{children}</div>
+      <div
+        title={normalizedLabel}
+        style={{
+          flex: '0 1 140px',
+          minWidth: 96,
+          maxWidth: '100%',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          fontSize: 12,
+          color: 'var(--lk-fg-2)',
+          fontWeight: 500,
+        }}
+      >
+        {normalizedLabel}
+      </div>
+      <div style={{ flex: '1 1 220px', minWidth: 0, maxWidth: '100%' }}>{children}</div>
     </div>
   );
 }

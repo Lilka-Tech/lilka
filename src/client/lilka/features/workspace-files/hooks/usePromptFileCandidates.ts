@@ -8,6 +8,24 @@ import type { AppearanceSpace, ResolvedIcon } from '@/server/shared/schemas/appe
 
 const ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS = 30_000;
 const ROOT_PROMPT_FILE_CANDIDATES_LIMIT = 100;
+const ROOT_PROMPT_FILE_CANDIDATES_EMPTY_MESSAGE = 'Nenhum arquivo raiz disponível para anexar ao prompt.';
+const ROOT_PROMPT_FILE_CANDIDATES_ERROR_MESSAGE = 'Não foi possível carregar arquivos do workspace para o PromptAssist.';
+const ROOT_PROMPT_FILE_CANDIDATES_LOADING_MESSAGE = 'Carregando arquivos do workspace para o PromptAssist.';
+const ROOT_PROMPT_FILE_CANDIDATES_RECOVERY_LABEL = 'Tente recarregar os arquivos do workspace.';
+
+export interface RootPromptFileCandidatesOptions {
+  includeGitIgnoredFilter?: boolean;
+}
+
+export interface RootPromptFileCandidatesState {
+  candidates: PromptFileCandidate[];
+  isLoading: boolean;
+  isError: boolean;
+  errorMessage: string | null;
+  emptyMessage: string | null;
+  loadingMessage: string | null;
+  recoveryLabel: string | null;
+}
 
 export interface PromptDirectoryEntry {
   name: string;
@@ -18,52 +36,101 @@ export function isHiddenPromptFileCandidateName(name: string): boolean {
   return name.startsWith('.');
 }
 
+function normalizePromptFileCandidateName(name: string): string {
+  return name.trim();
+}
+
+function isValidPromptFileCandidateName(name: string): boolean {
+  return normalizePromptFileCandidateName(name).length > 0;
+}
+
 export function isPromptFileCandidateVisible(entry: PromptDirectoryEntry, isGitIgnoredPath: (path: string) => boolean): boolean {
-  return !entry.isDirectory && !isHiddenPromptFileCandidateName(entry.name) && !isGitIgnoredPath(entry.name);
+  const name = normalizePromptFileCandidateName(entry.name);
+  return !entry.isDirectory && isValidPromptFileCandidateName(name) && !isHiddenPromptFileCandidateName(name) && !isGitIgnoredPath(name);
 }
 
 export function createPromptFileCandidate(entry: PromptDirectoryEntry, icon: IconName, resolvedIcon: ResolvedIcon | undefined): PromptFileCandidate {
+  const name = normalizePromptFileCandidateName(entry.name);
   return {
-    path: entry.name,
-    name: entry.name,
+    path: name,
+    name,
     isDirectory: entry.isDirectory,
     icon,
     resolvedIcon,
   };
 }
 
-export function useRootPromptFileCandidates(space: AppearanceSpace = 'code'): PromptFileCandidate[] {
+function comparePromptDirectoryEntries(a: PromptDirectoryEntry, b: PromptDirectoryEntry): number {
+  return normalizePromptFileCandidateName(a.name).localeCompare(normalizePromptFileCandidateName(b.name), 'pt-BR', { sensitivity: 'base' });
+}
+
+export function useRootPromptFileCandidatesState(
+  space: AppearanceSpace = 'code',
+  options: RootPromptFileCandidatesOptions = {},
+): RootPromptFileCandidatesState {
+  const includeGitIgnoredFilter = options.includeGitIgnoredFilter ?? true;
   const rootFilesQuery = trpc.filesystemRouter.listDirectory.useQuery({ path: '.' }, { staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS });
-  const gitStatusQuery = trpc.gitStatusRouter.queryGitStatus.useQuery({ cwd: '.' }, { retry: false, staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS });
+  const gitStatusQuery = trpc.gitStatusRouter.queryGitStatus.useQuery(
+    { cwd: '.' },
+    { enabled: includeGitIgnoredFilter, retry: false, staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS },
+  );
   const fileIconFor = useFileSystemIconResolver(space);
 
   const isGitIgnoredPath = useMemo(() => {
+    if (!includeGitIgnoredFilter) return () => false;
     const status = gitStatusQuery.data as { root?: string; ignoredPaths?: string[]; entries?: GitIgnoreStatusEntry[] } | undefined;
     return createGitIgnoredPathMatcher(status?.root ?? '.', status?.ignoredPaths ?? [], status?.entries ?? []);
-  }, [gitStatusQuery.data]);
+  }, [gitStatusQuery.data, includeGitIgnoredFilter]);
 
   const visibleEntries = useMemo(
     () =>
       ((rootFilesQuery.data ?? []) as unknown as PromptDirectoryEntry[])
         .filter((entry) => isPromptFileCandidateVisible(entry, isGitIgnoredPath))
+        .sort(comparePromptDirectoryEntries)
         .slice(0, ROOT_PROMPT_FILE_CANDIDATES_LIMIT),
     [isGitIgnoredPath, rootFilesQuery.data],
   );
 
   const iconTargets = useMemo<FileSystemIconTarget[]>(
     () =>
-      visibleEntries.map((entry) => ({
-        key: entry.name,
-        name: entry.name,
-        isDirectory: entry.isDirectory,
-        path: entry.name,
-      })),
+      visibleEntries.map((entry) => {
+        const name = normalizePromptFileCandidateName(entry.name);
+        return {
+          key: name,
+          name,
+          isDirectory: entry.isDirectory,
+          path: name,
+        };
+      }),
     [visibleEntries],
   );
   const resolvedIcons = useResolvedFileSystemIcons(space, iconTargets);
 
-  return useMemo(
-    () => visibleEntries.map((entry) => createPromptFileCandidate(entry, fileIconFor(entry.name, entry.isDirectory), resolvedIcons.get(entry.name))),
+  const candidates = useMemo(
+    () =>
+      visibleEntries.map((entry) => {
+        const name = normalizePromptFileCandidateName(entry.name);
+        return createPromptFileCandidate(entry, fileIconFor(name, entry.isDirectory), resolvedIcons.get(name));
+      }),
     [fileIconFor, resolvedIcons, visibleEntries],
   );
+
+  const isLoading = rootFilesQuery.isLoading || (includeGitIgnoredFilter && gitStatusQuery.isLoading);
+  const isError = rootFilesQuery.isError || (includeGitIgnoredFilter && gitStatusQuery.isError);
+  const rawError = rootFilesQuery.error ?? (includeGitIgnoredFilter ? gitStatusQuery.error : null);
+  const errorDetail = rawError?.message?.trim();
+
+  return {
+    candidates,
+    isLoading,
+    isError,
+    errorMessage: isError ? (errorDetail ? `${ROOT_PROMPT_FILE_CANDIDATES_ERROR_MESSAGE} ${errorDetail}` : ROOT_PROMPT_FILE_CANDIDATES_ERROR_MESSAGE) : null,
+    emptyMessage: !isLoading && !isError && candidates.length === 0 ? ROOT_PROMPT_FILE_CANDIDATES_EMPTY_MESSAGE : null,
+    loadingMessage: isLoading ? ROOT_PROMPT_FILE_CANDIDATES_LOADING_MESSAGE : null,
+    recoveryLabel: isError ? ROOT_PROMPT_FILE_CANDIDATES_RECOVERY_LABEL : null,
+  };
+}
+
+export function useRootPromptFileCandidates(space: AppearanceSpace = 'code', options: RootPromptFileCandidatesOptions = {}): PromptFileCandidate[] {
+  return useRootPromptFileCandidatesState(space, options).candidates;
 }

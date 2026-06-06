@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -57,9 +57,10 @@ export function AgentMsg({
   const markdownComponents = buildMarkdownComponents(compact);
   const displayBody = stripInlineReasoningTags(messageContentToText(body));
   const renderParts = useMemo(() => buildRenderParts(parts, displayBody, tools), [parts, displayBody, tools]);
+  const displayAgentName = agentName.trim() || 'Agente';
 
   return (
-    <div style={{ display: 'flex', gap: 12 }}>
+    <article aria-label={`Resposta de ${displayAgentName}`} style={{ display: 'flex', gap: 12, minWidth: 0, maxWidth: '100%' }}>
       <div
         style={{
           width: 26,
@@ -73,14 +74,22 @@ export function AgentMsg({
           fontFamily: 'var(--lk-ff-mono)',
           flexShrink: 0,
         }}
+        aria-hidden="true"
+        title={displayAgentName}
       >
         {agentAvatar}
       </div>
 
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-          <span style={{ fontWeight: 600, fontSize: 12.5 }}>{agentName}</span>
-          <Chip style={{ fontSize: 10, height: 16 }}>agente</Chip>
+      <div style={{ flex: 1, minWidth: 0, maxWidth: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, minWidth: 0 }}>
+          <span
+            style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 12.5 }}
+            title={displayAgentName}
+            dir="auto"
+          >
+            {displayAgentName}
+          </span>
+          <Chip style={{ fontSize: 10, height: 16, flexShrink: 0 }}>agente</Chip>
         </div>
 
         {groupByAgent && renderParts.some((part) => getPartAgentName(part)) ? (
@@ -93,6 +102,7 @@ export function AgentMsg({
           <div
             style={{
               marginTop: 8,
+              maxWidth: '100%',
               padding: '4px 8px',
               background: 'var(--lk-accent-soft)',
               color: 'var(--lk-accent)',
@@ -101,10 +111,13 @@ export function AgentMsg({
               display: 'inline-flex',
               alignItems: 'center',
               gap: 5,
+              overflowWrap: 'anywhere',
             }}
           >
             <Icon name="Split" size="sm" />
-            {handoff}
+            <span style={{ minWidth: 0 }} dir="auto">
+              {handoff}
+            </span>
           </div>
         )}
 
@@ -113,23 +126,25 @@ export function AgentMsg({
             style={{
               marginTop: 6,
               display: 'flex',
+              flexWrap: 'wrap',
               gap: 10,
               fontSize: 10.5,
               color: 'var(--lk-fg-3)',
               fontFamily: 'var(--lk-ff-mono)',
             }}
           >
-            {duration && <span>{duration}</span>}
-            {tokens && <span>{tokens} tok</span>}
+            {duration && <span title={`Duração: ${duration}`}>{duration}</span>}
+            {tokens && <span title={`${tokens} tokens`}>{tokens} tok</span>}
           </div>
         )}
       </div>
-    </div>
+    </article>
   );
 }
 
 function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string, tools: AgentMsgToolCall[]): AgentMsgPart[] {
-  if (parts?.length) return parts;
+  const meaningfulParts = parts?.filter((part) => part.type === 'tool-call' || part.text.trim().length > 0);
+  if (meaningfulParts?.length) return meaningfulParts;
   const result: AgentMsgPart[] = [];
   if (displayBody.trim()) result.push({ type: 'text', text: displayBody });
   for (const toolCall of tools) {
@@ -139,8 +154,11 @@ function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string
 }
 
 function OrderedParts({ parts, compact, markdownComponents }: { parts: AgentMsgPart[]; compact: boolean; markdownComponents: Components }) {
+  if (parts.length === 0) {
+    return <ThinkingPart />;
+  }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       {parts.map((part, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: ordered stream parts are append-only
         <PartView key={index} part={part} compact={compact} markdownComponents={markdownComponents} />
@@ -152,22 +170,43 @@ function OrderedParts({ parts, compact, markdownComponents }: { parts: AgentMsgP
 function AgentPartGroups({ parts, compact, markdownComponents }: { parts: AgentMsgPart[]; compact: boolean; markdownComponents: Components }) {
   const groups = groupPartsByAgent(parts);
   return (
-    <div style={{ overflowX: groups.length > 1 ? 'auto' : 'visible', paddingBottom: groups.length > 1 ? 4 : 0 }}>
+    <div
+      style={{
+        overflowX: groups.length > 1 ? 'auto' : 'visible',
+        paddingBottom: groups.length > 1 ? 4 : 0,
+        maxWidth: '100%',
+        touchAction: groups.length > 1 ? 'pan-x' : undefined,
+      }}
+    >
       <div style={{ display: 'flex', gap: 10, width: 'max-content', maxWidth: groups.length === 1 ? '100%' : undefined }}>
         {groups.map((group) => (
           <div
             key={group.name}
             style={{
-              flex: groups.length === 1 ? '1 1 auto' : '0 0 min(360px, 82vw)',
-              minWidth: groups.length === 1 ? 0 : 260,
-              maxWidth: groups.length === 1 ? '100%' : 360,
+              flex: groups.length === 1 ? '1 1 auto' : '0 0 min(540px, 82vw)',
+              minWidth: groups.length === 1 ? 0 : 320,
+              maxWidth: groups.length === 1 ? '100%' : 540,
               border: '1px solid var(--lk-border)',
               borderRadius: 8,
               padding: 10,
               background: 'var(--lk-bg-2)',
             }}
           >
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-2)', marginBottom: 8 }}>{group.name}</div>
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: 'var(--lk-fg-2)',
+                marginBottom: 8,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={group.name}
+              dir="auto"
+            >
+              {group.name}
+            </div>
             <OrderedParts parts={group.parts} compact={compact} markdownComponents={markdownComponents} />
           </div>
         ))}
@@ -179,22 +218,73 @@ function AgentPartGroups({ parts, compact, markdownComponents }: { parts: AgentM
 function PartView({ part, compact, markdownComponents }: { part: AgentMsgPart; compact: boolean; markdownComponents: Components }) {
   if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} />;
   if (part.type === 'reasoning') return <ReasoningPart text={part.text} isActive={part.isActive} />;
+  return <ResponsePart text={part.text} compact={compact} markdownComponents={markdownComponents} />;
+}
+
+function ResponsePart({ text, compact, markdownComponents }: { text: string; compact: boolean; markdownComponents: Components }) {
+  const displayText = stripInlineReasoningTags(text).trim();
   return (
-    <div style={{ fontSize: compact ? 12 : 13.5, lineHeight: 1.65 }}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-        {stripInlineReasoningTags(part.text)}
-      </ReactMarkdown>
+    <div
+      style={{
+        border: '1px solid var(--lk-border)',
+        background: 'var(--lk-panel)',
+        borderRadius: 8,
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          minHeight: 30,
+          padding: '6px 10px',
+          borderBottom: '1px solid var(--lk-border)',
+          background: 'var(--lk-bg-2)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          color: 'var(--lk-fg-3)',
+          fontSize: 11,
+          fontWeight: 600,
+        }}
+      >
+        <Icon name="Prompt" size="sm" />
+        Resposta
+      </div>
+      <div
+        style={{
+          padding: compact ? '9px 10px' : '11px 12px',
+          fontSize: compact ? 12 : 13.5,
+          lineHeight: 1.7,
+          color: 'var(--lk-fg)',
+          minWidth: 0,
+          maxWidth: '100%',
+          overflowWrap: 'anywhere',
+        }}
+        dir="auto"
+      >
+        {displayText ? (
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+            {displayText}
+          </ReactMarkdown>
+        ) : (
+          <span style={{ color: 'var(--lk-fg-3)' }}>Resposta sem texto visível.</span>
+        )}
+      </div>
     </div>
   );
 }
 
 function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
+  const detailsId = useId();
   const [open, setOpen] = useState(false);
+  const failure = describeToolFailure(toolCall);
+  const status = describeToolStatus(toolCall, failure);
+  const toolName = toolCall.name.trim() || 'ferramenta';
+  const tone = failure ? 'var(--lk-err)' : toolCall.status === 'done' || toolCall.out ? 'var(--lk-ok)' : 'var(--lk-info)';
   return (
     <div
       style={{
-        border: '1px solid var(--lk-info-soft)',
-        background: 'var(--lk-info-soft)',
+        border: `1px solid ${failure ? 'color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))' : 'var(--lk-border)'}`,
+        background: failure ? 'var(--lk-err-soft)' : 'var(--lk-bg-2)',
         borderRadius: 6,
         fontFamily: 'var(--lk-ff-mono)',
         fontSize: 11,
@@ -208,7 +298,7 @@ function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
           width: '100%',
           border: 0,
           background: 'transparent',
-          color: 'var(--lk-info)',
+          color: 'var(--lk-fg-2)',
           display: 'flex',
           alignItems: 'center',
           gap: 6,
@@ -217,21 +307,82 @@ function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
           cursor: 'pointer',
           fontFamily: 'inherit',
           fontSize: 11,
+          minHeight: 44,
         }}
         aria-expanded={open}
+        aria-controls={detailsId}
+        aria-label={`${open ? 'Ocultar' : 'Mostrar'} detalhes da ferramenta ${toolName}`}
       >
-        <Icon name="Tool" size="sm" />
-        <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{toolCall.name}</b>
-        <span style={{ color: 'var(--lk-fg-3)' }}>{toolCall.out ? 'concluida' : 'chamando'}</span>
-        <span style={{ flex: 1 }} />
-        <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s' }} />
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            minWidth: 0,
+            color: tone,
+            flex: '1 1 auto',
+          }}
+        >
+          <Icon name={failure ? 'Flag' : 'Tool'} size="sm" />
+          <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={toolName}>
+            {toolName}
+          </b>
+        </span>
+        <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', whiteSpace: 'nowrap', flexShrink: 0 }}>{status}</span>
+        <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
       </button>
       {open && (
-        <div style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <ToolPayload label="input" value={toolCall.input} />
-          {toolCall.out && <ToolPayload label="output" value={toolCall.out} />}
+        <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+          {failure && <ToolRecoveryPanel failure={failure} />}
+          <ToolPayload label="Entrada" value={toolCall.input} />
+          {toolCall.out && <ToolPayload label="Saída" value={toolCall.out} />}
         </div>
       )}
+    </div>
+  );
+}
+
+function ToolRecoveryPanel({ failure }: { failure: ToolFailure }) {
+  return (
+    <div
+      style={{
+        border: '1px solid color-mix(in oklab, var(--lk-err) 30%, var(--lk-border))',
+        background: 'var(--lk-panel)',
+        borderRadius: 6,
+        padding: 8,
+        color: 'var(--lk-fg-2)',
+        fontFamily: 'var(--lk-ff)',
+        fontSize: 11.5,
+        lineHeight: 1.45,
+        minWidth: 0,
+      }}
+      role="status"
+    >
+      <div style={{ color: 'var(--lk-fg)', fontWeight: 650, marginBottom: 4 }}>A ferramenta falhou</div>
+      <div style={{ overflowWrap: 'anywhere' }}>{failure.what}</div>
+      <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>{failure.why}</div>
+      <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <button type="button" className="lk-btn lk-sm" onClick={() => navigateWorkspace('/logs')} style={{ minHeight: 44 }}>
+          <Icon name="File" size="sm" /> Abrir logs
+        </button>
+        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => navigateWorkspace('/agents')} style={{ minHeight: 44 }}>
+          <Icon name="Settings" size="sm" /> Abrir configuração
+        </button>
+      </div>
+      <div style={{ marginTop: 6, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>{failure.next}</div>
+    </div>
+  );
+}
+
+function ThinkingPart() {
+  return (
+    <div
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--lk-fg-3)', fontSize: 12, minHeight: 28 }}
+      role="status"
+      aria-live="polite"
+    >
+      <Icon name="Sparkles" size="sm" />
+      <span>Gerando resposta...</span>
     </div>
   );
 }
@@ -240,12 +391,26 @@ function ToolPayload({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <div style={{ color: 'var(--lk-fg-3)', marginBottom: 2 }}>{label}</div>
-      <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 180, overflowY: 'auto', color: 'var(--lk-fg-2)' }}>{value}</pre>
+      <pre
+        style={{
+          margin: 0,
+          whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-word',
+          maxHeight: 180,
+          overflowY: 'auto',
+          color: 'var(--lk-fg-2)',
+        }}
+        dir="auto"
+      >
+        {value || 'Sem dados.'}
+      </pre>
     </div>
   );
 }
 
 function ReasoningPart({ text, isActive }: { text: string; isActive?: boolean }) {
+  const detailsId = useId();
   const [open, setOpen] = useState(false);
   return (
     <div style={{ border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg-2)' }}>
@@ -253,15 +418,36 @@ function ReasoningPart({ text, isActive }: { text: string; isActive?: boolean })
         type="button"
         onClick={() => setOpen((value) => !value)}
         className="lk-btn lk-ghost lk-sm"
-        style={{ width: '100%', justifyContent: 'flex-start', fontSize: 11, color: 'var(--lk-fg-3)' }}
+        style={{ width: '100%', justifyContent: 'flex-start', fontSize: 11, color: 'var(--lk-fg-3)', minHeight: 44 }}
         aria-expanded={open}
+        aria-controls={detailsId}
+        aria-label={`${open ? 'Ocultar' : 'Mostrar'} raciocínio${isActive ? ' em andamento' : ''}`}
       >
         <Icon name="Sparkles" size="sm" />
-        Raciocinio{isActive ? ' em andamento' : ''}
+        Raciocínio{isActive ? ' em andamento' : ''}
         <span style={{ flex: 1 }} />
         <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s' }} />
       </button>
-      {open && <pre style={{ margin: 0, padding: 8, whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 11, color: 'var(--lk-fg-2)' }}>{text}</pre>}
+      {open && (
+        <pre
+          id={detailsId}
+          style={{
+            margin: 0,
+            padding: 8,
+            maxHeight: 220,
+            overflowY: 'auto',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+            fontSize: 11,
+            color: 'var(--lk-fg-2)',
+          }}
+          dir="auto"
+          aria-live={isActive ? 'polite' : undefined}
+        >
+          {text || 'Sem detalhes de raciocínio.'}
+        </pre>
+      )}
     </div>
   );
 }
@@ -286,4 +472,62 @@ function groupPartsByAgent(parts: AgentMsgPart[]): Array<{ name: string; parts: 
 function getPartAgentName(part: AgentMsgPart): string | null | undefined {
   if (part.type === 'tool-call') return part.agentName ?? part.toolCall.agentName;
   return part.agentName;
+}
+
+interface ToolFailure {
+  label: string;
+  what: string;
+  why: string;
+  next: string;
+}
+
+function describeToolStatus(toolCall: AgentMsgToolCall, failure: ToolFailure | null): string {
+  if (failure) return failure.label;
+  if (toolCall.status === 'done') return 'concluída';
+  if (toolCall.status === 'running') return 'executando';
+  if (toolCall.out) return 'concluída';
+  return 'executando';
+}
+
+function describeToolFailure(toolCall: AgentMsgToolCall): ToolFailure | null {
+  const message = toolCall.errorMessage ?? extractToolErrorMessage(toolCall.out);
+  if (toolCall.status !== 'error' && toolCall.status !== 'denied' && !message) return null;
+  const normalized = `${toolCall.status ?? ''} ${message ?? ''}`.toLowerCase();
+  const label = toolCall.status === 'denied' || normalized.includes('denied') || normalized.includes('permission') ? 'bloqueada' : 'falhou';
+  const why =
+    label === 'bloqueada'
+      ? 'Provável causa: permissão de ferramenta negada, credencial ausente ou política do agente bloqueando a chamada.'
+      : normalized.includes('timeout') || normalized.includes('timed out')
+        ? 'Provável causa: timeout, serviço externo lento ou processo local sem resposta.'
+        : normalized.includes('not found') || normalized.includes('enoent')
+          ? 'Provável causa: caminho, recurso ou comando não encontrado no workspace.'
+          : 'Provável causa: erro da ferramenta, configuração incompleta ou resposta inválida do recurso chamado.';
+  return {
+    label,
+    what: message ? `O que aconteceu: ${message}` : 'O que aconteceu: a chamada terminou sem resultado utilizável.',
+    why,
+    next: 'Próximo passo: confira o log completo, ajuste a configuração do agente ou da ferramenta e reenvie a última mensagem pelo composer.',
+  };
+}
+
+function extractToolErrorMessage(out: string | undefined): string | null {
+  if (!out) return null;
+  const trimmed = out.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      const record = parsed as Record<string, unknown>;
+      const error = record.error ?? record.message ?? record.errorText;
+      if (typeof error === 'string' && error.trim()) return error.trim();
+    }
+  } catch {
+    // Plain-text tool output is handled below.
+  }
+  return /\b(error|failed|failure|denied|timeout|timed out|enoent|not found)\b/i.test(trimmed) ? trimmed.slice(0, 600) : null;
+}
+
+function navigateWorkspace(path: string): void {
+  if (typeof window === 'undefined') return;
+  window.location.assign(path);
 }

@@ -60,9 +60,9 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, onNe
             key={agency.id}
             emoji={agency.emoji}
             fallbackEmoji="🏢"
+            fallbackIcon="Agency"
+            showAvatar={false}
             name={agency.name}
-            typeLabel="Agência"
-            meta={agency.description || 'Selecione para gerenciar tasks'}
             active={agency.id === activeAgencyId}
             onClick={() => onSelectAgency(agency.id)}
           />
@@ -71,8 +71,8 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, onNe
         {isLoading && filtered.length === 0 && <div style={{ padding: 16, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Carregando…</div>}
 
         {!isLoading && filtered.length === 0 && (
-          <div style={{ padding: 16, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query ? 'Nenhuma agência encontrada.' : 'Nenhuma agência ainda.'}
+          <div style={{ padding: 16, fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
+            {query ? 'Nenhuma agência corresponde à busca.' : 'Use Nova agência para criar a primeira.'}
           </div>
         )}
       </div>

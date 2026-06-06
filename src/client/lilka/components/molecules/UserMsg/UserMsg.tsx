@@ -12,11 +12,13 @@ export interface UserMsgProps {
  * Mirrors mock `UserMsg` (chat-mode.jsx:146-155).
  */
 export function UserMsg({ text, authorInitials = 'YN' }: UserMsgProps) {
+  const initials = authorInitials.trim().slice(0, 2).toUpperCase() || 'YN';
   return (
-    <div style={{ display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: '85%' }}>
+    <article aria-label="Mensagem do usuário" style={{ display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: 'min(85%, 72ch)', minWidth: 0 }}>
       <div
         style={{
           flex: 1,
+          minWidth: 0,
           fontSize: 13.5,
           lineHeight: 1.6,
           padding: '10px 14px',
@@ -24,8 +26,10 @@ export function UserMsg({ text, authorInitials = 'YN' }: UserMsgProps) {
           borderRadius: 12,
           border: '1px solid var(--lk-border)',
           whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere',
           wordBreak: 'break-word',
         }}
+        dir="auto"
       >
         <MessageContent content={text} />
       </div>
@@ -42,9 +46,11 @@ export function UserMsg({ text, authorInitials = 'YN' }: UserMsgProps) {
           fontWeight: 600,
           flexShrink: 0,
         }}
+        title="Você"
+        aria-hidden="true"
       >
-        {authorInitials}
+        {initials}
       </div>
-    </div>
+    </article>
   );
 }

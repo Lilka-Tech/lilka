@@ -41,7 +41,7 @@ export class EvaluatorContextAdapter implements EvaluatorContextContract {
   async queryAgentDetails(agentId: UUID): Promise<EvaluatorAgent | null> {
     try {
       const agent = await this.agentRepository.findAgentById(agentId);
-      return { id: agent.id, name: agent.name, systemPrompt: agent.systemPrompt, temperature: agent.temperature, reasoningEffort: agent.reasoningEffort };
+      return { id: agent.id, name: agent.name, systemPrompt: agent.systemPrompt ?? '', temperature: agent.temperature, reasoningEffort: agent.reasoningEffort };
     } catch {
       return null;
     }

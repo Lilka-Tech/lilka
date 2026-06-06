@@ -13,6 +13,7 @@ import { ChangeTriggerStatusUseCase } from './domain/use-cases/change-trigger-st
 import { CreateTriggerUseCase } from './domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from './domain/use-cases/delete-trigger.use-case';
 import { FireCronTriggerUseCase } from './domain/use-cases/fire-cron-trigger.use-case';
+import { FireEventTriggerUseCase } from './domain/use-cases/fire-event-trigger.use-case';
 import { FireFileWatchTriggerUseCase } from './domain/use-cases/fire-file-watch-trigger.use-case';
 import { QueryTriggerByIdUseCase } from './domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case';
@@ -35,6 +36,7 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
     ChangeTriggerStatusUseCase,
     FireFileWatchTriggerUseCase,
     FireCronTriggerUseCase,
+    FireEventTriggerUseCase,
     TriggerRuntimeRegistrationAdapter,
     TaskExecutionAdapter,
     {
@@ -54,6 +56,6 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
       useExisting: FireCronTriggerUseCase,
     },
   ],
-  exports: [QueryTriggersUseCase, CreateTriggerUseCase, UpdateTriggerUseCase, DeleteTriggerUseCase, FileChangeHandlerContract, CronTickHandlerContract],
+  exports: [QueryTriggersUseCase, CreateTriggerUseCase, UpdateTriggerUseCase, DeleteTriggerUseCase, FireEventTriggerUseCase, FileChangeHandlerContract, CronTickHandlerContract],
 })
 export class TriggersModule {}

@@ -1,7 +1,7 @@
-import { type ChangeEvent, type CSSProperties, type KeyboardEvent, useRef, useState } from 'react';
+import { type ChangeEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
+import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 
@@ -18,9 +18,9 @@ export interface ChatComposerProps {
   disabled?: boolean;
   placeholder?: string;
   fileCandidates?: PromptFileCandidate[];
-  assistantMode?: 'default' | 'turbo';
-  onAssistantModeChange?: (mode: 'default' | 'turbo') => void;
-  turboAvailable?: boolean;
+  agents?: AgentPickerItem[];
+  selectedAgentId?: string | null;
+  onAgentChange?: (agentId: string) => void;
 }
 
 function extractExtension(name: string): string {
@@ -34,9 +34,9 @@ export function ChatComposer({
   disabled = false,
   placeholder = 'Pergunte algo… · Enter para enviar',
   fileCandidates = [],
-  assistantMode,
-  onAssistantModeChange,
-  turboAvailable = false,
+  agents = [],
+  selectedAgentId = null,
+  onAgentChange,
 }: ChatComposerProps) {
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<ChatComposerAttachment[]>([]);
@@ -120,11 +120,7 @@ export function ChatComposer({
   };
 
   const canSend = !disabled && !isSubmitting && (text.trim().length > 0 || attachments.length > 0);
-  const showAssistantToggle = Boolean(assistantMode && onAssistantModeChange);
-  const turboEnabled = assistantMode === 'turbo';
-  const turboTooltip = turboEnabled
-    ? 'Turbo ativo: usa o agente mais rápido para esta resposta.'
-    : 'Turbo desativado: usa o Assistente Geral. Ative para respostas mais rápidas.';
+  const showAgentPicker = agents.length > 0 && Boolean(onAgentChange);
 
   return (
     <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
@@ -172,35 +168,23 @@ export function ChatComposer({
             }}
             aria-label="Mensagem"
           />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, position: 'relative' }}>
-            <Button variant="ghost" size="sm" disabled={disabled} onClick={() => fileInputRef.current?.click()} aria-label="Anexar arquivo">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={disabled}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Anexar arquivo"
+              style={{ minHeight: 44 }}
+            >
               <Icon name="Folder" size="sm" /> Anexar
             </Button>
             <input ref={fileInputRef} type="file" multiple hidden onChange={handleFilesSelected} aria-hidden="true" tabIndex={-1} />
             <div style={{ flex: 1 }} />
-            {showAssistantToggle && (
-              <Tooltip label={turboTooltip}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  iconOnly
-                  onClick={() => onAssistantModeChange?.(turboEnabled ? 'default' : 'turbo')}
-                  disabled={!turboAvailable && !turboEnabled}
-                  aria-label={turboEnabled ? 'Desativar Turbo' : 'Ativar Turbo'}
-                  aria-pressed={turboEnabled}
-                  style={
-                    {
-                      color: turboEnabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                      background: turboEnabled ? 'var(--lk-accent-soft)' : undefined,
-                      '--lk-tip-delay': '520ms',
-                    } as CSSProperties
-                  }
-                >
-                  <Icon name="Zap" size="sm" fill={turboEnabled ? 'currentColor' : 'none'} />
-                </Button>
-              </Tooltip>
+            {showAgentPicker && (
+              <AgentPicker agents={agents} value={selectedAgentId} onChange={(agentId) => onAgentChange?.(agentId)} disabled={disabled} compact />
             )}
-            <Button variant="primary" size="sm" onClick={() => void handleSubmit()} disabled={!canSend}>
+            <Button variant="primary" size="sm" onClick={() => void handleSubmit()} disabled={!canSend} style={{ minHeight: 44 }}>
               <Icon name="Send" size="sm" /> Enviar
             </Button>
           </div>

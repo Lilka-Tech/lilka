@@ -1,6 +1,8 @@
 import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -53,11 +55,13 @@ export interface ProjectsMainPaneProps {
 }
 
 const headerStyle: CSSProperties = {
-  padding: '10px 20px',
+  padding: '12px 20px',
   borderBottom: '1px solid var(--lk-border)',
   display: 'flex',
   alignItems: 'center',
   gap: 10,
+  minWidth: 0,
+  flexWrap: 'wrap',
 };
 
 const bodyStyle: CSSProperties = {
@@ -74,6 +78,7 @@ const sectionStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 10,
+  minWidth: 0,
 };
 
 const listStyle: CSSProperties = {
@@ -101,8 +106,38 @@ const metricStyle: CSSProperties = {
   minWidth: 120,
 };
 
+const sectionHeaderStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  flexWrap: 'wrap',
+  minWidth: 0,
+};
+
+const sectionTitleStyle: CSSProperties = {
+  fontSize: 13,
+  fontWeight: 700,
+  color: 'var(--lk-fg)',
+  minWidth: 0,
+};
+
+const relationSelectStyle: CSSProperties = {
+  minWidth: 0,
+  flex: '1 1 220px',
+  maxWidth: 320,
+  height: 32,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'var(--lk-panel)',
+  color: 'var(--lk-fg)',
+  padding: '0 8px',
+  fontSize: 12.5,
+};
+
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'data indisponível';
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date);
 }
 
 function EntityRow({
@@ -175,6 +210,7 @@ export function ProjectsMainPane({
     const ids = new Set(project?.linkedAgencyIds ?? []);
     return agencies.filter((agency) => !ids.has(agency.id));
   }, [agencies, project?.linkedAgencyIds]);
+  const relationDataUnavailable = agents.length === 0 && agencies.length === 0;
 
   if (!project) {
     return (
@@ -206,7 +242,15 @@ export function ProjectsMainPane({
               </button>
             ))}
           </div>
-          {projects.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 13 }}>Nenhum projeto ainda.</div>}
+          {projects.length === 0 && (
+            <EmptyState
+              icon="FolderOpen"
+              title="Nenhum projeto criado"
+              description="Crie um projeto pela barra lateral para agrupar conversas, agentes e agências."
+              density="inline"
+              role="note"
+            />
+          )}
         </div>
       </>
     );
@@ -221,7 +265,7 @@ export function ProjectsMainPane({
           </Button>
         )}
         <span style={{ fontSize: 16 }}>{project.emoji || '📁'}</span>
-        <div style={{ minWidth: 0 }}>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {project.name}
           </div>
@@ -230,7 +274,13 @@ export function ProjectsMainPane({
       </div>
       <div style={bodyStyle}>
         <section style={sectionStyle}>
-          {project.description && <div style={{ maxWidth: 780, color: 'var(--lk-fg-2)', fontSize: 13, lineHeight: 1.45 }}>{project.description}</div>}
+          {project.description ? (
+            <div style={{ maxWidth: 780, color: 'var(--lk-fg-2)', fontSize: 13, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{project.description}</div>
+          ) : (
+            <InlineStatus compact role="note">
+              Adicione uma descrição para deixar claro o objetivo deste projeto.
+            </InlineStatus>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <div style={metricStyle}>
               <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Conversas</div>
@@ -247,17 +297,24 @@ export function ProjectsMainPane({
           </div>
         </section>
 
+        {relationDataUnavailable && (
+          <InlineStatus compact tone="warning">
+            Nenhum agente ou agência foi carregado para vincular a este projeto. Recarregue a lista se o catálogo local já estiver configurado.
+          </InlineStatus>
+        )}
+
         <section style={sectionStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>Agentes do projeto</div>
+          <div style={sectionHeaderStyle}>
+            <div style={sectionTitleStyle}>Agentes do projeto</div>
             <div style={{ flex: 1 }} />
             <select
               value={agentToAdd}
               onChange={(event) => setAgentToAdd(event.target.value)}
-              style={{ minWidth: 220, height: 32 }}
+              style={relationSelectStyle}
               aria-label="Agente para adicionar"
+              disabled={availableAgents.length === 0}
             >
-              <option value="">Adicionar agente</option>
+              <option value="">{availableAgents.length === 0 ? 'Nenhum agente disponível' : 'Selecionar agente'}</option>
               {availableAgents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
@@ -272,7 +329,7 @@ export function ProjectsMainPane({
                 setAgentToAdd('');
               }}
             >
-              <Icon name="Plus" size="sm" /> Adicionar
+              <Icon name="Plus" size="sm" /> Adicionar agente
             </Button>
           </div>
           <div style={listStyle}>
@@ -287,19 +344,29 @@ export function ProjectsMainPane({
               />
             ))}
           </div>
+          {linkedAgents.length === 0 && (
+            <EmptyState
+              icon="Agents"
+              title="Nenhum agente vinculado"
+              description="Selecione um agente disponível para iniciar conversas dentro deste projeto."
+              density="inline"
+              role="note"
+            />
+          )}
         </section>
 
         <section style={sectionStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>Agências do projeto</div>
+          <div style={sectionHeaderStyle}>
+            <div style={sectionTitleStyle}>Agências do projeto</div>
             <div style={{ flex: 1 }} />
             <select
               value={agencyToAdd}
               onChange={(event) => setAgencyToAdd(event.target.value)}
-              style={{ minWidth: 220, height: 32 }}
+              style={relationSelectStyle}
               aria-label="Agência para adicionar"
+              disabled={availableAgencies.length === 0}
             >
-              <option value="">Adicionar agência</option>
+              <option value="">{availableAgencies.length === 0 ? 'Nenhuma agência disponível' : 'Selecionar agência'}</option>
               {availableAgencies.map((agency) => (
                 <option key={agency.id} value={agency.id}>
                   {agency.name}
@@ -314,7 +381,7 @@ export function ProjectsMainPane({
                 setAgencyToAdd('');
               }}
             >
-              <Icon name="Plus" size="sm" /> Adicionar
+              <Icon name="Plus" size="sm" /> Adicionar agência
             </Button>
           </div>
           <div style={listStyle}>
@@ -329,10 +396,19 @@ export function ProjectsMainPane({
               />
             ))}
           </div>
+          {linkedAgencies.length === 0 && (
+            <EmptyState
+              icon="Agency"
+              title="Nenhuma agência vinculada"
+              description="Vincule uma agência para abrir tarefas e acompanhar execuções a partir do projeto."
+              density="inline"
+              role="note"
+            />
+          )}
         </section>
 
         <section style={sectionStyle}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>Conversas do projeto</div>
+          <div style={sectionTitleStyle}>Conversas do projeto</div>
           <div style={listStyle}>
             {conversations.map((conversation) => (
               <div key={conversation.id} style={itemStyle}>
@@ -346,7 +422,15 @@ export function ProjectsMainPane({
               </div>
             ))}
           </div>
-          {conversations.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Nenhuma conversa neste projeto.</div>}
+          {conversations.length === 0 && (
+            <EmptyState
+              icon="Chat"
+              title="Nenhuma conversa neste projeto"
+              description="Inicie uma conversa com um agente vinculado para manter o histórico dentro deste contexto."
+              density="inline"
+              role="note"
+            />
+          )}
         </section>
       </div>
     </>

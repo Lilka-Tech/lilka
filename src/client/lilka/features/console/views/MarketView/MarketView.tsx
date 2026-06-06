@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { Store } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
@@ -6,12 +5,13 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { apiTrpc, apiTrpcClient, trpc } from '@/client/lilka/service';
 import { FeatureCard } from './FeatureCard';
 import { MarketCard } from './MarketCard';
 import { MarketplacePreviewDialog } from './MarketplacePreviewDialog';
 import { MarketplacePublishDialog } from './MarketplacePublishDialog';
-import { dispatchMarketInstall } from './marketInstall.handler';
+import { dispatchMarketInstall, type MarketInstallDispatch } from './marketInstall.handler';
 import { buildMarketItems } from './marketView.mappers';
 import type { ListingSummary, MarketFilterId, MarketItem, MarketSortId } from './types';
 
@@ -45,37 +45,54 @@ const sortSelectStyle: CSSProperties = {
 
 const gridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
-  gap: 14,
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 272px), 1fr))',
+  gap: 12,
 };
 
 const featuredRowStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
-  gap: 14,
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 272px), 1fr))',
+  gap: 12,
   marginBottom: 24,
 };
 
 const sectionLabelStyle: CSSProperties = {
-  fontSize: 10.5,
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  color: 'var(--lk-fg-4)',
+  fontSize: 12,
+  color: 'var(--lk-fg-3)',
   fontWeight: 600,
-  marginBottom: 12,
+  marginBottom: 10,
   display: 'flex',
   alignItems: 'center',
   gap: 6,
 };
 
-const heroStatsStyle: CSSProperties = {
+const workflowStyle: CSSProperties = {
   display: 'flex',
-  gap: 14,
+  alignItems: 'center',
+  gap: 8,
   flexWrap: 'wrap',
-  justifyContent: 'flex-end',
-  fontFamily: 'var(--lk-ff-mono)',
-  flex: '0 1 420px',
+  flex: '2 1 520px',
   minWidth: 0,
+};
+
+const workflowStepStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  minHeight: 28,
+  padding: '0 10px',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'var(--lk-panel)',
+  color: 'var(--lk-fg-2)',
+  fontSize: 11.5,
+  fontWeight: 600,
+  whiteSpace: 'nowrap',
+};
+
+const workflowDividerStyle: CSSProperties = {
+  color: 'var(--lk-fg-4)',
+  fontSize: 11,
 };
 
 const filterTabsStyle: CSSProperties = {
@@ -93,20 +110,71 @@ const searchBoxStyle: CSSProperties = {
   position: 'relative',
   flex: '1 1 220px',
   maxWidth: 320,
-  minWidth: 180,
+  minWidth: 160,
 };
 
 const sortBoxStyle: CSSProperties = {
   position: 'relative',
   flex: '0 1 190px',
-  minWidth: 160,
+  minWidth: 150,
+};
+
+const visuallyHiddenStyle: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
 };
 
 const sortOptions: { id: MarketSortId; label: string }[] = [
   { id: 'recent', label: 'Mais recentes' },
-  { id: 'trending', label: 'Trending' },
+  { id: 'trending', label: 'Em alta' },
   { id: 'famous', label: 'Mais famosos' },
 ];
+
+function collectMarketplaceIds(records: Array<{ marketplaceId?: unknown }> | undefined): Set<string> {
+  return new Set((records ?? []).map((record) => record.marketplaceId).filter((value): value is string => typeof value === 'string' && value.length > 0));
+}
+
+const downloadTheme: MarketInstallDispatch['downloadTheme'] = async ({ marketplaceId }) => {
+  const theme = await apiTrpcClient.appearanceRouter.getTheme.query(marketplaceId);
+  return {
+    marketplaceId: theme.marketplaceId,
+    name: theme.name,
+    description: theme.description ?? null,
+    tokens: theme.tokens,
+    background: theme.background ?? null,
+    ui: theme.ui ?? null,
+    editor: theme.editor ?? null,
+    preview: theme.preview ?? null,
+  };
+};
+
+const downloadIcon: MarketInstallDispatch['downloadIcon'] = async ({ marketplaceId }) => {
+  const icon = await apiTrpcClient.appearanceRouter.getIcon.query(marketplaceId);
+  return {
+    marketplaceId: icon.marketplaceId,
+    name: icon.name,
+    description: icon.description ?? null,
+    definition: icon.definition,
+    assets: icon.assets,
+    fallback: icon.fallback ?? null,
+  };
+};
+
+const downloadAgency: MarketInstallDispatch['downloadAgency'] = async ({ id }) => {
+  const entry = await apiTrpcClient.agencyCatalogRouter.downloadAgency.query(id);
+  return {
+    artifact: {
+      packageJson: entry.artifact.packageJson as Awaited<ReturnType<MarketInstallDispatch['downloadAgency']>>['artifact']['packageJson'],
+    },
+  };
+};
 
 export function MarketView() {
   const [filter, setFilter] = useState<MarketFilterId>('all');
@@ -202,12 +270,8 @@ export function MarketView() {
   });
 
   const localInstallState = useMemo(() => {
-    const installedThemeMarketplaceIds = new Set(
-      (localThemesQuery.data ?? []).map((theme) => theme.marketplaceId).filter((value): value is string => typeof value === 'string' && value.length > 0),
-    );
-    const installedIconMarketplaceIds = new Set(
-      (localIconsQuery.data ?? []).map((icon) => icon.marketplaceId).filter((value): value is string => typeof value === 'string' && value.length > 0),
-    );
+    const installedThemeMarketplaceIds = collectMarketplaceIds(localThemesQuery.data);
+    const installedIconMarketplaceIds = collectMarketplaceIds(localIconsQuery.data);
     return {
       installedSkillRefs: new Set<string>(),
       installedThemeMarketplaceIds,
@@ -257,6 +321,8 @@ export function MarketView() {
 
   const featured = items.slice(0, 3);
   const rest = items.slice(3);
+  const activeFiltersCount = Number(Boolean(search.trim())) + Number(filter !== 'all');
+  const visualItemsCount = items.filter((i) => i.type === 'theme' || i.type === 'iconTheme').length;
 
   const catalogQueries = [
     { id: 'agents', enabled: agencyEnabled, query: agencyCatalogQuery },
@@ -278,6 +344,11 @@ export function MarketView() {
         return entry.id;
       })
       .join(' · ') || null;
+  const reloadCatalog = () => {
+    for (const entry of activeCatalogQueries) {
+      void entry.query.refetch();
+    }
+  };
 
   const handlePreview = (item: MarketItem) => {
     setInstallError(null);
@@ -299,9 +370,9 @@ export function MarketView() {
       saveRemoteSkill: saveRemoteSkill.mutate,
       importPackage: importPackage.mutateAsync,
       downloadSkill: ({ ref }) => apiTrpcClient.skillCatalogRouter.downloadSkill.query({ ref }),
-      downloadTheme: ({ marketplaceId }) => apiTrpcClient.appearanceRouter.getTheme.query(marketplaceId),
-      downloadIcon: ({ marketplaceId }) => apiTrpcClient.appearanceRouter.getIcon.query(marketplaceId),
-      downloadAgency: apiTrpcClient.agencyCatalogRouter.downloadAgency.query,
+      downloadTheme,
+      downloadIcon,
+      downloadAgency,
     })
       .then(() => {
         if (marketItem.type === 'theme' || marketItem.type === 'iconTheme') invalidateLocalAppearance();
@@ -320,31 +391,36 @@ export function MarketView() {
     isRemoteSkillDownloadPending || saveAppearanceTheme.isPending || saveAppearanceIcon.isPending || saveRemoteSkill.isPending || importPackage.isPending;
 
   return (
-    <section style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }} aria-label="Marketplace do Console">
+    <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }} aria-label="Marketplace do Agent Stack">
       <header style={heroStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 280px' }}>
           <Icon name="Market" size="md" />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 16, fontWeight: 650 }}>Marketplace</div>
+            <h1 style={{ fontSize: 16, fontWeight: 650, margin: 0 }}>Marketplace</h1>
             <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 1, lineHeight: 1.35 }}>
-              Agentes, agências, skills e aparência prontos para instalar.
+              Encontre pacotes, avalie o preview público e instale, aplique ou publique sem sair do console.
             </div>
           </div>
         </div>
-        <div style={heroStatsStyle}>
-          <MStat n={String(items.filter((i) => i.type === 'agent').length)} l="agentes" />
-          <MStat n={String(items.filter((i) => i.type === 'agency').length)} l="agências" />
-          <MStat n={String(items.filter((i) => i.type === 'skill').length)} l="skills" />
-          <MStat n={String(items.filter((i) => i.type === 'theme' || i.type === 'iconTheme').length)} l="visual" />
-          <MStat n={String(items.reduce((s, i) => s + i.downloadCount, 0))} l="instalações" />
+        <div style={workflowStyle}>
+          <WorkflowStep icon="Search" label={`Encontrar ${items.length}`} />
+          <span style={workflowDividerStyle} aria-hidden="true">
+            /
+          </span>
+          <WorkflowStep icon="Eye" label={`Avaliar ${featured.length}`} />
+          <span style={workflowDividerStyle} aria-hidden="true">
+            /
+          </span>
+          <WorkflowStep icon="Download" label={visualItemsCount ? `Instalar ou aplicar (${visualItemsCount} visuais)` : 'Instalar ou aplicar'} />
         </div>
         <Button variant="primary" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setPublishOpen(true)}>
-          Publicar
+          Publicar pacote
         </Button>
       </header>
 
       <div style={filterBarStyle}>
-        <div style={filterTabsStyle}>
+        <fieldset style={{ ...filterTabsStyle, margin: 0 }}>
+          <legend style={visuallyHiddenStyle}>Filtrar marketplace por tipo</legend>
           {[
             { id: 'all' as const, l: 'Tudo' },
             { id: 'agent' as const, l: 'Agentes' },
@@ -359,9 +435,10 @@ export function MarketView() {
                 key={t.id}
                 type="button"
                 onClick={() => setFilter(t.id)}
+                aria-pressed={active}
                 style={{
                   padding: '4px 14px',
-                  height: 24,
+                  minHeight: 44,
                   borderRadius: 4,
                   background: active ? 'var(--lk-panel)' : 'transparent',
                   border: 0,
@@ -376,19 +453,37 @@ export function MarketView() {
               </button>
             );
           })}
-        </div>
-        <div style={{ flex: '1 1 24px' }} />
+        </fieldset>
+        <div style={{ flex: '1 1 0', minWidth: 0 }} />
         <div style={searchBoxStyle}>
+          <label htmlFor="marketplace-search" style={visuallyHiddenStyle}>
+            Filtrar marketplace por nome
+          </label>
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
-          <input placeholder="Filtrar por nome…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...inputStyle, paddingLeft: 30 }} />
+          <input
+            id="marketplace-search"
+            aria-label="Filtrar marketplace por nome"
+            placeholder="Buscar pacote"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ ...inputStyle, minHeight: 44, paddingLeft: 30 }}
+          />
         </div>
         <div style={sortBoxStyle}>
+          <label htmlFor="marketplace-sort" style={visuallyHiddenStyle}>
+            Ordenar marketplace
+          </label>
           <Icon
             name="Sliders"
             size="sm"
             style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)', pointerEvents: 'none' }}
           />
-          <select value={sort} onChange={(event) => setSort(event.target.value as MarketSortId)} style={sortSelectStyle} aria-label="Ordenar marketplace">
+          <select
+            id="marketplace-sort"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as MarketSortId)}
+            style={{ ...sortSelectStyle, minHeight: 44 }}
+          >
             {sortOptions.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}
@@ -403,41 +498,53 @@ export function MarketView() {
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: 24, background: 'var(--lk-bg-2)' }}>
-        {isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12.5, padding: 32, textAlign: 'center' }}>Carregando listings…</div>}
+      <div style={{ flex: 1, overflowY: 'auto', padding: 20, background: 'var(--lk-bg-2)', minWidth: 0 }}>
+        {isLoading && (
+          <InlineStatus compact icon="Refresh" style={{ marginBottom: 16 }}>
+            Carregando catálogo do marketplace.
+          </InlineStatus>
+        )}
         {hasBlockingLoadError && (
-          <div style={{ color: 'var(--lk-err)', fontSize: 12.5, padding: 32, textAlign: 'center' }}>
-            Erro ao carregar o marketplace.
-            {loadErrorMessage ? <div style={{ marginTop: 8, color: 'var(--lk-fg-3)', fontSize: 11.5 }}>{loadErrorMessage}</div> : null}
-            <div style={{ marginTop: 8, color: 'var(--lk-fg-3)', fontSize: 11.5 }}>
-              Verifique se a API remota está rodando (`bun run start:api:dev` ou `bun run start:dev`).
-            </div>
-          </div>
+          <EmptyState
+            icon="Market"
+            title="Não foi possível carregar o marketplace"
+            description={
+              loadErrorMessage
+                ? `Revise a API remota e tente recarregar o catálogo. Detalhes: ${loadErrorMessage}`
+                : 'Revise a API remota e tente recarregar o catálogo.'
+            }
+            tone="error"
+            role="alert"
+            actions={[{ label: 'Recarregar catálogo', variant: 'primary', onClick: reloadCatalog }]}
+          />
         )}
         {hasPartialLoadError && (
-          <div style={{ color: 'var(--lk-fg-3)', fontSize: 12.5, padding: '0 0 16px', textAlign: 'center' }}>
-            Parte do catálogo está indisponível{loadErrorMessage ? `: ${loadErrorMessage}` : ''}.
-          </div>
+          <InlineStatus tone="warning" compact style={{ marginBottom: 16 }}>
+            Parte do catálogo está indisponível{loadErrorMessage ? `: ${loadErrorMessage}` : ''}. Os itens carregados continuam disponíveis.
+          </InlineStatus>
         )}
 
         {featured.length > 0 && (
           <>
             <div style={sectionLabelStyle}>
-              <Icon name="Star" size="sm" /> Destaques da semana
+              <Icon name="Eye" size="sm" /> Avaliar primeiro
             </div>
             <div style={featuredRowStyle}>
               {featured[0] && <FeatureCard item={featured[0]} onOpen={(item) => handlePreview(item as MarketItem)} onInstall={handleInstall} />}
-              {featured[1] && <MarketCard item={featured[1]} compact onOpen={(item) => handlePreview(item as MarketItem)} />}
-              {featured[2] && <MarketCard item={featured[2]} compact onOpen={(item) => handlePreview(item as MarketItem)} />}
+              {featured[1] && <MarketCard item={featured[1]} compact onOpen={(item) => handlePreview(item as MarketItem)} onInstall={handleInstall} />}
+              {featured[2] && <MarketCard item={featured[2]} compact onOpen={(item) => handlePreview(item as MarketItem)} onInstall={handleInstall} />}
             </div>
           </>
         )}
 
-        <div style={{ ...sectionLabelStyle, marginBottom: 12 }}>Todos ({items.length})</div>
+        <div style={sectionLabelStyle}>
+          <Icon name="Search" size="sm" /> Catálogo ({items.length}
+          {activeFiltersCount > 0 ? `, ${activeFiltersCount} filtro${activeFiltersCount > 1 ? 's' : ''}` : ''})
+        </div>
         {items.length === 0 && !isLoading && (
           <EmptyState
             icon={Store}
-            title={search || filter !== 'all' ? 'Nenhum resultado encontrado' : 'Marketplace vazio'}
+            title={search || filter !== 'all' ? 'Nenhum item corresponde aos filtros' : 'Nenhum item publicado'}
             description={
               search || filter !== 'all'
                 ? 'Os filtros atuais não retornaram pacotes. Limpe a busca para voltar ao catálogo completo.'
@@ -466,7 +573,7 @@ export function MarketView() {
         )}
         <div style={gridStyle}>
           {rest.map((it) => (
-            <MarketCard key={it.id} item={it} onOpen={(item) => handlePreview(item as MarketItem)} />
+            <MarketCard key={it.id} item={it} onOpen={(item) => handlePreview(item as MarketItem)} onInstall={handleInstall} />
           ))}
         </div>
       </div>
@@ -486,15 +593,15 @@ export function MarketView() {
           onInstall={handleInstall}
         />
       )}
-    </section>
+    </main>
   );
 }
 
-function MStat({ n, l }: { n: string; l: string }) {
+function WorkflowStep({ icon, label }: { icon: 'Search' | 'Eye' | 'Download'; label: string }) {
   return (
-    <div style={{ textAlign: 'right' }}>
-      <div style={{ fontSize: 16, fontWeight: 600 }}>{n}</div>
-      <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{l}</div>
-    </div>
+    <span style={workflowStepStyle}>
+      <Icon name={icon} size="sm" />
+      {label}
+    </span>
   );
 }

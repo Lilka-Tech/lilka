@@ -2,8 +2,10 @@ import { FolderBrowser } from '@client/lilka/features/code/components/organisms/
 import { EditorProvider, useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { TerminalProvider } from '@client/lilka/features/code/contexts/TerminalContext';
-import { type CSSProperties, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../components/atoms/Icon';
+import { EmptyState } from '../../components/ui/empty-state';
+import { InlineStatus } from '../../components/ui/inline-status';
 import { useWorkspaceChrome } from '../../contexts/WorkspaceChromeContext';
 import { useWorkspacePreferences } from '../../contexts/WorkspacePreferencesContext';
 import { WorkspaceSidebar } from '../../layouts/WorkspaceSidebar';
@@ -56,6 +58,7 @@ const codeContentStyle: CSSProperties = {
 const landingStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
+  minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
@@ -74,6 +77,7 @@ const editorFallbackStyle: CSSProperties = {
   background: 'var(--lk-bg)',
   color: 'var(--lk-fg-3)',
   fontSize: 12,
+  padding: 12,
 };
 
 const CODE_ACTIVE_PANEL_KEY = 'lilka:code:activePanel';
@@ -147,6 +151,32 @@ const collapsedChatRailStyle: CSSProperties = {
   padding: '8px 0',
 };
 
+const mobileToolbarStyle: CSSProperties = {
+  display: 'none',
+  alignItems: 'center',
+  gap: 6,
+  minHeight: 52,
+  padding: '4px 8px',
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-panel)',
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
+};
+
+const mobileToolbarButtonStyle: CSSProperties = {
+  minWidth: 44,
+  width: 44,
+  height: 44,
+  borderRadius: 6,
+  border: 0,
+  background: 'transparent',
+  color: 'var(--lk-fg-2)',
+  display: 'grid',
+  placeItems: 'center',
+  cursor: 'pointer',
+  flex: '0 0 auto',
+};
+
 function Landing() {
   const { setProjectRoot } = useProject();
   const [showBrowser, setShowBrowser] = useState(false);
@@ -160,51 +190,59 @@ function Landing() {
     [setProjectRoot],
   );
 
+  const handleSubmit = useCallback(
+    (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const nextPath = manualPath.trim();
+      if (!nextPath) return;
+      setProjectRoot(nextPath);
+    },
+    [manualPath, setProjectRoot],
+  );
+
   return (
-    <main style={landingStyle} aria-label="Code — open folder">
+    <main style={landingStyle} aria-label="Abrir pasta no Code">
+      <h1 className="lk-sr-only">Lilka Code</h1>
       {showBrowser && <FolderBrowser onSelect={handleSelect} onCancel={() => setShowBrowser(false)} />}
 
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
-        <div style={{ fontSize: 22, fontWeight: 600, color: 'var(--lk-fg)', letterSpacing: -0.2 }}>Lilka Code</div>
-        <div style={{ fontSize: 13, color: 'var(--lk-fg-3)', maxWidth: 420, lineHeight: 1.45 }}>
-          Abra um projeto para editar arquivos, usar terminal e conversar com agentes no mesmo workspace.
-        </div>
-      </div>
-
-      <button type="button" className="lk-btn lk-accent" style={{ height: 36, padding: '0 14px', gap: 8 }} onClick={() => setShowBrowser(true)}>
-        <Icon name="Folder" size="md" />
-        Abrir pasta
-      </button>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11, color: 'var(--lk-fg-4)' }}>
-        <span style={{ display: 'inline-block', width: 32, height: 1, background: 'var(--lk-border)' }} />
-        <span>ou informe o caminho</span>
-        <span style={{ display: 'inline-block', width: 32, height: 1, background: 'var(--lk-border)' }} />
-      </div>
-
-      <input
-        type="text"
-        placeholder="/path/to/project"
-        value={manualPath}
-        onChange={(e) => setManualPath(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && manualPath.trim()) {
-            setProjectRoot(manualPath.trim());
-          }
-        }}
-        style={{
-          width: 360,
-          maxWidth: '80%',
-          border: '1px solid var(--lk-border)',
-          borderRadius: 8,
-          padding: '8px 12px',
-          background: 'var(--lk-panel)',
-          color: 'var(--lk-fg)',
-          fontSize: 13,
-          fontFamily: 'var(--lk-ff-mono)',
-          outline: 'none',
-        }}
-      />
+      <EmptyState
+        icon="CodeM"
+        title="Lilka Code"
+        description="Abra um projeto para editar arquivos, usar terminal e conversar com agentes no mesmo workspace."
+        density="fill"
+        actions={[{ label: 'Escolher pasta', variant: 'primary', onClick: () => setShowBrowser(true) }]}
+      >
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, width: 'min(520px, 100%)' }}>
+          <label className="lk-sr-only" htmlFor="code-project-path">
+            Caminho absoluto do projeto
+          </label>
+          <input
+            id="code-project-path"
+            type="text"
+            aria-label="Caminho absoluto do projeto"
+            placeholder="/path/to/project"
+            value={manualPath}
+            onChange={(e) => setManualPath(e.target.value)}
+            style={{
+              flex: '1 1 260px',
+              minWidth: 0,
+              height: 44,
+              minHeight: 44,
+              border: '1px solid var(--lk-border)',
+              borderRadius: 8,
+              padding: '0 12px',
+              background: 'var(--lk-panel)',
+              color: 'var(--lk-fg)',
+              fontSize: 13,
+              fontFamily: 'var(--lk-ff-mono)',
+              outline: 'none',
+            }}
+          />
+          <button type="submit" className="lk-btn lk-ghost" style={{ minHeight: 44, padding: '0 12px' }} disabled={!manualPath.trim()}>
+            Abrir caminho
+          </button>
+        </form>
+      </EmptyState>
     </main>
   );
 }
@@ -273,7 +311,7 @@ function CodePageInner() {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
-  const workspaceWatcherInput = useMemo(() => ({ path: projectRoot ?? '' }), [projectRoot]);
+  const workspaceWatcherInput = useMemo(() => ({ path: projectRoot ?? '', recursive: true }), [projectRoot]);
   const workspaceWatcherEnabled = !!projectRoot && pageVisible && !sidebarCollapsed && leftSidebarOpen && activePanel === 'files';
 
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(workspaceWatcherInput, {
@@ -320,9 +358,14 @@ function CodePageInner() {
         {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
         <WorkspaceSidebar title="Code" icon="CodeM" ariaLabel="Arquivos do Code" width={260} minWidth={220} maxWidth={560} headerAccessory={codeToolbar}>
           <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
-            <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
-              Abra um projeto para ativar arquivos, busca, terminal e chat de código.
-            </div>
+            <EmptyState
+              icon="Folder"
+              title="Nenhum projeto aberto"
+              description="Escolha uma pasta para ativar arquivos, busca, terminal e chat de código."
+              density="inline"
+              role="note"
+              actions={[{ label: 'Escolher pasta', onClick: () => setFolderBrowserOpen(true) }]}
+            />
           </CodeExplorerPanel>
         </WorkspaceSidebar>
         <Landing />
@@ -349,7 +392,13 @@ function CodePageInner() {
     ) : leftSidebarOpen && activePanel === 'search' ? (
       <CodeSearchPanel />
     ) : (
-      <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>Selecione Arquivos ou Busca na barra superior do Code.</div>
+      <EmptyState
+        icon="PanelLeftOpen"
+        title="Painel lateral recolhido"
+        description="Selecione Arquivos ou Busca na barra superior do Code para reabrir a navegação do projeto."
+        density="inline"
+        role="note"
+      />
     );
   const chatPanel = chatSidebarOpen ? (
     <CodeChatPanel dock={preferences.codeChatPlacement} onClose={() => setChatSidebarOpen(false)} />
@@ -376,6 +425,7 @@ function CodePageInner() {
         aria-expanded={false}
         aria-label="Abrir chat"
         title="Abrir chat"
+        style={{ minWidth: 34, minHeight: 34 }}
       >
         <Icon
           name={preferences.codeChatPlacement === 'left' ? 'PanelLeftOpen' : preferences.codeChatPlacement === 'bottom' ? 'PanelBottomOpen' : 'PanelRightOpen'}
@@ -387,6 +437,13 @@ function CodePageInner() {
 
   return (
     <div className="lk-code-root" style={shellStyle}>
+      <style>{`
+        @media (max-width: 640px) {
+          .lk-code-mobile-toolbar {
+            display: flex !important;
+          }
+        }
+      `}</style>
       {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
       <WorkspaceSidebar
         title="Code"
@@ -401,7 +458,67 @@ function CodePageInner() {
           {sidebarPanel}
         </CodeExplorerPanel>
       </WorkspaceSidebar>
-      <div className="lk-code-main" style={codeMainStyle}>
+      <main className="lk-code-main" style={codeMainStyle} aria-label="Workspace do Code">
+        <h1 className="lk-sr-only">Lilka Code</h1>
+        <div className="lk-code-mobile-toolbar" style={mobileToolbarStyle} role="toolbar" aria-label="Ferramentas rápidas do Code">
+          <button
+            type="button"
+            aria-label="Mostrar arquivos"
+            title="Mostrar arquivos"
+            aria-pressed={activePanel === 'files' && leftSidebarOpen}
+            onClick={() => handlePanelChange('files')}
+            style={{
+              ...mobileToolbarButtonStyle,
+              background: activePanel === 'files' && leftSidebarOpen ? 'var(--lk-bg-2)' : mobileToolbarButtonStyle.background,
+              color: activePanel === 'files' && leftSidebarOpen ? 'var(--lk-fg)' : mobileToolbarButtonStyle.color,
+            }}
+          >
+            <Icon name="Folder" size="md" />
+          </button>
+          <button
+            type="button"
+            aria-label="Mostrar busca"
+            title="Mostrar busca"
+            aria-pressed={activePanel === 'search' && leftSidebarOpen}
+            onClick={() => handlePanelChange('search')}
+            style={{
+              ...mobileToolbarButtonStyle,
+              background: activePanel === 'search' && leftSidebarOpen ? 'var(--lk-bg-2)' : mobileToolbarButtonStyle.background,
+              color: activePanel === 'search' && leftSidebarOpen ? 'var(--lk-fg)' : mobileToolbarButtonStyle.color,
+            }}
+          >
+            <Icon name="Search" size="md" />
+          </button>
+          <button
+            type="button"
+            aria-label="Selecionar pasta"
+            title="Selecionar pasta"
+            onClick={() => setFolderBrowserOpen(true)}
+            style={mobileToolbarButtonStyle}
+          >
+            <Icon name="FolderOpen" size="md" />
+          </button>
+          <button type="button" aria-label="Recarregar arquivos" title="Recarregar arquivos" onClick={handleRefreshExplorer} style={mobileToolbarButtonStyle}>
+            <Icon name="Refresh" size="md" />
+          </button>
+          <button
+            type="button"
+            aria-label={terminalOpen ? 'Ocultar terminal' : 'Abrir terminal'}
+            title={terminalOpen ? 'Ocultar terminal' : 'Abrir terminal'}
+            aria-pressed={terminalOpen}
+            onClick={toggleTerminal}
+            style={{
+              ...mobileToolbarButtonStyle,
+              background: terminalOpen ? 'var(--lk-bg-2)' : mobileToolbarButtonStyle.background,
+              color: terminalOpen ? 'var(--lk-fg)' : mobileToolbarButtonStyle.color,
+            }}
+          >
+            <Icon name="Terminal" size="md" />
+          </button>
+          <button type="button" aria-label="Abrir chat" title="Abrir chat" onClick={() => setChatSidebarOpen(true)} style={mobileToolbarButtonStyle}>
+            <Icon name="PanelRightOpen" size="md" />
+          </button>
+        </div>
         <div
           className="lk-code-content"
           style={{
@@ -412,7 +529,15 @@ function CodePageInner() {
         >
           {preferences.codeChatPlacement === 'left' && chatPanel}
           <div className="lk-code-editor-column" style={editorColumnStyle}>
-            <Suspense fallback={<div style={editorFallbackStyle}>Carregando editor...</div>}>
+            <Suspense
+              fallback={
+                <div style={editorFallbackStyle}>
+                  <InlineStatus compact role="status" icon="Refresh">
+                    Carregando editor de código.
+                  </InlineStatus>
+                </div>
+              }
+            >
               <CodeEditorArea workspaceChange={workspaceChange} />
             </Suspense>
           </div>
@@ -422,7 +547,7 @@ function CodePageInner() {
         {projectRoot && terminalPanelMounted && (
           <CodeTerminalPanel open={terminalOpen} dock="bottom" focusSignal={terminalFocusSignal} cwd={terminalCwd} onClose={() => setTerminalOpen(false)} />
         )}
-      </div>
+      </main>
     </div>
   );
 }

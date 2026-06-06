@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { LocalAttachmentRef, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
@@ -25,6 +29,7 @@ export class GenerateConversationStreamUseCase {
   constructor(
     private readonly userPromptParser: UserPromptParserService,
     private readonly aiContract: AiContract,
+    private readonly acpStream: AcpStreamAdapter,
     private readonly userSettingsService: UserSettingsContract,
     private readonly messagesRepository: MessagesRepository,
     private readonly agentService: AgentContract,
@@ -36,6 +41,7 @@ export class GenerateConversationStreamUseCase {
     private readonly conversationTitleService: ConversationTitleService,
     private readonly memoryContext: MemoryContextContract,
     private readonly improvementSignals: ImprovementSignalContract,
+    private readonly fireEventTrigger: FireEventTriggerUseCase,
     @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -78,16 +84,10 @@ export class GenerateConversationStreamUseCase {
     resolvedConversationId = conversationId;
     if (!input.conversationId) {
       yield { type: 'conversation-created', conversationId };
-      titlePromise = this.conversationTitleService.generateAndUpdate({
-        conversationId,
-        agentId: input.agentId,
-        userPrompt: input.userPrompt,
-        abortSignal: input.abortSignal,
-      });
     }
 
     const resolvedPrompt = await this.promptDirectiveResolver.resolve(input.userPrompt);
-    const attachmentParts = await this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model);
+    const attachmentParts = agent.model ? await this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model) : [];
     const userSettings = await this.userSettingsService.getOrCreateDefault();
 
     const parsedPrompt: ParsedUserPrompt[] = [
@@ -107,12 +107,22 @@ export class GenerateConversationStreamUseCase {
     );
 
     const loadedHistory = await this.messagesRepository.findHistoryByConversationId(conversationId);
-    const history = this.historyWindow.bound({
-      history: loadedHistory,
-      currentPrompt: parsedPrompt,
-      model: agent.model,
-      maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
-    });
+    if (loadedHistory.length === 0) {
+      titlePromise = this.conversationTitleService.generateAndUpdate({
+        conversationId,
+        agentId: input.agentId,
+        userPrompt: input.userPrompt,
+        abortSignal: input.abortSignal,
+      });
+    }
+    const history = agent.model
+      ? this.historyWindow.bound({
+          history: loadedHistory,
+          currentPrompt: parsedPrompt,
+          model: agent.model,
+          maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
+        })
+      : loadedHistory;
     await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt);
     this.logger.info(`Loaded conversation history: ${JSON.stringify({ conversationId, messages: loadedHistory.length, boundedMessages: history.length })}`);
     const memoryContext = await this.memoryContext.buildContext({
@@ -123,16 +133,27 @@ export class GenerateConversationStreamUseCase {
     });
 
     try {
-      resultStream = this.aiContract.generateStream({
-        agent,
-        userSettings,
-        parsedPrompt,
-        history,
-        model: agent.model,
-        context: input.context,
-        memoryContext,
-        abortSignal: input.abortSignal,
-      });
+      const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
+
+      if (isAcpAgent) {
+        resultStream = this.acpStream.generateStream({
+          agent,
+          history,
+          userPrompt: input.userPrompt,
+          abortSignal: input.abortSignal,
+        });
+      } else {
+        resultStream = this.aiContract.generateStream({
+          agent,
+          userSettings,
+          parsedPrompt,
+          history,
+          model: agent.model!,
+          context: input.context,
+          memoryContext,
+          abortSignal: input.abortSignal,
+        });
+      }
 
       const generation = yield* this.streamCollector.forward(resultStream, undefined, (text) => {
         partialText += text;
@@ -154,6 +175,8 @@ export class GenerateConversationStreamUseCase {
           finishReason: generation.finishReason ?? null,
         },
       });
+
+      this.fireEventTrigger.execute(TriggerType.CONVERSATION_END, `Conversation ${conversationId} completed.`).catch(() => {});
 
       await this.conversationService.touch(conversationId);
 

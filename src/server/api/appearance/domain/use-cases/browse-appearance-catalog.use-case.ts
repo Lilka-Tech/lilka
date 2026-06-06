@@ -36,10 +36,10 @@ export class BrowseAppearanceCatalogUseCase {
   async browseThemes(query: string, limit: number): Promise<AppearanceCatalogListing[]> {
     this.logger.info(`Browsing catalog themes query="${query}" limit=${limit}`);
     const local = await this.repository.listThemes(query, limit);
-    const listings = local.map(toThemeListing);
+    const listings = local.map(toThemeListing).filter((listing) => !looksLikeIconOnlyListing(listing));
 
     const live = await this.fetchLiveThemes(query, limit);
-    return filterListingsByQuery(dedupeListings([...listings, ...live]), query).slice(0, limit);
+    return filterListingsByQuery(dedupeListings([...listings, ...live.filter((listing) => !looksLikeIconOnlyListing(listing))]), query).slice(0, limit);
   }
 
   async browseIcons(query: string, limit: number): Promise<AppearanceCatalogListing[]> {
@@ -143,6 +143,11 @@ function filterListingsByQuery(listings: AppearanceCatalogListing[], query: stri
     const haystack = `${listing.name} ${listing.description} ${listing.marketplaceId}`.toLowerCase();
     return haystack.includes(trimmed);
   });
+}
+
+function looksLikeIconOnlyListing(listing: AppearanceCatalogListing): boolean {
+  const haystack = `${listing.name} ${listing.description} ${listing.marketplaceId} ${listing.tags.join(' ')}`.toLowerCase();
+  return haystack.includes('icon theme') || haystack.includes('file icon') || (haystack.includes(' icons') && !haystack.includes('color theme'));
 }
 
 function dedupeListings(listings: AppearanceCatalogListing[]): AppearanceCatalogListing[] {

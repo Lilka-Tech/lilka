@@ -26,13 +26,14 @@ const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 12,
-  padding: '8px 12px',
+  padding: '6px 12px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-panel)',
   flexShrink: 0,
   minWidth: 0,
-  minHeight: 52,
+  minHeight: 56,
   boxSizing: 'border-box',
+  overflow: 'visible',
 };
 
 const toolbarStyle: CSSProperties = {
@@ -42,6 +43,61 @@ const toolbarStyle: CSSProperties = {
   gap: 8,
   flex: 1,
   minWidth: 0,
+  flexWrap: 'nowrap',
+};
+
+const navButtonsStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 4,
+  flex: '0 0 auto',
+};
+
+const searchShellStyle: CSSProperties = {
+  position: 'relative',
+  minWidth: 112,
+  width: 'clamp(112px, 22vw, 320px)',
+  flex: '1 1 180px',
+  maxWidth: 320,
+};
+
+const searchIconStyle: CSSProperties = {
+  position: 'absolute',
+  left: 10,
+  top: '50%',
+  transform: 'translateY(-50%)',
+  color: 'var(--lk-fg-3)',
+  pointerEvents: 'none',
+};
+
+const iconButtonHitAreaClassName = 'min-h-11 min-w-11 shrink-0';
+
+const breadcrumbNavStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 2,
+  minWidth: 0,
+  flex: '999 1 auto',
+  fontSize: 13,
+  color: 'var(--lk-fg-2)',
+  overflowX: 'auto',
+  overflowY: 'hidden',
+  scrollbarWidth: 'none',
+};
+
+const breadcrumbSeparatorStyle: CSSProperties = {
+  color: 'var(--lk-fg-4)',
+  flexShrink: 0,
+};
+
+const emptyBreadcrumbStyle: CSSProperties = {
+  fontSize: 13,
+  color: 'var(--lk-fg-3)',
+  flex: '999 1 auto',
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 };
 
 /**
@@ -66,42 +122,79 @@ export function CoworkHeader({
   isReloading = false,
   onReload,
 }: CoworkHeaderProps) {
+  const currentFolderName = pathSegments[pathSegments.length - 1];
+  const searchPlaceholder = getSearchPlaceholder(currentFolderName);
+
   return (
     <div style={headerStyle}>
       <div style={toolbarStyle}>
-        <Button variant="ghost" size="sm" iconOnly disabled={!canGoBack} onClick={onGoBack} aria-label="Voltar">
-          <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
-        </Button>
-        <Button variant="ghost" size="sm" iconOnly disabled={!canGoForward} onClick={onGoForward} aria-label="Avançar">
-          <Icon name="ChevR" size="sm" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          disabled={!canReload || isReloading}
-          onClick={onReload}
-          aria-label="Recarregar pasta"
-          title="Recarregar pasta"
-        >
-          <Icon name="Refresh" size="sm" />
-        </Button>
+        <div style={navButtonsStyle}>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            disabled={!canGoBack}
+            onClick={onGoBack}
+            aria-label="Voltar"
+            title="Voltar"
+            className={iconButtonHitAreaClassName}
+          >
+            <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            disabled={!canGoForward}
+            onClick={onGoForward}
+            aria-label="Avançar"
+            title="Avançar"
+            className={iconButtonHitAreaClassName}
+          >
+            <Icon name="ChevR" size="sm" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            disabled={!canReload || isReloading}
+            onClick={onReload}
+            aria-label={isReloading ? 'Recarregando pasta' : 'Recarregar pasta'}
+            title={isReloading ? 'Recarregando pasta' : 'Recarregar pasta'}
+            className={iconButtonHitAreaClassName}
+          >
+            <Icon name="Refresh" size="sm" />
+          </Button>
+        </div>
 
         <ClickableBreadcrumb segments={pathSegments} onNavigate={onNavigate} />
 
-        <div style={{ position: 'relative', minWidth: 150, width: 'clamp(160px, 22vw, 360px)', flex: '1 1 180px', maxWidth: 360 }}>
-          <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+        <div style={searchShellStyle}>
+          <Icon name="Search" size="sm" style={searchIconStyle} />
           <input
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
-            placeholder={pathSegments.length > 0 ? `Buscar em ${pathSegments[pathSegments.length - 1]}…` : 'Buscar arquivos…'}
-            style={{ ...inputStyle, paddingLeft: 28, width: '100%' }}
-            aria-label="Buscar arquivos"
+            placeholder={searchPlaceholder}
+            title={currentFolderName ? `Buscar em ${currentFolderName}` : 'Buscar arquivos'}
+            style={{ ...inputStyle, paddingLeft: 28, width: '100%', minWidth: 0, height: 44 }}
+            aria-label={currentFolderName ? `Buscar arquivos em ${currentFolderName}` : 'Buscar arquivos'}
           />
         </div>
       </div>
     </div>
   );
+}
+
+function getSearchPlaceholder(currentFolderName?: string): string {
+  const folderName = currentFolderName?.trim();
+  if (!folderName) return 'Buscar arquivos...';
+  return `Buscar em ${truncateMiddle(folderName, 28)}...`;
+}
+
+function truncateMiddle(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+  const edgeLength = Math.max(4, Math.floor((maxLength - 3) / 2));
+  return `${value.slice(0, edgeLength)}...${value.slice(-edgeLength)}`;
 }
 
 interface ClickableBreadcrumbProps {
@@ -111,23 +204,30 @@ interface ClickableBreadcrumbProps {
 
 function ClickableBreadcrumb({ segments, onNavigate }: ClickableBreadcrumbProps) {
   if (segments.length === 0) {
-    return <span style={{ fontSize: 13, color: 'var(--lk-fg-3)', flex: '0 1 auto' }}>Nenhuma pasta aberta</span>;
+    return <span style={emptyBreadcrumbStyle}>Nenhuma pasta aberta</span>;
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: '1 1 180px', fontSize: 13, color: 'var(--lk-fg-2)' }}>
+    <nav style={breadcrumbNavStyle} aria-label="Caminho atual">
       {segments.map((seg, i) => {
         const last = i === segments.length - 1;
         const key = segments.slice(0, i + 1).join('/');
+        const segmentLabel = last ? `${seg} (pasta atual)` : `Ir para ${seg}`;
         return (
           <Fragment key={key}>
-            {i > 0 && <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-4)' }} />}
+            {i > 0 && <Icon name="ChevR" size="sm" style={breadcrumbSeparatorStyle} />}
             <button
               type="button"
-              onClick={() => onNavigate(segments.slice(0, i + 1))}
-              disabled={last}
+              onClick={last ? undefined : () => onNavigate(segments.slice(0, i + 1))}
+              aria-disabled={last ? true : undefined}
+              aria-current={last ? 'page' : undefined}
+              aria-label={segmentLabel}
+              tabIndex={last ? -1 : undefined}
+              title={segmentLabel}
               style={{
                 border: 0,
-                padding: '2px 4px',
+                minHeight: 44,
+                minWidth: 44,
+                padding: '0 10px',
                 borderRadius: 4,
                 background: 'transparent',
                 cursor: last ? 'default' : 'pointer',
@@ -135,7 +235,8 @@ function ClickableBreadcrumb({ segments, onNavigate }: ClickableBreadcrumbProps)
                 fontWeight: last ? 600 : 400,
                 fontSize: 13,
                 fontFamily: 'inherit',
-                maxWidth: 220,
+                maxWidth: last ? 'min(42vw, 260px)' : 'min(30vw, 180px)',
+                flex: '0 1 auto',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -146,6 +247,6 @@ function ClickableBreadcrumb({ segments, onNavigate }: ClickableBreadcrumbProps)
           </Fragment>
         );
       })}
-    </div>
+    </nav>
   );
 }

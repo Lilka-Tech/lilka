@@ -1,6 +1,10 @@
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { type CSSProperties, type KeyboardEvent, useCallback, useMemo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedCallback } from '@/client/lilka/hooks';
 import { trpc } from '@/client/lilka/service';
 
@@ -14,6 +18,7 @@ const asideStyle: CSSProperties = {
   flex: 1,
   display: 'flex',
   flexDirection: 'column',
+  minWidth: 0,
   minHeight: 0,
   overflow: 'hidden',
 };
@@ -21,23 +26,100 @@ const asideStyle: CSSProperties = {
 const headerStyle: CSSProperties = {
   padding: '10px 12px',
   borderBottom: '1px solid var(--lk-border)',
-  fontSize: 11,
+  fontSize: 13,
   fontWeight: 600,
-  color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
+  color: 'var(--lk-fg)',
 };
 
-const inputStyle: CSSProperties = {
-  width: '100%',
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  padding: '6px 10px',
-  fontSize: 12,
+const searchInputStyle: CSSProperties = {
+  ...sharedInputStyle,
   fontFamily: 'var(--lk-ff-mono)',
+};
+
+const searchControlsStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  padding: 10,
+  borderBottom: '1px solid var(--lk-border)',
+  minWidth: 0,
+};
+
+const resultsContainerStyle: CSSProperties = {
+  flex: 1,
+  overflowY: 'auto',
+  minWidth: 0,
+};
+
+const stateShellStyle: CSSProperties = {
+  padding: 12,
+  minWidth: 0,
+};
+
+const fileHeaderStyle: CSSProperties = {
+  padding: '6px 12px',
+  fontSize: 11,
+  fontFamily: 'var(--lk-ff-mono)',
+  background: 'var(--lk-bg-3)',
+  color: 'var(--lk-fg-2)',
+  display: 'flex',
+  gap: 6,
+  alignItems: 'center',
+  minWidth: 0,
+};
+
+const filePathStyle: CSSProperties = {
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const hitRowStyle: CSSProperties = {
+  display: 'flex',
+  gap: 8,
+  padding: '3px 12px',
+  fontSize: 11.5,
+  fontFamily: 'var(--lk-ff-mono)',
+  minWidth: 0,
+};
+
+const hitContentStyle: CSSProperties = {
+  minWidth: 0,
   color: 'var(--lk-fg)',
-  outline: 'none',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const searchButtonStyle: CSSProperties = {
+  width: '100%',
+  minHeight: 44,
+  minWidth: 0,
+  justifyContent: 'center',
+  overflow: 'hidden',
+};
+
+const searchButtonTextStyle: CSSProperties = {
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const summaryStyle: CSSProperties = {
+  fontSize: 11,
+  color: 'var(--lk-fg-3)',
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+};
+
+const hiddenHitsStyle: CSSProperties = {
+  padding: '2px 12px 6px',
+  fontSize: 10.5,
+  color: 'var(--lk-fg-4)',
+  minWidth: 0,
+  overflowWrap: 'anywhere',
 };
 
 /**
@@ -91,68 +173,105 @@ export function CodeSearchPanel() {
 
   const total = searchQuery.data?.length ?? 0;
   const showingSummary = activeQuery.length >= 2 && !searchQuery.isLoading;
+  const canSearchNow = query.trim().length >= 2;
+
+  const submitSearch = useCallback(() => {
+    setActiveQuery(query.trim());
+  }, [query]);
 
   return (
-    <aside style={asideStyle} aria-label="Search">
-      <div style={headerStyle}>Search</div>
-      <div style={{ padding: 10, borderBottom: '1px solid var(--lk-border)' }}>
+    <aside style={asideStyle} aria-label="Buscar no projeto">
+      <div style={headerStyle}>Busca</div>
+      <div style={searchControlsStyle}>
         <input
           value={query}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Pesquisar no projeto…"
+          placeholder="Buscar texto, símbolo ou caminho"
           aria-label="Buscar no projeto"
-          style={inputStyle}
+          style={searchInputStyle}
+          spellCheck={false}
         />
+        <Button
+          size="sm"
+          variant="default"
+          leftIcon={<Icon name="Search" size="sm" />}
+          onClick={submitSearch}
+          disabled={!canSearchNow}
+          style={searchButtonStyle}
+        >
+          <span style={searchButtonTextStyle}>Buscar no projeto</span>
+        </Button>
         {showingSummary && (
-          <div style={{ marginTop: 8, fontSize: 11, color: 'var(--lk-fg-3)' }}>
+          <div style={summaryStyle}>
             {total === 0 ? 'Nenhum resultado' : `${total} ocorrência${total === 1 ? '' : 's'} em ${grouped.length} arquivo${grouped.length === 1 ? '' : 's'}`}
           </div>
         )}
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto' }}>
-        {searchQuery.isLoading && activeQuery.length >= 2 && <div style={{ padding: 12, fontSize: 11, color: 'var(--lk-fg-3)' }}>Buscando…</div>}
-        {searchQuery.error && <div style={{ padding: 12, fontSize: 11, color: 'var(--lk-err)' }}>Erro: {searchQuery.error.message}</div>}
-        {activeQuery.length < 2 && !searchQuery.isLoading && (
-          <div style={{ padding: 12, fontSize: 11, color: 'var(--lk-fg-3)' }}>Digite ao menos 2 caracteres.</div>
+      <div style={resultsContainerStyle}>
+        {!projectRoot && (
+          <div style={stateShellStyle}>
+            <EmptyState
+              icon="FolderOpen"
+              title="Abra um projeto para buscar"
+              description="A busca usa a pasta ativa do Code para localizar texto em arquivos do workspace."
+              density="inline"
+              role="note"
+            />
+          </div>
+        )}
+        {searchQuery.isLoading && activeQuery.length >= 2 && (
+          <div style={stateShellStyle}>
+            <InlineStatus compact icon="Search">
+              Buscando ocorrências no projeto atual.
+            </InlineStatus>
+          </div>
+        )}
+        {searchQuery.error && (
+          <div style={stateShellStyle}>
+            <InlineStatus tone="error" title="Não foi possível buscar" compact>
+              {searchQuery.error.message}
+            </InlineStatus>
+          </div>
+        )}
+        {projectRoot && activeQuery.length < 2 && !searchQuery.isLoading && (
+          <div style={stateShellStyle}>
+            <EmptyState
+              icon="Search"
+              title="Digite ao menos 2 caracteres"
+              description="Use a busca para encontrar símbolos, trechos de código ou nomes de arquivo dentro do projeto."
+              density="inline"
+              role="note"
+            />
+          </div>
+        )}
+        {projectRoot && activeQuery.length >= 2 && !searchQuery.isLoading && !searchQuery.error && total === 0 && (
+          <div style={stateShellStyle}>
+            <EmptyState
+              icon="Search"
+              title="Nenhuma ocorrência encontrada"
+              description={`A busca por "${activeQuery}" não retornou arquivos. Revise o termo ou tente um identificador mais curto.`}
+              density="inline"
+              role="status"
+            />
+          </div>
         )}
         {grouped.map(([filePath, hits]) => (
           <div key={filePath} style={{ borderBottom: '1px solid var(--lk-divider)' }}>
-            <div
-              style={{
-                padding: '6px 12px',
-                fontSize: 11,
-                fontFamily: 'var(--lk-ff-mono)',
-                background: 'var(--lk-bg-3)',
-                color: 'var(--lk-fg-2)',
-                display: 'flex',
-                gap: 6,
-                alignItems: 'center',
-              }}
-              title={filePath}
-            >
+            <div style={fileHeaderStyle} title={filePath}>
               <Icon name="File" size="sm" />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{filePath}</span>
-              <span style={{ flex: 1 }} />
-              <span style={{ color: 'var(--lk-fg-3)' }}>{hits.length}</span>
+              <span style={filePathStyle}>{filePath}</span>
+              <span style={{ flex: 1, minWidth: 0 }} />
+              <span style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }}>{hits.length}</span>
             </div>
             {hits.slice(0, 20).map((h) => (
-              <div
-                key={`${filePath}:${h.line}`}
-                style={{
-                  display: 'flex',
-                  gap: 8,
-                  padding: '3px 12px',
-                  fontSize: 11.5,
-                  fontFamily: 'var(--lk-ff-mono)',
-                }}
-              >
+              <div key={`${filePath}:${h.line}`} style={hitRowStyle} title={`${filePath}:${h.line}`}>
                 <span style={{ width: 38, color: 'var(--lk-fg-4)', textAlign: 'right', flexShrink: 0 }}>{h.line}</span>
-                <span style={{ color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.content}</span>
+                <span style={hitContentStyle}>{h.content || 'Linha vazia'}</span>
               </div>
             ))}
-            {hits.length > 20 && <div style={{ padding: '2px 12px 6px', fontSize: 10.5, color: 'var(--lk-fg-4)' }}>+ {hits.length - 20} outras</div>}
+            {hits.length > 20 && <div style={hiddenHitsStyle}>{hits.length - 20} ocorrências ocultas</div>}
           </div>
         ))}
       </div>

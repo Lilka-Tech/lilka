@@ -10,8 +10,9 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { TopBar, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
+import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 
@@ -30,11 +31,20 @@ interface TriggerFormState {
   timezone: string;
 }
 
+const rootStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  background: 'var(--lk-bg)',
+};
+
 const splitStyle: CSSProperties = {
   flex: 1,
   display: 'grid',
   gridTemplateColumns: '320px minmax(0, 1fr)',
   minHeight: 0,
+  minWidth: 0,
 };
 
 const railStyle: CSSProperties = {
@@ -43,6 +53,7 @@ const railStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
+  minWidth: 0,
 };
 
 const railListStyle: CSSProperties = {
@@ -57,8 +68,11 @@ const railListStyle: CSSProperties = {
 
 const triggerButtonStyle: CSSProperties = {
   width: '100%',
-  border: '1px solid transparent',
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'transparent',
   borderRadius: 8,
+  minHeight: 44,
   padding: '11px 12px',
   display: 'flex',
   alignItems: 'flex-start',
@@ -73,6 +87,7 @@ const editorStyle: CSSProperties = {
   padding: 20,
   overflow: 'auto',
   minHeight: 0,
+  minWidth: 0,
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr) 320px',
   gap: 14,
@@ -84,6 +99,7 @@ const panelStyle: CSSProperties = {
   borderRadius: 8,
   background: 'var(--lk-panel)',
   padding: 14,
+  minWidth: 0,
 };
 
 const fieldStyle: CSSProperties = {
@@ -95,7 +111,27 @@ const labelStyle: CSSProperties = {
   fontSize: 11,
   fontWeight: 700,
   color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
+};
+
+const twoColumnFieldGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) minmax(140px, 180px)',
+  gap: 12,
+  minWidth: 0,
+};
+
+const actionButtonStyle: CSSProperties = {
+  minHeight: 44,
+};
+
+const triggerInputStyle: CSSProperties = {
+  ...inputStyle,
+  height: 44,
+  minHeight: 44,
+};
+
+const spacerStyle: CSSProperties = {
+  flex: '1 1 80px',
 };
 
 export function TriggersView() {
@@ -148,10 +184,12 @@ export function TriggersView() {
   const triggers = triggersQuery.data ?? [];
   const agencies = agenciesQuery.data ?? [];
   const selected = useMemo(() => triggers.find((trigger) => trigger.id === selectedId) ?? null, [selectedId, triggers]);
+  const selectedName = selected ? triggerDisplayName(selected) : '';
   const cronValidation = trpc.triggerRouter.validateCronExpression.useQuery(
     { expression: form.cronExpression },
     { enabled: form.type === 'cron' && form.cronExpression.trim().length > 0 },
   );
+  const cronInvalid = form.type === 'cron' && form.cronExpression.trim().length > 0 && cronValidation.data?.valid === false;
 
   useEffect(() => {
     if (isCreating) return;
@@ -179,7 +217,11 @@ export function TriggersView() {
   const handleSubmit = () => {
     const payload = buildPayload(form);
     if (!payload) {
-      setFormError('Selecione uma agência e preencha os campos obrigatórios.');
+      setFormError(requiredFieldMessage(form));
+      return;
+    }
+    if (cronInvalid) {
+      setFormError('Corrija a expressão cron antes de salvar o trigger.');
       return;
     }
     setFormError(null);
@@ -193,27 +235,78 @@ export function TriggersView() {
   };
 
   return (
-    <>
+    <section style={rootStyle} aria-label="Triggers do Agent Stack">
+      <style>{`
+        @media (max-width: 760px) {
+          .lk-triggers-split {
+            grid-template-columns: minmax(0, 1fr) !important;
+            overflow: auto !important;
+          }
+
+          .lk-triggers-rail {
+            border-right: 0 !important;
+            border-bottom: 1px solid var(--lk-border) !important;
+            max-height: 34vh !important;
+          }
+
+          .lk-triggers-editor {
+            grid-template-columns: minmax(0, 1fr) !important;
+            padding: 12px !important;
+            overflow: visible !important;
+          }
+
+          .lk-triggers-field-grid {
+            grid-template-columns: minmax(0, 1fr) !important;
+          }
+        }
+      `}</style>
       <TopBar
-        title={<TopBarTitle icon="Bolt" title="Triggers" subtitle="Disparos por arquivo e cron." />}
+        icon="Bolt"
+        title="Triggers"
+        subtitle="Disparos por arquivo e cron."
         right={
           <>
-            <Button size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={() => void utils.triggerRouter.queryTriggers.invalidate()}>
+            <Button
+              size="sm"
+              leftIcon={<Icon name="Refresh" size="sm" />}
+              style={actionButtonStyle}
+              onClick={() => void utils.triggerRouter.queryTriggers.invalidate()}
+            >
               Atualizar
             </Button>
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
+            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} style={actionButtonStyle} onClick={startCreate}>
               Novo trigger
             </Button>
           </>
         }
       />
 
-      <div style={splitStyle}>
-        <aside style={railStyle} aria-label="Lista de triggers">
+      <div className="lk-triggers-split" style={splitStyle}>
+        <aside className="lk-triggers-rail" style={railStyle} aria-label="Lista de triggers">
           <div style={railListStyle}>
-            {statusMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12, padding: '0 2px' }}>{statusMessage}</div>}
-            {triggers.length === 0 && !isCreating ? (
-              <EmptyState icon={Bolt} title="Nenhum trigger" description="Crie um trigger para disparar uma agência por arquivo ou cron." />
+            {statusMessage && (
+              <InlineStatus tone="success" compact>
+                {statusMessage}
+              </InlineStatus>
+            )}
+            {triggersQuery.isLoading && <InlineStatus compact>Carregando triggers por arquivo e cron.</InlineStatus>}
+            {triggersQuery.isError && (
+              <InlineStatus tone="error" compact>
+                Não foi possível carregar triggers. Atualize a Console antes de editar disparos.
+              </InlineStatus>
+            )}
+            {agenciesQuery.isError && !triggersQuery.isLoading && (
+              <InlineStatus tone="warning" compact>
+                A lista de agências não carregou. Triggers existentes podem ser revisados, mas criar um novo exige uma agência.
+              </InlineStatus>
+            )}
+            {triggers.length === 0 && !isCreating && !triggersQuery.isLoading && !triggersQuery.isError ? (
+              <EmptyState
+                icon={Bolt}
+                title="Crie um disparo de agência"
+                description="Use triggers para iniciar uma agência quando um arquivo mudar ou em um horário definido por cron."
+                actions={[{ label: 'Novo trigger', variant: 'primary', onClick: startCreate }]}
+              />
             ) : (
               triggers.map((trigger) => {
                 const active = trigger.id === selectedId && !isCreating;
@@ -231,6 +324,9 @@ export function TriggersView() {
                       background: active ? 'var(--lk-panel)' : 'transparent',
                       borderColor: active ? 'var(--lk-border)' : 'transparent',
                     }}
+                    aria-current={active ? 'true' : undefined}
+                    aria-label={`Editar trigger ${triggerDisplayName(trigger)}`}
+                    title={triggerDisplayName(trigger)}
                   >
                     <Icon name={iconForType(trigger.type)} size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)' }} />
                     <span style={{ display: 'grid', gap: 6, minWidth: 0, flex: 1 }}>
@@ -250,28 +346,40 @@ export function TriggersView() {
         </aside>
 
         {isCreating || selected ? (
-          <section style={editorStyle} aria-label="Editor de trigger">
+          <section className="lk-triggers-editor" style={editorStyle} aria-label="Editor de trigger">
             <div style={{ ...panelStyle, display: 'grid', gap: 14 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: 12 }}>
+              <div className="lk-triggers-field-grid" style={twoColumnFieldGridStyle}>
                 <Field label="Nome">
                   <input
                     value={form.name}
                     onChange={(event) => setFormValue(setForm, 'name', event.target.value)}
-                    style={inputStyle}
+                    style={triggerInputStyle}
                     placeholder="Nome do trigger"
+                    aria-label="Nome do trigger"
                   />
                 </Field>
                 <Field label="Tipo">
-                  <select value={form.type} onChange={(event) => setFormValue(setForm, 'type', event.target.value as TriggerType)} style={inputStyle}>
+                  <select
+                    value={form.type}
+                    onChange={(event) => setFormValue(setForm, 'type', event.target.value as TriggerType)}
+                    style={triggerInputStyle}
+                    aria-label="Tipo de trigger"
+                  >
                     <option value="file-watch">Arquivo/Pasta</option>
                     <option value="cron">Cron</option>
                   </select>
                 </Field>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px', gap: 12 }}>
+              <div className="lk-triggers-field-grid" style={twoColumnFieldGridStyle}>
                 <Field label="Agência">
-                  <select value={form.agencyId} onChange={(event) => setFormValue(setForm, 'agencyId', event.target.value)} style={inputStyle}>
+                  <select
+                    value={form.agencyId}
+                    onChange={(event) => setFormValue(setForm, 'agencyId', event.target.value)}
+                    style={triggerInputStyle}
+                    aria-label="Agência que será executada"
+                    disabled={agenciesQuery.isLoading || agencies.length === 0}
+                  >
                     <option value="">Selecione...</option>
                     {agencies.map((agency) => (
                       <option key={agency.id} value={agency.id}>
@@ -281,8 +389,13 @@ export function TriggersView() {
                   </select>
                 </Field>
                 <Field label="Status">
-                  <div style={{ ...inputStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Toggle on={form.isActive} onChange={(checked) => setFormValue(setForm, 'isActive', checked)} label="Ativo" ariaLabel="Ativar trigger" />
+                  <div style={{ ...triggerInputStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Toggle
+                      on={form.isActive}
+                      onChange={(checked) => setFormValue(setForm, 'isActive', checked)}
+                      label={form.isActive ? 'Ativo' : 'Pausado'}
+                      ariaLabel={form.isActive ? 'Pausar trigger' : 'Ativar trigger'}
+                    />
                   </div>
                 </Field>
               </div>
@@ -290,7 +403,12 @@ export function TriggersView() {
               {form.type === 'file-watch' && (
                 <>
                   <Field label="Modo">
-                    <select value={form.watchMode} onChange={(event) => setFormValue(setForm, 'watchMode', event.target.value as WatchMode)} style={inputStyle}>
+                    <select
+                      value={form.watchMode}
+                      onChange={(event) => setFormValue(setForm, 'watchMode', event.target.value as WatchMode)}
+                      style={triggerInputStyle}
+                      aria-label="Modo de monitoramento"
+                    >
                       <option value="file-edit">Edição de arquivo</option>
                       <option value="folder-add-edit">Adição ou edição em pasta</option>
                     </select>
@@ -299,16 +417,18 @@ export function TriggersView() {
                     <input
                       value={form.folderPath}
                       onChange={(event) => setFormValue(setForm, 'folderPath', event.target.value)}
-                      style={inputStyle}
+                      style={triggerInputStyle}
                       placeholder="/caminho/para/pasta"
+                      aria-label={form.watchMode === 'file-edit' ? 'Arquivo ou pasta monitorada' : 'Pasta monitorada'}
                     />
                   </Field>
                   <Field label="Filtro regex">
                     <input
                       value={form.filePattern}
                       onChange={(event) => setFormValue(setForm, 'filePattern', event.target.value)}
-                      style={inputStyle}
+                      style={triggerInputStyle}
                       placeholder=".*\\.ts"
+                      aria-label="Filtro regex de arquivos"
                     />
                   </Field>
                 </>
@@ -316,31 +436,40 @@ export function TriggersView() {
 
               {form.type === 'cron' && (
                 <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: 12 }}>
+                  <div className="lk-triggers-field-grid" style={twoColumnFieldGridStyle}>
                     <Field label="Expressão cron">
                       <input
                         value={form.cronExpression}
                         onChange={(event) => setFormValue(setForm, 'cronExpression', event.target.value)}
-                        style={inputStyle}
+                        style={triggerInputStyle}
                         placeholder="0 9 * * 1-5"
+                        aria-label="Expressão cron"
+                        aria-invalid={cronInvalid}
                       />
                     </Field>
                     <Field label="Timezone">
                       <input
                         value={form.timezone}
                         onChange={(event) => setFormValue(setForm, 'timezone', event.target.value)}
-                        style={inputStyle}
+                        style={triggerInputStyle}
                         placeholder="America/Sao_Paulo"
+                        aria-label="Timezone do trigger"
                       />
                     </Field>
                   </div>
                   {form.cronExpression.trim() && (
-                    <Chip tone={cronValidation.data?.valid ? 'ok' : 'err'}>{cronValidation.data?.valid ? 'Cron válido' : 'Cron inválido'}</Chip>
+                    <Chip tone={cronValidation.isLoading ? 'default' : cronValidation.data?.valid ? 'ok' : 'err'}>
+                      {cronValidation.isLoading ? 'Validando cron' : cronValidation.data?.valid ? 'Cron válido' : 'Cron inválido'}
+                    </Chip>
                   )}
                 </>
               )}
 
-              {formError && <p style={{ margin: 0, color: 'var(--lk-err)', fontSize: 12 }}>{formError}</p>}
+              {formError && (
+                <InlineStatus tone="error" compact>
+                  {formError}
+                </InlineStatus>
+              )}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                 {!isCreating && selected && (
@@ -348,27 +477,30 @@ export function TriggersView() {
                     size="sm"
                     leftIcon={<Icon name="Trash" size="sm" />}
                     disabled={deleteTrigger.isPending}
+                    aria-label={`Excluir trigger ${selectedName}`}
+                    style={actionButtonStyle}
                     onClick={() => {
                       setDeleteError(null);
                       setStatusMessage(null);
                       setPendingDelete(selected);
                     }}
                   >
-                    {deleteTrigger.isPending ? 'Excluindo...' : 'Excluir'}
+                    {deleteTrigger.isPending ? 'Excluindo trigger' : 'Excluir trigger'}
                   </Button>
                 )}
-                <span style={{ flex: 1 }} />
-                <Button size="sm" onClick={() => (isCreating ? startCreate() : selected && setForm(formFromTrigger(selected)))}>
-                  Descartar
+                <span style={spacerStyle} />
+                <Button size="sm" style={actionButtonStyle} onClick={() => (isCreating ? startCreate() : selected && setForm(formFromTrigger(selected)))}>
+                  Descartar alterações
                 </Button>
                 <Button
                   variant="primary"
                   size="sm"
                   leftIcon={<Icon name="Check" size="sm" />}
                   onClick={handleSubmit}
-                  disabled={createTrigger.isPending || updateTrigger.isPending}
+                  disabled={createTrigger.isPending || updateTrigger.isPending || cronInvalid}
+                  style={actionButtonStyle}
                 >
-                  Salvar
+                  {createTrigger.isPending || updateTrigger.isPending ? 'Salvando trigger' : 'Salvar trigger'}
                 </Button>
               </div>
             </div>
@@ -381,7 +513,12 @@ export function TriggersView() {
             </aside>
           </section>
         ) : (
-          <EmptyState icon={Bolt} title="Selecione um trigger" description="Escolha um item na lista ou crie um novo trigger." />
+          <EmptyState
+            icon={Bolt}
+            title="Escolha ou crie um trigger"
+            description="O editor mostra agência, status, condição de disparo e resumo antes de salvar."
+            actions={[{ label: 'Novo trigger', variant: 'primary', onClick: startCreate }]}
+          />
         )}
       </div>
 
@@ -389,8 +526,8 @@ export function TriggersView() {
         <ConfirmDialog
           isOpen={true}
           title="Excluir trigger?"
-          message={`Isso remove "${pendingDelete.name || typeLabel(pendingDelete.type)}" e interrompe novos disparos.`}
-          confirmLabel="Excluir"
+          message={`Isso remove "${triggerDisplayName(pendingDelete)}" e interrompe novos disparos desse trigger.`}
+          confirmLabel={`Excluir ${triggerDisplayName(pendingDelete)}`}
           variant="danger"
           isPending={deleteTrigger.isPending}
           errorMessage={deleteError}
@@ -402,7 +539,7 @@ export function TriggersView() {
           onConfirm={() => deleteTrigger.mutate({ id: pendingDelete.id })}
         />
       )}
-    </>
+    </section>
   );
 }
 
@@ -497,6 +634,17 @@ function setFormValue<TKey extends keyof TriggerFormState>(
 function typeLabel(type: TriggerType): string {
   if (type === 'cron') return 'Cron';
   return 'Arquivo/Pasta';
+}
+
+function triggerDisplayName(trigger: TriggerResponse): string {
+  return trigger.name?.trim() || typeLabel(trigger.type);
+}
+
+function requiredFieldMessage(form: TriggerFormState): string {
+  if (!form.agencyId.trim()) return 'Selecione a agência que será executada pelo trigger.';
+  if (form.type === 'file-watch' && !form.folderPath.trim()) return 'Informe o caminho que será monitorado pelo trigger.';
+  if (form.type === 'cron' && !form.cronExpression.trim()) return 'Informe a expressão cron antes de salvar o trigger.';
+  return 'Preencha os campos obrigatórios antes de salvar o trigger.';
 }
 
 function iconForType(type: TriggerType): IconName {

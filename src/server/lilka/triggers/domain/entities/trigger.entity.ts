@@ -15,8 +15,11 @@ export class TriggerEntity {
   @Column({ nullable: true })
   folderPath!: string | null;
 
-  @Column()
-  agencyId!: string;
+  @Column({ nullable: true })
+  agencyId!: string | null;
+
+  @Column({ nullable: true })
+  agentId!: string | null;
 
   @Column({ default: true })
   isActive!: boolean;

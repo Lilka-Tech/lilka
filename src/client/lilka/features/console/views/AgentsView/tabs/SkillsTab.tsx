@@ -1,12 +1,14 @@
 // @ts-nocheck
-import type { CSSProperties } from 'react';
-import { useMemo, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { AgentCapabilityModePicker, resolveAgentCapabilityMode } from '@/client/lilka/components/molecules/AgentCapabilityModePicker';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
@@ -14,6 +16,7 @@ import type { ToolResponse } from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { filterConsoleToolCatalog } from '../../toolCatalogFilters';
+import { PromptTab } from './PromptTab';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
@@ -72,16 +75,23 @@ function buildToolCallPermissions(toolIds: Set<string>, mcpIds: Set<string>) {
   ];
 }
 
-type CapabilityTabId = 'skills' | 'tools' | 'mcp';
+type CapabilityDialogId = 'prompt' | 'skills' | 'tools' | 'mcp';
 
 const rootStyle: CSSProperties = {
   height: '100%',
-  overflow: 'hidden',
-  padding: 20,
+  overflowY: 'auto',
+  overflowX: 'hidden',
+  padding: 'clamp(12px, 4vw, 20px)',
   display: 'flex',
   flexDirection: 'column',
   gap: 12,
   minWidth: 0,
+};
+
+const textWrapStyle: CSSProperties = {
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
 };
 
 const capabilityNavStyle: CSSProperties = {
@@ -93,8 +103,8 @@ const capabilityNavStyle: CSSProperties = {
 };
 
 const capabilityTabButtonStyle: CSSProperties = {
-  minHeight: 56,
-  padding: '10px 12px',
+  minHeight: 72,
+  padding: 12,
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
   background: 'var(--lk-panel)',
@@ -105,6 +115,7 @@ const capabilityTabButtonStyle: CSSProperties = {
   gap: 10,
   textAlign: 'left',
   minWidth: 0,
+  overflow: 'hidden',
 };
 
 const panelStyle: CSSProperties = {
@@ -139,14 +150,6 @@ const panelContentStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const panelActionsStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  flexWrap: 'wrap',
-  justifyContent: 'flex-end',
-};
-
 const capabilityModesCardStyle: CSSProperties = {
   ...panelStyle,
   flex: '0 0 auto',
@@ -170,6 +173,7 @@ const sectionHeaderStyle: CSSProperties = {
 
 const sectionHeaderButtonStyle: CSSProperties = {
   ...sectionHeaderStyle,
+  minHeight: 40,
   width: '100%',
   border: 0,
   background: 'transparent',
@@ -188,16 +192,147 @@ const itemStyle: CSSProperties = {
   background: 'var(--lk-bg-2)',
   border: '1px solid var(--lk-border)',
   minWidth: 0,
+  overflow: 'hidden',
 };
+
+const dialogBackdropStyle: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  zIndex: 90,
+  display: 'grid',
+  placeItems: 'center',
+  padding: 'clamp(8px, 4vw, 24px)',
+  background: 'oklch(0.18 0.012 300 / 0.58)',
+  backdropFilter: 'blur(14px)',
+  overflow: 'auto',
+};
+
+const dialogBackdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
+};
+
+const dialogStyle: CSSProperties = {
+  position: 'relative',
+  zIndex: 1,
+  width: 'min(1120px, 100%)',
+  height: 'min(820px, calc(100dvh - 16px))',
+  minHeight: 0,
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  boxShadow: 'var(--lk-sh-pop)',
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
+};
+
+const dialogHeaderStyle: CSSProperties = {
+  padding: '14px 16px',
+  borderBottom: '1px solid var(--lk-border)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  minWidth: 0,
+  flexShrink: 0,
+  flexWrap: 'wrap',
+};
+
+const dialogActionsStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  justifyContent: 'flex-end',
+  flexWrap: 'wrap',
+  marginLeft: 'auto',
+  minWidth: 0,
+};
+
+const dialogBodyStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflow: 'hidden',
+  background: 'var(--lk-bg-2)',
+};
+
+const dialogListContentStyle: CSSProperties = {
+  ...panelContentStyle,
+  height: '100%',
+};
+
+const searchRowStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) auto',
+  gap: 8,
+  alignItems: 'end',
+  minWidth: 0,
+};
+
+const searchLabelStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  minWidth: 0,
+};
+
+const searchLabelTextStyle: CSSProperties = {
+  fontSize: 11,
+  fontWeight: 600,
+  color: 'var(--lk-fg-2)',
+};
+
+const skillsTabCss = `
+.lk-agent-capability-secondary {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 560px) {
+  .lk-agent-capability-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lk-agent-capability-search button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .lk-agent-capability-dialog-header {
+    align-items: flex-start !important;
+  }
+
+  .lk-agent-capability-dialog-actions {
+    order: 3;
+    width: 100%;
+    justify-content: flex-start !important;
+    margin-left: 0 !important;
+  }
+}
+`;
 
 export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const utils = trpc.useUtils();
   const [showInvalid, setShowInvalid] = useState(false);
-  const [activeCapability, setActiveCapability] = useState<CapabilityTabId>('skills');
+  const [openCapabilityDialog, setOpenCapabilityDialog] = useState<CapabilityDialogId | null>(null);
   const [skillSearch, setSkillSearch] = useState('');
   const [toolSearch, setToolSearch] = useState('');
   const [mcpSearch, setMcpSearch] = useState('');
   const [collapsedToolGroupIds, setCollapsedToolGroupIds] = useState<Set<string>>(() => new Set());
+  const [selectedSkillIdsDraft, setSelectedSkillIdsDraft] = useState<Set<string>>(
+    () => new Set(((agent.skills ?? []) as AgentSkillPermission[]).map((skill) => skill.id)),
+  );
+  const [selectedToolIdsDraft, setSelectedToolIdsDraft] = useState<Set<string>>(() =>
+    collectPermissionIds((agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission>, ToolCallPermissionKind.TOOL),
+  );
+  const [selectedMcpIdsDraft, setSelectedMcpIdsDraft] = useState<Set<string>>(() =>
+    collectPermissionIds((agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission>, ToolCallPermissionKind.MCP),
+  );
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
   const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
@@ -211,21 +346,26 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     },
   });
 
-  const agentSkills = (agent.skills ?? []) as AgentSkillPermission[];
-  const toolCallPermissions = (agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission>;
-  const selectedSkillIds = useMemo(() => new Set(agentSkills.map((skill) => skill.id)), [agentSkills]);
-  const selectedToolIds = useMemo(() => collectPermissionIds(toolCallPermissions, ToolCallPermissionKind.TOOL), [toolCallPermissions]);
-  const selectedMcpIds = useMemo(() => collectPermissionIds(toolCallPermissions, ToolCallPermissionKind.MCP), [toolCallPermissions]);
+  const agentSkills = useMemo(() => (agent.skills ?? []) as AgentSkillPermission[], [agent.skills]);
+  const toolCallPermissions = useMemo(() => (agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission>, [agent.toolCallPermissions]);
+  const selectedSkillIdsFromAgent = useMemo(() => new Set(agentSkills.map((skill) => skill.id)), [agentSkills]);
+  const selectedToolIdsFromAgent = useMemo(() => collectPermissionIds(toolCallPermissions, ToolCallPermissionKind.TOOL), [toolCallPermissions]);
+  const selectedMcpIdsFromAgent = useMemo(() => collectPermissionIds(toolCallPermissions, ToolCallPermissionKind.MCP), [toolCallPermissions]);
+  const selectedSkillIds = selectedSkillIdsDraft;
+  const selectedToolIds = selectedToolIdsDraft;
+  const selectedMcpIds = selectedMcpIdsDraft;
   const mcpList = (mcpsQuery.data ?? []) as McpItemData[];
   const toolList = (toolsQuery.data ?? []) as ToolResponse[];
   const mcpNames = useMemo(() => mcpList.map((mcp) => mcp.name), [mcpList]);
   const catalogTools = useMemo(() => filterConsoleToolCatalog(toolList as ToolItem[], mcpNames), [mcpNames, toolList]);
   const catalogToolIds = useMemo(() => new Set(catalogTools.map((tool) => tool.id)), [catalogTools]);
   const selectedCatalogToolCount = useMemo(() => [...selectedToolIds].filter((toolId) => catalogToolIds.has(toolId)).length, [catalogToolIds, selectedToolIds]);
-  const capabilityTabs: Array<{ id: CapabilityTabId; label: string; icon: IconName; count: number; description: string }> = [
-    { id: 'skills', label: 'Skills', icon: 'Sparkles', count: selectedSkillIds.size, description: 'Pacotes de comportamento' },
-    { id: 'tools', label: 'Tools', icon: 'Tool', count: selectedCatalogToolCount, description: 'Function calls nativas' },
-    { id: 'mcp', label: 'MCP', icon: 'Terminal', count: selectedMcpIds.size, description: 'Servidores anexados' },
+  const promptTokens = Math.round((agent.systemPrompt?.length ?? 0) / 4);
+  const capabilityLaunchers: Array<{ id: CapabilityDialogId; label: string; icon: IconName; badge: string; description: string }> = [
+    { id: 'prompt', label: 'Prompt do sistema', icon: 'File', badge: `~${promptTokens} tok`, description: 'Instruções base e limites de comportamento' },
+    { id: 'skills', label: 'Skills', icon: 'Sparkles', badge: `${selectedSkillIds.size}`, description: 'Pacotes de comportamento habilitados' },
+    { id: 'tools', label: 'Ferramentas', icon: 'Tool', badge: `${selectedCatalogToolCount}`, description: 'Chamadas nativas permitidas' },
+    { id: 'mcp', label: 'MCP', icon: 'Terminal', badge: `${selectedMcpIds.size}`, description: 'Servidores externos anexados' },
   ];
   const skillSections = useMemo(
     () => groupSkills(skillsQuery.data ?? [], skillGroupsQuery.data ?? [], skillSearch),
@@ -236,11 +376,30 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     [catalogTools, toolGroupsQuery.data, toolSearch],
   );
   const mcps = useMemo(() => filterMcps(mcpList, mcpSearch), [mcpList, mcpSearch]);
+  const skillsCatalogError = skillsQuery.isError || skillGroupsQuery.isError;
+  const toolsCatalogError = toolsQuery.isError || toolGroupsQuery.isError;
+  const isSavingCapability = updateAgent.isPending;
+  const capabilitySaveStatus =
+    isSavingCapability || updateAgent.isError ? (
+      <InlineStatus tone={updateAgent.isError ? 'error' : 'info'} compact>
+        {updateAgent.isError
+          ? `Não foi possível salvar esta capacidade. ${updateAgent.error?.message ?? 'Revise o serviço local e tente novamente.'}`
+          : 'Salvando alterações deste agente.'}
+      </InlineStatus>
+    ) : null;
+
+  useEffect(() => {
+    if (updateAgent.isPending) return;
+    setSelectedSkillIdsDraft(selectedSkillIdsFromAgent);
+    setSelectedToolIdsDraft(selectedToolIdsFromAgent);
+    setSelectedMcpIdsDraft(selectedMcpIdsFromAgent);
+  }, [selectedMcpIdsFromAgent, selectedSkillIdsFromAgent, selectedToolIdsFromAgent, updateAgent.isPending]);
 
   const toggleSkill = (skillId: string, checked: boolean) => {
     const next = new Set(selectedSkillIds);
     if (checked) next.add(skillId);
     else next.delete(skillId);
+    setSelectedSkillIdsDraft(next);
     updateAgent.mutate({ id: agent.id, skillIds: [...next] });
   };
 
@@ -248,6 +407,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     const next = new Set(selectedToolIds);
     if (checked) next.add(toolId);
     else next.delete(toolId);
+    setSelectedToolIdsDraft(next);
     updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(next, selectedMcpIds) });
   };
 
@@ -255,6 +415,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     const next = new Set(selectedMcpIds);
     if (checked) next.add(mcpId);
     else next.delete(mcpId);
+    setSelectedMcpIdsDraft(next);
     updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(selectedToolIds, next) });
   };
 
@@ -277,17 +438,18 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
   return (
     <div style={rootStyle}>
+      <style>{skillsTabCss}</style>
       <div style={capabilityModesCardStyle}>
         <div style={panelHeaderStyle}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Modo de capabilities</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Define como tools, skills e MCPs permitidos chegam ao LLM</div>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>Modo de capacidades</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Define como ferramentas, Skills e MCPs permitidos chegam ao LLM</div>
           </div>
         </div>
         <div style={capabilityModesContentStyle}>
           <AgentCapabilityModePicker
-            label="Modo de tools"
-            description="Afeta function calls nativas de ferramentas operacionais (filesystem, git, workspace, etc.)."
+            label="Modo de ferramentas"
+            description="Afeta chamadas nativas de ferramentas operacionais (filesystem, git, workspace, etc.)."
             value={toolUseMode}
             disabled={updateAgent.isPending}
             onChange={(value) => updateCapabilityMode('toolUseMode', value)}
@@ -300,7 +462,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             onChange={(value) => updateCapabilityMode('mcpUseMode', value)}
           />
           <AgentCapabilityModePicker
-            label="Modo de skills"
+            label="Modo de Skills"
             description="Afeta como o agente descobre e executa skills do catálogo."
             value={skillUseMode}
             disabled={updateAgent.isPending}
@@ -309,76 +471,135 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         </div>
       </div>
 
-      <div style={capabilityNavStyle} role="tablist" aria-label="Capacidades do agente">
-        {capabilityTabs.map((capability) => {
-          const active = activeCapability === capability.id;
-          return (
-            <button
-              key={capability.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveCapability(capability.id)}
-              style={{
-                ...capabilityTabButtonStyle,
-                borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',
-                background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
-              }}
-            >
-              <Icon name={capability.icon} size="sm" style={{ color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{capability.label}</span>
-                  <Chip className="lk-mono">{capability.count}</Chip>
-                </div>
-                <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {capability.description}
-                </div>
+      {isSavingCapability ? <InlineStatus compact>Salvando permissões e modos deste agente.</InlineStatus> : null}
+      {updateAgent.isError ? (
+        <InlineStatus tone="error" compact>
+          Não foi possível salvar as capacidades do agente. {updateAgent.error?.message ?? 'Revise o serviço local e tente novamente.'}
+        </InlineStatus>
+      ) : null}
+
+      <div style={capabilityNavStyle}>
+        {capabilityLaunchers.map((capability) => (
+          <button
+            key={capability.id}
+            type="button"
+            onClick={() => setOpenCapabilityDialog(capability.id)}
+            aria-haspopup="dialog"
+            style={capabilityTabButtonStyle}
+          >
+            <Icon name={capability.icon} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+                  {capability.label}
+                </span>
+                <Chip className="lk-mono">{capability.badge}</Chip>
               </div>
-            </button>
-          );
-        })}
+              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2, lineHeight: 1.35, overflowWrap: 'anywhere' }}>{capability.description}</div>
+            </div>
+            <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+          </button>
+        ))}
       </div>
 
-      {activeCapability === 'skills' && (
-        <div style={panelStyle} role="tabpanel">
-          <div style={panelHeaderStyle}>
-            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>Skills</div>
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Agrupadas e vinculadas a este agente</div>
-            </div>
-            <div style={panelActionsStyle}>
+      {openCapabilityDialog === 'prompt' && (
+        <CapabilityDialog
+          title="Prompt do sistema"
+          description="Instruções base que orientam todo comportamento do agente"
+          icon="File"
+          onClose={() => setOpenCapabilityDialog(null)}
+        >
+          <PromptTab agent={agent} />
+        </CapabilityDialog>
+      )}
+
+      {openCapabilityDialog === 'skills' && (
+        <CapabilityDialog
+          title="Skills"
+          description="Agrupadas e vinculadas a este agente"
+          icon="Sparkles"
+          onClose={() => setOpenCapabilityDialog(null)}
+          actions={
+            <>
               <Toggle on={showInvalid} onChange={setShowInvalid} label="Inválidas" ariaLabel="Mostrar skills inválidas" />
               {onOpenSkills && (
                 <Button size="sm" leftIcon={<Icon name="Sparkles" size="sm" />} onClick={onOpenSkills}>
                   Catálogo
                 </Button>
               )}
-            </div>
-          </div>
-          <div style={panelContentStyle}>
-            <input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Buscar skill..." style={inputStyle} />
-            {skillsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando skills...</div>}
+            </>
+          }
+          status={capabilitySaveStatus}
+        >
+          <div style={dialogListContentStyle}>
+            <CatalogSearch
+              label="Buscar skill"
+              value={skillSearch}
+              onChange={setSkillSearch}
+              placeholder="Nome, descrição ou grupo"
+              onClear={() => setSkillSearch('')}
+            />
+            {skillsQuery.isLoading || skillGroupsQuery.isLoading ? <InlineStatus compact>Carregando skills e grupos do catálogo local.</InlineStatus> : null}
+            {skillsCatalogError ? (
+              <EmptyState
+                icon="Flag"
+                title="Não foi possível carregar skills"
+                description="Atualize a Console depois de verificar o catálogo local de skills e seus grupos."
+                tone="error"
+                density="inline"
+                role="alert"
+              />
+            ) : null}
             {skillSections.map((section) => (
               <SkillSection key={section.id} section={section} selected={selectedSkillIds} disabled={updateAgent.isPending} onToggle={toggleSkill} />
             ))}
-            {!skillsQuery.isLoading && skillSections.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma skill encontrada.</div>}
+            {!skillsQuery.isLoading && !skillsCatalogError && skillSections.length === 0 ? (
+              <EmptyState
+                icon="Sparkles"
+                title={skillSearch.trim() ? 'Nenhuma skill corresponde à busca' : 'Nenhuma skill disponível'}
+                description={
+                  skillSearch.trim()
+                    ? 'Ajuste o termo para procurar por nome, descrição ou grupo.'
+                    : 'Quando o catálogo local tiver skills válidas, elas poderão ser vinculadas a este agente aqui.'
+                }
+                density="inline"
+                actions={skillSearch.trim() ? [{ label: 'Limpar busca', onClick: () => setSkillSearch('') }] : undefined}
+              />
+            ) : null}
           </div>
-        </div>
+        </CapabilityDialog>
       )}
 
-      {activeCapability === 'tools' && (
-        <div style={panelStyle} role="tabpanel">
-          <div style={panelHeaderStyle}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>Tools</div>
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Function calls nativas liberadas para este agente</div>
-            </div>
-            <Chip className="lk-mono">{selectedCatalogToolCount}</Chip>
-          </div>
-          <div style={panelContentStyle}>
-            <input value={toolSearch} onChange={(event) => setToolSearch(event.target.value)} placeholder="Buscar tool..." style={inputStyle} />
-            {toolsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando tools...</div>}
+      {openCapabilityDialog === 'tools' && (
+        <CapabilityDialog
+          title="Ferramentas"
+          description="Chamadas nativas liberadas para este agente"
+          icon="Tool"
+          onClose={() => setOpenCapabilityDialog(null)}
+          actions={<Chip className="lk-mono">{selectedCatalogToolCount}</Chip>}
+          status={capabilitySaveStatus}
+        >
+          <div style={dialogListContentStyle}>
+            <CatalogSearch
+              label="Buscar ferramenta"
+              value={toolSearch}
+              onChange={setToolSearch}
+              placeholder="Nome, descrição, grupo ou slug"
+              onClear={() => setToolSearch('')}
+            />
+            {toolsQuery.isLoading || toolGroupsQuery.isLoading ? (
+              <InlineStatus compact>Carregando ferramentas e grupos disponíveis para agentes.</InlineStatus>
+            ) : null}
+            {toolsCatalogError ? (
+              <EmptyState
+                icon="Flag"
+                title="Não foi possível carregar ferramentas"
+                description="Atualize a Console depois de verificar o catálogo local de ferramentas e seus grupos."
+                tone="error"
+                density="inline"
+                role="alert"
+              />
+            ) : null}
             {toolSections.map((section) => (
               <ToolSection
                 key={section.id}
@@ -390,32 +611,195 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                 onToggle={toggleTool}
               />
             ))}
-            {!toolsQuery.isLoading && toolSections.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma tool encontrada.</div>}
+            {!toolsQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
+              <EmptyState
+                icon="Tool"
+                title={toolSearch.trim() ? 'Nenhuma ferramenta corresponde à busca' : 'Nenhuma ferramenta disponível'}
+                description={
+                  toolSearch.trim()
+                    ? 'Ajuste o termo para procurar por nome, descrição, grupo ou slug.'
+                    : 'Quando ferramentas nativas estiverem registradas, elas poderão ser liberadas para este agente aqui.'
+                }
+                density="inline"
+                actions={toolSearch.trim() ? [{ label: 'Limpar busca', onClick: () => setToolSearch('') }] : undefined}
+              />
+            ) : null}
           </div>
-        </div>
+        </CapabilityDialog>
       )}
 
-      {activeCapability === 'mcp' && (
-        <div style={panelStyle} role="tabpanel">
-          <div style={panelHeaderStyle}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>MCP</div>
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Servidores externos habilitados para este agente</div>
-            </div>
-            <Chip className="lk-mono">{selectedMcpIds.size}</Chip>
-          </div>
-          <div style={panelContentStyle}>
-            <input value={mcpSearch} onChange={(event) => setMcpSearch(event.target.value)} placeholder="Buscar MCP..." style={inputStyle} />
-            {mcpsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando MCPs...</div>}
+      {openCapabilityDialog === 'mcp' && (
+        <CapabilityDialog
+          title="MCP"
+          description="Servidores externos habilitados para este agente"
+          icon="Terminal"
+          onClose={() => setOpenCapabilityDialog(null)}
+          actions={<Chip className="lk-mono">{selectedMcpIds.size}</Chip>}
+          status={capabilitySaveStatus}
+        >
+          <div style={dialogListContentStyle}>
+            <CatalogSearch
+              label="Buscar servidor MCP"
+              value={mcpSearch}
+              onChange={setMcpSearch}
+              placeholder="Nome, transporte, comando ou URL"
+              onClear={() => setMcpSearch('')}
+            />
+            {mcpsQuery.isLoading ? <InlineStatus compact>Carregando servidores MCP configurados.</InlineStatus> : null}
+            {mcpsQuery.isError ? (
+              <EmptyState
+                icon="Flag"
+                title="Não foi possível carregar servidores MCP"
+                description="Atualize a Console depois de verificar a configuração local de MCP."
+                tone="error"
+                density="inline"
+                role="alert"
+              />
+            ) : null}
             {mcps.map((mcp) => (
               <McpItem key={mcp.id} mcp={mcp} selected={selectedMcpIds.has(mcp.id)} disabled={updateAgent.isPending} onToggle={toggleMcp} />
             ))}
-            {!mcpsQuery.isLoading && mcps.length === 0 && (
-              <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhum MCP encontrado. Configure em Console &gt; Configurações &gt; MCP.</div>
-            )}
+            {!mcpsQuery.isLoading && !mcpsQuery.isError && mcps.length === 0 ? (
+              <EmptyState
+                icon="Terminal"
+                title={mcpSearch.trim() ? 'Nenhum MCP corresponde à busca' : 'Nenhum servidor MCP configurado'}
+                description={
+                  mcpSearch.trim()
+                    ? 'Ajuste o termo para procurar por nome, transporte, comando ou URL.'
+                    : 'Configure servidores em Console > MCP antes de anexá-los a este agente.'
+                }
+                density="inline"
+                actions={mcpSearch.trim() ? [{ label: 'Limpar busca', onClick: () => setMcpSearch('') }] : undefined}
+              />
+            ) : null}
           </div>
-        </div>
+        </CapabilityDialog>
       )}
+    </div>
+  );
+}
+
+function CapabilityDialog({
+  title,
+  description,
+  icon,
+  actions,
+  status,
+  children,
+  onClose,
+}: {
+  title: string;
+  description: string;
+  icon: IconName;
+  actions?: ReactNode;
+  status?: ReactNode;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus({ preventScroll: true });
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+      if (event.key === 'Tab') {
+        const focusable = dialogRef.current
+          ? Array.from(
+              dialogRef.current.querySelectorAll<HTMLElement>(
+                'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+              ),
+            ).filter((element) => element.offsetParent !== null)
+          : [];
+        if (focusable.length === 0) {
+          event.preventDefault();
+          return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previousFocusRef.current?.focus({ preventScroll: true });
+    };
+  }, [onClose]);
+
+  return (
+    <div style={dialogBackdropStyle}>
+      <button type="button" tabIndex={-1} aria-label={`Fechar ${title} pelo fundo`} onClick={onClose} style={dialogBackdropButtonStyle} />
+      <div ref={dialogRef} style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId}>
+        <div className="lk-agent-capability-dialog-header" style={dialogHeaderStyle}>
+          <Icon name={icon} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <div id={titleId} style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {title}
+            </div>
+            <div id={descriptionId} style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2, lineHeight: 1.35, overflowWrap: 'anywhere' }}>
+              {description}
+            </div>
+          </div>
+          {actions && (
+            <div className="lk-agent-capability-dialog-actions" style={dialogActionsStyle}>
+              {actions}
+            </div>
+          )}
+          <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label={`Fechar ${title}`} onClick={onClose}>
+            <Icon name="X" size="sm" />
+          </Button>
+        </div>
+        {status ? <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--lk-divider)' }}>{status}</div> : null}
+        <div style={dialogBodyStyle}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function CatalogSearch({
+  label,
+  value,
+  placeholder,
+  onChange,
+  onClear,
+}: {
+  label: string;
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="lk-agent-capability-search" style={searchRowStyle}>
+      <label style={searchLabelStyle}>
+        <span style={searchLabelTextStyle}>{label}</span>
+        <input
+          aria-label={label}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          style={{ ...inputStyle, width: '100%', minWidth: 0 }}
+        />
+      </label>
+      <Button variant="ghost" size="sm" disabled={!value.trim()} onClick={onClear}>
+        Limpar busca
+      </Button>
     </div>
   );
 }
@@ -437,11 +821,17 @@ function McpItem({
     <div style={{ ...itemStyle, borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
       <Toggle on={selected} disabled={disabled} onChange={(checked) => onToggle(mcp.id, checked)} ariaLabel={`Alternar MCP ${mcp.name}`} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mcp.name}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+          <div title={mcp.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
+            {mcp.name}
+          </div>
           <Chip className="lk-mono">{transport}</Chip>
         </div>
-        <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, overflowWrap: 'anywhere' }}>
+        <div
+          className="lk-mono lk-agent-capability-secondary"
+          title={endpoint || 'Sem endpoint configurado'}
+          style={{ ...textWrapStyle, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}
+        >
           {endpoint || 'Sem endpoint configurado'}
         </div>
       </div>
@@ -463,8 +853,10 @@ function SkillSection({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={sectionHeaderStyle}>
-        <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{section.title}</span>
+        <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+        <span title={section.title} style={{ ...textWrapStyle, fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
+          {section.title}
+        </span>
         <Chip className="lk-mono">{section.items.length}</Chip>
       </div>
       {section.items.map((skill) => (
@@ -476,8 +868,16 @@ function SkillSection({
             ariaLabel={`Alternar skill ${skill.name}`}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, overflowWrap: 'anywhere' }}>{skill.name}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4, overflowWrap: 'anywhere' }}>{skill.description}</div>
+            <div title={skill.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
+              {skill.name}
+            </div>
+            <div
+              className="lk-agent-capability-secondary"
+              title={skill.description}
+              style={{ ...textWrapStyle, fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}
+            >
+              {skill.description}
+            </div>
           </div>
         </div>
       ))}
@@ -505,7 +905,9 @@ function ToolSection({
       <button type="button" style={sectionHeaderButtonStyle} aria-expanded={!collapsed} onClick={onGroupToggle}>
         <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
         <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{section.title}</span>
+        <span title={section.title} style={{ ...textWrapStyle, fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
+          {section.title}
+        </span>
         <Chip className="lk-mono">{section.items.length}</Chip>
       </button>
       {!collapsed
@@ -515,13 +917,17 @@ function ToolSection({
                 on={selected.has(tool.id)}
                 disabled={disabled}
                 onChange={(checked) => onToggle(tool.id, checked)}
-                ariaLabel={`Alternar tool ${tool.name}`}
+                ariaLabel={`Alternar ferramenta ${tool.name}`}
               />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="lk-mono" style={{ fontSize: 12.5, fontWeight: 600, overflowWrap: 'anywhere' }}>
+                <div className="lk-mono" title={tool.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
                   {tool.name}
                 </div>
-                <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, overflowWrap: 'anywhere' }}>
+                <div
+                  className="lk-mono lk-agent-capability-secondary"
+                  title={tool.description}
+                  style={{ ...textWrapStyle, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}
+                >
                   {tool.description}
                 </div>
               </div>

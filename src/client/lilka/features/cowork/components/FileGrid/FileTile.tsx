@@ -32,6 +32,10 @@ const tileBase: CSSProperties = {
   border: '1px solid transparent',
   background: 'transparent',
   position: 'relative',
+  minWidth: 0,
+  minHeight: 128,
+  overflow: 'hidden',
+  touchAction: 'manipulation',
 };
 
 const favoriteBadge: CSSProperties = {
@@ -53,7 +57,7 @@ const ellipsed: CSSProperties = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  maxWidth: 110,
+  maxWidth: '100%',
 };
 
 const gitStatusBadgeStyle: CSSProperties = {
@@ -77,6 +81,13 @@ function startFileDrag(event: DragEvent<HTMLButtonElement>, file: EnrichedFile):
   event.dataTransfer.effectAllowed = 'copy';
   event.dataTransfer.setData(LILKA_FILE_CONTEXT_MIME, JSON.stringify({ path: file.path, name: file.name }));
   event.dataTransfer.setData('text/plain', file.path);
+}
+
+function describeFileTile(file: EnrichedFile, gitStatus?: GitTreeStatus | null, favorite?: boolean): string {
+  const kind = file.isDirectory ? 'Pasta' : 'Arquivo';
+  const state = gitStatus ? `, status Git: ${gitStatus.title}` : '';
+  const favoriteState = favorite ? ', favorita' : '';
+  return `${kind} ${file.name}${favoriteState}${state}`;
 }
 
 /**
@@ -115,6 +126,7 @@ export function FileTile({
         color: deleted || gitStatus?.kind === 'ignored' ? 'var(--lk-fg-4)' : undefined,
       }}
       aria-pressed={selected}
+      aria-label={describeFileTile(file, gitStatus, favorite)}
       title={gitStatus ? `${file.name} (${gitStatus.title})` : file.name}
     >
       {gitStatus && (
@@ -134,20 +146,24 @@ export function FileTile({
           </div>
         )}
       </FileSystemIconGlyph>
-      <div style={{ width: '100%', textAlign: 'center' }}>
+      <div style={{ width: '100%', minWidth: 0, textAlign: 'center', display: 'grid', gap: 2 }}>
         <div
           style={{
-            fontSize: 11.5,
+            fontSize: 12,
             fontWeight: 500,
             ...ellipsed,
             color: deleted ? 'var(--lk-fg-4)' : 'var(--lk-fg)',
             textDecoration: deleted ? 'line-through' : 'none',
+            overflowWrap: 'anywhere',
           }}
           title={file.name}
         >
           {file.name}
         </div>
-        <div style={{ fontSize: 10, color: 'var(--lk-fg-3)', marginTop: 2 }}>
+        <div
+          style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          title={`${formatSize(file.size)} · ${formatRelativeDate(file.mtime)}`}
+        >
           {formatSize(file.size)} · {formatRelativeDate(file.mtime)}
         </div>
       </div>

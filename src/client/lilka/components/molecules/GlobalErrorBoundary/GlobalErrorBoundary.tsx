@@ -1,4 +1,6 @@
 import React, { type ReactNode } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { logger } from '@/client/lilka/lib/logger';
 
 interface Props {
@@ -27,22 +29,81 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex h-screen w-screen flex-col items-center justify-center bg-[var(--surface-basis)] p-4">
-          <div className="flex max-w-2xl flex-col items-center justify-center gap-4 rounded-xl border border-[var(--error)] bg-[var(--surface-container)] p-8 text-center shadow-2xl">
-            <h1 className="text-2xl font-bold text-[var(--error)]">Application Crash</h1>
-            <p className="text-[var(--on-surface-variant)] text-base">Lilka encountered a fatal error and could not continue executing.</p>
-            <pre className="mt-4 w-full overflow-auto rounded bg-[var(--surface-container-highest)] p-4 text-left text-xs text-[var(--on-surface)]">
+        <main
+          aria-labelledby="global-error-title"
+          style={{
+            minHeight: '100vh',
+            width: '100vw',
+            display: 'grid',
+            placeItems: 'center',
+            padding: 20,
+            boxSizing: 'border-box',
+            background: 'var(--lk-bg)',
+            color: 'var(--lk-fg)',
+          }}
+        >
+          <section
+            style={{
+              width: 'min(100%, 520px)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 12,
+              border: '1px solid color-mix(in oklab, var(--lk-err) 34%, var(--lk-border))',
+              borderRadius: 'var(--lk-r-lg)',
+              background: 'var(--lk-panel)',
+              padding: 24,
+              textAlign: 'center',
+              boxShadow: 'var(--lk-sh-1)',
+            }}
+          >
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 'var(--lk-r-lg)',
+                display: 'grid',
+                placeItems: 'center',
+                background: 'var(--lk-err-soft)',
+                color: 'var(--lk-err)',
+                border: '1px solid color-mix(in oklab, var(--lk-err) 30%, var(--lk-border))',
+              }}
+            >
+              <Icon name="Flag" size="md" />
+            </div>
+            <h1 id="global-error-title" style={{ margin: 0, color: 'var(--lk-fg)', fontSize: 16, lineHeight: 1.3, fontWeight: 700 }}>
+              Lilka encontrou um erro fatal
+            </h1>
+            <p style={{ margin: 0, color: 'var(--lk-fg-2)', fontSize: 13, lineHeight: 1.5 }}>
+              Recarregue o workspace para restaurar a interface. Se o erro voltar, preserve a mensagem abaixo para depuração.
+            </p>
+            <pre
+              style={{
+                width: '100%',
+                maxHeight: 160,
+                overflow: 'auto',
+                margin: '4px 0 0',
+                padding: 12,
+                boxSizing: 'border-box',
+                borderRadius: 'var(--lk-r-md)',
+                border: '1px solid var(--lk-border)',
+                background: 'var(--lk-bg-2)',
+                color: 'var(--lk-fg-2)',
+                textAlign: 'left',
+                fontSize: 11,
+                lineHeight: 1.45,
+                fontFamily: 'var(--lk-ff-mono)',
+                whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
+              }}
+            >
               {this.state.error?.message}
             </pre>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-4 rounded bg-[var(--primary)] px-6 py-2 font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-hover)]"
-            >
-              Reload Application
-            </button>
-          </div>
-        </div>
+            <Button variant="primary" size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={() => window.location.reload()}>
+              Recarregar workspace
+            </Button>
+          </section>
+        </main>
       );
     }
 

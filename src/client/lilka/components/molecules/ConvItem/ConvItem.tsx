@@ -24,15 +24,24 @@ export interface ConvItemProps {
  * Mirrors mock `ConvItem` (chat-mode.jsx:124-144).
  */
 export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, active = false, onClick }: ConvItemProps) {
+  const safeTitle = title.trim() || 'Conversa sem título';
+  const safeName = agentOrAgencyName.trim() || (kind === 'agency' ? 'Agência sem nome' : 'Agente sem nome');
+  const safeWhen = when.trim() || 'sem atualização';
+  const kindLabel = kind === 'agency' ? 'agência' : 'agente';
+  const stateLabel = active ? ', conversa atual' : '';
+
   return (
     <button
       type="button"
       data-conv-id={id}
       onClick={onClick}
+      aria-current={active ? 'true' : undefined}
+      aria-label={`${safeTitle}, ${kindLabel} ${safeName}, atualizado ${safeWhen}${stateLabel}`}
+      title={`${safeTitle} · ${safeName} · ${safeWhen}`}
       style={{
         display: 'flex',
         gap: 8,
-        padding: '7px 8px',
+        padding: '8px 8px',
         borderRadius: 5,
         border: 0,
         background: active ? 'var(--lk-panel)' : 'transparent',
@@ -41,9 +50,13 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
         textAlign: 'left',
         alignItems: 'flex-start',
         width: '100%',
+        minWidth: 0,
+        minHeight: 44,
+        color: 'inherit',
+        font: 'inherit',
       }}
     >
-      <EntityIdentityBadge kind={kind} name={agentOrAgencyName} emoji={emoji} size="xs" style={{ marginTop: 2 }} />
+      <EntityIdentityBadge kind={kind} name={safeName} emoji={emoji} size="xs" style={{ marginTop: 2 }} />
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div
@@ -55,7 +68,7 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
             whiteSpace: 'nowrap',
           }}
         >
-          {title}
+          {safeTitle}
         </div>
         <div
           style={{
@@ -66,7 +79,7 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
             whiteSpace: 'nowrap',
           }}
         >
-          {agentOrAgencyName} · {when}
+          {safeName} · {safeWhen}
         </div>
       </div>
     </button>
