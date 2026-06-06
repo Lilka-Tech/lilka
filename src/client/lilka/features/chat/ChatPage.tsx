@@ -1,14 +1,9 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { ConversationKindBadge } from '@/client/lilka/components/atoms/ConversationKindBadge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
-import {
-  displayChatAgentName,
-  findDefaultChatAgent,
-  isBuiltInChatAgent,
-} from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
+import { findDefaultChatAgent, isBuiltInChatAgent } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -46,13 +41,19 @@ const mainStyle: CSSProperties = {
   background: 'var(--lk-bg)',
 };
 
-const headerStyle: CSSProperties = {
-  padding: '10px 20px',
-  borderBottom: '1px solid var(--lk-border)',
+const paneChromeStyle: CSSProperties = {
+  flex: 1,
   display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  flexWrap: 'wrap',
+  flexDirection: 'column',
+  minHeight: 0,
+  minWidth: 0,
+  position: 'relative',
+};
+
+const floatingControlStyle: CSSProperties = {
+  position: 'absolute',
+  top: 10,
+  zIndex: 20,
 };
 
 const emptyStateStyle: CSSProperties = {
@@ -288,11 +289,8 @@ export function ChatPage() {
           selectedAgentId={selectedAgentId}
           onSelectedAgentChange={setSelectedAgentId}
           agents={agents}
-          agencies={agencies}
           pendingInitialSend={pendingInitialSend}
           onInitialSendConsumed={handleInitialSendConsumed}
-          onNewChat={handleStartDraft}
-          onConversationSelected={setActiveConversationId}
         />
       );
     }
@@ -334,11 +332,8 @@ interface ActiveChatPaneProps {
   selectedAgentId: string | null;
   onSelectedAgentChange: (agentId: string) => void;
   agents: ChatAgent[];
-  agencies: ChatAgency[];
   pendingInitialSend: PendingInitialSend | null;
   onInitialSendConsumed: (conversationId: string) => void;
-  onNewChat: () => void;
-  onConversationSelected: (conversationId: string) => void;
 }
 
 /**
@@ -358,11 +353,8 @@ function ActiveChatPane({
   selectedAgentId,
   onSelectedAgentChange,
   agents,
-  agencies,
   pendingInitialSend,
   onInitialSendConsumed,
-  onNewChat,
-  onConversationSelected,
 }: ActiveChatPaneProps) {
   // Stable taskId per conversation (client-synthesized until backend exposes one).
   const taskId = useMemo(() => {
@@ -420,64 +412,7 @@ function ActiveChatPane({
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
 
-  const { create, update, remove } = useConversations({ surface: 'chat' });
-
-  const pickerValue = useMemo<AgentAgencyPickerValue | null>(() => {
-    if (!conversationTargetId) return null;
-    return {
-      kind: conversation.kind === ConversationKind.AGENCY ? 'agency' : 'agent',
-      id: conversationTargetId,
-    };
-  }, [conversation.kind, conversationTargetId]);
-
-  const handleConversationTargetChange = useCallback(
-    async (next: AgentAgencyPickerValue) => {
-      if (next.kind === pickerValue?.kind && next.id === pickerValue.id) return;
-
-      const selectedAgent = next.kind === 'agent' ? (agents.find((item) => item.id === next.id) ?? null) : null;
-      const selectedAgency = next.kind === 'agency' ? (agencies.find((item) => item.id === next.id) ?? null) : null;
-      const selectedName = selectedAgent?.name ?? selectedAgency?.name;
-
-      if (!selectedName) {
-        onToastError(next.kind === 'agency' ? 'Agência selecionada não está disponível' : 'Agente selecionado não está disponível');
-        return;
-      }
-
-      if (next.kind === 'agent') {
-        onSelectedAgentChange(next.id);
-      }
-
-      const nextKind = next.kind === 'agency' ? ConversationKind.AGENCY : ConversationKind.AGENT;
-      if (nextKind === conversation.kind) {
-        await update.mutateAsync({ id: conversation.id, targetId: next.id, targetName: selectedName });
-        onToastSuccess(next.kind === 'agency' ? 'Agência da conversa atualizada' : 'Agente da conversa atualizado');
-        return;
-      }
-
-      const created = await create.mutateAsync({
-        kind: nextKind,
-        surface: ConversationSurface.CHAT,
-        targetId: next.id,
-        targetName: selectedName,
-        title: `Conversa com ${selectedName}`,
-      });
-      onConversationSelected(created.id);
-      onToastSuccess(next.kind === 'agency' ? 'Conversa com agência criada' : 'Conversa com agente criada');
-    },
-    [
-      agencies,
-      agents,
-      conversation.id,
-      conversation.kind,
-      create,
-      onConversationSelected,
-      onSelectedAgentChange,
-      onToastError,
-      onToastSuccess,
-      pickerValue,
-      update,
-    ],
-  );
+  const { update, remove } = useConversations({ surface: 'chat' });
 
   const handleComposerAgentChange = useCallback(
     async (agentId: string) => {
@@ -564,27 +499,13 @@ function ActiveChatPane({
   };
 
   return (
-    <>
-      <div style={headerStyle}>
-        {isSidebarCollapsed && (
-          <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista">
-            <Icon name="Menu" size="sm" />
-          </Button>
-        )}
-        <ConversationKindBadge kind={conversation.kind} />
-        <div style={{ width: 300, maxWidth: '36vw', minWidth: 190 }}>
-          <AgentAgencyPicker value={pickerValue} onChange={(next) => void handleConversationTargetChange(next)} compact fullWidth />
-        </div>
-        <span
-          title={conversation.title}
-          style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 60 }}
-        >
-          {conversation.title}
-        </span>
-        <div style={{ flex: 1 }} />
-        <Button variant="primary" size="sm" onClick={onNewChat} style={{ minHeight: 44 }}>
-          <Icon name="Plus" size="sm" /> Nova conversa
+    <div style={paneChromeStyle}>
+      {isSidebarCollapsed && (
+        <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" style={{ ...floatingControlStyle, left: 10 }}>
+          <Icon name="Menu" size="sm" />
         </Button>
+      )}
+      <div style={{ ...floatingControlStyle, right: 12 }}>
         <ChatActionsMenu onAction={handleMenuAction} canManageAgent={canManageAgent} />
       </div>
 
@@ -656,7 +577,7 @@ function ActiveChatPane({
         onCancel={() => setRenameOpen(false)}
         onConfirm={handleRenameConfirm}
       />
-    </>
+    </div>
   );
 }
 
@@ -704,25 +625,21 @@ function EmptyState({ onSend, isSidebarCollapsed, onExpandSidebar, defaultAgentN
   );
 
   return (
-    <>
-      <div style={headerStyle}>
-        {isSidebarCollapsed && (
-          <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista">
-            <Icon name="Menu" size="sm" />
-          </Button>
-        )}
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg-2)' }}>Chat</div>
-        <div style={{ flex: 1 }} />
-        <div style={{ width: 280, minWidth: 180 }}>
-          <AgentAgencyPicker value={target} onChange={handleHeaderTargetChange} compact fullWidth />
-        </div>
-      </div>
+    <div style={paneChromeStyle}>
+      {isSidebarCollapsed && (
+        <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" style={{ ...floatingControlStyle, left: 10 }}>
+          <Icon name="Menu" size="sm" />
+        </Button>
+      )}
       <div style={emptyStateStyle}>
         <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: 'var(--lk-fg)' }}>Nova conversa</h2>
         <div style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', textAlign: 'center', maxWidth: 360 }}>
           {defaultAgentName
-            ? `Escolha um agente ou agência, descreva o trabalho e mantenha o histórico aqui. Padrão: ${displayChatAgentName(defaultAgentName)}.`
+            ? 'Escolha um agente no composer, descreva o trabalho e mantenha o histórico aqui.'
             : 'Nenhum assistente está disponível. Crie ou habilite um agente antes de iniciar.'}
+        </div>
+        <div style={{ width: 300, maxWidth: '90vw' }}>
+          <AgentAgencyPicker value={target} onChange={handleHeaderTargetChange} compact fullWidth />
         </div>
         <ChatComposer
           onSend={(text, attachments) => onSend(text, attachments, target)}
@@ -731,6 +648,6 @@ function EmptyState({ onSend, isSidebarCollapsed, onExpandSidebar, defaultAgentN
           onAgentChange={onSelectedAgentChange}
         />
       </div>
-    </>
+    </div>
   );
 }

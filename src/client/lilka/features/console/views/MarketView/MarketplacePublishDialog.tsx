@@ -979,7 +979,8 @@ function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
 function focusFirstDialogControl(dialog: HTMLElement | null) {
   window.setTimeout(() => {
     const focusable = getFocusableElements(dialog);
-    (focusable[0] ?? dialog)?.focus();
+    const firstTaskControl = focusable.find((element) => !element.getAttribute('aria-label')?.toLowerCase().startsWith('fechar diálogo')) ?? focusable[0];
+    (firstTaskControl ?? dialog)?.focus();
   }, 0);
 }
 

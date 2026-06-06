@@ -161,6 +161,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
                 tokens={msg.tokens}
                 duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
                 groupByAgent={conversation.kind === 'agency'}
+                hideIdentity={conversation.kind !== 'agency'}
               />
             );
           }
@@ -184,6 +185,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
               tools={streaming.toolCalls}
               parts={streaming.parts}
               groupByAgent={conversation.kind === 'agency'}
+              hideIdentity={conversation.kind !== 'agency'}
             />
           </div>
         )}
