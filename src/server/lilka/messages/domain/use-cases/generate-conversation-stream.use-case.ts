@@ -80,7 +80,7 @@ export class GenerateConversationStreamUseCase {
       `Loaded agent for conversation message stream: ${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, model: agent.model?.name })}`,
     );
 
-    const conversationId = await this.resolveConversationId(input);
+    const conversationId = await this.resolveConversationId({ ...input, targetName: agent.name });
     resolvedConversationId = conversationId;
     if (!input.conversationId) {
       yield { type: 'conversation-created', conversationId };
@@ -125,12 +125,6 @@ export class GenerateConversationStreamUseCase {
       : loadedHistory;
     await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt);
     this.logger.info(`Loaded conversation history: ${JSON.stringify({ conversationId, messages: loadedHistory.length, boundedMessages: history.length })}`);
-    const memoryContext = await this.memoryContext.buildContext({
-      agentId: input.agentId,
-      projectId: input.projectId ?? null,
-      conversationId,
-      query: input.userPrompt,
-    });
 
     try {
       const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
@@ -145,6 +139,12 @@ export class GenerateConversationStreamUseCase {
         });
       } else {
         if (!agent.model) throw new Error(`Agent ${agent.id} has no model configured`);
+        const memoryContext = await this.memoryContext.buildContext({
+          agentId: input.agentId,
+          projectId: input.projectId ?? null,
+          conversationId,
+          query: input.userPrompt,
+        });
         resultStream = this.aiContract.generateStream({
           agent,
           userSettings,
@@ -230,20 +230,25 @@ export class GenerateConversationStreamUseCase {
   private async resolveConversationId(input: {
     conversationId?: UUID;
     userPrompt: string;
+    agentId: UUID;
     title?: string;
     kind?: ConversationKind;
     surface?: ConversationSurface;
     projectId?: UUID;
+    targetName?: string | null;
   }): Promise<UUID> {
     if (input.conversationId) {
       await this.conversationService.queryById(input.conversationId);
       return input.conversationId;
     }
 
+    const kind = input.kind ?? ConversationKind.AGENT;
     const conversation = await this.conversationService.create({
       title: input.title?.trim() || this.defaultTitle(input.userPrompt),
-      kind: input.kind ?? ConversationKind.AGENT,
+      kind,
       surface: input.surface ?? ConversationSurface.CHAT,
+      targetId: kind === ConversationKind.AGENT ? input.agentId : undefined,
+      targetName: kind === ConversationKind.AGENT ? (input.targetName ?? null) : undefined,
       projectId: input.projectId,
     });
 

@@ -29,7 +29,7 @@ import { QueryImprovementPoliciesSchema, ImprovementPolicyListResponseSchema, Up
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, QueryMemoryProfilesSchema, MemoryProfileListResponseSchema, UpsertMemoryProfileSchema, MemoryProfileResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
-import { SubscriptionConversationStreamInput, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, TaskMessageStreamEventSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
+import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, ConversationGenerationConversationIdSchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, TaskMessageStreamEventSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ModelListResponseSchema, QueryModelByIdSchema, ModelResponseSchema, QueryModelsByProviderSchema, CreateModelSchema, UpdateModelSchema, DeleteModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { OAuthSupportedProvidersSchema, OAuthConnectionListSchema, InitOAuthFlowSchema, InitOAuthFlowResponseSchema, CompleteOAuthFlowSchema, CompleteOAuthFlowResponseSchema, DisconnectOAuthSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { QueryExportInput, QueryExportOutput, MutationImportPackageInput, MutationImportPackageOutput, MutationValidatePackageInput, MutationValidatePackageOutput } from "../../../server/lilka/packages/inbound/routers/../dtos/package.dto";
@@ -411,9 +411,21 @@ const appRouter = t.router({
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   messageRouter: t.router({
-    generateConversationStream: publicProcedure
+    startConversationGeneration: publicProcedure
       .input(SubscriptionConversationStreamInput)
+      .output(StartConversationGenerationResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribeConversationGeneration: publicProcedure
+      .input(SubscriptionConversationGenerationInput)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cancelConversationGeneration: publicProcedure
+      .input(ConversationGenerationRunIdSchema)
+      .output(ConversationGenerationRunSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryActiveConversationGeneration: publicProcedure
+      .input(ConversationGenerationConversationIdSchema)
+      .output(ConversationGenerationRunSchema.nullable())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateMessage: publicProcedure
       .input(UpdateMessageInputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),

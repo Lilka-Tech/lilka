@@ -6,6 +6,7 @@ import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
@@ -70,6 +71,49 @@ describe('AgentService integration', () => {
     const updated = await updateAgent.execute(agentId, { name: 'UpdatedAgent' });
     expect(updated).not.toBeNull();
     expect(updated.name).toBe('UpdatedAgent');
+  });
+
+  it('does not persist Lilka prompt or model configuration for ACP agents', async () => {
+    const agent = await createAgent.execute({
+      name: 'ACP Agent',
+      description: 'External ACP process',
+      type: AgentType.ACP,
+      acpCommand: 'codex-acp',
+      systemPrompt: 'This prompt belongs to Lilka and should not be applied',
+      modelId: _modelId,
+    } as any);
+
+    expect(agent.type).toBe(AgentType.ACP);
+    expect(agent.acpCommand).toBe('codex-acp');
+    expect(agent.systemPrompt).toBeNull();
+    expect(agent.model).toBeNull();
+    expect(agent.skills ?? []).toEqual([]);
+    expect(agent.toolCallPermissions ?? []).toEqual([]);
+  });
+
+  it('clears Lilka prompt and model configuration when an agent becomes ACP', async () => {
+    const agent = await createAgent.execute({
+      name: 'Internal Before ACP',
+      description: 'Will become external ACP',
+      systemPrompt: 'Internal prompt',
+      modelId: _modelId,
+    } as any);
+
+    expect(agent.model?.id).toBe(_modelId);
+
+    const updated = await updateAgent.execute(agent.id, {
+      type: AgentType.ACP,
+      acpCommand: 'external-agent',
+      systemPrompt: 'Ignored ACP prompt',
+      modelId: _modelId,
+    } as any);
+
+    expect(updated.type).toBe(AgentType.ACP);
+    expect(updated.acpCommand).toBe('external-agent');
+    expect(updated.systemPrompt).toBeNull();
+    expect(updated.model).toBeNull();
+    expect(updated.skills ?? []).toEqual([]);
+    expect(updated.toolCallPermissions ?? []).toEqual([]);
   });
 
   it('deletes an agent', async () => {

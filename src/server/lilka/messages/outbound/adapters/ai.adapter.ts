@@ -75,7 +75,7 @@ export class AiAdapter implements AiContract {
       abortSignal: params.abortSignal,
     })) as ToolSet;
     const systemPrompt = await this.buildSystemPrompt(agent, params.context, params.memoryContext);
-    const providerOptions = this.buildProviderOptions(model, agent);
+    const providerOptions = this.buildProviderOptions(model, agent, systemPrompt);
     const historyWindow = this.conversationHistoryWindow.bound({
       history,
       currentPrompt: parsedPrompt,
@@ -111,6 +111,7 @@ export class AiAdapter implements AiContract {
     abortSignal?: AbortSignal;
   }): Promise<string> {
     this.logger.info(`input=${JSON.stringify({ agentId: params.agent.id, promptLength: params.userPrompt.length })}`);
+    const systemPrompt = 'Crie um titulo curto e direto para esta conversa. Responda apenas o titulo, sem aspas, sem pontuação extra.';
     const result = this.aiStreamMapper.buildStreamResult({
       settings: {
         temperature: 0.2,
@@ -118,7 +119,9 @@ export class AiAdapter implements AiContract {
         abortSignal: this.buildAbortSignal(params.userSettings.defaultTimeout, params.abortSignal),
       },
       model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(params.model)),
-      systemPrompt: 'Crie um titulo curto e direto para esta conversa. Responda apenas o titulo, sem aspas, sem pontuação extra.',
+      systemPrompt,
+      sendSystemPrompt: !this.usesOAuthAccountProvider(params.model),
+      providerOptions: this.buildProviderOptions(params.model, params.agent, systemPrompt),
       messages: [{ role: 'user', content: params.userPrompt }],
       tools: {},
     });
@@ -203,6 +206,7 @@ export class AiAdapter implements AiContract {
       model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
       providerOptions,
       systemPrompt,
+      sendSystemPrompt: !this.usesOAuthAccountProvider(model),
       messages: message,
       tools,
     });
@@ -227,26 +231,32 @@ export class AiAdapter implements AiContract {
       .join('\n\n');
   }
 
-  private buildProviderOptions(model: ModelEntity, agent?: AgentEntity): Record<string, unknown> {
+  private buildProviderOptions(model: ModelEntity, agent?: AgentEntity, systemPrompt?: string): Record<string, unknown> {
     const options: Record<string, unknown> = {};
     const providerName = model.provider?.name?.toLowerCase();
+    const existing = (options.providerOptions ?? {}) as Record<string, unknown>;
 
     if (providerName === 'openrouter' && this.isReasoningModel(model.name)) {
-      options.providerOptions = {
-        ...(options.providerOptions as Record<string, unknown> | undefined),
-        // biome-ignore lint/style/useNamingConvention: OpenRouter provider option uses its documented wire key
-        openrouter: { reasoning: { max_tokens: 256 } },
-      };
+      // biome-ignore lint/style/useNamingConvention: OpenRouter provider option uses its documented wire key
+      existing.openrouter = { reasoning: { max_tokens: 256 } };
+    }
+
+    if (systemPrompt && this.usesOAuthAccountProvider(model)) {
+      existing.openai = { ...((existing.openai as Record<string, unknown>) ?? {}), instructions: systemPrompt, store: false };
     }
 
     if (agent?.reasoningEffort != null) {
-      const existing = (options.providerOptions ?? {}) as Record<string, unknown>;
       existing.openai = { ...((existing.openai as Record<string, unknown>) ?? {}), reasoningEffort: agent.reasoningEffort };
       existing.anthropic = { ...((existing.anthropic as Record<string, unknown>) ?? {}), reasoningEffort: agent.reasoningEffort };
-      options.providerOptions = existing;
     }
 
+    if (Object.keys(existing).length > 0) options.providerOptions = existing;
+
     return options;
+  }
+
+  private usesOAuthAccountProvider(model: ModelEntity): boolean {
+    return model.provider?.name?.toLowerCase().endsWith('-account') ?? false;
   }
 
   private getToolCallPermissions(agent: AgentEntity): ToolCallPermissionEntity[] {
@@ -316,13 +326,17 @@ export class AiAdapter implements AiContract {
 
   private toCallSettings(agent: AgentEntity | undefined, userSettings: UserSettingsEntity, abortSignal?: AbortSignal): CallSettings {
     return {
-      temperature: agent?.temperature ?? userSettings.defaultTemperature,
-      maxOutputTokens: agent?.maxTokens ?? userSettings.defaultMaxTokens,
-      topP: agent?.topP ?? userSettings.defaultTopP,
-      presencePenalty: agent?.presencePenalty ?? userSettings.defaultPresencePenalty,
-      frequencyPenalty: agent?.frequencyPenalty ?? userSettings.defaultFrequencyPenalty,
+      temperature: this.optionalNumber(agent?.temperature ?? userSettings.defaultTemperature),
+      maxOutputTokens: this.optionalNumber(agent?.maxTokens ?? userSettings.defaultMaxTokens),
+      topP: this.optionalNumber(agent?.topP ?? userSettings.defaultTopP),
+      presencePenalty: this.optionalNumber(agent?.presencePenalty ?? userSettings.defaultPresencePenalty),
+      frequencyPenalty: this.optionalNumber(agent?.frequencyPenalty ?? userSettings.defaultFrequencyPenalty),
       abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
     };
+  }
+
+  private optionalNumber(value: number | null | undefined): number | undefined {
+    return value == null ? undefined : value;
   }
 
   private toAiModelConfig(model: ModelEntity): AiModelConfig {

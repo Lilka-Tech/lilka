@@ -6,14 +6,14 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
+import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
-import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
-import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
@@ -30,6 +30,7 @@ import { UserSettingsContract } from './domain/contracts/user-settings.contract'
 import { MessageEntity } from './domain/entities/message.entity';
 import { MessagesRepository } from './domain/repositories/messages.repository';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
+import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { ConversationTitleService } from './domain/services/conversation-title.service';
 import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
@@ -42,10 +43,10 @@ import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-c
 import { GenerateTaskStepMessageUseCase } from './domain/use-cases/generate-task-step-message.use-case';
 import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
 import { MessageRouter } from './inbound/routers/message.router';
-import { AgentAdapter } from './outbound/adapters/agent.adapter';
-import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
 import { AcpStreamAdapter } from './outbound/adapters/acp-stream.adapter';
+import { AgentAdapter } from './outbound/adapters/agent.adapter';
+import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
@@ -86,6 +87,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     GenerateTaskStepMessageUseCase,
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
+    ConversationGenerationRunService,
     ConversationHistoryWindowService,
     ConversationTitleService,
     MessageQueryService,

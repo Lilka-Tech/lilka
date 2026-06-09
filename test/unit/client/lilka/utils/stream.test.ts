@@ -9,6 +9,14 @@ type StreamHandlers = {
 
 let handlers: StreamHandlers | null = null;
 const unsubscribeMock = mock(() => {});
+const cancelGenerationMock = mock(async (_input: unknown) => ({}));
+const startGenerationMock = mock(async (_input: unknown) => ({
+  runId: '019b96d2-8488-7c5f-9a91-7e39bb11d950',
+  conversationId: '019b96d2-8488-7c5f-9a91-7e39bb11d951',
+  agentId: '019b96d2-8488-7c5f-9a91-7e39bb11d952',
+  status: 'running',
+  startedAt: new Date().toISOString(),
+}));
 const subscribeMock = mock((_input: unknown, nextHandlers: StreamHandlers) => {
   handlers = nextHandlers;
   return { unsubscribe: unsubscribeMock };
@@ -17,8 +25,14 @@ const subscribeMock = mock((_input: unknown, nextHandlers: StreamHandlers) => {
 mock.module('@/client/lilka/service', () => ({
   trpcClient: {
     messageRouter: {
-      generateConversationStream: {
+      startConversationGeneration: {
+        mutate: startGenerationMock,
+      },
+      subscribeConversationGeneration: {
         subscribe: subscribeMock,
+      },
+      cancelConversationGeneration: {
+        mutate: cancelGenerationMock,
       },
     },
   },
@@ -32,9 +46,18 @@ async function expectSettled(promise: Promise<void> | undefined) {
   expect(result).toBe('settled');
 }
 
+async function waitForSubscription() {
+  for (let i = 0; i < 10; i += 1) {
+    await Promise.resolve();
+    if (handlers) return;
+  }
+}
+
 describe('stream utility', () => {
   beforeEach(() => {
     handlers = null;
+    startGenerationMock.mockClear();
+    cancelGenerationMock.mockClear();
     subscribeMock.mockClear();
     unsubscribeMock.mockClear();
   });
@@ -49,6 +72,7 @@ describe('stream utility', () => {
       input: { userPrompt: 'build it' },
       onError,
     });
+    await waitForSubscription();
 
     controller.cancel();
     controller.cancel();
@@ -56,8 +80,39 @@ describe('stream utility', () => {
 
     await expectSettled(controller.promise);
     expect(unsubscribeMock).toHaveBeenCalledTimes(1);
+    expect(cancelGenerationMock).toHaveBeenCalledTimes(1);
     expect(onError).toHaveBeenCalledTimes(1);
     expect((onError.mock.calls[0]?.[0] as Error).message).toBe('Cancelled by user');
+  });
+
+  it('cancels the detached run when cancellation happens before subscription attaches', async () => {
+    let releaseStart!: () => void;
+    const startReleased = new Promise<void>((resolve) => {
+      releaseStart = resolve;
+    });
+    startGenerationMock.mockImplementationOnce(async () => {
+      await startReleased;
+      return {
+        runId: '019b96d2-8488-7c5f-9a91-7e39bb11d953',
+        conversationId: '019b96d2-8488-7c5f-9a91-7e39bb11d951',
+        agentId: '019b96d2-8488-7c5f-9a91-7e39bb11d952',
+        status: 'running',
+        startedAt: new Date().toISOString(),
+      };
+    });
+
+    const controller = executeStream({
+      input: { userPrompt: 'build it' },
+      onError: mock(),
+    });
+
+    controller.cancel();
+    releaseStart();
+    await expectSettled(controller.promise);
+    await Promise.resolve();
+
+    expect(cancelGenerationMock).toHaveBeenCalledWith({ runId: '019b96d2-8488-7c5f-9a91-7e39bb11d953' });
+    expect(subscribeMock).not.toHaveBeenCalled();
   });
 
   it('cleans up and resolves exactly once when the stream errors', async () => {
@@ -66,6 +121,7 @@ describe('stream utility', () => {
       input: { userPrompt: 'build it' },
       onError,
     });
+    await waitForSubscription();
 
     handlers?.onError(new Error('upstream failed'));
     handlers?.onComplete();
@@ -84,6 +140,7 @@ describe('stream utility', () => {
       onChunk,
       onError,
     });
+    await waitForSubscription();
 
     handlers?.onData({ type: 'text-delta', text: 'done' });
     handlers?.onComplete();
@@ -101,6 +158,7 @@ describe('stream utility', () => {
       input: { userPrompt: 'build it' },
       onStreamEvent,
     });
+    await waitForSubscription();
 
     handlers?.onData({ type: 'reasoning', text: 'thinking' });
     handlers?.onData({ type: 'tool-output-available', toolName: 'read', output: 'done' });

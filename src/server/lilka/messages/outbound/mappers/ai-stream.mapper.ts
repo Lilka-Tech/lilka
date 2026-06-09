@@ -34,6 +34,7 @@ export type BuildStreamResultInput = {
   messages: ModelMessage[];
   tools: ToolSet;
   systemPrompt?: string;
+  sendSystemPrompt?: boolean;
   providerOptions?: Record<string, unknown>;
 };
 
@@ -53,7 +54,7 @@ export class AiStreamMapper {
       ...input.settings,
       model: input.model,
       ...(input.providerOptions ?? {}),
-      ...(input.systemPrompt ? { system: input.systemPrompt } : {}),
+      ...((input.sendSystemPrompt ?? true) && input.systemPrompt ? { system: input.systemPrompt } : {}),
       messages: input.messages,
       tools: input.tools,
       stopWhen: stepCountIs(Object.keys(input.tools).length > 0 ? 25 : 1),

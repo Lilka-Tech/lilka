@@ -1,12 +1,19 @@
 import { BadRequestException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Options, type ProcedureOptions, Router, Subscription } from 'nestjs-trpc';
+import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
+import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
-import { GenerateConversationStreamUseCase } from '../../domain/use-cases/generate-conversation-stream.use-case';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
 import {
+  ConversationGenerationConversationIdSchema,
+  type ConversationGenerationConversationInput,
+  ConversationGenerationRunIdSchema,
+  type ConversationGenerationRunInput,
+  ConversationGenerationRunSchema,
   type ConversationStreamAttachmentInput,
   type ConversationStreamInput,
+  StartConversationGenerationResponseSchema,
+  SubscriptionConversationGenerationInput,
   SubscriptionConversationStreamInput,
   type SubscriptionTaskMessageStream,
   SubscriptionTaskMessageStreamInput,
@@ -20,36 +27,58 @@ export class MessageRouter {
   constructor(
     @InjectPinoLogger(MessageRouter.name)
     private readonly logger: PinoLogger,
-    private readonly generateConversationStreamUseCase: GenerateConversationStreamUseCase,
+    private readonly conversationGenerationRuns: ConversationGenerationRunService,
     private readonly updateMessageUseCase: UpdateMessageUseCase,
     private readonly messageStream: MessageStreamService,
   ) {}
 
-  @Subscription({
+  @Mutation({
     input: SubscriptionConversationStreamInput,
+    output: StartConversationGenerationResponseSchema,
   })
-  async *generateConversationStream(@Input() data: ConversationStreamInput, @Options() options: ProcedureOptions) {
+  async startConversationGeneration(@Input() data: ConversationStreamInput) {
     this.logger.info(`input=${JSON.stringify({ ...data, userPrompt: `[${data.userPrompt.length} chars]` })}`);
     if (!data.agentId) {
-      throw new BadRequestException('agentId is required to stream an assistant reply');
+      throw new BadRequestException('agentId is required to start an assistant reply');
     }
     const attachments = (data.attachments ?? []).filter((attachment) => Boolean(attachment.path)).map((attachment) => ({ path: attachment.path as string }));
     const uploadedAttachmentParts = (data.attachments ?? [])
       .filter((attachment) => !attachment.path)
       .map((attachment) => this.toUploadedAttachmentPart(attachment));
-    try {
-      yield* this.generateConversationStreamUseCase.execute({
-        ...data,
-        agentId: data.agentId,
-        attachments,
-        uploadedAttachmentParts,
-        abortSignal: options.signal,
-      });
-      this.logger.info(`completed`);
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const run = await this.conversationGenerationRuns.start({
+      ...data,
+      agentId: data.agentId,
+      attachments,
+      uploadedAttachmentParts,
+    });
+    this.logger.info(`completed runId=${run.runId}`);
+    return run;
+  }
+
+  @Subscription({
+    input: SubscriptionConversationGenerationInput,
+  })
+  subscribeConversationGeneration(@Input() data: ConversationGenerationRunInput, @Options() options: ProcedureOptions) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    return this.conversationGenerationRuns.subscribe(data.runId, options.signal);
+  }
+
+  @Mutation({
+    input: ConversationGenerationRunIdSchema,
+    output: ConversationGenerationRunSchema,
+  })
+  cancelConversationGeneration(@Input() data: ConversationGenerationRunInput) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    return this.conversationGenerationRuns.cancel(data.runId);
+  }
+
+  @Query({
+    input: ConversationGenerationConversationIdSchema,
+    output: ConversationGenerationRunSchema.nullable(),
+  })
+  queryActiveConversationGeneration(@Input() data: ConversationGenerationConversationInput) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    return this.conversationGenerationRuns.queryActiveByConversationId(data.conversationId);
   }
 
   @Mutation({

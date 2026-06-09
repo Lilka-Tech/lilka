@@ -27,6 +27,10 @@ function createImprovementSignal() {
   return { create: async () => ({}) } as any;
 }
 
+function createFireEventTrigger() {
+  return { execute: async () => ({}) } as any;
+}
+
 describe('GenerateConversationStreamUseCase', () => {
   it('sends conversation history and persists user and assistant messages', async () => {
     let capturedHistory: any[] = [];
@@ -41,6 +45,7 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text: 'done', streamParts: [] };
         },
       } as any,
+      { generateStream: function* () {} } as any,
       { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
       {
         findHistoryByConversationId: async () => [{ id: 'm-1', role: 'user', content: 'old' }],
@@ -59,6 +64,7 @@ describe('GenerateConversationStreamUseCase', () => {
       createTitleGenerator(),
       createMemoryContext(),
       createImprovementSignal(),
+      createFireEventTrigger(),
       createLogger(),
     );
 
@@ -76,6 +82,7 @@ describe('GenerateConversationStreamUseCase', () => {
   });
 
   it('creates a conversation when no conversation id is provided', async () => {
+    let createdConversationInput: any;
     const useCase = new GenerateConversationStreamUseCase(
       { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
       {
@@ -84,15 +91,19 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text: 'created', streamParts: [] };
         },
       } as any,
+      { generateStream: function* () {} } as any,
       { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
       {
         findHistoryByConversationId: async () => [],
         createUserConversationMessage: async () => ({}),
         createAssistantConversationMessage: async () => ({}),
       } as any,
-      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
+      { queryAgentById: async () => ({ id: 'agent-1', name: 'Assistente Geral', model: { name: 'test-model' } }) } as any,
       {
-        create: async () => ({ id: 'created-conversation' }),
+        create: async (input: any) => {
+          createdConversationInput = input;
+          return { id: 'created-conversation' };
+        },
         touch: async () => ({ id: 'created-conversation' }),
       } as any,
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
@@ -102,6 +113,7 @@ describe('GenerateConversationStreamUseCase', () => {
       createTitleGenerator(),
       createMemoryContext(),
       createImprovementSignal(),
+      createFireEventTrigger(),
       createLogger(),
     );
 
@@ -113,6 +125,7 @@ describe('GenerateConversationStreamUseCase', () => {
     );
 
     expect(chunks[0]).toEqual({ type: 'conversation-created', conversationId: 'created-conversation' });
+    expect(createdConversationInput).toMatchObject({ targetId: 'agent-1', targetName: 'Assistente Geral' });
     expect(result).toBe('created');
   });
 
@@ -126,6 +139,7 @@ describe('GenerateConversationStreamUseCase', () => {
           throw new Error('stream failed');
         },
       } as any,
+      { generateStream: function* () {} } as any,
       { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
       {
         findHistoryByConversationId: async () => [],
@@ -144,6 +158,7 @@ describe('GenerateConversationStreamUseCase', () => {
       createTitleGenerator(),
       createMemoryContext(),
       createImprovementSignal(),
+      createFireEventTrigger(),
       createLogger(),
     );
 

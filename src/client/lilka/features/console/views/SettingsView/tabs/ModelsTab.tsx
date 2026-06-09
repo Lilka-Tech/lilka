@@ -64,6 +64,12 @@ const formatContextWindow = (contextWindow?: number | null) => {
   return `${new Intl.NumberFormat('pt-BR').format(contextWindow)} tokens`;
 };
 
+const providerDisplayName = (providerName?: string | null) => {
+  if (!providerName) return 'Sem provider';
+  if (providerName === 'openai-account') return 'OpenAI (assinatura ChatGPT)';
+  return providerName;
+};
+
 export function ModelsTab() {
   const utils = trpc.useUtils();
   const models = trpc.modelRouter.queryModels.useQuery();
@@ -101,9 +107,13 @@ export function ModelsTab() {
         const rightProviderOrder = providerOrder.get(right.model.provider?.id ?? '') ?? fallbackProviderOrder;
         if (leftProviderOrder !== rightProviderOrder) return leftProviderOrder - rightProviderOrder;
 
-        const providerNameComparison = (left.model.provider?.name ?? '').localeCompare(right.model.provider?.name ?? '', undefined, {
-          sensitivity: 'base',
-        });
+        const providerNameComparison = providerDisplayName(left.model.provider?.name).localeCompare(
+          providerDisplayName(right.model.provider?.name),
+          undefined,
+          {
+            sensitivity: 'base',
+          },
+        );
         if (providerNameComparison !== 0) return providerNameComparison;
 
         const modelNameComparison = left.model.name.localeCompare(right.model.name, undefined, { sensitivity: 'base' });
@@ -114,7 +124,7 @@ export function ModelsTab() {
 
     return sortedModels.reduce<ModelGroup[]>((groups, { model }) => {
       const key = model.provider?.id ?? '__missing-provider';
-      const providerName = model.provider?.name ?? 'Sem provider';
+      const providerName = providerDisplayName(model.provider?.name);
       const currentGroup = groups.at(-1);
 
       if (currentGroup?.key === key) {
@@ -141,7 +151,7 @@ export function ModelsTab() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 600, fontSize: 13 }}>Modelos disponíveis</div>
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Sincroniza com os providers configurados.</div>
+          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Sincroniza providers configurados e contas OAuth conectadas, incluindo ChatGPT.</div>
         </div>
         <Button variant="default" size="sm" onClick={() => syncAll.mutate()} disabled={syncAll.isPending} leftIcon={<Icon name="Refresh" size="sm" />}>
           {syncAll.isPending ? 'Sincronizando...' : 'Sincronizar'}
@@ -155,7 +165,7 @@ export function ModelsTab() {
             {availableProviders.length === 0 ? <option value="">Nenhum provider configurado</option> : null}
             {availableProviders.map((provider) => (
               <option key={provider.id} value={provider.id}>
-                {provider.name}
+                {providerDisplayName(provider.name)}
               </option>
             ))}
           </select>

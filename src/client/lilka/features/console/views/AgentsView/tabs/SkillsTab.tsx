@@ -333,6 +333,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const [selectedMcpIdsDraft, setSelectedMcpIdsDraft] = useState<Set<string>>(() =>
     collectPermissionIds((agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission>, ToolCallPermissionKind.MCP),
   );
+  const syncedAgentIdRef = useRef(agent.id);
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
   const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
@@ -388,19 +389,25 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       </InlineStatus>
     ) : null;
 
-  useEffect(() => {
-    if (updateAgent.isPending) return;
+  const resetCapabilityDrafts = () => {
     setSelectedSkillIdsDraft(selectedSkillIdsFromAgent);
     setSelectedToolIdsDraft(selectedToolIdsFromAgent);
     setSelectedMcpIdsDraft(selectedMcpIdsFromAgent);
-  }, [selectedMcpIdsFromAgent, selectedSkillIdsFromAgent, selectedToolIdsFromAgent, updateAgent.isPending]);
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refetches for the same agent must not overwrite local permission drafts.
+  useEffect(() => {
+    if (syncedAgentIdRef.current === agent.id) return;
+    syncedAgentIdRef.current = agent.id;
+    resetCapabilityDrafts();
+  }, [agent.id]);
 
   const toggleSkill = (skillId: string, checked: boolean) => {
     const next = new Set(selectedSkillIds);
     if (checked) next.add(skillId);
     else next.delete(skillId);
     setSelectedSkillIdsDraft(next);
-    updateAgent.mutate({ id: agent.id, skillIds: [...next] });
+    updateAgent.mutate({ id: agent.id, skillIds: [...next] }, { onError: resetCapabilityDrafts });
   };
 
   const toggleTool = (toolId: string, checked: boolean) => {
@@ -408,7 +415,17 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     if (checked) next.add(toolId);
     else next.delete(toolId);
     setSelectedToolIdsDraft(next);
-    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(next, selectedMcpIds) });
+    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(next, selectedMcpIds) }, { onError: resetCapabilityDrafts });
+  };
+
+  const toggleToolGroupPermission = (toolIds: string[], checked: boolean) => {
+    const next = new Set(selectedToolIds);
+    for (const toolId of toolIds) {
+      if (checked) next.add(toolId);
+      else next.delete(toolId);
+    }
+    setSelectedToolIdsDraft(next);
+    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(next, selectedMcpIds) }, { onError: resetCapabilityDrafts });
   };
 
   const toggleMcp = (mcpId: string, checked: boolean) => {
@@ -416,7 +433,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     if (checked) next.add(mcpId);
     else next.delete(mcpId);
     setSelectedMcpIdsDraft(next);
-    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(selectedToolIds, next) });
+    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(selectedToolIds, next) }, { onError: resetCapabilityDrafts });
   };
 
   const toggleToolGroup = (groupId: string) => {
@@ -608,6 +625,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                 disabled={updateAgent.isPending}
                 collapsed={collapsedToolGroupIds.has(section.id)}
                 onGroupToggle={() => toggleToolGroup(section.id)}
+                onGroupPermissionToggle={toggleToolGroupPermission}
                 onToggle={toggleTool}
               />
             ))}
@@ -891,6 +909,7 @@ function ToolSection({
   disabled,
   collapsed,
   onGroupToggle,
+  onGroupPermissionToggle,
   onToggle,
 }: {
   section: Section<ToolItem>;
@@ -898,18 +917,35 @@ function ToolSection({
   disabled: boolean;
   collapsed: boolean;
   onGroupToggle: () => void;
+  onGroupPermissionToggle: (toolIds: string[], checked: boolean) => void;
   onToggle: (id: string, checked: boolean) => void;
 }) {
+  const toolIds = section.items.map((tool) => tool.id);
+  const selectedCount = toolIds.filter((toolId) => selected.has(toolId)).length;
+  const allSelected = toolIds.length > 0 && selectedCount === toolIds.length;
+  const groupLabel = allSelected ? 'Remover grupo' : 'Permitir grupo';
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <button type="button" style={sectionHeaderButtonStyle} aria-expanded={!collapsed} onClick={onGroupToggle}>
-        <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-        <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-        <span title={section.title} style={{ ...textWrapStyle, fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
-          {section.title}
-        </span>
-        <Chip className="lk-mono">{section.items.length}</Chip>
-      </button>
+      <div style={{ ...sectionHeaderStyle, paddingRight: 0 }}>
+        <button type="button" style={{ ...sectionHeaderButtonStyle, flex: 1, minWidth: 0, padding: 0 }} aria-expanded={!collapsed} onClick={onGroupToggle}>
+          <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+          <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+          <span title={section.title} style={{ ...textWrapStyle, fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
+            {section.title}
+          </span>
+          <Chip className="lk-mono">
+            {selectedCount}/{section.items.length}
+          </Chip>
+        </button>
+        <Toggle
+          on={allSelected}
+          disabled={disabled || toolIds.length === 0}
+          onChange={(checked) => onGroupPermissionToggle(toolIds, checked)}
+          label={groupLabel}
+          ariaLabel={`${groupLabel} ${section.title}`}
+        />
+      </div>
       {!collapsed
         ? section.items.map((tool) => (
             <div key={tool.id} style={{ ...itemStyle, borderColor: selected.has(tool.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
