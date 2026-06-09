@@ -35,6 +35,56 @@ const itemBodyStyle: CSSProperties = {
   whiteSpace: 'pre-wrap',
   textWrap: 'pretty',
 };
+const proposalDetailGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+  gap: 8,
+  marginTop: 10,
+};
+const proposalMetaStyle: CSSProperties = {
+  minWidth: 0,
+  padding: '7px 9px',
+  borderRadius: 6,
+  border: '1px solid var(--lk-divider)',
+  background: 'var(--lk-bg-2)',
+};
+const proposalMetaLabelStyle: CSSProperties = { fontSize: 10.5, color: 'var(--lk-fg-4)', fontWeight: 650, marginBottom: 3 };
+const proposalMetaValueStyle: CSSProperties = { fontSize: 11.5, color: 'var(--lk-fg-2)', lineHeight: 1.35, overflowWrap: 'anywhere' };
+const proposalSectionStyle: CSSProperties = { marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--lk-divider)', minWidth: 0 };
+const proposalSectionTitleStyle: CSSProperties = { fontSize: 11, color: 'var(--lk-fg)', fontWeight: 700, marginBottom: 5 };
+const proposalListStyle: CSSProperties = { margin: 0, paddingLeft: 18, color: 'var(--lk-fg-2)', fontSize: 12, lineHeight: 1.45 };
+const proposalCodeStyle: CSSProperties = {
+  margin: 0,
+  padding: '9px 10px',
+  borderRadius: 6,
+  border: '1px solid var(--lk-divider)',
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg-2)',
+  fontFamily: 'var(--lk-ff-mono)',
+  fontSize: 11,
+  lineHeight: 1.45,
+  overflow: 'auto',
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+};
+const sideBySideGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+  gap: 8,
+};
+const sideBySidePanelStyle: CSSProperties = {
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+};
+const sideBySideLabelStyle: CSSProperties = {
+  fontSize: 10.5,
+  color: 'var(--lk-fg-4)',
+  fontWeight: 650,
+  textTransform: 'uppercase',
+  letterSpacing: 0.3,
+};
 
 type Tab = 'proposals' | 'signals' | 'policies' | 'revisions';
 
@@ -48,6 +98,7 @@ const tabs: TopBarTabDef[] = [
 const TARGET_TYPE_LABELS = new Map([
   ['memory', 'Memória'],
   ['agent_prompt', 'Prompt de agente'],
+  ['skill', 'Skill'],
   ['skill_file', 'Arquivo de skill'],
 ]);
 
@@ -56,6 +107,20 @@ const STATUS_LABELS = new Map([
   ['applied', 'Aplicada'],
   ['rejected', 'Rejeitada'],
 ]);
+
+type ProposalViewModel = {
+  id: string;
+  title: string;
+  rationale: string;
+  status: string;
+  targetType: string;
+  targetId?: string | null;
+  targetField?: string | null;
+  proposedChange?: Record<string, unknown> | null;
+  signalId?: string | null;
+  metadata?: Record<string, unknown> | null;
+  createdAt: string;
+};
 
 function isPendingReview(status: string): boolean {
   return status === 'pending_review' || status === 'pending';
@@ -85,6 +150,7 @@ export function ImprovementsView() {
 function ProposalsTab() {
   const utils = trpc.useUtils();
   const [expandedText, setExpandedText] = useState<Record<string, boolean>>({});
+  const [expandedPayload, setExpandedPayload] = useState<Record<string, boolean>>({});
   const proposalsQuery = trpc.improvementRouter.queryProposals.useQuery({});
   const applyMutation = trpc.improvementRouter.applyProposal.useMutation({
     onSuccess: () => {
@@ -94,14 +160,7 @@ function ProposalsTab() {
   });
   const rejectMutation = trpc.improvementRouter.rejectProposal.useMutation({ onSuccess: () => void utils.improvementRouter.queryProposals.invalidate() });
 
-  const proposals = (proposalsQuery.data ?? []) as Array<{
-    id: string;
-    title: string;
-    rationale: string;
-    status: string;
-    targetType: string;
-    createdAt: string;
-  }>;
+  const proposals = (proposalsQuery.data ?? []) as ProposalViewModel[];
 
   return (
     <div style={listStyle}>
@@ -125,33 +184,326 @@ function ProposalsTab() {
           description="Quando a IA identificar uma melhoria concreta, ela entra aqui para revisão antes de ser aplicada."
         />
       )}
-      {proposals.map((p) => (
-        <div key={p.id} style={rowStyle}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
-            <StatusDot status={p.status} />
-            <span style={{ fontSize: 13, fontWeight: 600, flex: 1, minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.35 }}>{p.title}</span>
-            <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', fontFamily: 'var(--lk-ff-mono)' }}>{STATUS_LABELS.get(p.status) ?? p.status}</span>
-            <span style={{ fontSize: 10.5, color: 'var(--lk-accent)', fontWeight: 650 }}>{TARGET_TYPE_LABELS.get(p.targetType) ?? p.targetType}</span>
-          </div>
-          <ExpandableText
-            text={p.rationale}
-            expanded={Boolean(expandedText[p.id])}
-            onToggle={() => setExpandedText((current) => ({ ...current, [p.id]: !current[p.id] }))}
-          />
-          {isPendingReview(p.status) && (
-            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-              <Button size="sm" variant="primary" onClick={() => applyMutation.mutate({ id: p.id })} disabled={applyMutation.isPending}>
-                {applyMutation.isPending ? 'Aplicando...' : 'Aplicar proposta'}
-              </Button>
-              <Button size="sm" onClick={() => rejectMutation.mutate({ id: p.id })} disabled={rejectMutation.isPending}>
-                {rejectMutation.isPending ? 'Rejeitando...' : 'Rejeitar proposta'}
-              </Button>
+      {proposals.map((p) => {
+        const details = getProposalDetails(p);
+        return (
+          <div key={p.id} style={rowStyle}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
+              <StatusDot status={p.status} />
+              <span style={{ fontSize: 13, fontWeight: 600, flex: 1, minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.35 }}>{p.title}</span>
+              <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', fontFamily: 'var(--lk-ff-mono)' }}>{STATUS_LABELS.get(p.status) ?? p.status}</span>
+              <span style={{ fontSize: 10.5, color: 'var(--lk-accent)', fontWeight: 650 }}>{TARGET_TYPE_LABELS.get(p.targetType) ?? p.targetType}</span>
             </div>
-          )}
-        </div>
-      ))}
+            <div style={proposalDetailGridStyle}>
+              <ProposalMeta label="Alvo" value={details.targetLabel} mono />
+              <ProposalMeta label="Campo" value={details.targetField} mono />
+              <ProposalMeta label="Origem" value={details.originLabel} />
+              <ProposalMeta label="Aplicação" value={details.applicationLabel} />
+            </div>
+            <ProposalTextSection title="Mudança proposta" text={details.changeSummary} />
+            <ProposalListSection title="Edições" items={details.editPlan} />
+            <ProposalListSection title="Evidências" items={details.evidence} />
+            <ProposalListSection title="Validação" items={details.validationPlan} />
+            <ProposalListSection title="Riscos" items={details.riskNotes} />
+            <ProposalTextSection title="Resultado esperado" text={details.expectedOutcome} />
+            {details.hasApplyContent ? (
+              <ProposalSideBySideSection
+                title={details.contentTitle}
+                beforeContent={details.previousContent}
+                afterContent={details.applyContent}
+                expanded={Boolean(expandedPayload[p.id])}
+                onToggle={() => setExpandedPayload((current) => ({ ...current, [p.id]: !current[p.id] }))}
+              />
+            ) : (
+              <ProposalCodeSection
+                title={details.contentTitle}
+                text={details.applyContent}
+                expanded={Boolean(expandedPayload[p.id])}
+                onToggle={() => setExpandedPayload((current) => ({ ...current, [p.id]: !current[p.id] }))}
+              />
+            )}
+            {isPendingReview(p.status) && !details.hasApplyContent && (
+              <InlineStatus tone="error" style={{ marginTop: 10 }}>
+                Esta proposta não contém {details.targetField} aplicável. Rejeite ou gere uma nova proposta com payload completo.
+              </InlineStatus>
+            )}
+            <div style={proposalSectionStyle}>
+              <div style={proposalSectionTitleStyle}>Justificativa</div>
+              <ExpandableText
+                text={p.rationale}
+                expanded={Boolean(expandedText[p.id])}
+                onToggle={() => setExpandedText((current) => ({ ...current, [p.id]: !current[p.id] }))}
+              />
+            </div>
+            {isPendingReview(p.status) && (
+              <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => applyMutation.mutate({ id: p.id })}
+                  disabled={applyMutation.isPending || !details.hasApplyContent}
+                >
+                  {applyMutation.isPending ? 'Aplicando...' : 'Aplicar proposta'}
+                </Button>
+                <Button size="sm" onClick={() => rejectMutation.mutate({ id: p.id })} disabled={rejectMutation.isPending}>
+                  {rejectMutation.isPending ? 'Rejeitando...' : 'Rejeitar proposta'}
+                </Button>
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
+}
+
+function ProposalMeta({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div style={proposalMetaStyle}>
+      <div style={proposalMetaLabelStyle}>{label}</div>
+      <div style={{ ...proposalMetaValueStyle, fontFamily: mono ? 'var(--lk-ff-mono)' : undefined }}>{value}</div>
+    </div>
+  );
+}
+
+function ProposalTextSection({ title, text }: { title: string; text?: string | null }) {
+  if (!text) return null;
+  return (
+    <div style={proposalSectionStyle}>
+      <div style={proposalSectionTitleStyle}>{title}</div>
+      <div style={{ ...itemBodyStyle, color: 'var(--lk-fg-2)', marginTop: 0 }}>{text}</div>
+    </div>
+  );
+}
+
+function ProposalListSection({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div style={proposalSectionStyle}>
+      <div style={proposalSectionTitleStyle}>{title}</div>
+      <ul style={proposalListStyle}>
+        {items.map((item) => (
+          <li key={`${title}-${item}`} style={{ marginBottom: 4, overflowWrap: 'anywhere' }}>
+            {item}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ProposalCodeSection({ title, text, expanded, onToggle }: { title: string; text: string; expanded: boolean; onToggle: () => void }) {
+  if (!text.trim()) return null;
+  const shouldCollapse = text.length > 1400 || text.split('\n').length > 20;
+  return (
+    <div style={proposalSectionStyle}>
+      <div style={proposalSectionTitleStyle}>{title}</div>
+      <pre style={{ ...proposalCodeStyle, maxHeight: shouldCollapse && !expanded ? 260 : undefined }}>{text}</pre>
+      {shouldCollapse && (
+        <Button size="sm" onClick={onToggle} style={{ marginTop: 6 }}>
+          {expanded ? 'Recolher conteúdo' : 'Mostrar conteúdo completo'}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ProposalSideBySideSection({
+  title,
+  beforeContent,
+  afterContent,
+  expanded,
+  onToggle,
+}: {
+  title: string;
+  beforeContent?: string | null;
+  afterContent: string;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  if (!afterContent.trim()) return null;
+
+  const hasBefore = Boolean(beforeContent?.trim());
+  const combinedLength = (beforeContent?.length ?? 0) + afterContent.length;
+  const combinedLines = (beforeContent?.split('\n').length ?? 0) + afterContent.split('\n').length;
+  const shouldCollapse = combinedLength > 1400 || combinedLines > 20;
+  const maxHeight = shouldCollapse && !expanded ? 260 : undefined;
+
+  return (
+    <div style={proposalSectionStyle}>
+      <div style={proposalSectionTitleStyle}>{title}</div>
+      <div style={{ ...sideBySideGridStyle, gridTemplateColumns: hasBefore ? 'repeat(auto-fit, minmax(280px, 1fr))' : '1fr' }}>
+        {hasBefore && (
+          <div style={sideBySidePanelStyle}>
+            <div style={sideBySideLabelStyle}>Antes</div>
+            <pre style={{ ...proposalCodeStyle, maxHeight }}>{beforeContent}</pre>
+          </div>
+        )}
+        <div style={sideBySidePanelStyle}>
+          <div style={sideBySideLabelStyle}>Depois</div>
+          <pre style={{ ...proposalCodeStyle, maxHeight }}>{afterContent}</pre>
+        </div>
+      </div>
+      {shouldCollapse && (
+        <Button size="sm" onClick={onToggle} style={{ marginTop: 6 }}>
+          {expanded ? 'Recolher conteúdo' : 'Mostrar conteúdo completo'}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function getProposalDetails(proposal: ProposalViewModel) {
+  const change = asRecord(proposal.proposedChange) ?? {};
+  const target = asRecord(change.target) ?? {};
+  const targetId = asText(target.id) ?? proposal.targetId ?? (proposal.targetType === 'skill' ? 'novo registro' : 'sem targetId');
+  const targetName = asText(target.name) ?? (proposal.targetType === 'skill' ? asText(change.name) : null);
+  const targetPath = asText(target.path) ?? asText(target.filePath) ?? (proposal.targetType === 'skill' ? formatSkillFilePaths(change.files) : null);
+  const targetField = proposal.targetField ?? asText(target.field) ?? defaultTargetField(proposal.targetType);
+  const targetKind = TARGET_TYPE_LABELS.get(proposal.targetType) ?? proposal.targetType;
+  const targetLabel = [targetKind, targetName, targetPath, targetId].filter(Boolean).join(' · ');
+  const applyContent = proposalApplyContent(proposal.targetType, change);
+  const hasApplyContent = hasProposalApplyContent(proposal.targetType, change, applyContent);
+  const previousContent = proposalPreviousContent(proposal.targetType, change);
+
+  return {
+    targetLabel,
+    targetField,
+    originLabel: originLabel(proposal),
+    applicationLabel: proposal.status === 'applied' ? 'Já aplicada' : isPendingReview(proposal.status) ? 'Aguardando decisão' : 'Não será aplicada',
+    changeSummary: asText(change.changeSummary) ?? fallbackChangeSummary(proposal, applyContent),
+    evidence: normalizeProposalItems(change.evidence, formatEvidenceItem),
+    editPlan: normalizeProposalItems(change.editPlan, formatEditPlanItem),
+    validationPlan: normalizeProposalItems(change.validationPlan, formatPlainItem),
+    riskNotes: normalizeProposalItems(change.riskNotes, formatPlainItem),
+    expectedOutcome: asText(change.expectedOutcome),
+    contentTitle: hasApplyContent ? proposalContentTitle(proposal.targetType) : 'Payload bruto',
+    hasApplyContent,
+    previousContent,
+    applyContent: applyContent || formatJson(proposal.proposedChange ?? {}),
+  };
+}
+
+function originLabel(proposal: ProposalViewModel): string {
+  const metadata = asRecord(proposal.metadata);
+  const generatedBy = asText(metadata?.generatedBy);
+  const harnessVersion = asText(metadata?.harnessVersion);
+  if (generatedBy && harnessVersion) return `${generatedBy} (${harnessVersion})`;
+  if (generatedBy) return generatedBy;
+  return proposal.signalId ? `Sinal ${proposal.signalId}` : 'Manual ou legado';
+}
+
+function fallbackChangeSummary(proposal: ProposalViewModel, applyContent: string): string {
+  if (applyContent.trim()) {
+    if (proposal.targetType === 'agent_prompt') return 'Substitui o systemPrompt completo do agente pelo conteúdo proposto abaixo.';
+    if (proposal.targetType === 'skill') return 'Cria uma nova skill com os arquivos propostos abaixo.';
+    return 'Substitui o conteúdo completo do arquivo de skill pelo conteúdo proposto abaixo.';
+  }
+  return 'Payload antigo sem resumo estruturado. Revise o JSON antes de aplicar.';
+}
+
+function defaultTargetField(targetType: string): string {
+  return targetType === 'agent_prompt' ? 'systemPrompt' : targetType === 'skill' ? 'files' : targetType === 'skill_file' ? 'content' : 'desconhecido';
+}
+
+function proposalApplyContent(targetType: string, change: Record<string, unknown>): string {
+  if (targetType === 'agent_prompt') return asText(change.systemPrompt) ?? '';
+  if (targetType === 'skill') return formatSkillProposalContent(change);
+  return asText(change.content) ?? '';
+}
+
+function proposalPreviousContent(targetType: string, change: Record<string, unknown>): string | null {
+  if (targetType === 'agent_prompt') return asText(change.previousSystemPrompt);
+  if (targetType === 'skill_file') return asText(change.previousContent);
+  return null;
+}
+
+function hasProposalApplyContent(targetType: string, change: Record<string, unknown>, applyContent: string): boolean {
+  if (targetType === 'skill') return Array.isArray(change.files) && change.files.length > 0 && applyContent.trim().length > 0;
+  return applyContent.trim().length > 0;
+}
+
+function proposalContentTitle(targetType: string): string {
+  if (targetType === 'agent_prompt') return 'System prompt';
+  if (targetType === 'skill') return 'Skill proposta';
+  return 'Conteúdo de arquivo';
+}
+
+function formatSkillFilePaths(value: unknown): string | null {
+  const files = normalizeSkillFiles(value);
+  if (files.length === 0) return null;
+  return files.map((file) => file.path).join(', ');
+}
+
+function formatSkillProposalContent(change: Record<string, unknown>): string {
+  const parts = [];
+  const name = asText(change.name);
+  const description = asText(change.description);
+  if (name) parts.push(`name: ${name}`);
+  if (description) parts.push(`description: ${description}`);
+  for (const file of normalizeSkillFiles(change.files)) {
+    parts.push(`--- ${file.path} ---\n${file.content}`);
+  }
+  return parts.join('\n\n');
+}
+
+function formatEvidenceItem(item: unknown): string {
+  const record = asRecord(item);
+  if (!record) return formatPlainItem(item);
+  const source = asText(record.source);
+  const excerpt = asText(record.excerpt);
+  const interpretation = asText(record.interpretation);
+  return [source ? `[${source}]` : null, excerpt, interpretation].filter(Boolean).join(' | ') || formatJson(record);
+}
+
+function formatEditPlanItem(item: unknown): string {
+  const record = asRecord(item);
+  if (!record) return formatPlainItem(item);
+  const operation = asText(record.operation);
+  const path = asText(record.path);
+  const before = asText(record.before);
+  const after = asText(record.after);
+  const beforeAfter = before || after ? `${before ? `antes: ${before}` : ''}${before && after ? ' -> ' : ''}${after ? `depois: ${after}` : ''}` : null;
+  return [operation, path, beforeAfter].filter(Boolean).join(' · ') || formatJson(record);
+}
+
+function formatPlainItem(item: unknown): string {
+  if (typeof item === 'string') return item;
+  return formatJson(item);
+}
+
+function normalizeProposalItems(value: unknown, formatter: (item: unknown) => string): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(formatter).filter((item) => item.trim().length > 0);
+}
+
+function normalizeSkillFiles(value: unknown): Array<{ path: string; content: string }> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const record = asRecord(item);
+    if (!record) return [];
+    const path = asText(record.path);
+    const content = typeof record.content === 'string' ? record.content : null;
+    if (!path || content == null) return [];
+    return [{ path, content }];
+  });
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function asText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value : null;
+}
+
+function formatJson(value: unknown): string {
+  try {
+    const json = JSON.stringify(value, null, 2);
+    return typeof json === 'string' ? json : String(value);
+  } catch {
+    return String(value);
+  }
 }
 
 function SignalsTab() {
