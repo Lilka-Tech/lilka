@@ -6,32 +6,55 @@ function createLogger() {
 }
 
 describe('MessageRouter', () => {
-  it('passes the tRPC procedure signal to the conversation stream use case', async () => {
+  it('starts a detached conversation generation without the tRPC procedure signal', async () => {
     const abortController = new AbortController();
     let capturedInput: any = null;
     const router = new MessageRouter(
       createLogger(),
       {
-        execute: async function* (input: any) {
+        start: async (input: any) => {
           capturedInput = input;
-          yield { type: 'text-delta', text: 'ok' };
-          return 'ok';
+          return {
+            runId: '019b96d2-8488-7c5f-9a91-7e39bb11d950',
+            conversationId: input.conversationId,
+            agentId: input.agentId,
+            status: 'running',
+            startedAt: new Date().toISOString(),
+          };
         },
       } as any,
       {} as any,
       {} as any,
     );
 
-    const stream = router.generateConversationStream(
+    await router.startConversationGeneration({
+      conversationId: '019b96d2-8488-7c5f-9a91-7e39bb11d951',
+      agentId: '019b96d2-8488-7c5f-9a91-7e39bb11d952',
+      userPrompt: 'hello',
+    } as any);
+
+    expect(capturedInput.abortSignal).toBeUndefined();
+    expect(abortController.signal.aborted).toBe(false);
+  });
+
+  it('uses the tRPC procedure signal only for observer subscription cleanup', async () => {
+    const abortController = new AbortController();
+    let capturedSignal: AbortSignal | undefined;
+    const router = new MessageRouter(
+      createLogger(),
       {
-        agentId: 'agent-1',
-        userPrompt: 'hello',
+        subscribe: async function* (_runId: string, signal?: AbortSignal) {
+          capturedSignal = signal;
+          yield { type: 'text-delta', text: 'ok' };
+        },
       } as any,
-      { signal: abortController.signal } as any,
+      {} as any,
+      {} as any,
     );
 
-    await stream.next();
+    const stream = router.subscribeConversationGeneration({ runId: '019b96d2-8488-7c5f-9a91-7e39bb11d950' } as any, { signal: abortController.signal } as any);
+    await (stream as AsyncIterator<unknown>).next();
 
-    expect(capturedInput.abortSignal).toBe(abortController.signal);
+    expect(capturedSignal).toBe(abortController.signal);
   });
 });

@@ -4,7 +4,14 @@ import type { ConversationSurface } from '@/server/shared/enums/conversations/co
 import type { UUID } from '@/server/shared/types/uuid';
 
 export abstract class ConversationContract {
-  abstract create(input: { title: string; kind: ConversationKind; surface?: ConversationSurface; projectId?: UUID | null }): Promise<ConversationEntity>;
+  abstract create(input: {
+    title: string;
+    kind: ConversationKind;
+    surface?: ConversationSurface;
+    targetId?: UUID | null;
+    targetName?: string | null;
+    projectId?: UUID | null;
+  }): Promise<ConversationEntity>;
   abstract queryById(id: UUID): Promise<ConversationEntity>;
   abstract touch(id: UUID): Promise<ConversationEntity>;
   abstract updateTitle(id: UUID, title: string): Promise<ConversationEntity>;

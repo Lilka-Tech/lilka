@@ -114,13 +114,6 @@ export class GenerateTaskStepMessageUseCase {
         attachmentParts: attachmentParts.length,
       })}`,
     );
-    const memoryContext = await this.memoryContext.buildContext({
-      agentId: step.agentId as UUID,
-      agencyId: (step.agencyId ?? null) as UUID | null,
-      conversationId: null,
-      query: input.input,
-    });
-
     try {
       const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
 
@@ -134,6 +127,12 @@ export class GenerateTaskStepMessageUseCase {
         });
       } else {
         if (!model) throw new Error(`Agent ${agent.id} has no model configured`);
+        const memoryContext = await this.memoryContext.buildContext({
+          agentId: step.agentId as UUID,
+          agencyId: (step.agencyId ?? null) as UUID | null,
+          conversationId: null,
+          query: input.input,
+        });
         resultStream = this.aiContract.generateStream({
           agent,
           userSettings,

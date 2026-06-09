@@ -1,6 +1,6 @@
 // @ts-nocheck
 import type { CSSProperties } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -128,6 +128,12 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
   });
   const saveLabel = saveController.status === 'saving' ? 'Salvando...' : saveController.status === 'saved' ? 'Salvo' : 'Salvar alterações';
   const protectedAgent = isProtectedAgent(agent);
+  const isAcpAgent = agent.type === 'acp' || Boolean(agent.acpCommand);
+  const tabs = isAcpAgent ? TABS.filter((item) => item.id !== 'skills') : TABS;
+
+  useEffect(() => {
+    if (isAcpAgent && tab === 'skills') setTab('config');
+  }, [isAcpAgent, tab]);
 
   const handleDuplicate = () => {
     duplicateAgent.mutate(buildAgentDuplicateInput(agent));
@@ -149,7 +155,7 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
             </div>
           </div>
         }
-        tabs={TABS}
+        tabs={tabs}
         activeTab={tab}
         onTabChange={(id) => setTab(id as TabId)}
         right={
@@ -204,7 +210,7 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
 
       <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', background: 'var(--lk-bg-2)' }} role="tabpanel">
         {tab === 'config' && <ConfigTab agent={agent} />}
-        {tab === 'skills' && <SkillsTab agent={agent} onOpenSkills={onOpenSkills} />}
+        {tab === 'skills' && !isAcpAgent && <SkillsTab agent={agent} onOpenSkills={onOpenSkills} />}
         {tab === 'runs' && <RunsTab agent={agent} />}
       </div>
     </div>

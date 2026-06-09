@@ -9,6 +9,7 @@ import {
 } from '@/client/lilka/utils/stream-event-state';
 import type { ConversationMessageInput } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { AgentMsgPart, AgentMsgToolCall } from '../components/molecules/AgentMsg';
 
@@ -85,8 +86,24 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
   const [streaming, setStreaming] = useState<ConversationStreamingState | null>(null);
   const [pendingUserMessage, setPendingUserMessage] = useState<ConversationMessage | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const subscriptionRef = useRef<{ id: number; unsubscribe: () => void; resolve: () => void } | null>(null);
-  const streamIdRef = useRef(0);
+  const subscriptionRef = useRef<{ runId: string; conversationId: string; unsubscribe: () => void; resolve: () => void } | null>(null);
+  const visibleConversationIdRef = useRef(conversationId);
+  const conversationAgentId =
+    conversation.data?.kind === ConversationKind.AGENT && typeof conversation.data.targetId === 'string' ? conversation.data.targetId : undefined;
+  const resolvedAgentId = agentId ?? conversationAgentId;
+
+  useEffect(() => {
+    visibleConversationIdRef.current = conversationId;
+    const current = subscriptionRef.current;
+    if (current?.conversationId !== conversationId) {
+      current?.unsubscribe();
+      current?.resolve();
+      subscriptionRef.current = null;
+    }
+    setStreaming(null);
+    setPendingUserMessage(null);
+    setError(null);
+  }, [conversationId]);
 
   useEffect(() => {
     return () => {
@@ -98,6 +115,9 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
 
   const cancel = useCallback(() => {
     const current = subscriptionRef.current;
+    if (current) {
+      void trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId: current.runId }).catch(() => {});
+    }
     current?.unsubscribe();
     current?.resolve();
     subscriptionRef.current = null;
@@ -107,12 +127,13 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
 
   const send = useCallback(
     (userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>) => {
-      cancel();
-      const streamId = streamIdRef.current + 1;
-      streamIdRef.current = streamId;
       const trimmed = userPrompt.trim();
       if (!trimmed) {
         setError(new Error('Prompt vazio: digite uma mensagem antes de enviar.'));
+        return Promise.resolve();
+      }
+      if (subscriptionRef.current) {
+        setError(new Error('Aguarde a resposta em andamento terminar ou cancele antes de enviar outra mensagem.'));
         return Promise.resolve();
       }
 
@@ -127,86 +148,52 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
         const settle = () => {
           if (settled) return;
           settled = true;
-          if (subscriptionRef.current?.id === streamId) {
+          const isVisibleConversation = visibleConversationIdRef.current === conversationId;
+          if (subscriptionRef.current?.conversationId === conversationId) {
             subscriptionRef.current = null;
           }
           void Promise.all([
             utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
             utils.conversationRouter.queryConversations.invalidate(),
           ]).finally(() => {
-            if (streamIdRef.current === streamId) setPendingUserMessage(null);
-            if (streamIdRef.current === streamId) setStreaming(null);
+            if (isVisibleConversation) {
+              setPendingUserMessage(null);
+              setStreaming(null);
+            }
             resolve();
           });
         };
 
-        const sub = trpcClient.messageRouter.generateConversationStream.subscribe(
-          { conversationId, userPrompt: trimmed, attachments, ...(agentId ? { agentId } : {}), ...(context ? { context } : {}) },
-          {
-            onData: (part) => {
-              if (!part || typeof part !== 'object') return;
-              const p = part as { type?: string } & Record<string, unknown>;
-              if (p.type === 'conversation-created') return;
-              if (p.type === 'conversation-title-updated') {
-                void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
-                void utils.conversationRouter.queryConversations.invalidate();
-                return;
-              }
-              if (p.type === 'step-start') {
-                const parsed = parseStreamUiEvent(p);
-                if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(streamState, parsed);
-                upsertAgencyStep(agencySteps, p, 'run');
-              } else if (p.type === 'step-done') {
-                upsertAgencyStep(agencySteps, p, 'done');
-              } else if (p.type === 'quality-gate-result') {
-                upsertAgencyStep(agencySteps, p, p.passed === false ? 'error' : 'done');
-              } else if (
-                p.type === 'text-delta' ||
-                p.type === 'reasoning-start' ||
-                p.type === 'reasoning-delta' ||
-                p.type === 'reasoning' ||
-                p.type === 'reasoning-end' ||
-                p.type === 'tool-call' ||
-                p.type === 'tool-result' ||
-                p.type === 'tool-error' ||
-                p.type === 'tool-output-available' ||
-                p.type === 'tool-output-error' ||
-                p.type === 'tool-output-denied'
-              ) {
-                const parsed = parseStreamUiEvent(p);
-                if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(streamState, parsed);
-              } else if (p.type === 'error') {
-                const parsed = parseStreamUiEvent(p);
-                setError(new Error(formatStreamRecoveryMessage(parsed?.type === 'error' ? parsed.message : 'Erro na geração')));
-                settle();
-                return;
-              } else {
-                return;
-              }
-              setStreaming({
-                text: streamState.text,
-                toolCalls: streamState.toolCalls.map(toAgentToolCall),
-                parts: streamState.parts.map(toAgentPart),
-                agencySteps: [...agencySteps],
-              });
-            },
-            onError: (err: unknown) => {
-              setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
-              settle();
-            },
-            onComplete: () => {
-              settle();
-            },
-          },
-        );
-        if (settled) {
-          sub.unsubscribe();
-        } else {
-          subscriptionRef.current = { id: streamId, unsubscribe: () => sub.unsubscribe(), resolve: settle };
-        }
+        trpcClient.messageRouter.startConversationGeneration
+          .mutate({
+            conversationId,
+            userPrompt: trimmed,
+            attachments,
+            ...(resolvedAgentId ? { agentId: resolvedAgentId } : {}),
+            ...(context ? { context } : {}),
+          })
+          .then((run) => {
+            if (settled) return;
+            const sub = subscribeConversationGeneration({
+              runId: run.runId,
+              conversationId,
+              streamState,
+              agencySteps,
+              settle,
+              isCurrentConversation: () => visibleConversationIdRef.current === conversationId,
+              setError,
+              setStreaming,
+              utils,
+            });
+            subscriptionRef.current = { runId: run.runId, conversationId, unsubscribe: () => sub.unsubscribe(), resolve: settle };
+          })
+          .catch((err: unknown) => {
+            setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
+            settle();
+          });
       });
     },
-    [agentId, cancel, context, conversationId, utils],
+    [context, conversationId, resolvedAgentId, utils],
   );
 
   return {
@@ -217,6 +204,81 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
     send,
     cancel,
   };
+}
+
+function subscribeConversationGeneration(input: {
+  runId: string;
+  conversationId: string;
+  streamState: ReturnType<typeof createStreamUiState>;
+  agencySteps: ConversationAgencyStep[];
+  settle: () => void;
+  isCurrentConversation: () => boolean;
+  setError: (error: Error | null) => void;
+  setStreaming: (state: ConversationStreamingState | null) => void;
+  utils: ReturnType<typeof trpc.useUtils>;
+}) {
+  return trpcClient.messageRouter.subscribeConversationGeneration.subscribe(
+    { runId: input.runId },
+    {
+      onData: (part) => {
+        if (!input.isCurrentConversation()) return;
+        if (!part || typeof part !== 'object') return;
+        const p = part as { type?: string } & Record<string, unknown>;
+        if (p.type === 'conversation-created') return;
+        if (p.type === 'conversation-title-updated') {
+          void input.utils.conversationRouter.queryConversationById.invalidate({ id: input.conversationId });
+          void input.utils.conversationRouter.queryConversations.invalidate();
+          return;
+        }
+        if (p.type === 'step-start') {
+          const parsed = parseStreamUiEvent(p);
+          if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(input.streamState, parsed);
+          upsertAgencyStep(input.agencySteps, p, 'run');
+        } else if (p.type === 'step-done') {
+          upsertAgencyStep(input.agencySteps, p, 'done');
+        } else if (p.type === 'quality-gate-result') {
+          upsertAgencyStep(input.agencySteps, p, p.passed === false ? 'error' : 'done');
+        } else if (
+          p.type === 'text-delta' ||
+          p.type === 'reasoning-start' ||
+          p.type === 'reasoning-delta' ||
+          p.type === 'reasoning' ||
+          p.type === 'reasoning-end' ||
+          p.type === 'tool-call' ||
+          p.type === 'tool-result' ||
+          p.type === 'tool-error' ||
+          p.type === 'tool-output-available' ||
+          p.type === 'tool-output-error' ||
+          p.type === 'tool-output-denied'
+        ) {
+          const parsed = parseStreamUiEvent(p);
+          if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(input.streamState, parsed);
+        } else if (p.type === 'error') {
+          const parsed = parseStreamUiEvent(p);
+          input.setError(new Error(formatStreamRecoveryMessage(parsed?.type === 'error' ? parsed.message : 'Erro na geração')));
+          input.settle();
+          return;
+        } else {
+          return;
+        }
+        input.setStreaming({
+          text: input.streamState.text,
+          toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
+          parts: input.streamState.parts.map(toAgentPart),
+          agencySteps: [...input.agencySteps],
+        });
+      },
+      onError: (err: unknown) => {
+        if (!input.isCurrentConversation()) return;
+        input.setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
+        input.settle();
+      },
+      onComplete: () => {
+        if (!input.isCurrentConversation()) return;
+        input.settle();
+      },
+    },
+  );
 }
 
 function buildPendingUserMessage(userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>): ConversationMessage {

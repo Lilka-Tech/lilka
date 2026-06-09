@@ -21,7 +21,7 @@ describe('AiAdapter', () => {
   const createAdapter = (overrides?: { logger?: ReturnType<typeof createPinoLoggerMock>; mapper?: AiStreamMapper; toolSetBuilder?: unknown }) =>
     new AiAdapter(
       (overrides?.logger ?? createPinoLoggerMock()) as any,
-      { getModelInstance: () => ({}) } as any,
+      { getModelInstance: () => ({}), getModelInstanceAsync: async () => ({}) } as any,
       (overrides?.toolSetBuilder ?? { buildToolSet: () => ({}) }) as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
       progressiveInstructions,
@@ -42,6 +42,27 @@ describe('AiAdapter', () => {
       createPinoLoggerMock() as any,
       {
         getModelInstance: () =>
+          ({
+            specificationVersion: 'v3',
+            provider: 'test',
+            modelId: 'test-model',
+            supportedUrls: {},
+            doGenerate: async () => {
+              throw new Error('not used');
+            },
+            doStream: async () => {
+              return {
+                stream: new ReadableStream({
+                  start(controller) {
+                    controller.enqueue({ type: 'stream-start', warnings: [] });
+                    controller.enqueue({ type: 'finish', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 }, finishReason: 'stop' });
+                    controller.close();
+                  },
+                }),
+              };
+            },
+          }) as any,
+        getModelInstanceAsync: async () =>
           ({
             specificationVersion: 'v3',
             provider: 'test',
@@ -99,6 +120,25 @@ describe('AiAdapter', () => {
       createPinoLoggerMock() as any,
       {
         getModelInstance: () =>
+          ({
+            specificationVersion: 'v3',
+            provider: 'test',
+            modelId: 'test-model',
+            supportedUrls: {},
+            doGenerate: async () => {
+              throw new Error('not used');
+            },
+            doStream: async () => ({
+              stream: new ReadableStream({
+                start(controller) {
+                  controller.enqueue({ type: 'stream-start', warnings: [] });
+                  controller.enqueue({ type: 'finish', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 }, finishReason: 'stop' });
+                  controller.close();
+                },
+              }),
+            }),
+          }) as any,
+        getModelInstanceAsync: async () =>
           ({
             specificationVersion: 'v3',
             provider: 'test',
@@ -220,5 +260,57 @@ describe('AiAdapter', () => {
     expect(infoLogs).not.toContain('sk-live-secret');
     expect(infoLogs).not.toContain('raw file output');
     expect(infoLogs).not.toContain('raw command stderr');
+  });
+
+  it('passes OAuth account prompts through OpenAI instructions instead of system messages', async () => {
+    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = (input) => {
+      buildInput = input;
+      return {
+        fullStream: (async function* () {
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
+        })(),
+        text: Promise.resolve(''),
+      } as any;
+    };
+    const adapter = createAdapter({ mapper });
+
+    const stream = adapter.generateStream({
+      agent: { id: 'agent-1', name: 'Agent', systemPrompt: 'Act as Lilka.' },
+      userSettings: {
+        id: 'settings-1',
+        defaultTemperature: 0.2,
+        defaultTimeout: 1000,
+        defaultMaxTokens: null,
+        defaultTopP: null,
+        defaultPresencePenalty: null,
+        defaultFrequencyPenalty: null,
+      },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: { id: 'model-1', name: 'gpt-5.5', provider: { name: 'openai-account' } },
+      taskId: 'task-1',
+    } as any);
+
+    await stream.next();
+
+    expect(buildInput?.systemPrompt).toBe('Act as Lilka.');
+    expect(buildInput?.sendSystemPrompt).toBe(false);
+    expect(buildInput?.settings).toMatchObject({
+      temperature: 0.2,
+      maxOutputTokens: undefined,
+      topP: undefined,
+      presencePenalty: undefined,
+      frequencyPenalty: undefined,
+    });
+    expect(buildInput?.providerOptions).toEqual({
+      providerOptions: {
+        openai: {
+          instructions: 'Act as Lilka.',
+          store: false,
+        },
+      },
+    });
   });
 });

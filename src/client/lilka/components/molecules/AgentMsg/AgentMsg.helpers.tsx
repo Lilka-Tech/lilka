@@ -87,6 +87,7 @@ export function buildMarkdownComponents(compact: boolean): Components {
     overflowWrap: 'anywhere',
   };
   const codeBlock: CSSProperties = {
+    display: 'block',
     fontFamily: 'var(--lk-ff-mono)',
     fontSize: baseFont - 1,
     background: 'var(--lk-bg-2)',
@@ -98,6 +99,7 @@ export function buildMarkdownComponents(compact: boolean): Components {
     maxWidth: '100%',
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
+    lineHeight: 1.55,
   };
   const tableCell: CSSProperties = {
     padding: '7px 9px',
@@ -150,7 +152,16 @@ export function buildMarkdownComponents(compact: boolean): Components {
     td: ({ children }) => <td style={{ ...tableCell, color: 'var(--lk-fg-2)' }}>{children}</td>,
     tr: ({ children }) => <tr>{children}</tr>,
     code: ({ children, className }) => {
-      const isBlock = (className ?? '').includes('language-');
+      const language = extractCodeLanguage(className);
+      const text = childrenToPlainText(children);
+      const isBlock = Boolean(language);
+      if (isBlock && isFlowDiagramText(text, language)) {
+        return (
+          <code style={{ ...codeBlock, padding: 0, whiteSpace: 'normal', overflowX: 'visible' }}>
+            <FlowDiagram source={text} compact={compact} />
+          </code>
+        );
+      }
       return <code style={isBlock ? codeBlock : codeInline}>{children}</code>;
     },
     pre: ({ children }) => <pre style={{ margin: 0 }}>{children}</pre>,
@@ -166,4 +177,138 @@ export function buildMarkdownComponents(compact: boolean): Components {
       </a>
     ),
   };
+}
+
+function extractCodeLanguage(className: string | undefined): string | null {
+  const match = className?.match(/language-([a-z0-9_-]+)/i);
+  return match?.[1]?.toLowerCase() ?? null;
+}
+
+function childrenToPlainText(children: unknown): string {
+  if (typeof children === 'string') return children;
+  if (Array.isArray(children)) return children.map(childrenToPlainText).join('');
+  if (children === null || children === undefined || typeof children === 'boolean') return '';
+  return String(children);
+}
+
+function isFlowDiagramText(source: string, language: string | null): boolean {
+  const normalized = source.trim();
+  if (!normalized) return false;
+  if (language === 'mermaid') return /^(flowchart|graph)\s+/i.test(normalized);
+  if (language !== 'text' && language !== 'txt' && language !== 'plain') return false;
+  const lines = normalized
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length < 3) return false;
+  const arrowLines = lines.filter((line) => /^[│|]*\s*(↓|→|←|↑|-->|->|=>)\s*[│|]*$/.test(line));
+  return arrowLines.length >= 2 && arrowLines.length >= Math.floor(lines.length / 3);
+}
+
+function FlowDiagram({ source, compact }: { source: string; compact: boolean }) {
+  const nodes = parseFlowNodes(source);
+  if (nodes.length < 2) {
+    return <span style={{ display: 'block', padding: 10, whiteSpace: 'pre-wrap' }}>{source}</span>;
+  }
+
+  return (
+    <span
+      style={{
+        display: 'block',
+        padding: compact ? 10 : 12,
+        overflowX: 'auto',
+        maxWidth: '100%',
+      }}
+    >
+      <span
+        style={{
+          display: 'grid',
+          justifyItems: 'center',
+          gap: compact ? 5 : 7,
+          minWidth: 0,
+        }}
+      >
+        {nodes.map((node, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: parsed diagram nodes are static within a rendered markdown block
+          <span key={`${node}-${index}`} style={{ display: 'contents' }}>
+            <span
+              style={{
+                display: 'block',
+                width: 'min(100%, 680px)',
+                padding: compact ? '7px 10px' : '8px 12px',
+                border: '1px solid var(--lk-border-strong)',
+                borderRadius: 7,
+                background: 'var(--lk-panel)',
+                color: 'var(--lk-fg)',
+                fontFamily: 'var(--lk-ff)',
+                fontSize: compact ? 12 : 13,
+                fontWeight: 600,
+                lineHeight: 1.35,
+                textAlign: 'center',
+                whiteSpace: 'normal',
+                overflowWrap: 'anywhere',
+                boxShadow: 'var(--lk-sh-1)',
+              }}
+              title={node}
+            >
+              {node}
+            </span>
+            {index < nodes.length - 1 && (
+              <span
+                aria-hidden="true"
+                style={{
+                  display: 'block',
+                  color: 'var(--lk-fg-3)',
+                  fontFamily: 'var(--lk-ff)',
+                  fontSize: compact ? 16 : 18,
+                  lineHeight: 1,
+                }}
+              >
+                ↓
+              </span>
+            )}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+function parseFlowNodes(source: string): string[] {
+  const lines = source
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const mermaidLines = lines.filter((line) => !/^(flowchart|graph)\s+/i.test(line));
+  const mermaidNodes = mermaidLines.flatMap(parseMermaidEdgeNodes);
+  if (mermaidNodes.length >= 2) return uniqueConsecutive(mermaidNodes);
+
+  return lines.filter((line) => !/^[│|]*\s*(↓|→|←|↑|-->|->|=>)\s*[│|]*$/.test(line));
+}
+
+function parseMermaidEdgeNodes(line: string): string[] {
+  if (!/(-->|---|->|=>)/.test(line)) return [];
+  const [left, right] = line
+    .replace(/;$/, '')
+    .split(/-->|---|->|=>/)
+    .map((part) => part.trim());
+  return [extractMermaidNodeLabel(left), extractMermaidNodeLabel(right)].filter((label): label is string => Boolean(label));
+}
+
+function extractMermaidNodeLabel(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/^[A-Za-z0-9_-]+\s*/, '').trim();
+  const bracket = cleaned.match(/^\[("?)(.*?)\1\]$/) ?? cleaned.match(/^\(("?)(.*?)\1\)$/) ?? cleaned.match(/^\{("?)(.*?)\1\}$/);
+  const quoted = raw.match(/"([^"]+)"/);
+  return bracket?.[2]?.trim() || quoted?.[1]?.trim() || raw.replace(/^[A-Za-z0-9_-]+$/, '').trim() || raw.trim();
+}
+
+function uniqueConsecutive(values: string[]): string[] {
+  const result: string[] = [];
+  for (const value of values) {
+    if (value && result.at(-1) !== value) result.push(value);
+  }
+  return result;
 }

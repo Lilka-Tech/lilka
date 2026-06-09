@@ -66,9 +66,30 @@ export const ConversationStreamInputSchema = z.object({
   attachments: z.array(ConversationStreamAttachmentSchema).max(10).optional(),
 });
 
+export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'completed', 'error', 'cancelled']);
+export const ConversationGenerationRunIdSchema = z.object({ runId: UuidSchema });
+export const ConversationGenerationConversationIdSchema = z.object({ conversationId: UuidSchema });
+export const ConversationGenerationRunSchema = z.object({
+  runId: UuidSchema,
+  conversationId: UuidSchema,
+  agentId: UuidSchema,
+  status: ConversationGenerationStatusSchema,
+  startedAt: z.string(),
+  completedAt: z.string().optional(),
+  error: z.string().optional(),
+});
+export const StartConversationGenerationResponseSchema = ConversationGenerationRunSchema.pick({
+  runId: true,
+  conversationId: true,
+  agentId: true,
+  status: true,
+  startedAt: true,
+});
+
 export const UpdateMessageInputSchema = MessageSchemas.update;
 
 export const SubscriptionConversationStreamInput = ConversationStreamInputSchema;
+export const SubscriptionConversationGenerationInput = ConversationGenerationRunIdSchema;
 export const SubscriptionTaskMessageStreamInput = z.object({ taskId: UuidSchema });
 export const TaskMessageStreamEventSchema = z
   .object({
@@ -86,5 +107,10 @@ export type LocalAttachmentRefInput = z.infer<typeof LocalAttachmentRefSchema>;
 export type StreamContentPartInput = z.infer<typeof StreamContentPartSchema>;
 export type ConversationStreamInput = z.infer<typeof ConversationStreamInputSchema> & { abortSignal?: AbortSignal };
 export type ConversationStreamAttachmentInput = z.infer<typeof ConversationStreamAttachmentSchema>;
+export type ConversationGenerationStatus = z.infer<typeof ConversationGenerationStatusSchema>;
+export type ConversationGenerationRunInput = z.infer<typeof ConversationGenerationRunIdSchema>;
+export type ConversationGenerationConversationInput = z.infer<typeof ConversationGenerationConversationIdSchema>;
+export type ConversationGenerationRunResponse = z.infer<typeof ConversationGenerationRunSchema>;
+export type StartConversationGenerationResponse = z.infer<typeof StartConversationGenerationResponseSchema>;
 export type UpdateMessageInput = DeepPartial<MessageEntity> & { id: UUID };
 export type SubscriptionTaskMessageStream = z.infer<typeof SubscriptionTaskMessageStreamInput>;

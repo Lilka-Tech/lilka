@@ -8,6 +8,7 @@ import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityI
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Row } from '@/client/lilka/components/molecules/Row';
 import { Slider } from '@/client/lilka/components/molecules/Slider';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
@@ -44,6 +45,14 @@ const rootStyle: CSSProperties = {
   minWidth: 0,
 };
 
+const providerDisplayName = (providerName?: string | null) => {
+  if (!providerName) return 'Sem provider';
+  if (providerName === 'openai-account') return 'OpenAI (assinatura ChatGPT)';
+  return providerName;
+};
+
+const providerKey = (model: { provider?: { id?: string | null } | null }) => model.provider?.id ?? '__missing-provider';
+
 /**
  * ConfigTab — identity, model, and parameters for an agent. Fields are
  * controlled and persist through `agentRouter.updateAgent` via
@@ -65,6 +74,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [acpEnv, setAcpEnv] = useState(agent.acpEnv ?? '');
   const [modelId, setModelId] = useState(agent.model?.id);
   const [modelSearch, setModelSearch] = useState('');
+  const [hiddenModelProviderIds, setHiddenModelProviderIds] = useState<Set<string>>(() => new Set());
   const [temperature, setTemperature] = useState(agent.temperature ?? 0.7);
   const [topP, setTopP] = useState(agent.topP ?? 0.95);
   const [maxTokens, setMaxTokens] = useState(agent.maxTokens ?? 4096);
@@ -97,14 +107,66 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     agent.frequencyPenalty,
   ]);
 
+  const modelProviderFilters = useMemo(() => {
+    const sortedModels = models
+      .map((model, index) => ({ model, index }))
+      .sort((left, right) => {
+        const leftProvider = providerDisplayName(left.model.provider?.name);
+        const rightProvider = providerDisplayName(right.model.provider?.name);
+        const providerComparison = leftProvider.localeCompare(rightProvider, undefined, { sensitivity: 'base' });
+        if (providerComparison !== 0) return providerComparison;
+        return left.index - right.index;
+      });
+
+    return sortedModels.reduce((providers, { model }) => {
+      const key = providerKey(model);
+      const current = providers.find((provider) => provider.key === key);
+      if (current) {
+        current.count += 1;
+        return providers;
+      }
+      providers.push({ key, label: providerDisplayName(model.provider?.name), count: 1 });
+      return providers;
+    }, []);
+  }, [models]);
+
   const filteredModels = useMemo(() => {
     const query = modelSearch.trim().toLowerCase();
-    if (!query) return models;
     return models.filter((model) => {
+      if (hiddenModelProviderIds.has(providerKey(model))) return false;
+      if (!query) return true;
       const providerName = model.provider?.name ?? '';
-      return `${model.name} ${providerName}`.toLowerCase().includes(query);
+      return `${model.name} ${providerName} ${providerDisplayName(providerName)}`.toLowerCase().includes(query);
     });
-  }, [modelSearch, models]);
+  }, [hiddenModelProviderIds, modelSearch, models]);
+
+  const groupedModels = useMemo(() => {
+    const sortedModels = filteredModels
+      .map((model, index) => ({ model, index }))
+      .sort((left, right) => {
+        const leftProvider = providerDisplayName(left.model.provider?.name);
+        const rightProvider = providerDisplayName(right.model.provider?.name);
+        const providerComparison = leftProvider.localeCompare(rightProvider, undefined, { sensitivity: 'base' });
+        if (providerComparison !== 0) return providerComparison;
+
+        const modelComparison = left.model.name.localeCompare(right.model.name, undefined, { sensitivity: 'base' });
+        if (modelComparison !== 0) return modelComparison;
+
+        return left.index - right.index;
+      });
+
+    return sortedModels.reduce((groups, { model }) => {
+      const key = model.provider?.id ?? '__missing-provider';
+      const label = providerDisplayName(model.provider?.name);
+      const current = groups.at(-1);
+      if (current?.key === key) {
+        current.models.push(model);
+        return groups;
+      }
+      groups.push({ key, label, models: [model] });
+      return groups;
+    }, []);
+  }, [filteredModels]);
 
   const selectModel = (id: string) => {
     setModelId(id);
@@ -117,6 +179,19 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     const nextIndex = currentIndex === -1 ? 0 : (currentIndex + direction + filteredModels.length) % filteredModels.length;
     selectModel(filteredModels[nextIndex].id);
   };
+
+  const setProviderVisible = (providerId: string, visible: boolean) => {
+    setHiddenModelProviderIds((current) => {
+      const next = new Set(current);
+      if (visible) next.delete(providerId);
+      else next.add(providerId);
+      return next;
+    });
+  };
+
+  const showAllModelProviders = () => setHiddenModelProviderIds(new Set());
+
+  const hideAllModelProviders = () => setHiddenModelProviderIds(new Set(modelProviderFilters.map((provider) => provider.key)));
 
   return (
     <div style={rootStyle}>
@@ -168,6 +243,10 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
         {isAcpType ? (
           <Card title="Comando ACP" subtitle="Configuração do processo externo (stdin/stdout)">
+            <InlineStatus compact>
+              Prompt, memória, ferramentas, MCPs e demais capacidades são configurados pelo próprio agente executado via ACP. Lilka apenas inicia o processo e
+              envia a solicitação ao protocolo.
+            </InlineStatus>
             <Row label="Comando">
               <input
                 aria-label="Comando de execução"
@@ -218,111 +297,196 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                     style={{ ...inputStyle, paddingLeft: 10 }}
                   />
                 </div>
+                {modelProviderFilters.length > 1 ? (
+                  <fieldset
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      padding: 10,
+                      border: '1px solid var(--lk-border)',
+                      borderRadius: 8,
+                      background: 'var(--lk-bg-2)',
+                      minWidth: 0,
+                      minInlineSize: 0,
+                      margin: 0,
+                    }}
+                  >
+                    <legend style={{ padding: '0 4px', fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Providers visíveis</legend>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+                      <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+                        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>Oculte providers que não quer ver nesta seleção.</div>
+                      </div>
+                      <Button variant="ghost" size="sm" disabled={hiddenModelProviderIds.size === 0} onClick={showAllModelProviders}>
+                        Mostrar todos
+                      </Button>
+                      <Button variant="ghost" size="sm" disabled={hiddenModelProviderIds.size >= modelProviderFilters.length} onClick={hideAllModelProviders}>
+                        Ocultar todos
+                      </Button>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minWidth: 0 }}>
+                      {modelProviderFilters.map((provider) => {
+                        const visible = !hiddenModelProviderIds.has(provider.key);
+                        return (
+                          <div
+                            key={provider.key}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              padding: '2px 8px 2px 2px',
+                              border: '1px solid var(--lk-border)',
+                              borderRadius: 8,
+                              background: visible ? 'var(--lk-panel)' : 'var(--lk-bg-3)',
+                              minWidth: 0,
+                              maxWidth: '100%',
+                            }}
+                          >
+                            <Toggle
+                              on={visible}
+                              onChange={(next) => setProviderVisible(provider.key, next)}
+                              ariaLabel={`${visible ? 'Ocultar' : 'Mostrar'} provider ${provider.label}`}
+                            />
+                            <span
+                              title={provider.label}
+                              style={{
+                                minWidth: 0,
+                                maxWidth: 180,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                fontSize: 11.5,
+                                fontWeight: 600,
+                                color: 'var(--lk-fg)',
+                              }}
+                            >
+                              {provider.label}
+                            </span>
+                            <Chip className="lk-mono">{provider.count}</Chip>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ) : null}
                 <div
                   role="radiogroup"
                   aria-label="Modelo do agente"
                   style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 320, overflowY: 'auto', paddingRight: 2 }}
                 >
-                  {filteredModels.map((m) => {
-                    const selected = m.id === modelId;
-                    return (
-                      // biome-ignore lint/a11y/useSemanticElements: option cards are buttons with radio state for a larger accessible target
-                      <button
-                        key={m.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        aria-label={`${m.name}${m.provider?.name ? `, ${m.provider.name}` : ''}`}
-                        onClick={() => selectModel(m.id)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-                            event.preventDefault();
-                            moveModelSelection(1);
-                          }
-                          if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-                            event.preventDefault();
-                            moveModelSelection(-1);
-                          }
-                        }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 10,
-                          padding: 12,
-                          minHeight: 52,
-                          background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-                          border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                          borderRadius: 8,
-                          cursor: 'pointer',
-                          minWidth: 0,
-                          width: '100%',
-                          color: 'var(--lk-fg)',
-                          textAlign: 'left',
-                          font: 'inherit',
-                        }}
-                      >
+                  {groupedModels.map((group) => (
+                    <div key={group.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 2px 0', minWidth: 0 }}>
+                        <Icon name="Model" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
                         <span
-                          aria-hidden="true"
-                          style={{
-                            width: 16,
-                            height: 16,
-                            borderRadius: '999px',
-                            border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
-                            background: selected ? 'var(--lk-accent)' : 'var(--lk-panel)',
-                            boxShadow: selected ? 'inset 0 0 0 4px var(--lk-accent-soft)' : 'none',
-                            flex: '0 0 auto',
-                          }}
-                        />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          title={group.label}
+                          style={{ flex: 1, minWidth: 0, fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)', overflowWrap: 'anywhere' }}
+                        >
+                          {group.label}
+                        </span>
+                        <Chip className="lk-mono">{group.models.length}</Chip>
+                      </div>
+                      {group.models.map((m) => {
+                        const selected = m.id === modelId;
+                        const displayProviderName = providerDisplayName(m.provider?.name);
+                        return (
+                          // biome-ignore lint/a11y/useSemanticElements: option cards are buttons with radio state for a larger accessible target
+                          <button
+                            key={m.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            aria-label={`${m.name}, ${displayProviderName}`}
+                            onClick={() => selectModel(m.id)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                                event.preventDefault();
+                                moveModelSelection(1);
+                              }
+                              if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                                event.preventDefault();
+                                moveModelSelection(-1);
+                              }
+                            }}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 10,
+                              padding: 12,
+                              minHeight: 52,
+                              background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+                              border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                              borderRadius: 8,
+                              cursor: 'pointer',
+                              minWidth: 0,
+                              width: '100%',
+                              color: 'var(--lk-fg)',
+                              textAlign: 'left',
+                              font: 'inherit',
+                            }}
+                          >
                             <span
-                              title={m.name}
+                              aria-hidden="true"
                               style={{
-                                fontWeight: 600,
-                                fontSize: 13,
-                                minWidth: 0,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
+                                width: 16,
+                                height: 16,
+                                borderRadius: '999px',
+                                border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
+                                background: selected ? 'var(--lk-accent)' : 'var(--lk-panel)',
+                                boxShadow: selected ? 'inset 0 0 0 4px var(--lk-accent-soft)' : 'none',
+                                flex: '0 0 auto',
                               }}
-                            >
-                              {m.name}
-                            </span>
-                            {m.provider?.name && (
-                              <Chip
+                            />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                                <span
+                                  title={m.name}
+                                  style={{
+                                    fontWeight: 600,
+                                    fontSize: 13,
+                                    minWidth: 0,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {m.name}
+                                </span>
+                                <Chip
+                                  style={{
+                                    flex: '0 1 auto',
+                                    maxWidth: '45%',
+                                    minWidth: 0,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                    fontSize: 10,
+                                  }}
+                                  title={displayProviderName}
+                                >
+                                  {displayProviderName}
+                                </Chip>
+                              </div>
+                              <div
+                                className="lk-mono"
                                 style={{
-                                  flex: '0 1 auto',
-                                  maxWidth: '45%',
-                                  minWidth: 0,
+                                  marginTop: 3,
+                                  fontSize: 10.5,
+                                  color: 'var(--lk-fg-3)',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
                                   whiteSpace: 'nowrap',
-                                  fontSize: 10,
                                 }}
-                                title={m.provider.name}
                               >
-                                {m.provider.name}
-                              </Chip>
-                            )}
-                          </div>
-                          <div
-                            className="lk-mono"
-                            style={{
-                              marginTop: 3,
-                              fontSize: 10.5,
-                              color: 'var(--lk-fg-3)',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {m.supportsTools ? 'usa ferramentas' : 'sem ferramentas'} · {m.supportsStreaming ? 'com streaming' : 'sem streaming'}
-                            {m.contextWindow ? ` · ${m.contextWindow.toLocaleString()} ctx` : ''}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
+                                {m.supportsTools ? 'usa ferramentas' : 'sem ferramentas'} · {m.supportsStreaming ? 'com streaming' : 'sem streaming'}
+                                {m.contextWindow ? ` · ${m.contextWindow.toLocaleString()} ctx` : ''}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
                 </div>
                 {models.length === 0 && modelsQuery.isLoading && <InlineStatus compact>Carregando modelos disponíveis para este agente.</InlineStatus>}
                 {!modelsQuery.isLoading && models.length > 0 && filteredModels.length === 0 && (
