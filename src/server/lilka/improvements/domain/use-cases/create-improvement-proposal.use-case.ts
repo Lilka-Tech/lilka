@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ImprovementPolicyMode } from '@/server/shared/enums/improvements/improvement-policy-mode.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
-import type { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import type { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { AgentImprovementTargetContract, SkillFileImprovementTargetContract } from '../contracts/improvement-targets.contract';
 import { ImprovementRepository } from '../repositories/improvement.repository';
 import { ImprovementApplicationService } from '../services/improvement-application.service';
 
@@ -25,6 +26,8 @@ export class CreateImprovementProposalUseCase {
   constructor(
     private readonly repository: ImprovementRepository,
     private readonly applicationService: ImprovementApplicationService,
+    private readonly agentTargets: AgentImprovementTargetContract,
+    private readonly skillFileTargets: SkillFileImprovementTargetContract,
   ) {}
 
   async execute(input: CreateImprovementProposalInput) {
@@ -32,12 +35,30 @@ export class CreateImprovementProposalUseCase {
       throw new BadRequestException('Memory changes must be handled by Memory Manager, not Improvement Manager');
     }
     const policy = await this.repository.resolvePolicy({ scopeType: input.scopeType, scopeId: input.scopeId ?? null });
+    const proposedChange = await this.withPreviousSnapshot(input);
     const proposal = await this.repository.createProposal({
       ...input,
+      proposedChange,
       scopeId: input.scopeId ?? null,
       status: ImprovementProposalStatus.PENDING_REVIEW,
     });
     if (policy.mode === ImprovementPolicyMode.AUTO) return this.applicationService.apply(proposal, 'auto');
     return proposal;
+  }
+
+  private async withPreviousSnapshot(input: CreateImprovementProposalInput): Promise<Record<string, unknown>> {
+    const change = { ...input.proposedChange };
+
+    if (input.targetType === ImprovementTargetType.AGENT_PROMPT && input.targetId && change.previousSystemPrompt === undefined) {
+      const agent = await this.agentTargets.queryById(input.targetId);
+      change.previousSystemPrompt = agent.systemPrompt ?? '';
+    }
+
+    if (input.targetType === ImprovementTargetType.SKILL_FILE && input.targetId && change.previousContent === undefined) {
+      const file = await this.skillFileTargets.findById(input.targetId);
+      change.previousContent = file?.content ?? '';
+    }
+
+    return change;
   }
 }
