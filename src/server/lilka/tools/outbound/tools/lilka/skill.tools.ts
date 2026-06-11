@@ -77,19 +77,48 @@ export class SkillTools {
         name: 'create_skill',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Create a new skill. Skills are reusable prompt templates that can be attached to agents. ' +
-          'Optionally associate it with an existing group using groupId (get it from list_skill_groups).',
+          'Create a new skill from scratch. Skills are reusable prompt templates and instruction sets that can be attached to agents to give them specialized capabilities. ' +
+          'A skill consists of a main instruction file (SKILL.md), a manifest (manifest.json) for scripts, and optional supporting files like examples or documentation. ' +
+          'Use this tool to encapsulate complex workflows, few-shot examples, or domain-specific knowledge that multiple agents can reuse.',
         parametersSchema: {
           type: 'object',
           properties: {
-            name: { type: 'string', description: 'Skill name (e.g. "Summarize Text", "Code Analysis")' },
-            description: { type: 'string', description: 'Description of what the skill does' },
-            groupId: { type: 'string', description: 'ID of the skill group (optional, use list_skill_groups to see groups)' },
+            name: { type: 'string', description: 'Unique and descriptive skill name (e.g., "ReactComponentGenerator", "SecurityAuditExpert")' },
+            description: { type: 'string', description: 'Brief explanation of what this skill enables an agent to do.' },
+            groupId: { type: 'string', description: 'Optional: ID of the skill group to categorize this skill (use list_skill_groups to see available groups).' },
+            content: {
+              type: 'string',
+              description: 'Optional: The primary instructions for the skill. This will be saved as the content of "SKILL.md". If omitted, a default template is used.',
+            },
+            files: {
+              type: 'array',
+              description: 'Optional: Additional files to create within the skill package (e.g., examples, reference docs, or scripts).',
+              items: {
+                type: 'object',
+                properties: {
+                  path: { type: 'string', description: 'Relative path of the file (e.g., "examples/basic.json", "docs/api.md").' },
+                  content: { type: 'string', description: 'Text content of the file.' },
+                },
+                required: ['path', 'content'],
+              },
+            },
           },
           required: ['name', 'description'],
         },
-        execute: async ({ name, description, groupId }: { name: string; description: string; groupId?: string }) => {
-          const [skill, error] = await this.createSkillUseCase.execute({ name, description, groupId });
+        execute: async ({
+          name,
+          description,
+          groupId,
+          content,
+          files,
+        }: {
+          name: string;
+          description: string;
+          groupId?: string;
+          content?: string;
+          files?: Array<{ path: string; content: string }>;
+        }) => {
+          const [skill, error] = await this.createSkillUseCase.execute({ name, description, groupId, content, files });
           if (error) throw error;
           return WorkspaceToolResultHelper.build('skill', 'created', { id: skill?.id, name: skill?.name });
         },
