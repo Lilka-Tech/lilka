@@ -20,6 +20,11 @@ export const GiveToolCallPermissionSchema = z.discriminatedUnion('kind', [
     kind: z.literal(ToolCallPermissionKind.MCP),
     mcpId: UuidSchema,
   }),
+  z.object({
+    agentId: UuidSchema,
+    kind: z.literal(ToolCallPermissionKind.SKILL),
+    skillId: UuidSchema,
+  }),
 ]);
 
 export const RemoveToolCallPermissionSchema = GiveToolCallPermissionSchema;

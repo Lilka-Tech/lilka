@@ -21,15 +21,18 @@ export class ToolCallPermissionRouter {
     output: ToolCallPermissionResponseSchema,
   })
   async giveToolCallPermission(@Input() data: GiveToolCallPermissionInput): Promise<ToolCallPermissionEntity> {
-    this.logger.info(`Giving tool call permission for agent ${data.agentId}`);
+    this.logger.info(`Giving tool call permission for agent ${data.agentId} (kind: ${data.kind})`);
 
     const entity = new ToolCallPermissionEntity();
     entity.agentId = data.agentId;
     entity.kind = data.kind;
-    if (data.kind === 'tool') {
+
+    if (data.kind === ToolCallPermissionKind.TOOL) {
       entity.toolId = data.toolId;
-    } else {
+    } else if (data.kind === ToolCallPermissionKind.MCP) {
       entity.mcpId = data.mcpId;
+    } else if (data.kind === ToolCallPermissionKind.SKILL) {
+      entity.skillId = data.skillId;
     }
 
     const result = await this.giveToolCallPermissionUseCase.execute(entity);
@@ -42,15 +45,18 @@ export class ToolCallPermissionRouter {
     output: z.boolean(),
   })
   async removeToolCallPermission(@Input() data: RemoveToolCallPermissionInput): Promise<boolean> {
-    this.logger.info(`Removing tool call permission for agent ${data.agentId}`);
+    this.logger.info(`Removing tool call permission for agent ${data.agentId} (kind: ${data.kind})`);
 
     const entity = new ToolCallPermissionEntity();
     entity.agentId = data.agentId;
     entity.kind = data.kind;
-    if (data.kind === 'tool') {
+
+    if (data.kind === ToolCallPermissionKind.TOOL) {
       entity.toolId = data.toolId;
-    } else {
+    } else if (data.kind === ToolCallPermissionKind.MCP) {
       entity.mcpId = data.mcpId;
+    } else if (data.kind === ToolCallPermissionKind.SKILL) {
+      entity.skillId = data.skillId;
     }
 
     await this.removeToolCallPermissionUseCase.execute(entity);
