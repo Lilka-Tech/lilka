@@ -39,14 +39,16 @@ export class MemoryTools {
         name: 'query_memories',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Query MemPalace memories on demand. Returns granular memory entries. Use this when the injected principal memory is not enough for the current task.',
+          'Perform a targeted search over granular MemPalace memory entries. ' +
+          'MemPalace stores long-term knowledge, facts, and context across different scopes (user, project, agency, etc.). ' +
+          'Granular memories are NOT automatically injected into agent prompts; use this tool when you need to retrieve specific background information, past decisions, or documentation relevant to your current task.',
         parametersSchema: {
           type: 'object',
           properties: {
-            scopeType: { type: 'string', enum: Object.values(MemoryScopeType), description: 'Filter by scope type' },
-            scopeId: { type: 'string', description: 'Optional scope ID for project, agency, agent, skill, or conversation memories' },
-            search: { type: 'string', description: 'Search term to filter memories by title or content' },
-            active: { type: 'boolean', description: 'Filter by active status. Defaults to true.' },
+            scopeType: { type: 'string', enum: Object.values(MemoryScopeType), description: 'Constraint search to a specific context (e.g., "project", "agent").' },
+            scopeId: { type: 'string', description: 'The unique ID of the target scope (e.g., specific project ID).' },
+            search: { type: 'string', description: 'Semantic or keyword search query to match against memory titles or content.' },
+            active: { type: 'boolean', description: 'Filter by activation status. Defaults to true.' },
           },
         },
         execute: async ({
@@ -72,16 +74,19 @@ export class MemoryTools {
       {
         name: 'create_memory',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Create a new MemPalace memory entry. Granular memories are not injected automatically; agents query them through memory tools.',
+        description:
+          'Persist a new granular memory entry in MemPalace. ' +
+          'Use this to "save" important facts, user preferences, or task outcomes that should be available for future retrieval. ' +
+          'Granular memories are accessible via query_memories and are ideal for high-volume context that should not be forced into every prompt.',
         parametersSchema: {
           type: 'object',
           properties: {
-            title: { type: 'string', description: 'Short title for the memory' },
-            content: { type: 'string', description: 'The memory content' },
-            scopeType: { type: 'string', enum: Object.values(MemoryScopeType), description: 'Scope type (user, project, agent, skill, conversation, agency)' },
-            scopeId: { type: 'string', description: 'Optional scope ID (e.g. agent ID, project ID)' },
-            tags: { type: 'array', items: { type: 'string' }, description: 'Optional tags for categorization' },
-            source: { type: 'string', description: 'Optional source identifier' },
+            title: { type: 'string', description: 'A concise, searchable label for the memory.' },
+            content: { type: 'string', description: 'The detailed factual information or context to be stored.' },
+            scopeType: { type: 'string', enum: Object.values(MemoryScopeType), description: 'The context level this memory belongs to (e.g., "user" for global, "project" for workspace-specific).' },
+            scopeId: { type: 'string', description: 'The UUID of the specific scope instance.' },
+            tags: { type: 'array', items: { type: 'string' }, description: 'Categorization labels for better discovery.' },
+            source: { type: 'string', description: 'Identifier for the origin of this memory (e.g., "Manual", "TaskOutput").' },
           },
           required: ['title', 'content', 'scopeType'],
         },
@@ -93,15 +98,17 @@ export class MemoryTools {
       {
         name: 'update_memory',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Update an existing memory entry.',
+        description:
+          'Modify or toggle the status of an existing granular memory entry. ' +
+          'Allows updating the title, content, or tags to maintain accuracy as project context evolves.',
         parametersSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'Memory ID to update' },
-            title: { type: 'string', description: 'New title' },
-            content: { type: 'string', description: 'New content' },
-            tags: { type: 'array', items: { type: 'string' }, description: 'New tags' },
-            active: { type: 'boolean', description: 'Set active status' },
+            id: { type: 'string', description: 'The unique identifier (UUID) of the memory to update.' },
+            title: { type: 'string', description: 'Updated title.' },
+            content: { type: 'string', description: 'Updated content.' },
+            tags: { type: 'array', items: { type: 'string' }, description: 'Updated tags.' },
+            active: { type: 'boolean', description: 'Toggle whether this memory is discoverable in active searches.' },
           },
           required: ['id'],
         },
@@ -113,11 +120,11 @@ export class MemoryTools {
       {
         name: 'delete_memory',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Delete a memory entry by ID.',
+        description: 'Permanently remove a memory entry from MemPalace. This action is irreversible.',
         parametersSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'Memory ID to delete' },
+            id: { type: 'string', description: 'The unique identifier of the memory to delete.' },
           },
           required: ['id'],
         },
@@ -129,12 +136,15 @@ export class MemoryTools {
       {
         name: 'query_memory_profiles',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Query principal MemPalace memory profiles. These profiles are injected into prompts by user, project, agency, and agent scope.',
+        description:
+          'Retrieve principal memory profiles (Memory Profiles). ' +
+          'Unlike granular memories, Memory Profiles represent the "Core Identity" or "Essential Context" for a scope. ' +
+          'The content of an active Memory Profile is AUTOMATICALLY injected into the system prompts of agents operating within that scope.',
         parametersSchema: {
           type: 'object',
           properties: {
-            scopeType: { type: 'string', enum: Object.values(MemoryScopeType), description: 'Filter by scope type' },
-            scopeId: { type: 'string', description: 'Optional scope ID' },
+            scopeType: { type: 'string', enum: Object.values(MemoryScopeType), description: 'Scope type to inspect.' },
+            scopeId: { type: 'string', description: 'Optional specific scope instance ID.' },
           },
         },
         execute: async ({ scopeType, scopeId }: { scopeType?: MemoryScopeType; scopeId?: string }) => {
@@ -148,15 +158,18 @@ export class MemoryTools {
       {
         name: 'update_memory_profile',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Create or update the principal MemPalace memory profile for a scope. This content is injected into prompts for that scope.',
+        description:
+          'Create or overwrite a principal memory profile (Memory Profile). ' +
+          'Use this to define the primary rules, style guides, or permanent instructions for a user, project, agency, or agent. ' +
+          'Active profile content is injected into every relevant agent prompt, making it the most powerful way to control behavior at scale.',
         parametersSchema: {
           type: 'object',
           properties: {
             scopeType: { type: 'string', enum: [MemoryScopeType.USER, MemoryScopeType.PROJECT, MemoryScopeType.AGENCY, MemoryScopeType.AGENT] },
-            scopeId: { type: 'string', description: 'Required for project, agency, and agent. Omit for user/global profile.' },
-            content: { type: 'string', description: 'Complete principal memory content for this scope' },
-            active: { type: 'boolean', description: 'Whether this profile is injected. Defaults to true.' },
-            source: { type: 'string', description: 'Optional source identifier' },
+            scopeId: { type: 'string', description: 'The UUID of the instance. Required except for the global "user" scope.' },
+            content: { type: 'string', description: 'The comprehensive instruction set or context to be injected.' },
+            active: { type: 'boolean', description: 'Whether this profile should be currently active and injected.' },
+            source: { type: 'string', description: 'Optional origin identifier.' },
           },
           required: ['scopeType', 'content'],
         },

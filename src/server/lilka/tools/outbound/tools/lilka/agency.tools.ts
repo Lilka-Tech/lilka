@@ -32,9 +32,10 @@ export class AgencyTools {
         name: 'list_agencies',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'List all agencies in the workspace. Returns id, name and description of each agency. ' +
-          'Use this to discover existing agencies before creating or modifying. ' +
-          'An agency is a workflow of sequential steps executed by agents.',
+          'Retrieve a comprehensive list of all agencies within the workspace. ' +
+          'Returns the unique ID, name, description, and execution group for each agency. ' +
+          'Use this to identify existing workflows before creating new ones or modifying current structures. ' +
+          'An agency represents a high-level automated workflow composed of multiple discrete steps.',
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
           const agencies = await this.queryAgenciesUseCase.execute();
@@ -45,20 +46,21 @@ export class AgencyTools {
         name: 'create_agency',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Create a new agency (workflow). An agency is a pipeline of sequential steps where each step is executed by a specialized agent. ' +
-          'The output of one step feeds the next one. Steps can also be parallel children, nested sub-agencies, repeated steps, or quality gates. ' +
-          'A quality gate is a reviewer step that can request changes and loop execution back to a previous step via returnToStepId. ' +
-          'IMPORTANT: after creating the agency you MUST create the agents (create_agent) and the steps (create_step) so the agency is usable. ' +
-          'An agency without steps is useless.',
+          'Initialize a new agency (orchestrated workflow). ' +
+          'Agencies serve as blueprints for complex tasks, linking multiple specialized agents in a directed pipeline. ' +
+          'The workflow follows a sequence of steps where outputs from one stage are passed as inputs to the next. ' +
+          'Supports advanced features like parallel execution, nested sub-agencies, recursive loops, and quality gates. ' +
+          'A quality gate acts as an automated reviewer that can validate outputs and redirect execution to previous steps via returnToStepId if criteria are not met. ' +
+          'Note: A newly created agency is a container only; you must use create_step to define its operational logic.',
         parametersSchema: {
           type: 'object',
           properties: {
-            name: { type: 'string', description: 'Agency name (e.g. "Ideas to Script")' },
-            description: { type: 'string', description: 'Detailed description of the agency purpose and behavior' },
+            name: { type: 'string', description: 'Clear and actionable name for the workflow (e.g., "ResearchToScript", "BugTriagePipeline").' },
+            description: { type: 'string', description: 'Detailed objective and behavioral specification of the agency.' },
             outputPath: {
               type: 'string',
               description:
-                'Directory where the RESULTS of the execution will be saved (not where the agency itself is stored). Examples: "~/Downloads", "./output". Default: ./output',
+                'Target directory for execution artifacts and final results. Defaults to "./output". Support relative or absolute paths.',
             },
           },
           required: ['name', 'description'],
@@ -80,13 +82,16 @@ export class AgencyTools {
       {
         name: 'update_agency',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Update an existing agency. Lets you change name and description. Use list_agencies to find the ID.',
+        description:
+          'Modify the metadata of an existing agency. ' +
+          'Updates the administrative details such as name and descriptive intent without altering the underlying steps. ' +
+          'Requires the specific agency ID, obtainable via list_agencies.',
         parametersSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'ID of the agency to update' },
-            name: { type: 'string', description: 'New name' },
-            description: { type: 'string', description: 'New description' },
+            id: { type: 'string', description: 'The unique identifier (UUID) of the agency to update.' },
+            name: { type: 'string', description: 'The updated display name for the agency.' },
+            description: { type: 'string', description: 'The updated descriptive summary of the agency purpose.' },
           },
           required: ['id'],
         },
@@ -102,10 +107,13 @@ export class AgencyTools {
       {
         name: 'delete_agency',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Delete an agency and all its steps. This action is irreversible.',
+        description:
+          'Permanently remove an agency and its associated step configurations from the workspace. ' +
+          'This action is destructive and non-reversible. ' +
+          'Linked agents are not deleted, but the workflow context is lost.',
         parametersSchema: {
           type: 'object',
-          properties: { id: { type: 'string', description: 'ID of the agency to delete' } },
+          properties: { id: { type: 'string', description: 'The unique identifier of the agency to be destroyed.' } },
           required: ['id'],
         },
         execute: async ({ id }: { id: string }) => {
