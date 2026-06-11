@@ -158,21 +158,24 @@ export class GenerateTaskStepMessageUseCase {
       );
       const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, generation);
       assistantPersisted = true;
-      await this.captureImprovementSignal({
-        type: ImprovementSignalType.EXECUTION_RESULT,
-        scopeType: step.agentId ? MemoryScopeType.AGENT : MemoryScopeType.USER,
-        scopeId: (step.agentId ?? null) as UUID | null,
-        content: generation.text || 'Task step generation completed.',
-        source: 'message.generateTaskStepMessage',
-        taskId: input.taskId as UUID,
-        stepId: persistedStepId,
-        messageId: assistantMessage.id,
-        metadata: {
-          usage: generation.usage ?? null,
-          finishReason: generation.finishReason ?? null,
-          inputSource: input.inputSource ?? null,
-        },
-      });
+
+      if (agent.type !== AgentType.SYSTEM) {
+        await this.captureImprovementSignal({
+          type: ImprovementSignalType.EXECUTION_RESULT,
+          scopeType: step.agentId ? MemoryScopeType.AGENT : MemoryScopeType.USER,
+          scopeId: (step.agentId ?? null) as UUID | null,
+          content: generation.text || 'Task step generation completed.',
+          source: 'message.generateTaskStepMessage',
+          taskId: input.taskId as UUID,
+          stepId: persistedStepId,
+          messageId: assistantMessage.id,
+          metadata: {
+            usage: generation.usage ?? null,
+            finishReason: generation.finishReason ?? null,
+            inputSource: input.inputSource ?? null,
+          },
+        });
+      }
 
       this.logger.info(
         `Generated task message stream: ${JSON.stringify({ taskId: input.taskId, textLength: generation.text.length, streamParts: generation.streamParts.length })}`,

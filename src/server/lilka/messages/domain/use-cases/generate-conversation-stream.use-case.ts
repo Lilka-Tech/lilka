@@ -85,6 +85,7 @@ export class GenerateConversationStreamUseCase {
     if (!input.conversationId) {
       yield { type: 'conversation-created', conversationId };
     }
+    const conversation = await this.conversationService.queryById(conversationId);
 
     const resolvedPrompt = await this.promptDirectiveResolver.resolve(input.userPrompt);
     const attachmentParts = agent.model ? await this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model) : [];
@@ -141,7 +142,8 @@ export class GenerateConversationStreamUseCase {
         if (!agent.model) throw new Error(`Agent ${agent.id} has no model configured`);
         const memoryContext = await this.memoryContext.buildContext({
           agentId: input.agentId,
-          projectId: input.projectId ?? null,
+          projectId: conversation.projectId ?? input.projectId ?? null,
+          agencyId: conversation.kind === ConversationKind.AGENCY ? (conversation.targetId ?? null) : null,
           conversationId,
           query: input.userPrompt,
         });
@@ -153,6 +155,7 @@ export class GenerateConversationStreamUseCase {
           model: agent.model,
           context: input.context,
           memoryContext,
+          projectId: conversation.projectId ?? input.projectId,
           abortSignal: input.abortSignal,
         });
       }
@@ -163,20 +166,23 @@ export class GenerateConversationStreamUseCase {
 
       await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
       assistantPersisted = true;
-      await this.captureImprovementSignal({
-        type: ImprovementSignalType.EXECUTION_RESULT,
-        scopeType: MemoryScopeType.CONVERSATION,
-        scopeId: conversationId,
-        content: generation.text || 'Conversation generation completed.',
-        source: 'message.generateConversationStream',
-        conversationId,
-        metadata: {
-          agentId: input.agentId,
-          projectId: input.projectId ?? null,
-          usage: generation.usage ?? null,
-          finishReason: generation.finishReason ?? null,
-        },
-      });
+
+      if (agent.type !== AgentType.SYSTEM) {
+        await this.captureImprovementSignal({
+          type: ImprovementSignalType.EXECUTION_RESULT,
+          scopeType: MemoryScopeType.CONVERSATION,
+          scopeId: conversationId,
+          content: generation.text || 'Conversation generation completed.',
+          source: 'message.generateConversationStream',
+          conversationId,
+          metadata: {
+            agentId: input.agentId,
+            projectId: input.projectId ?? null,
+            usage: generation.usage ?? null,
+            finishReason: generation.finishReason ?? null,
+          },
+        });
+      }
 
       this.fireEventTrigger.execute(TriggerType.CONVERSATION_END, `Conversation ${conversationId} completed.`).catch(() => {});
 
@@ -248,7 +254,7 @@ export class GenerateConversationStreamUseCase {
       kind,
       surface: input.surface ?? ConversationSurface.CHAT,
       targetId: kind === ConversationKind.AGENT ? input.agentId : undefined,
-      targetName: kind === ConversationKind.AGENT ? (input.targetName ?? null) : undefined,
+      targetName: input.targetName ?? null,
       projectId: input.projectId,
     });
 
