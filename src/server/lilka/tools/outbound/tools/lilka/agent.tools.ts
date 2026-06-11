@@ -32,9 +32,10 @@ export class AgentTools {
         name: 'list_agents',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'List all agents in the workspace. Returns id, name and description of each agent. ' +
-          'Agents are AI personas with their own system prompt and model. ' +
-          'Use this to find existing agents that can be reused across agency steps.',
+          'List all available agents in the workspace. ' +
+          'Returns a summary including ID, name, and role description for each agent. ' +
+          'Agents are specialized AI personas with unique system prompts and models. ' +
+          'Use this to discover existing personas that can be integrated into agency steps or used for direct interaction.',
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
           const agents = await this.queryAgentsUseCase.execute();
@@ -45,19 +46,21 @@ export class AgentTools {
         name: 'create_agent',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Create a new agent (AI persona). Each agent has a specialized role defined by its systemPrompt. ' +
-          'Agents are used inside agency steps to execute specific tasks. ' +
-          'When creating, define a detailed systemPrompt explaining the role, response style and expected output format. ' +
-          'After creation, store the returned ID so you can use it in create_step.',
+          'Provision a new AI agent (specialized persona). ' +
+          'Each agent is defined by its systemPrompt, which dictates its expertise, behavioral constraints, and output format. ' +
+          'Agents are the primary workers within agency steps. ' +
+          'When creating an agent, provide a comprehensive systemPrompt that details: ' +
+          '1. Primary role and objective. 2. Specific responsibilities. 3. Tone and communication style. 4. Strict output formatting rules. ' +
+          'The quality of the agents performance is directly proportional to the detail in its systemPrompt.',
         parametersSchema: {
           type: 'object',
           properties: {
-            name: { type: 'string', description: 'Descriptive agent name (e.g. "Trend Researcher", "Screenwriter")' },
-            description: { type: 'string', description: 'Short description of the agent role' },
+            name: { type: 'string', description: 'Administrative name for the agent (e.g., "DocumentationArchitect", "PythonDebugExpert").' },
+            description: { type: 'string', description: 'Brief functional summary of the agents purpose.' },
             systemPrompt: {
               type: 'string',
               description:
-                'Detailed instructions for the agent. Define: role, specialty, expected output format, tone of voice, and how it should process the received input. The more detailed, the better the result.',
+                'The core behavioral instructions. Define the persona, expertise, tools usage guidelines, and response structures.',
             },
           },
           required: ['name', 'description', 'systemPrompt'],
@@ -74,14 +77,18 @@ export class AgentTools {
       {
         name: 'update_agent',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Update an existing agent. Lets you change name, description and system prompt. Use list_agents to find the ID.',
+        description:
+          'Update the configuration of an existing agent. ' +
+          'Allows refinement of the name, description, or systemPrompt. ' +
+          'Use this to iterate on agent behavior based on execution results. ' +
+          'Requires the agent ID, which can be found using list_agents.',
         parametersSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'ID of the agent to update' },
-            name: { type: 'string', description: 'New name' },
-            description: { type: 'string', description: 'New description' },
-            systemPrompt: { type: 'string', description: 'New system prompt' },
+            id: { type: 'string', description: 'The unique identifier (UUID) of the agent to modify.' },
+            name: { type: 'string', description: 'Updated administrative name.' },
+            description: { type: 'string', description: 'Updated functional summary.' },
+            systemPrompt: { type: 'string', description: 'Updated behavioral instructions.' },
           },
           required: ['id'],
         },
@@ -97,10 +104,13 @@ export class AgentTools {
       {
         name: 'delete_agent',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Delete an agent. WARNING: if the agent is assigned to steps, those steps will be left without an agent.',
+        description:
+          'Remove an agent permanently from the workspace. ' +
+          'Warning: Deleting an agent will leave any agency steps assigned to it in an unconfigured state. ' +
+          'This action is irreversible.',
         parametersSchema: {
           type: 'object',
-          properties: { id: { type: 'string', description: 'ID of the agent to delete' } },
+          properties: { id: { type: 'string', description: 'The unique identifier of the agent to be removed.' } },
           required: ['id'],
         },
         execute: async ({ id }: { id: string }) => {

@@ -36,9 +36,9 @@ export class McpTools {
         name: 'list_mcps',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'List all configured MCP (Model Context Protocol) servers. ' +
-          'Returns id, name, transport type (stdio/streamable-http) and discovered tools for each MCP. ' +
-          'MCPs provide external tools that can be used by agents after connecting.',
+          'Enumerate all configured Model Context Protocol (MCP) server configurations. ' +
+          'Returns administrative details including ID, name, transport type, and a list of discovered tools. ' +
+          'MCPs are standardized interfaces that allow agents to access external systems and tools dynamically.',
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
           const mcps = await this.queryMcpsUseCase.execute();
@@ -49,29 +49,31 @@ export class McpTools {
         name: 'create_mcp',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Create a new MCP server configuration without connecting it. Two transport types: ' +
-          '"stdio" (runs a local command, e.g. bunx @modelcontextprotocol/server-filesystem) or ' +
-          '"streamable-http" (connects to a remote MCP HTTP URL). For stdio, provide command and args. For streamable-http, provide url.',
+          'Define a new MCP server configuration. MCPs extend agent capabilities by providing access to external tools and resources. ' +
+          'Supports two transport mechanisms: ' +
+          '1. "stdio": Spawns a local process (e.g., using bunx or node). Requires command, args, and optional envData. ' +
+          '2. "streamable-http": Connects to a remote HTTP endpoint. Requires a valid URL. ' +
+          'Note: Created configurations are inactive until connect_mcp is called.',
         parametersSchema: {
           type: 'object',
           properties: {
-            name: { type: 'string', description: 'Identifier name for the MCP (e.g. "filesystem", "github")' },
+            name: { type: 'string', description: 'Unique alias for the MCP server (e.g., "GitHubTools", "LocalFilesystem").' },
             transport: {
               type: 'string',
               enum: ['stdio', 'streamable-http'],
-              description: 'Transport type: "stdio" (local command) or "streamable-http" (remote HTTP)',
+              description: 'Communication protocol for the MCP server.',
             },
-            command: { type: 'string', description: 'Command to execute (for stdio). Examples: "bunx", "node"' },
+            command: { type: 'string', description: 'Executable command for stdio transport (e.g., "bunx").' },
             args: {
               type: 'array',
               items: { type: 'string' },
-              description: 'Command arguments (for stdio). Example: ["@modelcontextprotocol/server-filesystem", "/tmp"]',
+              description: 'CLI arguments for the stdio command (e.g., ["@modelcontextprotocol/server-github"]).',
             },
-            url: { type: 'string', description: 'Remote MCP URL (for streamable-http). Example: "https://mcp.example.com/mcp"' },
+            url: { type: 'string', description: 'Destination endpoint for streamable-http transport.' },
             envData: {
               type: 'object',
               additionalProperties: { type: 'string' },
-              description: 'Environment variables for the process (for stdio). Example: { "API_KEY": "..." }',
+              description: 'Environment variables for stdio processes (e.g., API keys, secrets).',
             },
           },
           required: ['name', 'transport'],
@@ -98,17 +100,20 @@ export class McpTools {
       {
         name: 'update_mcp',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Update an existing MCP server configuration. Use list_mcps to find the ID.',
+        description:
+          'Modify the settings of an existing MCP server configuration. ' +
+          'Use this to rotate API keys in envData, update server URLs, or change CLI arguments. ' +
+          'Updating a connected MCP may require a reconnect to apply changes.',
         parametersSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'ID of the MCP to update' },
-            name: { type: 'string', description: 'New name' },
-            transport: { type: 'string', enum: ['stdio', 'streamable-http'], description: 'New transport type' },
-            command: { type: 'string', description: 'New command (for stdio)' },
-            args: { type: 'array', items: { type: 'string' }, description: 'New arguments (for stdio)' },
-            url: { type: 'string', description: 'New URL (for streamable-http)' },
-            envData: { type: 'object', additionalProperties: { type: 'string' }, description: 'New environment variables' },
+            id: { type: 'string', description: 'The unique identifier (UUID) of the MCP to update.' },
+            name: { type: 'string', description: 'Updated alias.' },
+            transport: { type: 'string', enum: ['stdio', 'streamable-http'], description: 'Updated protocol.' },
+            command: { type: 'string', description: 'Updated executable.' },
+            args: { type: 'array', items: { type: 'string' }, description: 'Updated arguments.' },
+            url: { type: 'string', description: 'Updated remote URL.' },
+            envData: { type: 'object', additionalProperties: { type: 'string' }, description: 'Updated environment variables.' },
           },
           required: ['id'],
         },
@@ -136,10 +141,13 @@ export class McpTools {
       {
         name: 'connect_mcp',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Connect to an MCP server and discover its tools. Use list_mcps to find the ID.',
+        description:
+          'Establish a live connection to an MCP server. ' +
+          'Upon successful connection, Lilka discovers all tools exported by the server and makes them available to agents. ' +
+          'Check the output for the number of newly available tools.',
         parametersSchema: {
           type: 'object',
-          properties: { id: { type: 'string', description: 'ID of the MCP to connect' } },
+          properties: { id: { type: 'string', description: 'The unique identifier of the MCP to activate.' } },
           required: ['id'],
         },
         execute: async ({ id }: { id: string }) => {
@@ -154,10 +162,12 @@ export class McpTools {
       {
         name: 'disconnect_mcp',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Disconnect from an MCP server and remove its discovered tools.',
+        description:
+          'Terminate an active MCP connection. ' +
+          'Disconnecting removes all associated tools from the workspace registry, preventing further agent access.',
         parametersSchema: {
           type: 'object',
-          properties: { id: { type: 'string', description: 'ID of the MCP to disconnect' } },
+          properties: { id: { type: 'string', description: 'The unique identifier of the MCP to deactivate.' } },
           required: ['id'],
         },
         execute: async ({ id }: { id: string }) => {
@@ -168,10 +178,13 @@ export class McpTools {
       {
         name: 'delete_mcp',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Delete an MCP server configuration. Disconnects first if connected. This action is irreversible.',
+        description:
+          'Permanently delete an MCP configuration. ' +
+          'Automatically handles disconnection if the server is active. ' +
+          'This action is destructive and removes all connection metadata.',
         parametersSchema: {
           type: 'object',
-          properties: { id: { type: 'string', description: 'ID of the MCP to delete' } },
+          properties: { id: { type: 'string', description: 'The unique identifier of the MCP to remove.' } },
           required: ['id'],
         },
         execute: async ({ id }: { id: string }) => {

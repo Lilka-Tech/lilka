@@ -45,8 +45,9 @@ export class ProjectTools {
         name: 'list_projects',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'List all projects in the workspace. Returns id, name, emoji, description, linkedAgencyId and linkedAgentId of each project. ' +
-          'Use this to discover existing projects before creating or modifying.',
+          'Retrieve a list of all projects in the workspace. ' +
+          'Returns IDs, names, icons (emojis), and summaries of linked agencies and agents. ' +
+          'Use this to navigate the workspace organizational structure.',
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
           const projects = await this.queryProjectsUseCase.execute();
@@ -57,14 +58,15 @@ export class ProjectTools {
         name: 'create_project',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Create a new project. Projects are containers that group agencies and agents for visual organization. ' +
-          'After creating, you can link agencies and agents to the project.',
+          'Create a new project container. Projects serve as organizational hubs to group related agents and agencies, ' +
+          'making them easier to manage in the UI and providing a shared logical context. ' +
+          'After creation, use the link tools to populate the project with resources.',
         parametersSchema: {
           type: 'object',
           properties: {
-            name: { type: 'string', description: 'Project name (e.g. "Marketing", "Product Launch")' },
-            emoji: { type: 'string', description: 'Emoji icon for the project (e.g. "🚀", "📊"). Optional.' },
-            description: { type: 'string', description: 'Description of the project purpose' },
+            name: { type: 'string', description: 'Descriptive name for the project (e.g., "CustomerSupport", "AlphaRelease").' },
+            emoji: { type: 'string', description: 'Optional visual icon (emoji) for the project.' },
+            description: { type: 'string', description: 'Detailed summary of the projects goal.' },
           },
           required: ['name'],
         },
@@ -81,14 +83,17 @@ export class ProjectTools {
       {
         name: 'update_project',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Update an existing project. Lets you change name, emoji and description. Use list_projects to find the ID.',
+        description:
+          'Update the metadata of an existing project. ' +
+          'Allows renaming, changing the visual icon, or updating the project description. ' +
+          'Requires the project ID from list_projects.',
         parametersSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'ID of the project to update' },
-            name: { type: 'string', description: 'New name' },
-            emoji: { type: 'string', description: 'New emoji icon' },
-            description: { type: 'string', description: 'New description' },
+            id: { type: 'string', description: 'The unique identifier (UUID) of the project to update.' },
+            name: { type: 'string', description: 'Updated display name.' },
+            emoji: { type: 'string', description: 'Updated emoji icon.' },
+            description: { type: 'string', description: 'Updated description.' },
           },
           required: ['id'],
         },
@@ -104,10 +109,13 @@ export class ProjectTools {
       {
         name: 'delete_project',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Delete a project. This action is irreversible.',
+        description:
+          'Permanently delete a project container. ' +
+          'Deleting a project removes the organizational links, but DOES NOT delete the actual agents or agencies previously linked to it. ' +
+          'This action is irreversible.',
         parametersSchema: {
           type: 'object',
-          properties: { id: { type: 'string', description: 'ID of the project to delete' } },
+          properties: { id: { type: 'string', description: 'The unique identifier of the project to delete.' } },
           required: ['id'],
         },
         execute: async ({ id }: { id: string }) => {
@@ -119,13 +127,14 @@ export class ProjectTools {
         name: 'link_agency_to_project',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Link an agency to a project. This creates a visual association between the agency and the project. ' +
-          'Use list_projects and list_agencies to find the IDs.',
+          'Associate an agency with a project. ' +
+          'This creates a visual and logical connection, grouping the agency under the projects dashboard. ' +
+          'Does not affect the agencies internal logic.',
         parametersSchema: {
           type: 'object',
           properties: {
-            projectId: { type: 'string', description: 'ID of the project' },
-            agencyId: { type: 'string', description: 'ID of the agency to link' },
+            projectId: { type: 'string', description: 'The unique ID of the target project.' },
+            agencyId: { type: 'string', description: 'The unique ID of the agency to link.' },
           },
           required: ['projectId', 'agencyId'],
         },
@@ -141,10 +150,10 @@ export class ProjectTools {
       {
         name: 'unlink_agency_from_project',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Unlink an agency from a project. Removes the visual association.',
+        description: 'Remove the association between an agency and a project. The agency remains intact but is no longer grouped here.',
         parametersSchema: {
           type: 'object',
-          properties: { projectId: { type: 'string', description: 'ID of the project to unlink the agency from' } },
+          properties: { projectId: { type: 'string', description: 'The unique ID of the project.' } },
           required: ['projectId'],
         },
         execute: async ({ projectId, agencyId }: { projectId: string; agencyId?: string }) => {
@@ -156,13 +165,13 @@ export class ProjectTools {
         name: 'link_agent_to_project',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Link an agent to a project. This creates a visual association between the agent and the project. ' +
-          'Use list_projects and list_agents to find the IDs.',
+          'Associate an agent with a project. ' +
+          'Creates a logical grouping for the agent within the project workspace.',
         parametersSchema: {
           type: 'object',
           properties: {
-            projectId: { type: 'string', description: 'ID of the project' },
-            agentId: { type: 'string', description: 'ID of the agent to link' },
+            projectId: { type: 'string', description: 'The unique ID of the project.' },
+            agentId: { type: 'string', description: 'The unique ID of the agent to link.' },
           },
           required: ['projectId', 'agentId'],
         },
@@ -178,10 +187,10 @@ export class ProjectTools {
       {
         name: 'unlink_agent_from_project',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Unlink an agent from a project. Removes the visual association.',
+        description: 'Remove the association between an agent and a project.',
         parametersSchema: {
           type: 'object',
-          properties: { projectId: { type: 'string', description: 'ID of the project to unlink the agent from' } },
+          properties: { projectId: { type: 'string', description: 'The unique ID of the project.' } },
           required: ['projectId'],
         },
         execute: async ({ projectId, agentId }: { projectId: string; agentId?: string }) => {

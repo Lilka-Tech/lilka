@@ -29,7 +29,9 @@ export class TriggerTools {
         name: 'list_triggers',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'List all filesystem triggers. Triggers monitor folders and automatically start the execution of an agency when files are added or modified.',
+          'Retrieve a list of all active and inactive filesystem triggers. ' +
+          'Triggers bridge the gap between your local environment and Lilka by monitoring specific folders for file events (additions or modifications) ' +
+          'and automatically launching a predefined agency in response.',
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
           const triggers = await this.queryTriggersUseCase.execute();
@@ -40,17 +42,19 @@ export class TriggerTools {
         name: 'create_trigger',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Create a filesystem trigger. Monitors a folder and automatically runs an agency when files are added or modified. ' +
-          'Use list_agencies to obtain the agencyId.',
+          'Set up a new filesystem watcher trigger. ' +
+          'Automates workflow execution by monitoring a target directory. ' +
+          'When a file matching the optional glob pattern is detected, the specified agency is triggered with the file path as context. ' +
+          'Ideal for "Hot Folders" where you drop files for automatic processing (e.g., dropping a PDF to trigger a summary agency).',
         parametersSchema: {
           type: 'object',
           properties: {
-            folderPath: { type: 'string', description: 'Path of the folder to monitor (e.g. "~/Downloads", "./input")' },
-            agencyId: { type: 'string', description: 'ID of the agency to execute when a file is detected' },
-            isActive: { type: 'boolean', description: 'Whether the trigger is active (default: true)' },
-            watchForAdditions: { type: 'boolean', description: 'Monitor file additions (default: true)' },
-            watchForModifications: { type: 'boolean', description: 'Monitor file modifications (default: false)' },
-            filePattern: { type: 'string', description: 'Glob pattern to filter files (e.g. "*.pdf", "*.{jpg,png}"). Optional.' },
+            folderPath: { type: 'string', description: 'The absolute or relative path of the directory to monitor.' },
+            agencyId: { type: 'string', description: 'The unique ID of the agency to execute upon event detection.' },
+            isActive: { type: 'boolean', description: 'Initial state of the trigger. Defaults to true.' },
+            watchForAdditions: { type: 'boolean', description: 'Trigger when new files are created/moved in. Defaults to true.' },
+            watchForModifications: { type: 'boolean', description: 'Trigger when existing files are updated. Defaults to false.' },
+            filePattern: { type: 'string', description: 'Glob filter to ignore irrelevant files (e.g., "*.md", "src/**/*.ts").' },
           },
           required: ['folderPath', 'agencyId'],
         },
@@ -87,17 +91,19 @@ export class TriggerTools {
       {
         name: 'update_trigger',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Update an existing trigger. Use list_triggers to find the ID.',
+        description:
+          'Modify the configuration of an existing trigger. ' +
+          'Allows toggling the active status, changing the target agency, or refining the file glob pattern.',
         parametersSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'ID of the trigger to update' },
-            folderPath: { type: 'string', description: 'New folder path' },
-            agencyId: { type: 'string', description: 'ID of the new agency' },
-            isActive: { type: 'boolean', description: 'Enable or disable' },
-            watchForAdditions: { type: 'boolean', description: 'Monitor additions' },
-            watchForModifications: { type: 'boolean', description: 'Monitor modifications' },
-            filePattern: { type: 'string', description: 'New glob pattern' },
+            id: { type: 'string', description: 'The unique identifier (UUID) of the trigger to modify.' },
+            folderPath: { type: 'string', description: 'Updated directory path.' },
+            agencyId: { type: 'string', description: 'ID of the new agency to be triggered.' },
+            isActive: { type: 'boolean', description: 'Enable or disable the watcher.' },
+            watchForAdditions: { type: 'boolean', description: 'Toggle addition monitoring.' },
+            watchForModifications: { type: 'boolean', description: 'Toggle modification monitoring.' },
+            filePattern: { type: 'string', description: 'Updated glob filter.' },
           },
           required: ['id'],
         },
@@ -136,10 +142,10 @@ export class TriggerTools {
       {
         name: 'delete_trigger',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Delete a trigger. Folder monitoring will be stopped.',
+        description: 'Permanently remove a trigger and stop all filesystem monitoring associated with it.',
         parametersSchema: {
           type: 'object',
-          properties: { id: { type: 'string', description: 'ID of the trigger to delete' } },
+          properties: { id: { type: 'string', description: 'The unique identifier of the trigger to delete.' } },
           required: ['id'],
         },
         execute: async ({ id }: { id: string }) => {

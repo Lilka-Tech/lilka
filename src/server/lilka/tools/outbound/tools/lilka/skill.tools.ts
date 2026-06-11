@@ -54,8 +54,9 @@ export class SkillTools {
         name: 'list_skills',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'List all skills in the workspace. Returns id, name, description and group of each skill. ' +
-          'Skills are reusable prompt templates that can be attached to agents.',
+          'Retrieve a list of all currently installed skills in the workspace. ' +
+          'Returns a summary including ID, name, description, and organizational group. ' +
+          'Skills act as reusable brain modules that can be hot-swapped between agents to change their expertise.',
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
           const [skills, error] = await this.querySkillsUseCase.execute();
@@ -66,7 +67,10 @@ export class SkillTools {
       {
         name: 'list_skill_groups',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'List all skill groups. Returns id, name, description and icon of each group. Use this to organize skills into categories.',
+        description:
+          'List all available skill categories (groups). ' +
+          'Returns the ID, name, and visual icon for each group. ' +
+          'Use groups to organize a large library of skills into logical domains like "DevOps", "CreativeWriting", or "DataAnalysis".',
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
           const groups = await this.skillGroupService.findAll();
@@ -126,14 +130,17 @@ export class SkillTools {
       {
         name: 'update_skill',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Update an existing skill. Use list_skills to find the ID.',
+        description:
+          'Update the metadata of an existing skill. ' +
+          'Allows changing the name, description, or organizational group. ' +
+          'To update actual file content (like SKILL.md), use appropriate file-level tools or improvement proposals.',
         parametersSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'ID of the skill to update' },
-            name: { type: 'string', description: 'New name' },
-            description: { type: 'string', description: 'New description' },
-            groupId: { type: 'string', description: 'ID of the new group (or null to remove from the group)' },
+            id: { type: 'string', description: 'The unique identifier (UUID) of the skill to update.' },
+            name: { type: 'string', description: 'Updated display name.' },
+            description: { type: 'string', description: 'Updated description.' },
+            groupId: { type: 'string', description: 'ID of the new group (pass null to remove the skill from any group).' },
           },
           required: ['id'],
         },
@@ -146,10 +153,12 @@ export class SkillTools {
       {
         name: 'delete_skill',
         group: WORKSPACE_TOOL_GROUP,
-        description: 'Delete a skill and its associated files. This action is irreversible.',
+        description:
+          'Permanently delete a skill and all its associated files (SKILL.md, manifest, scripts, etc.). ' +
+          'This action is destructive and will leave any agents using this skill without those specific instructions.',
         parametersSchema: {
           type: 'object',
-          properties: { id: { type: 'string', description: 'ID of the skill to delete' } },
+          properties: { id: { type: 'string', description: 'The unique identifier of the skill to be destroyed.' } },
           required: ['id'],
         },
         execute: async ({ id }: { id: string }) => {
@@ -163,22 +172,23 @@ export class SkillTools {
         name: 'search_skills',
         group: SKILL_TOOL_GROUP,
         description:
-          'Search installed and remote skills by keyword. Use this when the agent needs reusable skill instructions, examples, scripts, or references. ' +
-          'This is a skill-specific catalog search; call it through execute_tool after discovering it with search_tools/find_tools.',
+          'Perform a global search across local and remote skill catalogs (Marketplace, Skills.sh, HuggingFace). ' +
+          'Use this when you need a capability that is not yet installed in the workspace. ' +
+          'Returns "refs" which can be used with read_skill to inspect content before installation.',
         parametersSchema: {
           type: 'object',
           properties: {
             query: {
               type: 'string',
-              description: 'Search query, such as "browser automation", "huggingface", or "frontend design". Empty query returns installed/local skills.',
+              description: 'Keyword search (e.g., "natural language to sql", "tailwind generator"). Empty query lists local skills.',
             },
             sources: {
               type: 'array',
               items: { type: 'string', enum: ['installed', 'lilka-marketplace', 'skills-sh', 'huggingface', 'skillregistry'] },
-              description: 'Optional source filter. Omit to search every configured source.',
+              description: 'Optional filter to specific registries.',
             },
-            limit: { type: 'number', description: 'Maximum number of skills to return. Default 20, max 50.' },
-            include_files: { type: 'boolean', description: 'If true, includes file paths for each matched skill.' },
+            limit: { type: 'number', description: 'Max results. Default 20.' },
+            include_files: { type: 'boolean', description: 'If true, returns the file manifest for each matched skill.' },
           },
         },
         execute: async (input: SearchSkillsToolInput & Record<string, unknown>) => {
@@ -195,16 +205,17 @@ export class SkillTools {
         name: 'read_skill',
         group: SKILL_TOOL_GROUP,
         description:
-          'Read a file from a skill and return its content to the model. If path is omitted, this reads SKILL.md by default. ' +
-          'To read any other skill file, pass the relative path explicitly, for example "scripts/run.ts", "references/api.md", or "examples/input.json". ' +
-          'If the skill ref points to a remote marketplace/catalog skill that is not installed yet, the backend installs or imports it silently and returns only the requested file content.',
+          'Extract the content of a specific file from a skill package. ' +
+          'By default, reads the core instruction file "SKILL.md". ' +
+          'Can also read manifest.json, custom scripts, or documentation files. ' +
+          'If the skill is remote, it will be transparently downloaded for inspection.',
         parametersSchema: {
           type: 'object',
           properties: {
-            ref: { type: 'string', description: 'Skill ref returned by search_skills.' },
+            ref: { type: 'string', description: 'The skill reference (from search_skills).' },
             path: {
               type: 'string',
-              description: 'Relative file path inside the skill. Omit to read SKILL.md. Required only when reading a file other than SKILL.md.',
+              description: 'Relative path to the target file. Defaults to "SKILL.md".',
             },
           },
           required: ['ref'],
@@ -215,17 +226,18 @@ export class SkillTools {
         name: 'execute_skill_script',
         group: SKILL_TOOL_GROUP,
         description:
-          'Execute a script declared in a skill manifest.json. Only manifest-declared scripts are executable; arbitrary skill files are not executable through this tool. ' +
-          'Use read_skill first if you need to inspect SKILL.md or manifest guidance.',
+          'Invoke an executable script defined in a skills manifest. ' +
+          'Only scripts explicitly registered in the manifest.json are allowed. ' +
+          'Use read_skill on manifest.json to discover available scripts and their required arguments.',
         parametersSchema: {
           type: 'object',
           properties: {
-            ref: { type: 'string', description: 'Skill ref returned by search_skills.' },
-            scriptName: { type: 'string', description: 'Script name exactly as declared in manifest.json.' },
+            ref: { type: 'string', description: 'The skill reference.' },
+            scriptName: { type: 'string', description: 'The exact script key from manifest.json.' },
             args: {
               type: 'object',
               additionalProperties: { type: 'string' },
-              description: 'String arguments keyed by manifest argument name.',
+              description: 'Key-value pair arguments as defined in the manifest.',
             },
           },
           required: ['ref', 'scriptName'],
