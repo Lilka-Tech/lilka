@@ -26,6 +26,11 @@ export namespace SkillDto {
     name: SkillName,
     description: SkillDescription,
     groupId: z.uuid().optional(),
+    content: z.string().optional(),
+    files: z.array(z.object({
+      path: z.string(),
+      content: z.string(),
+    })).optional(),
   });
 
   export const UpdateInput = z.object({

@@ -24,15 +24,25 @@ export class CreateSkillUseCase {
       const repoData = {
         name: data.name,
         description: data.description,
-        promptTemplate: data.promptTemplate ?? `# ${data.name}\n\n${data.description}\n`,
+        promptTemplate: data.content ?? data.promptTemplate ?? `# ${data.name}\n\n${data.description}\n`,
         groupId: data.groupId,
       };
       const skill = await this.skillRepository.create(repoData);
       await this.fileSyncService.createDefaultFiles(skill);
 
-      const result = await this.skillRepository.findById(skill.id);
+      if (data.content || (data.files && data.files.length > 0)) {
+        const filesToSync = data.files ? [...data.files] : [];
+        if (data.content && !filesToSync.some((f) => f.path === 'SKILL.md')) {
+          filesToSync.push({ path: 'SKILL.md', content: data.content });
+        }
 
-      return result;
+        if (filesToSync.length > 0) {
+          await this.fileSyncService.syncFiles(skill.id, filesToSync);
+        }
+      }
+
+      await this.fileSyncService.syncPromptTemplateAndFilesystem(skill.id);
+      return await this.skillRepository.findById(skill.id);
     });
     this.logger.info(result[1] ? `error=${result[1].message}` : 'completed');
     return result;
