@@ -3,7 +3,8 @@ import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
@@ -24,10 +25,15 @@ import { SubagentExecutorContract } from '../../domain/contracts/subagent-execut
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '../../domain/entities/message.entity';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
-import { formatDirectSkillMetadata } from '../../domain/services/skill-context.formatter';
+import {
+  formatDirectMcpMetadata,
+  formatDirectSkillMetadata,
+  formatDirectToolMetadata,
+} from '../../domain/services/capability-context.formatter';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { AiStreamMapper, type AiStreamState } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
+import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 
 interface GenerateStreamParams {
   agent: AgentEntity;
@@ -37,7 +43,13 @@ interface GenerateStreamParams {
   model: ModelEntity;
   context?: WorkspaceContext;
   memoryContext?: string;
+  projectId?: string;
   taskId?: string;
+  taskContext?: {
+    taskId: string;
+    stepId: string | null;
+    agencyId: string | null;
+  };
   abortSignal?: AbortSignal;
 }
 
@@ -55,6 +67,7 @@ export class AiAdapter implements AiContract {
     private readonly aiStreamMapper: AiStreamMapper,
     private readonly conversationHistoryWindow: ConversationHistoryWindowService,
     private readonly logRedactor: AiStreamLogRedactorService,
+    private readonly agentCapabilityResolver: AgentCapabilityResolverService,
   ) {}
 
   async *generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -62,19 +75,20 @@ export class AiAdapter implements AiContract {
     const { agent, userSettings, parsedPrompt, history, model } = params;
 
     const settings = this.toCallSettings(agent, userSettings, params.abortSignal);
-    const toolCallPermissions = this.getToolCallPermissions(agent);
-    const tools = (await this.toolSetBuilderContract.buildToolSet(toolCallPermissions, {
+    const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
+    const tools = (await this.toolSetBuilderContract.buildToolSet(resolvedCapabilities.toolPermissions, {
       toolUseMode: agent.toolUseMode,
       skillUseMode: agent.skillUseMode,
       mcpUseMode: agent.mcpUseMode,
       workspaceCwd: params.context?.currentPath,
-      skillRefs: this.getSkillRefs(agent),
-      attachedSkills: this.getAttachedSkills(agent),
+      skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
+      attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
       subagentDiscovery: this.buildSubagentDiscovery(agent, model, params.userSettings, params.abortSignal),
       subagentToolNames: [...SUBAGENT_TOOL_NAMES],
       abortSignal: params.abortSignal,
+      taskContext: params.taskContext,
     })) as ToolSet;
-    const systemPrompt = await this.buildSystemPrompt(agent, params.context, params.memoryContext);
+    const systemPrompt = await this.buildSystemPrompt(agent, resolvedCapabilities, params.context, params.memoryContext);
     const providerOptions = this.buildProviderOptions(model, agent, systemPrompt);
     const historyWindow = this.conversationHistoryWindow.bound({
       history,
@@ -212,18 +226,29 @@ export class AiAdapter implements AiContract {
     });
   }
 
-  private async buildSystemPrompt(agent: AgentEntity, context?: WorkspaceContext, memoryContext?: string): Promise<string> {
+  private async buildSystemPrompt(
+    agent: AgentEntity,
+    resolvedCapabilities: ResolvedAgentCapabilities,
+    context?: WorkspaceContext,
+    memoryContext?: string,
+  ): Promise<string> {
     const toolInstructions = agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
-    const skillDirectMetadata = agent.skillUseMode === AgentCapabilityMode.DIRECT && agent.skills?.length ? formatDirectSkillMetadata(agent.skills) : '';
+    const toolMetadata = agent.toolUseMode === AgentCapabilityMode.DIRECT ? formatDirectToolMetadata(resolvedCapabilities.toolPermissions) : '';
+
     const skillInstructions = agent.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
+    const skillMetadata = agent.skillUseMode === AgentCapabilityMode.DIRECT ? formatDirectSkillMetadata(resolvedCapabilities.skills) : '';
+
     const mcpInstructions = agent.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
+    const mcpMetadata = agent.mcpUseMode === AgentCapabilityMode.DIRECT ? formatDirectMcpMetadata(resolvedCapabilities.toolPermissions) : '';
 
     return [
       agent.systemPrompt || '',
       toolInstructions,
-      skillDirectMetadata,
+      toolMetadata,
+      skillMetadata,
       skillInstructions,
       mcpInstructions,
+      mcpMetadata,
       this.formatMemoryContext(memoryContext),
       this.formatWorkspaceContext(context),
     ]
@@ -259,16 +284,12 @@ export class AiAdapter implements AiContract {
     return model.provider?.name?.toLowerCase().endsWith('-account') ?? false;
   }
 
-  private getToolCallPermissions(agent: AgentEntity): ToolCallPermissionEntity[] {
-    return agent.toolCallPermissions ?? [];
+  private getSkillRefs(skills: SkillWithFiles[]): string[] {
+    return skills.flatMap((skill) => [skill.id, skill.name]).filter(Boolean);
   }
 
-  private getSkillRefs(agent: AgentEntity): string[] {
-    return (agent.skills ?? []).flatMap((skill) => [skill.id, skill.name]).filter(Boolean);
-  }
-
-  private getAttachedSkills(agent: AgentEntity): AttachedSkillMetadata[] {
-    return (agent.skills ?? []).map((skill) => ({
+  private getAttachedSkills(skills: SkillWithFiles[]): AttachedSkillMetadata[] {
+    return skills.map((skill) => ({
       id: skill.id,
       name: skill.name,
       description: skill.description,
@@ -452,7 +473,7 @@ export class AiAdapter implements AiContract {
   private formatMemoryContext(memoryContext?: string): string {
     const trimmed = memoryContext?.trim();
     if (!trimmed) return '';
-    return `Contexto de memória:\n${trimmed}`;
+    return `Addendum de memória:\n${trimmed}`;
   }
 
   private sanitizeTitle(title: string): string {

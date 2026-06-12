@@ -149,7 +149,15 @@ export class ExecuteTaskUseCase {
     };
 
     const steps = this.stepPrep.prepareExecutableSteps(agency.steps ?? []);
-    const rootSteps = this.stepPrep.rootExecutableSteps(steps);
+    let rootSteps = this.stepPrep.rootExecutableSteps(steps);
+    
+    if (task.startStepId) {
+      const startIndex = rootSteps.findIndex((s) => s.id === task.startStepId);
+      if (startIndex > 0) {
+        rootSteps = rootSteps.slice(startIndex);
+      }
+    }
+
     await this.persistVersionSnapshot(task.id, agency.id, this.stepPrep.flattenSteps(rootSteps));
 
     const runtime: ExecutionRuntime = {

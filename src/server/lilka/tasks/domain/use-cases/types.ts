@@ -26,6 +26,7 @@ export type QualityGateBypass = {
 export type StepRunResult = {
   output: string;
   attempt: number;
+  delegatedTasks?: string[];
 };
 
 export type ParallelBranchResult = { ok: true; step: ExecutableAgencyStep; output: string } | { ok: false; step: ExecutableAgencyStep; error: unknown };
