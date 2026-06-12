@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ImprovementPolicyMode } from '@/server/shared/enums/improvements/improvement-policy-mode.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
@@ -23,6 +23,8 @@ export type CreateImprovementProposalInput = {
 
 @Injectable()
 export class CreateImprovementProposalUseCase {
+  private readonly logger = new Logger(CreateImprovementProposalUseCase.name);
+
   constructor(
     private readonly repository: ImprovementRepository,
     private readonly applicationService: ImprovementApplicationService,
@@ -42,7 +44,18 @@ export class CreateImprovementProposalUseCase {
       scopeId: input.scopeId ?? null,
       status: ImprovementProposalStatus.PENDING_REVIEW,
     });
-    if (policy.mode === ImprovementPolicyMode.AUTO) return this.applicationService.apply(proposal, 'auto');
+    
+    if (policy.mode === ImprovementPolicyMode.AUTO) {
+      try {
+        return await this.applicationService.apply(proposal, 'auto');
+      } catch (error) {
+        this.logger.error(`Auto-apply failed for proposal ${proposal.id}: ${error instanceof Error ? error.message : String(error)}`, error instanceof Error ? error.stack : undefined);
+        // If auto-apply fails, we return the proposal in PENDING_REVIEW state
+        // so the user can review and manually apply it (and see the error).
+        return proposal;
+      }
+    }
+    
     return proposal;
   }
 

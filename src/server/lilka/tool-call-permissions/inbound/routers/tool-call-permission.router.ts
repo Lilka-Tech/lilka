@@ -1,6 +1,7 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ToolCallPermissionEntity } from '../../domain/entities/tool-call-permission.entity';
 import { GiveToolCallPermissionUseCase } from '../../domain/use-cases/give-tool-call-permission.use-case';
 import { RemoveToolCallPermissionUseCase } from '../../domain/use-cases/remove-tool-call-permission.use-case';
