@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
 import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse, ConversationSurfaceInput } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
@@ -27,11 +28,23 @@ export function useConversations(options: { surface?: ConversationSurfaceFilter 
 
   const invalidate = () => utils.conversationRouter.queryConversations.invalidate();
 
+  const markConversationProjectDirty = (conversation?: { projectId?: string | null }) => {
+    if (conversation?.projectId) {
+      projectSyncOrchestrator.markDirtyAndSchedule(conversation.projectId);
+    }
+  };
+
   const create = trpc.conversationRouter.createConversation.useMutation({
-    onSuccess: invalidate,
+    onSuccess: (conversation) => {
+      invalidate();
+      markConversationProjectDirty(conversation);
+    },
   });
   const update = trpc.conversationRouter.updateConversation.useMutation({
-    onSuccess: invalidate,
+    onSuccess: (conversation) => {
+      invalidate();
+      markConversationProjectDirty(conversation);
+    },
   });
   const remove = trpc.conversationRouter.deleteConversation.useMutation({
     onSuccess: invalidate,
@@ -46,6 +59,7 @@ export function useConversations(options: { surface?: ConversationSurfaceFilter 
   return {
     conversations,
     isLoading: list.isLoading,
+    isFetching: list.isFetching,
     isError: list.isError,
     error: list.error,
     refetch: list.refetch,

@@ -23,6 +23,7 @@ export function useProjectConversations(projectId?: string | null) {
   return {
     conversations,
     isLoading: list.isLoading,
+    isFetching: list.isFetching,
     isError: list.isError,
     error: list.error,
     refetch: list.refetch,

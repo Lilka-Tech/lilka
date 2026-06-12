@@ -21,6 +21,10 @@ export interface ChatComposerProps {
   agents?: AgentPickerItem[];
   selectedAgentId?: string | null;
   onAgentChange?: (agentId: string) => void;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  attachments?: ChatComposerAttachment[];
+  onAttachmentsChange?: (attachments: ChatComposerAttachment[]) => void;
 }
 
 function extractExtension(name: string): string {
@@ -37,9 +41,27 @@ export function ChatComposer({
   agents = [],
   selectedAgentId = null,
   onAgentChange,
+  value,
+  onValueChange,
+  attachments: controlledAttachments,
+  onAttachmentsChange,
 }: ChatComposerProps) {
-  const [text, setText] = useState('');
-  const [attachments, setAttachments] = useState<ChatComposerAttachment[]>([]);
+  const [internalText, setInternalText] = useState('');
+  const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
+
+  const text = value !== undefined ? value : internalText;
+  const attachments = controlledAttachments !== undefined ? controlledAttachments : internalAttachments;
+
+  const handleTextChange = (v: string) => {
+    setInternalText(v);
+    onValueChange?.(v);
+  };
+
+  const handleAttachmentsChange = (v: ChatComposerAttachment[]) => {
+    setInternalAttachments(v);
+    onAttachmentsChange?.(v);
+  };
+
   const [assistIndex, setAssistIndex] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -52,8 +74,8 @@ export function ChatComposer({
     const trimmed = text.trim();
     if ((!trimmed && attachments.length === 0) || disabled || isSubmitting) return;
     setIsSubmitting(true);
-    setText('');
-    setAttachments([]);
+    handleTextChange('');
+    handleAttachmentsChange([]);
     try {
       await onSend(trimmed, attachments);
     } catch (error) {
@@ -67,12 +89,12 @@ export function ChatComposer({
     if (assistOpen) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setAssistIndex((value) => (value + 1) % assist.options.length);
+        setAssistIndex((val) => (val + 1) % assist.options.length);
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setAssistIndex((value) => (value - 1 + assist.options.length) % assist.options.length);
+        setAssistIndex((val) => (val - 1 + assist.options.length) % assist.options.length);
         return;
       }
       if (e.key === 'Enter' || e.key === 'Tab') {
@@ -94,7 +116,7 @@ export function ChatComposer({
   };
 
   const selectAssistOption = (option: (typeof assist.options)[number]) => {
-    setText(assist.apply(option));
+    handleTextChange(assist.apply(option));
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
@@ -111,12 +133,12 @@ export function ChatComposer({
         file,
       });
     }
-    setAttachments((prev) => [...prev, ...next]);
+    handleAttachmentsChange([...attachments, ...next]);
     e.target.value = '';
   };
 
   const removeAttachment = (id: string) => {
-    setAttachments((prev) => prev.filter((a) => a.id !== id));
+    handleAttachmentsChange(attachments.filter((a) => a.id !== id));
   };
 
   const canSend = !disabled && !isSubmitting && (text.trim().length > 0 || attachments.length > 0);
@@ -148,7 +170,7 @@ export function ChatComposer({
             rows={2}
             value={text}
             onChange={(e) => {
-              setText(e.target.value);
+              handleTextChange(e.target.value);
               setAssistIndex(0);
             }}
             onKeyDown={handleKeyDown}

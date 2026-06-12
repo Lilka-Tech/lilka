@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
+import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
 import { MobileDrawerTrigger } from '@/client/lilka/layouts/MobileDrawerTrigger';
 import { isElectron } from '@/client/lilka/lib/electron';
@@ -21,6 +22,9 @@ const MobilePage = lazy(() => import('@/client/lilka/features/mobile/index.js').
 const AgentsPage = lazy(() => import('@/client/lilka/features/agents/AgentsPage.js').then((m) => ({ default: m.AgentsPage })));
 const AgenciesPage = lazy(() => import('@/client/lilka/features/agencies/AgenciesPage.js').then((m) => ({ default: m.AgenciesPage })));
 const ProjectsPage = lazy(() => import('@/client/lilka/features/projects/ProjectsPage.js').then((m) => ({ default: m.ProjectsPage })));
+const ProjectWorkspaceLayout = lazy(() =>
+  import('@/client/lilka/features/projects/ProjectWorkspaceLayout.js').then((m) => ({ default: m.ProjectWorkspaceLayout })),
+);
 const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').then((m) => ({ default: m.LogsPage })));
 const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
 
@@ -86,7 +90,9 @@ export function AppShell() {
       <WorkspacePreferencesProvider>
         <WorkspaceChromeProvider>
           <AppModeProvider>
+            <ChatShellProvider>
             <AppShellRoutes />
+          </ChatShellProvider>
           </AppModeProvider>
         </WorkspaceChromeProvider>
       </WorkspacePreferencesProvider>
@@ -195,10 +201,18 @@ function AppShellRoutes() {
               }
             />
             <Route
-              path="/projects/*"
+              path="/projects"
               element={
                 <Suspense fallback={<RouteFallback title="Abrindo Projects" />}>
                   <ProjectsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/projects/:projectId/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo workspace do projeto" />}>
+                  <ProjectWorkspaceLayout />
                 </Suspense>
               }
             />
