@@ -22,7 +22,6 @@ import { AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, SaveA
 import { CommandListResponseSchema, QueryCommandByIdSchema, CommandResponseSchema, QueryCommandsByAgentSchema, CreateCommandSchema, UpdateCommandSchema, DeleteCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversationByIdSchema, ConversationResponseSchema, CreateConversationSchema, UpdateConversationSchema, DeleteConversationSchema, DeleteConversationResponseSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { ListDirectorySchema, FilesystemListResponseSchema, ReadFileSchema, FilesystemResponseSchema, GetFileStatSchema, SearchFilesSchema, DiffFilesSchema, WriteFileSchema, DeleteFileSchema, CreateDirectorySchema, DeleteDirectorySchema, MovePathSchema, CopyPathSchema, RestoreFilesystemStateSchema, FilesystemRestoreResponseSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
-import { CreateVersioningSchema, VersioningResponseSchema, ListVersionsSchema, VersioningListResponseSchema, GetVersionSchema } from "../../../server/lilka/filesystem-versioning/inbound/routers/../dtos/filesystem-versioning.dto";
 import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, StageFileInputSchema, StageResponseSchema, UnstageFileInputSchema, UnstageResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
 import { QueryImprovementPoliciesSchema, ImprovementPolicyListResponseSchema, UpdateImprovementPolicySchema, ImprovementPolicyResponseSchema, CreateImprovementSignalSchema, ImprovementSignalResponseSchema, QueryImprovementSignalsSchema, ImprovementSignalListResponseSchema, CreateImprovementProposalSchema, ImprovementProposalResponseSchema, QueryImprovementProposalsSchema, ImprovementProposalListResponseSchema, ProposalIdSchema, QueryImprovementRevisionsSchema, ImprovementRevisionListResponseSchema } from "../../../server/lilka/improvements/inbound/routers/../dtos/improvement.dto";
@@ -32,8 +31,8 @@ import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, Q
 import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, ConversationGenerationConversationIdSchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, TaskMessageStreamEventSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ModelListResponseSchema, QueryModelByIdSchema, ModelResponseSchema, QueryModelsByProviderSchema, CreateModelSchema, UpdateModelSchema, DeleteModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { OAuthSupportedProvidersSchema, OAuthConnectionListSchema, InitOAuthFlowSchema, InitOAuthFlowResponseSchema, CompleteOAuthFlowSchema, CompleteOAuthFlowResponseSchema, DisconnectOAuthSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
-import { QueryExportInput, QueryExportOutput, MutationImportPackageInput, MutationImportPackageOutput, MutationValidatePackageInput, MutationValidatePackageOutput } from "../../../server/lilka/packages/inbound/routers/../dtos/package.dto";
-import { ProjectListResponseSchema, QueryProjectByIdInput, ProjectDetailResponseSchema, MutationCreateProjectInput, MutationUpdateProjectInput, MutationDeleteProjectInput, DeleteProjectResponseSchema, MutationLinkAgentInput, MutationUnlinkAgentInput, MutationLinkAgencyInput, MutationUnlinkAgencyInput, MutationAddConversationInput, MutationRemoveConversationInput, SaveRemoteProjectsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
+import { ProjectListResponseSchema, QueryProjectByIdInput, ProjectDetailResponseSchema, MutationCreateProjectInput, MutationUpdateProjectInput, MutationDeleteProjectInput, DeleteProjectResponseSchema, MutationLinkAgentInput, MutationUnlinkAgentInput, MutationLinkAgencyInput, MutationUnlinkAgencyInput, MutationAddConversationInput, MutationRemoveConversationInput, BuildProjectSnapshotInputSchema, ApplyProjectSnapshotInputSchema, GetProjectSyncStateInputSchema, ProjectSyncStateResponseSchema, LinkProjectToRemoteInputSchema, ImportRemoteProjectsInputSchema, SaveRemoteProjectsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
+import { SharedProjectSnapshotV1Schema } from "@/server/shared/schemas/project-snapshot.schema";
 import { ProviderListResponseSchema, QueryProviderByIdSchema, ProviderResponseSchema, CreateProviderSchema, UpdateProviderSchema, DeleteProviderSchema, DeleteProviderResponseSchema, SyncAllModelsResultSchema } from "@/server/lilka/providers/inbound/dtos/provider.dto";
 import { SkillGroupListResponseSchema, SkillGroupResponseSchema, SkillListResponseSchema, SkillResponseSchema, OnlineSkillListResponseSchema, SearchSkillCatalogOutput, ReadSkillCatalogOutput, InstallCatalogSkillOutput, ExecuteSkillCatalogScriptOutput, DeleteSkillResponseSchema, InstallSkillResponseSchema, DeleteSkillFileResponseSchema, SkillFileResponseSchema } from "../../../server/lilka/skills/inbound/routers/../dtos/skill.dto";
 import { CreateSkillGroupSchema, UpdateSkillGroupSchema, MutationDeleteSkillGroupInput } from "@/server/lilka/skills/domain/types/skill-group.types";
@@ -246,20 +245,6 @@ const appRouter = t.router({
       .input(RestoreFilesystemStateSchema)
       .output(FilesystemRestoreResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  filesystemVersioningRouter: t.router({
-    createVersion: publicProcedure
-      .input(CreateVersioningSchema)
-      .output(VersioningResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    listVersions: publicProcedure
-      .input(ListVersionsSchema)
-      .output(VersioningListResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getVersion: publicProcedure
-      .input(GetVersionSchema)
-      .output(VersioningResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   filesystemWatcherRouter: t.router({
     queryWatchers: publicProcedure
@@ -478,28 +463,6 @@ const appRouter = t.router({
       .input(DisconnectOAuthSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
-  packageRouter: t.router({
-    exportAgency: publicProcedure
-      .input(QueryExportInput)
-      .output(QueryExportOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    exportAgent: publicProcedure
-      .input(QueryExportInput)
-      .output(QueryExportOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    exportSkill: publicProcedure
-      .input(QueryExportInput)
-      .output(QueryExportOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    importPackage: publicProcedure
-      .input(MutationImportPackageInput)
-      .output(MutationImportPackageOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    validatePackage: publicProcedure
-      .input(MutationValidatePackageInput)
-      .output(MutationValidatePackageOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
   projectRouter: t.router({
     queryProjects: publicProcedure
       .output(ProjectListResponseSchema)
@@ -543,6 +506,26 @@ const appRouter = t.router({
     removeConversation: publicProcedure
       .input(MutationRemoveConversationInput)
       .output(ProjectDetailResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    buildProjectSnapshot: publicProcedure
+      .input(BuildProjectSnapshotInputSchema)
+      .output(SharedProjectSnapshotV1Schema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    applyProjectSnapshot: publicProcedure
+      .input(ApplyProjectSnapshotInputSchema)
+      .output(ProjectDetailResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getProjectSyncState: publicProcedure
+      .input(GetProjectSyncStateInputSchema)
+      .output(ProjectSyncStateResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    linkProjectToRemote: publicProcedure
+      .input(LinkProjectToRemoteInputSchema)
+      .output(ProjectDetailResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    importRemoteProjects: publicProcedure
+      .input(ImportRemoteProjectsInputSchema)
+      .output(ProjectListResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     saveRemoteProjects: publicProcedure
       .input(SaveRemoteProjectsInputSchema)

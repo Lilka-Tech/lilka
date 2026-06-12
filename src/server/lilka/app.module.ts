@@ -15,7 +15,6 @@ import { AppearanceThemesModule } from './appearance-themes/appearance-themes.mo
 import { CommandsModule } from './commands/commands.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
-import { FilesystemVersioningModule } from './filesystem-versioning/filesystem-versioning.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
 import { ImprovementsModule } from './improvements/improvements.module';
@@ -25,7 +24,7 @@ import { MemoriesModule } from './memories/memories.module';
 import type { PromptDirectiveFileMentionErrorCause } from './messages/domain/services/prompt-directive-resolver.service';
 import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
-import { PackagesModule } from './packages/packages.module';
+import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
@@ -37,7 +36,6 @@ import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-per
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
-import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
 
 const OrmModule = TypeOrmModule.forRoot({
@@ -69,7 +67,6 @@ const DomainModules = [
   CommandsModule,
   ConversationsModule,
   FilesystemModule,
-  FilesystemVersioningModule,
   FilesystemWatcherModule,
   GitStatusModule,
   LspModule,
@@ -79,7 +76,6 @@ const DomainModules = [
   MessagesModule,
   ModelsModule,
   OAuthConnectionsModule,
-  PackagesModule,
   ProjectsModule,
   ProvidersModule,
   SchedulerModule,
