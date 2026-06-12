@@ -41,6 +41,18 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const tools: DomainToolSet = {};
     Object.assign(tools, this.buildDirectTools(directNames, options));
 
+    if (options?.taskContext?.agencyId) {
+      tools['delegate_task'] = tool({
+        description: 'Delegate a specific task payload or instruction to the next step/agent in the agency workflow. Call this multiple times to create parallel sub-tasks for the executor.',
+        inputSchema: jsonSchema<{ instruction: string }>({
+          type: 'object',
+          properties: { instruction: { type: 'string' } },
+          required: ['instruction'],
+        }),
+        execute: async ({ instruction }) => `Successfully scheduled delegated task for instruction: ${instruction.slice(0, 50)}...`,
+      }) as unknown as DomainToolSet[string];
+    }
+
     if (mcpUseMode === AgentCapabilityMode.DIRECT && permittedMcpNames.length > 0) {
       Object.assign(tools, await this.buildDirectMcpTools(permittedMcpNames, options?.abortSignal));
     }

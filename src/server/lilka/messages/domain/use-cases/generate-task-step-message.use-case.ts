@@ -59,7 +59,7 @@ export class GenerateTaskStepMessageUseCase {
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
     onChunk?: (chunk: MessageStreamChunk) => void;
-  }): Promise<{ messageId: string; output: string; usage?: AssistantGenerationResult['usage'] }> {
+  }): Promise<{ messageId: string; output: string; usage?: AssistantGenerationResult['usage']; delegatedTasks?: string[] }> {
     this.logger.info(
       `Generating task message stream: ${JSON.stringify({
         taskId: input.taskId,
@@ -142,6 +142,11 @@ export class GenerateTaskStepMessageUseCase {
           context: input.context,
           memoryContext,
           taskId: input.taskId,
+          taskContext: {
+            taskId: input.taskId,
+            stepId: step.id ?? null,
+            agencyId: step.agencyId ?? null,
+          },
           abortSignal: input.abortSignal,
         });
       }
@@ -180,7 +185,12 @@ export class GenerateTaskStepMessageUseCase {
       this.logger.info(
         `Generated task message stream: ${JSON.stringify({ taskId: input.taskId, textLength: generation.text.length, streamParts: generation.streamParts.length })}`,
       );
-      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage };
+
+      const delegatedTasks = generation.streamParts
+        .filter((part: any) => part.type === 'tool-call' && part.toolName === 'delegate_task')
+        .map((part: any) => (part.input as any).instruction);
+
+      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, delegatedTasks };
     } catch (error) {
       if (!assistantPersisted && partialText.trim().length > 0) {
         await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, { text: partialText, streamParts: [] });

@@ -48,6 +48,9 @@ export class TaskEntity {
   targetStepId?: string;
 
   @Column({ nullable: true })
+  startStepId?: string;
+
+  @Column({ nullable: true })
   dependsOnTaskId?: string;
 
   @Column('simple-array', { nullable: true })

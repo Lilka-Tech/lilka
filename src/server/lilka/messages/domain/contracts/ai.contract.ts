@@ -13,7 +13,13 @@ export abstract class AiContract {
     model: ModelEntity;
     context?: WorkspaceContext;
     memoryContext?: string;
+    projectId?: string;
     taskId?: string;
+    taskContext?: {
+      taskId: string;
+      stepId: string | null;
+      agencyId: string | null;
+    };
     abortSignal?: AbortSignal;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;
 

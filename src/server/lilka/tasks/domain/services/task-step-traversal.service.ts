@@ -10,6 +10,8 @@ import { TaskCancellationHandler } from './task-cancellation-handler.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 import { accumulateStepUsage } from './task-usage.helper';
 
+import { TaskRepository } from '../repositories/task.repository';
+
 @Injectable()
 export class TaskStepTraversalService {
   constructor(
@@ -20,6 +22,7 @@ export class TaskStepTraversalService {
     private readonly prep: StepPreparationService,
     private readonly state: StepStateManager,
     private readonly qualityGateEvaluator: QualityGateEvaluator,
+    private readonly taskRepository: TaskRepository,
   ) {}
 
   async executePlannedStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
@@ -94,6 +97,7 @@ export class TaskStepTraversalService {
     const repeatCount = step.isQualityGate ? 1 : this.prep.executionCount(step);
     let currentInput = input;
     let lastAttempt = 0;
+    let delegatedTasks: string[] | undefined = undefined;
 
     for (let repeat = 0; repeat < repeatCount; repeat += 1) {
       await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);
@@ -101,7 +105,7 @@ export class TaskStepTraversalService {
       lastAttempt = attempt;
       this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
       try {
-        const output = await this.executeAgentStep(
+        const result = await this.executeAgentStep(
           runtime.task.id,
           currentInput,
           step,
@@ -110,8 +114,9 @@ export class TaskStepTraversalService {
           runtime.completedStepIds.size === 0 && repeat === 0 ? 'user-input' : 'previous-step-output',
           runtime.task.context ?? undefined,
         );
-        await this.state.completeStep(runtime, step, currentInput, output, attempt);
-        currentInput = output;
+        await this.state.completeStep(runtime, step, currentInput, result.output, attempt);
+        currentInput = result.output;
+        delegatedTasks = result.delegatedTasks;
       } catch (error) {
         if (isTaskCancelledError(error)) throw error;
         await this.state.failStep(runtime, step, currentInput, attempt, error);
@@ -119,7 +124,7 @@ export class TaskStepTraversalService {
       }
     }
 
-    return { output: currentInput, attempt: lastAttempt };
+    return { output: currentInput, attempt: lastAttempt, delegatedTasks };
   }
 
   async executeAgentStep(
@@ -130,7 +135,7 @@ export class TaskStepTraversalService {
     abortSignal: AbortSignal,
     inputSource: 'user-input' | 'previous-step-output' = 'previous-step-output',
     context?: { currentPath?: string },
-  ): Promise<string> {
+  ): Promise<{ output: string; delegatedTasks?: string[] }> {
     if (!step.agent?.id) throw new Error(`Step "${step.name}" has no agent configured.`);
     const result = await this.cancellationHandler.promiseWithAbort(
       this.messageService.generateStepMessage({
@@ -146,7 +151,7 @@ export class TaskStepTraversalService {
     );
     this.cancellationHandler.throwIfCancelled(taskId, abortSignal);
     accumulateStepUsage(result.usage, usage);
-    return result.output;
+    return { output: result.output, delegatedTasks: result.delegatedTasks };
   }
 
   private nextAttempt(runtime: ExecutionRuntime, stepId: string): number {
@@ -170,6 +175,25 @@ export class TaskStepTraversalService {
       await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);
       const result = await this.executePlannedStep(runtime, currentInput, step);
       currentInput = result.output;
+
+      if (result.delegatedTasks && result.delegatedTasks.length > 0) {
+        const nextStep = steps[stepIndex + 1];
+        if (nextStep) {
+          for (const instruction of result.delegatedTasks) {
+            await this.taskRepository.create({
+              type: runtime.task.type,
+              agencyId: runtime.task.agencyId ?? undefined,
+              agentId: runtime.task.agentId ?? undefined,
+              userProfileId: runtime.task.userProfileId ?? undefined,
+              dependsOnTaskId: runtime.task.id,
+              startStepId: nextStep.id,
+              targetStepId: runtime.task.targetStepId,
+              input: instruction,
+            });
+          }
+          break; // Stop traversing this task, the children will continue from the next step
+        }
+      }
 
       if (step.isQualityGate) {
         const gate = this.qualityGateEvaluator.evaluate(currentInput);

@@ -50,6 +50,7 @@ export type CreateTaskInput = {
   stepId?: string;
   commandId?: string;
   targetStepId?: string;
+  startStepId?: string;
   dependsOnTaskId?: string;
   context?: { currentPath?: string };
   autoStart?: boolean;
@@ -92,6 +93,7 @@ export type TaskUpdatePayload = {
   output?: string | null;
   stepId?: string | null;
   targetStepId?: string;
+  startStepId?: string;
   dependsOnTaskId?: string;
   completedStepIds?: string[];
   stepExecutions?: StepExecutionRecord[];
@@ -135,4 +137,5 @@ export type TaskStepMessageResult = {
   messageId: string;
   output: string;
   usage?: DomainLanguageModelUsage;
+  delegatedTasks?: string[];
 };

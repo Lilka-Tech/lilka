@@ -49,6 +49,11 @@ export type ToolSetBuildOptions = {
   maxDepth?: number;
   subagentToolNames?: string[];
   abortSignal?: AbortSignal;
+  taskContext?: {
+    taskId: string;
+    stepId: string | null;
+    agencyId: string | null;
+  };
 };
 
 export type SubagentStreamEvent =
