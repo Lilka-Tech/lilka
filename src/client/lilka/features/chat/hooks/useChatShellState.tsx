@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import type { SidebarView } from '@/client/lilka/components/molecules/SidebarViewToggle';
-import { writeStoredSidebarView } from '../chatPageStorage';
+import { readStoredSidebarView, writeStoredSidebarView } from '../chatPageStorage';
+import type { ChatComposerAttachment } from '../components/ChatComposer';
 
 export type UploadedChatAttachment = {
   id: string;
@@ -49,7 +50,49 @@ export function applySidebarViewTransition(state: ChatShellSnapshot, nextView: S
   return next;
 }
 
-export function useChatShellState() {
+export type DraftState = {
+  text: string;
+  attachments: ChatComposerAttachment[];
+};
+
+export type ChatShellContextValue = {
+  activeConversationId: string | null;
+  setActiveConversationId: (id: string | null) => void;
+  isDraftOpen: boolean;
+  setIsDraftOpen: (open: boolean) => void;
+  activeProjectId: string | null;
+  setActiveProjectId: (id: string | null) => void;
+  activeAgencyId: string | null;
+  setActiveAgencyId: (id: string | null) => void;
+  activeAgentId: string | null;
+  setActiveAgentId: (id: string | null) => void;
+  selectedAgentId: string | null;
+  setSelectedAgentId: (id: string | null | ((prev: string | null) => string | null)) => void;
+  pendingInitialSend: PendingInitialSend | null;
+  setPendingInitialSend: (val: PendingInitialSend | null | ((prev: PendingInitialSend | null) => PendingInitialSend | null)) => void;
+  sidebarView: SidebarView;
+  setSidebarView: (view: SidebarView) => void;
+  newAgencyOpen: boolean;
+  setNewAgencyOpen: (open: boolean) => void;
+  newAgentOpen: boolean;
+  setNewAgentOpen: (open: boolean) => void;
+  handleStartDraft: () => void;
+  handleInitialSendConsumed: (conversationId: string) => void;
+  handleSelectProject: (projectId: string) => void;
+  handleOpenAgencyTasks: (agencyId: string) => void;
+  handleSelectAgency: (agencyId: string) => void;
+  handleSidebarViewChange: (view: SidebarView) => void;
+  handleClearProject: () => void;
+  handleSelectConversation: (conversationId: string | null) => void;
+  handleManageAgent: (agentId: string) => void;
+  getDraft: (key: string) => DraftState;
+  setDraft: (key: string, text: string, attachments: ChatComposerAttachment[]) => void;
+  clearDraft: (key: string) => void;
+};
+
+const ChatShellContext = createContext<ChatShellContextValue | null>(null);
+
+export function ChatShellProvider({ children }: { children: ReactNode }) {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [isDraftOpen, setIsDraftOpen] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
@@ -61,6 +104,8 @@ export function useChatShellState() {
   const [sidebarView, setSidebarView] = useState<SidebarView>('conversations');
   const [newAgencyOpen, setNewAgencyOpen] = useState(false);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
+
+  const [drafts, setDrafts] = useState<Record<string, DraftState>>({});
 
   const persistSidebarView = useCallback((view: SidebarView) => {
     setSidebarView(view);
@@ -144,35 +189,75 @@ export function useChatShellState() {
     [persistSidebarView],
   );
 
-  return {
-    activeConversationId,
-    setActiveConversationId,
-    isDraftOpen,
-    setIsDraftOpen,
-    activeProjectId,
-    setActiveProjectId,
-    activeAgencyId,
-    setActiveAgencyId,
-    activeAgentId,
-    setActiveAgentId,
-    selectedAgentId,
-    setSelectedAgentId,
-    pendingInitialSend,
-    setPendingInitialSend,
-    sidebarView,
-    setSidebarView: persistSidebarView,
-    newAgencyOpen,
-    setNewAgencyOpen,
-    newAgentOpen,
-    setNewAgentOpen,
-    handleStartDraft,
-    handleInitialSendConsumed,
-    handleSelectProject,
-    handleOpenAgencyTasks,
-    handleSelectAgency,
-    handleSidebarViewChange,
-    handleClearProject,
-    handleSelectConversation,
-    handleManageAgent,
-  };
+  const getDraft = useCallback(
+    (key: string) => drafts[key] ?? { text: '', attachments: [] },
+    [drafts]
+  );
+
+  const setDraft = useCallback(
+    (key: string, text: string, attachments: ChatComposerAttachment[]) => {
+      setDrafts((prev) => ({ ...prev, [key]: { text, attachments } }));
+    },
+    []
+  );
+
+  const clearDraft = useCallback(
+    (key: string) => {
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    },
+    []
+  );
+
+  return (
+    <ChatShellContext.Provider
+      value={{
+        activeConversationId,
+        setActiveConversationId,
+        isDraftOpen,
+        setIsDraftOpen,
+        activeProjectId,
+        setActiveProjectId,
+        activeAgencyId,
+        setActiveAgencyId,
+        activeAgentId,
+        setActiveAgentId,
+        selectedAgentId,
+        setSelectedAgentId,
+        pendingInitialSend,
+        setPendingInitialSend,
+        sidebarView,
+        setSidebarView: persistSidebarView,
+        newAgencyOpen,
+        setNewAgencyOpen,
+        newAgentOpen,
+        setNewAgentOpen,
+        handleStartDraft,
+        handleInitialSendConsumed,
+        handleSelectProject,
+        handleOpenAgencyTasks,
+        handleSelectAgency,
+        handleSidebarViewChange,
+        handleClearProject,
+        handleSelectConversation,
+        handleManageAgent,
+        getDraft,
+        setDraft,
+        clearDraft,
+      }}
+    >
+      {children}
+    </ChatShellContext.Provider>
+  );
+}
+
+export function useChatShellState() {
+  const context = useContext(ChatShellContext);
+  if (!context) {
+    throw new Error('useChatShellState must be used within a ChatShellProvider');
+  }
+  return context;
 }
