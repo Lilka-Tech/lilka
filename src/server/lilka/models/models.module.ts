@@ -36,6 +36,6 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     ModelsSeed,
     ModelCapabilitySeed,
   ],
-  exports: [ModelsSeed, ModelCapabilitySeed, ModelsRepository],
+  exports: [ModelsSeed, ModelCapabilitySeed, ModelsRepository, QueryModelsUseCase],
 })
 export class ModelsModule {}
