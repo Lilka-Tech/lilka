@@ -39,13 +39,17 @@ import { UpdateSkillUseCase } from './domain/use-cases/update-skill.use-case';
 import { UpdateSkillFileUseCase } from './domain/use-cases/update-skill-file.use-case';
 import { SkillRouter } from './inbound/routers/skill.router';
 import { SkillGroupRouter } from './inbound/routers/skill-group.router';
+import { HuggingFaceSkillCatalogSourceAdapter } from './outbound/adapters/catalog/hugging-face-skill-catalog-source.adapter';
 import { InstalledSkillCatalogSourceAdapter } from './outbound/adapters/catalog/installed-skill-catalog-source.adapter';
+import { SkillRegistryCatalogSourceAdapter } from './outbound/adapters/catalog/skill-registry-catalog-source.adapter';
+import { SkillsShCatalogSourceAdapter } from './outbound/adapters/catalog/skills-sh-catalog-source.adapter';
 
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
 import { SkillDirectoryScanner } from './outbound/adapters/skill-directory.scanner';
 import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.adapter';
 import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.parser';
+import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([SkillEntity, SkillFileEntity, SkillGroupEntity])],
@@ -89,10 +93,24 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     GetSkillScriptsUseCase,
     ExecuteSkillScriptUseCase,
     InstalledSkillCatalogSourceAdapter,
+    SkillRegistryCatalogSourceAdapter,
+    SkillsShCatalogSourceAdapter,
+    HuggingFaceSkillCatalogSourceAdapter,
+    CoreSkillsSeed,
     {
       provide: SKILL_CATALOG_SOURCE,
-      useFactory: (installed: InstalledSkillCatalogSourceAdapter) => [installed],
-      inject: [InstalledSkillCatalogSourceAdapter],
+      useFactory: (
+        installed: InstalledSkillCatalogSourceAdapter,
+        registry: SkillRegistryCatalogSourceAdapter,
+        skillsSh: SkillsShCatalogSourceAdapter,
+        hf: HuggingFaceSkillCatalogSourceAdapter,
+      ) => [installed, registry, skillsSh, hf],
+      inject: [
+        InstalledSkillCatalogSourceAdapter,
+        SkillRegistryCatalogSourceAdapter,
+        SkillsShCatalogSourceAdapter,
+        HuggingFaceSkillCatalogSourceAdapter,
+      ],
     },
     {
       provide: SkillExecutionContract,
@@ -108,6 +126,7 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     QuerySkillsUseCase,
     QuerySkillByIdUseCase,
     CreateSkillUseCase,
+    CreateSkillFileUseCase,
     UpdateSkillUseCase,
     DeleteSkillWithFileUseCase,
     SearchSkillCatalogUseCase,

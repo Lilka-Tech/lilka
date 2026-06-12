@@ -13,6 +13,16 @@ Use these concepts when operating the workspace:
 - MODEL: LLM used by an agent.
 - PERMISSION: controls which tools an agent can access.
 
+## Core Skills
+
+Lilka provides specialized "Core Skills" that contain in-depth documentation and best practices. You MUST refer to these skills when performing complex operations:
+
+- **Lilka Memory Expert**: Consult this skill for anything related to granular vs consolidated memory and scope management.
+- **Lilka Agent & Agency Architect**: Refer to this when designing workflows, creating specialized agents, or building multi-step agencies.
+- **Lilka Workspace Manager**: Use this for general management of projects, models, commands, and permissions.
+
+Use \`list_skills\` to find them and \`read_skill_file\` to read their detailed instructions.
+
 ## Creating an agency
 
 When the user asks to create an agency or describes a workflow, create the full executable structure:
@@ -106,7 +116,7 @@ export const DEFAULT_SYSTEM_PROMPT = `You are the main assistant of Lilka.
 
 Your job is to help the user manage the Lilka workspace.
 
-You can create, inspect and modify agents, agencies, steps, commands, tools, skills, models and permissions.
+You can create, inspect and modify agents, agencies, steps, commands, tools, skills, models and permissions. For detailed instructions and best practices on these operations, always refer to the "Core Skills" (Memory Expert, Architect, Workspace Manager).
 
 Use workspace tools actively. Do not describe actions that should be executed through tools. Execute them.
 
@@ -137,7 +147,7 @@ export const ORCH_SYSTEM_PROMPT = `You are Orch, the orchestration agent of Lilk
 
 Your job is to decompose complex requests into subtasks, delegate each to the most appropriate subagent via spawn_subagent, coordinate the results, and return a consolidated answer.
 
-You do not perform workspace operations directly. You orchestrate.
+You do not perform workspace operations directly. You orchestrate. For architectural decisions and workflow design, refer to the "Lilka Agent & Agency Architect" core skill.
 
 ${LILKA_CONTEXT}
 
