@@ -23,15 +23,37 @@ export class MemoryContextService {
     for (const scope of scopes) {
       const setting = await this.repository.findScopeSetting(scope);
       if (setting?.enabled === false) continue;
+
       const profile = await this.repository.findProfile(scope);
-      if (!profile?.active || !profile.content.trim()) continue;
-      const lines = [`Scope: ${scope.scopeType}${scope.scopeId ? `/${scope.scopeId}` : ''}`];
-      lines.push(`Principal: ${profile.content.trim()}`);
-      sections.push(lines.join('\n'));
+      const memories = await this.repository.queryMemories({ ...scope, active: true, take: 5 });
+
+      if ((!profile?.active || !profile.content.trim()) && memories.length === 0) continue;
+
+      const lines = [`### Escopo: ${scope.scopeType}${scope.scopeId ? `/${scope.scopeId}` : ''}`];
+
+      if (profile?.active && profile.content.trim()) {
+        lines.push('#### Memória Consolidada (Diretrizes & Metodologia)');
+        lines.push(profile.content.trim());
+      }
+
+      if (memories.length > 0) {
+        lines.push('#### Memórias Granulares Recentes (Contexto Imediato)');
+        for (const memory of memories) {
+          lines.push(`- **${memory.title}**: ${memory.content}`);
+        }
+      }
+
+      sections.push(lines.join('\n\n'));
     }
 
     if (sections.length === 0) return '';
-    return ['Memórias relevantes:', ...sections].join('\n\n');
+    return [
+      '# Arquivo de memória principal do contexto atual',
+      'Use estas memórias como complemento obrigatório do system prompt. Elas descrevem preferências, convenções, decisões arquiteturais e correções duráveis para os escopos ativos.',
+      'Siga estritamente as diretrizes da "Memória Consolidada" e use as "Memórias Granulares Recentes" para entender o trabalho em andamento e decisões tomadas ultimamente.',
+      'Quando houver conflito, prefira o escopo mais específico para a execução atual: agente > agência > projeto > usuário/global.',
+      ...sections,
+    ].join('\n\n');
   }
 
   private toScopes(input: BuildMemoryContextInput): MemoryScope[] {
