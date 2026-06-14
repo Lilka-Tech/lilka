@@ -9,7 +9,6 @@ export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
 
 export const UpdatePreferencesInputSchema = z.object({
   defaultTemperature: z.number().min(0).max(2).optional(),
-  defaultMaxTokens: z.number().int().positive().nullable().optional(),
   defaultTopP: z.number().min(0).max(1).nullable().optional(),
   defaultPresencePenalty: z.number().min(-2).max(2).nullable().optional(),
   defaultFrequencyPenalty: z.number().min(-2).max(2).nullable().optional(),
@@ -31,7 +30,6 @@ export const UserResponseSchema = z.object({
 
 export const UserPreferencesResponseSchema = z.object({
   defaultTemperature: z.number(),
-  defaultMaxTokens: z.number().nullable(),
   defaultTopP: z.number().nullable(),
   defaultPresencePenalty: z.number().nullable(),
   defaultFrequencyPenalty: z.number().nullable(),

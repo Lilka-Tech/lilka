@@ -21,7 +21,6 @@ Output:
 - Default to markdown.
 - End with actionable next steps when useful.`,
   temperature: 0.7,
-  maxTokens: 4096,
   topP: 0.95,
   presencePenalty: null,
   frequencyPenalty: 0,

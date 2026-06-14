@@ -610,7 +610,7 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, curren
               body={msg.content}
               tools={tools}
               handoff={msg.handoff}
-              tokens={msg.tokens}
+              usage={msg.usage}
               duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
               compact
             />

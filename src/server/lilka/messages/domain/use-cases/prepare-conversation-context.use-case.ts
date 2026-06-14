@@ -30,7 +30,6 @@ export class PrepareConversationContextUseCase {
     history: MessageEntity[];
     currentPrompt: ParsedUserPrompt[];
     model: ModelEntity;
-    maxOutputTokens?: number | null;
     contextOverhead?: string[];
   }): Promise<{ history: MessageEntity[]; conversationContext?: string }> {
     this.logger.info(`Preparing conversation context: ${JSON.stringify({ conversationId: input.conversationId, strategy: input.strategy })}`);
@@ -56,7 +55,6 @@ export class PrepareConversationContextUseCase {
     history: MessageEntity[];
     currentPrompt: ParsedUserPrompt[];
     model: ModelEntity;
-    maxOutputTokens?: number | null;
     contextOverhead?: string[];
   }): Promise<{ history: MessageEntity[]; conversationContext?: string }> {
     const activeCompaction = await this.compactionRepository.findActiveByConversationId(input.conversationId);

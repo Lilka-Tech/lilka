@@ -12,7 +12,7 @@ import type { ConversationMessageInput } from '@/server/lilka/conversations/inbo
 import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
-import type { AgentMsgPart, AgentMsgToolCall } from '../components/molecules/AgentMsg';
+import type { AgentMsgPart, AgentMsgProps, AgentMsgToolCall } from '../components/molecules/AgentMsg/AgentMsg';
 
 export type ConversationMessage = ConversationMessageInput;
 
@@ -25,6 +25,8 @@ export interface ConversationStreamingState {
   parts: AgentMsgPart[];
   /** Runtime agency step progress emitted by the task executor. */
   agencySteps: ConversationAgencyStep[];
+  /** Final usage metrics. */
+  usage?: AgentMsgProps['usage'];
 }
 
 export interface ConversationAgencyStep {
@@ -295,7 +297,8 @@ function subscribeConversationGeneration(input: {
           p.type === 'tool-error' ||
           p.type === 'tool-output-available' ||
           p.type === 'tool-output-error' ||
-          p.type === 'tool-output-denied'
+          p.type === 'tool-output-denied' ||
+          p.type === 'finish'
         ) {
           const parsed = parseStreamUiEvent(p);
           if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(input.streamState, parsed);
@@ -312,6 +315,7 @@ function subscribeConversationGeneration(input: {
           toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
           parts: input.streamState.parts.map(toAgentPart),
           agencySteps: [...input.agencySteps],
+          usage: input.streamState.usage,
         });
       },
       onError: (err: unknown) => {

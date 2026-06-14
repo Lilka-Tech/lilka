@@ -23,9 +23,6 @@ export class UserEntity {
   @Column({ type: 'float', default: 0.7 })
   defaultTemperature!: number;
 
-  @Column({ nullable: true })
-  defaultMaxTokens!: number | null;
-
   @Column({ type: 'float', nullable: true })
   defaultTopP!: number | null;
 

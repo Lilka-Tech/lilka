@@ -158,7 +158,6 @@ export const AgentSnapshotV2Schema = z.object({
   mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
   modelRef: z.string().nullable().optional(),
   temperature: z.number().nullable().optional(),
-  maxTokens: z.number().int().positive().nullable().optional(),
   topP: z.number().nullable().optional(),
   presencePenalty: z.number().nullable().optional(),
   frequencyPenalty: z.number().nullable().optional(),

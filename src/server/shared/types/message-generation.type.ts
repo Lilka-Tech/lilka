@@ -75,6 +75,8 @@ export type DomainLanguageModelUsage = {
   completionTokens?: number;
   reasoningTokens?: number;
   cachedInputTokens?: number;
+  costUsd?: number;
+  contextWindow?: number;
 };
 
 export type DomainProviderMetadata = Record<string, unknown>;

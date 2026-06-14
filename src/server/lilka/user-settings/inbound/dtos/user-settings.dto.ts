@@ -6,7 +6,6 @@ import { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
 export const UpdateUserSettingsSchema = z.object({
   id: z.uuid(),
   defaultTemperature: z.number().min(0).max(2).optional(),
-  defaultMaxTokens: z.number().int().positive().optional(),
   defaultTopP: z.number().min(0).max(1).optional(),
   defaultPresencePenalty: z.number().min(-2).max(2).optional(),
   defaultFrequencyPenalty: z.number().min(-2).max(2).optional(),
@@ -30,7 +29,6 @@ export const QueryModelPreferencesSchema = z.uuid();
 export const UserSettingsResponseSchema = z.object({
   id: z.uuid(),
   defaultTemperature: z.number().nullable(),
-  defaultMaxTokens: z.number().nullable(),
   defaultTopP: z.number().nullable(),
   defaultPresencePenalty: z.number().nullable(),
   defaultFrequencyPenalty: z.number().nullable(),
@@ -49,7 +47,6 @@ export const RemoveModelPreferenceResponseSchema = z.boolean();
 
 export const SaveRemotePreferencesSchema = z.object({
   defaultTemperature: z.number().min(0).max(2).optional(),
-  defaultMaxTokens: z.number().int().positive().nullable().optional(),
   defaultTopP: z.number().min(0).max(1).nullable().optional(),
   defaultPresencePenalty: z.number().min(-2).max(2).nullable().optional(),
   defaultFrequencyPenalty: z.number().min(-2).max(2).nullable().optional(),
@@ -67,7 +64,6 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
   return {
     id: entity.id,
     defaultTemperature: entity.defaultTemperature ?? null,
-    defaultMaxTokens: entity.defaultMaxTokens ?? null,
     defaultTopP: entity.defaultTopP ?? null,
     defaultPresencePenalty: entity.defaultPresencePenalty ?? null,
     defaultFrequencyPenalty: entity.defaultFrequencyPenalty ?? null,

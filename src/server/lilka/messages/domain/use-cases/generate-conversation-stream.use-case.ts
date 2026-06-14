@@ -8,6 +8,7 @@ import { ConversationSurface } from '@/server/shared/enums/conversations/convers
 import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type { LocalAttachmentRef, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
@@ -145,7 +146,6 @@ export class GenerateConversationStreamUseCase {
         history: activeContextHistory,
         currentPrompt: parsedPrompt,
         model: agent.model,
-        maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
         contextOverhead: [memoryContext],
       });
       history = preparedContext.history;
@@ -155,7 +155,6 @@ export class GenerateConversationStreamUseCase {
         history: activeContextHistory,
         currentPrompt: parsedPrompt,
         model: agent.model,
-        maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
       });
     }
 
@@ -199,6 +198,16 @@ export class GenerateConversationStreamUseCase {
       const generation = yield* this.streamCollector.forward(resultStream, undefined, (text) => {
         partialText += text;
       });
+
+      if (generation.usage && agent.model) {
+        generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
+          inputTokens: generation.usage.inputTokens,
+          outputTokens: generation.usage.outputTokens,
+          pricePerMTokensIn: agent.model.pricePerMTokensIn,
+          pricePerMTokensOut: agent.model.pricePerMTokensOut,
+        });
+        generation.usage.contextWindow = agent.model.contextWindow ?? undefined;
+      }
 
       await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
       assistantPersisted = true;

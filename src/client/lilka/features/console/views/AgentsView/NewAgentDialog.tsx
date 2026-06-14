@@ -244,7 +244,6 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
             systemPrompt: trimmedSystemPrompt,
             temperature: 0.7,
             topP: 0.95,
-            maxTokens: 4096,
             frequencyPenalty: 0,
           }),
     });
