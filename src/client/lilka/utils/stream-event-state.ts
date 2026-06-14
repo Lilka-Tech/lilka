@@ -30,6 +30,15 @@ export interface StreamUiState {
   currentReasoningPart: (StreamUiPart & { type: 'reasoning' }) | null;
   currentAgentName: string | null;
   currentStepName: string | null;
+  usage?: {
+    inputTokens?: number;
+    outputTokens?: number;
+    totalTokens?: number;
+    cachedInputTokens?: number;
+    reasoningTokens?: number;
+    costUsd?: number;
+    contextWindow?: number;
+  } | null;
 }
 
 export type ParsedStreamUiEvent =
@@ -40,6 +49,7 @@ export type ParsedStreamUiEvent =
   | { type: 'tool-call'; rawEvent: Record<string, unknown> }
   | { type: 'tool-result'; rawEvent: Record<string, unknown> }
   | { type: 'step-start'; rawEvent: Record<string, unknown> }
+  | { type: 'finish'; usage?: StreamUiState['usage']; rawEvent: Record<string, unknown> }
   | { type: 'error'; message: string; rawEvent: Record<string, unknown> };
 
 export function createStreamUiState(): StreamUiState {
@@ -57,6 +67,7 @@ export function createStreamUiState(): StreamUiState {
     currentReasoningPart: null,
     currentAgentName: null,
     currentStepName: null,
+    usage: null,
   };
 }
 
@@ -77,6 +88,7 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
     return { type: 'tool-result', rawEvent: event };
   }
   if (type === 'step-start') return { type, rawEvent: event };
+  if (type === 'finish') return { type, usage: event.totalUsage as StreamUiState['usage'], rawEvent: event };
   if (type === 'error') return { type, message: extractStreamEventErrorMessage(event.error ?? event), rawEvent: event };
   return null;
 }
@@ -135,6 +147,11 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
 
   if (parsed.type === 'reasoning-end') {
     closeReasoningPart(state);
+    return state;
+  }
+
+  if (parsed.type === 'finish') {
+    state.usage = parsed.usage;
     return state;
   }
 

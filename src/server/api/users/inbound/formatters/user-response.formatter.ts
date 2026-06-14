@@ -25,7 +25,6 @@ export function toSellerProfileOutput(seller: SellerProfile) {
 export function toUserPreferencesOutput(user: UserEntity) {
   return {
     defaultTemperature: user.defaultTemperature,
-    defaultMaxTokens: user.defaultMaxTokens,
     defaultTopP: user.defaultTopP,
     defaultPresencePenalty: user.defaultPresencePenalty,
     defaultFrequencyPenalty: user.defaultFrequencyPenalty,

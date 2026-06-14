@@ -8,9 +8,6 @@ export class UserSettingsEntity {
   @Column({ type: 'float', default: 0.7 })
   defaultTemperature!: number;
 
-  @Column({ nullable: true })
-  defaultMaxTokens?: number;
-
   @Column({ type: 'float', nullable: true })
   defaultTopP?: number;
 

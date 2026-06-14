@@ -26,7 +26,15 @@ export interface AgentMsgProps {
   /** Optional handoff banner text (e.g. "Scout passou contexto para Quant"). */
   handoff?: string;
   /** Footer monospace metrics. */
-  tokens?: string;
+  usage?: {
+    inputTokens?: number;
+    outputTokens?: number;
+    totalTokens?: number;
+    cachedInputTokens?: number;
+    reasoningTokens?: number;
+    costUsd?: number;
+    contextWindow?: number;
+  } | null;
   duration?: string;
   /** Reduces font size — used inside multi-column grids. */
   compact?: boolean;
@@ -51,7 +59,7 @@ export const AgentMsg = memo(function AgentMsg({
   tools = [],
   parts,
   handoff,
-  tokens,
+  usage,
   duration,
   compact = false,
   groupByAgent = false,
@@ -61,6 +69,36 @@ export const AgentMsg = memo(function AgentMsg({
   const displayBody = stripInlineReasoningTags(messageContentToText(body));
   const renderParts = useMemo(() => buildRenderParts(parts, displayBody, tools), [parts, displayBody, tools]);
   const displayAgentName = agentName.trim() || 'Agente';
+
+  const tokenInfo = useMemo(() => {
+    if (!usage) return null;
+    const total = usage.totalTokens ?? (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
+    if (total === 0) return null;
+
+    const parts: string[] = [];
+    if (usage.inputTokens) {
+      let input = `${usage.inputTokens} de entrada`;
+      if (usage.cachedInputTokens) input += ` (${usage.cachedInputTokens} cache)`;
+      parts.push(input);
+    }
+    if (usage.outputTokens) {
+      let output = `${usage.outputTokens} de saída`;
+      if (usage.reasoningTokens) output += ` (${usage.reasoningTokens} raciocínio)`;
+      parts.push(output);
+    }
+    if (usage.contextWindow) {
+      parts.push(`Janela de contexto: ${new Intl.NumberFormat('pt-BR').format(usage.contextWindow)}`);
+    }
+    if (usage.costUsd != null) {
+      parts.push(`Custo estimado: $${usage.costUsd.toFixed(4)}`);
+    }
+
+    return {
+      total,
+      tooltip: parts.join('\n'),
+      cost: usage.costUsd != null ? `$${usage.costUsd.toFixed(4)}` : null,
+    };
+  }, [usage]);
 
   const content = (
     <>
@@ -93,7 +131,7 @@ export const AgentMsg = memo(function AgentMsg({
         </div>
       )}
 
-      {(tokens || duration) && (
+      {(tokenInfo || duration) && (
         <div
           style={{
             marginTop: 6,
@@ -106,7 +144,11 @@ export const AgentMsg = memo(function AgentMsg({
           }}
         >
           {duration && <span title={`Duração: ${duration}`}>{duration}</span>}
-          {tokens && <span title={`${tokens} tokens`}>{tokens} tok</span>}
+          {tokenInfo && (
+            <span title={tokenInfo.tooltip} style={{ cursor: 'help' }}>
+              {tokenInfo.total} tok {tokenInfo.cost && `· ${tokenInfo.cost}`}
+            </span>
+          )}
         </div>
       )}
     </>

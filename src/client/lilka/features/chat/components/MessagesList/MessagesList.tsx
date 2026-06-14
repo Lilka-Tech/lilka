@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg, type AgentMsgPart, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
+import { StreamingIndicator } from '@/client/lilka/components/molecules/StreamingIndicator';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
@@ -173,7 +174,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
                 tools={tools}
                 parts={parts}
                 handoff={msg.handoff}
-                tokens={msg.tokens}
+                usage={msg.usage as any}
                 duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
                 groupByAgent={conversation.kind === 'agency'}
                 hideIdentity={conversation.kind !== 'agency'}
@@ -192,6 +193,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
 
         {streaming && (
           <div role="status" aria-label="Resposta em andamento">
+            <StreamingIndicator />
             <AgentMsg
               agentName={assistantEntry.name}
               agentColor={assistantEntry.color}
@@ -199,6 +201,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
               body={streaming.text}
               tools={streaming.toolCalls}
               parts={streaming.parts}
+              usage={streaming.usage}
               groupByAgent={conversation.kind === 'agency'}
               hideIdentity={conversation.kind !== 'agency'}
             />

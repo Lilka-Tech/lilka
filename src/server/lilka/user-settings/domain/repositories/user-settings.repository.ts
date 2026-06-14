@@ -19,7 +19,6 @@ export type RemoveModelPreferenceData = {
 
 export type UserSettingsUpdatePayload = {
   defaultTemperature?: number;
-  defaultMaxTokens?: number;
   defaultTopP?: number;
   defaultPresencePenalty?: number;
   defaultFrequencyPenalty?: number;

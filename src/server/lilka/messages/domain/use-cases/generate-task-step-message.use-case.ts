@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type {
   AssistantGenerationResult,
   LocalAttachmentRef,
@@ -161,6 +162,17 @@ export class GenerateTaskStepMessageUseCase {
           partialText += text;
         },
       );
+
+      if (generation.usage && agent.model) {
+        generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
+          inputTokens: generation.usage.inputTokens,
+          outputTokens: generation.usage.outputTokens,
+          pricePerMTokensIn: agent.model.pricePerMTokensIn,
+          pricePerMTokensOut: agent.model.pricePerMTokensOut,
+        });
+        generation.usage.contextWindow = agent.model.contextWindow ?? undefined;
+      }
+
       const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, generation);
       assistantPersisted = true;
 

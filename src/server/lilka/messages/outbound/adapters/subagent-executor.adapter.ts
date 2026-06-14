@@ -72,6 +72,16 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     const result = await this.startStream(model, systemPrompt, prompt, parentAgent, userSettings, depth, params.abortSignal);
     const generation = yield* this.processStream(result, subagentId, depth, parentAgent, model, userSettings, params.abortSignal);
 
+    if (generation.usage && model) {
+      generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
+        inputTokens: generation.usage.inputTokens,
+        outputTokens: generation.usage.outputTokens,
+        pricePerMTokensIn: model.pricePerMTokensIn,
+        pricePerMTokensOut: model.pricePerMTokensOut,
+      });
+      generation.usage.contextWindow = model.contextWindow ?? undefined;
+    }
+
     yield { type: 'subagent-done', subagentId, depth, result: generation.text };
     return generation;
   }
@@ -173,7 +183,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
 
     return streamText({
       temperature: parentAgent?.temperature ?? userSettings?.defaultTemperature,
-      maxOutputTokens: parentAgent?.maxTokens ?? userSettings?.defaultMaxTokens,
       topP: parentAgent?.topP ?? userSettings?.defaultTopP,
       presencePenalty: parentAgent?.presencePenalty ?? userSettings?.defaultPresencePenalty,
       frequencyPenalty: parentAgent?.frequencyPenalty ?? userSettings?.defaultFrequencyPenalty,
@@ -190,7 +199,9 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       system: await this.buildSystemPrompt(systemPrompt, parentAgent, resolvedCapabilities),
       messages: [{ role: 'user', content: prompt }],
       tools,
-      stopWhen: stepCountIs(Object.keys(tools).length > 0 ? 25 : 1),
+      // @ts-ignore
+      experimental_continueSteps: true,
+      maxSteps: 100,
     });
   }
 

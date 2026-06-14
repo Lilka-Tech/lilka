@@ -9,7 +9,6 @@ type BoundHistoryInput = {
   history: MessageEntity[];
   currentPrompt: ParsedUserPrompt[];
   model: ModelEntity;
-  maxOutputTokens?: number | null;
   contextOverhead?: string[];
 };
 
@@ -50,10 +49,9 @@ export class ConversationHistoryWindowService {
     if (!input.model.contextWindow || input.model.contextWindow <= 0) return history;
 
     const currentPromptTokens = this.estimatePromptTokens(input.currentPrompt);
-    const outputTokens = input.maxOutputTokens ?? 0;
     const reserveTokens = this.env.lilkaAiHistoryContextReserveTokens;
     const contextOverheadTokens = this.estimateTextTokens((input.contextOverhead ?? []).filter(Boolean).join('\n'));
-    const historyBudget = input.model.contextWindow - currentPromptTokens - contextOverheadTokens - outputTokens - reserveTokens;
+    const historyBudget = input.model.contextWindow - currentPromptTokens - contextOverheadTokens - reserveTokens;
 
     if (historyBudget <= 0) return [];
 

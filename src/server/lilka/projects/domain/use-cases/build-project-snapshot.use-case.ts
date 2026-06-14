@@ -154,7 +154,6 @@ export class BuildProjectSnapshotUseCase {
           mcpUseMode: agent.mcpUseMode,
           modelRef,
           temperature: agent.temperature ?? null,
-          maxTokens: agent.maxTokens ?? null,
           topP: agent.topP ?? null,
           presencePenalty: agent.presencePenalty ?? null,
           frequencyPenalty: agent.frequencyPenalty ?? null,

@@ -22,7 +22,6 @@ export function buildAgentDuplicateInput(agent: AgentResponse): CreateAgentInput
       return [];
     }),
     temperature: agent.temperature ?? undefined,
-    maxTokens: agent.maxTokens ?? undefined,
     topP: agent.topP ?? undefined,
     presencePenalty: agent.presencePenalty ?? undefined,
     frequencyPenalty: agent.frequencyPenalty ?? undefined,

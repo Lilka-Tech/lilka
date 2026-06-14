@@ -6,7 +6,6 @@ export interface UpdateUserProfileCommand {
 
 export interface UpdateUserPreferencesCommand {
   defaultTemperature?: number;
-  defaultMaxTokens?: number | null;
   defaultTopP?: number | null;
   defaultPresencePenalty?: number | null;
   defaultFrequencyPenalty?: number | null;

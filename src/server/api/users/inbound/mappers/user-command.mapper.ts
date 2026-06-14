@@ -12,7 +12,6 @@ export function toUpdateUserProfileCommand(input: UpdateProfileInput): UpdateUse
 export function toUpdateUserPreferencesCommand(input: UpdatePreferencesInput): UpdateUserPreferencesCommand {
   return {
     defaultTemperature: input.defaultTemperature,
-    defaultMaxTokens: input.defaultMaxTokens,
     defaultTopP: input.defaultTopP,
     defaultPresencePenalty: input.defaultPresencePenalty,
     defaultFrequencyPenalty: input.defaultFrequencyPenalty,

@@ -103,7 +103,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [hiddenModelProviderIds, setHiddenModelProviderIds] = useState<Set<string>>(() => new Set());
   const [temperature, setTemperature] = useState(agent.temperature ?? 0.7);
   const [topP, setTopP] = useState(agent.topP ?? 0.95);
-  const [maxTokens, setMaxTokens] = useState(agent.maxTokens ?? 4096);
   const [frequencyPenalty, setFrequencyPenalty] = useState(agent.frequencyPenalty ?? 0);
   const [contextStrategy, setContextStrategy] = useState(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
 
@@ -119,7 +118,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setFallbackModelIds(normalizeFallbackModelIds(agent.fallbackModels?.map((model) => model.id) ?? agent.fallbackModelIds ?? [], agent.model?.id));
     setTemperature(agent.temperature ?? 0.7);
     setTopP(agent.topP ?? 0.95);
-    setMaxTokens(agent.maxTokens ?? 4096);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
   }, [
@@ -134,7 +132,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     agent.fallbackModels,
     agent.temperature,
     agent.topP,
-    agent.maxTokens,
     agent.frequencyPenalty,
     agent.contextStrategy,
   ]);
@@ -696,17 +693,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                 onChange={(v) => {
                   setTopP(v);
                   updateField('topP', v);
-                }}
-              />
-              <Slider
-                label="Máximo de tokens na resposta"
-                value={maxTokens}
-                max={16_000}
-                step={500}
-                format={(v) => v.toLocaleString()}
-                onChange={(v) => {
-                  setMaxTokens(Math.round(v));
-                  updateField('maxTokens', Math.round(v));
                 }}
               />
               <Slider

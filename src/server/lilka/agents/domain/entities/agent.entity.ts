@@ -68,9 +68,6 @@ export class AgentEntity {
   @ZodColumn({ type: 'float', nullable: true }, z.number().nullable().optional())
   temperature?: number | null;
 
-  @ZodColumn({ nullable: true }, z.number().int().positive().nullable().optional())
-  maxTokens?: number | null;
-
   @ZodColumn({ type: 'float', nullable: true }, z.number().nullable().optional())
   topP?: number | null;
 

@@ -17,7 +17,6 @@ export class UpdateUserPreferencesUseCase {
     const user = await this.userRepository.findByExternalIdentity(externalIdentity);
     if (!user) throw new NotFoundException('User not found');
     if (data.defaultTemperature !== undefined) user.defaultTemperature = data.defaultTemperature;
-    if (data.defaultMaxTokens !== undefined) user.defaultMaxTokens = data.defaultMaxTokens ?? null;
     if (data.defaultTopP !== undefined) user.defaultTopP = data.defaultTopP ?? null;
     if (data.defaultPresencePenalty !== undefined) user.defaultPresencePenalty = data.defaultPresencePenalty ?? null;
     if (data.defaultFrequencyPenalty !== undefined) user.defaultFrequencyPenalty = data.defaultFrequencyPenalty ?? null;

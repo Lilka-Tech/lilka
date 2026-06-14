@@ -113,7 +113,6 @@ export class AiAdapter implements AiContract {
           history,
           currentPrompt: parsedPrompt,
           model,
-          maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
           contextOverhead: [systemPrompt, '~'.repeat(toolOverhead), this.stringifyForHistoryBudget(providerOptions)],
         });
         this.logger.info(
@@ -387,7 +386,6 @@ export class AiAdapter implements AiContract {
   private toCallSettings(agent: AgentEntity | undefined, userSettings: UserSettingsEntity, abortSignal?: AbortSignal): CallSettings {
     return {
       temperature: this.optionalNumber(agent?.temperature ?? userSettings.defaultTemperature),
-      maxOutputTokens: this.optionalNumber(agent?.maxTokens ?? userSettings.defaultMaxTokens),
       topP: this.optionalNumber(agent?.topP ?? userSettings.defaultTopP),
       presencePenalty: this.optionalNumber(agent?.presencePenalty ?? userSettings.defaultPresencePenalty),
       frequencyPenalty: this.optionalNumber(agent?.frequencyPenalty ?? userSettings.defaultFrequencyPenalty),
