@@ -42,15 +42,23 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     Object.assign(tools, this.buildDirectTools(directNames, options));
 
     if (options?.taskContext?.agencyId) {
-      tools['delegate_task'] = tool({
+      tools['send_task'] = tool({
         description:
-          'Delegate a specific task payload or instruction to the next step/agent in the agency workflow. Call this multiple times to create parallel sub-tasks for the executor.',
-        inputSchema: jsonSchema<{ instruction: string }>({
+          'Continues the agency workflow by sending a specific instruction or sub-task to another team member. Use this to maintain proper continuity or distribute work dynamically. You can target specific members by their stepId from the Team Overview context.',
+        inputSchema: jsonSchema<{ instruction: string; targetStepId?: string | null }>({
           type: 'object',
-          properties: { instruction: { type: 'string' } },
+          properties: {
+            instruction: { type: 'string', description: 'The specific task, instruction or feedback to be processed by the recipient.' },
+            targetStepId: {
+              type: 'string',
+              nullable: true,
+              description: 'The stepId of the team member who should receive this task. If omitted, it will follow the default sequence.',
+            },
+          },
           required: ['instruction'],
         }),
-        execute: async ({ instruction }) => `Successfully scheduled delegated task for instruction: ${instruction.slice(0, 50)}...`,
+        execute: async ({ instruction, targetStepId }) =>
+          `Successfully scheduled task continuity for ${targetStepId ? `member ${targetStepId}` : 'the next member'} with instruction: ${instruction.slice(0, 50)}...`,
       }) as unknown as DomainToolSet[string];
     }
 

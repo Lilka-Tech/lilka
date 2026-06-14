@@ -199,7 +199,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       system: await this.buildSystemPrompt(systemPrompt, parentAgent, resolvedCapabilities),
       messages: [{ role: 'user', content: prompt }],
       tools,
-      // @ts-ignore
+      // @ts-expect-error
       experimental_continueSteps: true,
       maxSteps: 100,
     });

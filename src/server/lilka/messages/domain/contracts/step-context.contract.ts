@@ -5,6 +5,16 @@ export type TaskStepMessageContext = {
   agentId: string;
   agentName?: string | null;
   agencyId?: string | null;
+  agencyWorkflow?: {
+    name: string;
+    description: string;
+    members: Array<{
+      stepId: string;
+      stepName: string;
+      roleDescription: string | null;
+      agentName: string;
+    }>;
+  } | null;
 };
 
 export abstract class StepContextContract {

@@ -137,5 +137,5 @@ export type TaskStepMessageResult = {
   messageId: string;
   output: string;
   usage?: DomainLanguageModelUsage;
-  delegatedTasks?: string[];
+  sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
 };

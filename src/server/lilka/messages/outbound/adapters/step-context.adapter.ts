@@ -1,16 +1,44 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
 import { StepContextContract, type TaskStepMessageContext } from '../../domain/contracts/step-context.contract';
 
 @Injectable()
 export class StepContextAdapter implements StepContextContract {
-  constructor(private readonly queryStepByIdUseCase: QueryStepByIdUseCase) {}
+  constructor(
+    private readonly queryStepByIdUseCase: QueryStepByIdUseCase,
+    private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
+  ) {}
 
   async queryTaskStepContext(stepId: string): Promise<TaskStepMessageContext> {
     const step = await this.queryStepByIdUseCase.execute(stepId);
     if (!step) throw new NotFoundException(`Step not found: ${stepId}`);
     const agentId = step.agentId ?? step.agent?.id;
     if (!agentId) throw new BadRequestException(`Step "${step.name}" has no agent configured.`);
+
+    let agencyWorkflow: TaskStepMessageContext['agencyWorkflow'] = null;
+
+    if (step.agencyId) {
+      try {
+        const agency = await this.queryAgencyByIdUseCase.execute(step.agencyId);
+        if (agency) {
+          agencyWorkflow = {
+            name: agency.name,
+            description: agency.description,
+            members: (agency.steps ?? [])
+              .filter((s) => s.agentId || s.agent)
+              .map((s) => ({
+                stepId: s.id,
+                stepName: s.name,
+                roleDescription: s.description ?? null,
+                agentName: s.agent?.name ?? 'Unknown Agent',
+              })),
+          };
+        }
+      } catch (e) {
+        // Silently fail if agency cannot be loaded to avoid breaking the core flow
+      }
+    }
 
     return {
       id: step.id,
@@ -19,6 +47,7 @@ export class StepContextAdapter implements StepContextContract {
       agentId,
       agentName: step.agent?.name ?? null,
       agencyId: step.agencyId ?? null,
+      agencyWorkflow,
     };
   }
 }
