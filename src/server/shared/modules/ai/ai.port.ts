@@ -116,6 +116,13 @@ export class AiPort {
         baseURL: baseUrl,
       }).chatModel(modelName),
 
+    [ProviderName.NVIDIA_NIM]: (modelName, apiKey, baseUrl) =>
+      createOpenAICompatible({
+        name: ProviderName.NVIDIA_NIM,
+        apiKey,
+        baseURL: baseUrl,
+      }).chatModel(modelName),
+
     [ProviderName.OPENROUTER]: (modelName, apiKey) => createOpenRouter({ apiKey })(modelName),
 
     [ProviderName.OPENCODE]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),

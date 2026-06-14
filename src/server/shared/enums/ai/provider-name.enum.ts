@@ -20,4 +20,5 @@ export enum ProviderName {
   FIREWORKS = 'fireworks',
   CEREBRAS = 'cerebras',
   SAMBANOVA = 'sambanova',
+  NVIDIA_NIM = 'nvidia-nim',
 }

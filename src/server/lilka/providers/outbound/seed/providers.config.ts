@@ -72,6 +72,11 @@ export const OLLAMA_CONFIG = {
   baseUrl: 'http://localhost:11434/v1',
 } as const;
 
+export const NVIDIA_NIM_CONFIG = {
+  name: ProviderName.NVIDIA_NIM,
+  baseUrl: 'https://integrate.api.nvidia.com/v1',
+} as const;
+
 export const ALL_PROVIDER_CONFIGS = [
   OPENCODE_CONFIG,
   OPENROUTER_CONFIG,
@@ -86,4 +91,5 @@ export const ALL_PROVIDER_CONFIGS = [
   HUGGINGFACE_CONFIG,
   LMSTUDIO_CONFIG,
   OLLAMA_CONFIG,
+  NVIDIA_NIM_CONFIG,
 ] satisfies ProviderSeedConfig[];
