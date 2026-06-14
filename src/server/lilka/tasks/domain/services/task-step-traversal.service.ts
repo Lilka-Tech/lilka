@@ -3,14 +3,13 @@ import type { ExecutableAgencyStep, ExecutionRuntime, ParallelBranchResult, Step
 import { AgencyContract } from '../contracts/agency.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { isTaskCancelledError } from '../errors/task-cancelled.error';
+import { TaskRepository } from '../repositories/task.repository';
 import { QualityGateEvaluator } from './quality-gate-evaluator.service';
 import { StepPreparationService } from './step-preparation.service';
 import { StepStateManager } from './step-state-manager.service';
 import { TaskCancellationHandler } from './task-cancellation-handler.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 import { accumulateStepUsage } from './task-usage.helper';
-
-import { TaskRepository } from '../repositories/task.repository';
 
 @Injectable()
 export class TaskStepTraversalService {
@@ -97,7 +96,7 @@ export class TaskStepTraversalService {
     const repeatCount = step.isQualityGate ? 1 : this.prep.executionCount(step);
     let currentInput = input;
     let lastAttempt = 0;
-    let delegatedTasks: string[] | undefined = undefined;
+    let delegatedTasks: string[] | undefined;
 
     for (let repeat = 0; repeat < repeatCount; repeat += 1) {
       await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);

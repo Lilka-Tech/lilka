@@ -10,10 +10,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
-import { type FilesystemRestoreFailure, type FilesystemRestoreResult, LocalFilesystemContract } from '../../domain/contracts/local-filesystem.contract';
+import { LocalFilesystemContract } from '../../domain/contracts/local-filesystem.contract';
 import { LocalFilesystemMapper } from '../mappers/local-filesystem.mapper';
 
 @Injectable()
@@ -25,7 +25,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     private readonly mapper: LocalFilesystemMapper,
   ) {}
 
-  async listDirectory(dirPath: string): Promise<FilesystemSnapshotEntity[]> {
+  async listDirectory(dirPath: string): Promise<FilesystemEntryEntity[]> {
     this.logger.info(`Listing directory ${dirPath}`);
 
     const validatedPath = await this.fileValidation.validatePath(dirPath);
@@ -35,7 +35,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
       this.handleFilesystemError(`open directory ${dirPath}`, dirError);
     }
 
-    const entries: FilesystemSnapshotEntity[] = [];
+    const entries: FilesystemEntryEntity[] = [];
 
     for await (const entry of dir) {
       const fullPath = join(validatedPath, entry.name);
@@ -53,7 +53,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entries;
   }
 
-  async readFile(filePath: string): Promise<FilesystemSnapshotEntity> {
+  async readFile(filePath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Reading file ${filePath}`);
 
     const validatedPath = await this.fileValidation.validatePath(filePath);
@@ -68,7 +68,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async readFileBinary(filePath: string): Promise<FilesystemSnapshotEntity> {
+  async readFileBinary(filePath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Reading binary file ${filePath}`);
 
     const validatedPath = await this.fileValidation.validatePath(filePath);
@@ -97,7 +97,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return buffer;
   }
 
-  async getFileStat(filePath: string): Promise<FilesystemSnapshotEntity> {
+  async getFileStat(filePath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Getting file stat for ${filePath}`);
 
     const validatedPath = await this.fileValidation.validatePath(filePath);
@@ -107,7 +107,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async writeFile(filePath: string, content: string): Promise<FilesystemSnapshotEntity> {
+  async writeFile(filePath: string, content: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Writing file ${filePath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
@@ -125,7 +125,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async writeRawFile(filePath: string, content: Buffer): Promise<FilesystemSnapshotEntity> {
+  async writeRawFile(filePath: string, content: Buffer): Promise<FilesystemEntryEntity> {
     this.logger.info(`Writing raw file ${filePath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
@@ -143,7 +143,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async deleteFile(filePath: string): Promise<FilesystemSnapshotEntity> {
+  async deleteFile(filePath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Deleting file ${filePath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
@@ -168,7 +168,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async deleteDirectory(dirPath: string): Promise<FilesystemSnapshotEntity> {
+  async deleteDirectory(dirPath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Deleting directory ${dirPath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
@@ -196,7 +196,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async createDirectory(dirPath: string): Promise<FilesystemSnapshotEntity> {
+  async createDirectory(dirPath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Creating directory ${dirPath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
@@ -216,7 +216,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async movePath(sourcePath: string, destinationPath: string): Promise<FilesystemSnapshotEntity> {
+  async movePath(sourcePath: string, destinationPath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Moving path from ${sourcePath} to ${destinationPath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
@@ -239,7 +239,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async copyPath(sourcePath: string, destinationPath: string): Promise<FilesystemSnapshotEntity> {
+  async copyPath(sourcePath: string, destinationPath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Copying path from ${sourcePath} to ${destinationPath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
@@ -266,80 +266,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async restore(snapshots: FilesystemSnapshotEntity[]): Promise<FilesystemRestoreResult> {
-    this.logger.info({ count: snapshots.length }, 'Restoring filesystem state from snapshots');
-
-    const restoredPaths: string[] = [];
-    const failures: FilesystemRestoreFailure[] = [];
-
-    for (const snapshot of snapshots) {
-      const [_, error] = await ResultHelper.execute(() => this.restoreSnapshot(snapshot));
-
-      if (error) {
-        failures.push({
-          path: snapshot.path ?? '',
-          message: this.getErrorMessage(error),
-        });
-        continue;
-      }
-
-      restoredPaths.push(snapshot.path);
-    }
-
-    const failedCount = failures.length;
-    const restoredCount = restoredPaths.length;
-    const status = failedCount === 0 ? 'success' : restoredCount === 0 ? 'failed' : 'partial';
-    const result: FilesystemRestoreResult = {
-      operation: 'restore',
-      status,
-      success: status === 'success',
-      path: snapshots[0]?.path ?? '',
-      size: snapshots.length,
-      existedBefore: true,
-      isDirectory: snapshots.some((snapshot) => snapshot.isDirectory),
-      totalCount: snapshots.length,
-      restoredCount,
-      failedCount,
-      restoredPaths,
-      failures,
-    };
-
-    this.logger.info({ count: snapshots.length, status, restoredCount, failedCount }, 'Filesystem state restore completed from snapshots');
-    return result;
-  }
-
-  private async restoreSnapshot(snapshot: FilesystemSnapshotEntity): Promise<void> {
-    if (!snapshot.path) {
-      throw new BadRequestException('Snapshot path is required');
-    }
-
-    const validatedPath = await this.fileValidation.validateWritablePath(snapshot.path);
-
-    if (snapshot.isDirectory) {
-      if (snapshot.existedBefore) {
-        await mkdir(validatedPath, { recursive: true });
-      } else {
-        await this.removeIfPresent(validatedPath, { recursive: true });
-      }
-      return;
-    }
-
-    if (snapshot.content !== null && snapshot.content !== undefined) {
-      await this.ensureDirectoryExists(dirname(validatedPath));
-      await writeFile(validatedPath, snapshot.content, 'utf-8');
-    } else if (!snapshot.existedBefore) {
-      await this.removeIfPresent(validatedPath);
-    }
-  }
-
-  private async removeIfPresent(path: string, options: { recursive?: boolean } = {}): Promise<void> {
-    const [_, error] = await ResultHelper.execute(() => rm(path, { recursive: options.recursive, force: false }));
-    if (!error) return;
-    if (this.isErrnoException(error) && error.code === 'ENOENT') return;
-    throw error;
-  }
-
-  private async getPopulatedEntity(path: string, content?: Buffer | string): Promise<FilesystemSnapshotEntity> {
+  private async getPopulatedEntity(path: string, content?: Buffer | string): Promise<FilesystemEntryEntity> {
     const [stats, error] = await ResultHelper.execute(() => stat(path));
     if (error) {
       this.handleFilesystemError(`get entity metadata for ${path}`, error);
@@ -380,9 +307,5 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
 
   private isErrnoException(error: unknown): error is NodeJS.ErrnoException {
     return error instanceof Error && typeof (error as NodeJS.ErrnoException).code === 'string';
-  }
-
-  private getErrorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
   }
 }

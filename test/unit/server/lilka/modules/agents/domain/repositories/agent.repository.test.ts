@@ -4,6 +4,50 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AgentRepository', () => {
+  it('creates tool-call permissions in a transaction when creating an agent', async () => {
+    const agent = { id: 'agent-1', name: 'Agent' } as any;
+    const agentTransactionRepository = {
+      save: mock(async () => agent),
+    };
+    const permissionTransactionRepository = {
+      create: mock((data: unknown) => data),
+      save: mock(async (data: unknown) => data),
+    };
+    const manager = {
+      getRepository: mock((entity: { name: string }) => (entity.name === 'AgentEntity' ? agentTransactionRepository : permissionTransactionRepository)),
+    };
+    const transaction = mock(async (callback: (input: typeof manager) => Promise<unknown>) => callback(manager));
+    const agentRepository = {
+      findOne: mock(async () => agent),
+      save: mock(async () => agent),
+    };
+    const permissionRepository = {
+      manager: { transaction },
+    };
+    const modelRepository = {
+      find: mock(async () => []),
+    };
+    const repository = new AgentRepository(agentRepository as any, permissionRepository as any, modelRepository as any, createPinoLoggerMock() as any);
+
+    const result = await repository.createAgent({
+      name: 'Agent',
+      description: 'Agent description',
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1' },
+        { kind: ToolCallPermissionKind.MCP, mcpId: 'mcp-1' },
+      ] as any,
+    });
+
+    expect(result).toBe(agent);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(agentRepository.save).not.toHaveBeenCalled();
+    expect(agentTransactionRepository.save).toHaveBeenCalledWith({ name: 'Agent', description: 'Agent description' });
+    expect(permissionTransactionRepository.save).toHaveBeenCalledWith([
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1', mcpId: null, skillId: null },
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.MCP, toolId: null, mcpId: 'mcp-1', skillId: null },
+    ]);
+  });
+
   it('replaces tool-call permissions in a transaction when updating an agent', async () => {
     const agent = { id: 'agent-1', name: 'Agent' } as any;
     const agentTransactionRepository = {
@@ -25,7 +69,10 @@ describe('AgentRepository', () => {
     const permissionRepository = {
       manager: { transaction },
     };
-    const repository = new AgentRepository(agentRepository as any, permissionRepository as any, createPinoLoggerMock() as any);
+    const modelRepository = {
+      find: mock(async () => []),
+    };
+    const repository = new AgentRepository(agentRepository as any, permissionRepository as any, modelRepository as any, createPinoLoggerMock() as any);
 
     const result = await repository.updateAgent('agent-1' as any, {
       name: 'Updated',
@@ -41,8 +88,8 @@ describe('AgentRepository', () => {
     expect(agentTransactionRepository.update).toHaveBeenCalledWith('agent-1', { name: 'Updated' });
     expect(permissionTransactionRepository.delete).toHaveBeenCalledWith({ agentId: 'agent-1' });
     expect(permissionTransactionRepository.save).toHaveBeenCalledWith([
-      { agentId: 'agent-1', kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1', mcpId: null },
-      { agentId: 'agent-1', kind: ToolCallPermissionKind.MCP, toolId: null, mcpId: 'mcp-1' },
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1', mcpId: null, skillId: null },
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.MCP, toolId: null, mcpId: 'mcp-1', skillId: null },
     ]);
   });
 });

@@ -32,6 +32,9 @@ export class MemoryScopeSettingEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   config?: Record<string, unknown> | null;
 
+  @Column({ type: 'datetime', nullable: true })
+  lastConsolidationAt?: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

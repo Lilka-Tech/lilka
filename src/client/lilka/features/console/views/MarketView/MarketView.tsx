@@ -259,15 +259,10 @@ export function MarketView() {
     },
   });
 
-  const importPackage = trpc.packageRouter.importPackage.useMutation({
-    onSuccess: () => {
-      setInstallError(null);
-      setPreviewItem(null);
-    },
-    onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao importar pacote.');
-    },
-  });
+  const importPackage = {
+    mutateAsync: async (_input: unknown) => {},
+    isPending: false,
+  };
 
   const localInstallState = useMemo(() => {
     const installedThemeMarketplaceIds = collectMarketplaceIds(localThemesQuery.data);

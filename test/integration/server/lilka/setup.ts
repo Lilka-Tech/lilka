@@ -8,7 +8,7 @@ import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
-import { PackagesModule } from '@/server/lilka/packages/packages.module';
+import { AgentBindingsMigrationBootstrap } from '@/server/lilka/project-capabilities/outbound/bootstrap/agent-bindings-migration.bootstrap';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -60,6 +60,9 @@ export async function createTestApp(modules: any[] = []) {
   try {
     builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
   } catch {}
+  try {
+    builder.overrideProvider(AgentBindingsMigrationBootstrap).useClass(NoOpSeed);
+  } catch {}
 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();
@@ -72,7 +75,6 @@ import { ImprovementsModule } from '@/server/lilka/improvements/improvements.mod
 import { LspModule } from '@/server/lilka/lsp/lsp.module';
 import { McpsModule } from '@/server/lilka/mcps/mcps.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
-import { MemoryStrategiesModule } from '@/server/lilka/memory-strategies/memory-strategies.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
 
@@ -88,11 +90,9 @@ export const modules = {
   triggers: TriggersModule,
   agencies: AgencyModule,
   tasks: TasksModule,
-  packages: PackagesModule,
   messages: MessagesModule,
   lsp: LspModule,
   mcps: McpsModule,
-  'memory-strategies': MemoryStrategiesModule,
   memories: MemoriesModule,
   improvements: ImprovementsModule,
   filesystem: FilesystemModule,

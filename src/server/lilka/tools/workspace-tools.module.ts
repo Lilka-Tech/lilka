@@ -4,6 +4,7 @@ import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
+import { ModelsModule } from '../models/models.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { SkillsModule } from '../skills/skills.module';
 import { StepsModule } from '../steps/steps.module';
@@ -19,6 +20,7 @@ import { AgentTools } from './outbound/tools/lilka/agent.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
 import { McpTools } from './outbound/tools/lilka/mcp.tools';
 import { MemoryTools } from './outbound/tools/lilka/memory.tools';
+import { ModelTools } from './outbound/tools/lilka/model.tools';
 import { ProjectTools } from './outbound/tools/lilka/project.tools';
 import { SkillTools } from './outbound/tools/lilka/skill.tools';
 import { StepTools } from './outbound/tools/lilka/step.tools';
@@ -33,6 +35,7 @@ import { ToolsModule } from './tools.module';
     ToolsModule,
     AgencyModule,
     AgentsModule,
+    ModelsModule,
     StepsModule,
     CommandsModule,
     SkillsModule,
@@ -47,6 +50,7 @@ import { ToolsModule } from './tools.module';
     LilkaToolsOrchestrator,
     AgencyTools,
     AgentTools,
+    ModelTools,
     ProjectTools,
     StepTools,
     CommandTools,

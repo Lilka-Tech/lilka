@@ -1,6 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Repository } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
@@ -16,6 +20,8 @@ export class UpdateTaskUseCase {
     private readonly taskRepository: TaskRepository,
     @InjectPinoLogger(UpdateTaskUseCase.name)
     private readonly logger: PinoLogger,
+    @InjectRepository(AgentEntity)
+    private readonly agentRepo: Repository<AgentEntity>,
     @Optional() private readonly improvementSignals?: TaskImprovementSignalContract,
     @Optional() private readonly fireEventTrigger?: FireEventTriggerUseCase,
   ) {}
@@ -42,6 +48,12 @@ export class UpdateTaskUseCase {
 
   private async captureStepValidationSignals(task: TaskEntity, data: UpdateTaskInput): Promise<void> {
     if (!this.improvementSignals || !data.stepExecutions?.length) return;
+
+    // Prevent recursion: SYSTEM agents (Memory Manager, Improvement Manager) must not emit signals
+    if (task.agentId) {
+      const agent = await this.agentRepo.findOne({ where: { id: task.agentId as UUID }, select: ['type'] });
+      if (agent?.type === AgentType.SYSTEM) return;
+    }
 
     for (const record of data.stepExecutions) {
       const validation = record.validation;

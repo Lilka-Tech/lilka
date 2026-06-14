@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
+import { ProjectSnapshotSchema, ProjectSnapshotV1Schema } from '@/server/shared/schemas/project-snapshot.schema';
 
 export const CreateProjectSchema = z.object({
   name: z.string().min(1).max(100),
@@ -71,6 +73,33 @@ export const SaveRemoteProjectSchema = z.object({
 });
 export const SaveRemoteProjectsInputSchema = z.array(SaveRemoteProjectSchema);
 
+export const BuildProjectSnapshotInputSchema = z.object({ projectId: z.uuid() });
+export const ApplyProjectSnapshotInputSchema = z.object({
+  projectId: z.uuid(),
+  snapshot: ProjectSnapshotSchema,
+});
+export const GetProjectSyncStateInputSchema = z.object({ projectId: z.uuid() });
+export const LinkProjectToRemoteInputSchema = z.object({
+  projectId: z.uuid(),
+  remoteId: z.string().min(1),
+  remoteVersion: z.number().int().nonnegative().optional(),
+});
+export const ImportRemoteProjectSchema = SaveRemoteProjectSchema.extend({
+  snapshot: ProjectSnapshotSchema.optional(),
+});
+export const ImportRemoteProjectsInputSchema = z.array(ImportRemoteProjectSchema);
+
+export const ProjectSyncStateResponseSchema = z.object({
+  projectId: z.string(),
+  remoteId: z.string().nullable(),
+  remoteVersion: z.number(),
+  syncEnabled: z.boolean(),
+  lastSyncedAt: z.string().nullable(),
+  lastSyncStatus: z.enum(ProjectSyncStatus),
+  lastSyncError: z.string().nullable(),
+  pendingSyncPush: z.boolean(),
+});
+
 export type CreateProjectInput = z.infer<typeof CreateProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof UpdateProjectSchema>;
 export type LinkAgencyInput = z.infer<typeof LinkAgencySchema>;
@@ -81,3 +110,5 @@ export type AddConversationInput = z.infer<typeof AddConversationSchema>;
 export type RemoveConversationInput = z.infer<typeof RemoveConversationSchema>;
 export type ProjectListItemResponse = z.infer<typeof ProjectListItemResponseSchema>;
 export type ProjectDetailResponse = z.infer<typeof ProjectDetailResponseSchema>;
+export type ProjectSyncStateResponse = z.infer<typeof ProjectSyncStateResponseSchema>;
+export type ImportRemoteProjectInput = z.infer<typeof ImportRemoteProjectSchema>;

@@ -9,6 +9,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useSharedProjects } from '@/client/lilka/features/projects/hooks/useSharedProjects';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
@@ -31,9 +32,9 @@ type ToolItem = {
   group?: { id: string; name: string; slug: string; icon: string | null } | null;
 };
 
-type AgentSkillPermission = { id: string };
-type AgentToolPermission = { kind?: unknown; toolId?: unknown };
-type AgentMcpPermission = { kind?: unknown; mcpId?: unknown };
+type AgentToolPermission = { kind: ToolCallPermissionKind.TOOL; toolId: string };
+type AgentMcpPermission = { kind: ToolCallPermissionKind.MCP; mcpId: string };
+type AgentSkillPermission = { kind: ToolCallPermissionKind.SKILL; skillId: string };
 
 type McpItemData = {
   id: string;
@@ -54,24 +55,25 @@ type Section<T> = {
   items: T[];
 };
 
-function collectPermissionIds(permissions: Array<AgentToolPermission | AgentMcpPermission>, kind: ToolCallPermissionKind): Set<string> {
+function collectPermissionIds(permissions: Array<AgentToolPermission | AgentMcpPermission | AgentSkillPermission>, kind: ToolCallPermissionKind): Set<string> {
   return new Set(
-    permissions.flatMap((permission) => {
-      if (kind === ToolCallPermissionKind.TOOL) {
-        const toolPermission = permission as AgentToolPermission;
-        return toolPermission.kind === kind && typeof toolPermission.toolId === 'string' ? [toolPermission.toolId] : [];
-      }
-
-      const mcpPermission = permission as AgentMcpPermission;
-      return mcpPermission.kind === kind && typeof mcpPermission.mcpId === 'string' ? [mcpPermission.mcpId] : [];
-    }),
+    permissions
+      .filter((permission) => permission.kind === kind)
+      .map((permission) => {
+        if (kind === ToolCallPermissionKind.TOOL) return (permission as AgentToolPermission).toolId;
+        if (kind === ToolCallPermissionKind.MCP) return (permission as AgentMcpPermission).mcpId;
+        if (kind === ToolCallPermissionKind.SKILL) return (permission as AgentSkillPermission).skillId;
+        return '';
+      })
+      .filter(Boolean),
   );
 }
 
-function buildToolCallPermissions(toolIds: Set<string>, mcpIds: Set<string>) {
+function buildPermissions(toolIds: Set<string>, mcpIds: Set<string>, skillIds: Set<string>) {
   return [
     ...[...toolIds].map((toolId) => ({ kind: ToolCallPermissionKind.TOOL, toolId })),
     ...[...mcpIds].map((mcpId) => ({ kind: ToolCallPermissionKind.MCP, mcpId })),
+    ...[...skillIds].map((skillId) => ({ kind: ToolCallPermissionKind.SKILL, skillId })),
   ];
 }
 
@@ -324,15 +326,16 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const [toolSearch, setToolSearch] = useState('');
   const [mcpSearch, setMcpSearch] = useState('');
   const [collapsedToolGroupIds, setCollapsedToolGroupIds] = useState<Set<string>>(() => new Set());
-  const [selectedSkillIdsDraft, setSelectedSkillIdsDraft] = useState<Set<string>>(
-    () => new Set(((agent.skills ?? []) as AgentSkillPermission[]).map((skill) => skill.id)),
+
+  const permissions = useMemo(
+    () => (agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission | AgentSkillPermission>,
+    [agent.toolCallPermissions],
   );
-  const [selectedToolIdsDraft, setSelectedToolIdsDraft] = useState<Set<string>>(() =>
-    collectPermissionIds((agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission>, ToolCallPermissionKind.TOOL),
-  );
-  const [selectedMcpIdsDraft, setSelectedMcpIdsDraft] = useState<Set<string>>(() =>
-    collectPermissionIds((agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission>, ToolCallPermissionKind.MCP),
-  );
+
+  const [selectedSkillIdsDraft, setSelectedSkillIdsDraft] = useState<Set<string>>(() => collectPermissionIds(permissions, ToolCallPermissionKind.SKILL));
+  const [selectedToolIdsDraft, setSelectedToolIdsDraft] = useState<Set<string>>(() => collectPermissionIds(permissions, ToolCallPermissionKind.TOOL));
+  const [selectedMcpIdsDraft, setSelectedMcpIdsDraft] = useState<Set<string>>(() => collectPermissionIds(permissions, ToolCallPermissionKind.MCP));
+
   const syncedAgentIdRef = useRef(agent.id);
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
@@ -347,14 +350,14 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     },
   });
 
-  const agentSkills = useMemo(() => (agent.skills ?? []) as AgentSkillPermission[], [agent.skills]);
-  const toolCallPermissions = useMemo(() => (agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission>, [agent.toolCallPermissions]);
-  const selectedSkillIdsFromAgent = useMemo(() => new Set(agentSkills.map((skill) => skill.id)), [agentSkills]);
-  const selectedToolIdsFromAgent = useMemo(() => collectPermissionIds(toolCallPermissions, ToolCallPermissionKind.TOOL), [toolCallPermissions]);
-  const selectedMcpIdsFromAgent = useMemo(() => collectPermissionIds(toolCallPermissions, ToolCallPermissionKind.MCP), [toolCallPermissions]);
+  const selectedSkillIdsFromAgent = useMemo(() => collectPermissionIds(permissions, ToolCallPermissionKind.SKILL), [permissions]);
+  const selectedToolIdsFromAgent = useMemo(() => collectPermissionIds(permissions, ToolCallPermissionKind.TOOL), [permissions]);
+  const selectedMcpIdsFromAgent = useMemo(() => collectPermissionIds(permissions, ToolCallPermissionKind.MCP), [permissions]);
+
   const selectedSkillIds = selectedSkillIdsDraft;
   const selectedToolIds = selectedToolIdsDraft;
   const selectedMcpIds = selectedMcpIdsDraft;
+
   const mcpList = (mcpsQuery.data ?? []) as McpItemData[];
   const toolList = (toolsQuery.data ?? []) as ToolResponse[];
   const mcpNames = useMemo(() => mcpList.map((mcp) => mcp.name), [mcpList]);
@@ -362,24 +365,35 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const catalogToolIds = useMemo(() => new Set(catalogTools.map((tool) => tool.id)), [catalogTools]);
   const selectedCatalogToolCount = useMemo(() => [...selectedToolIds].filter((toolId) => catalogToolIds.has(toolId)).length, [catalogToolIds, selectedToolIds]);
   const promptTokens = Math.round((agent.systemPrompt?.length ?? 0) / 4);
+
   const capabilityLaunchers: Array<{ id: CapabilityDialogId; label: string; icon: IconName; badge: string; description: string }> = [
     { id: 'prompt', label: 'Prompt do sistema', icon: 'File', badge: `~${promptTokens} tok`, description: 'Instruções base e limites de comportamento' },
-    { id: 'skills', label: 'Skills', icon: 'Sparkles', badge: `${selectedSkillIds.size}`, description: 'Pacotes de comportamento habilitados' },
+    {
+      id: 'skills',
+      label: 'Skills',
+      icon: 'Sparkles',
+      badge: `${selectedSkillIds.size}`,
+      description: 'Pacotes de comportamento habilitados',
+    },
     { id: 'tools', label: 'Ferramentas', icon: 'Tool', badge: `${selectedCatalogToolCount}`, description: 'Chamadas nativas permitidas' },
     { id: 'mcp', label: 'MCP', icon: 'Terminal', badge: `${selectedMcpIds.size}`, description: 'Servidores externos anexados' },
   ];
+
   const skillSections = useMemo(
     () => groupSkills(skillsQuery.data ?? [], skillGroupsQuery.data ?? [], skillSearch),
     [skillGroupsQuery.data, skillSearch, skillsQuery.data],
   );
+
   const toolSections = useMemo(
     () => groupTools(catalogTools, (toolGroupsQuery.data ?? []) as Array<{ id: string; name: string; slug: string }>, toolSearch),
     [catalogTools, toolGroupsQuery.data, toolSearch],
   );
+
   const mcps = useMemo(() => filterMcps(mcpList, mcpSearch), [mcpList, mcpSearch]);
   const skillsCatalogError = skillsQuery.isError || skillGroupsQuery.isError;
   const toolsCatalogError = toolsQuery.isError || toolGroupsQuery.isError;
   const isSavingCapability = updateAgent.isPending;
+
   const capabilitySaveStatus =
     isSavingCapability || updateAgent.isError ? (
       <InlineStatus tone={updateAgent.isError ? 'error' : 'info'} compact>
@@ -407,7 +421,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     if (checked) next.add(skillId);
     else next.delete(skillId);
     setSelectedSkillIdsDraft(next);
-    updateAgent.mutate({ id: agent.id, skillIds: [...next] }, { onError: resetCapabilityDrafts });
+    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next) }, { onError: resetCapabilityDrafts });
   };
 
   const toggleTool = (toolId: string, checked: boolean) => {
@@ -415,7 +429,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     if (checked) next.add(toolId);
     else next.delete(toolId);
     setSelectedToolIdsDraft(next);
-    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(next, selectedMcpIds) }, { onError: resetCapabilityDrafts });
+    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(next, selectedMcpIds, selectedSkillIds) }, { onError: resetCapabilityDrafts });
   };
 
   const toggleToolGroupPermission = (toolIds: string[], checked: boolean) => {
@@ -425,7 +439,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       else next.delete(toolId);
     }
     setSelectedToolIdsDraft(next);
-    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(next, selectedMcpIds) }, { onError: resetCapabilityDrafts });
+    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(next, selectedMcpIds, selectedSkillIds) }, { onError: resetCapabilityDrafts });
   };
 
   const toggleMcp = (mcpId: string, checked: boolean) => {
@@ -433,7 +447,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     if (checked) next.add(mcpId);
     else next.delete(mcpId);
     setSelectedMcpIdsDraft(next);
-    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(selectedToolIds, next) }, { onError: resetCapabilityDrafts });
+    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, next, selectedSkillIds) }, { onError: resetCapabilityDrafts });
   };
 
   const toggleToolGroup = (groupId: string) => {
@@ -762,7 +776,7 @@ function CapabilityDialog({
 
   return (
     <div style={dialogBackdropStyle}>
-      <button type="button" tabIndex={-1} aria-label={`Fechar ${title} pelo fundo`} onClick={onClose} style={dialogBackdropButtonStyle} />
+      <button type="button" tabIndex={-1} aria-label={`Fechar \${title} pelo fundo`} onClick={onClose} style={dialogBackdropButtonStyle} />
       <div ref={dialogRef} style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId}>
         <div className="lk-agent-capability-dialog-header" style={dialogHeaderStyle}>
           <Icon name={icon} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
@@ -779,7 +793,7 @@ function CapabilityDialog({
               {actions}
             </div>
           )}
-          <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label={`Fechar ${title}`} onClick={onClose}>
+          <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label={`Fechar \${title}`} onClick={onClose}>
             <Icon name="X" size="sm" />
           </Button>
         </div>
@@ -837,7 +851,7 @@ function McpItem({
   const endpoint = transport === 'stdio' ? [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') : (mcp.url ?? '');
   return (
     <div style={{ ...itemStyle, borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
-      <Toggle on={selected} disabled={disabled} onChange={(checked) => onToggle(mcp.id, checked)} ariaLabel={`Alternar MCP ${mcp.name}`} />
+      <Toggle on={selected} disabled={disabled} onChange={(checked) => onToggle(mcp.id, checked)} ariaLabel={`Alternar MCP \${mcp.name}`} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
           <div title={mcp.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
@@ -883,7 +897,7 @@ function SkillSection({
             on={selected.has(skill.id)}
             disabled={disabled}
             onChange={(checked) => onToggle(skill.id, checked)}
-            ariaLabel={`Alternar skill ${skill.name}`}
+            ariaLabel={`Alternar skill \${skill.name}`}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div title={skill.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
@@ -943,7 +957,7 @@ function ToolSection({
           disabled={disabled || toolIds.length === 0}
           onChange={(checked) => onGroupPermissionToggle(toolIds, checked)}
           label={groupLabel}
-          ariaLabel={`${groupLabel} ${section.title}`}
+          ariaLabel={`\${groupLabel} \${section.title}`}
         />
       </div>
       {!collapsed
@@ -953,7 +967,7 @@ function ToolSection({
                 on={selected.has(tool.id)}
                 disabled={disabled}
                 onChange={(checked) => onToggle(tool.id, checked)}
-                ariaLabel={`Alternar ferramenta ${tool.name}`}
+                ariaLabel={`Alternar ferramenta \${tool.name}`}
               />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="lk-mono" title={tool.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
@@ -976,7 +990,7 @@ function ToolSection({
 
 function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: string }>, queryRaw: string): Array<Section<SkillResponse>> {
   const query = queryRaw.trim().toLowerCase();
-  const filtered = skills.filter((skill) => !query || `${skill.name} ${skill.description} ${skill.group?.name ?? ''}`.toLowerCase().includes(query));
+  const filtered = skills.filter((skill) => !query || `\${skill.name} \${skill.description} \${skill.group?.name ?? ''}`.toLowerCase().includes(query));
   const sections = groups
     .map((group) => ({ id: group.id, title: group.name, items: filtered.filter((skill) => skill.groupId === group.id) }))
     .filter((section) => section.items.length > 0);
@@ -988,7 +1002,7 @@ function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: 
 function groupTools(tools: ToolItem[], groups: Array<{ id: string; name: string; slug: string }>, queryRaw: string): Array<Section<ToolItem>> {
   const query = queryRaw.trim().toLowerCase();
   const filtered = tools.filter(
-    (tool) => !query || `${tool.name} ${tool.description} ${tool.group?.name ?? ''} ${tool.group?.slug ?? ''}`.toLowerCase().includes(query),
+    (tool) => !query || `\${tool.name} \${tool.description} \${tool.group?.name ?? ''} \${tool.group?.slug ?? ''}`.toLowerCase().includes(query),
   );
   const sections = groups
     .map((group) => ({ id: group.id, title: group.name, items: filtered.filter((tool) => tool.groupId === group.id || tool.group?.id === group.id) }))
@@ -1002,5 +1016,5 @@ function groupTools(tools: ToolItem[], groups: Array<{ id: string; name: string;
 function filterMcps(mcps: McpItemData[], queryRaw: string): McpItemData[] {
   const query = queryRaw.trim().toLowerCase();
   if (!query) return mcps;
-  return mcps.filter((mcp) => `${mcp.name} ${mcp.transport} ${mcp.command ?? ''} ${mcp.url ?? ''}`.toLowerCase().includes(query));
+  return mcps.filter((mcp) => `\${mcp.name} \${mcp.transport} \${mcp.command ?? ''} \${mcp.url ?? ''}`.toLowerCase().includes(query));
 }

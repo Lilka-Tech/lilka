@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 import { FileHashHelper } from '../../../../shared/helpers/file-hash.helper';
 import { GetFileStatUseCase } from './get-file-stat.use-case';
 import { ReadFileBinaryUseCase } from './read-file-binary.use-case';
@@ -14,7 +14,7 @@ export class DiffFilesUseCase {
     private readonly getFileStatUseCase: GetFileStatUseCase,
   ) {}
 
-  async execute(input: { pathA: string; pathB: string }): Promise<FilesystemSnapshotEntity> {
+  async execute(input: { pathA: string; pathB: string }): Promise<FilesystemEntryEntity> {
     this.logger.info(`Diffing files ${input.pathA} and ${input.pathB}`);
 
     const [fileA, fileB, statA, statB] = await Promise.all([
@@ -26,7 +26,7 @@ export class DiffFilesUseCase {
 
     const hashA = FileHashHelper.hash(Buffer.from(fileA.base64 ?? '', 'base64'));
     const hashB = FileHashHelper.hash(Buffer.from(fileB.base64 ?? '', 'base64'));
-    const diff = new FilesystemSnapshotEntity();
+    const diff = new FilesystemEntryEntity();
 
     diff.identical = hashA === hashB;
     diff.hashA = hashA;

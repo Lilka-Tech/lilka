@@ -9,12 +9,13 @@ const math = create(all, {
 export const MathTools: Record<string, ToolDefinition> = {
   calculate: {
     name: 'calculate',
-    description: 'Safely evaluate mathematical expressions with high precision',
+    description:
+      'Evaluate a mathematical expression with high precision using mathjs BigNumber arithmetic. Use for deterministic calculations, unit conversions, percentages, and formula checks. Returns the numeric result as a string or an error for invalid expressions.',
     group: 'system',
     parametersSchema: {
       type: 'object',
       properties: {
-        expression: { type: 'string' },
+        expression: { type: 'string', description: 'Mathematical expression to evaluate, such as "((1200 - 930) / 930) * 100".' },
       },
       required: ['expression'],
     },

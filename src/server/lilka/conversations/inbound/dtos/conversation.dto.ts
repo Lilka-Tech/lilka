@@ -78,6 +78,9 @@ export const ConversationMessageSchema = z.object({
     .optional(),
   usage: z.record(z.string(), z.unknown()).nullable().optional(),
   finishReason: z.string().nullable().optional(),
+  contextExcluded: z.boolean().optional(),
+  contextExclusionReason: z.string().nullable().optional(),
+  contextExcludedAt: z.date().nullable().optional(),
   providerMetadata: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.date(),
 });

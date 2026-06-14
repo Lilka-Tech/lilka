@@ -31,7 +31,7 @@ export class AgencyRepository {
 
     const agency = await this.repository.findOne({
       where: { id },
-      relations: ['parentAgency', 'childAgencies', 'steps'],
+      relations: ['parentAgency', 'childAgencies', 'steps', 'steps.agent', 'steps.subAgency', 'steps.parallelChildren', 'steps.parallelChildren.agent'],
     });
 
     if (!agency) {

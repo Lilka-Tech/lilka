@@ -9,6 +9,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import { ImprovementPolicyMode } from '@/server/shared/enums/improvements/improvement-policy-mode.enum';
+import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 
 const rootStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
@@ -98,9 +99,28 @@ const tabs: TopBarTabDef[] = [
 const TARGET_TYPE_LABELS = new Map([
   ['memory', 'Memória'],
   ['agent_prompt', 'Prompt de agente'],
+  ['agency', 'Agência'],
   ['skill', 'Skill'],
   ['skill_file', 'Arquivo de skill'],
 ]);
+
+const POLICY_TARGETS = [
+  {
+    targetType: ImprovementTargetType.AGENT_PROMPT,
+    title: 'Prompts',
+    description: 'System prompts de agentes e do próprio Improvement Manager.',
+  },
+  {
+    targetType: ImprovementTargetType.SKILL,
+    title: 'Skills',
+    description: 'Novas skills e arquivos de skills existentes.',
+  },
+  {
+    targetType: ImprovementTargetType.AGENCY,
+    title: 'Agências',
+    description: 'Fluxos, steps, handoffs e quality gates de agências existentes.',
+  },
+];
 
 const STATUS_LABELS = new Map([
   ['pending_review', 'Aguardando revisão'],
@@ -166,7 +186,7 @@ function ProposalsTab() {
     <div style={listStyle}>
       <TabExplainer
         title="Propostas"
-        description="Alterações sugeridas pelo Improvement Manager para prompts e skills. Cada proposta mostra o motivo, o alvo e o estado, e pode ser aplicada automaticamente apenas se a política permitir."
+        description="Alterações sugeridas pelo Improvement Manager para prompts, skills e fluxos de agências. Cada proposta mostra o motivo, o alvo e o estado, e pode ser aplicada automaticamente apenas se a política do alvo permitir."
       />
       {proposalsQuery.isLoading && <InlineStatus>Carregando propostas pendentes, aplicadas e rejeitadas.</InlineStatus>}
       {proposalsQuery.isError && (
@@ -396,6 +416,7 @@ function originLabel(proposal: ProposalViewModel): string {
 function fallbackChangeSummary(proposal: ProposalViewModel, applyContent: string): string {
   if (applyContent.trim()) {
     if (proposal.targetType === 'agent_prompt') return 'Substitui o systemPrompt completo do agente pelo conteúdo proposto abaixo.';
+    if (proposal.targetType === 'agency') return 'Substitui a definição de fluxo da agência pelos steps propostos abaixo.';
     if (proposal.targetType === 'skill') return 'Cria uma nova skill com os arquivos propostos abaixo.';
     return 'Substitui o conteúdo completo do arquivo de skill pelo conteúdo proposto abaixo.';
   }
@@ -403,28 +424,40 @@ function fallbackChangeSummary(proposal: ProposalViewModel, applyContent: string
 }
 
 function defaultTargetField(targetType: string): string {
-  return targetType === 'agent_prompt' ? 'systemPrompt' : targetType === 'skill' ? 'files' : targetType === 'skill_file' ? 'content' : 'desconhecido';
+  return targetType === 'agent_prompt'
+    ? 'systemPrompt'
+    : targetType === 'agency'
+      ? 'steps'
+      : targetType === 'skill'
+        ? 'files'
+        : targetType === 'skill_file'
+          ? 'content'
+          : 'desconhecido';
 }
 
 function proposalApplyContent(targetType: string, change: Record<string, unknown>): string {
   if (targetType === 'agent_prompt') return asText(change.systemPrompt) ?? '';
+  if (targetType === 'agency') return formatAgencyProposalContent(change);
   if (targetType === 'skill') return formatSkillProposalContent(change);
   return asText(change.content) ?? '';
 }
 
 function proposalPreviousContent(targetType: string, change: Record<string, unknown>): string | null {
   if (targetType === 'agent_prompt') return asText(change.previousSystemPrompt);
+  if (targetType === 'agency') return formatAgencyPreviousContent(change.previousAgency);
   if (targetType === 'skill_file') return asText(change.previousContent);
   return null;
 }
 
 function hasProposalApplyContent(targetType: string, change: Record<string, unknown>, applyContent: string): boolean {
+  if (targetType === 'agency') return Array.isArray(change.steps) && change.steps.length > 0 && applyContent.trim().length > 0;
   if (targetType === 'skill') return Array.isArray(change.files) && change.files.length > 0 && applyContent.trim().length > 0;
   return applyContent.trim().length > 0;
 }
 
 function proposalContentTitle(targetType: string): string {
   if (targetType === 'agent_prompt') return 'System prompt';
+  if (targetType === 'agency') return 'Fluxo de agência';
   if (targetType === 'skill') return 'Skill proposta';
   return 'Conteúdo de arquivo';
 }
@@ -445,6 +478,41 @@ function formatSkillProposalContent(change: Record<string, unknown>): string {
     parts.push(`--- ${file.path} ---\n${file.content}`);
   }
   return parts.join('\n\n');
+}
+
+function formatAgencyProposalContent(change: Record<string, unknown>): string {
+  const parts = [];
+  const name = asText(change.name);
+  const description = asText(change.description);
+  if (name) parts.push(`name: ${name}`);
+  if (description) parts.push(`description: ${description}`);
+  const steps = normalizeAgencySteps(change.steps);
+  if (steps.length) {
+    parts.push(
+      steps
+        .map((step) =>
+          [
+            `${step.order}. ${step.name}${step.isQualityGate ? ' [quality gate]' : ''}`,
+            step.description ? `description: ${step.description}` : null,
+            step.agentId ? `agentId: ${step.agentId}` : null,
+            step.subAgencyId ? `subAgencyId: ${step.subAgencyId}` : null,
+            step.parentKey ? `parentKey: ${step.parentKey}` : null,
+            step.returnToStepKey ? `returnToStepKey: ${step.returnToStepKey}` : null,
+            step.maxRetries != null ? `maxRetries: ${step.maxRetries}` : null,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        )
+        .join('\n\n'),
+    );
+  }
+  return parts.join('\n\n');
+}
+
+function formatAgencyPreviousContent(value: unknown): string | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  return formatAgencyProposalContent({ name: record.name, description: record.description, steps: record.steps });
 }
 
 function formatEvidenceItem(item: unknown): string {
@@ -486,6 +554,23 @@ function normalizeSkillFiles(value: unknown): Array<{ path: string; content: str
     const content = typeof record.content === 'string' ? record.content : null;
     if (!path || content == null) return [];
     return [{ path, content }];
+  });
+}
+
+function normalizeAgencySteps(value: unknown): Array<Record<string, unknown> & { name: string; order: number; isQualityGate: boolean }> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item, index) => {
+    const record = asRecord(item);
+    const name = asText(record?.name);
+    if (!record || !name) return [];
+    return [
+      {
+        ...record,
+        name,
+        order: typeof record.order === 'number' ? record.order : index,
+        isQualityGate: record.isQualityGate === true,
+      },
+    ];
   });
 }
 
@@ -571,47 +656,60 @@ function PoliciesTab() {
     id: string;
     scopeType: string;
     scopeId?: string | null;
+    targetType?: string | null;
     mode: string;
     inactivityTimeoutMinutes: number | null;
-    evaluationCronExpression?: string | null;
     evaluationEnabled?: boolean;
   }>;
-  const globalPolicy = policies.find((policy) => policy.scopeType === MemoryScopeType.USER && !policy.scopeId) ?? policies[0];
+  const policyByTarget = new Map(
+    policies
+      .filter((policy) => policy.scopeType === MemoryScopeType.USER && !policy.scopeId)
+      .map((policy) => [policy.targetType ?? ImprovementTargetType.AGENT_PROMPT, policy]),
+  );
+  const schedulePolicy = policyByTarget.get(ImprovementTargetType.AGENT_PROMPT) ?? policies[0];
+  const agentPromptMode = (policyByTarget.get(ImprovementTargetType.AGENT_PROMPT)?.mode as ImprovementPolicyMode) ?? ImprovementPolicyMode.REQUEST_REVIEW;
+  const skillMode = (policyByTarget.get(ImprovementTargetType.SKILL)?.mode as ImprovementPolicyMode) ?? ImprovementPolicyMode.REQUEST_REVIEW;
+  const agencyMode = (policyByTarget.get(ImprovementTargetType.AGENCY)?.mode as ImprovementPolicyMode) ?? ImprovementPolicyMode.REQUEST_REVIEW;
   const [enabled, setEnabled] = useState(true);
-  const [mode, setMode] = useState(ImprovementPolicyMode.REQUEST_REVIEW);
+  const [modes, setModes] = useState<Record<string, ImprovementPolicyMode>>({
+    [ImprovementTargetType.AGENT_PROMPT]: ImprovementPolicyMode.REQUEST_REVIEW,
+    [ImprovementTargetType.SKILL]: ImprovementPolicyMode.REQUEST_REVIEW,
+    [ImprovementTargetType.AGENCY]: ImprovementPolicyMode.REQUEST_REVIEW,
+  });
   const [timeoutMinutes, setTimeoutMinutes] = useState(10);
-  const [scheduleKind, setScheduleKind] = useState<'interval' | 'daily' | 'cron'>('interval');
-  const [intervalMinutes, setIntervalMinutes] = useState(120);
-  const [dailyTime, setDailyTime] = useState('09:00');
-  const [customCron, setCustomCron] = useState('*/120 * * * *');
 
   useEffect(() => {
-    setEnabled(globalPolicy?.evaluationEnabled ?? true);
-    setMode((globalPolicy?.mode as ImprovementPolicyMode) ?? ImprovementPolicyMode.REQUEST_REVIEW);
-    setTimeoutMinutes(globalPolicy?.inactivityTimeoutMinutes ?? 10);
-    setScheduleKind(inferScheduleKind(globalPolicy?.evaluationCronExpression));
-    setIntervalMinutes(inferIntervalMinutes(globalPolicy?.evaluationCronExpression));
-    setDailyTime(inferDailyTime(globalPolicy?.evaluationCronExpression));
-    setCustomCron(globalPolicy?.evaluationCronExpression ?? '*/120 * * * *');
-  }, [globalPolicy?.evaluationEnabled, globalPolicy?.mode, globalPolicy?.inactivityTimeoutMinutes, globalPolicy?.evaluationCronExpression]);
-
-  const cronExpression = scheduleToCron(scheduleKind, intervalMinutes, dailyTime, customCron);
-  const handleSave = () => {
-    updatePolicy.mutate({
-      scopeType: MemoryScopeType.USER,
-      scopeId: null,
-      mode,
-      inactivityTimeoutMinutes: timeoutMinutes,
-      evaluationEnabled: enabled,
-      evaluationCronExpression: cronExpression,
+    setEnabled(schedulePolicy?.evaluationEnabled ?? true);
+    setTimeoutMinutes(schedulePolicy?.inactivityTimeoutMinutes ?? 10);
+    setModes({
+      [ImprovementTargetType.AGENT_PROMPT]: agentPromptMode,
+      [ImprovementTargetType.SKILL]: skillMode,
+      [ImprovementTargetType.AGENCY]: agencyMode,
     });
+  }, [schedulePolicy?.evaluationEnabled, schedulePolicy?.inactivityTimeoutMinutes, agentPromptMode, skillMode, agencyMode]);
+
+  const policyPayload = (targetType: ImprovementTargetType) => ({
+    scopeType: MemoryScopeType.USER,
+    scopeId: null,
+    targetType,
+    mode: modes[targetType] ?? ImprovementPolicyMode.REQUEST_REVIEW,
+    inactivityTimeoutMinutes: timeoutMinutes,
+    evaluationEnabled: enabled,
+  });
+  const handleSaveTarget = (targetType: ImprovementTargetType) => {
+    updatePolicy.mutate(policyPayload(targetType));
+  };
+  const handleSaveAll = async () => {
+    for (const target of POLICY_TARGETS) {
+      await updatePolicy.mutateAsync(policyPayload(target.targetType));
+    }
   };
 
   return (
     <div style={listStyle}>
       <TabExplainer
         title="Políticas"
-        description="Regras que definem quando o Improvement Manager roda e se uma proposta precisa de revisão antes de ser aplicada. Esta configuração controla a janela de execução e o modo automático."
+        description="Regras que definem quando o Improvement Manager roda e se uma proposta precisa de revisão antes de ser aplicada. O modo automático é independente para prompts, skills e agências."
       />
       {policiesQuery.isLoading && <InlineStatus>Carregando políticas de melhoria e limites de inatividade.</InlineStatus>}
       {policiesQuery.isError && (
@@ -619,17 +717,37 @@ function PoliciesTab() {
       )}
       {updatePolicy.isError && <InlineStatus tone="error">{updatePolicy.error?.message ?? 'Não foi possível salvar a política.'}</InlineStatus>}
       <div style={rowStyle}>
-        <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 10 }}>Execução automática</div>
+        <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 10 }}>Aplicação automática por alvo</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+          {POLICY_TARGETS.map((target) => (
+            <div key={target.targetType} style={{ ...proposalMetaStyle, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 650 }}>{target.title}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.35, marginTop: 2 }}>{target.description}</div>
+              </div>
+              <label style={fieldStyle}>
+                <span style={labelStyle}>Modo</span>
+                <select
+                  value={modes[target.targetType] ?? ImprovementPolicyMode.REQUEST_REVIEW}
+                  onChange={(event) => setModes((current) => ({ ...current, [target.targetType]: event.target.value as ImprovementPolicyMode }))}
+                  style={inputStyle}
+                >
+                  <option value={ImprovementPolicyMode.REQUEST_REVIEW}>Pedir revisão</option>
+                  <option value={ImprovementPolicyMode.AUTO}>Aplicar automaticamente</option>
+                </select>
+              </label>
+              <Button size="sm" onClick={() => handleSaveTarget(target.targetType)} disabled={updatePolicy.isPending}>
+                {updatePolicy.isPending ? 'Salvando...' : 'Salvar alvo'}
+              </Button>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={rowStyle}>
+        <div style={{ fontSize: 13, fontWeight: 650, marginBottom: 10 }}>Janela de avaliação</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
           <label style={fieldStyle}>
-            <span style={labelStyle}>Modo</span>
-            <select value={mode} onChange={(event) => setMode(event.target.value as ImprovementPolicyMode)} style={inputStyle}>
-              <option value={ImprovementPolicyMode.REQUEST_REVIEW}>Pedir revisão</option>
-              <option value={ImprovementPolicyMode.AUTO}>Aplicar automaticamente</option>
-            </select>
-          </label>
-          <label style={fieldStyle}>
-            <span style={labelStyle}>Inatividade da conversa</span>
+            <span style={labelStyle}>Inatividade da conversa (minutos)</span>
             <input type="number" min={1} value={timeoutMinutes} onChange={(event) => setTimeoutMinutes(Number(event.target.value) || 10)} style={inputStyle} />
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--lk-fg-3)', paddingTop: 22 }}>
@@ -637,95 +755,28 @@ function PoliciesTab() {
             Rodar avaliação automática
           </label>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginTop: 10 }}>
-          <label style={fieldStyle}>
-            <span style={labelStyle}>Janela</span>
-            <select value={scheduleKind} onChange={(event) => setScheduleKind(event.target.value as 'interval' | 'daily' | 'cron')} style={inputStyle}>
-              <option value="interval">A cada X minutos</option>
-              <option value="daily">Diário no horário</option>
-              <option value="cron">Cron customizado</option>
-            </select>
-          </label>
-          {scheduleKind === 'interval' && (
-            <label style={fieldStyle}>
-              <span style={labelStyle}>Minutos</span>
-              <input
-                type="number"
-                min={1}
-                value={intervalMinutes}
-                onChange={(event) => setIntervalMinutes(Number(event.target.value) || 60)}
-                style={inputStyle}
-              />
-            </label>
-          )}
-          {scheduleKind === 'daily' && (
-            <label style={fieldStyle}>
-              <span style={labelStyle}>Horário</span>
-              <input type="time" value={dailyTime} onChange={(event) => setDailyTime(event.target.value)} style={inputStyle} />
-            </label>
-          )}
-          {scheduleKind === 'cron' && (
-            <label style={fieldStyle}>
-              <span style={labelStyle}>Expressão cron</span>
-              <input value={customCron} onChange={(event) => setCustomCron(event.target.value)} style={inputStyle} />
-            </label>
-          )}
-        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-          <Button size="sm" variant="primary" onClick={handleSave} disabled={updatePolicy.isPending || !cronExpression}>
-            {updatePolicy.isPending ? 'Salvando...' : 'Salvar janela'}
+          <Button size="sm" variant="primary" onClick={handleSaveAll} disabled={updatePolicy.isPending}>
+            {updatePolicy.isPending ? 'Salvando...' : 'Salvar janela para todos'}
           </Button>
-          <InlineStatus compact>Cron efetivo: {enabled ? cronExpression : 'desativado'}</InlineStatus>
+          <InlineStatus compact>{enabled ? `Executa após ${timeoutMinutes}min de inatividade` : 'Desativado'}</InlineStatus>
         </div>
       </div>
       {policies.map((p) => (
         <div key={p.id} style={{ ...rowStyle, display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>{p.scopeType}</div>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>
+              {TARGET_TYPE_LABELS.get(p.targetType ?? ImprovementTargetType.AGENT_PROMPT) ?? p.targetType} · {p.scopeType}
+            </div>
             <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>
               Modo: <strong>{p.mode}</strong>
               {p.inactivityTimeoutMinutes != null && ` · Timeout: ${p.inactivityTimeoutMinutes}min`}
-              {p.evaluationCronExpression && ` · Janela: ${p.evaluationCronExpression}`}
             </div>
           </div>
         </div>
       ))}
     </div>
   );
-}
-
-function scheduleToCron(kind: 'interval' | 'daily' | 'cron', intervalMinutes: number, dailyTime: string, customCron: string): string {
-  if (kind === 'interval') {
-    if (intervalMinutes < 60) return `*/${Math.max(1, intervalMinutes)} * * * *`;
-    const hours = Math.max(1, Math.round(intervalMinutes / 60));
-    return `0 */${hours} * * *`;
-  }
-  if (kind === 'daily') {
-    const [hour = '9', minute = '0'] = dailyTime.split(':');
-    return `${Number(minute)} ${Number(hour)} * * *`;
-  }
-  return customCron.trim();
-}
-
-function inferScheduleKind(cronExpression?: string | null): 'interval' | 'daily' | 'cron' {
-  if (/^\*\/\d+ \* \* \* \*$/.test(cronExpression ?? '')) return 'interval';
-  if (/^0 \*\/\d+ \* \* \*$/.test(cronExpression ?? '')) return 'interval';
-  if (/^\d+ \d+ \* \* \*$/.test(cronExpression ?? '')) return 'daily';
-  return 'cron';
-}
-
-function inferIntervalMinutes(cronExpression?: string | null): number {
-  const minuteMatch = cronExpression?.match(/^\*\/(\d+) \* \* \* \*$/);
-  if (minuteMatch) return Number(minuteMatch[1]);
-  const hourMatch = cronExpression?.match(/^0 \*\/(\d+) \* \* \*$/);
-  if (hourMatch) return Number(hourMatch[1]) * 60;
-  return 120;
-}
-
-function inferDailyTime(cronExpression?: string | null): string {
-  const match = cronExpression?.match(/^(\d+) (\d+) \* \* \*$/);
-  if (!match) return '09:00';
-  return `${match[2].padStart(2, '0')}:${match[1].padStart(2, '0')}`;
 }
 
 function RevisionsTab() {

@@ -25,6 +25,8 @@ export interface AgentAgencyPickerProps {
   /** Compact trigger height (28px vs 32px) — used inside dense headers. */
   compact?: boolean;
   fullWidth?: boolean;
+  allowedAgentIds?: string[];
+  allowedAgencyIds?: string[];
 }
 
 /**
@@ -36,7 +38,7 @@ export interface AgentAgencyPickerProps {
  * pattern (full-screen click-catcher + fixed panel) instead of the shadcn
  * popover so styling stays local while escaping clipped panes.
  */
-export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth = false }: AgentAgencyPickerProps) {
+export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth = false, allowedAgentIds, allowedAgencyIds }: AgentAgencyPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -45,21 +47,26 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 
+  const agentAllowlist = useMemo(() => (allowedAgentIds ? new Set(allowedAgentIds) : null), [allowedAgentIds]);
+  const agencyAllowlist = useMemo(() => (allowedAgencyIds ? new Set(allowedAgencyIds) : null), [allowedAgencyIds]);
+
   const entries = useMemo<PickerEntry[]>(() => {
-    const agents = ((agentsQuery.data ?? []) as PickerAgent[]).map((a) =>
-      buildEntry({ id: a.id, name: a.name, role: a.description || 'Agente', kind: 'agent', emoji: a.emoji }),
-    );
-    const agencies = ((agenciesQuery.data ?? []) as PickerAgency[]).map((a) =>
-      buildEntry({
-        id: a.id,
-        name: a.name,
-        role: `${a.steps?.length ?? 0} steps`,
-        kind: 'agency',
-        emoji: a.emoji,
-      }),
-    );
+    const agents = ((agentsQuery.data ?? []) as PickerAgent[])
+      .filter((agent) => (agentAllowlist ? agentAllowlist.has(agent.id) : true))
+      .map((a) => buildEntry({ id: a.id, name: a.name, role: a.description || 'Agente', kind: 'agent', emoji: a.emoji }));
+    const agencies = ((agenciesQuery.data ?? []) as PickerAgency[])
+      .filter((agency) => (agencyAllowlist ? agencyAllowlist.has(agency.id) : true))
+      .map((a) =>
+        buildEntry({
+          id: a.id,
+          name: a.name,
+          role: `${a.steps?.length ?? 0} steps`,
+          kind: 'agency',
+          emoji: a.emoji,
+        }),
+      );
     return [...agents, ...agencies];
-  }, [agentsQuery.data, agenciesQuery.data]);
+  }, [agencyAllowlist, agenciesQuery.data, agentAllowlist, agentsQuery.data]);
 
   const filtered = useMemo(() => {
     if (!query) return entries;

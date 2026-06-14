@@ -6,7 +6,7 @@ import z from 'zod';
 import { SkillEntity } from '../entities/skill.entity';
 import { SkillFileEntity } from '../entities/skill-file.entity';
 import { SkillFilePathPolicy } from '../services/skill-file-path.policy';
-import { SkillDto } from '../types/skill.types';
+import { SkillDto, type SkillUpdateData } from '../types/skill.types';
 
 export type SkillWithFiles = SkillEntity & { files: SkillFileEntity[] };
 
@@ -71,13 +71,14 @@ export class SkillRepository {
     return result;
   }
 
-  async update(data: z.infer<typeof SkillDto.UpdateInput>) {
+  async update(data: SkillUpdateData) {
     this.logger.info(`input=${JSON.stringify(data)}`);
-    const { id, name, description, groupId } = data;
+    const { id, name, description, groupId, promptTemplate } = data;
     const fields: Record<string, unknown> = {};
     if (name !== undefined) fields.name = name;
     if (description !== undefined) fields.description = description;
     if (groupId !== undefined) fields.groupId = groupId;
+    if (promptTemplate !== undefined) fields.promptTemplate = promptTemplate;
     await this.repo.update(id, fields);
     const result = await this.findById(id);
     this.logger.info('completed');

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
@@ -54,7 +55,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TaskEntity, UserSettingsEntity]),
+    TypeOrmModule.forFeature([TaskEntity, UserSettingsEntity, AgentEntity]),
     AgencyModule,
     AgencyVersionsModule,
     MessagesModule,

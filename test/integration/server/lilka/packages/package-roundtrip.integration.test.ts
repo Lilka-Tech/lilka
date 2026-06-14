@@ -8,8 +8,10 @@ import { ExportAgencyUseCase } from '@/server/lilka/packages/domain/use-cases/ex
 import { ExportAgentUseCase } from '@/server/lilka/packages/domain/use-cases/export-agent.use-case';
 import { ExportSkillUseCase } from '@/server/lilka/packages/domain/use-cases/export-skill.use-case';
 import { ImportPackageUseCase } from '@/server/lilka/packages/domain/use-cases/import-package.use-case';
+import { AgentCapabilityBindingEntity } from '@/server/lilka/project-capabilities/domain/entities/agent-capability-binding.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { AgentCapabilityBindingSourceKind } from '@/server/shared/enums/capabilities/agent-capability-binding-source-kind.enum';
 import { createTestApp, modules } from '../setup';
 
 let app: INestApplication;
@@ -22,7 +24,6 @@ let agencyRepo: Repository<AgencyEntity>;
 let agentRepo: Repository<AgentEntity>;
 let skillRepo: Repository<SkillEntity>;
 let stepRepo: Repository<StepEntity>;
-
 beforeAll(async () => {
   ({ app } = await createTestApp([
     modules.packages,
@@ -87,9 +88,16 @@ describe('Package Roundtrip', () => {
       name: 'Roundtrip Agent',
       description: 'Test agent',
       systemPrompt: 'You help',
-      skills: [savedSkill],
     });
     const savedAgent = await agentRepo.save(agent);
+    const bindingRepo = app.get('AgentCapabilityBindingEntityRepository') as Repository<AgentCapabilityBindingEntity>;
+    await bindingRepo.save(
+      bindingRepo.create({
+        agentId: savedAgent.id,
+        sourceKind: AgentCapabilityBindingSourceKind.LOCAL_SKILL,
+        localSkillId: savedSkill.id,
+      }),
+    );
 
     const pkg = await exportAgentUseCase.execute(savedAgent.id);
     expect(pkg.type).toBe('agent');

@@ -26,15 +26,16 @@ export class HttpToolsProvider {
     return {
       http_request: {
         name: 'http_request',
-        description: 'Make HTTP requests',
+        description:
+          'Make a bounded HTTP request to an external endpoint and return status plus a truncated response body. Use for lightweight API checks, webhooks, or integration validation when the URL is known. Validate method, headers, and body carefully; timeout is fixed at 30 seconds.',
         group: 'system',
         parametersSchema: {
           type: 'object',
           properties: {
-            url: { type: 'string' },
-            method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'DELETE'] },
-            headers: { type: 'object' },
-            body: { type: 'string' },
+            url: { type: 'string', description: 'Absolute HTTP or HTTPS URL to request.' },
+            method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'DELETE'], description: 'HTTP method. Defaults to GET.' },
+            headers: { type: 'object', description: 'Optional request headers. Values should be strings.' },
+            body: { type: 'string', description: 'Optional raw request body for methods that support a body.' },
           },
           required: ['url'],
         },

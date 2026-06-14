@@ -2,7 +2,6 @@
 import type { AgentResponse, CreateAgentInput } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
 type AgentToolPermission = { toolId: string };
-type AgentMcpPermission = { mcpId: string };
 
 export function buildAgentDuplicateInput(agent: AgentResponse): CreateAgentInput {
   return {
@@ -11,10 +10,15 @@ export function buildAgentDuplicateInput(agent: AgentResponse): CreateAgentInput
     description: agent.description,
     systemPrompt: agent.systemPrompt,
     modelId: agent.model?.id,
-    skillIds: (agent.skills ?? []).map((skill) => skill.id),
+    fallbackModelIds: agent.fallbackModels?.map((model) => model.id) ?? agent.fallbackModelIds,
+    contextStrategy: agent.contextStrategy,
+    capabilityBindings: (agent.capabilityBindings ?? []).map(({ sourceKind, localSkillId, localMcpId }) => ({
+      sourceKind,
+      ...(localSkillId ? { localSkillId } : {}),
+      ...(localMcpId ? { localMcpId } : {}),
+    })),
     toolCallPermissions: (agent.toolCallPermissions ?? []).flatMap((permission) => {
       if (permission.toolId) return [{ kind: 'tool' as const, toolId: (permission as AgentToolPermission).toolId }];
-      if (permission.mcpId) return [{ kind: 'mcp' as const, mcpId: (permission as AgentMcpPermission).mcpId }];
       return [];
     }),
     temperature: agent.temperature ?? undefined,

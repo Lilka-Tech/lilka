@@ -17,6 +17,7 @@ let updateAgent: UpdateAgentUseCase;
 let deleteAgent: DeleteAgentUseCase;
 let providerId: any;
 let _modelId: any;
+let _fallbackModelId: any;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.agents, modules.providers, modules.models, modules.tools]));
@@ -36,6 +37,8 @@ beforeAll(async () => {
   providerId = provider.id;
   const model = await createModelUc.execute({ providerId, name: 'test-model' });
   _modelId = model.id;
+  const fallbackModel = await createModelUc.execute({ providerId, name: 'fallback-test-model' });
+  _fallbackModelId = fallbackModel.id;
 });
 
 afterAll(async () => {
@@ -73,6 +76,27 @@ describe('AgentService integration', () => {
     expect(updated.name).toBe('UpdatedAgent');
   });
 
+  it('persists fallback models in priority order', async () => {
+    const agent = await createAgent.execute({
+      name: 'Fallback Agent',
+      description: 'Uses ordered fallback models',
+      systemPrompt: 'You are resilient',
+      modelId: _modelId,
+      fallbackModelIds: [_fallbackModelId],
+    } as any);
+
+    expect(agent.model?.id).toBe(_modelId);
+    expect(agent.fallbackModelIds).toEqual([_fallbackModelId]);
+    expect(agent.fallbackModels?.map((model) => model.id)).toEqual([_fallbackModelId]);
+
+    const updated = await updateAgent.execute(agent.id, {
+      fallbackModelIds: [_modelId],
+    } as any);
+
+    expect(updated.fallbackModelIds).toEqual([_modelId]);
+    expect(updated.fallbackModels?.map((model) => model.id)).toEqual([_modelId]);
+  });
+
   it('does not persist Lilka prompt or model configuration for ACP agents', async () => {
     const agent = await createAgent.execute({
       name: 'ACP Agent',
@@ -81,12 +105,14 @@ describe('AgentService integration', () => {
       acpCommand: 'codex-acp',
       systemPrompt: 'This prompt belongs to Lilka and should not be applied',
       modelId: _modelId,
+      fallbackModelIds: [_fallbackModelId],
     } as any);
 
     expect(agent.type).toBe(AgentType.ACP);
     expect(agent.acpCommand).toBe('codex-acp');
     expect(agent.systemPrompt).toBeNull();
     expect(agent.model).toBeNull();
+    expect(agent.fallbackModelIds).toEqual([]);
     expect(agent.skills ?? []).toEqual([]);
     expect(agent.toolCallPermissions ?? []).toEqual([]);
   });
@@ -106,12 +132,14 @@ describe('AgentService integration', () => {
       acpCommand: 'external-agent',
       systemPrompt: 'Ignored ACP prompt',
       modelId: _modelId,
+      fallbackModelIds: [_fallbackModelId],
     } as any);
 
     expect(updated.type).toBe(AgentType.ACP);
     expect(updated.acpCommand).toBe('external-agent');
     expect(updated.systemPrompt).toBeNull();
     expect(updated.model).toBeNull();
+    expect(updated.fallbackModelIds).toEqual([]);
     expect(updated.skills ?? []).toEqual([]);
     expect(updated.toolCallPermissions ?? []).toEqual([]);
   });

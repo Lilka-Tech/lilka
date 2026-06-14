@@ -32,7 +32,7 @@ export class AgencyCatalogSeed implements OnModuleInit {
         const artifact = await this.catalogPublishing.saveArtifact({
           ref,
           kind: item.type,
-          version: item.packageJson.semver,
+          version: item.packageJson.semver as string,
           publisherId: MARKETPLACE_PUBLISHER_LILKA,
           payload: item.packageJson,
         });
@@ -44,7 +44,7 @@ export class AgencyCatalogSeed implements OnModuleInit {
           type: item.type,
           packageJson: item.packageJson,
           artifactId: artifact.id,
-          version: item.packageJson.semver,
+          version: item.packageJson.semver as string,
           publisherId: MARKETPLACE_PUBLISHER_LILKA,
           price: 0,
           currency: 'USD',

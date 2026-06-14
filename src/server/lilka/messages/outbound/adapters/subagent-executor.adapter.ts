@@ -4,6 +4,7 @@ import { type FinishReason, type LanguageModelUsage, type ProviderMetadata, step
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
@@ -21,7 +22,9 @@ import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.ty
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
-import { formatDirectSkillMetadata } from '../../domain/services/skill-context.formatter';
+import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
+import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import { formatDirectMcpMetadata, formatDirectSkillMetadata, formatDirectToolMetadata } from '../../domain/services/capability-context.formatter';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 
 type SubagentToolCallArgs = {
@@ -42,6 +45,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     private readonly aiPort: AiPort,
     private readonly toolSetBuilder: ToolSetBuilderContract,
     private readonly progressiveInstructionService: ProgressiveInstructionContract,
+    private readonly agentCapabilityResolver: AgentCapabilityResolverService,
   ) {}
 
   async *executeSubagentStream(params: {
@@ -102,15 +106,15 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     model: ModelEntity,
     userSettings: UserSettingsEntity,
     depth: number,
+    resolvedCapabilities: ResolvedAgentCapabilities,
     abortSignal?: AbortSignal,
   ): Promise<ToolSet> {
-    const permissions = parentAgent.toolCallPermissions ?? [];
-    return (await this.toolSetBuilder.buildToolSet(permissions, {
+    return (await this.toolSetBuilder.buildToolSet(resolvedCapabilities.toolPermissions, {
       toolUseMode: parentAgent.toolUseMode,
       skillUseMode: parentAgent.skillUseMode,
       mcpUseMode: parentAgent.mcpUseMode,
-      skillRefs: this.getSkillRefs(parentAgent),
-      attachedSkills: this.getAttachedSkills(parentAgent),
+      skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
+      attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
       subagentDiscovery: this.buildSubagentDiscovery(parentAgent, model, userSettings, depth, abortSignal),
       currentDepth: depth,
       maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
@@ -164,7 +168,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     depth: number,
     abortSignal?: AbortSignal,
   ) {
-    const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, abortSignal);
+    const resolvedCapabilities = await this.agentCapabilityResolver.resolve(parentAgent.id);
+    const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, resolvedCapabilities, abortSignal);
 
     return streamText({
       temperature: parentAgent?.temperature ?? userSettings?.defaultTemperature,
@@ -182,7 +187,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             },
           }
         : {}),
-      system: await this.buildSystemPrompt(systemPrompt, parentAgent),
+      system: await this.buildSystemPrompt(systemPrompt, parentAgent, resolvedCapabilities),
       messages: [{ role: 'user', content: prompt }],
       tools,
       stopWhen: stepCountIs(Object.keys(tools).length > 0 ? 25 : 1),
@@ -322,12 +327,12 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     return AbortSignal.any(signals);
   }
 
-  private getSkillRefs(parentAgent: AgentEntity): string[] {
-    return (parentAgent.skills ?? []).flatMap((skill) => [skill.id, skill.name]).filter(Boolean);
+  private getSkillRefs(skills: SkillWithFiles[]): string[] {
+    return skills.flatMap((skill) => [skill.id, skill.name]).filter(Boolean);
   }
 
-  private getAttachedSkills(parentAgent: AgentEntity): AttachedSkillMetadata[] {
-    return (parentAgent.skills ?? []).map((skill) => ({
+  private getAttachedSkills(skills: SkillWithFiles[]): AttachedSkillMetadata[] {
+    return skills.map((skill) => ({
       id: skill.id,
       name: skill.name,
       description: skill.description,
@@ -335,14 +340,17 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     }));
   }
 
-  private async buildSystemPrompt(systemPrompt: string, parentAgent: AgentEntity): Promise<string> {
+  private async buildSystemPrompt(systemPrompt: string, parentAgent: AgentEntity, resolvedCapabilities: ResolvedAgentCapabilities): Promise<string> {
     const toolInstructions = parentAgent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
-    const skillDirectMetadata =
-      parentAgent.skillUseMode === AgentCapabilityMode.DIRECT && parentAgent.skills?.length ? formatDirectSkillMetadata(parentAgent.skills) : '';
+    const toolMetadata = parentAgent.toolUseMode === AgentCapabilityMode.DIRECT ? formatDirectToolMetadata(resolvedCapabilities.toolPermissions) : '';
+
     const skillInstructions =
       parentAgent.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
-    const mcpInstructions = parentAgent.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
+    const skillMetadata = parentAgent.skillUseMode === AgentCapabilityMode.DIRECT ? formatDirectSkillMetadata(resolvedCapabilities.skills) : '';
 
-    return [systemPrompt, toolInstructions, skillDirectMetadata, skillInstructions, mcpInstructions].filter(Boolean).join('\n\n');
+    const mcpInstructions = parentAgent.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
+    const mcpMetadata = parentAgent.mcpUseMode === AgentCapabilityMode.DIRECT ? formatDirectMcpMetadata(resolvedCapabilities.toolPermissions) : '';
+
+    return [systemPrompt, toolInstructions, toolMetadata, skillMetadata, skillInstructions, mcpInstructions, mcpMetadata].filter(Boolean).join('\n\n');
   }
 }

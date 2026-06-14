@@ -14,6 +14,8 @@ export interface WorkLauncherMenuProps {
   onStartChat: (agent: AgentResponse) => void;
   onStartTask: (agency: AgencyResponse) => void;
   disabled?: boolean;
+  allowedAgentIds?: string[];
+  allowedAgencyIds?: string[];
 }
 
 type LauncherEntry =
@@ -46,7 +48,7 @@ const modeButtonStyle: CSSProperties = {
   lineHeight: 1,
 };
 
-export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false }: WorkLauncherMenuProps) {
+export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false, allowedAgentIds, allowedAgencyIds }: WorkLauncherMenuProps) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<WorkLauncherMode>('chat');
   const [query, setQuery] = useState('');
@@ -56,6 +58,9 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false }:
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 
   const normalizedQuery = query.trim().toLowerCase();
+  const agentAllowlist = useMemo(() => (allowedAgentIds ? new Set(allowedAgentIds) : null), [allowedAgentIds]);
+  const agencyAllowlist = useMemo(() => (allowedAgencyIds ? new Set(allowedAgencyIds) : null), [allowedAgencyIds]);
+
   const agents = useMemo<LauncherEntry[]>(() => {
     return ((agentsQuery.data ?? []) as AgentResponse[])
       .map((agent) => ({
@@ -66,8 +71,9 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false }:
         description: readNullableString(agent.description),
         raw: agent,
       }))
+      .filter((agent) => (agentAllowlist ? agentAllowlist.has(agent.id) : true))
       .filter((agent) => matches(`${agent.name} ${agent.description ?? ''}`, normalizedQuery));
-  }, [agentsQuery.data, normalizedQuery]);
+  }, [agentAllowlist, agentsQuery.data, normalizedQuery]);
   const agencies = useMemo<LauncherEntry[]>(() => {
     return ((agenciesQuery.data ?? []) as AgencyResponse[])
       .map((agency) => ({
@@ -79,8 +85,9 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false }:
         steps: Array.isArray(agency.steps) ? agency.steps : [],
         raw: agency,
       }))
+      .filter((agency) => (agencyAllowlist ? agencyAllowlist.has(agency.id) : true))
       .filter((agency) => matches(`${agency.name} ${agency.description ?? ''}`, normalizedQuery));
-  }, [agenciesQuery.data, normalizedQuery]);
+  }, [agenciesQuery.data, agencyAllowlist, normalizedQuery]);
   const isLoading = mode === 'chat' ? agentsQuery.isLoading : agenciesQuery.isLoading;
   const entries = mode === 'chat' ? agents : agencies;
 

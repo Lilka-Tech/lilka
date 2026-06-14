@@ -105,12 +105,7 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
         skillsSh: SkillsShCatalogSourceAdapter,
         hf: HuggingFaceSkillCatalogSourceAdapter,
       ) => [installed, registry, skillsSh, hf],
-      inject: [
-        InstalledSkillCatalogSourceAdapter,
-        SkillRegistryCatalogSourceAdapter,
-        SkillsShCatalogSourceAdapter,
-        HuggingFaceSkillCatalogSourceAdapter,
-      ],
+      inject: [InstalledSkillCatalogSourceAdapter, SkillRegistryCatalogSourceAdapter, SkillsShCatalogSourceAdapter, HuggingFaceSkillCatalogSourceAdapter],
     },
     {
       provide: SkillExecutionContract,

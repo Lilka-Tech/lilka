@@ -2,15 +2,23 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
+import { AgencyModule } from '../agencies/agencies.module';
 import { AgentsModule } from '../agents/agents.module';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
+import { SchedulerModule } from '../scheduler/scheduler.module';
 import { SkillsModule } from '../skills/skills.module';
+import { StepsModule } from '../steps/steps.module';
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { EvaluatorContextContract } from './domain/contracts/evaluator-context.contract';
-import { AgentImprovementTargetContract, SkillFileImprovementTargetContract } from './domain/contracts/improvement-targets.contract';
+import {
+  AgencyImprovementTargetContract,
+  AgentImprovementTargetContract,
+  SkillFileImprovementTargetContract,
+  SkillImprovementTargetContract,
+} from './domain/contracts/improvement-targets.contract';
 import { SelfImprovementAgentContract } from './domain/contracts/self-improvement-agent.contract';
 import { SignalEvaluationAiContract, SignalEvaluationConfigContract } from './domain/contracts/signal-evaluation-ai.contract';
 import { SignalEvaluationToolSetContract } from './domain/contracts/signal-evaluation-tool-set.contract';
@@ -32,6 +40,7 @@ import { QueryImprovementSignalsUseCase } from './domain/use-cases/query-improve
 import { RejectImprovementProposalUseCase } from './domain/use-cases/reject-improvement-proposal.use-case';
 import { UpdateImprovementPolicyUseCase } from './domain/use-cases/update-improvement-policy.use-case';
 import { ImprovementRouter } from './inbound/routers/improvement.router';
+import { AgencyImprovementTargetAdapter } from './outbound/adapters/agency-improvement-target.adapter';
 import { AgentImprovementTargetAdapter } from './outbound/adapters/agent-improvement-target.adapter';
 import { EvaluatorContextAdapter } from './outbound/adapters/evaluator-context.adapter';
 import { SelfImprovementAgentAdapter } from './outbound/adapters/self-improvement-agent.adapter';
@@ -39,6 +48,7 @@ import { SelfImprovementSignalEvaluationConfigAdapter } from './outbound/adapter
 import { SignalEvaluationAiAdapter } from './outbound/adapters/signal-evaluation-ai.adapter';
 import { SignalEvaluationToolSetAdapter } from './outbound/adapters/signal-evaluation-tool-set.adapter';
 import { SkillFileImprovementTargetAdapter } from './outbound/adapters/skill-file-improvement-target.adapter';
+import { SkillImprovementTargetAdapter } from './outbound/adapters/skill-improvement-target.adapter';
 import { SelfImprovementAgentSeed } from './outbound/seed/self-improvement-agent.seed';
 
 @Module({
@@ -54,8 +64,11 @@ import { SelfImprovementAgentSeed } from './outbound/seed/self-improvement-agent
       AgentEntity,
     ]),
     AgentsModule,
+    AgencyModule,
     SkillsModule,
+    StepsModule,
     MemoriesModule,
+    SchedulerModule,
   ],
   providers: [
     ImprovementRouter,
@@ -78,6 +91,8 @@ import { SelfImprovementAgentSeed } from './outbound/seed/self-improvement-agent
     SelfImprovementAgentSeed,
     { provide: EvaluatorContextContract, useClass: EvaluatorContextAdapter },
     { provide: AgentImprovementTargetContract, useClass: AgentImprovementTargetAdapter },
+    { provide: AgencyImprovementTargetContract, useClass: AgencyImprovementTargetAdapter },
+    { provide: SkillImprovementTargetContract, useClass: SkillImprovementTargetAdapter },
     { provide: SkillFileImprovementTargetContract, useClass: SkillFileImprovementTargetAdapter },
     { provide: SelfImprovementAgentContract, useClass: SelfImprovementAgentAdapter },
     { provide: SignalEvaluationConfigContract, useClass: SelfImprovementSignalEvaluationConfigAdapter },

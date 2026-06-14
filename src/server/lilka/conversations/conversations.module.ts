@@ -20,6 +20,6 @@ import { ConversationRouter } from './inbound/routers/conversation.router';
     UpdateConversationUseCase,
     DeleteConversationUseCase,
   ],
-  exports: [CreateConversationUseCase, QueryConversationsUseCase, QueryConversationByIdUseCase, UpdateConversationUseCase],
+  exports: [ConversationRepository, CreateConversationUseCase, QueryConversationsUseCase, QueryConversationByIdUseCase, UpdateConversationUseCase],
 })
 export class ConversationsModule {}

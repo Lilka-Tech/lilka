@@ -68,6 +68,9 @@ export const ConversationStreamInputSchema = z.object({
 
 export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'completed', 'error', 'cancelled']);
 export const ConversationGenerationRunIdSchema = z.object({ runId: UuidSchema });
+export const ConversationGenerationSubscriptionSchema = ConversationGenerationRunIdSchema.extend({
+  fromEventIndex: z.number().int().min(0).optional(),
+});
 export const ConversationGenerationConversationIdSchema = z.object({ conversationId: UuidSchema });
 export const ConversationGenerationRunSchema = z.object({
   runId: UuidSchema,
@@ -89,7 +92,7 @@ export const StartConversationGenerationResponseSchema = ConversationGenerationR
 export const UpdateMessageInputSchema = MessageSchemas.update;
 
 export const SubscriptionConversationStreamInput = ConversationStreamInputSchema;
-export const SubscriptionConversationGenerationInput = ConversationGenerationRunIdSchema;
+export const SubscriptionConversationGenerationInput = ConversationGenerationSubscriptionSchema;
 export const SubscriptionTaskMessageStreamInput = z.object({ taskId: UuidSchema });
 export const TaskMessageStreamEventSchema = z
   .object({
@@ -109,6 +112,7 @@ export type ConversationStreamInput = z.infer<typeof ConversationStreamInputSche
 export type ConversationStreamAttachmentInput = z.infer<typeof ConversationStreamAttachmentSchema>;
 export type ConversationGenerationStatus = z.infer<typeof ConversationGenerationStatusSchema>;
 export type ConversationGenerationRunInput = z.infer<typeof ConversationGenerationRunIdSchema>;
+export type ConversationGenerationSubscriptionInput = z.infer<typeof ConversationGenerationSubscriptionSchema>;
 export type ConversationGenerationConversationInput = z.infer<typeof ConversationGenerationConversationIdSchema>;
 export type ConversationGenerationRunResponse = z.infer<typeof ConversationGenerationRunSchema>;
 export type StartConversationGenerationResponse = z.infer<typeof StartConversationGenerationResponseSchema>;

@@ -4,6 +4,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { StepEntity } from '../entities/step.entity';
 import { StepRepository, type StepUpdateData } from '../repositories/step.repository';
 import { QualityGateValidator } from '../validators/quality-gate.validator';
+import { StepReferenceValidator } from '../validators/step-reference.validator';
 
 @Injectable()
 export class UpdateStepUseCase {
@@ -13,16 +14,18 @@ export class UpdateStepUseCase {
     private readonly stepRepository: StepRepository,
 
     private readonly qualityGateValidator: QualityGateValidator,
+    private readonly stepReferenceValidator: StepReferenceValidator,
   ) {}
 
   async execute(data: StepUpdateData): Promise<StepEntity | null> {
     this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
     try {
-      await this.qualityGateValidator.validateQualityGate(data);
-      if (data.order !== undefined) {
-        await this.qualityGateValidator.validateReorderDoesNotBreakQualityGates(data.id, data.order);
+      const validatedData = await this.stepReferenceValidator.validateUpdate(data);
+      await this.qualityGateValidator.validateQualityGate(validatedData);
+      if (validatedData.order !== undefined) {
+        await this.qualityGateValidator.validateReorderDoesNotBreakQualityGates(validatedData.id, validatedData.order);
       }
-      const result = await this.stepRepository.update(data);
+      const result = await this.stepRepository.update(validatedData);
 
       this.logger.info(`completed`);
       return result;

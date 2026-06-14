@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { SubagentExecutorAdapter } from '@/server/lilka/messages/outbound/adapters/subagent-executor.adapter';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -21,7 +22,16 @@ describe('SubagentExecutorAdapter', () => {
     querySkillInstructions: async () => 'progressive skill instructions',
   } as any;
 
-  const createService = () => new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, mockToolSetBuilder, mockProgressiveInstructions);
+  const mockBindingResolver = {
+    resolve: async () => ({
+      skills: [{ id: 'skill-1', name: 'Repo implementation workflow', description: 'Use for scoped repo edits.', files: [{ path: 'SKILL.md' }] }],
+      mcpIds: [],
+      toolPermissions: [],
+    }),
+  } as any;
+
+  const createService = () =>
+    new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, mockToolSetBuilder, mockProgressiveInstructions, mockBindingResolver);
 
   describe('static properties', () => {
     it('has MAX_DEPTH of 3', () => {
@@ -96,6 +106,47 @@ describe('SubagentExecutorAdapter', () => {
       } catch {
         // Expected
       }
+    });
+  });
+
+  describe('buildSystemPrompt', () => {
+    it('includes attached skill, tool and mcp metadata in the system prompt when in direct mode', async () => {
+      const mockBindingResolverWithCapabilities = {
+        resolve: async () => ({
+          skills: [{ id: 'skill-1', name: 'Research', description: 'Deep research workflows', files: [{ path: 'SKILL.md' }] }],
+          mcpIds: [],
+          toolPermissions: [
+            { kind: 'tool', tool: { name: 'file_read', description: 'Read files' } },
+            { kind: 'mcp', mcp: { name: 'server-1', tools: [{ name: 'mcp-tool-1', description: 'MCP tool 1' }] } },
+          ],
+        }),
+      };
+      const service = new SubagentExecutorAdapter(
+        createPinoLoggerMock() as any,
+        mockAiPort,
+        mockToolSetBuilder,
+        mockProgressiveInstructions,
+        mockBindingResolverWithCapabilities as any,
+      );
+
+      const systemPrompt = await (service as any).buildSystemPrompt(
+        'You are a delegated agent.',
+        {
+          id: 'agent-1',
+          toolUseMode: AgentCapabilityMode.DIRECT,
+          skillUseMode: AgentCapabilityMode.DIRECT,
+          mcpUseMode: AgentCapabilityMode.DIRECT,
+        },
+        await mockBindingResolverWithCapabilities.resolve(),
+      );
+
+      expect(systemPrompt).toContain('You are a delegated agent.');
+      expect(systemPrompt).toContain('Skills disponíveis neste agente:');
+      expect(systemPrompt).toContain('## Research');
+      expect(systemPrompt).toContain('Ferramentas operacionais disponíveis:');
+      expect(systemPrompt).toContain('### file_read');
+      expect(systemPrompt).toContain('Servidores MCP disponíveis:');
+      expect(systemPrompt).toContain('### MCP: server-1');
     });
   });
 

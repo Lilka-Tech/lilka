@@ -1,14 +1,14 @@
 import { Stats } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 import { FileHashHelper } from '../../../../shared/helpers/file-hash.helper';
 import { MimeHelper } from '../../../../shared/helpers/mime.helper';
 
 @Injectable()
 export class LocalFilesystemMapper {
-  toEntity(path: string, stats: Stats, content?: Buffer | string): FilesystemSnapshotEntity {
-    const entity = new FilesystemSnapshotEntity();
+  toEntity(path: string, stats: Stats, content?: Buffer | string): FilesystemEntryEntity {
+    const entity = new FilesystemEntryEntity();
 
     this.mapMetadata(entity, path, stats);
 
@@ -19,7 +19,7 @@ export class LocalFilesystemMapper {
     return entity;
   }
 
-  private mapMetadata(entity: FilesystemSnapshotEntity, path: string, stats: Stats): void {
+  private mapMetadata(entity: FilesystemEntryEntity, path: string, stats: Stats): void {
     const extension = extname(path).toLowerCase();
 
     entity.path = path;
@@ -52,7 +52,7 @@ export class LocalFilesystemMapper {
     entity.permissions = (stats.mode & 0o777).toString(8);
   }
 
-  private mapContent(entity: FilesystemSnapshotEntity, content: Buffer | string): void {
+  private mapContent(entity: FilesystemEntryEntity, content: Buffer | string): void {
     entity.content = content;
     const contentBuffer = Buffer.isBuffer(content) ? content : Buffer.from(content);
     entity.contentHash = FileHashHelper.hash(contentBuffer);

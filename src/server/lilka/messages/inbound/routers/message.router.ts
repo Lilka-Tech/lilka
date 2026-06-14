@@ -10,6 +10,7 @@ import {
   ConversationGenerationRunIdSchema,
   type ConversationGenerationRunInput,
   ConversationGenerationRunSchema,
+  type ConversationGenerationSubscriptionInput,
   type ConversationStreamAttachmentInput,
   type ConversationStreamInput,
   StartConversationGenerationResponseSchema,
@@ -58,9 +59,9 @@ export class MessageRouter {
   @Subscription({
     input: SubscriptionConversationGenerationInput,
   })
-  subscribeConversationGeneration(@Input() data: ConversationGenerationRunInput, @Options() options: ProcedureOptions) {
+  subscribeConversationGeneration(@Input() data: ConversationGenerationSubscriptionInput, @Options() options: ProcedureOptions) {
     this.logger.info(`input=${JSON.stringify(data)}`);
-    return this.conversationGenerationRuns.subscribe(data.runId, options.signal);
+    return this.conversationGenerationRuns.subscribe(data.runId, options.signal, { fromEventIndex: data.fromEventIndex });
   }
 
   @Mutation({

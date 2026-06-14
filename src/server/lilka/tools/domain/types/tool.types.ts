@@ -20,6 +20,9 @@ export type ToolDefinition = {
   dbSource?: ToolDbSource;
   /** Where runtime execution is handled when execute is absent. */
   executeIn?: ToolExecuteIn;
+  /** Optional conversion for multimodal tool results (e.g. images). Passed to AI SDK tool(). */
+  // biome-ignore lint/suspicious/noExplicitAny: AI SDK generic
+  toModelOutput?: (options: { toolCallId: string; input: any; output: any }) => unknown;
 };
 
 export const ToolQueryFilterSchema = z.object({

@@ -32,4 +32,10 @@ export class SkillEntity {
   /** @deprecated Legacy column. Will be removed once all skills are migrated to SkillFileEntity. */
   @Column({ type: 'text', nullable: true })
   promptTemplate?: string | null;
+
+  @Column({ nullable: true })
+  originCapabilityId?: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  originProjectId?: string | null;
 }

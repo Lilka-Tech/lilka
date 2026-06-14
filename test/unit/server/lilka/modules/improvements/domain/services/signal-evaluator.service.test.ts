@@ -20,6 +20,7 @@ const signal = {
 function makeService(overrides: Record<string, any> = {}) {
   const repository = {
     findUnprocessedSignals: mock(async () => [signal]),
+    querySignals: mock(async () => [signal]),
     markSignalsAsProcessed: mock(async () => undefined),
     ...overrides.repository,
   };
@@ -41,6 +42,26 @@ function makeService(overrides: Record<string, any> = {}) {
     build: mock(() => ({ tools: {}, proposals })),
     ...overrides.evaluatorToolSet,
   };
+  const evaluatorContext = {
+    queryConversationHistory: mock(async () => [
+      { role: 'user', content: 'Please follow the project convention.', createdAt: new Date('2026-06-01T10:00:00.000Z') },
+      { role: 'assistant', content: 'I missed the convention.', createdAt: new Date('2026-06-01T10:01:00.000Z') },
+    ]),
+    queryAgentDetails: mock(async () => ({
+      id: signal.scopeId,
+      name: 'Implementation Agent',
+      description: 'Implements project changes',
+      type: 'internal',
+      systemPrompt: 'Current prompt without project convention context.',
+      temperature: 0.2,
+      reasoningEffort: 0.5,
+    })),
+    queryAgents: mock(async () => []),
+    querySkillFiles: mock(async () => []),
+    querySkills: mock(async () => []),
+    queryMemories: mock(async () => [{ id: 'memory-1', title: 'Project convention', content: 'Use repo-local patterns first.', active: true }]),
+    ...overrides.evaluatorContext,
+  };
 
   const service = new SignalEvaluatorService(
     createPinoLoggerMock() as any,
@@ -48,8 +69,9 @@ function makeService(overrides: Record<string, any> = {}) {
     evaluationAi as any,
     repository as any,
     evaluatorToolSet as any,
+    evaluatorContext as any,
   );
-  return { service, repository, evaluationConfig, evaluationAi, evaluatorToolSet, proposals };
+  return { service, repository, evaluationConfig, evaluationAi, evaluatorToolSet, evaluatorContext, proposals };
 }
 
 describe('SignalEvaluatorService', () => {
@@ -62,7 +84,7 @@ describe('SignalEvaluatorService', () => {
   });
 
   it('runs the evaluator through the injected AI port and marks processed signals', async () => {
-    const { service, repository, evaluationAi, evaluatorToolSet, proposals } = makeService();
+    const { service, repository, evaluationAi, evaluatorToolSet, evaluatorContext, proposals } = makeService();
 
     const result = await service.evaluateConversation(signal.conversationId as any);
 
@@ -74,6 +96,11 @@ describe('SignalEvaluatorService', () => {
         maxSteps: 15,
       }),
     );
+    expect(evaluationAi.run.mock.calls[0]?.[0].userPrompt).toContain('## Context packet');
+    expect(evaluationAi.run.mock.calls[0]?.[0].userPrompt).toContain('Current systemPrompt:');
+    expect(evaluationAi.run.mock.calls[0]?.[0].userPrompt).toContain('Use repo-local patterns first.');
+    expect(evaluatorContext.queryConversationHistory).toHaveBeenCalledWith(signal.conversationId);
+    expect(evaluatorContext.queryAgentDetails).toHaveBeenCalledWith(signal.scopeId);
     expect(repository.markSignalsAsProcessed).toHaveBeenCalledWith([signal.id]);
   });
 

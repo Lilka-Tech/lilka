@@ -98,6 +98,16 @@ describe('SkillCatalogService', () => {
     expect(result.content).toBe('API reference');
   });
 
+  it('reads installed skill refs passed as a raw attached skill id', async () => {
+    const source = makeSource();
+    const { service } = makeService([source]);
+
+    const result = await service.read({ ref: 'skill-1' });
+
+    expect(source.install).not.toHaveBeenCalled();
+    expect(result.content).toBe('# Browser\nUse the browser.');
+  });
+
   it('rejects path traversal before installing or reading', async () => {
     const source = makeSource();
     const { service, querySkillByIdUseCase } = makeService([source]);

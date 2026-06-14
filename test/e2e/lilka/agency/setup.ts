@@ -1,0 +1,284 @@
+import * as path from 'node:path';
+import { type INestApplication, Injectable } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { LoggerModule } from 'nestjs-pino';
+import { TRPCModule } from 'nestjs-trpc';
+import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
+import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
+import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { CommandsModule } from '@/server/lilka/commands/commands.module';
+import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
+import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
+import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
+import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { MessagesModule } from '@/server/lilka/messages/messages.module';
+import { ModelsModule } from '@/server/lilka/models/models.module';
+import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
+import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
+import { ProvidersModule } from '@/server/lilka/providers/providers.module';
+import { SkillsModule } from '@/server/lilka/skills/skills.module';
+import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
+import { StepsModule } from '@/server/lilka/steps/steps.module';
+import { TasksModule } from '@/server/lilka/tasks/tasks.module';
+import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
+import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
+import { ToolsModule } from '@/server/lilka/tools/tools.module';
+import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
+import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
+import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { GlobalModule } from '@/server/shared/modules/global.module';
+import { MockAiAdapter } from '../chat/mocks/mock-ai.adapter';
+
+const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
+
+@Injectable()
+class NoOpSeed {
+  async onApplicationBootstrap() {}
+}
+
+export interface AgencyE2EContext {
+  app: INestApplication;
+  baseUrl: string;
+  mockAi: MockAiAdapter;
+}
+
+export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
+  const mockAi = new MockAiAdapter();
+
+  const builder = Test.createTestingModule({
+    imports: [
+      TypeOrmModule.forRoot({
+        type: 'sqlite',
+        database: ':memory:',
+        entities: [entitiesPath],
+        synchronize: true,
+        autoLoadEntities: true,
+      }),
+      TRPCModule.forRoot({}),
+      GlobalModule,
+      LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
+      ProvidersModule,
+      ModelsModule,
+      UserSettingsModule,
+      AgentsModule,
+      ConversationsModule,
+      MessagesModule,
+      ToolsModule,
+      WorkspaceToolsModule,
+      SkillsModule,
+      CommandsModule,
+      StepsModule,
+      MemoriesModule,
+      FilesystemModule,
+      ImprovementsModule,
+      OAuthConnectionsModule,
+      AgencyModule,
+      TasksModule,
+    ],
+  });
+
+  builder.overrideProvider(AiContract).useValue(mockAi);
+  builder.overrideProvider(ProvidersSeed).useClass(NoOpSeed);
+  builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
+  builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
+  builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
+
+  const moduleRef = await builder.compile();
+  const app = moduleRef.createNestApplication();
+  const httpAdapter = app.getHttpAdapter();
+
+  // Fixture control endpoints
+  httpAdapter.post('/__e2e/fixtures', (req: any, res: any) => {
+    let body = '';
+    req.on('data', (chunk: string) => (body += chunk));
+    req.on('end', () => {
+      const parsed = JSON.parse(body);
+      if (parsed.stepId) {
+        mockAi.registerStepFixture(parsed.stepId, parsed.fixture);
+      } else if (parsed.sequential) {
+        mockAi.registerSequentialFixture(parsed.fixture);
+      } else {
+        mockAi.registerFixture(parsed.agentName, parsed.fixture);
+      }
+      res.statusCode = 200;
+      res.end('ok');
+    });
+  });
+
+  httpAdapter.post('/__e2e/fixtures/clear', (_req: any, res: any) => {
+    mockAi.clearFixtures();
+    res.statusCode = 200;
+    res.end('ok');
+  });
+
+  // Agency seed endpoint — creates provider, model, agents, agency, steps in one call
+  httpAdapter.post('/__e2e/agency/seed', (req: any, res: any) => {
+    let body = '';
+    req.on('data', (chunk: string) => (body += chunk));
+    req.on('end', async () => {
+      try {
+        const seed = JSON.parse(body) as SeedPayload;
+        const result = await seedAgency(app, seed);
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(result));
+      } catch (err: any) {
+        res.statusCode = 500;
+        res.end(JSON.stringify({ error: err.message, stack: err.stack }));
+      }
+    });
+  });
+
+  await app.init();
+  await app.listen(0, '127.0.0.1');
+  const address = app.getHttpServer().address() as { port: number };
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  return { app, baseUrl, mockAi };
+}
+
+// --- Seed types and logic ---
+
+export type SeedStepInput = {
+  name: string;
+  order: number;
+  agentName?: string;
+  subAgencyId?: string;
+  isQualityGate?: boolean;
+  returnToStepName?: string;
+  maxRetries?: number;
+  numberOfReexecutions?: number;
+  parentStepName?: string;
+  parallelChildren?: SeedStepInput[];
+};
+
+export type SeedPayload = {
+  agencyName: string;
+  agencyDescription?: string;
+  agents: string[];
+  steps: SeedStepInput[];
+  subAgencies?: SeedPayload[];
+};
+
+export type SeedResult = {
+  agencyId: string;
+  agentIds: Record<string, string>;
+  stepIds: Record<string, string>;
+  subAgencies?: Record<string, SeedResult>;
+};
+
+async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<SeedResult> {
+  const { DataSource } = await import('typeorm');
+  const ds = app.get(DataSource);
+
+  // Ensure a provider + model exist
+  const providerRepo = ds.getRepository('ProviderEntity');
+  let provider = await providerRepo.findOne({ where: { name: 'e2e-provider' } });
+  if (!provider) {
+    provider = await providerRepo.save({ name: 'e2e-provider', type: 'openai', apiKey: 'fake-key', baseUrl: 'https://api.fake.com/v1' });
+  }
+
+  const modelRepo = ds.getRepository('ModelEntity');
+  let model = await modelRepo.findOne({ where: { name: 'e2e-model' } });
+  if (!model) {
+    model = await modelRepo.save({ name: 'e2e-model', modelId: 'gpt-4o', providerId: provider.id });
+  }
+
+  // Create agents
+  const agentRepo = ds.getRepository('AgentEntity');
+  const agentIds: Record<string, string> = {};
+  for (const agentName of seed.agents) {
+    let agent = await agentRepo.findOne({ where: { name: agentName } });
+    if (!agent) {
+      agent = await agentRepo.save({ name: agentName, description: `E2E agent: ${agentName}`, model: { id: model.id }, systemPrompt: `You are ${agentName}` });
+    }
+    agentIds[agentName] = agent.id;
+  }
+
+  // Create sub-agencies first (so we can reference their IDs)
+  const subAgencyResults: Record<string, SeedResult> = {};
+  for (const subSeed of seed.subAgencies ?? []) {
+    subAgencyResults[subSeed.agencyName] = await seedAgency(app, subSeed);
+  }
+
+  // Create agency
+  const createAgency = app.get(CreateAgencyUseCase);
+  const agency = await createAgency.execute({
+    name: seed.agencyName,
+    description: seed.agencyDescription ?? `E2E agency: ${seed.agencyName}`,
+    outputFormat: 'md',
+  });
+
+  // Create steps — first pass: non-QG steps, then QG steps (which need returnToStepId)
+  const createStep = app.get(CreateStepUseCase);
+  const stepIds: Record<string, string> = {};
+
+  const nonQgSteps = seed.steps.filter((s) => !s.isQualityGate);
+  const qgSteps = seed.steps.filter((s) => s.isQualityGate);
+
+  // Create non-QG steps first
+  for (const stepInput of nonQgSteps) {
+    const agentId = stepInput.agentName ? agentIds[stepInput.agentName] : undefined;
+    const subAgencyId = stepInput.subAgencyId ? (subAgencyResults[stepInput.subAgencyId]?.agencyId ?? stepInput.subAgencyId) : undefined;
+
+    const step = await createStep.execute({
+      agencyId: agency.id,
+      name: stepInput.name,
+      order: stepInput.order,
+      agentId: agentId,
+      subAgencyId: subAgencyId,
+      isQualityGate: false,
+      maxRetries: stepInput.maxRetries ?? 3,
+      numberOfReexecutions: stepInput.numberOfReexecutions,
+    });
+    stepIds[stepInput.name] = step.id;
+  }
+
+  // Create QG steps (they need returnToStepId pointing to an existing step)
+  for (const stepInput of qgSteps) {
+    const agentId = stepInput.agentName ? agentIds[stepInput.agentName] : undefined;
+    const returnToStepId = stepInput.returnToStepName ? stepIds[stepInput.returnToStepName] : undefined;
+    if (!returnToStepId) throw new Error(`QG step "${stepInput.name}" references unknown returnToStepName "${stepInput.returnToStepName}"`);
+
+    const step = await createStep.execute({
+      agencyId: agency.id,
+      name: stepInput.name,
+      order: stepInput.order,
+      agentId: agentId,
+      isQualityGate: true,
+      returnToStepId,
+      maxRetries: stepInput.maxRetries ?? 3,
+    });
+    stepIds[stepInput.name] = step.id;
+  }
+
+  // Set parentId relationships and create parallel children
+  const stepRepo = ds.getRepository('StepEntity');
+  for (const stepInput of seed.steps) {
+    if (stepInput.parentStepName && stepIds[stepInput.parentStepName]) {
+      await stepRepo.update(stepIds[stepInput.name], { parentId: stepIds[stepInput.parentStepName] });
+    }
+
+    // Create parallel children
+    if (stepInput.parallelChildren?.length) {
+      for (const child of stepInput.parallelChildren) {
+        const childAgentId = child.agentName ? agentIds[child.agentName] : undefined;
+        const childStep = await createStep.execute({
+          agencyId: agency.id,
+          name: child.name,
+          order: child.order,
+          agentId: childAgentId,
+          subAgencyId: undefined,
+          isQualityGate: false,
+          maxRetries: 3,
+          parentId: stepIds[stepInput.name],
+        });
+        stepIds[child.name] = childStep.id;
+      }
+    }
+  }
+
+  return { agencyId: agency.id, agentIds, stepIds, subAgencies: Object.keys(subAgencyResults).length ? subAgencyResults : undefined };
+}

@@ -1,0 +1,41 @@
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { createServer } from 'vite';
+import { createCodeE2EServer } from './setup';
+
+async function main() {
+  const { baseUrl } = await createCodeE2EServer();
+  console.log(`[code-e2e] NestJS server running at ${baseUrl}`);
+
+  writeFileSync(path.resolve(__dirname, '.server-url'), baseUrl);
+
+  const vite = await createServer({
+    root: path.resolve(__dirname, '../../../../src/client/lilka'),
+    configFile: false,
+    plugins: [(await import('@vitejs/plugin-react')).default()],
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, '../../../../src'),
+        '@client': path.resolve(__dirname, '../../../../src/client'),
+        '@server': path.resolve(__dirname, '../../../../src/server'),
+        '@shared': path.resolve(__dirname, '../../../../src/server/shared'),
+      },
+    },
+    server: {
+      port: 5176,
+      strictPort: true,
+      proxy: {
+        '/trpc': { target: baseUrl, changeOrigin: true },
+      },
+    },
+    optimizeDeps: { exclude: ['monaco-editor'] },
+  });
+
+  await vite.listen();
+  console.log(`[code-e2e] Vite dev server running at http://localhost:5176`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -29,6 +29,7 @@ import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { McpToolClientAdapter } from './outbound/adapters/mcp-tool-client.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
 import { ShellToolsProvider } from './outbound/tools/system/bash/shell.tools';
+import { ComputerUseToolsProvider } from './outbound/tools/system/computer-use/computer-use.tools';
 import { DirToolsProvider } from './outbound/tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from './outbound/tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from './outbound/tools/system/filesystem/file-read.tools';
@@ -85,6 +86,7 @@ import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
     GitTagToolsProvider,
     GitToolsProvider,
     ShellToolsProvider,
+    ComputerUseToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     DiscoveryToolSetBuilder,

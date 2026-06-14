@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { type DeepPartial, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { type DeepPartial, In, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { AssistantGenerationResult, ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -50,6 +50,19 @@ export class MessagesRepository {
     });
 
     this.logger.info(`Result: ${result.length}`);
+
+    return result.reverse();
+  }
+
+  async findContextHistoryByConversationId(conversationId: UUID): Promise<MessageEntity[]> {
+    this.logger.info(`Quering active context history by conversation id: ${conversationId}`);
+
+    const result = await this.messageRepo.find({
+      where: { conversationId, contextExcluded: false },
+      order: { createdAt: 'DESC' },
+    });
+
+    this.logger.info(`Active context result: ${result.length}`);
 
     return result.reverse();
   }
@@ -162,6 +175,19 @@ export class MessagesRepository {
     const deleted = result.affected ?? 0;
     this.logger.info(`Deleted conversation messages after revision: ${JSON.stringify({ conversationId: message.conversationId, deleted })}`);
     return deleted;
+  }
+
+  async markMessagesExcludedFromContext(ids: UUID[], reason: string): Promise<void> {
+    const uniqueIds = [...new Set(ids)];
+    if (uniqueIds.length === 0) return;
+
+    this.logger.info(`Marking messages excluded from context: ${JSON.stringify({ count: uniqueIds.length, reason })}`);
+    await this.messageRepo.update({ id: In(uniqueIds) }, {
+      contextExcluded: true,
+      contextExclusionReason: reason,
+      contextExcludedAt: new Date(),
+    } as QueryDeepPartialEntity<MessageEntity>);
+    this.logger.info(`Marked messages excluded from context: ${uniqueIds.length}`);
   }
 
   private stringifyPrompt(prompt: ParsedUserPrompt[]): string {

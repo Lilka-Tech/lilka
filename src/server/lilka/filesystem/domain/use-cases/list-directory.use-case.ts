@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 import { LocalFilesystemContract } from '../contracts/local-filesystem.contract';
 
 @Injectable()
@@ -11,7 +11,7 @@ export class ListDirectoryUseCase {
     private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(dirPath: string): Promise<FilesystemSnapshotEntity[]> {
+  async execute(dirPath: string): Promise<FilesystemEntryEntity[]> {
     this.logger.info(`Listing directory ${dirPath}`);
 
     const entries = await this.localFilesystem.listDirectory(dirPath);

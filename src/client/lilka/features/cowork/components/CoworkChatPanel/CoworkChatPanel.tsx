@@ -23,10 +23,12 @@ import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLaunch
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
 import { getFileContextDropResult, useAttachments } from '@/client/lilka/hooks/useAttachments';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
+import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -38,6 +40,8 @@ export interface CoworkChatPanelProps {
   currentPath?: string;
   onClose: () => void;
   onActionSettled?: () => void;
+  projectScope?: ProjectScope | null;
+  initialConversationId?: string | null;
 }
 
 type CoworkTarget = {
@@ -141,9 +145,21 @@ function titleFromPrompt(text: string): string {
  *     `useConversationStream`.
  *
  */
-export function CoworkChatPanel({ fileCandidates = [], currentPath, onClose, onActionSettled }: CoworkChatPanelProps) {
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
-  const { conversations, create } = useConversations({ surface: 'cowork' });
+export function CoworkChatPanel({
+  fileCandidates = [],
+  currentPath,
+  onClose,
+  onActionSettled,
+  projectScope = null,
+  initialConversationId = null,
+}: CoworkChatPanelProps) {
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: !projectScope });
+  const { conversations: globalConversations, create } = useConversations({ surface: 'cowork' });
+  const { conversations: projectConversations } = useProjectConversations(projectScope?.projectId);
+  const conversations = useMemo(() => {
+    if (!projectScope) return globalConversations;
+    return projectConversations.filter((conversation) => (conversation.surface ?? ConversationSurface.COWORK) === ConversationSurface.COWORK);
+  }, [globalConversations, projectConversations, projectScope]);
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
   const { attachments, attachmentFeedback, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -152,13 +168,15 @@ export function CoworkChatPanel({ fileCandidates = [], currentPath, onClose, onA
   const [dragActive, setDragActive] = useState(false);
   const [isDraftOpen, setIsDraftOpen] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: !projectScope });
+  const allowedAgentIds = useMemo(() => projectScope?.linkedAgents.map((agent) => agent.id), [projectScope]);
+  const allowedAgencyIds = useMemo(() => projectScope?.linkedAgencies.map((agency) => agency.id), [projectScope]);
 
   // 1. Default agent: first available agent, else null.
   const defaultAgent = useMemo(() => {
-    const agents = (agentsQuery.data ?? []) as unknown as CoworkPickerItem[];
+    const agents = projectScope ? (projectScope.linkedAgents as CoworkPickerItem[]) : ((agentsQuery.data ?? []) as unknown as CoworkPickerItem[]);
     return agents[0] ?? null;
-  }, [agentsQuery.data]);
+  }, [agentsQuery.data, projectScope]);
 
   const [pickerValue, setPickerValue] = useState<CoworkTarget | null>(null);
 
@@ -173,9 +191,23 @@ export function CoworkChatPanel({ fileCandidates = [], currentPath, onClose, onA
   const effectiveKind = pickerValue?.kind ?? null;
   const selectedTarget = useMemo(() => {
     if (!pickerValue) return null;
-    const source = (pickerValue.kind === 'agent' ? agentsQuery.data : agenciesQuery.data) as unknown as CoworkPickerItem[] | undefined;
-    return source?.find((item) => item.id === pickerValue.id) ?? null;
-  }, [agenciesQuery.data, agentsQuery.data, pickerValue]);
+    const source = projectScope
+      ? ((pickerValue.kind === 'agent' ? projectScope.linkedAgents : projectScope.linkedAgencies) as CoworkPickerItem[])
+      : (((pickerValue.kind === 'agent' ? agentsQuery.data : agenciesQuery.data) ?? []) as unknown as CoworkPickerItem[]);
+    return source.find((item) => item.id === pickerValue.id) ?? null;
+  }, [agenciesQuery.data, agentsQuery.data, pickerValue, projectScope]);
+
+  useEffect(() => {
+    if (!initialConversationId) return;
+    const conversation = conversations.find((item) => item.id === initialConversationId);
+    if (!conversation?.targetId) return;
+    setActiveConversationId(conversation.id);
+    setIsDraftOpen(false);
+    setPickerValue({
+      kind: conversation.kind === ConversationKind.AGENCY ? 'agency' : 'agent',
+      id: conversation.targetId,
+    });
+  }, [conversations, initialConversationId]);
 
   // 2. Locate existing conversation (don't create on mount).
   const targetConversations = useMemo(() => {
@@ -214,6 +246,7 @@ export function CoworkChatPanel({ fileCandidates = [], currentPath, onClose, onA
         surface: ConversationSurface.COWORK,
         targetId: effectiveTargetId,
         title: titleFromPrompt(raw),
+        ...(projectScope ? { projectId: projectScope.projectId } : {}),
       });
       convoId = next.id;
     }
@@ -412,7 +445,7 @@ export function CoworkChatPanel({ fileCandidates = [], currentPath, onClose, onA
         <div style={{ flex: 1, minWidth: 0 }}>
           <TargetSummary kind={effectiveKind} name={selectedTarget?.name ?? null} emoji={selectedTarget?.emoji ?? null} />
         </div>
-        <WorkLauncherMenu onStartChat={startChat} onStartTask={startTask} />
+        <WorkLauncherMenu onStartChat={startChat} onStartTask={startTask} allowedAgentIds={allowedAgentIds} allowedAgencyIds={allowedAgencyIds} />
         <Button variant="ghost" size="sm" iconOnly onClick={onClose} aria-label="Ocultar chat lateral" title="Ocultar chat">
           <Icon name="PanelRightClose" size="sm" />
         </Button>

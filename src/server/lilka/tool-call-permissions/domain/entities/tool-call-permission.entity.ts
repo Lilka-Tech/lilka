@@ -5,18 +5,16 @@ import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 import { ToolCallPermissionKind } from '../../../../shared/enums/tools/tool-call-permission-kind.enum';
 
 @Entity('tool_call_permission')
-@Check(
-  'CHK_tool_call_permission_target',
-  `("kind" = 'tool' AND "toolId" IS NOT NULL AND "mcpId" IS NULL) OR ("kind" = 'mcp' AND "mcpId" IS NOT NULL AND "toolId" IS NULL)`,
-)
 @Unique('UQ_tool_call_permission_tool', ['agentId', 'kind', 'toolId'])
 @Unique('UQ_tool_call_permission_mcp', ['agentId', 'kind', 'mcpId'])
+@Unique('UQ_tool_call_permission_skill', ['agentId', 'kind', 'skillId'])
 export class ToolCallPermissionEntity {
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)
@@ -34,6 +32,9 @@ export class ToolCallPermissionEntity {
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
   mcpId?: UUID | null;
 
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  skillId?: UUID | null;
+
   @ManyToOne(
     () => AgentEntity,
     (agent) => agent.toolCallPermissions,
@@ -46,4 +47,7 @@ export class ToolCallPermissionEntity {
 
   @ManyToOne(() => McpEntity, { onDelete: 'CASCADE', nullable: true })
   mcp?: Relation<McpEntity> | null;
+
+  @ManyToOne(() => SkillEntity, { onDelete: 'CASCADE', nullable: true })
+  skill?: Relation<SkillEntity> | null;
 }

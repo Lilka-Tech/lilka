@@ -3,13 +3,16 @@ import { EditorProvider, useEditor } from '@client/lilka/features/code/contexts/
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { TerminalProvider } from '@client/lilka/features/code/contexts/TerminalContext';
 import { type CSSProperties, type FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/atoms/Icon';
+import { GlobalWorkspaceNotice } from '../../components/molecules/GlobalWorkspaceNotice';
 import { EmptyState } from '../../components/ui/empty-state';
 import { InlineStatus } from '../../components/ui/inline-status';
 import { useWorkspaceChrome } from '../../contexts/WorkspaceChromeContext';
 import { useWorkspacePreferences } from '../../contexts/WorkspacePreferencesContext';
 import { WorkspaceSidebar } from '../../layouts/WorkspaceSidebar';
 import { trpc } from '../../service';
+import type { ProjectScopedPageProps } from '../projects/types';
 import { CodeActivityBar, type CodeActivityPanel } from './components/organisms/CodeActivityBar';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
@@ -247,7 +250,9 @@ function Landing() {
   );
 }
 
-function CodePageInner() {
+function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [harnessConversationId, setHarnessConversationId] = useState<string | null>(null);
   const { projectRoot, setProjectRoot } = useProject();
   const { activeFilePath } = useEditor();
   const { sidebarCollapsed } = useWorkspaceChrome();
@@ -262,6 +267,16 @@ function CodePageInner() {
   const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [pageVisible, setPageVisible] = useState(() => (typeof document === 'undefined' ? true : document.visibilityState === 'visible'));
+
+  useEffect(() => {
+    const conversationId = searchParams.get('conversation');
+    if (!conversationId) return;
+    setChatSidebarOpen(true);
+    setHarnessConversationId(conversationId);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('conversation');
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const toggleTerminal = useCallback(() => {
     setTerminalOpen((current) => {
@@ -401,7 +416,12 @@ function CodePageInner() {
       />
     );
   const chatPanel = chatSidebarOpen ? (
-    <CodeChatPanel dock={preferences.codeChatPlacement} onClose={() => setChatSidebarOpen(false)} />
+    <CodeChatPanel
+      dock={preferences.codeChatPlacement}
+      onClose={() => setChatSidebarOpen(false)}
+      projectScope={projectScope}
+      harnessConversationId={harnessConversationId}
+    />
   ) : (
     <aside
       className="lk-code-chat-collapsed"
@@ -458,8 +478,14 @@ function CodePageInner() {
           {sidebarPanel}
         </CodeExplorerPanel>
       </WorkspaceSidebar>
-      <main className="lk-code-main" style={codeMainStyle} aria-label="Workspace do Code">
-        <h1 className="lk-sr-only">Lilka Code</h1>
+      <main className="lk-code-main" style={codeMainStyle} aria-label={projectScope ? `Code do projeto ${projectScope.project.name}` : 'Workspace do Code'}>
+        {!projectScope && <GlobalWorkspaceNotice surface="code" />}
+        {projectScope && (
+          <InlineStatus compact role="note" style={{ flexShrink: 0, borderBottom: '1px solid var(--lk-border)' }}>
+            Pasta local neste dispositivo; conversas e memórias pertencem ao projeto {projectScope.project.name}.
+          </InlineStatus>
+        )}
+        <h1 className="lk-sr-only">{projectScope ? `Code · ${projectScope.project.name}` : 'Lilka Code'}</h1>
         <div className="lk-code-mobile-toolbar" style={mobileToolbarStyle} role="toolbar" aria-label="Ferramentas rápidas do Code">
           <button
             type="button"
@@ -552,12 +578,12 @@ function CodePageInner() {
   );
 }
 
-export function CodePage() {
+export function CodePage({ projectScope = null }: ProjectScopedPageProps) {
   return (
     <ProjectProvider>
       <EditorProvider>
         <TerminalProvider>
-          <CodePageInner />
+          <CodePageInner projectScope={projectScope} />
         </TerminalProvider>
       </EditorProvider>
     </ProjectProvider>

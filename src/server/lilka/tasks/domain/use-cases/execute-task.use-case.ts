@@ -150,7 +150,7 @@ export class ExecuteTaskUseCase {
 
     const steps = this.stepPrep.prepareExecutableSteps(agency.steps ?? []);
     let rootSteps = this.stepPrep.rootExecutableSteps(steps);
-    
+
     if (task.startStepId) {
       const startIndex = rootSteps.findIndex((s) => s.id === task.startStepId);
       if (startIndex > 0) {

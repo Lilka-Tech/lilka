@@ -96,6 +96,8 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
   let settled = false;
   let subscription: { unsubscribe: () => void } | null = null;
   let runId: string | null = null;
+  let conversationId: string | null = null;
+  let eventIndex = 0;
   let cancelRequested = false;
 
   let resolvePromise: () => void;
@@ -147,6 +149,69 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
   }
 
   try {
+    const attachSubscription = (nextRunId: string) => {
+      const nextSubscription = trpcClient.messageRouter.subscribeConversationGeneration.subscribe(
+        { runId: nextRunId, fromEventIndex: eventIndex },
+        {
+          onData: (streamPart) => {
+            eventIndex += 1;
+            if (!streamPart || typeof streamPart !== 'object') return;
+            const part = streamPart as { type?: string } & Record<string, unknown>;
+            if (!part.type) return;
+
+            if (part.type === 'text-delta') {
+              const p = part as { text?: string; textDelta?: string; delta?: string };
+              const text = p.text ?? p.textDelta ?? p.delta ?? '';
+              if (text) onChunk?.(text);
+            } else if (
+              part.type === 'reasoning' ||
+              part.type === 'reasoning-delta' ||
+              part.type === 'reasoning-start' ||
+              part.type === 'reasoning-end' ||
+              part.type === 'tool-call' ||
+              part.type === 'tool-result' ||
+              part.type === 'tool-error' ||
+              part.type === 'tool-output-available' ||
+              part.type === 'tool-output-error' ||
+              part.type === 'tool-output-denied'
+            ) {
+              onStreamEvent?.(part as unknown as StreamEvent);
+            } else if (typeof part.type === 'string' && part.type.startsWith('subagent-')) {
+              onSubagentEvent?.(part as unknown as SubagentStreamEvent);
+            } else if (part.type === 'error') {
+              fail((part as { error?: unknown }).error ?? new Error('Erro na geração'));
+            }
+          },
+          onError: (err) => {
+            void recoverSubscriptionOrFail(err);
+          },
+          onComplete: () => {
+            void recoverSubscriptionOrFinish();
+          },
+        },
+      );
+      if (settled) {
+        nextSubscription.unsubscribe();
+      } else {
+        subscription = nextSubscription;
+      }
+    };
+    const recoverSubscriptionOrFinish = async () => {
+      if (await recoverActiveSubscription()) return;
+      finish();
+    };
+    const recoverSubscriptionOrFail = async (err: unknown) => {
+      if (await recoverActiveSubscription()) return;
+      fail(err);
+    };
+    const recoverActiveSubscription = async () => {
+      if (settled || cancelRequested || !runId || !conversationId) return false;
+      const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+      if (activeRun?.runId !== runId || (activeRun.status !== 'pending' && activeRun.status !== 'running')) return false;
+      attachSubscription(runId);
+      return true;
+    };
+
     void trpcClient.messageRouter.startConversationGeneration
       .mutate(input as ConversationStreamInput)
       .then((run) => {
@@ -155,50 +220,8 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
           return;
         }
         runId = run.runId;
-        const nextSubscription = trpcClient.messageRouter.subscribeConversationGeneration.subscribe(
-          { runId: run.runId },
-          {
-            onData: (streamPart) => {
-              if (!streamPart || typeof streamPart !== 'object') return;
-              const part = streamPart as { type?: string } & Record<string, unknown>;
-              if (!part.type) return;
-
-              if (part.type === 'text-delta') {
-                const p = part as { text?: string; textDelta?: string; delta?: string };
-                const text = p.text ?? p.textDelta ?? p.delta ?? '';
-                if (text) onChunk?.(text);
-              } else if (
-                part.type === 'reasoning' ||
-                part.type === 'reasoning-delta' ||
-                part.type === 'reasoning-start' ||
-                part.type === 'reasoning-end' ||
-                part.type === 'tool-call' ||
-                part.type === 'tool-result' ||
-                part.type === 'tool-error' ||
-                part.type === 'tool-output-available' ||
-                part.type === 'tool-output-error' ||
-                part.type === 'tool-output-denied'
-              ) {
-                onStreamEvent?.(part as unknown as StreamEvent);
-              } else if (typeof part.type === 'string' && part.type.startsWith('subagent-')) {
-                onSubagentEvent?.(part as unknown as SubagentStreamEvent);
-              } else if (part.type === 'error') {
-                fail((part as { error?: unknown }).error ?? new Error('Erro na geração'));
-              }
-            },
-            onError: (err) => {
-              fail(err);
-            },
-            onComplete: () => {
-              finish();
-            },
-          },
-        );
-        if (settled) {
-          nextSubscription.unsubscribe();
-        } else {
-          subscription = nextSubscription;
-        }
+        conversationId = run.conversationId;
+        attachSubscription(run.runId);
       })
       .catch((err) => {
         fail(err);

@@ -43,7 +43,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     if (options?.taskContext?.agencyId) {
       tools['delegate_task'] = tool({
-        description: 'Delegate a specific task payload or instruction to the next step/agent in the agency workflow. Call this multiple times to create parallel sub-tasks for the executor.',
+        description:
+          'Delegate a specific task payload or instruction to the next step/agent in the agency workflow. Call this multiple times to create parallel sub-tasks for the executor.',
         inputSchema: jsonSchema<{ instruction: string }>({
           type: 'object',
           properties: { instruction: { type: 'string' } },
@@ -84,7 +85,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const definition = this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name);
       if (!definition) continue;
 
-      const execute = definition.execute
+      const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);
+      const execute = isWorkspaceTool
         ? async (input: unknown) => {
             const args = this.toToolInput(input);
 
@@ -92,12 +94,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
               return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
             }
 
-            if (definition.name === 'run_shell' && workspaceCwd && !args.cwd) {
-              args.cwd = workspaceCwd;
-            }
-            return definition.execute?.(args, abortSignal);
+            return this.workspaceDispatcher.execute(definition.name, args, abortSignal);
           }
-        : this.workspaceDispatcher.has(definition.name)
+        : definition.execute
           ? async (input: unknown) => {
               const args = this.toToolInput(input);
 
@@ -105,7 +104,14 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                 return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
               }
 
-              return this.workspaceDispatcher.execute(definition.name, args, abortSignal);
+              if (definition.name === 'run_shell' && workspaceCwd && !args.cwd) {
+                args.cwd = workspaceCwd;
+              }
+              try {
+                return await definition.execute?.(args, abortSignal);
+              } catch (error) {
+                return this.toToolFailure(definition.name, error);
+              }
             }
           : undefined;
 
@@ -113,6 +119,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         description: definition.description,
         inputSchema: jsonSchema(definition.parametersSchema as never),
         ...(execute ? { execute } : {}),
+        ...(definition.toModelOutput ? { toModelOutput: definition.toModelOutput } : {}),
       } as never) as unknown as DomainToolSet[string];
     }
     return tools;
@@ -146,5 +153,30 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
   private toToolInput(input: unknown): Record<string, unknown> {
     return input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  }
+
+  private toToolFailure(name: string, error: unknown): Record<string, unknown> {
+    const message = error instanceof Error && error.message.trim() ? error.message : String(error);
+    const normalized = message.toLowerCase();
+    const code =
+      normalized.includes('permission') || normalized.includes('denied')
+        ? 'TOOL_PERMISSION_DENIED'
+        : normalized.includes('not found')
+          ? 'TOOL_NOT_FOUND'
+          : 'TOOL_EXECUTION_ERROR';
+    const cause =
+      code === 'TOOL_PERMISSION_DENIED'
+        ? 'The agent does not have permission or configuration required for this tool action.'
+        : code === 'TOOL_NOT_FOUND'
+          ? 'The tool input references a resource that is not present in the current workspace or runtime.'
+          : 'The tool failed while processing the request.';
+    return {
+      success: false,
+      error: message,
+      code,
+      cause,
+      nextStep: `Review the input and configuration for ${name}, then retry with corrected arguments.`,
+      details: { tool: name },
+    };
   }
 }

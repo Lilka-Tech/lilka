@@ -46,8 +46,20 @@ export class ToolMetadataSyncSeed {
           source: tool.dbSource ?? 'internal',
           groupId,
         });
-      } else if (!existing[0].groupId && groupId) {
-        await this.updateToolUseCase.execute(existing[0].id, { groupId });
+      } else {
+        const current = existing[0];
+        const patch = {
+          ...(current.description !== tool.description ? { description: tool.description } : {}),
+          ...(JSON.stringify(current.parametersSchema ?? {}) !== JSON.stringify(tool.parametersSchema ?? {})
+            ? { parametersSchema: tool.parametersSchema }
+            : {}),
+          ...(current.source !== (tool.dbSource ?? 'internal') ? { source: tool.dbSource ?? 'internal' } : {}),
+          ...(current.groupId !== groupId ? { groupId } : {}),
+        };
+
+        if (Object.keys(patch).length > 0) {
+          await this.updateToolUseCase.execute(current.id, patch);
+        }
       }
     }
 

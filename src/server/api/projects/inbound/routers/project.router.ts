@@ -6,6 +6,7 @@ import { CreateProjectUseCase } from '../../domain/use-cases/create-project.use-
 import { DeleteProjectUseCase } from '../../domain/use-cases/delete-project.use-case';
 import { JoinProjectByInviteUseCase } from '../../domain/use-cases/join-project-by-invite.use-case';
 import { ListMyProjectsUseCase } from '../../domain/use-cases/list-my-projects.use-case';
+import { QueryProjectByIdUseCase } from '../../domain/use-cases/query-project-by-id.use-case';
 import { SyncProjectUseCase } from '../../domain/use-cases/sync-project.use-case';
 import {
   type CreateProjectInput,
@@ -16,6 +17,8 @@ import {
   JoinByInviteInputSchema,
   MutationSuccessResponseSchema,
   ProjectOutputSchema,
+  type QueryProjectByIdInput,
+  QueryProjectByIdInputSchema,
   type SyncProjectInput,
   SyncProjectInputSchema,
   SyncResultSchema,
@@ -30,6 +33,7 @@ export class ProjectRouter {
     private readonly logger: PinoLogger,
     private readonly createProjectUseCase: CreateProjectUseCase,
     private readonly listMyProjectsUseCase: ListMyProjectsUseCase,
+    private readonly queryProjectByIdUseCase: QueryProjectByIdUseCase,
     private readonly deleteProjectUseCase: DeleteProjectUseCase,
     private readonly joinByInviteUseCase: JoinProjectByInviteUseCase,
     private readonly syncProjectUseCase: SyncProjectUseCase,
@@ -50,6 +54,14 @@ export class ProjectRouter {
     const userId = await this.currentApiUser.requireUserId(ctx);
     const projects = await this.listMyProjectsUseCase.execute(userId);
     return toProjectListOutput(projects);
+  }
+
+  @Query({ input: QueryProjectByIdInputSchema, output: ProjectOutputSchema })
+  async queryProjectById(@Ctx() ctx: MarketplaceContextData, @Input() id: QueryProjectByIdInput) {
+    this.logger.info(`Querying project id=${id}`);
+    const userId = await this.currentApiUser.requireUserId(ctx);
+    const project = await this.queryProjectByIdUseCase.execute(userId, id);
+    return toProjectOutput(project);
   }
 
   @Mutation({ input: DeleteProjectInputSchema, output: MutationSuccessResponseSchema })

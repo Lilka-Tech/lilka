@@ -1,5 +1,5 @@
-import CryptoJS from 'crypto-js';
 import { hostname, userInfo } from 'node:os';
+import CryptoJS from 'crypto-js';
 
 const deriveKey = (): string => {
   const user = userInfo().username;

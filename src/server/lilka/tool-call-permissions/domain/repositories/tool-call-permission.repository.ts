@@ -31,6 +31,7 @@ export class ToolCallPermissionRepository {
       kind: entity.kind,
       ...(entity.toolId ? { toolId: entity.toolId } : {}),
       ...(entity.mcpId ? { mcpId: entity.mcpId } : {}),
+      ...(entity.skillId ? { skillId: entity.skillId } : {}),
     });
 
     this.logger.info(`Removed tool-call permission for agent ${entity.agentId}`);

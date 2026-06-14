@@ -90,8 +90,28 @@ export interface WorkspaceTaskSummary {
   createdAt: Date;
 }
 
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+
+export interface WorkspaceModelSummary {
+  id: string;
+  name: string;
+  provider: string;
+  supportsTools: boolean;
+  contextWindow: number | null;
+}
+
 @Injectable()
 export class WorkspaceToolsMappers {
+  mapModelSummary(model: ModelEntity): WorkspaceModelSummary {
+    return {
+      id: model.id,
+      name: model.name,
+      provider: model.provider?.name ?? 'Unknown',
+      supportsTools: model.supportsTools,
+      contextWindow: model.contextWindow ?? null,
+    };
+  }
+
   mapAgencySummary(agency: AgencyEntity | (AgencyEntity & { steps?: unknown[] })): WorkspaceAgencySummary {
     const steps = 'steps' in agency && Array.isArray((agency as { steps?: unknown[] }).steps) ? (agency as { steps: unknown[] }).steps : undefined;
     return {

@@ -143,7 +143,7 @@ export class StepRepository {
     this.logger.info(`input=${agencyId} deep=${deep}`);
     const result = await this.repository.find({
       where: { agencyId: agencyId as UUID },
-      relations: deep ? ['agent', 'subAgency', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.subAgency'] : [],
+      relations: deep ? ['agent', 'subAgency', 'returnToStep', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.subAgency'] : [],
       order: { order: 'ASC' },
     });
     this.logger.info('completed');

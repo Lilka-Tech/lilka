@@ -8,7 +8,6 @@ import { AgentRepository } from '../repositories/agent.repository';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
-  skillIds?: string[];
 };
 
 @Injectable()
@@ -19,24 +18,22 @@ export class UpdateAgentUseCase {
     private readonly agentRepository: AgentRepository,
   ) {}
 
-  async execute(id: UUID, data: DeepPartial<AgentEntity>): Promise<AgentEntity> {
+  async execute(id: UUID, data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
     const currentAgent = await this.agentRepository.findAgentById(id);
     const normalizedData = this.normalizeAcpAgent(currentAgent, data);
-    const { modelId, skillIds, ...agentData } = normalizedData;
+    const { modelId, ...agentData } = normalizedData;
     const agent = await this.agentRepository.updateAgent(id, {
       ...agentData,
       ...(modelId !== undefined ? { model: modelId ? { id: modelId } : null } : {}),
-      ...(skillIds ? { skills: skillIds.map((skillId) => ({ id: skillId })) } : {}),
     });
 
     this.logger.info(`Agent with id ${id} updated`);
-
     return agent;
   }
 
-  private normalizeAcpAgent(currentAgent: AgentEntity, data: DeepPartial<AgentEntity>): AgentMutationData {
+  private normalizeAcpAgent(currentAgent: AgentEntity, data: AgentMutationData): AgentMutationData {
     const nextType = data.type ?? currentAgent.type;
     const nextAcpCommand = data.acpCommand !== undefined ? data.acpCommand : currentAgent.acpCommand;
     const usesExternalAcp = nextType === AgentType.ACP || Boolean(nextAcpCommand);
@@ -48,8 +45,7 @@ export class UpdateAgentUseCase {
       systemPrompt: null,
       model: null,
       modelId: null,
-      skills: [],
-      skillIds: [],
+      fallbackModelIds: [],
       toolCallPermissions: [],
     };
   }

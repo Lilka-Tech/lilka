@@ -8,6 +8,7 @@ import { ImprovementsModule } from '@/server/lilka/improvements/improvements.mod
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
+import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
@@ -27,9 +28,13 @@ import { StepContextContract } from './domain/contracts/step-context.contract';
 import { SubagentExecutorContract } from './domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from './domain/contracts/tool-set-builder.contract';
 import { UserSettingsContract } from './domain/contracts/user-settings.contract';
+import { ConversationCompactionEntity } from './domain/entities/conversation-compaction.entity';
 import { MessageEntity } from './domain/entities/message.entity';
+import { ConversationCompactionRepository } from './domain/repositories/conversation-compaction.repository';
 import { MessagesRepository } from './domain/repositories/messages.repository';
+import { AgentCapabilityResolverService } from './domain/services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
+import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
 import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { ConversationTitleService } from './domain/services/conversation-title.service';
@@ -41,6 +46,7 @@ import { ToolSetBuilderService } from './domain/services/tool-set-builder.servic
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
 import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-conversation-stream.use-case';
 import { GenerateTaskStepMessageUseCase } from './domain/use-cases/generate-task-step-message.use-case';
+import { PrepareConversationContextUseCase } from './domain/use-cases/prepare-conversation-context.use-case';
 import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
 import { MessageRouter } from './inbound/routers/message.router';
 import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
@@ -63,7 +69,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MessageEntity]),
+    TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity]),
     UserSettingsModule,
     ToolsModule,
     AgentsModule,
@@ -75,20 +81,24 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     MemoriesModule,
     ImprovementsModule,
     OAuthConnectionsModule,
+    SchedulerModule,
   ],
   providers: [
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
     { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
     MessagesRepository,
+    ConversationCompactionRepository,
     AcpProcessManager,
     AcpStreamAdapter,
     GenerateConversationStreamUseCase,
     GenerateTaskStepMessageUseCase,
+    PrepareConversationContextUseCase,
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
     ConversationGenerationRunService,
     ConversationHistoryWindowService,
+    ConversationCompactionService,
     ConversationTitleService,
     MessageQueryService,
     MessageStreamService,
@@ -96,6 +106,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     UserPromptParserService,
     PromptDirectiveResolverService,
     ToolSetBuilderService,
+    AgentCapabilityResolverService,
     AiStreamMapper,
     AiStreamLogRedactorService,
     MessageRouter,

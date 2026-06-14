@@ -56,6 +56,14 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
       useExisting: FireCronTriggerUseCase,
     },
   ],
-  exports: [QueryTriggersUseCase, CreateTriggerUseCase, UpdateTriggerUseCase, DeleteTriggerUseCase, FireEventTriggerUseCase, FileChangeHandlerContract, CronTickHandlerContract],
+  exports: [
+    QueryTriggersUseCase,
+    CreateTriggerUseCase,
+    UpdateTriggerUseCase,
+    DeleteTriggerUseCase,
+    FireEventTriggerUseCase,
+    FileChangeHandlerContract,
+    CronTickHandlerContract,
+  ],
 })
 export class TriggersModule {}

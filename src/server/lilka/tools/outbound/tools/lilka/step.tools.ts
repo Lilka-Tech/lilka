@@ -62,8 +62,7 @@ export class StepTools {
             name: { type: 'string', description: 'Action-oriented step label (e.g., "MarketAnalysis", "CodeReview").' },
             order: {
               type: 'number',
-              description:
-                'Sequential index. 0 is the entry point. Omit to append to the end of the current sequence.',
+              description: 'Sequential index. 0 is the entry point. Omit to append to the end of the current sequence.',
             },
             agentId: {
               type: 'string',
@@ -79,8 +78,7 @@ export class StepTools {
             },
             numberOfReexecutions: {
               type: 'number',
-              description:
-                'Number of times to repeat this step before moving to the next one (useful for generating variations).',
+              description: 'Number of times to repeat this step before moving to the next one (useful for generating variations).',
             },
             isQualityGate: {
               type: 'boolean',
@@ -88,8 +86,7 @@ export class StepTools {
             },
             returnToStepId: {
               type: 'string',
-              description:
-                'The ID of an earlier step to restart from if this quality gate fails validation.',
+              description: 'The ID of an earlier step to restart from if this quality gate fails validation.',
             },
             maxRetries: {
               type: 'number',

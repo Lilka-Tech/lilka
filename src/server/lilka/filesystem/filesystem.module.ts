@@ -1,10 +1,7 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { FileSearchContract } from './domain/contracts/file-search.contract';
 import { LocalFilesystemContract } from './domain/contracts/local-filesystem.contract';
-import { FilesystemSnapshotEntity } from './domain/entities/filesystem-snapshot.entity';
-import { FilesystemSnapshotRepository } from './domain/repositories/filesystem-snapshot.repository';
 import { CopyPathUseCase } from './domain/use-cases/copy-path.use-case';
 import { CreateDirectoryUseCase } from './domain/use-cases/create-directory.use-case';
 import { DeleteDirectoryUseCase } from './domain/use-cases/delete-directory.use-case';
@@ -15,7 +12,6 @@ import { ListDirectoryUseCase } from './domain/use-cases/list-directory.use-case
 import { MovePathUseCase } from './domain/use-cases/move-path.use-case';
 import { ReadFileUseCase } from './domain/use-cases/read-file.use-case';
 import { ReadFileBinaryUseCase } from './domain/use-cases/read-file-binary.use-case';
-import { RestoreFilesystemStateUseCase } from './domain/use-cases/restore-filesystem-state.use-case';
 import { SearchFilesUseCase } from './domain/use-cases/search-files.use-case';
 import { WriteFileUseCase } from './domain/use-cases/write-file.use-case';
 import { FilesystemRouter } from './inbound/routers/filesystem.router';
@@ -25,11 +21,9 @@ import { FileSearchMapper } from './outbound/mappers/file-search.mapper';
 import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mapper';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([FilesystemSnapshotEntity])],
   providers: [
     FilesystemRouter,
     FileValidationService,
-    FilesystemSnapshotRepository,
     LocalFilesystemMapper,
     FileSearchMapper,
     ListDirectoryUseCase,
@@ -44,7 +38,6 @@ import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mappe
     DeleteDirectoryUseCase,
     MovePathUseCase,
     CopyPathUseCase,
-    RestoreFilesystemStateUseCase,
     {
       provide: LocalFilesystemContract,
       useClass: LocalFilesystemAdapter,
@@ -54,6 +47,6 @@ import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mappe
       useClass: GrepFileSearchAdapter,
     },
   ],
-  exports: [FilesystemSnapshotRepository, ReadFileUseCase, ReadFileBinaryUseCase, GetFileStatUseCase],
+  exports: [ReadFileUseCase, ReadFileBinaryUseCase, GetFileStatUseCase],
 })
 export class FilesystemModule {}

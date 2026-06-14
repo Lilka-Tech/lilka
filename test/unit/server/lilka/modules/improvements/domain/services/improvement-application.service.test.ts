@@ -22,22 +22,33 @@ function makeService(overrides: Record<string, any> = {}) {
       ...overrides.agentTargets,
     } as any,
     {
+      queryById: async () => ({
+        id: 'agency-1',
+        name: 'Build agency',
+        description: 'Old flow',
+        steps: [{ id: 'step-1', name: 'Build', order: 0, agentId: 'agent-1', isQualityGate: false }],
+      }),
+      updateFlow: async (id: string, data: any) => ({
+        id,
+        name: data.name ?? 'Build agency',
+        description: data.description ?? 'Updated flow',
+        steps: data.steps,
+      }),
+      ...overrides.agencyTargets,
+    } as any,
+    {
+      create: async (data: any) => ({
+        id: 'skill-1',
+        name: data.name,
+        description: data.description,
+        files: data.files.map((file: any, index: number) => ({ id: `skill-file-${index + 1}`, ...file })),
+      }),
+      ...overrides.skillTargets,
+    } as any,
+    {
       findById: async () => ({ id: 'file-1', path: 'SKILL.md', content: 'old skill' }),
       updateContent: async (id: string, content: string) => ({ id, path: 'SKILL.md', content }),
       ...overrides.skillFileTargets,
-    } as any,
-    {
-      create: async (data: any) => ({ id: 'memory-1', ...data }),
-      update: async (data: any) => ({ id: data.id, title: data.title, content: data.content }),
-      findById: async () => ({
-        id: 'memory-1',
-        scopeType: MemoryScopeType.PROJECT,
-        scopeId: '00000000-0000-0000-0000-000000000001',
-        title: 'Old decision',
-        content: 'Old content',
-        active: true,
-      }),
-      ...overrides.memoryTargets,
     } as any,
   );
   return { service, revisions };
@@ -96,41 +107,19 @@ describe('ImprovementApplicationService', () => {
     expect(revisions[0].targetType).toBe(ImprovementTargetType.SKILL_FILE);
   });
 
-  it('creates memory entries when memory proposal has no target id', async () => {
-    const { service, revisions } = makeService();
-
-    await service.apply(
-      {
-        id: 'p-1',
-        scopeType: MemoryScopeType.PROJECT,
-        scopeId: '00000000-0000-0000-0000-000000000001',
-        targetType: ImprovementTargetType.MEMORY,
-        targetId: null,
-        title: 'Memory',
-        rationale: 'Feedback',
-        proposedChange: { title: 'Decision', content: 'Use backend first.' },
-        status: ImprovementProposalStatus.PENDING_REVIEW,
-      } as any,
-      'auto',
-    );
-
-    expect(revisions[0].afterSnapshot.title).toBe('Decision');
-    expect(revisions[0].targetId).toBe('memory-1');
-  });
-
-  it('updates memory entries with full before and after snapshots', async () => {
+  it('creates new skills and records the created skill id in the revision', async () => {
+    let createdSkill: any;
     const { service, revisions } = makeService({
-      memoryTargets: {
-        update: async (data: any) => ({
-          id: data.id,
-          scopeType: MemoryScopeType.PROJECT,
-          scopeId: '00000000-0000-0000-0000-000000000001',
-          title: data.title,
-          content: data.content,
-          tags: ['qa'],
-          metadata: { source: 'test' },
-          active: true,
-        }),
+      skillTargets: {
+        create: async (data: any) => {
+          createdSkill = data;
+          return {
+            id: 'skill-1',
+            name: data.name,
+            description: data.description,
+            files: [{ id: 'skill-file-1', path: 'SKILL.md', content: data.files[0].content }],
+          };
+        },
       },
     });
 
@@ -139,19 +128,110 @@ describe('ImprovementApplicationService', () => {
         id: 'p-1',
         scopeType: MemoryScopeType.PROJECT,
         scopeId: '00000000-0000-0000-0000-000000000001',
-        targetType: ImprovementTargetType.MEMORY,
-        targetId: 'memory-1',
-        title: 'Memory',
+        targetType: ImprovementTargetType.SKILL,
+        targetId: null,
+        title: 'Create implementation workflow skill',
         rationale: 'Feedback',
-        proposedChange: { title: 'New decision', content: 'New content' },
+        proposedChange: {
+          name: 'Repo implementation workflow',
+          description: 'Use when implementing code changes in the current repository.',
+          files: [{ path: 'SKILL.md', content: '# Repo implementation workflow\n\nRead files first and validate focused changes.' }],
+        },
         status: ImprovementProposalStatus.PENDING_REVIEW,
       } as any,
       'auto',
     );
 
-    expect(revisions[0].beforeSnapshot.title).toBe('Old decision');
-    expect(revisions[0].beforeSnapshot.content).toBe('Old content');
-    expect(revisions[0].afterSnapshot.title).toBe('New decision');
-    expect(revisions[0].afterSnapshot.content).toBe('New content');
+    expect(createdSkill.name).toBe('Repo implementation workflow');
+    expect(revisions[0].beforeSnapshot).toBeNull();
+    expect(revisions[0].targetType).toBe(ImprovementTargetType.SKILL);
+    expect(revisions[0].targetId).toBe('skill-1');
+    expect(revisions[0].afterSnapshot.files[0].path).toBe('SKILL.md');
+  });
+
+  it('applies agency flow changes and records before and after steps', async () => {
+    let updatedFlow: any;
+    const { service, revisions } = makeService({
+      agencyTargets: {
+        updateFlow: async (id: string, data: any) => {
+          updatedFlow = data;
+          return {
+            id,
+            name: data.name,
+            description: data.description,
+            steps: data.steps,
+          };
+        },
+      },
+    });
+
+    await service.apply(
+      {
+        id: 'p-1',
+        scopeType: MemoryScopeType.AGENCY,
+        scopeId: 'agency-1',
+        targetType: ImprovementTargetType.AGENCY,
+        targetId: 'agency-1',
+        title: 'Add agency quality gate',
+        rationale: 'Feedback',
+        proposedChange: {
+          name: 'Build agency',
+          description: 'Builds and checks changes.',
+          steps: [
+            { key: 'build', name: 'Build', order: 0, agentId: 'agent-1', isQualityGate: false },
+            { key: 'qa', name: 'QA', order: 1, agentId: 'agent-2', isQualityGate: true, returnToStepKey: 'build', maxRetries: 2 },
+          ],
+        },
+        status: ImprovementProposalStatus.PENDING_REVIEW,
+      } as any,
+      'user',
+    );
+
+    expect(updatedFlow.steps).toHaveLength(2);
+    expect(revisions[0].beforeSnapshot.steps[0].name).toBe('Build');
+    expect(revisions[0].afterSnapshot.steps[1].isQualityGate).toBe(true);
+    expect(revisions[0].targetType).toBe(ImprovementTargetType.AGENCY);
+  });
+
+  it('rejects memory proposal application because memories are owned by Memory Manager', async () => {
+    const { service } = makeService();
+
+    await expect(
+      service.apply(
+        {
+          id: 'p-1',
+          scopeType: MemoryScopeType.PROJECT,
+          scopeId: '00000000-0000-0000-0000-000000000001',
+          targetType: ImprovementTargetType.MEMORY,
+          targetId: null,
+          title: 'Memory',
+          rationale: 'Feedback',
+          proposedChange: { title: 'Decision', content: 'Use backend first.' },
+          status: ImprovementProposalStatus.PENDING_REVIEW,
+        } as any,
+        'auto',
+      ),
+    ).rejects.toThrow('Unsupported improvement target: memory');
+  });
+
+  it('rejects memory updates because memories are owned by Memory Manager', async () => {
+    const { service } = makeService();
+
+    await expect(
+      service.apply(
+        {
+          id: 'p-1',
+          scopeType: MemoryScopeType.PROJECT,
+          scopeId: '00000000-0000-0000-0000-000000000001',
+          targetType: ImprovementTargetType.MEMORY,
+          targetId: 'memory-1',
+          title: 'Memory',
+          rationale: 'Feedback',
+          proposedChange: { title: 'New decision', content: 'New content' },
+          status: ImprovementProposalStatus.PENDING_REVIEW,
+        } as any,
+        'auto',
+      ),
+    ).rejects.toThrow('Unsupported improvement target: memory');
   });
 });

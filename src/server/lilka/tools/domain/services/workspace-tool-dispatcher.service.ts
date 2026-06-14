@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { QueryFailedError } from 'typeorm';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolDefinition } from '../types/tool.types';
 import { WORKSPACE_TOOL_GROUP } from '../types/tool.types';
@@ -44,12 +45,90 @@ export class WorkspaceToolDispatcher {
     if (!tool || !tool.execute) {
       throw new Error(`Workspace tool "${name}" not found or has no execute handler`);
     }
-    return tool.execute(args, abortSignal);
+    try {
+      return await tool.execute(args, abortSignal);
+    } catch (error) {
+      const failure = this.toFailure(name, error);
+      this.logger.error(`Workspace tool ${name} failed code=${failure.code} error=${failure.error}`);
+      return failure;
+    }
   }
 
   listAll(): ToolDefinition[] {
     const result = Array.from(this.getMap().values());
     this.logger.info(`WorkspaceToolDispatcher.listAll count=${result.length}`);
     return result;
+  }
+
+  private toFailure(name: string, error: unknown) {
+    const message = this.getErrorMessage(error);
+    const sqliteCode = this.getSqliteCode(error);
+    if (sqliteCode === 'SQLITE_CONSTRAINT') {
+      return this.buildFailure({
+        error: message,
+        code: 'WORKSPACE_TOOL_CONSTRAINT',
+        cause:
+          'A database constraint rejected the tool input. Usually this means a referenced ID does not exist, a required relation is invalid, or the requested state conflicts with existing data.',
+        nextStep: `Call the relevant list/query tool to get current IDs and state, then retry ${name} with valid references.`,
+        details: { tool: name, sqliteCode },
+      });
+    }
+
+    const lower = message.toLowerCase();
+    if (lower.includes('not found')) {
+      return this.buildFailure({
+        error: message,
+        code: 'WORKSPACE_TOOL_NOT_FOUND',
+        cause: 'The tool input references a resource that is not present in the current workspace database.',
+        nextStep: `Refresh the resource list, pick an existing ID, then retry ${name}.`,
+        details: { tool: name },
+      });
+    }
+
+    if (lower.includes('permission') || lower.includes('denied')) {
+      return this.buildFailure({
+        error: message,
+        code: 'WORKSPACE_TOOL_PERMISSION_DENIED',
+        cause: 'The agent does not have permission or configuration required for this tool action.',
+        nextStep: 'Review the agent tool permissions and related provider/MCP configuration, then retry.',
+        details: { tool: name },
+      });
+    }
+
+    return this.buildFailure({
+      error: message,
+      code: 'WORKSPACE_TOOL_EXECUTION_ERROR',
+      cause: 'The workspace tool failed while processing the request.',
+      nextStep: `Review the input and logs for ${name}, then retry with corrected arguments.`,
+      details: { tool: name },
+    });
+  }
+
+  private buildFailure(options: { error: string; code: string; cause: string; nextStep: string; details?: Record<string, unknown> }) {
+    return {
+      success: false,
+      error: options.error,
+      code: options.code,
+      cause: options.cause,
+      nextStep: options.nextStep,
+      ...(options.details ? { details: options.details } : {}),
+    };
+  }
+
+  private getErrorMessage(error: unknown): string {
+    if (error instanceof Error && error.message.trim()) return error.message;
+    return String(error);
+  }
+
+  private getSqliteCode(error: unknown): string | null {
+    if (error instanceof QueryFailedError) {
+      const driverError = error.driverError as { code?: unknown };
+      return typeof driverError.code === 'string' ? driverError.code : null;
+    }
+    if (error && typeof error === 'object' && 'code' in error) {
+      const code = (error as { code?: unknown }).code;
+      return typeof code === 'string' ? code : null;
+    }
+    return null;
   }
 }

@@ -95,6 +95,30 @@ describe('LilkaPackageSchema', () => {
     commands: [],
   };
 
+  const validMcpPackage = {
+    manifestVersion: '1.0',
+    semver: '1.0.0',
+    entrypoint: { kind: 'mcp', name: 'github' },
+    type: 'mcp',
+    exportedAt: new Date('2026-04-03T00:00:00.000Z'),
+    mcp: {
+      name: 'github',
+      transport: 'stdio',
+      command: 'npx',
+      args: ['-y', '@modelcontextprotocol/server-github'],
+      url: null,
+      envTemplate: { GITHUB_TOKEN: '' },
+    },
+    agents: [],
+    skills: [],
+    commands: [],
+  };
+
+  it('validates a valid MCP package', () => {
+    const result = LilkaPackageSchema.safeParse(validMcpPackage);
+    expect(result.success).toBe(true);
+  });
+
   it('validates a valid skill package', () => {
     const result = LilkaPackageSchema.safeParse(validSkillPackage);
     expect(result.success).toBe(true);

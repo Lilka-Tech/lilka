@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'bun:test';
+import { mergeProjectSnapshots } from '@/client/lilka/features/projects/sync/mergeProjectSnapshots';
+import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
+
+describe('mergeProjectSnapshots', () => {
+  it('merges memory entries by ref using last-write-wins', () => {
+    const local = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      memories: {
+        entries: [
+          {
+            ref: 'memory:local-1',
+            title: 'Local',
+            content: 'local content',
+            active: true,
+            updatedAt: '2026-01-02T10:00:00.000Z',
+          },
+        ],
+        scopeSetting: null,
+      },
+    };
+
+    const remote = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      memories: {
+        entries: [
+          {
+            ref: 'memory:local-1',
+            title: 'Remote',
+            content: 'remote content',
+            active: true,
+            updatedAt: '2026-01-03T10:00:00.000Z',
+          },
+        ],
+        scopeSetting: null,
+      },
+    };
+
+    const { merged, conflicts } = mergeProjectSnapshots(local, remote);
+    expect(conflicts).toHaveLength(0);
+    expect(merged.memories.entries[0]?.title).toBe('Remote');
+  });
+
+  it('reports meta conflicts when name differs', () => {
+    const local = { ...EMPTY_PROJECT_SNAPSHOT, meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, name: 'Local name' } };
+    const remote = { ...EMPTY_PROJECT_SNAPSHOT, meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, name: 'Remote name' } };
+
+    const { conflicts } = mergeProjectSnapshots(local, remote);
+    expect(conflicts.some((conflict) => conflict.section === 'meta' && conflict.key === 'name')).toBe(true);
+  });
+});

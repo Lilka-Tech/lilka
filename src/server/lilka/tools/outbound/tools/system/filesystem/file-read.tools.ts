@@ -47,11 +47,12 @@ export class FileReadToolsProvider {
     return {
       file_read: {
         name: 'file_read',
-        description: 'Read file content',
+        description:
+          'Read the full UTF-8 text content of a single file. Use this before editing, reviewing, explaining, or validating code and configuration. Prefer file_read_range for large files when only a small section is needed. Returns the raw file content.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
-          properties: { path: { type: 'string' } },
+          properties: { path: { type: 'string', description: 'Absolute or workspace-relative path to the file that should be read.' } },
           required: ['path'],
         },
         async execute({ path }) {
@@ -67,11 +68,12 @@ export class FileReadToolsProvider {
 
       file_line_count: {
         name: 'file_line_count',
-        description: 'Count lines in a file',
+        description:
+          'Count the number of lines in a text file. Use this to size a file before choosing between full reads and targeted range reads. Returns a short "Line count: N" response.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
-          properties: { path: { type: 'string' } },
+          properties: { path: { type: 'string', description: 'Absolute or workspace-relative path to the target file.' } },
           required: ['path'],
         },
         async execute({ path }) {
@@ -88,11 +90,12 @@ export class FileReadToolsProvider {
 
       file_stat: {
         name: 'file_stat',
-        description: 'Get file metadata',
+        description:
+          'Inspect file or directory metadata without reading content. Returns size, created/modified/access times, and whether the path is a file or directory. Use this to verify existence, freshness, and type before destructive operations.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
-          properties: { path: { type: 'string' } },
+          properties: { path: { type: 'string', description: 'Absolute or workspace-relative path to inspect.' } },
           required: ['path'],
         },
         async execute({ path }) {
@@ -116,14 +119,15 @@ export class FileReadToolsProvider {
 
       file_read_range: {
         name: 'file_read_range',
-        description: 'Read a specific range of lines from a file',
+        description:
+          'Read an inclusive 1-based line range from a text file. Use this for focused inspection of large files, stack traces, generated code, or known line references. Returns only the requested lines as raw text.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
           properties: {
-            path: { type: 'string' },
-            start: { type: 'number' },
-            end: { type: 'number' },
+            path: { type: 'string', description: 'Absolute or workspace-relative file path.' },
+            start: { type: 'number', description: 'First line to read, using 1-based indexing.' },
+            end: { type: 'number', description: 'Last line to read, inclusive. Must be greater than or equal to start.' },
           },
           required: ['path', 'start', 'end'],
         },
@@ -145,13 +149,14 @@ export class FileReadToolsProvider {
 
       file_diff: {
         name: 'file_diff',
-        description: 'Show differences between two files',
+        description:
+          'Compare two text files line by line and return simple removed/added line markers. Use this for quick local comparisons when git diff is not the right source. For repository changes, prefer git tools.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
           properties: {
-            fileA: { type: 'string' },
-            fileB: { type: 'string' },
+            fileA: { type: 'string', description: 'Path to the baseline file.' },
+            fileB: { type: 'string', description: 'Path to the comparison file.' },
           },
           required: ['fileA', 'fileB'],
         },
@@ -181,11 +186,12 @@ export class FileReadToolsProvider {
 
       file_list: {
         name: 'file_list',
-        description: 'List files in directory',
+        description:
+          'List entries in a directory using an ls-like formatted response with type, approximate permissions, size, date, and name. Use this to discover files before reading or editing. This is an alias-like directory listing tool; it does not recurse.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
-          properties: { path: { type: 'string' } },
+          properties: { path: { type: 'string', description: 'Directory path to list.' } },
           required: ['path'],
         },
         async execute({ path }) {
@@ -195,11 +201,12 @@ export class FileReadToolsProvider {
 
       dir_list: {
         name: 'dir_list',
-        description: 'List directory contents',
+        description:
+          'List immediate directory contents using an ls-like formatted response. Use this to inspect project structure, locate candidate files, or verify generated output. Does not recurse into subdirectories.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
-          properties: { path: { type: 'string' } },
+          properties: { path: { type: 'string', description: 'Directory path to inspect.' } },
           required: ['path'],
         },
         async execute({ path }) {

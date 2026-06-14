@@ -73,7 +73,7 @@ const descriptionArb = fc.option(fc.string({ minLength: 1, maxLength: 500 }), { 
 // ─── Existing Workspace Tool Names ──────────────────────────────────────────
 
 const AGENCY_TOOLS = ['list_agencies', 'create_agency', 'update_agency', 'delete_agency'] as const;
-const AGENT_TOOLS = ['list_agents', 'create_agent', 'update_agent', 'delete_agent'] as const;
+const AGENT_TOOLS = ['list_agents', 'list_tools', 'create_agent', 'update_agent', 'delete_agent'] as const;
 const SKILL_TOOLS = ['list_skills', 'create_skill', 'update_skill', 'delete_skill'] as const;
 const MCP_TOOLS = ['list_mcps', 'create_mcp', 'update_mcp', 'connect_mcp', 'disconnect_mcp', 'delete_mcp'] as const;
 const TRIGGER_TOOLS = ['list_triggers', 'create_trigger', 'update_trigger', 'delete_trigger'] as const;

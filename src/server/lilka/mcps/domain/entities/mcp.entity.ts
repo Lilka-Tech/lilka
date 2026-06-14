@@ -46,6 +46,15 @@ export class McpEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, z.array(McpToolSchema).optional())
   tools?: McpTool[];
 
+  @ZodColumn({ nullable: true }, z.string().optional())
+  originCapabilityId?: string | null;
+
+  @ZodColumn({ type: 'uuid', nullable: true }, UuidSchema.nullable().optional())
+  originProjectId?: UUID | null;
+
+  @ZodColumn({ type: 'boolean', default: false }, z.boolean().default(false))
+  isProjectShadow!: boolean;
+
   @CreateDateColumn()
   createdAt!: Date;
 

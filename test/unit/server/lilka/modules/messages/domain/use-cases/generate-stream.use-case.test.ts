@@ -19,6 +19,15 @@ function createImprovementSignals() {
   return { create: async () => ({ id: 'signal-1' }) } as any;
 }
 
+function createAcpStream() {
+  return {
+    generateStream: async function* () {
+      yield { type: 'text-delta', text: '' } as any;
+      return { text: '', streamParts: [] };
+    },
+  } as any;
+}
+
 function createStepContext(step: Partial<{ id: string; name: string; description: string | null; agentId: string }> = {}) {
   return {
     queryTaskStepContext: async () => ({
@@ -51,6 +60,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
           return { text: 'assistant output', streamParts: [] };
         },
       } as any,
+      createAcpStream(),
       {
         getOrCreateDefault: async () => ({ defaultTemperature: 0 }),
       } as any,
@@ -132,6 +142,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
           return { text: 'ok', streamParts: [] };
         },
       } as any,
+      createAcpStream(),
       {
         getOrCreateDefault: async () => ({ defaultTemperature: 0 }),
       } as any,
@@ -209,6 +220,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
           return { text: 'hello', streamParts: [] };
         },
       } as any,
+      createAcpStream(),
       { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
       {
         createUserTaskMessage: async () => ({}),
@@ -245,6 +257,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
           return { text: 'hello', streamParts: [] };
         },
       } as any,
+      createAcpStream(),
       { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
       {
         createUserTaskMessage: async () => ({}),
@@ -279,6 +292,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
     const useCase = new GenerateTaskStepMessageUseCase(
       { parse: () => [] } as any,
       {} as any,
+      createAcpStream(),
       {} as any,
       {
         createUserTaskMessage: async () => ({}),

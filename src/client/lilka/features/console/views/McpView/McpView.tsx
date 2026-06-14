@@ -6,6 +6,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -24,6 +25,9 @@ type McpServer = {
   url?: string | null;
   envData?: Record<string, string> | null;
   tools?: Array<{ id: string; name: string; description: string }>;
+  isProjectShadow?: boolean;
+  originCapabilityId?: string | null;
+  originProjectId?: string | null;
 };
 
 function isMcpConnected(mcp: McpServer): boolean {
@@ -165,6 +169,7 @@ export function McpView() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<McpServer | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [showProjectShadowOnly, setShowProjectShadowOnly] = useState(false);
 
   const selected = useMemo(() => servers.find((item) => item.id === selectedId) ?? null, [selectedId, servers]);
 
@@ -236,9 +241,12 @@ export function McpView() {
 
   const filteredServers = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return servers;
-    return servers.filter((item) => `${item.name} ${item.transport} ${endpointLabel(item)}`.toLowerCase().includes(term));
-  }, [search, servers]);
+    return servers.filter((item) => {
+      if (showProjectShadowOnly && !item.isProjectShadow) return false;
+      if (!term) return true;
+      return `${item.name} ${item.transport} ${endpointLabel(item)}`.toLowerCase().includes(term);
+    });
+  }, [search, servers, showProjectShadowOnly]);
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const isConnecting = connectMutation.isPending || disconnectMutation.isPending;
@@ -347,6 +355,7 @@ export function McpView() {
                 style={{ ...inputStyle, paddingLeft: 28 }}
               />
             </div>
+            <Toggle on={showProjectShadowOnly} onChange={setShowProjectShadowOnly} label="Somente projeto" ariaLabel="Mostrar apenas MCPs de projeto" />
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', padding: '0 10px 12px', gap: 6 }}>
@@ -388,11 +397,21 @@ export function McpView() {
                     >
                       {mcp.name}
                     </div>
-                    <div
-                      className="lk-mono"
-                      style={{ fontSize: 11.5, lineHeight: 1.35, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                    >
-                      {endpointLabel(mcp)} · {status === 'idle' ? 'não testado' : status}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <div
+                        className="lk-mono"
+                        style={{
+                          fontSize: 11.5,
+                          lineHeight: 1.35,
+                          color: 'var(--lk-fg-3)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {endpointLabel(mcp)} · {status === 'idle' ? 'não testado' : status}
+                      </div>
+                      {mcp.isProjectShadow ? <Chip tone="accent">Projeto</Chip> : null}
                     </div>
                   </div>
                 </button>

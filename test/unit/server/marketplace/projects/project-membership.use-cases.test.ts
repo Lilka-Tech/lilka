@@ -4,6 +4,7 @@ import { CreateProjectUseCase } from '@server/api/projects/domain/use-cases/crea
 import { DeleteProjectUseCase } from '@server/api/projects/domain/use-cases/delete-project.use-case';
 import { JoinProjectByInviteUseCase } from '@server/api/projects/domain/use-cases/join-project-by-invite.use-case';
 import { SyncProjectUseCase } from '@server/api/projects/domain/use-cases/sync-project.use-case';
+import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 
 const logger = {
   info: () => undefined,
@@ -25,7 +26,7 @@ describe('Project membership use-cases', () => {
       emoji: 'S',
       description: 'Team space',
       visibility: 'shared',
-      snapshot: { files: [] },
+      snapshot: EMPTY_PROJECT_SNAPSHOT,
     });
 
     expect(project.id).toBe('project-1');
@@ -37,7 +38,7 @@ describe('Project membership use-cases', () => {
       description: 'Team space',
       visibility: 'shared',
       ownerId: 'owner-1',
-      snapshot: { files: [] },
+      snapshot: EMPTY_PROJECT_SNAPSHOT,
       version: 1,
     });
     expect(createdProjects[0].project.inviteCode).toMatch(/^[a-f0-9]{16}$/);
@@ -56,7 +57,7 @@ describe('Project membership use-cases', () => {
     await useCase.execute('owner-1', {
       name: 'Private workspace',
       visibility: 'private',
-      snapshot: { local: true },
+      snapshot: EMPTY_PROJECT_SNAPSHOT,
     });
 
     expect(createdProjects[0].ownerId).toBe('owner-1');
@@ -70,7 +71,7 @@ describe('Project membership use-cases', () => {
   });
 
   it('blocks sync for users outside the project membership', async () => {
-    const project = { id: 'project-1', version: 1, snapshot: { a: 1 } };
+    const project = { id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT };
     const repository = {
       findById: async () => project,
       findMember: async () => null,
@@ -80,11 +81,11 @@ describe('Project membership use-cases', () => {
     } as any;
     const useCase = new SyncProjectUseCase(logger, repository);
 
-    await expect(useCase.execute('user-2', { id: 'project-1', version: 1, snapshot: { a: 2 } })).rejects.toThrow(NotFoundException);
+    await expect(useCase.execute('user-2', { id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT })).rejects.toThrow(NotFoundException);
   });
 
   it('returns a conflict when a member syncs with a stale version', async () => {
-    const project = { id: 'project-1', version: 3, snapshot: { current: true } };
+    const project = { id: 'project-1', version: 3, snapshot: EMPTY_PROJECT_SNAPSHOT };
     const repository = {
       findById: async () => project,
       findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
@@ -94,17 +95,28 @@ describe('Project membership use-cases', () => {
     } as any;
     const useCase = new SyncProjectUseCase(logger, repository);
 
-    const result = await useCase.execute('user-1', { id: 'project-1', version: 2, snapshot: { stale: true } });
+    const staleSnapshot = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        linkedAgentRefs: ['agent:stale-agent'],
+      },
+    };
+    const result = await useCase.execute('user-1', { id: 'project-1', version: 2, snapshot: staleSnapshot });
 
-    expect(result).toEqual({ status: 'conflict', version: 3, snapshot: { current: true } });
+    expect(result).toEqual({ status: 'conflict', version: 3, snapshot: EMPTY_PROJECT_SNAPSHOT });
   });
 
   it('allows project members to sync current snapshots', async () => {
-    const project: { id: string; version: number; snapshot: Record<string, unknown> } = { id: 'project-1', version: 1, snapshot: { old: true } };
+    const project: { id: string; version: number; snapshot: typeof EMPTY_PROJECT_SNAPSHOT } = {
+      id: 'project-1',
+      version: 1,
+      snapshot: EMPTY_PROJECT_SNAPSHOT,
+    };
     const repository = {
       findById: async () => project,
       findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
-      updateSnapshotIfVersionMatches: async (_id: string, expectedVersion: number, snapshot: Record<string, unknown>) => ({
+      updateSnapshotIfVersionMatches: async (_id: string, expectedVersion: number, snapshot: typeof EMPTY_PROJECT_SNAPSHOT) => ({
         ...project,
         version: expectedVersion + 1,
         snapshot,
@@ -112,9 +124,16 @@ describe('Project membership use-cases', () => {
     } as any;
     const useCase = new SyncProjectUseCase(logger, repository);
 
-    const result = await useCase.execute('user-1', { id: 'project-1', version: 1, snapshot: { fresh: true } });
+    const nextSnapshot = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        linkedAgentRefs: ['agent:agent-1'],
+      },
+    };
+    const result = await useCase.execute('user-1', { id: 'project-1', version: 1, snapshot: nextSnapshot });
 
-    expect(result).toEqual({ status: 'ok', version: 2, snapshot: { fresh: true } });
+    expect(result).toEqual({ status: 'ok', version: 2, snapshot: nextSnapshot });
   });
 
   it('returns a conflict when the atomic version update loses the race', async () => {
@@ -122,20 +141,53 @@ describe('Project membership use-cases', () => {
     const repository = {
       findById: async () => {
         findCalls += 1;
-        return findCalls === 1 ? { id: 'project-1', version: 1, snapshot: { old: true } } : { id: 'project-1', version: 2, snapshot: { concurrent: true } };
+        return findCalls === 1
+          ? { id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT }
+          : {
+              id: 'project-1',
+              version: 2,
+              snapshot: {
+                ...EMPTY_PROJECT_SNAPSHOT,
+                meta: {
+                  ...EMPTY_PROJECT_SNAPSHOT.meta,
+                  linkedAgentRefs: ['agent:concurrent-agent'],
+                },
+              },
+            };
       },
       findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
       updateSnapshotIfVersionMatches: async () => null,
     } as any;
     const useCase = new SyncProjectUseCase(logger, repository);
 
-    const result = await useCase.execute('user-1', { id: 'project-1', version: 1, snapshot: { fresh: true } });
+    const nextSnapshot = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        linkedAgentRefs: ['agent:fresh-agent'],
+      },
+    };
+    const result = await useCase.execute('user-1', { id: 'project-1', version: 1, snapshot: nextSnapshot });
 
-    expect(result).toEqual({ status: 'conflict', version: 2, snapshot: { concurrent: true } });
+    expect(result).toEqual({
+      status: 'conflict',
+      version: 2,
+      snapshot: {
+        ...EMPTY_PROJECT_SNAPSHOT,
+        meta: {
+          ...EMPTY_PROJECT_SNAPSHOT.meta,
+          linkedAgentRefs: ['agent:concurrent-agent'],
+        },
+      },
+    });
   });
 
   it('returns one ok and one conflict for concurrent syncs based on the same version', async () => {
-    const project: { id: string; version: number; snapshot: Record<string, unknown> } = { id: 'project-1', version: 1, snapshot: { old: true } };
+    const project: { id: string; version: number; snapshot: typeof EMPTY_PROJECT_SNAPSHOT } = {
+      id: 'project-1',
+      version: 1,
+      snapshot: EMPTY_PROJECT_SNAPSHOT,
+    };
     let updateCalls = 0;
     let releaseUpdates!: () => void;
     const updatesReady = new Promise<void>((resolve) => {
@@ -144,7 +196,7 @@ describe('Project membership use-cases', () => {
     const repository = {
       findById: async () => ({ ...project, snapshot: { ...project.snapshot } }),
       findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
-      updateSnapshotIfVersionMatches: async (_id: string, expectedVersion: number, snapshot: Record<string, unknown>) => {
+      updateSnapshotIfVersionMatches: async (_id: string, expectedVersion: number, snapshot: typeof EMPTY_PROJECT_SNAPSHOT) => {
         updateCalls += 1;
         if (updateCalls === 2) releaseUpdates();
         await updatesReady;
@@ -158,13 +210,27 @@ describe('Project membership use-cases', () => {
     } as any;
     const useCase = new SyncProjectUseCase(logger, repository);
 
+    const firstSnapshot = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        linkedAgentRefs: ['agent:first-agent'],
+      },
+    };
+    const secondSnapshot = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        linkedAgentRefs: ['agent:second-agent'],
+      },
+    };
     const results = await Promise.all([
-      useCase.execute('user-1', { id: 'project-1', version: 1, snapshot: { first: true } }),
-      useCase.execute('user-1', { id: 'project-1', version: 1, snapshot: { second: true } }),
+      useCase.execute('user-1', { id: 'project-1', version: 1, snapshot: firstSnapshot }),
+      useCase.execute('user-1', { id: 'project-1', version: 1, snapshot: secondSnapshot }),
     ]);
 
-    expect(results).toContainEqual({ status: 'ok', version: 2, snapshot: { first: true } });
-    expect(results).toContainEqual({ status: 'conflict', version: 2, snapshot: { first: true } });
+    expect(results).toContainEqual({ status: 'ok', version: 2, snapshot: firstSnapshot });
+    expect(results).toContainEqual({ status: 'conflict', version: 2, snapshot: firstSnapshot });
   });
 
   it('blocks non-owners from deleting projects', async () => {
