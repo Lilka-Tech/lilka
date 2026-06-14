@@ -13,6 +13,7 @@ import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { MemoryExtractionContextContract } from './domain/contracts/memory-extraction-context.contract';
 import { MemoryExtractionToolSetContract } from './domain/contracts/memory-extraction-tool-set.contract';
 import { MemoryManagementAiContract, MemoryManagementConfigContract } from './domain/contracts/memory-management-ai.contract';
+import { SyncPushNotifierContract } from './domain/contracts/sync-push-notifier.contract';
 import { MemoryEntryEntity } from './domain/entities/memory-entry.entity';
 import { MemoryProfileEntity } from './domain/entities/memory-profile.entity';
 import { MemoryScopeSettingEntity } from './domain/entities/memory-scope-setting.entity';
@@ -34,7 +35,6 @@ import { MemoryExtractionContextAdapter } from './outbound/adapters/memory-extra
 import { MemoryExtractionToolSetAdapter } from './outbound/adapters/memory-extraction-tool-set.adapter';
 import { MemoryManagementAiAdapter } from './outbound/adapters/memory-management-ai.adapter';
 import { MemoryManagerConfigAdapter } from './outbound/adapters/memory-manager-config.adapter';
-import { SyncPushNotifierContract } from './domain/contracts/sync-push-notifier.contract';
 import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notifier-noop.adapter';
 
 @Module({
