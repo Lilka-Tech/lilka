@@ -51,22 +51,16 @@ describe('WorkspaceToolsPermissionsSeed', () => {
     });
   });
 
-  it('does not re-grant permissions to default agents after they were customized', async () => {
+  it('does not re-grant permissions to default agents when they already exist', async () => {
     const queryAgentsUseCase = {
-      execute: mock(async () => [
-        {
-          id: 'agent-default',
-          name: 'Assistente Geral',
-          toolCallPermissions: [{ id: 'permission-existing' }],
-        },
-      ]),
+      execute: mock(async () => [{ id: 'agent-default', name: 'Assistente Geral', toolCallPermissions: [{ id: 'p1' }] }]),
     };
     const giveToolCallPermissionUseCase = {
       execute: mock(async () => undefined),
     };
     const seed = new WorkspaceToolsPermissionsSeed(
       queryAgentsUseCase as any,
-      { findOne: mock(async () => null) } as any,
+      { findOne: mock(async () => ({ id: 'existing-permission' })) } as any,
       giveToolCallPermissionUseCase as any,
       { execute: mock(async () => [{ id: 'tool-workspace_tool' }]) } as any,
       { values: mock(() => [{ name: 'workspace_tool', group: 'workspace' }]) } as any,

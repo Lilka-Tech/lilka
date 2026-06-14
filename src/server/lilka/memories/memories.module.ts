@@ -1,4 +1,4 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
@@ -8,7 +8,6 @@ import { ConversationEntity } from '../conversations/domain/entities/conversatio
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { OAuthConnectionsModule } from '../oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '../oauth-connections/outbound/adapters/oauth-provider.adapter';
-import { ProjectsModule } from '../projects/projects.module';
 import { SchedulerModule } from '../scheduler/scheduler.module';
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { MemoryExtractionContextContract } from './domain/contracts/memory-extraction-context.contract';
@@ -35,12 +34,13 @@ import { MemoryExtractionContextAdapter } from './outbound/adapters/memory-extra
 import { MemoryExtractionToolSetAdapter } from './outbound/adapters/memory-extraction-tool-set.adapter';
 import { MemoryManagementAiAdapter } from './outbound/adapters/memory-management-ai.adapter';
 import { MemoryManagerConfigAdapter } from './outbound/adapters/memory-manager-config.adapter';
+import { SyncPushNotifierContract } from './domain/contracts/sync-push-notifier.contract';
+import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notifier-noop.adapter';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([MemoryEntryEntity, MemoryProfileEntity, MemoryScopeSettingEntity, ConversationEntity, MessageEntity, TaskEntity]),
-    forwardRef(() => AgentsModule),
-    forwardRef(() => ProjectsModule),
+    AgentsModule,
     AgencyModule,
     OAuthConnectionsModule,
     SchedulerModule,
@@ -67,6 +67,7 @@ import { MemoryManagerConfigAdapter } from './outbound/adapters/memory-manager-c
     { provide: MemoryManagementAiContract, useClass: MemoryManagementAiAdapter },
     { provide: MemoryExtractionContextContract, useClass: MemoryExtractionContextAdapter },
     { provide: MemoryExtractionToolSetContract, useClass: MemoryExtractionToolSetAdapter },
+    { provide: SyncPushNotifierContract, useClass: SyncPushNotifierNoopAdapter },
   ],
   exports: [
     MemoryRepository,

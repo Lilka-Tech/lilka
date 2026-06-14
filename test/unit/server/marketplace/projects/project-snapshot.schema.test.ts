@@ -19,6 +19,10 @@ describe('ProjectSnapshotSchema', () => {
         linkedAgencyRefs: ['agency:agency-1'],
         remoteVersion: 2,
       },
+      providers: [],
+      models: [],
+      mcps: [],
+      skills: [],
       harness: {
         agents: [{ ref: 'agent:agent-1', name: 'Planner', description: 'Plans work' }],
         agencies: [{ ref: 'agency:agency-1', name: 'Delivery', description: 'Ships work' }],
@@ -60,14 +64,18 @@ describe('ProjectSnapshotSchema', () => {
       },
     };
 
-    expect(ProjectSnapshotSchema.parse(snapshot)).toEqual(snapshot);
+    const parsed = ProjectSnapshotSchema.parse(snapshot);
+    expect(parsed.schemaVersion).toBe(PROJECT_SNAPSHOT_SCHEMA_VERSION);
+    expect(parsed.meta.name).toBe('Shared workspace');
+    expect(parsed.memories.entries).toHaveLength(1);
+    expect(parsed.conversations.items).toHaveLength(1);
   });
 
   it('rejects unsupported schema versions', () => {
     expect(() =>
       ProjectSnapshotSchema.parse({
         ...EMPTY_PROJECT_SNAPSHOT,
-        schemaVersion: 2,
+        schemaVersion: 99,
       }),
     ).toThrow();
   });

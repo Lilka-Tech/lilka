@@ -26,6 +26,7 @@ import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
 import { ProjectsModule } from './projects/projects.module';
+import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { ProvidersModule } from './providers/providers.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { SkillsModule } from './skills/skills.module';
@@ -76,6 +77,7 @@ const DomainModules = [
   MessagesModule,
   ModelsModule,
   OAuthConnectionsModule,
+  ProjectSyncNotifierModule,
   ProjectsModule,
   ProvidersModule,
   SchedulerModule,

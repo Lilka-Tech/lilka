@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { ProjectSyncPushNotifierService } from '@/server/lilka/projects/domain/services/project-sync-push-notifier.service';
 import type { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { SyncPushNotifierContract } from '../contracts/sync-push-notifier.contract';
 import { MemoryRepository } from '../repositories/memory.repository';
 
 export type CreateMemoryInput = {
@@ -19,7 +19,7 @@ export type CreateMemoryInput = {
 export class CreateMemoryUseCase {
   constructor(
     private readonly repository: MemoryRepository,
-    private readonly projectSyncPushNotifier: ProjectSyncPushNotifierService,
+    private readonly syncPushNotifier: SyncPushNotifierContract,
   ) {}
 
   async execute(input: CreateMemoryInput) {
@@ -28,7 +28,7 @@ export class CreateMemoryUseCase {
       scopeId: (input.scopeId ?? null) as UUID | null,
       active: input.active ?? true,
     });
-    await this.projectSyncPushNotifier.notifyScopeChanged(input.scopeType, input.scopeId);
+    await this.syncPushNotifier.notifyScopeChanged(input.scopeType, input.scopeId);
     return memory;
   }
 }
