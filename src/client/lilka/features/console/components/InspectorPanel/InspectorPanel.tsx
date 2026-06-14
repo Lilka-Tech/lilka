@@ -9,7 +9,7 @@ import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
-import { pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../FlowCanvas/FlowCanvas.helpers';
+import { pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../../utils/agency-ui.helpers';
 
 type StepKind = 'agent' | 'parallel' | 'condition' | 'subagency';
 type BranchKind = 'agent' | 'subagency';
@@ -41,77 +41,93 @@ export interface InspectorPanelProps {
 }
 
 const sectionLabel: CSSProperties = {
-  fontSize: 10.5,
+  fontSize: 11,
   textTransform: 'uppercase',
-  letterSpacing: 0.6,
+  letterSpacing: 0.8,
   color: 'var(--lk-fg-4)',
-  fontWeight: 600,
-  marginBottom: 12,
+  fontWeight: 700,
+  marginBottom: 16,
+  marginTop: 8,
 };
 
 const panelStyle: CSSProperties = {
-  padding: 16,
   display: 'flex',
   flexDirection: 'column',
-  gap: 14,
-  overflowY: 'auto',
+  height: '100%',
+  overflow: 'hidden',
 };
 
-const cardStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  padding: 10,
-  display: 'grid',
-  gap: 10,
+const scrollAreaStyle: CSSProperties = {
+  padding: '16px 20px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 20,
+  overflowY: 'auto',
+  flex: 1,
+};
+
+const sectionStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+  paddingBottom: 20,
+  borderBottom: '1px solid var(--lk-divider)',
 };
 
 const textareaStyle: CSSProperties = {
   ...inputStyle,
-  minHeight: 78,
+  minHeight: 100,
   height: 'auto',
-  padding: '8px 10px',
+  padding: '10px 12px',
   resize: 'vertical',
-  lineHeight: 1.4,
+  lineHeight: 1.5,
+  fontSize: 13,
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
 };
 
 const selectStyle: CSSProperties = {
   ...inputStyle,
   appearance: 'none',
-  paddingRight: 28,
+  paddingRight: 32,
+  height: 30,
+  fontSize: 12.5,
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
 };
 
 const hintStyle: CSSProperties = {
-  fontSize: 10.5,
+  fontSize: 11,
   color: 'var(--lk-fg-4)',
-  marginTop: 5,
-  lineHeight: 1.35,
+  marginTop: 4,
+  lineHeight: 1.4,
 };
 
 const errorStyle: CSSProperties = {
-  fontSize: 11,
+  fontSize: 12,
   color: 'var(--lk-err)',
   background: 'var(--lk-err-soft)',
-  border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
+  border: '1px solid var(--lk-err)',
   borderRadius: 6,
-  padding: '7px 8px',
+  padding: '8px 12px',
+  marginBottom: 16,
 };
 
 const typeButtonStyle: CSSProperties = {
-  minHeight: 44,
+  height: 32,
   borderRadius: 6,
   border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
+  background: 'var(--lk-bg-2)',
   color: 'var(--lk-fg-2)',
-  display: 'grid',
-  placeItems: 'center',
-  padding: '6px 8px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '0 12px',
   fontSize: 11.5,
-  lineHeight: 1.2,
-  textAlign: 'center',
+  fontWeight: 600,
   fontFamily: 'var(--lk-ff)',
   cursor: 'pointer',
-  minWidth: 0,
+  transition: 'all 0.12s',
 };
 
 function sortSteps(steps: StepResponse[]): StepResponse[] {
@@ -603,209 +619,69 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
 
   return (
     <div style={panelStyle}>
-      <div style={sectionLabel}>Step selecionado</div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 8,
-            background: color,
-            color: '#fff',
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: 20,
-            fontFamily: 'var(--lk-ff-mono)',
-            flexShrink: 0,
-          }}
-        >
-          {avatar}
-        </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{step.name}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{stepKindLabel(stepKind)}</div>
-        </div>
-      </div>
-
-      {errorMessage ? <div style={errorStyle}>{errorMessage}</div> : null}
-
-      <Field label="Tipo">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-          {(['agent', 'parallel', 'condition', 'subagency'] as StepKind[]).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => changeKind(kind)}
-              style={{
-                ...typeButtonStyle,
-                background: stepKind === kind ? 'var(--lk-accent-soft)' : typeButtonStyle.background,
-                color: stepKind === kind ? 'var(--lk-fg)' : typeButtonStyle.color,
-                borderColor: stepKind === kind ? 'var(--lk-accent)' : 'var(--lk-border)',
-              }}
-            >
-              {stepKindLabel(kind)}
-            </button>
-          ))}
-        </div>
-      </Field>
-
-      <Field label="Nome">
-        <input aria-label="Nome do step" value={name} onChange={(event) => setName(event.target.value)} onBlur={commitTextFields} style={inputStyle} />
-      </Field>
-
-      {stepKind === 'agent' && (
-        <>
-          <Field label="Agente">
-            <SelectWrap>
-              <select aria-label="Agente do step" value={step.agentId ?? ''} onChange={(event) => updateAgentStep(event.target.value)} style={selectStyle}>
-                <option value="">Selecione um agente</option>
-                {agents.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </option>
-                ))}
-              </select>
-            </SelectWrap>
-          </Field>
-          <Field label="Tarefa do agente">
-            <textarea
-              aria-label="Tarefa do agente"
-              value={task}
-              onChange={(event) => setTask(event.target.value)}
-              onBlur={commitTextFields}
-              style={textareaStyle}
-            />
-          </Field>
-        </>
-      )}
-
-      {stepKind === 'condition' && (
-        <>
-          <Field label="Agente avaliador">
-            <SelectWrap>
-              <select
-                aria-label="Agente avaliador da condição"
-                value={step.agentId ?? ''}
-                onChange={(event) => updateConditionAgent(event.target.value)}
-                style={selectStyle}
-              >
-                <option value="">Selecione o agente avaliador</option>
-                {agents.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </option>
-                ))}
-              </select>
-            </SelectWrap>
-          </Field>
-          <Field label="Condição que o agente avaliará">
-            <textarea
-              aria-label="Condição que o agente avaliará"
-              value={task}
-              onChange={(event) => setTask(event.target.value)}
-              onBlur={commitTextFields}
-              style={textareaStyle}
-            />
-          </Field>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px', gap: 8 }}>
-            <Field label="Voltar para">
-              <SelectWrap>
-                <select
-                  aria-label="Step de retorno da condição"
-                  value={step.returnToStepId ?? ''}
-                  onChange={(event) => updateConditionReturn(event.target.value)}
-                  style={selectStyle}
-                >
-                  <option value="">Selecione um step anterior</option>
-                  {returnOptions.map((candidate) => (
-                    <option key={candidate.id} value={candidate.id}>
-                      {candidate.name}
-                    </option>
-                  ))}
-                </select>
-              </SelectWrap>
-              {returnOptions.length === 0 ? <div style={hintStyle}>Adicione um step anterior para habilitar retorno.</div> : null}
-            </Field>
-            <Field label="Retries">
-              <input
-                aria-label="Máximo de retries da condição"
-                type="number"
-                min={1}
-                max={10}
-                value={maxRetries}
-                onChange={(event) => setMaxRetries(event.target.value)}
-                onBlur={commitMaxRetries}
-                style={inputStyle}
-              />
-            </Field>
+      <div style={scrollAreaStyle}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 24, borderBottom: '1px solid var(--lk-divider)' }}>
+          <div
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 10,
+              background: color,
+              color: '#fff',
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: 24,
+              fontFamily: 'var(--lk-ff-mono)',
+              flexShrink: 0,
+              border: '1px solid rgba(0,0,0,0.05)',
+            }}
+          >
+            {avatar}
           </div>
-        </>
-      )}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {step.name}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', fontWeight: 500 }}>{stepKindLabel(stepKind)}</div>
+          </div>
+        </div>
 
-      {stepKind === 'subagency' && (
-        <Field label="Subagência">
-          <SelectWrap>
-            <select
-              aria-label="Subagência do step"
-              value={step.subAgencyId ?? ''}
-              onChange={(event) => updateSubAgencyStep(event.target.value)}
-              style={selectStyle}
-            >
-              <option value="">Selecione uma subagência</option>
-              {availableSubAgencies.map((agency) => (
-                <option key={agency.id} value={agency.id}>
-                  {agency.name}
-                </option>
+        {errorMessage && <div style={errorStyle}>{errorMessage}</div>}
+
+        <div style={sectionStyle}>
+          <div style={sectionLabel}>Configuração</div>
+          <Field label="Tipo do Passo">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+              {(['agent', 'parallel', 'condition', 'subagency'] as StepKind[]).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => changeKind(kind)}
+                  style={{
+                    ...typeButtonStyle,
+                    background: stepKind === kind ? 'oklch(0.95 0.03 300)' : typeButtonStyle.background,
+                    color: stepKind === kind ? 'oklch(0.58 0.16 300)' : typeButtonStyle.color,
+                    borderColor: stepKind === kind ? 'oklch(0.58 0.16 300)' : 'var(--lk-border)',
+                  }}
+                >
+                  {stepKindLabel(kind)}
+                </button>
               ))}
-            </select>
-          </SelectWrap>
-        </Field>
-      )}
+            </div>
+          </Field>
 
-      {stepKind === 'parallel' && (
-        <div style={{ display: 'grid', gap: 10 }}>
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>
-            Edite cada branch paralelo individualmente. Cada branch pode executar um agente ou uma subagência.
-          </div>
-          {parallelChildren.length === 0 ? <div style={hintStyle}>Este paralelo ainda não tem branches.</div> : null}
-          {parallelChildren.map((branch) => (
-            <ParallelBranchEditor
-              key={branch.id}
-              branch={branch}
-              agents={agents}
-              agencies={availableSubAgencies}
-              agentMap={agentMap}
-              agencyMap={agencyMap}
-              onExecutorChange={(value) => saveBranchExecutor(branch, value)}
-              onTaskBlur={(value) => saveBranchTask(branch, value)}
-              onRemove={() => deleteStep.mutate(branch.id)}
-              disabled={canCreate}
-            />
-          ))}
-          <div style={cardStyle}>
-            <Field label="Adicionar branch">
-              <SelectWrap>
-                <select
-                  aria-label="Tipo do branch a adicionar"
-                  value={branchDraft.kind}
-                  onChange={(event) => setBranchDraft((current) => ({ ...current, kind: event.target.value as BranchKind }))}
-                  style={selectStyle}
-                >
-                  <option value="agent">Agente</option>
-                  <option value="subagency">Subagência</option>
-                </select>
-              </SelectWrap>
-            </Field>
-            {branchDraft.kind === 'agent' ? (
-              <Field label="Agente">
+          <Field label="Identificação (Nome)">
+            <input aria-label="Nome do step" value={name} onChange={(event) => setName(event.target.value)} onBlur={commitTextFields} style={inputStyle} />
+          </Field>
+        </div>
+
+        <div style={sectionStyle}>
+          <div style={sectionLabel}>Execução</div>
+          {stepKind === 'agent' && (
+            <>
+              <Field label="Agente Responsável">
                 <SelectWrap>
-                  <select
-                    aria-label="Agente do branch a adicionar"
-                    value={branchDraft.agentId}
-                    onChange={(event) => setBranchDraft((current) => ({ ...current, agentId: event.target.value }))}
-                    style={selectStyle}
-                  >
+                  <select aria-label="Agente do step" value={step.agentId ?? ''} onChange={(event) => updateAgentStep(event.target.value)} style={selectStyle}>
                     <option value="">Selecione um agente</option>
                     {agents.map((agent) => (
                       <option key={agent.id} value={agent.id}>
@@ -815,13 +691,91 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                   </select>
                 </SelectWrap>
               </Field>
-            ) : (
-              <Field label="Subagência">
+              <Field label="Instruções / Tarefa">
+                <textarea
+                  aria-label="Tarefa do agente"
+                  value={task}
+                  onChange={(event) => setTask(event.target.value)}
+                  onBlur={commitTextFields}
+                  style={textareaStyle}
+                  placeholder="Descreva o que este agente deve fazer nesta etapa..."
+                />
+              </Field>
+            </>
+          )}
+
+          {stepKind === 'condition' && (
+            <>
+              <Field label="Agente Avaliador">
                 <SelectWrap>
                   <select
-                    aria-label="Subagência do branch a adicionar"
-                    value={branchDraft.subAgencyId}
-                    onChange={(event) => setBranchDraft((current) => ({ ...current, subAgencyId: event.target.value }))}
+                    aria-label="Agente avaliador da condição"
+                    value={step.agentId ?? ''}
+                    onChange={(event) => updateConditionAgent(event.target.value)}
+                    style={selectStyle}
+                  >
+                    <option value="">Selecione o agente avaliador</option>
+                    {agents.map((agent) => (
+                      <option key={agent.id} value={agent.id}>
+                        {agent.name}
+                      </option>
+                    ))}
+                  </select>
+                </SelectWrap>
+              </Field>
+              <Field label="Critério de Aceite / Condição">
+                <textarea
+                  aria-label="Condição que o agente avaliará"
+                  value={task}
+                  onChange={(event) => setTask(event.target.value)}
+                  onBlur={commitTextFields}
+                  style={textareaStyle}
+                  placeholder="Ex: Verifique se o código segue os padrões..."
+                />
+              </Field>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px', gap: 12 }}>
+                <Field label="Em caso de falha, volte para">
+                  <SelectWrap>
+                    <select
+                      aria-label="Step de retorno da condição"
+                      value={step.returnToStepId ?? ''}
+                      onChange={(event) => updateConditionReturn(event.target.value)}
+                      style={selectStyle}
+                    >
+                      <option value="">Selecione um step anterior</option>
+                      {returnOptions.map((candidate) => (
+                        <option key={candidate.id} value={candidate.id}>
+                          {candidate.name}
+                        </option>
+                      ))}
+                    </select>
+                  </SelectWrap>
+                  {returnOptions.length === 0 ? <div style={hintStyle}>Nenhum passo anterior disponível para retorno.</div> : null}
+                </Field>
+                <Field label="Tentativas">
+                  <input
+                    aria-label="Máximo de retries da condição"
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={maxRetries}
+                    onChange={(event) => setMaxRetries(event.target.value)}
+                    onBlur={commitMaxRetries}
+                    style={inputStyle}
+                  />
+                </Field>
+              </div>
+            </>
+          )}
+
+          {stepKind === 'subagency' && (
+            <>
+              <Field label="Subagência Destino">
+                <SelectWrap>
+                  <select
+                    aria-label="Subagência do step"
+                    value={step.subAgencyId ?? ''}
+                    onChange={(event) => updateSubAgencyStep(event.target.value)}
                     style={selectStyle}
                   >
                     <option value="">Selecione uma subagência</option>
@@ -833,62 +787,154 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                   </select>
                 </SelectWrap>
               </Field>
-            )}
-            <Field label="Tarefa">
-              <textarea
-                aria-label="Tarefa do branch a adicionar"
-                value={branchDraft.task}
-                onChange={(event) => setBranchDraft((current) => ({ ...current, task: event.target.value }))}
-                style={textareaStyle}
-              />
+              <Field label="Objetivo para a Subagência">
+                <textarea
+                  aria-label="Tarefa da subagência"
+                  value={task}
+                  onChange={(event) => setTask(event.target.value)}
+                  onBlur={commitTextFields}
+                  style={textareaStyle}
+                  placeholder="Descreva o que este time deve entregar..."
+                />
+              </Field>
+            </>
+          )}
+
+          {stepKind === 'parallel' && (
+            <div style={{ display: 'grid', gap: 16 }}>
+              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>Estes membros executarão suas tarefas simultaneamente.</div>
+              {parallelChildren.length === 0 ? <div style={hintStyle}>Nenhum membro paralelo adicionado.</div> : null}
+              {parallelChildren.map((branch) => (
+                <ParallelBranchEditor
+                  key={branch.id}
+                  branch={branch}
+                  agents={agents}
+                  agencies={availableSubAgencies}
+                  agentMap={agentMap}
+                  agencyMap={agencyMap}
+                  onExecutorChange={(value) => saveBranchExecutor(branch, value)}
+                  onTaskBlur={(value) => saveBranchTask(branch, value)}
+                  onRemove={() => deleteStep.mutate(branch.id)}
+                  disabled={canCreate}
+                />
+              ))}
+
+              <div style={{ padding: 12, background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px dashed var(--lk-border)', display: 'grid', gap: 12 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--lk-fg-4)' }}>Novo Membro Paralelo</div>
+                <Field label="Tipo">
+                  <SelectWrap>
+                    <select
+                      aria-label="Tipo do branch a adicionar"
+                      value={branchDraft.kind}
+                      onChange={(event) => setBranchDraft((current) => ({ ...current, kind: event.target.value as BranchKind }))}
+                      style={selectStyle}
+                    >
+                      <option value="agent">Agente</option>
+                      <option value="subagency">Subagência</option>
+                    </select>
+                  </SelectWrap>
+                </Field>
+                {branchDraft.kind === 'agent' ? (
+                  <Field label="Agente">
+                    <SelectWrap>
+                      <select
+                        aria-label="Agente do branch a adicionar"
+                        value={branchDraft.agentId}
+                        onChange={(event) => setBranchDraft((current) => ({ ...current, agentId: event.target.value }))}
+                        style={selectStyle}
+                      >
+                        <option value="">Selecione um agente</option>
+                        {agents.map((agent) => (
+                          <option key={agent.id} value={agent.id}>
+                            {agent.name}
+                          </option>
+                        ))}
+                      </select>
+                    </SelectWrap>
+                  </Field>
+                ) : (
+                  <Field label="Subagência">
+                    <SelectWrap>
+                      <select
+                        aria-label="Subagência do branch a adicionar"
+                        value={branchDraft.subAgencyId}
+                        onChange={(event) => setBranchDraft((current) => ({ ...current, subAgencyId: event.target.value }))}
+                        style={selectStyle}
+                      >
+                        <option value="">Selecione uma subagência</option>
+                        {availableSubAgencies.map((agency) => (
+                          <option key={agency.id} value={agency.id}>
+                            {agency.name}
+                          </option>
+                        ))}
+                      </select>
+                    </SelectWrap>
+                  </Field>
+                )}
+                <Field label="Tarefa">
+                  <textarea
+                    aria-label="Tarefa do branch a adicionar"
+                    value={branchDraft.task}
+                    onChange={(event) => setBranchDraft((current) => ({ ...current, task: event.target.value }))}
+                    style={{ ...textareaStyle, minHeight: 60 }}
+                  />
+                </Field>
+                <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => void addParallelBranch()} disabled={canCreate}>
+                  Adicionar ao Paralelo
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div style={sectionStyle}>
+          <div style={sectionLabel}>Estrutura</div>
+          <div style={{ padding: 12, background: 'var(--lk-bg-2)', borderRadius: 8, border: '1px solid var(--lk-border)', display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name="Plus" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+              <div style={{ fontSize: 13, fontWeight: 700 }}>Inserir Próximo Passo</div>
+            </div>
+            <Field label="Tipo">
+              <SelectWrap>
+                <select
+                  aria-label="Tipo do novo step"
+                  value={addDraft.kind}
+                  onChange={(event) => setAddDraft((current) => ({ ...current, kind: event.target.value as StepKind }))}
+                  style={selectStyle}
+                >
+                  <option value="agent">Agente</option>
+                  <option value="parallel">Paralelo</option>
+                  <option value="condition">Condição</option>
+                  <option value="subagency">Subagência</option>
+                </select>
+              </SelectWrap>
             </Field>
-            <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => void addParallelBranch()} disabled={canCreate}>
-              Adicionar branch
+            <AddStepFields draft={addDraft} setDraft={setAddDraft} agents={agents} subAgencies={availableSubAgencies} returnOptions={nextStepReturnOptions} />
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Icon name="Plus" size="sm" />}
+              onClick={() => void addNextStep()}
+              disabled={canCreate}
+              style={{ width: '100%' }}
+            >
+              Adicionar Passo
             </Button>
           </div>
-        </div>
-      )}
 
-      <div style={{ ...cardStyle, background: 'var(--lk-panel)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Icon name="Plus" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-          <div style={{ fontSize: 12.5, fontWeight: 700 }}>Adicionar step depois deste</div>
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon={<Icon name="Trash" size="sm" />}
+            disabled={deleteStep.isPending || !canDeleteStep}
+            onClick={() => deleteStep.mutate(step.id)}
+            style={{ color: 'var(--lk-err)', justifyContent: 'center', marginTop: 8 }}
+          >
+            Remover Este Passo
+          </Button>
+          {!canDeleteStep ? <div style={hintStyle}>Remova os membros internos antes de apagar este grupo paralelo.</div> : null}
         </div>
-        <Field label="Tipo do novo step">
-          <SelectWrap>
-            <select
-              aria-label="Tipo do novo step"
-              value={addDraft.kind}
-              onChange={(event) => setAddDraft((current) => ({ ...current, kind: event.target.value as StepKind }))}
-              style={selectStyle}
-            >
-              <option value="agent">Agente</option>
-              <option value="parallel">Paralelo</option>
-              <option value="condition">Condição</option>
-              <option value="subagency">Subagência</option>
-            </select>
-          </SelectWrap>
-        </Field>
-        <AddStepFields draft={addDraft} setDraft={setAddDraft} agents={agents} subAgencies={availableSubAgencies} returnOptions={nextStepReturnOptions} />
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => void addNextStep()} disabled={canCreate}>
-          Adicionar step
-        </Button>
       </div>
-
-      <Button
-        variant="ghost"
-        size="sm"
-        leftIcon={<Icon name="Trash" size="sm" />}
-        disabled={deleteStep.isPending || !canDeleteStep}
-        onClick={() => deleteStep.mutate(step.id)}
-        style={{ color: 'var(--lk-err)', justifyContent: 'center' }}
-      >
-        Remover step
-      </Button>
-      {!canDeleteStep ? <div style={hintStyle}>Remova os branches antes de apagar este paralelo.</div> : null}
-      {sortedSteps.length === 0 ? null : (
-        <div style={hintStyle}>A ordem visual é calculada pelo canvas. O novo step será inserido logo após o selecionado.</div>
-      )}
     </div>
   );
 }

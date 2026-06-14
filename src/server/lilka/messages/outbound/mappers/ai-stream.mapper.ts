@@ -57,7 +57,7 @@ export class AiStreamMapper {
       ...((input.sendSystemPrompt ?? true) && input.systemPrompt ? { system: input.systemPrompt } : {}),
       messages: input.messages,
       tools: input.tools,
-      // @ts-ignore
+      // @ts-expect-error
       experimental_continueSteps: true,
       maxSteps: 100,
     });

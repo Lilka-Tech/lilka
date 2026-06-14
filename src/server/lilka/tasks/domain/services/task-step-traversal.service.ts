@@ -96,7 +96,7 @@ export class TaskStepTraversalService {
     const repeatCount = step.isQualityGate ? 1 : this.prep.executionCount(step);
     let currentInput = input;
     let lastAttempt = 0;
-    let delegatedTasks: string[] | undefined;
+    let sendTasks: Array<{ instruction: string; targetStepId?: string | null }> | undefined;
 
     for (let repeat = 0; repeat < repeatCount; repeat += 1) {
       await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);
@@ -115,7 +115,7 @@ export class TaskStepTraversalService {
         );
         await this.state.completeStep(runtime, step, currentInput, result.output, attempt);
         currentInput = result.output;
-        delegatedTasks = result.delegatedTasks;
+        sendTasks = result.sendTasks;
       } catch (error) {
         if (isTaskCancelledError(error)) throw error;
         await this.state.failStep(runtime, step, currentInput, attempt, error);
@@ -123,7 +123,7 @@ export class TaskStepTraversalService {
       }
     }
 
-    return { output: currentInput, attempt: lastAttempt, delegatedTasks };
+    return { output: currentInput, attempt: lastAttempt, sendTasks };
   }
 
   async executeAgentStep(
@@ -134,7 +134,7 @@ export class TaskStepTraversalService {
     abortSignal: AbortSignal,
     inputSource: 'user-input' | 'previous-step-output' = 'previous-step-output',
     context?: { currentPath?: string },
-  ): Promise<{ output: string; delegatedTasks?: string[] }> {
+  ): Promise<{ output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null }> }> {
     if (!step.agent?.id) throw new Error(`Step "${step.name}" has no agent configured.`);
     const result = await this.cancellationHandler.promiseWithAbort(
       this.messageService.generateStepMessage({
@@ -150,7 +150,7 @@ export class TaskStepTraversalService {
     );
     this.cancellationHandler.throwIfCancelled(taskId, abortSignal);
     accumulateStepUsage(result.usage, usage);
-    return { output: result.output, delegatedTasks: result.delegatedTasks };
+    return { output: result.output, sendTasks: result.sendTasks };
   }
 
   private nextAttempt(runtime: ExecutionRuntime, stepId: string): number {
@@ -175,23 +175,29 @@ export class TaskStepTraversalService {
       const result = await this.executePlannedStep(runtime, currentInput, step);
       currentInput = result.output;
 
-      if (result.delegatedTasks && result.delegatedTasks.length > 0) {
-        const nextStep = steps[stepIndex + 1];
-        if (nextStep) {
-          for (const instruction of result.delegatedTasks) {
+      if (result.sendTasks && result.sendTasks.length > 0) {
+        for (const sendTask of result.sendTasks) {
+          let targetStepId = sendTask.targetStepId;
+
+          // If no targetStepId, follow the default sequential logic: point to the very next step
+          if (!targetStepId) {
+            targetStepId = steps[stepIndex + 1]?.id;
+          }
+
+          if (targetStepId) {
             await this.taskRepository.create({
               type: runtime.task.type,
               agencyId: runtime.task.agencyId ?? undefined,
               agentId: runtime.task.agentId ?? undefined,
               userProfileId: runtime.task.userProfileId ?? undefined,
               dependsOnTaskId: runtime.task.id,
-              startStepId: nextStep.id,
+              startStepId: targetStepId,
               targetStepId: runtime.task.targetStepId,
-              input: instruction,
+              input: sendTask.instruction,
             });
           }
-          break; // Stop traversing this task, the children will continue from the next step
         }
+        break; // Stop traversing this task, the child tasks will handle the continuation
       }
 
       if (step.isQualityGate) {

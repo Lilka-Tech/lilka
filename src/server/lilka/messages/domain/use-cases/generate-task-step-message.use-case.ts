@@ -60,7 +60,12 @@ export class GenerateTaskStepMessageUseCase {
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
     onChunk?: (chunk: MessageStreamChunk) => void;
-  }): Promise<{ messageId: string; output: string; usage?: AssistantGenerationResult['usage']; delegatedTasks?: string[] }> {
+  }): Promise<{
+    messageId: string;
+    output: string;
+    usage?: AssistantGenerationResult['usage'];
+    sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
+  }> {
     this.logger.info(
       `Generating task message stream: ${JSON.stringify({
         taskId: input.taskId,
@@ -92,6 +97,7 @@ export class GenerateTaskStepMessageUseCase {
       stepName: step.name,
       stepDescription: step.description,
       inputSource: input.inputSource,
+      agencyWorkflow: (step as any).agencyWorkflow,
     });
 
     const model = agent.model;
@@ -198,11 +204,14 @@ export class GenerateTaskStepMessageUseCase {
         `Generated task message stream: ${JSON.stringify({ taskId: input.taskId, textLength: generation.text.length, streamParts: generation.streamParts.length })}`,
       );
 
-      const delegatedTasks = generation.streamParts
-        .filter((part: any) => part.type === 'tool-call' && part.toolName === 'delegate_task')
-        .map((part: any) => (part.input as any).instruction);
+      const sendTasks = generation.streamParts
+        .filter((part: any) => part.type === 'tool-call' && part.toolName === 'send_task')
+        .map((part: any) => ({
+          instruction: (part.input as any).instruction,
+          targetStepId: (part.input as any).targetStepId ?? null,
+        }));
 
-      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, delegatedTasks };
+      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, sendTasks };
     } catch (error) {
       if (!assistantPersisted && partialText.trim().length > 0) {
         await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, { text: partialText, streamParts: [] });
@@ -221,13 +230,36 @@ export class GenerateTaskStepMessageUseCase {
     stepName?: string;
     stepDescription?: string | null;
     inputSource?: 'user-input' | 'previous-step-output';
+    agencyWorkflow?: {
+      name: string;
+      description: string;
+      members: Array<{ stepId: string; stepName: string; roleDescription: string | null; agentName: string }>;
+    } | null;
   }): string {
     const sections = [
       ['Task step', input.stepName ?? 'Unspecified step'],
       ['Step description', input.stepDescription?.trim() || 'No step description provided.'],
-      ['Input source', input.inputSource ?? 'previous-step-output'],
-      ['Input', input.userPrompt],
     ];
+
+    if (input.agencyWorkflow) {
+      const teamOverview = [
+        `Team Name: ${input.agencyWorkflow.name}`,
+        `Team Goal: ${input.agencyWorkflow.description}`,
+        '',
+        'Team Members:',
+        ...input.agencyWorkflow.members.map(
+          (m) => `- ${m.agentName} (Role: ${m.stepName}${m.roleDescription ? ` - ${m.roleDescription}` : ''}) [stepId: ${m.stepId}]`,
+        ),
+        '',
+        'GUIDELINES:',
+        '1. You are part of this team. Collaborate effectively to achieve the overall goal.',
+        '2. You can use the "send_task" tool to continue the workflow by sending tasks or feedback to specific team members using their stepId.',
+        '3. If you do not specify a targetStepId in "send_task", the task will automatically proceed to the next member in the sequence.',
+      ].join('\n');
+      sections.push(['Team Overview', teamOverview]);
+    }
+
+    sections.push(['Input source', input.inputSource ?? 'previous-step-output'], ['Input', input.userPrompt]);
 
     return sections.map(([title, content]) => `${title}:\n${content}`).join('\n\n');
   }
