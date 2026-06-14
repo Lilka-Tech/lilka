@@ -27,6 +27,7 @@ import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
 
 const entitiesPath = path.join(__dirname, '../../../src/**/*.entity{.ts,.js}');
 
@@ -54,6 +55,7 @@ export async function createE2EApp(modules: any[] = [], options: E2EAppOptions =
       TRPCModule.forRoot({}),
 
       GlobalModule,
+      ProjectSyncNotifierModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },
       }),

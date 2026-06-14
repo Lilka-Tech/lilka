@@ -8,7 +8,7 @@ let repo: TaskRepository;
 let agencyId: string;
 
 beforeAll(async () => {
-  ({ app } = await createE2EApp([e2eModules.tasks, e2eModules.agencies, e2eModules.providers, e2eModules.models, e2eModules.steps, e2eModules.tools]));
+  ({ app } = await createE2EApp([e2eModules.tasks, e2eModules.agencies, e2eModules.providers, e2eModules.models, e2eModules.steps, e2eModules.tools, e2eModules.triggers]));
   repo = app.get(TaskRepository);
   const createAgencyUseCase = app.get(CreateAgencyUseCase);
   const agency = await createAgencyUseCase.execute({

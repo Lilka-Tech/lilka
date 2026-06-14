@@ -21,7 +21,7 @@ describe('project API DTO schemas', () => {
         name: 'Workspace',
         snapshot: {
           ...EMPTY_PROJECT_SNAPSHOT,
-          schemaVersion: 2,
+          schemaVersion: 99,
         },
       }),
     ).toThrow();

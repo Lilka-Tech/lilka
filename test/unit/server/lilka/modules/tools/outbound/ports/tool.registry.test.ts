@@ -17,6 +17,7 @@ import { GitCoreToolsProvider } from '@/server/lilka/tools/outbound/tools/system
 import { GitRemoteToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-remote.tools';
 import { GitStashToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-stash.tools';
 import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-tag.tools';
+import { ComputerUseToolsProvider } from '@/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -51,7 +52,9 @@ const buildRegistry = () => {
 
   const shellTools = new ShellToolsProvider({ execute: async () => ({ output: '', exitCode: 0, timedOut: false }) } as any);
 
-  return new ToolRegistry(httpTools, fileOpsTools, fileReadTools, fileWriteTools, dirTools, gitTools, shellTools);
+  const computerUseTools = new ComputerUseToolsProvider();
+
+  return new ToolRegistry(httpTools, fileOpsTools, fileReadTools, fileWriteTools, dirTools, gitTools, shellTools, computerUseTools);
 };
 
 describe('ToolRegistry', () => {

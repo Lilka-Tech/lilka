@@ -1,4 +1,4 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '../agencies/agencies.module';
 import { AgentsModule } from '../agents/agents.module';
@@ -17,7 +17,6 @@ import { ProjectSyncMappingEntity } from './domain/entities/project-sync-mapping
 import { ProjectRepository } from './domain/repositories/project.repository';
 import { ProjectSyncMappingRepository } from './domain/repositories/project-sync-mapping.repository';
 import { HarnessRefResolverService } from './domain/services/harness-ref-resolver.service';
-import { ProjectSyncPushNotifierService } from './domain/services/project-sync-push-notifier.service';
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from './domain/use-cases/build-project-snapshot.use-case';
@@ -43,20 +42,19 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
   imports: [
     TypeOrmModule.forFeature([ProjectEntity, ProjectSyncMappingEntity, MessageEntity]),
     AgencyModule,
-    forwardRef(() => AgentsModule),
+    AgentsModule,
     ConversationsModule,
     McpsModule,
     ModelsModule,
     ProvidersModule,
     SkillsModule,
-    forwardRef(() => MemoriesModule),
+    MemoriesModule,
   ],
   providers: [
     ProjectRouter,
     ProjectRepository,
     { provide: ProjectSyncMappingRepository, useClass: TypeOrmProjectSyncMappingRepository },
     HarnessRefResolverService,
-    ProjectSyncPushNotifierService,
     CreateProjectUseCase,
     QueryProjectsUseCase,
     QueryProjectByIdUseCase,
@@ -89,7 +87,6 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
     BuildProjectSnapshotUseCase,
     ApplyProjectSnapshotUseCase,
     ImportRemoteProjectsUseCase,
-    ProjectSyncPushNotifierService,
   ],
 })
 export class ProjectsModule {}
