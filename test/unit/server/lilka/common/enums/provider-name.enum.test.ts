@@ -24,10 +24,11 @@ describe('ProviderName', () => {
     expect(String(ProviderName.FIREWORKS)).toBe('fireworks');
     expect(String(ProviderName.CEREBRAS)).toBe('cerebras');
     expect(String(ProviderName.SAMBANOVA)).toBe('sambanova');
+    expect(String(ProviderName.NVIDIA_NIM)).toBe('nvidia-nim');
   });
 
-  it('enum has exactly 21 members', () => {
+  it('enum has exactly 22 members', () => {
     const values = Object.values(ProviderName);
-    expect(values.length).toBe(21);
+    expect(values.length).toBe(22);
   });
 });
