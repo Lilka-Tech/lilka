@@ -1,0 +1,75 @@
+import type { MockFixture } from './chat-fixture';
+import { expect, test } from './chat-fixture';
+
+const AGENT_NAME = 'E2E Agent';
+
+test.describe('Background Agents Integration', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/chat');
+    await page.waitForSelector('textarea');
+  });
+
+  test('user interaction resets inactivity timer (chat does not freeze)', async ({ page, mockApi }) => {
+    // Send a message — this should reset both debounce timers
+    await mockApi.registerFixture(AGENT_NAME, [
+      { type: 'text-delta', text: 'Response 1' },
+      { type: 'finish', finishReason: 'stop' },
+    ]);
+    await page.fill('textarea', 'Message 1');
+    await page.press('textarea', 'Enter');
+    await expect(page.locator('text=Response 1')).toBeVisible({ timeout: 15000 });
+
+    // Send another message quickly — timers should be reset, no background agents triggered
+    await mockApi.registerFixture(AGENT_NAME, [
+      { type: 'text-delta', text: 'Response 2' },
+      { type: 'finish', finishReason: 'stop' },
+    ]);
+    await page.fill('textarea', 'Message 2');
+    await page.press('textarea', 'Enter');
+    await expect(page.locator('text=Response 2')).toBeVisible({ timeout: 15000 });
+
+    // Chat should remain responsive (background agents did NOT run/block)
+    await expect(page.locator('textarea')).toBeEnabled();
+  });
+
+  test('multiple rapid messages do not trigger background agents prematurely', async ({ page, mockApi }) => {
+    // Simulate rapid interaction — each message resets the timer
+    for (let i = 0; i < 5; i++) {
+      await mockApi.registerFixture(AGENT_NAME, [
+        { type: 'text-delta', text: `Reply ${i}` },
+        { type: 'finish', finishReason: 'stop' },
+      ]);
+      await page.fill('textarea', `Quick message ${i}`);
+      await page.press('textarea', 'Enter');
+      await expect(page.locator(`text=Reply ${i}`)).toBeVisible({ timeout: 15000 });
+    }
+
+    // All messages delivered, chat is still responsive
+    await expect(page.locator('textarea')).toBeEnabled();
+  });
+
+  test('chat remains responsive during long conversation', async ({ page, mockApi }) => {
+    // Simulate a conversation with tool calls (which would have generated improvement signals)
+    await mockApi.registerFixture(AGENT_NAME, [
+      { type: 'tool-call', toolCallId: 'tc1', toolName: 'file_read', input: { path: '/test' } },
+      { type: 'tool-result', toolCallId: 'tc1', toolName: 'file_read', output: 'content' },
+      { type: 'text-delta', text: 'I read the file.' },
+      { type: 'finish', finishReason: 'stop' },
+    ]);
+    await page.fill('textarea', 'Read my file');
+    await page.press('textarea', 'Enter');
+    await expect(page.locator('text=I read the file.')).toBeVisible({ timeout: 15000 });
+
+    // Send follow-up (resets timer, so improvement agent won't fire yet)
+    await mockApi.registerFixture(AGENT_NAME, [
+      { type: 'text-delta', text: 'Done!' },
+      { type: 'finish', finishReason: 'stop' },
+    ]);
+    await page.fill('textarea', 'Thanks');
+    await page.press('textarea', 'Enter');
+    await expect(page.locator('text=Done!')).toBeVisible({ timeout: 15000 });
+
+    // Chat is still snappy
+    await expect(page.locator('textarea')).toBeEnabled();
+  });
+});

@@ -23,6 +23,8 @@ export interface StreamUiState {
   completedReasoning: string;
   isReasoning: boolean;
   toolCalls: StreamUiToolCall[];
+  toolCallById: Map<string, StreamUiToolCall>;
+  toolCallByName: Map<string, StreamUiToolCall>;
   parts: StreamUiPart[];
   currentTextPart: (StreamUiPart & { type: 'text' }) | null;
   currentReasoningPart: (StreamUiPart & { type: 'reasoning' }) | null;
@@ -48,6 +50,8 @@ export function createStreamUiState(): StreamUiState {
     completedReasoning: '',
     isReasoning: false,
     toolCalls: [],
+    toolCallById: new Map(),
+    toolCallByName: new Map(),
     parts: [],
     currentTextPart: null,
     currentReasoningPart: null,
@@ -79,15 +83,22 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
 
 export function reduceStreamTextDelta(state: StreamUiState, text: string, rawEvent?: Record<string, unknown>): StreamUiState {
   if (!text) return state;
-  const previousText = state.text;
   state.rawText += text;
-  state.text = stripInlineReasoningTags(state.rawText);
-  appendTextPart(
-    state,
-    state.text.slice(previousText.length),
-    getPartAgentName(rawEvent) ?? state.currentAgentName,
-    getPartStepName(rawEvent) ?? state.currentStepName,
-  );
+
+  // Incremental strip: only re-process if text contains tag markers, otherwise just append
+  if (text.includes('<') || state.rawText.includes('<think')) {
+    const previousLength = state.text.length;
+    state.text = stripInlineReasoningTags(state.rawText);
+    appendTextPart(
+      state,
+      state.text.slice(previousLength),
+      getPartAgentName(rawEvent) ?? state.currentAgentName,
+      getPartStepName(rawEvent) ?? state.currentStepName,
+    );
+  } else {
+    state.text += text;
+    appendTextPart(state, text, getPartAgentName(rawEvent) ?? state.currentAgentName, getPartStepName(rawEvent) ?? state.currentStepName);
+  }
   return state;
 }
 
@@ -151,6 +162,8 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
       existing.stepName = stepName;
     } else {
       state.toolCalls.push(toolCall);
+      if (id) state.toolCallById.set(id, toolCall);
+      state.toolCallByName.set(name, toolCall);
     }
     upsertToolCallPart(state, rendered, agentName, stepName);
     state.currentTextPart = null;
@@ -167,7 +180,10 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
       match.out = output;
       match.rawOutput = rawOutput;
     } else {
-      state.toolCalls.push({ id, name, input: '', out: output, rawOutput, agentName: state.currentAgentName, stepName: state.currentStepName });
+      const orphan: StreamUiToolCall = { id, name, input: '', out: output, rawOutput, agentName: state.currentAgentName, stepName: state.currentStepName };
+      state.toolCalls.push(orphan);
+      if (id) state.toolCallById.set(id, orphan);
+      state.toolCallByName.set(name, orphan);
     }
     upsertToolCallPart(state, match ?? state.toolCalls[state.toolCalls.length - 1], state.currentAgentName, state.currentStepName);
     return state;
@@ -270,27 +286,21 @@ function extractReasoningDelta(state: StreamUiState, text: string): string {
   return text;
 }
 
-function findToolCall(state: StreamUiState, id: string | undefined, name: string, includeCompleted: boolean): StreamUiToolCall | undefined {
-  return [...state.toolCalls].reverse().find((toolCall) => {
-    if (id) return toolCall.id === id;
-    if (toolCall.name !== name) return false;
-    return includeCompleted || !toolCall.out;
-  });
+function findToolCall(state: StreamUiState, id: string | undefined, name: string, _includeCompleted: boolean): StreamUiToolCall | undefined {
+  if (id) return state.toolCallById.get(id);
+  return state.toolCallByName.get(name);
 }
 
 function upsertToolCallPart(state: StreamUiState, toolCall: StreamUiToolCall, agentName: string | null | undefined, stepName: string | null | undefined): void {
   closeReasoningPart(state);
-  const existingPart = [...state.parts]
-    .reverse()
-    .find(
-      (messagePart): messagePart is StreamUiPart & { type: 'tool-call' } =>
-        messagePart.type === 'tool-call' && (toolCall.id ? messagePart.toolCall.id === toolCall.id : messagePart.toolCall.name === toolCall.name),
-    );
-  if (existingPart) {
-    existingPart.toolCall = toolCall;
-    existingPart.agentName = agentName;
-    existingPart.stepName = stepName;
-    return;
+  for (let i = state.parts.length - 1; i >= 0; i--) {
+    const messagePart = state.parts[i];
+    if (messagePart.type === 'tool-call' && (toolCall.id ? messagePart.toolCall.id === toolCall.id : messagePart.toolCall.name === toolCall.name)) {
+      messagePart.toolCall = toolCall;
+      messagePart.agentName = agentName;
+      messagePart.stepName = stepName;
+      return;
+    }
   }
   state.parts.push({ type: 'tool-call', toolCall, agentName, stepName });
 }

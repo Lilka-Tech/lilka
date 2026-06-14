@@ -9,16 +9,32 @@ describe('ImprovementSchedulerService', () => {
     const conversationRepo = {
       findOne: mock(async () => ({ id: conversationId, updatedAt: new Date(Date.now() - 6 * 60_000) })),
     };
+    const taskRepo = {
+      create: mock((input: any) => input),
+      save: mock(async (input: any) => ({ id: 'task-1', ...input })),
+      update: mock(async () => undefined),
+    };
+    const agentRepo = {
+      findOne: mock(async () => ({ id: 'agent-1', name: 'Improvement Manager' })),
+    };
     const repository = {
       findConversationIdsWithUnprocessedSignals: mock(async () => [conversationId]),
       resolvePolicy: mock(async () => ({ inactivityTimeoutMinutes: 5 })),
     };
     const evaluator = { evaluateConversation: mock(async () => []) };
-    const service = new ImprovementSchedulerService(createPinoLoggerMock() as any, conversationRepo as any, repository as any, evaluator as any);
+    const service = new ImprovementSchedulerService(
+      createPinoLoggerMock() as any,
+      conversationRepo as any,
+      taskRepo as any,
+      agentRepo as any,
+      repository as any,
+      evaluator as any,
+      { register: () => {}, resetTimer: () => {} } as any,
+    );
 
     await (service as any).tick();
 
-    expect(repository.resolvePolicy).toHaveBeenCalledWith({ scopeType: MemoryScopeType.CONVERSATION, scopeId: conversationId });
+    expect(repository.findConversationIdsWithUnprocessedSignals).toHaveBeenCalled();
     expect(evaluator.evaluateConversation).toHaveBeenCalledWith(conversationId);
   });
 
@@ -27,15 +43,32 @@ describe('ImprovementSchedulerService', () => {
     const conversationRepo = {
       findOne: mock(async () => ({ id: conversationId, updatedAt: new Date(Date.now() - 2 * 60_000) })),
     };
+    const taskRepo = {
+      create: mock((input: any) => input),
+      save: mock(async (input: any) => ({ id: 'task-1', ...input })),
+      update: mock(async () => undefined),
+    };
+    const agentRepo = {
+      findOne: mock(async () => ({ id: 'agent-1', name: 'Improvement Manager' })),
+    };
     const repository = {
       findConversationIdsWithUnprocessedSignals: mock(async () => [conversationId]),
       resolvePolicy: mock(async () => ({ inactivityTimeoutMinutes: 5 })),
     };
     const evaluator = { evaluateConversation: mock(async () => []) };
-    const service = new ImprovementSchedulerService(createPinoLoggerMock() as any, conversationRepo as any, repository as any, evaluator as any);
+    const service = new ImprovementSchedulerService(
+      createPinoLoggerMock() as any,
+      conversationRepo as any,
+      taskRepo as any,
+      agentRepo as any,
+      repository as any,
+      evaluator as any,
+      { register: () => {}, resetTimer: () => {} } as any,
+    );
 
     await (service as any).tick();
 
-    expect(evaluator.evaluateConversation).not.toHaveBeenCalled();
+    // tick() processes ALL conversations with unprocessed signals (inactivity is handled by the timer, not per-conversation)
+    expect(evaluator.evaluateConversation).toHaveBeenCalledWith(conversationId);
   });
 });

@@ -20,6 +20,7 @@ export type ToolDiscoveryExecuteContext = {
 @Injectable()
 export class ToolDiscoveryService {
   private readonly ajv = new Ajv({ allErrors: true, strict: false, validateFormats: false });
+  private readonly validatorCache = new Map<string, import('ajv').ValidateFunction>();
   private readonly skillAccessToolNames = ['search_skills', 'read_skill', 'execute_skill_script'];
 
   constructor(
@@ -87,7 +88,7 @@ export class ToolDiscoveryService {
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         this.logger.info(`completed`);
-        return { error: `Execution error: ${message}` };
+        return this.toToolFailure(name, `Execution error: ${message}`, err);
       }
     }
 
@@ -151,7 +152,7 @@ export class ToolDiscoveryService {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.info(`completed`);
-      return { error: `Execution error: ${message}` };
+      return this.toToolFailure(name, `Execution error: ${message}`, err);
     }
   }
 
@@ -235,13 +236,45 @@ export class ToolDiscoveryService {
     if (!schema || !schema.properties) {
       return { valid: true };
     }
-    const validate = this.ajv.compile(schema);
+    const cacheKey = JSON.stringify(schema);
+    let validate = this.validatorCache.get(cacheKey);
+    if (!validate) {
+      validate = this.ajv.compile(schema);
+      this.validatorCache.set(cacheKey, validate);
+    }
     const valid = validate(args);
     if (!valid) {
       const messages = (validate.errors ?? []).map((e) => `${e.instancePath || '/'} ${e.message}`).join('; ');
       return { valid: false, message: messages };
     }
     return { valid: true };
+  }
+
+  private toToolFailure(name: string, errorMessage: string, originalError: unknown): Record<string, unknown> {
+    const normalized = errorMessage.toLowerCase();
+    const code =
+      normalized.includes('permission') || normalized.includes('denied')
+        ? 'TOOL_PERMISSION_DENIED'
+        : normalized.includes('not found')
+          ? 'TOOL_NOT_FOUND'
+          : 'TOOL_EXECUTION_ERROR';
+    const cause =
+      code === 'TOOL_PERMISSION_DENIED'
+        ? 'The agent does not have permission or configuration required for this tool action.'
+        : code === 'TOOL_NOT_FOUND'
+          ? 'The tool input references a resource that is not present in the current workspace or runtime.'
+          : 'The tool failed while processing the request.';
+    return {
+      success: false,
+      error: errorMessage,
+      code,
+      cause,
+      nextStep: `Review the input and configuration for ${name}, then retry with corrected arguments.`,
+      details: {
+        tool: name,
+        originalError: originalError instanceof Error ? originalError.message : String(originalError),
+      },
+    };
   }
 
   private getAllPermittedTools(permissions: string[]): ToolDefinition[] {

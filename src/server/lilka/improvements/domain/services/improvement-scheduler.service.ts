@@ -1,10 +1,10 @@
-import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import * as cron from 'node-cron';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { InactivityDebounceService } from '@/server/lilka/scheduler/domain/services/inactivity-debounce.service';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -15,10 +15,9 @@ import { ImprovementRepository } from '../repositories/improvement.repository';
 import { SignalEvaluatorService } from './signal-evaluator.service';
 
 @Injectable()
-export class ImprovementSchedulerService implements OnApplicationBootstrap, OnApplicationShutdown {
-  private job: ReturnType<typeof cron.schedule> | null = null;
+export class ImprovementSchedulerService implements OnApplicationBootstrap {
   private running = false;
-  private cronExpression: string | null = null;
+  private readonly tickBound = () => this.tick();
 
   constructor(
     @InjectPinoLogger(ImprovementSchedulerService.name)
@@ -31,6 +30,7 @@ export class ImprovementSchedulerService implements OnApplicationBootstrap, OnAp
     private readonly agentRepo: Repository<AgentEntity>,
     private readonly repository: ImprovementRepository,
     private readonly evaluator: SignalEvaluatorService,
+    private readonly debounce: InactivityDebounceService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -38,39 +38,18 @@ export class ImprovementSchedulerService implements OnApplicationBootstrap, OnAp
     this.configureFromPolicy(policy);
   }
 
-  onApplicationShutdown() {
-    this.job?.stop();
-    this.logger.info('Improvement scheduler stopped');
-  }
-
-  configureFromPolicy(policy: Pick<ImprovementPolicyEntity, 'evaluationEnabled' | 'evaluationCronExpression'>): void {
-    const expression = policy.evaluationCronExpression ?? '*/2 * * * *';
+  configureFromPolicy(policy: Pick<ImprovementPolicyEntity, 'evaluationEnabled' | 'inactivityTimeoutMinutes'>): void {
     const enabled = policy.evaluationEnabled !== false;
-
-    this.job?.stop();
-    this.job = null;
-    this.cronExpression = enabled ? expression : null;
-
-    if (!enabled) {
-      this.logger.info('Improvement scheduler disabled by policy');
-      return;
-    }
-
-    if (!cron.validate(expression)) {
-      this.logger.error(`Improvement scheduler policy has invalid cron expression: ${expression}`);
-      return;
-    }
-
-    this.job = cron.schedule(expression, () => this.tick());
-    this.job.start();
-    this.logger.info(`Improvement scheduler started (${expression})`);
+    const timeout = policy.inactivityTimeoutMinutes ?? 10;
+    this.debounce.register(timeout, enabled, this.tickBound);
+    this.logger.info(`Improvement scheduler configured: enabled=${enabled}, inactivity=${timeout}min`);
   }
 
   private async tick(): Promise<void> {
     if (this.running) return;
     this.running = true;
     try {
-      await this.processInactiveConversations();
+      await this.processConversations();
     } catch (error) {
       this.logger.error(`Scheduler tick failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
@@ -78,35 +57,23 @@ export class ImprovementSchedulerService implements OnApplicationBootstrap, OnAp
     }
   }
 
-  private async processInactiveConversations(): Promise<void> {
+  private async processConversations(): Promise<void> {
     const conversationIds = await this.repository.findConversationIdsWithUnprocessedSignals();
     if (conversationIds.length === 0) return;
-
-    const defaultTimeout = 10;
 
     for (const conversationId of conversationIds) {
       const conversation = await this.conversationRepo.findOne({ where: { id: conversationId as UUID } });
       if (!conversation) continue;
 
-      const policy = await this.repository.resolvePolicy({ scopeType: 'conversation' as never, scopeId: conversationId as UUID });
-      const timeout = policy.inactivityTimeoutMinutes ?? defaultTimeout;
-      const cutoff = new Date(Date.now() - timeout * 60_000);
-
-      if (conversation.updatedAt > cutoff) continue;
-
-      this.logger.info(`Processing inactive conversation ${conversationId} (inactive > ${timeout}min)`);
-      await this.recordEvaluationTask(conversationId as UUID, timeout, async () => this.evaluator.evaluateConversation(conversationId as UUID));
+      this.logger.info(`Processing conversation ${conversationId} after inactivity`);
+      await this.recordEvaluationTask(conversationId as UUID, async () => this.evaluator.evaluateConversation(conversationId as UUID));
     }
   }
 
-  private async recordEvaluationTask(
-    conversationId: UUID,
-    inactivityTimeoutMinutes: number,
-    run: () => Promise<Array<{ id: UUID; title: string }>>,
-  ): Promise<void> {
+  private async recordEvaluationTask(conversationId: UUID, run: () => Promise<Array<{ id: UUID; title: string }>>): Promise<void> {
     const agent = await this.agentRepo.findOne({ where: [{ name: 'Improvement Manager' }, { name: 'Self-Improvement' }] });
     const startedAt = new Date().toISOString();
-    const input = `Improvement scheduler evaluated conversation ${conversationId} after ${inactivityTimeoutMinutes} minutes of inactivity. Schedule: ${this.cronExpression ?? 'manual'}`;
+    const input = `Improvement scheduler evaluated conversation ${conversationId} after inactivity timeout.`;
     const task = await this.taskRepo.save(
       this.taskRepo.create({
         type: TaskType.AGENT,
@@ -132,7 +99,7 @@ export class ImprovementSchedulerService implements OnApplicationBootstrap, OnAp
     try {
       const proposals = await run();
       const output = `Improvement evaluation completed for conversation ${conversationId}. Proposals created: ${proposals.length}${
-        proposals.length > 0 ? ` (${proposals.map((proposal) => proposal.title).join(', ')})` : ''
+        proposals.length > 0 ? ` (${proposals.map((p) => p.title).join(', ')})` : ''
       }.`;
       await this.taskRepo.update(task.id, {
         status: TaskStatus.COMPLETED,

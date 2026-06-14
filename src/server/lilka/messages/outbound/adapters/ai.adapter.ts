@@ -3,7 +3,6 @@ import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
@@ -24,16 +23,13 @@ import { ProgressiveInstructionContract } from '../../domain/contracts/progressi
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '../../domain/entities/message.entity';
+import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
+import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import { formatDirectMcpMetadata, formatDirectSkillMetadata, formatDirectToolMetadata } from '../../domain/services/capability-context.formatter';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
-import {
-  formatDirectMcpMetadata,
-  formatDirectSkillMetadata,
-  formatDirectToolMetadata,
-} from '../../domain/services/capability-context.formatter';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { AiStreamMapper, type AiStreamState } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
-import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 
 interface GenerateStreamParams {
   agent: AgentEntity;
@@ -43,6 +39,7 @@ interface GenerateStreamParams {
   model: ModelEntity;
   context?: WorkspaceContext;
   memoryContext?: string;
+  conversationContext?: string;
   projectId?: string;
   taskId?: string;
   taskContext?: {
@@ -54,6 +51,13 @@ interface GenerateStreamParams {
 }
 
 type ParsedFilePrompt = Extract<ParsedUserPrompt, { type: 'file' }>;
+
+class AiModelFallbackRateLimitError extends Error {
+  constructor(readonly originalError: unknown) {
+    super(AiAdapter.rateLimitErrorMessage(originalError));
+    this.name = 'AiModelFallbackRateLimitError';
+  }
+}
 
 @Injectable()
 export class AiAdapter implements AiContract {
@@ -71,50 +75,80 @@ export class AiAdapter implements AiContract {
   ) {}
 
   async *generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    this.logger.info(`taskId=${params.taskId ?? '<none>'} agent=${params.agent.name} model=${params.model.name}`);
-    const { agent, userSettings, parsedPrompt, history, model } = params;
+    const models = this.resolveModelSequence(params.model, params.agent.fallbackModels ?? []);
+    this.logger.info(
+      `taskId=${params.taskId ?? '<none>'} agent=${params.agent.name} model=${params.model.name} fallbackModels=[${models
+        .slice(1)
+        .map((model) => model.name)
+        .join(', ')}]`,
+    );
+    const { agent, userSettings, parsedPrompt, history } = params;
 
     const settings = this.toCallSettings(agent, userSettings, params.abortSignal);
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
-    const tools = (await this.toolSetBuilderContract.buildToolSet(resolvedCapabilities.toolPermissions, {
-      toolUseMode: agent.toolUseMode,
-      skillUseMode: agent.skillUseMode,
-      mcpUseMode: agent.mcpUseMode,
-      workspaceCwd: params.context?.currentPath,
-      skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
-      attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-      subagentDiscovery: this.buildSubagentDiscovery(agent, model, params.userSettings, params.abortSignal),
-      subagentToolNames: [...SUBAGENT_TOOL_NAMES],
-      abortSignal: params.abortSignal,
-      taskContext: params.taskContext,
-    })) as ToolSet;
-    const systemPrompt = await this.buildSystemPrompt(agent, resolvedCapabilities, params.context, params.memoryContext);
-    const providerOptions = this.buildProviderOptions(model, agent, systemPrompt);
-    const historyWindow = this.conversationHistoryWindow.bound({
-      history,
-      currentPrompt: parsedPrompt,
-      model,
-      maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
-      contextOverhead: [systemPrompt, this.stringifyForHistoryBudget(tools), this.stringifyForHistoryBudget(providerOptions)],
-    });
-    this.logger.info(
-      `historyWindow=${JSON.stringify({
-        inputMessages: history.length,
-        sentMessages: historyWindow.length,
-      })}`,
-    );
-    const message = this.toModelMessages(parsedPrompt, historyWindow);
+    const [systemPrompt, preBuiltTools] = await Promise.all([
+      this.buildSystemPrompt(agent, resolvedCapabilities, params.context, params.memoryContext, params.conversationContext),
+      this.toolSetBuilderContract.buildToolSet(resolvedCapabilities.toolPermissions, {
+        toolUseMode: agent.toolUseMode,
+        skillUseMode: agent.skillUseMode,
+        mcpUseMode: agent.mcpUseMode,
+        workspaceCwd: params.context?.currentPath,
+        skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
+        attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
+        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.abortSignal),
+        subagentToolNames: [...SUBAGENT_TOOL_NAMES],
+        abortSignal: params.abortSignal,
+        taskContext: params.taskContext,
+      }) as Promise<ToolSet>,
+    ]);
+    let lastError: unknown;
 
-    const result = await this.buildStreamResult(settings, message, model, tools, systemPrompt, providerOptions);
-    this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
+    for (const [index, model] of models.entries()) {
+      const state = this.aiStreamMapper.createState();
+      try {
+        const tools = preBuiltTools;
+        const providerOptions = this.buildProviderOptions(model, agent, systemPrompt);
+        const toolOverhead = Object.keys(tools).length * 500;
+        const historyWindow = this.conversationHistoryWindow.bound({
+          history,
+          currentPrompt: parsedPrompt,
+          model,
+          maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
+          contextOverhead: [systemPrompt, '~'.repeat(toolOverhead), this.stringifyForHistoryBudget(providerOptions)],
+        });
+        this.logger.info(
+          `historyWindow=${JSON.stringify({
+            model: model.name,
+            inputMessages: history.length,
+            sentMessages: historyWindow.length,
+          })}`,
+        );
+        const message = this.toModelMessages(parsedPrompt, historyWindow);
 
-    const state = this.aiStreamMapper.createState();
-    yield* this.processStream(agent, model, params.userSettings, result, state, params.abortSignal);
-    yield* this.tryFallbackText(result, state);
-    this.emitEmptyResponseWarning(agent, state);
+        const result = await this.buildStreamResult(settings, message, model, tools, systemPrompt, providerOptions);
+        this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
 
-    this.logger.info('completed');
-    return this.aiStreamMapper.toGenerationResult(state);
+        yield* this.processStream(agent, model, params.userSettings, result, state, params.abortSignal);
+        yield* this.tryFallbackText(result, state);
+        this.emitEmptyResponseWarning(agent, state);
+
+        this.logger.info(`completed model="${model.name}" fallbackAttempt=${index > 0}`);
+        return this.aiStreamMapper.toGenerationResult(state);
+      } catch (error) {
+        lastError = error instanceof AiModelFallbackRateLimitError ? error.originalError : error;
+        if (this.canTryNextModel(error, state, index, models.length)) {
+          this.logger.warn(
+            `[stream:model-fallback] agent="${agent.name}" failedModel="${model.name}" nextModel="${models[index + 1].name}" reason="${AiAdapter.rateLimitErrorMessage(
+              lastError,
+            )}"`,
+          );
+          continue;
+        }
+        throw lastError;
+      }
+    }
+
+    throw lastError instanceof Error ? lastError : new Error(AiAdapter.rateLimitErrorMessage(lastError));
   }
 
   async generateConversationTitle(params: {
@@ -154,6 +188,9 @@ export class AiAdapter implements AiContract {
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
       this.logChunk(chunk);
+      if (chunk.type === 'error' && this.isRateLimitError(chunk.error) && !this.hasMeaningfulStreamOutput(state)) {
+        throw new AiModelFallbackRateLimitError(chunk.error);
+      }
       this.aiStreamMapper.captureChunk(chunk, state);
 
       if (chunk.type === 'tool-call' && (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)) {
@@ -231,6 +268,7 @@ export class AiAdapter implements AiContract {
     resolvedCapabilities: ResolvedAgentCapabilities,
     context?: WorkspaceContext,
     memoryContext?: string,
+    conversationContext?: string,
   ): Promise<string> {
     const toolInstructions = agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
     const toolMetadata = agent.toolUseMode === AgentCapabilityMode.DIRECT ? formatDirectToolMetadata(resolvedCapabilities.toolPermissions) : '';
@@ -250,6 +288,7 @@ export class AiAdapter implements AiContract {
       mcpInstructions,
       mcpMetadata,
       this.formatMemoryContext(memoryContext),
+      this.formatConversationContext(conversationContext),
       this.formatWorkspaceContext(context),
     ]
       .filter(Boolean)
@@ -455,7 +494,53 @@ export class AiAdapter implements AiContract {
       yield this.aiStreamMapper.normalizeChunk(chunk);
       this.logger.info(`[stream:fallback] used result.text, length=${finalText.length}`);
     } catch (err) {
+      if (this.isRateLimitError(err) && !this.hasMeaningfulStreamOutput(state)) {
+        throw new AiModelFallbackRateLimitError(err);
+      }
       this.logger.warn('AI fallback text retrieval failed', err);
+    }
+  }
+
+  private resolveModelSequence(primaryModel: ModelEntity, fallbackModels: ModelEntity[]): ModelEntity[] {
+    const seen = new Set<string>();
+    return [primaryModel, ...fallbackModels].filter((model) => {
+      if (seen.has(model.id)) return false;
+      seen.add(model.id);
+      return true;
+    });
+  }
+
+  private canTryNextModel(error: unknown, state: AiStreamState, index: number, modelCount: number): boolean {
+    if (index >= modelCount - 1) return false;
+    if (this.hasMeaningfulStreamOutput(state)) return false;
+    if (error instanceof AiModelFallbackRateLimitError) return true;
+    return this.isRateLimitError(error);
+  }
+
+  private hasMeaningfulStreamOutput(state: AiStreamState): boolean {
+    if (state.accumulatedText.trim().length > 0) return true;
+    return state.streamParts.some((part) => ['text-delta', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error'].includes(part.type));
+  }
+
+  private isRateLimitError(error: unknown): boolean {
+    if (!error) return false;
+    if (typeof error === 'object') {
+      const record = error as Record<string, unknown>;
+      if (record.status === 429 || record.statusCode === 429 || record.code === 429) return true;
+      if (record.code === 'rate_limit_exceeded' || record.code === 'RESOURCE_EXHAUSTED') return true;
+      if (this.isRateLimitError(record.cause) || this.isRateLimitError(record.error) || this.isRateLimitError(record.response)) return true;
+    }
+    const message = AiAdapter.rateLimitErrorMessage(error).toLowerCase();
+    return message.includes('429') || message.includes('rate limit') || message.includes('too many requests') || message.includes('quota exceeded');
+  }
+
+  static rateLimitErrorMessage(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    if (typeof error === 'string') return error;
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return String(error);
     }
   }
 
@@ -474,6 +559,12 @@ export class AiAdapter implements AiContract {
     const trimmed = memoryContext?.trim();
     if (!trimmed) return '';
     return `Addendum de memória:\n${trimmed}`;
+  }
+
+  private formatConversationContext(conversationContext?: string): string {
+    const trimmed = conversationContext?.trim();
+    if (!trimmed) return '';
+    return trimmed;
   }
 
   private sanitizeTitle(title: string): string {

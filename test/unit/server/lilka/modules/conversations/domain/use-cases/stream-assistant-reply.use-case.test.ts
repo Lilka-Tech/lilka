@@ -49,22 +49,25 @@ describe('GenerateConversationStreamUseCase', () => {
       { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
       {
         findHistoryByConversationId: async () => [{ id: 'm-1', role: 'user', content: 'old' }],
+        findContextHistoryByConversationId: async () => [{ id: 'm-1', role: 'user', content: 'old' }],
         createUserConversationMessage: async () => persisted.push('user'),
         createAssistantConversationMessage: async () => persisted.push('assistant'),
       } as any,
       { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
       {
-        queryById: async () => ({ id: 'conversation-1' }),
+        queryById: async () => ({ id: 'conversation-1', kind: 'agent', targetId: 'agent-1', projectId: null }),
         touch: async () => ({ id: 'conversation-1' }),
       } as any,
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
       createHistoryWindow(),
+      { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
       createImprovementSignal(),
       createFireEventTrigger(),
+      { resetTimer: () => {} } as any,
       createLogger(),
     );
 
@@ -95,6 +98,7 @@ describe('GenerateConversationStreamUseCase', () => {
       { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
       {
         findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
         createUserConversationMessage: async () => ({}),
         createAssistantConversationMessage: async () => ({}),
       } as any,
@@ -104,16 +108,19 @@ describe('GenerateConversationStreamUseCase', () => {
           createdConversationInput = input;
           return { id: 'created-conversation' };
         },
+        queryById: async () => ({ id: 'created-conversation', kind: 'agent', targetId: 'agent-1', projectId: null }),
         touch: async () => ({ id: 'created-conversation' }),
       } as any,
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
       createHistoryWindow(),
+      { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
       createImprovementSignal(),
       createFireEventTrigger(),
+      { resetTimer: () => {} } as any,
       createLogger(),
     );
 
@@ -143,22 +150,25 @@ describe('GenerateConversationStreamUseCase', () => {
       { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
       {
         findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
         createUserConversationMessage: async () => ({}),
         createAssistantConversationMessage: async (_conversationId: string, result: any) => persistedAssistantTexts.push(result.text),
       } as any,
       { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
       {
-        queryById: async () => ({ id: 'conversation-1' }),
+        queryById: async () => ({ id: 'conversation-1', kind: 'agent', targetId: 'agent-1', projectId: null }),
         touch: async () => ({ id: 'conversation-1' }),
       } as any,
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
       createHistoryWindow(),
+      { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
       createImprovementSignal(),
       createFireEventTrigger(),
+      { resetTimer: () => {} } as any,
       createLogger(),
     );
 

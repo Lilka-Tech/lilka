@@ -91,6 +91,20 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
 
   const assistantCount = useMemo(() => conversation.messages.filter((m) => m.role === 'assistant').length, [conversation.messages]);
 
+  // Pre-compute resolved parts for all assistant messages (avoids O(N) per streaming tick)
+  const resolvedPartsCache = useMemo(() => {
+    const cache = new Map<number, { parts: AgentMsgPart[] | undefined; tools: AgentMsgToolCall[] }>();
+    conversation.messages.forEach((msg, i) => {
+      if (msg.role !== 'assistant') return;
+      const parts = resolveAgentMsgParts(msg);
+      const tools: AgentMsgToolCall[] =
+        parts?.filter((p): p is AgentMsgPart & { type: 'tool-call' } => p.type === 'tool-call').map((p) => p.toolCall) ??
+        (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
+      cache.set(i, { parts, tools });
+    });
+    return cache;
+  }, [conversation.messages]);
+
   // Auto-scroll to bottom as messages arrive / stream tokens in. The effect
   // body reads the streaming fields so biome's hook-deps rule registers them
   // legitimately (without `_` referencing, it would flag the deps as unused).
@@ -99,7 +113,9 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
     if (!el) return;
     const _ = `${streaming?.text ?? ''}:${streaming?.toolCalls.length ?? 0}:${conversation.messages.length}`;
     void _;
-    el.scrollTop = el.scrollHeight;
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
   }, [streaming?.text, streaming?.toolCalls.length, conversation.messages.length]);
 
   const liveAgencySteps = streaming?.agencySteps.length ? streaming.agencySteps.map((step) => step.name) : (agencySteps ?? []);
@@ -143,10 +159,9 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
             );
           }
           if (msg.role === 'assistant') {
-            const parts = resolveAgentMsgParts(msg);
-            const tools: AgentMsgToolCall[] =
-              parts?.filter((part): part is AgentMsgPart & { type: 'tool-call' } => part.type === 'tool-call').map((part) => part.toolCall) ??
-              (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
+            const cached = resolvedPartsCache.get(i);
+            const parts = cached?.parts;
+            const tools = cached?.tools ?? [];
             return (
               <AgentMsg
                 // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
@@ -262,7 +277,7 @@ function resolveAgentMsgParts(msg: ConversationResponse['messages'][number]): Ag
       }
       if (type === 'tool-error' || type === 'tool-output-error' || type === 'tool-output-denied') {
         const fallback = type === 'tool-output-denied' ? 'A saída da ferramenta foi negada.' : 'A execução da ferramenta falhou.';
-        const message = textValue(part.error) ?? textValue(part.errorText) ?? textValue(part.output) ?? fallback;
+        const message = errorTextValue(part.error) ?? errorTextValue(part.errorText) ?? errorTextValue(part.output) ?? fallback;
         toolCall.out = stringifyPayload({ error: message });
         toolCall.status = type === 'tool-output-denied' ? 'denied' : 'error';
         toolCall.errorMessage = message;
@@ -306,6 +321,33 @@ function toAgentMsgPart(part: NonNullable<ConversationResponse['messages'][numbe
 
 function textValue(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
+}
+
+function errorTextValue(value: unknown): string | undefined {
+  const text = textValue(value);
+  if (text) return text;
+  if (!value || typeof value !== 'object') return undefined;
+
+  const record = value as Record<string, unknown>;
+  const message =
+    textValue(record.message) ??
+    textValue(record.errorText) ??
+    textValue(record.error) ??
+    textValue(record.reason) ??
+    errorTextValue(record.cause) ??
+    errorTextValue(record.response);
+  if (message) return message;
+
+  const status = scalarTextValue(record.status) ?? scalarTextValue(record.statusCode);
+  const code = scalarTextValue(record.code);
+  if (status || code) return [status ? `status ${status}` : undefined, code].filter(Boolean).join(': ');
+
+  return undefined;
+}
+
+function scalarTextValue(value: unknown): string | undefined {
+  if (typeof value === 'number') return String(value);
+  return textValue(value);
 }
 
 function stringifyPayload(value: unknown): string {

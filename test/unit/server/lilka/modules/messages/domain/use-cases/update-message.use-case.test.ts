@@ -15,7 +15,7 @@ describe('UpdateMessageUseCase', () => {
     };
     const logger: any = { info: () => {}, warn: () => {}, error: () => {} };
 
-    const useCase = new UpdateMessageUseCase(repo, logger);
+    const useCase = new UpdateMessageUseCase(repo, logger, { resetTimer: () => {} } as any);
 
     const result = await useCase.execute({ id: messageId as any, content: 'new content', input: 'new content' });
 
@@ -34,11 +34,16 @@ describe('UpdateMessageUseCase', () => {
       updateMessage: async (_id: string, data: any) => ({ id: messageId, role: MessageRole.USER, content: data.content, conversationId }),
     };
     const logger: any = { info: () => {}, warn: () => {}, error: () => {} };
-    const useCase = new UpdateMessageUseCase(repo, logger, {
-      create: async () => {
-        throw new Error('signal unavailable');
-      },
-    } as any);
+    const useCase = new UpdateMessageUseCase(
+      repo,
+      logger,
+      { resetTimer: () => {} } as any,
+      {
+        create: async () => {
+          throw new Error('signal unavailable');
+        },
+      } as any,
+    );
 
     const result = await useCase.execute({ id: messageId as any, content: 'new content' });
 
