@@ -6,10 +6,14 @@ import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { executeStream, type StreamController, type StreamEvent } from '@/client/lilka/utils/stream';
 import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import type { EntitySelection } from '../types';
 
-const CODE_CHAT_STORAGE_KEY = 'lilka:code:chat';
+function codeChatStorageKey(projectId?: string): string {
+  return projectId ? `lilka:code:chat:${projectId}` : 'lilka:code:chat';
+}
 
 type AgencyStepsSource = {
   steps?: Array<{ id: string; name: string; order?: number; agent?: { id: string; name: string } | null }>;
@@ -20,9 +24,9 @@ interface StoredCodeChatState {
   messages: Array<Omit<ChatMessageWithChunks, 'timestamp' | 'subagents' | 'parts'> & { timestamp?: string }>;
 }
 
-function readStoredCodeChatState(): StoredCodeChatState {
+function readStoredCodeChatState(projectId?: string): StoredCodeChatState {
   try {
-    const raw = localStorage.getItem(CODE_CHAT_STORAGE_KEY);
+    const raw = localStorage.getItem(codeChatStorageKey(projectId));
     if (!raw) return { selection: null, messages: [] };
     const parsed = JSON.parse(raw) as StoredCodeChatState;
     return {
@@ -41,7 +45,7 @@ function restoreStoredMessages(messages: StoredCodeChatState['messages']): ChatM
   }));
 }
 
-function writeStoredCodeChatState(selection: EntitySelection | null, messages: ChatMessageWithChunks[]): void {
+function writeStoredCodeChatState(selection: EntitySelection | null, messages: ChatMessageWithChunks[], projectId?: string): void {
   try {
     const payload: StoredCodeChatState = {
       selection,
@@ -50,7 +54,7 @@ function writeStoredCodeChatState(selection: EntitySelection | null, messages: C
         timestamp: timestamp?.toISOString(),
       })),
     };
-    localStorage.setItem(CODE_CHAT_STORAGE_KEY, JSON.stringify(payload));
+    localStorage.setItem(codeChatStorageKey(projectId), JSON.stringify(payload));
   } catch {
     /* ignore storage failures */
   }
@@ -104,10 +108,10 @@ export interface AgencyProgressStep {
   feedback?: string;
 }
 
-export function useAgencyChat(options: { context?: WorkspaceContextInput } = {}) {
-  const { context } = options;
+export function useAgencyChat(options: { context?: WorkspaceContextInput; projectId?: string; surface?: ConversationSurface } = {}) {
+  const { context, projectId, surface = ConversationSurface.CODE } = options;
   const storedState = useRef<StoredCodeChatState | null>(null);
-  if (!storedState.current) storedState.current = readStoredCodeChatState();
+  if (!storedState.current) storedState.current = readStoredCodeChatState(projectId);
 
   const [messages, setMessages] = useState<ChatMessageWithChunks[]>(() => restoreStoredMessages(storedState.current?.messages ?? []));
   const [isStreaming, setIsStreaming] = useState(false);
@@ -141,8 +145,8 @@ export function useAgencyChat(options: { context?: WorkspaceContextInput } = {})
   );
 
   useEffect(() => {
-    writeStoredCodeChatState(selection, messages);
-  }, [messages, selection]);
+    writeStoredCodeChatState(selection, messages, projectId);
+  }, [messages, projectId, selection]);
 
   useEffect(() => {
     if (activeTaskQuery.data) setActiveAgencyTask(activeTaskQuery.data);
@@ -427,6 +431,7 @@ export function useAgencyChat(options: { context?: WorkspaceContextInput } = {})
             userPrompt: prompt,
             agentId: selection.id,
             ...(context ? { context } : {}),
+            ...(projectId ? { projectId: projectId as UUID, surface } : {}),
           },
           onChunk: streamHandler.handleChunk,
           onStreamEvent: streamHandler.handleStreamEvent,
@@ -451,7 +456,7 @@ export function useAgencyChat(options: { context?: WorkspaceContextInput } = {})
         setIsStreaming(false);
       }
     },
-    [selection, agencyQuery.data, createTask, context, streamHandler, addErrorMessage, cancelTaskById, liveTaskProgress.reset],
+    [selection, agencyQuery.data, createTask, context, projectId, surface, streamHandler, addErrorMessage, cancelTaskById, liveTaskProgress.reset],
   );
 
   const clearMessages = useCallback(() => {

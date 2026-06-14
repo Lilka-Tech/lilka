@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FileSearchContract } from '@/server/lilka/filesystem/domain/contracts/file-search.contract';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 
 @Injectable()
 export class SearchFilesUseCase {
@@ -11,7 +11,7 @@ export class SearchFilesUseCase {
     private readonly fileSearch: FileSearchContract,
   ) {}
 
-  async execute(dirPath: string, query: string): Promise<FilesystemSnapshotEntity[]> {
+  async execute(dirPath: string, query: string): Promise<FilesystemEntryEntity[]> {
     this.logger.info(`Searching files in ${dirPath}`);
 
     if (!query.trim()) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { AgentPackageMapper } from '@/server/lilka/packages/outbound/mappers/agent-package.mapper';
+import { AgentCapabilityBindingSource } from '@/server/shared/enums/agents/agent-capability-binding-source.enum';
 
 const mapper = new AgentPackageMapper();
 
@@ -62,6 +63,35 @@ describe('AgentPackageMapper', () => {
     expect(result.skillRefs).toEqual(['Coding']);
     expect(result).not.toHaveProperty('id');
     expect(result).not.toHaveProperty('model');
+  });
+
+  it('exports capability bindings and keeps skillRefs for compatibility', () => {
+    const entity = {
+      id: 'agent-3',
+      name: 'Bound',
+      description: 'Bound agent',
+      systemPrompt: 'Hello',
+      temperature: null,
+      maxTokens: null,
+      topP: null,
+      presencePenalty: null,
+      frequencyPenalty: null,
+      model: null,
+      toolCallPermissions: [],
+      skills: [],
+      capabilityBindings: [
+        { sourceKind: AgentCapabilityBindingSource.LOCAL_SKILL, skillRef: 'Coding' },
+        { sourceKind: AgentCapabilityBindingSource.LOCAL_MCP, mcpRef: 'github' },
+      ],
+    } as any;
+
+    const result = mapper.toPackageAgent(entity);
+
+    expect(result.capabilityBindings).toEqual([
+      { sourceKind: AgentCapabilityBindingSource.LOCAL_SKILL, skillRef: 'Coding' },
+      { sourceKind: AgentCapabilityBindingSource.LOCAL_MCP, mcpRef: 'github' },
+    ]);
+    expect(result.skillRefs).toEqual(['Coding']);
   });
 
   it('maps null model to null modelRef', () => {

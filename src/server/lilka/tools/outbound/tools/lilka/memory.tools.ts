@@ -45,7 +45,11 @@ export class MemoryTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            scopeType: { type: 'string', enum: Object.values(MemoryScopeType), description: 'Constraint search to a specific context (e.g., "project", "agent").' },
+            scopeType: {
+              type: 'string',
+              enum: Object.values(MemoryScopeType),
+              description: 'Constraint search to a specific context (e.g., "project", "agent").',
+            },
             scopeId: { type: 'string', description: 'The unique ID of the target scope (e.g., specific project ID).' },
             search: { type: 'string', description: 'Semantic or keyword search query to match against memory titles or content.' },
             active: { type: 'boolean', description: 'Filter by activation status. Defaults to true.' },
@@ -83,7 +87,11 @@ export class MemoryTools {
           properties: {
             title: { type: 'string', description: 'A concise, searchable label for the memory.' },
             content: { type: 'string', description: 'The detailed factual information or context to be stored.' },
-            scopeType: { type: 'string', enum: Object.values(MemoryScopeType), description: 'The context level this memory belongs to (e.g., "user" for global, "project" for workspace-specific).' },
+            scopeType: {
+              type: 'string',
+              enum: Object.values(MemoryScopeType),
+              description: 'The context level this memory belongs to (e.g., "user" for global, "project" for workspace-specific).',
+            },
             scopeId: { type: 'string', description: 'The UUID of the specific scope instance.' },
             tags: { type: 'array', items: { type: 'string' }, description: 'Categorization labels for better discovery.' },
             source: { type: 'string', description: 'Identifier for the origin of this memory (e.g., "Manual", "TaskOutput").' },

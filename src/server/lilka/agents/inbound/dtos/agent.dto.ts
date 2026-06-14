@@ -3,7 +3,8 @@ import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
-import { SkillResponseSchema, toSkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
+import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -14,16 +15,14 @@ export const AgentSchemas = createEntitySchemas(AgentEntity, {
   omitFromUpdate: ['id'],
 });
 
-const AgentToolCallPermissionInputSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('tool'),
-    toolId: UuidSchema,
-  }),
-  z.object({
-    kind: z.literal('mcp'),
-    mcpId: UuidSchema,
-  }),
-]);
+const AgentToolCallPermissionInputSchema = z.object({
+  kind: z.enum(ToolCallPermissionKind),
+  toolId: UuidSchema.nullable().optional(),
+  mcpId: UuidSchema.nullable().optional(),
+  skillId: UuidSchema.nullable().optional(),
+});
+
+const FallbackModelIdsSchema = z.array(UuidSchema);
 
 export const CreateAgentSchema = AgentSchemas.create.extend({
   type: z.enum(AgentType).default(AgentType.INTERNAL),
@@ -31,7 +30,10 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
   modelId: UuidSchema.optional(),
-  skillIds: z.array(UuidSchema).optional(),
+  fallbackModelIds: FallbackModelIdsSchema.optional(),
+  contextStrategy: z.enum(AgentContextStrategy).optional(),
+  scopeType: z.enum(AgentScopeType).optional(),
+  scopeProjectId: UuidSchema.nullable().optional(),
   toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
 });
 
@@ -50,7 +52,10 @@ export const UpdateAgentSchema = z
         acpArgs: z.string().nullable().optional(),
         acpEnv: z.string().nullable().optional(),
         modelId: UuidSchema.nullable().optional(),
-        skillIds: z.array(UuidSchema).optional(),
+        fallbackModelIds: FallbackModelIdsSchema.optional(),
+        contextStrategy: z.enum(AgentContextStrategy).optional(),
+        scopeType: z.enum(AgentScopeType).optional(),
+        scopeProjectId: UuidSchema.nullable().optional(),
         toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
       }),
   );
@@ -69,6 +74,7 @@ export const AgentToolCallPermissionResponseSchema = z.object({
   kind: z.enum(ToolCallPermissionKind),
   toolId: UuidSchema.nullable().optional(),
   mcpId: UuidSchema.nullable().optional(),
+  skillId: UuidSchema.nullable().optional(),
 });
 
 export const AgentResponseSchema = z.object({
@@ -84,8 +90,12 @@ export const AgentResponseSchema = z.object({
   toolUseMode: AgentSchemas.full.shape.toolUseMode,
   skillUseMode: AgentSchemas.full.shape.skillUseMode,
   mcpUseMode: AgentSchemas.full.shape.mcpUseMode,
+  scopeType: z.enum(AgentScopeType),
+  scopeProjectId: UuidSchema.nullable().optional(),
   model: ModelResponseSchema.nullable().optional(),
-  skills: SkillResponseSchema.array().optional(),
+  fallbackModelIds: FallbackModelIdsSchema.optional(),
+  fallbackModels: ModelResponseSchema.array().optional(),
+  contextStrategy: z.enum(AgentContextStrategy),
   temperature: z.number().nullable().optional(),
   maxTokens: z.number().int().positive().nullable().optional(),
   topP: z.number().nullable().optional(),
@@ -111,6 +121,27 @@ export type AgentListResponse = z.infer<typeof AgentListResponseSchema>;
 export type FullAgent = z.infer<typeof AgentSchemas.full>;
 export type AgentToolCallPermissionInput = z.infer<typeof AgentToolCallPermissionInputSchema>;
 
+function toModelResponse(model: NonNullable<AgentEntity['model']>): z.infer<typeof ModelResponseSchema> {
+  return {
+    id: model.id,
+    name: model.name,
+    supportsTools: model.supportsTools,
+    supportsStreaming: model.supportsStreaming,
+    contextWindow: model.contextWindow,
+    inputModalities: model.inputModalities,
+    outputModalities: model.outputModalities,
+    openRouterId: model.openRouterId,
+    pricePerMTokensIn: model.pricePerMTokensIn,
+    pricePerMTokensOut: model.pricePerMTokensOut,
+    provider: model.provider
+      ? {
+          id: model.provider.id,
+          name: model.provider.name,
+        }
+      : null,
+  };
+}
+
 export function toAgentResponse(entity: AgentEntity): AgentResponse {
   return {
     id: entity.id,
@@ -125,27 +156,12 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     toolUseMode: entity.toolUseMode,
     skillUseMode: entity.skillUseMode,
     mcpUseMode: entity.mcpUseMode,
-    model: entity.model
-      ? {
-          id: entity.model.id,
-          name: entity.model.name,
-          supportsTools: entity.model.supportsTools,
-          supportsStreaming: entity.model.supportsStreaming,
-          contextWindow: entity.model.contextWindow,
-          inputModalities: entity.model.inputModalities,
-          outputModalities: entity.model.outputModalities,
-          openRouterId: entity.model.openRouterId,
-          pricePerMTokensIn: entity.model.pricePerMTokensIn,
-          pricePerMTokensOut: entity.model.pricePerMTokensOut,
-          provider: entity.model.provider
-            ? {
-                id: entity.model.provider.id,
-                name: entity.model.provider.name,
-              }
-            : null,
-        }
-      : null,
-    skills: entity.skills?.map((skill) => toSkillResponse(skill)),
+    scopeType: entity.scopeType,
+    scopeProjectId: entity.scopeProjectId ?? null,
+    model: entity.model ? toModelResponse(entity.model) : null,
+    fallbackModelIds: entity.fallbackModelIds ?? [],
+    fallbackModels: entity.fallbackModels?.map((model) => toModelResponse(model)) ?? [],
+    contextStrategy: entity.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW,
     temperature: entity.temperature ?? null,
     maxTokens: entity.maxTokens ?? null,
     topP: entity.topP ?? null,
@@ -158,6 +174,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
       kind: permission.kind,
       toolId: permission.toolId ?? null,
       mcpId: permission.mcpId ?? null,
+      skillId: permission.skillId ?? null,
     })),
   };
 }

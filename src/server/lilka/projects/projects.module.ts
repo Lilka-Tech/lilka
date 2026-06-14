@@ -1,18 +1,32 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '../agencies/agencies.module';
 import { AgentsModule } from '../agents/agents.module';
 import { ConversationsModule } from '../conversations/conversations.module';
+import { McpsModule } from '../mcps/mcps.module';
+import { MemoriesModule } from '../memories/memories.module';
+import { MessageEntity } from '../messages/domain/entities/message.entity';
+import { ModelsModule } from '../models/models.module';
+import { ProvidersModule } from '../providers/providers.module';
+import { SkillsModule } from '../skills/skills.module';
 import { AgencyLookupContract } from './domain/contracts/agency-lookup.contract';
 import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
 import { ConversationProjectContract } from './domain/contracts/conversation-project.contract';
 import { ProjectEntity } from './domain/entities/project.entity';
+import { ProjectSyncMappingEntity } from './domain/entities/project-sync-mapping.entity';
 import { ProjectRepository } from './domain/repositories/project.repository';
+import { ProjectSyncMappingRepository } from './domain/repositories/project-sync-mapping.repository';
+import { HarnessRefResolverService } from './domain/services/harness-ref-resolver.service';
+import { ProjectSyncPushNotifierService } from './domain/services/project-sync-push-notifier.service';
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
+import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
+import { BuildProjectSnapshotUseCase } from './domain/use-cases/build-project-snapshot.use-case';
 import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
+import { ImportRemoteProjectsUseCase } from './domain/use-cases/import-remote-projects.use-case';
 import { LinkAgencyToProjectUseCase } from './domain/use-cases/link-agency-to-project.use-case';
 import { LinkAgentToProjectUseCase } from './domain/use-cases/link-agent-to-project.use-case';
+import { LinkProjectToRemoteUseCase } from './domain/use-cases/link-project-to-remote.use-case';
 import { QueryProjectByIdUseCase } from './domain/use-cases/query-project-by-id.use-case';
 import { QueryProjectsUseCase } from './domain/use-cases/query-projects.use-case';
 import { RemoveConversationFromProjectUseCase } from './domain/use-cases/remove-conversation-from-project.use-case';
@@ -23,12 +37,26 @@ import { ProjectRouter } from './inbound/routers/project.router';
 import { AgencyLookupAdapter } from './outbound/adapters/agency-lookup.adapter';
 import { AgentLookupAdapter } from './outbound/adapters/agent-lookup.adapter';
 import { ConversationProjectAdapter } from './outbound/adapters/conversation-project.adapter';
+import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ProjectEntity]), AgencyModule, AgentsModule, ConversationsModule],
+  imports: [
+    TypeOrmModule.forFeature([ProjectEntity, ProjectSyncMappingEntity, MessageEntity]),
+    AgencyModule,
+    forwardRef(() => AgentsModule),
+    ConversationsModule,
+    McpsModule,
+    ModelsModule,
+    ProvidersModule,
+    SkillsModule,
+    forwardRef(() => MemoriesModule),
+  ],
   providers: [
     ProjectRouter,
     ProjectRepository,
+    { provide: ProjectSyncMappingRepository, useClass: TypeOrmProjectSyncMappingRepository },
+    HarnessRefResolverService,
+    ProjectSyncPushNotifierService,
     CreateProjectUseCase,
     QueryProjectsUseCase,
     QueryProjectByIdUseCase,
@@ -40,11 +68,16 @@ import { ConversationProjectAdapter } from './outbound/adapters/conversation-pro
     UnlinkAgencyFromProjectUseCase,
     AddConversationToProjectUseCase,
     RemoveConversationFromProjectUseCase,
+    BuildProjectSnapshotUseCase,
+    ApplyProjectSnapshotUseCase,
+    LinkProjectToRemoteUseCase,
+    ImportRemoteProjectsUseCase,
     { provide: AgentLookupContract, useClass: AgentLookupAdapter },
     { provide: AgencyLookupContract, useClass: AgencyLookupAdapter },
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
   ],
   exports: [
+    ProjectRepository,
     QueryProjectsUseCase,
     CreateProjectUseCase,
     UpdateProjectUseCase,
@@ -53,6 +86,10 @@ import { ConversationProjectAdapter } from './outbound/adapters/conversation-pro
     UnlinkAgentFromProjectUseCase,
     LinkAgencyToProjectUseCase,
     UnlinkAgencyFromProjectUseCase,
+    BuildProjectSnapshotUseCase,
+    ApplyProjectSnapshotUseCase,
+    ImportRemoteProjectsUseCase,
+    ProjectSyncPushNotifierService,
   ],
 })
 export class ProjectsModule {}

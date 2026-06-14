@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type FindOptionsWhere, Repository } from 'typeorm';
 import { ImprovementPolicyMode } from '@/server/shared/enums/improvements/improvement-policy-mode.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
+import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ImprovementPolicyEntity } from '../entities/improvement-policy.entity';
@@ -11,6 +12,7 @@ import { ImprovementRevisionEntity } from '../entities/improvement-revision.enti
 import { ImprovementSignalEntity } from '../entities/improvement-signal.entity';
 
 export type ImprovementScope = { scopeType: MemoryScopeType; scopeId?: UUID | null };
+export type ImprovementPolicyScope = ImprovementScope & { targetType?: ImprovementTargetType };
 
 @Injectable()
 export class ImprovementRepository {
@@ -25,52 +27,53 @@ export class ImprovementRepository {
     private readonly revisionRepo: Repository<ImprovementRevisionEntity>,
   ) {}
 
-  queryPolicies(input?: Partial<ImprovementScope>): Promise<ImprovementPolicyEntity[]> {
+  queryPolicies(input?: Partial<ImprovementPolicyScope>): Promise<ImprovementPolicyEntity[]> {
     return this.policyRepo.find({
       where: {
         ...(input?.scopeType ? { scopeType: input.scopeType } : {}),
         ...(input?.scopeId !== undefined ? { scopeId: input.scopeId ?? null } : {}),
+        ...(input?.targetType ? { targetType: input.targetType } : {}),
       } as FindOptionsWhere<ImprovementPolicyEntity>,
       order: { updatedAt: 'DESC' },
     });
   }
 
-  async resolvePolicy(scope: ImprovementScope): Promise<ImprovementPolicyEntity> {
+  async resolvePolicy(scope: ImprovementPolicyScope): Promise<ImprovementPolicyEntity> {
+    const targetType = scope.targetType ?? ImprovementTargetType.AGENT_PROMPT;
     const scoped = await this.policyRepo.findOne({
-      where: { scopeType: scope.scopeType, scopeId: scope.scopeId ?? null } as FindOptionsWhere<ImprovementPolicyEntity>,
+      where: { scopeType: scope.scopeType, scopeId: scope.scopeId ?? null, targetType } as FindOptionsWhere<ImprovementPolicyEntity>,
     });
     if (scoped) return scoped;
     if (scope.scopeType !== MemoryScopeType.USER || scope.scopeId) {
       const global = await this.policyRepo.findOne({
-        where: { scopeType: MemoryScopeType.USER, scopeId: null } as unknown as FindOptionsWhere<ImprovementPolicyEntity>,
+        where: { scopeType: MemoryScopeType.USER, scopeId: null, targetType } as unknown as FindOptionsWhere<ImprovementPolicyEntity>,
       });
       if (global) return global;
     }
     return this.policyRepo.create({
       scopeType: scope.scopeType,
       scopeId: scope.scopeId ?? null,
+      targetType,
       mode: ImprovementPolicyMode.REQUEST_REVIEW,
       inactivityTimeoutMinutes: 10,
-      evaluationCronExpression: '*/2 * * * *',
       evaluationEnabled: true,
     });
   }
 
   async upsertPolicy(
     input: ImprovementScope & {
+      targetType: ImprovementTargetType;
       mode: ImprovementPolicyMode;
       inactivityTimeoutMinutes?: number | null;
-      evaluationCronExpression?: string | null;
       evaluationEnabled?: boolean;
     },
   ): Promise<ImprovementPolicyEntity> {
     const existing = await this.policyRepo.findOne({
-      where: { scopeType: input.scopeType, scopeId: input.scopeId ?? null } as FindOptionsWhere<ImprovementPolicyEntity>,
+      where: { scopeType: input.scopeType, scopeId: input.scopeId ?? null, targetType: input.targetType } as FindOptionsWhere<ImprovementPolicyEntity>,
     });
     if (existing) {
       const update: Partial<ImprovementPolicyEntity> = { mode: input.mode };
       if (input.inactivityTimeoutMinutes !== undefined) update.inactivityTimeoutMinutes = input.inactivityTimeoutMinutes;
-      if (input.evaluationCronExpression !== undefined) update.evaluationCronExpression = input.evaluationCronExpression;
       if (input.evaluationEnabled !== undefined) update.evaluationEnabled = input.evaluationEnabled;
       await this.policyRepo.update(existing.id, update);
       return (await this.policyRepo.findOneBy({ id: existing.id })) as ImprovementPolicyEntity;
@@ -80,7 +83,6 @@ export class ImprovementRepository {
         ...input,
         scopeId: input.scopeId ?? null,
         inactivityTimeoutMinutes: input.inactivityTimeoutMinutes ?? 10,
-        evaluationCronExpression: input.evaluationCronExpression ?? '*/2 * * * *',
         evaluationEnabled: input.evaluationEnabled ?? true,
       }),
     );

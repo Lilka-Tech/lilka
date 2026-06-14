@@ -4,6 +4,7 @@ import type { ToolDefinition, ToolExecuteIn } from '../../domain/types/tool.type
 import { InstructionTools, MetaDiscoveryTools } from '../tools/runtime';
 import { SubagentTools } from '../tools/system/ai/subagent.tools';
 import { ShellToolsProvider } from '../tools/system/bash/shell.tools';
+import { ComputerUseToolsProvider } from '../tools/system/computer-use/computer-use.tools';
 import { DirToolsProvider } from '../tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from '../tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from '../tools/system/filesystem/file-read.tools';
@@ -29,6 +30,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly dirToolsProvider: DirToolsProvider,
     private readonly gitToolsProvider: GitToolsProvider,
     private readonly shellToolsProvider: ShellToolsProvider,
+    private readonly computerUseToolsProvider: ComputerUseToolsProvider,
   ) {
     this.tools = {
       ...this.httpToolsProvider.build(),
@@ -40,6 +42,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...this.fileWriteToolsProvider.build(),
       ...this.dirToolsProvider.build(),
       ...this.gitToolsProvider.build(),
+      ...this.computerUseToolsProvider.build(),
       ...InstructionTools,
       ...MetaDiscoveryTools,
       ...withExecuteIn(SubagentTools, 'subagent'),

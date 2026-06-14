@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 
 @Entity()
@@ -43,6 +44,21 @@ export class ProjectEntity {
 
   @Column({ default: 0 })
   remoteVersion!: number;
+
+  @Column({ type: 'datetime', nullable: true })
+  lastSyncedAt?: Date | null;
+
+  @Column({ type: 'varchar', default: ProjectSyncStatus.IDLE })
+  lastSyncStatus!: ProjectSyncStatus;
+
+  @Column({ type: 'text', nullable: true })
+  lastSyncError?: string | null;
+
+  @Column({ default: false })
+  syncEnabled!: boolean;
+
+  @Column({ default: false })
+  pendingSyncPush!: boolean;
 
   @CreateDateColumn()
   createdAt!: Date;

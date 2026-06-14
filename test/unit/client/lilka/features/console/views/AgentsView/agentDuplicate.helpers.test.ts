@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { buildAgentDuplicateInput } from '@/client/lilka/features/console/views/AgentsView/agentDuplicate.helpers';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentCapabilityBindingSourceKind } from '@/server/shared/enums/capabilities/agent-capability-binding-source-kind.enum';
 
 describe('buildAgentDuplicateInput', () => {
   it('copies capability modes and reasoning effort from the source agent', () => {
@@ -13,9 +14,21 @@ describe('buildAgentDuplicateInput', () => {
       skillUseMode: AgentCapabilityMode.DISCOVERY,
       mcpUseMode: AgentCapabilityMode.DIRECT,
       reasoningEffort: 0.4,
-      skills: [{ id: 'skill-1' }],
-      toolPermissions: [{ toolId: 'tool-1' }],
-      mcpPermissions: [{ mcpId: 'mcp-1' }],
+      capabilityBindings: [
+        {
+          id: 'binding-1',
+          agentId: 'agent-1',
+          sourceKind: AgentCapabilityBindingSourceKind.LOCAL_SKILL,
+          localSkillId: 'skill-1',
+        },
+        {
+          id: 'binding-2',
+          agentId: 'agent-1',
+          sourceKind: AgentCapabilityBindingSourceKind.LOCAL_MCP,
+          localMcpId: 'mcp-1',
+        },
+      ],
+      toolCallPermissions: [{ kind: 'tool', toolId: 'tool-1' }],
       model: { id: 'model-1' },
       temperature: 0.2,
       maxTokens: 2048,
@@ -29,9 +42,11 @@ describe('buildAgentDuplicateInput', () => {
     expect(input.skillUseMode).toBe(AgentCapabilityMode.DISCOVERY);
     expect(input.mcpUseMode).toBe(AgentCapabilityMode.DIRECT);
     expect(input.reasoningEffort).toBe(0.4);
-    expect(input.skillIds).toEqual(['skill-1']);
-    expect(input.toolPermissions).toEqual([{ toolId: 'tool-1' }]);
-    expect(input.mcpPermissions).toEqual([{ mcpId: 'mcp-1' }]);
+    expect(input.capabilityBindings).toEqual([
+      { sourceKind: AgentCapabilityBindingSourceKind.LOCAL_SKILL, localSkillId: 'skill-1' },
+      { sourceKind: AgentCapabilityBindingSourceKind.LOCAL_MCP, localMcpId: 'mcp-1' },
+    ]);
+    expect(input.toolCallPermissions).toEqual([{ kind: 'tool', toolId: 'tool-1' }]);
     expect(input.modelId).toBe('model-1');
   });
 });

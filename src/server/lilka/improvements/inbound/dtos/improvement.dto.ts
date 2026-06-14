@@ -14,13 +14,19 @@ const ScopeSchema = z.object({
   scopeType: z.enum(MemoryScopeType),
   scopeId: z.uuid().nullable().optional(),
 });
-const ImprovementWritableTargetTypeSchema = z.enum([ImprovementTargetType.AGENT_PROMPT, ImprovementTargetType.SKILL_FILE]);
+const ImprovementPolicyTargetTypeSchema = z.enum([ImprovementTargetType.AGENT_PROMPT, ImprovementTargetType.SKILL, ImprovementTargetType.AGENCY]);
+const ImprovementWritableTargetTypeSchema = z.enum([
+  ImprovementTargetType.AGENT_PROMPT,
+  ImprovementTargetType.AGENCY,
+  ImprovementTargetType.SKILL,
+  ImprovementTargetType.SKILL_FILE,
+]);
 
-export const QueryImprovementPoliciesSchema = ScopeSchema.partial().optional();
+export const QueryImprovementPoliciesSchema = ScopeSchema.partial().extend({ targetType: ImprovementPolicyTargetTypeSchema.optional() }).optional();
 export const UpdateImprovementPolicySchema = ScopeSchema.extend({
+  targetType: ImprovementPolicyTargetTypeSchema,
   mode: z.enum(ImprovementPolicyMode),
   inactivityTimeoutMinutes: z.number().int().positive().nullable().optional(),
-  evaluationCronExpression: z.string().min(1).nullable().optional(),
   evaluationEnabled: z.boolean().optional(),
 });
 
@@ -67,9 +73,9 @@ export const ImprovementPolicyResponseSchema = z.object({
   id: z.uuid(),
   scopeType: z.enum(MemoryScopeType),
   scopeId: z.string().nullable(),
+  targetType: z.enum(ImprovementTargetType),
   mode: z.enum(ImprovementPolicyMode),
   inactivityTimeoutMinutes: z.number().nullable(),
-  evaluationCronExpression: z.string().nullable(),
   evaluationEnabled: z.boolean(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
@@ -135,9 +141,9 @@ export function toPolicyResponse(entity: ImprovementPolicyEntity) {
     id: entity.id,
     scopeType: entity.scopeType,
     scopeId: entity.scopeId ?? null,
+    targetType: entity.targetType,
     mode: entity.mode,
     inactivityTimeoutMinutes: entity.inactivityTimeoutMinutes ?? 10,
-    evaluationCronExpression: entity.evaluationCronExpression ?? '*/2 * * * *',
     evaluationEnabled: entity.evaluationEnabled ?? true,
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,

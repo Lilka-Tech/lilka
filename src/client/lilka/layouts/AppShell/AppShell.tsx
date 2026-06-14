@@ -5,8 +5,8 @@ import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/l
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
-import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
+import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
 import { MobileDrawerTrigger } from '@/client/lilka/layouts/MobileDrawerTrigger';
 import { isElectron } from '@/client/lilka/lib/electron';
@@ -91,8 +91,8 @@ export function AppShell() {
         <WorkspaceChromeProvider>
           <AppModeProvider>
             <ChatShellProvider>
-            <AppShellRoutes />
-          </ChatShellProvider>
+              <AppShellRoutes />
+            </ChatShellProvider>
           </AppModeProvider>
         </WorkspaceChromeProvider>
       </WorkspacePreferencesProvider>

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { DeepPartial, In, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpEntity } from '../entities/mcp.entity';
@@ -23,6 +23,21 @@ export class McpRepository {
     this.logger.info(`Found ${mcps.length} MCPs`);
 
     return mcps;
+  }
+
+  async findByIds(ids: UUID[]): Promise<McpEntity[]> {
+    if (ids.length === 0) return [];
+    return this.repository.find({ where: { id: In(ids) } });
+  }
+
+  async findProjectShadow(projectId: UUID, capabilityId: string): Promise<McpEntity | null> {
+    return this.repository.findOne({
+      where: {
+        originProjectId: projectId,
+        originCapabilityId: capabilityId,
+        isProjectShadow: true,
+      },
+    });
   }
 
   async findById(id: UUID): Promise<McpEntity> {

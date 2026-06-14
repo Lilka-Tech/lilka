@@ -1,6 +1,5 @@
 // @ts-nocheck
 
-import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
 import type { SaveRemoteSkillInput } from '@/server/lilka/skills/domain/types/skill-catalog.types';
 import { isAppearanceCatalogPlaceholder } from '@/server/shared/marketplace/appearance-catalog.constants';
 import type { MarketItem } from './types';
@@ -35,7 +34,7 @@ type DownloadedIcon = {
 
 type DownloadedAgency = {
   artifact: {
-    packageJson: LilkaPackage;
+    packageJson: Record<string, unknown>;
   };
 };
 
@@ -61,7 +60,7 @@ export type MarketInstallDispatch = {
     activate?: boolean;
   }) => Promise<{ id: string }>;
   saveRemoteSkill: (input: SaveRemoteSkillInput) => void;
-  importPackage: (input: LilkaPackage) => Promise<unknown>;
+  importPackage: (input: Record<string, unknown>) => Promise<unknown>;
   downloadSkill: (input: { ref: string }) => Promise<DownloadedSkill>;
   downloadTheme: (input: { marketplaceId: string }) => Promise<DownloadedTheme>;
   downloadIcon: (input: { marketplaceId: string }) => Promise<DownloadedIcon>;

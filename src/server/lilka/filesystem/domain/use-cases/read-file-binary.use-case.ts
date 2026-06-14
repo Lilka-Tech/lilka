@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 import { LocalFilesystemContract } from '../contracts/local-filesystem.contract';
 
 @Injectable()
@@ -11,7 +11,7 @@ export class ReadFileBinaryUseCase {
     private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(filePath: string): Promise<FilesystemSnapshotEntity> {
+  async execute(filePath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Reading binary file ${filePath}`);
 
     const file = await this.localFilesystem.readFileBinary(filePath);

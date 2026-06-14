@@ -163,8 +163,7 @@ export class McpTools {
         name: 'disconnect_mcp',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Terminate an active MCP connection. ' +
-          'Disconnecting removes all associated tools from the workspace registry, preventing further agent access.',
+          'Terminate an active MCP connection. ' + 'Disconnecting removes all associated tools from the workspace registry, preventing further agent access.',
         parametersSchema: {
           type: 'object',
           properties: { id: { type: 'string', description: 'The unique identifier of the MCP to deactivate.' } },

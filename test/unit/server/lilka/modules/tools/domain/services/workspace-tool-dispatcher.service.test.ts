@@ -48,6 +48,15 @@ describe('WorkspaceToolDispatcher', () => {
         },
         execute: async (args: any) => ({ id: '2', name: args.name }),
       },
+      fail_workspace_tool: {
+        name: 'fail_workspace_tool',
+        description: 'Fails in workspace',
+        group: 'workspace',
+        parametersSchema: { type: 'object', properties: {} },
+        execute: async () => {
+          throw new Error('Agency with id a1 not found');
+        },
+      },
       file_read: {
         name: 'file_read',
         description: 'Read a file',
@@ -100,6 +109,16 @@ describe('WorkspaceToolDispatcher', () => {
     const dispatcher = createDispatcher();
     const result = await dispatcher.execute('create_agent', { name: 'Test Agent' });
     expect(result).toEqual({ id: '2', name: 'Test Agent' });
+  });
+
+  it('execute() returns structured failures for workspace tool errors', async () => {
+    const dispatcher = createDispatcher();
+    const result = (await dispatcher.execute('fail_workspace_tool', {})) as Record<string, unknown>;
+    expect(result.success).toBe(false);
+    expect(result.error).toBe('Agency with id a1 not found');
+    expect(result.code).toBe('WORKSPACE_TOOL_NOT_FOUND');
+    expect(typeof result.cause).toBe('string');
+    expect(typeof result.nextStep).toBe('string');
   });
 
   it('execute() throws for non-workspace tools', async () => {

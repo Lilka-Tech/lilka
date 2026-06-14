@@ -15,6 +15,14 @@ describe('CreateImprovementProposalUseCase', () => {
   const skillFileTargets: any = {
     findById: async () => ({ id: targetId, path: 'SKILL.md', content: 'old content' }),
   };
+  const agencyTargets: any = {
+    queryById: async () => ({
+      id: targetId,
+      name: 'Build agency',
+      description: 'Old flow',
+      steps: [{ id: 'step-1', name: 'Build', order: 0, agentId: targetId, isQualityGate: false }],
+    }),
+  };
 
   it('keeps proposals pending when policy requests review', async () => {
     let savedChange: Record<string, unknown> | undefined;
@@ -26,7 +34,7 @@ describe('CreateImprovementProposalUseCase', () => {
       },
     };
     const application: any = { apply: async () => ({}) };
-    const useCase = new CreateImprovementProposalUseCase(repository, application, agentTargets, skillFileTargets);
+    const useCase = new CreateImprovementProposalUseCase(repository, application, agentTargets, agencyTargets, skillFileTargets);
 
     const proposal = await useCase.execute({
       scopeType: MemoryScopeType.AGENT,
@@ -53,7 +61,7 @@ describe('CreateImprovementProposalUseCase', () => {
       },
     };
     const application: any = { apply: async () => ({}) };
-    const useCase = new CreateImprovementProposalUseCase(repository, application, agentTargets, skillFileTargets);
+    const useCase = new CreateImprovementProposalUseCase(repository, application, agentTargets, agencyTargets, skillFileTargets);
 
     await useCase.execute({
       scopeType: MemoryScopeType.PROJECT,
@@ -69,6 +77,36 @@ describe('CreateImprovementProposalUseCase', () => {
     expect(savedChange?.content).toBe('new content');
   });
 
+  it('uses the agency policy and snapshots the previous agency flow for agency proposals', async () => {
+    let resolvedTargetType: ImprovementTargetType | undefined;
+    let savedChange: Record<string, unknown> | undefined;
+    const repository: any = {
+      resolvePolicy: async (input: any) => {
+        resolvedTargetType = input.targetType;
+        return { mode: ImprovementPolicyMode.REQUEST_REVIEW };
+      },
+      createProposal: async (data: any) => {
+        savedChange = data.proposedChange;
+        return { id: 'p-3', ...data };
+      },
+    };
+    const application: any = { apply: async () => ({}) };
+    const useCase = new CreateImprovementProposalUseCase(repository, application, agentTargets, agencyTargets, skillFileTargets);
+
+    await useCase.execute({
+      scopeType: MemoryScopeType.AGENCY,
+      scopeId: targetId,
+      targetType: ImprovementTargetType.AGENCY,
+      targetId,
+      title: 'Improve agency flow',
+      rationale: 'feedback',
+      proposedChange: { steps: [{ key: 'build', name: 'Build', order: 0, agentId: targetId, isQualityGate: false }] },
+    });
+
+    expect(resolvedTargetType).toBe(ImprovementTargetType.AGENCY);
+    expect((savedChange?.previousAgency as any).name).toBe('Build agency');
+  });
+
   it('applies proposals automatically when policy is auto', async () => {
     let appliedBy = '';
     const repository: any = {
@@ -81,7 +119,7 @@ describe('CreateImprovementProposalUseCase', () => {
         return { ...proposal, status: ImprovementProposalStatus.APPLIED };
       },
     };
-    const useCase = new CreateImprovementProposalUseCase(repository, application, agentTargets, skillFileTargets);
+    const useCase = new CreateImprovementProposalUseCase(repository, application, agentTargets, agencyTargets, skillFileTargets);
 
     const proposal = await useCase.execute({
       scopeType: MemoryScopeType.AGENT,

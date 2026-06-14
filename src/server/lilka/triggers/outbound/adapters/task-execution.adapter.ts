@@ -22,6 +22,7 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
         type: TaskType.AGENCY,
         agencyId,
         input,
+        autoStart: false,
       });
       if (!task) {
         this.logger.error({ agencyId, input }, 'Failed to create agency task');
@@ -43,6 +44,7 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
         type: TaskType.AGENT,
         agentId,
         input,
+        autoStart: false,
       });
       if (!task) {
         this.logger.error({ agentId, input }, 'Failed to create agent task');

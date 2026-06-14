@@ -1,0 +1,224 @@
+import * as path from 'node:path';
+import { type INestApplication, Injectable } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { LoggerModule } from 'nestjs-pino';
+import { TRPCModule } from 'nestjs-trpc';
+import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
+import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
+import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { CommandsModule } from '@/server/lilka/commands/commands.module';
+import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
+import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
+import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
+import { GitStatusModule } from '@/server/lilka/git-status/git-status.module';
+import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
+import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { MessagesModule } from '@/server/lilka/messages/messages.module';
+import { ModelsModule } from '@/server/lilka/models/models.module';
+import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
+import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
+import { ProvidersModule } from '@/server/lilka/providers/providers.module';
+import { SkillsModule } from '@/server/lilka/skills/skills.module';
+import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
+import { StepsModule } from '@/server/lilka/steps/steps.module';
+import { TasksModule } from '@/server/lilka/tasks/tasks.module';
+import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
+import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
+import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
+import { ToolsModule } from '@/server/lilka/tools/tools.module';
+import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
+import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
+import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { GlobalModule } from '@/server/shared/modules/global.module';
+import { MockAiAdapter } from '../chat/mocks/mock-ai.adapter';
+
+const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
+
+@Injectable()
+class NoOpSeed {
+  async onApplicationBootstrap() {}
+}
+
+export interface CodeE2EContext {
+  app: INestApplication;
+  baseUrl: string;
+  mockAi: MockAiAdapter;
+}
+
+export async function createCodeE2EServer(): Promise<CodeE2EContext> {
+  const mockAi = new MockAiAdapter();
+
+  const builder = Test.createTestingModule({
+    imports: [
+      TypeOrmModule.forRoot({
+        type: 'sqlite',
+        database: ':memory:',
+        entities: [entitiesPath],
+        synchronize: true,
+        autoLoadEntities: true,
+      }),
+      TRPCModule.forRoot({}),
+      GlobalModule,
+      LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
+      ProvidersModule,
+      ModelsModule,
+      UserSettingsModule,
+      AgentsModule,
+      ConversationsModule,
+      MessagesModule,
+      ToolsModule,
+      WorkspaceToolsModule,
+      SkillsModule,
+      CommandsModule,
+      StepsModule,
+      TasksModule,
+      MemoriesModule,
+      FilesystemModule,
+      FilesystemWatcherModule,
+      GitStatusModule,
+      TerminalModule,
+      ImprovementsModule,
+      OAuthConnectionsModule,
+      AgencyModule,
+    ],
+  });
+
+  builder.overrideProvider(AiContract).useValue(mockAi);
+  builder.overrideProvider(ProvidersSeed).useClass(NoOpSeed);
+  builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
+  builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
+  builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
+
+  const moduleRef = await builder.compile();
+  const app = moduleRef.createNestApplication();
+  const httpAdapter = app.getHttpAdapter();
+
+  httpAdapter.post('/__e2e/fixtures', (req: any, res: any) => {
+    let body = '';
+    req.on('data', (chunk: string) => (body += chunk));
+    req.on('end', () => {
+      const parsed = JSON.parse(body);
+      if (parsed.stepId) {
+        mockAi.registerStepFixture(parsed.stepId, parsed.fixture);
+      } else if (parsed.sequential) {
+        mockAi.registerSequentialFixture(parsed.fixture);
+      } else {
+        mockAi.registerFixture(parsed.agentName, parsed.fixture);
+      }
+      res.statusCode = 200;
+      res.end('ok');
+    });
+  });
+
+  httpAdapter.post('/__e2e/fixtures/clear', (_req: any, res: any) => {
+    mockAi.clearFixtures();
+    res.statusCode = 200;
+    res.end('ok');
+  });
+
+  httpAdapter.post('/__e2e/agency/seed', (req: any, res: any) => {
+    let body = '';
+    req.on('data', (chunk: string) => (body += chunk));
+    req.on('end', async () => {
+      try {
+        const seed = JSON.parse(body) as SeedPayload;
+        const result = await seedAgency(app, seed);
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(result));
+      } catch (err: any) {
+        res.statusCode = 500;
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+  });
+
+  await app.init();
+  await app.listen(0, '127.0.0.1');
+  const address = app.getHttpServer().address() as { port: number };
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  return { app, baseUrl, mockAi };
+}
+
+export type SeedStepInput = {
+  name: string;
+  order: number;
+  agentName?: string;
+  isQualityGate?: boolean;
+  returnToStepName?: string;
+  maxRetries?: number;
+};
+
+export type SeedPayload = {
+  agencyName: string;
+  agents: string[];
+  steps: SeedStepInput[];
+};
+
+export type SeedResult = {
+  agencyId: string;
+  agentIds: Record<string, string>;
+  stepIds: Record<string, string>;
+};
+
+async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<SeedResult> {
+  const { DataSource } = await import('typeorm');
+  const ds = app.get(DataSource);
+
+  const providerRepo = ds.getRepository('ProviderEntity');
+  let provider = await providerRepo.findOne({ where: { name: 'e2e-provider' } });
+  if (!provider) {
+    provider = await providerRepo.save({ name: 'e2e-provider', type: 'openai', apiKey: 'fake-key', baseUrl: null });
+  }
+
+  const modelRepo = ds.getRepository('ModelEntity');
+  let model = await modelRepo.findOne({ where: { name: 'e2e-model' } });
+  if (!model) {
+    model = await modelRepo.save({ name: 'e2e-model', modelId: 'gpt-4o', providerId: provider.id });
+  }
+
+  const agentRepo = ds.getRepository('AgentEntity');
+  const agentIds: Record<string, string> = {};
+  for (const agentName of seed.agents) {
+    let agent = await agentRepo.findOne({ where: { name: agentName } });
+    if (!agent) {
+      agent = await agentRepo.save({ name: agentName, modelId: model.id, systemPrompt: `You are ${agentName}` });
+    }
+    agentIds[agentName] = agent.id;
+  }
+
+  const createAgency = app.get(CreateAgencyUseCase);
+  const agency = await createAgency.execute({
+    name: seed.agencyName,
+    description: `E2E agency: ${seed.agencyName}`,
+    outputFormat: 'md',
+  });
+
+  const createStep = app.get(CreateStepUseCase);
+  const stepIds: Record<string, string> = {};
+
+  for (const stepInput of seed.steps) {
+    const agentId = stepInput.agentName ? agentIds[stepInput.agentName] : undefined;
+    const step = await createStep.execute({
+      agencyId: agency.id,
+      name: stepInput.name,
+      order: stepInput.order,
+      agentId,
+      isQualityGate: stepInput.isQualityGate ?? false,
+      maxRetries: stepInput.maxRetries ?? 3,
+    });
+    stepIds[stepInput.name] = step.id;
+  }
+
+  const stepRepo = ds.getRepository('StepEntity');
+  for (const stepInput of seed.steps) {
+    if (stepInput.returnToStepName && stepIds[stepInput.returnToStepName]) {
+      await stepRepo.update(stepIds[stepInput.name], { returnToStepId: stepIds[stepInput.returnToStepName] });
+    }
+  }
+
+  return { agencyId: agency.id, agentIds, stepIds };
+}

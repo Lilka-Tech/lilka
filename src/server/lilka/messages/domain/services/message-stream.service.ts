@@ -26,7 +26,6 @@ export class MessageStreamService {
 
   publishTaskChunk(taskId: string, stepId: string, chunk: MessageStreamChunk): void {
     const event = this.withEnvelope(taskId, stepId, chunk);
-    this.logger.info(`taskId="${taskId}", stepId="${stepId}", type="${event.type}"`);
     this.emitter.emit(this.eventName(taskId), event);
   }
 

@@ -13,7 +13,6 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
-import { PackagesModule } from '@/server/lilka/packages/packages.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
@@ -103,7 +102,6 @@ export const e2eModules = {
   projects: ProjectsModule,
   conversations: ConversationsModule,
   messages: MessagesModule,
-  packages: PackagesModule,
   filesystem: FilesystemModule,
   'appearance-themes': AppearanceThemesModule,
   'appearance-icons': AppearanceIconsModule,

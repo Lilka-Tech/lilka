@@ -89,10 +89,14 @@ export class SkillTools {
           properties: {
             name: { type: 'string', description: 'Unique and descriptive skill name (e.g., "ReactComponentGenerator", "SecurityAuditExpert")' },
             description: { type: 'string', description: 'Brief explanation of what this skill enables an agent to do.' },
-            groupId: { type: 'string', description: 'Optional: ID of the skill group to categorize this skill (use list_skill_groups to see available groups).' },
+            groupId: {
+              type: 'string',
+              description: 'Optional: ID of the skill group to categorize this skill (use list_skill_groups to see available groups).',
+            },
             content: {
               type: 'string',
-              description: 'Optional: The primary instructions for the skill. This will be saved as the content of "SKILL.md". If omitted, a default template is used.',
+              description:
+                'Optional: The primary instructions for the skill. This will be saved as the content of "SKILL.md". If omitted, a default template is used.',
             },
             files: {
               type: 'array',

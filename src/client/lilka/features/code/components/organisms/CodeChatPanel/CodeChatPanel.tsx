@@ -18,8 +18,10 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { PromptAssistPanel, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLauncherMenu';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
+import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
 import { getFileContextDropResult, useAttachments } from '@/client/lilka/hooks/useAttachments';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
@@ -98,6 +100,8 @@ export interface CodeChatPanelProps {
   onActiveTargetChange?: (name: string | null) => void;
   onClose?: () => void;
   dock?: 'left' | 'right' | 'bottom';
+  projectScope?: ProjectScope | null;
+  harnessConversationId?: string | null;
 }
 
 /**
@@ -106,10 +110,15 @@ export interface CodeChatPanelProps {
  * renders messages with the `UserMsg` / `AgentMsg` molecules. Includes
  * the Spec-Driven flow visualiser and a composer with @file chips.
  */
-export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }: CodeChatPanelProps) {
+export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right', projectScope = null, harnessConversationId = null }: CodeChatPanelProps) {
   const { projectRoot } = useProject();
   const workspaceContext = useMemo(() => (projectRoot ? { currentPath: projectRoot } : undefined), [projectRoot]);
-  const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages, stopGeneration } = useAgencyChat({ context: workspaceContext });
+  const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages, stopGeneration } = useAgencyChat({
+    context: workspaceContext,
+    projectId: projectScope?.projectId,
+  });
+  const allowedAgentIds = useMemo(() => projectScope?.linkedAgents.map((agent) => agent.id), [projectScope]);
+  const allowedAgencyIds = useMemo(() => projectScope?.linkedAgencies.map((agency) => agency.id), [projectScope]);
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
   const { attachments, attachmentFeedback, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
   const [input, setInput] = useState('');
@@ -389,10 +398,21 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
           zIndex: 3,
         }}
       />
+      {harnessConversationId && projectScope && (
+        <InlineStatus compact role="note" style={{ margin: '8px 10px 0', flexShrink: 0 }}>
+          Conversa do projeto selecionada. O histórico completo está na aba Chat; aqui as próximas mensagens continuam com memória do projeto.
+        </InlineStatus>
+      )}
       <div style={headerStyle}>
         <TargetSummary selection={selection} />
         <div style={{ flex: 1, minWidth: 0 }} />
-        <WorkLauncherMenu onStartChat={startChat} onStartTask={startTask} disabled={isStreaming} />
+        <WorkLauncherMenu
+          onStartChat={startChat}
+          onStartTask={startTask}
+          disabled={isStreaming}
+          allowedAgentIds={allowedAgentIds}
+          allowedAgencyIds={allowedAgencyIds}
+        />
         {onClose && (
           <button
             type="button"

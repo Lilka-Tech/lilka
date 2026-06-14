@@ -1,15 +1,16 @@
 import type { UUID } from '@/server/shared/types/uuid';
 import '@/server/shared/zod/typeorm-zod.schema';
-import { Entity, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { NullableStringSchema } from '@/server/shared/zod/zod.schema';
+import { NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 export class AgentEntity {
@@ -53,13 +54,16 @@ export class AgentEntity {
   @ManyToOne(() => ModelEntity, { nullable: true, onDelete: 'SET NULL' })
   model?: Relation<ModelEntity> | null;
 
-  @ManyToMany(() => SkillEntity)
-  @JoinTable({
-    name: 'agent_skills',
-    joinColumn: { name: 'agentId', referencedColumnName: 'id', foreignKeyConstraintName: 'FK_agent_skills_agent' },
-    inverseJoinColumn: { name: 'skillId', referencedColumnName: 'id', foreignKeyConstraintName: 'FK_agent_skills_skill' },
-  })
-  skills!: Relation<SkillEntity>[];
+  @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
+  fallbackModelIds!: UUID[];
+
+  fallbackModels?: Relation<ModelEntity>[];
+
+  @ZodColumn({ type: 'varchar', default: AgentScopeType.GLOBAL }, z.enum(AgentScopeType).default(AgentScopeType.GLOBAL))
+  scopeType!: AgentScopeType;
+
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  scopeProjectId?: UUID | null;
 
   @ZodColumn({ type: 'float', nullable: true }, z.number().nullable().optional())
   temperature?: number | null;
@@ -78,6 +82,9 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'float', nullable: true }, z.number().min(0).max(1).nullable().optional())
   reasoningEffort?: number | null;
+
+  @ZodColumn({ type: 'varchar', default: AgentContextStrategy.SLIDING_WINDOW }, z.enum(AgentContextStrategy).default(AgentContextStrategy.SLIDING_WINDOW))
+  contextStrategy!: AgentContextStrategy;
 
   @OneToMany(
     () => ToolCallPermissionEntity,

@@ -15,7 +15,7 @@ const t = initTRPC.create();
 const publicProcedure = t.procedure;
 import { BrowseAgencyCatalogInputSchema, BrowseAgencyCatalogOutputSchema, PublishAgencyInputSchema, AgencyCatalogEntryOutputSchema, AgencyCatalogEntryIdInputSchema } from "../../../server/api/agency-catalog/inbound/routers/../dtos/agency-catalog.dto";
 import { AppearanceThemePayloadSchema, AppearanceThemeResponseSchema, AppearanceIconPayloadSchema, AppearanceIconResponseSchema, BrowseAppearanceInputSchema, AppearanceCatalogListingOutputSchema } from "../../../server/api/appearance/inbound/routers/../dtos/appearance.dto";
-import { CreateProjectInputSchema, ProjectOutputSchema, DeleteProjectInputSchema, MutationSuccessResponseSchema, JoinByInviteInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
+import { MutationSuccessResponseSchema, CreateProjectInputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, DeleteProjectInputSchema, JoinByInviteInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
 import { SearchSkillsInputSchema, SkillCatalogListingOutputSchema, PublishSkillInputSchema, SkillCatalogEntryOutputSchema, DownloadSkillInputSchema } from "../../../server/api/skill-catalog/inbound/routers/../dtos/skill-catalog.dto";
 import { UserResponseSchema, UpdateProfileInputSchema, SellerProfileInputSchema, SellerProfileResponseSchema, UserPreferencesResponseSchema, UpdatePreferencesInputSchema } from "../../../server/api/users/inbound/routers/../dtos/user.dto";
 
@@ -89,6 +89,10 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     listMyProjects: publicProcedure
       .output(ProjectOutputSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryProjectById: publicProcedure
+      .input(QueryProjectByIdInputSchema)
+      .output(ProjectOutputSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteProject: publicProcedure
       .input(DeleteProjectInputSchema)

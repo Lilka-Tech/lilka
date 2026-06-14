@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Test } from '@nestjs/testing';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
 import { TerminalRouter } from '@/server/lilka/terminal/inbound/routers/terminal.router';
 import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
 
@@ -12,12 +10,6 @@ let terminalRouter: TerminalRouter;
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [FilesystemSnapshotEntity],
-        synchronize: true,
-      }),
       LoggerModule.forRoot({
         pinoHttp: { level: 'silent' },
       }),

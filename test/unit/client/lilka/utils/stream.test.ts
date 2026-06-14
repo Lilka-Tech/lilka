@@ -10,6 +10,7 @@ type StreamHandlers = {
 let handlers: StreamHandlers | null = null;
 const unsubscribeMock = mock(() => {});
 const cancelGenerationMock = mock(async (_input: unknown) => ({}));
+const queryActiveGenerationMock = mock(async (_input: unknown) => null);
 const startGenerationMock = mock(async (_input: unknown) => ({
   runId: '019b96d2-8488-7c5f-9a91-7e39bb11d950',
   conversationId: '019b96d2-8488-7c5f-9a91-7e39bb11d951',
@@ -34,6 +35,9 @@ mock.module('@/client/lilka/service', () => ({
       cancelConversationGeneration: {
         mutate: cancelGenerationMock,
       },
+      queryActiveConversationGeneration: {
+        query: queryActiveGenerationMock,
+      },
     },
   },
 }));
@@ -53,11 +57,19 @@ async function waitForSubscription() {
   }
 }
 
+async function waitForSubscribeCallCount(count: number) {
+  for (let i = 0; i < 20; i += 1) {
+    await Promise.resolve();
+    if (subscribeMock.mock.calls.length >= count) return;
+  }
+}
+
 describe('stream utility', () => {
   beforeEach(() => {
     handlers = null;
     startGenerationMock.mockClear();
     cancelGenerationMock.mockClear();
+    queryActiveGenerationMock.mockClear();
     subscribeMock.mockClear();
     unsubscribeMock.mockClear();
   });
@@ -150,6 +162,37 @@ describe('stream utility', () => {
     expect(unsubscribeMock).toHaveBeenCalledTimes(1);
     expect(onChunk).toHaveBeenCalledWith('done');
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('reattaches from the next event when the observer completes before the run finishes', async () => {
+    const onChunk = mock();
+    queryActiveGenerationMock.mockImplementationOnce(async () => ({
+      runId: '019b96d2-8488-7c5f-9a91-7e39bb11d950',
+      conversationId: '019b96d2-8488-7c5f-9a91-7e39bb11d951',
+      agentId: '019b96d2-8488-7c5f-9a91-7e39bb11d952',
+      status: 'running',
+      startedAt: new Date().toISOString(),
+    }));
+    queryActiveGenerationMock.mockImplementationOnce(async () => null);
+
+    const controller = executeStream({
+      input: { userPrompt: 'build it' },
+      onChunk,
+    });
+    await waitForSubscription();
+
+    handlers?.onData({ type: 'text-delta', text: 'first' });
+    handlers?.onComplete();
+    await waitForSubscribeCallCount(2);
+
+    expect(subscribeMock).toHaveBeenCalledTimes(2);
+    expect(subscribeMock.mock.calls[1]?.[0]).toMatchObject({ fromEventIndex: 1 });
+
+    handlers?.onData({ type: 'text-delta', text: 'second' });
+    handlers?.onComplete();
+
+    await expectSettled(controller.promise);
+    expect(onChunk.mock.calls.map((call) => call[0])).toEqual(['first', 'second']);
   });
 
   it('forwards all reducer-supported model stream event variants', async () => {

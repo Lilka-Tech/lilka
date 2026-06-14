@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { PROJECT_SNAPSHOT_SCHEMA_VERSION } from '@/server/shared/schemas/project-snapshot.schema';
 import type { SyncProjectCommand } from '../dtos/project.commands';
 import { ProjectRepository } from '../repositories/project.repository';
 
@@ -19,6 +20,11 @@ export class SyncProjectUseCase {
 
   async execute(userId: string, input: SyncProjectCommand): Promise<SyncResult> {
     this.logger.info(`Syncing project id=${input.id} clientVersion=${input.version}`);
+    const snapshotVersion = (input.snapshot as Record<string, unknown>).schemaVersion;
+    if (snapshotVersion !== PROJECT_SNAPSHOT_SCHEMA_VERSION && snapshotVersion !== 1) {
+      throw new BadRequestException(`Unsupported project snapshot schemaVersion: ${String(snapshotVersion)}`);
+    }
+
     const project = await this.repository.findById(input.id);
     if (!project) throw new NotFoundException('Project not found');
 

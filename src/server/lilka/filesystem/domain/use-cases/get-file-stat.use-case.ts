@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { LocalFilesystemContract } from '@/server/lilka/filesystem/domain/contracts/local-filesystem.contract';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 
 @Injectable()
 export class GetFileStatUseCase {
@@ -11,7 +11,7 @@ export class GetFileStatUseCase {
     private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(filePath: string): Promise<FilesystemSnapshotEntity> {
+  async execute(filePath: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Getting file stat for ${filePath}`);
 
     const stat = await this.localFilesystem.getFileStat(filePath);

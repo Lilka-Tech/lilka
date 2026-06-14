@@ -59,8 +59,7 @@ export class AgencyTools {
             description: { type: 'string', description: 'Detailed objective and behavioral specification of the agency.' },
             outputPath: {
               type: 'string',
-              description:
-                'Target directory for execution artifacts and final results. Defaults to "./output". Support relative or absolute paths.',
+              description: 'Target directory for execution artifacts and final results. Defaults to "./output". Support relative or absolute paths.',
             },
           },
           required: ['name', 'description'],

@@ -23,18 +23,43 @@ export class MemoryRepository {
     private readonly settingRepo: Repository<MemoryScopeSettingEntity>,
   ) {}
 
-  queryMemories(input: MemoryScope & { active?: boolean; query?: string; search?: string; take?: number }): Promise<MemoryEntryEntity[]> {
+  queryMemories(input: Partial<MemoryScope> & { active?: boolean; query?: string; search?: string; take?: number }): Promise<MemoryEntryEntity[]> {
     const searchTerm = input.query ?? input.search;
     const query = this.memoryRepo
       .createQueryBuilder('memory')
-      .where('memory.scopeType = :scopeType', { scopeType: input.scopeType })
-      .andWhere(input.scopeId === null || input.scopeId === undefined ? 'memory.scopeId IS NULL' : 'memory.scopeId = :scopeId', { scopeId: input.scopeId })
+      .where(input.scopeType ? 'memory.scopeType = :scopeType' : '1 = 1', { scopeType: input.scopeType })
+      .andWhere(
+        input.scopeId === undefined ? '1 = 1' : input.scopeId === null ? 'memory.scopeId IS NULL' : 'memory.scopeId = :scopeId',
+        input.scopeId === null ? {} : { scopeId: input.scopeId },
+      )
       .andWhere(input.active === undefined ? '1 = 1' : 'memory.active = :active', { active: input.active })
       .andWhere(searchTerm ? '(memory.title LIKE :query OR memory.content LIKE :query)' : '1 = 1', { query: `%${searchTerm}%` })
       .orderBy('memory.updatedAt', 'DESC');
 
     if (input.take) query.take(input.take);
     return query.getMany();
+  }
+
+  async queryScopesWithActiveMemories(input?: { scopeTypes?: MemoryScopeType[]; take?: number }): Promise<Array<MemoryScope & { latestMemoryAt: Date }>> {
+    const query = this.memoryRepo
+      .createQueryBuilder('memory')
+      .select('memory.scopeType', 'scopeType')
+      .addSelect('memory.scopeId', 'scopeId')
+      .addSelect('MAX(memory.updatedAt)', 'latestMemoryAt')
+      .where('memory.active = :active', { active: true })
+      .andWhere(input?.scopeTypes?.length ? 'memory.scopeType IN (:...scopeTypes)' : '1 = 1', { scopeTypes: input?.scopeTypes ?? [] })
+      .groupBy('memory.scopeType')
+      .addGroupBy('memory.scopeId')
+      .orderBy('MAX(memory.updatedAt)', 'DESC');
+
+    if (input?.take) query.take(input.take);
+
+    const rows = await query.getRawMany<{ scopeType: MemoryScopeType; scopeId: UUID | null; latestMemoryAt: string }>();
+    return rows.map((row) => ({
+      scopeType: row.scopeType,
+      scopeId: row.scopeId ?? null,
+      latestMemoryAt: new Date(row.latestMemoryAt),
+    }));
   }
 
   findMemoryById(id: UUID): Promise<MemoryEntryEntity | null> {

@@ -7,7 +7,6 @@ import { AgentRepository } from '../repositories/agent.repository';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
-  skillIds?: string[];
 };
 
 @Injectable()
@@ -18,23 +17,21 @@ export class CreateAgentUseCase {
     private readonly agentRepository: AgentRepository,
   ) {}
 
-  async execute(data: DeepPartial<AgentEntity>): Promise<AgentEntity> {
+  async execute(data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Creating agent with name ${data.name}`);
 
     const normalizedData = this.normalizeAcpAgent(data);
-    const { modelId, skillIds, ...agentData } = normalizedData;
+    const { modelId, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,
       ...(modelId ? { model: { id: modelId } } : {}),
-      ...(skillIds ? { skills: skillIds.map((id) => ({ id })) } : {}),
     });
 
     this.logger.info(`Agent ${agent.id} created`);
-
     return agent;
   }
 
-  private normalizeAcpAgent(data: DeepPartial<AgentEntity>): AgentMutationData {
+  private normalizeAcpAgent(data: AgentMutationData): AgentMutationData {
     const usesExternalAcp = data.type === AgentType.ACP || Boolean(data.acpCommand);
     if (!usesExternalAcp) return data;
 
@@ -44,8 +41,7 @@ export class CreateAgentUseCase {
       systemPrompt: null,
       model: null,
       modelId: null,
-      skills: [],
-      skillIds: [],
+      fallbackModelIds: [],
       toolCallPermissions: [],
     };
   }

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { LocalFilesystemContract } from '@/server/lilka/filesystem/domain/contracts/local-filesystem.contract';
-import { FilesystemSnapshotEntity } from '../entities/filesystem-snapshot.entity';
+import { FilesystemEntryEntity } from '../entities/filesystem-entry.entity';
 
 @Injectable()
 export class CopyPathUseCase {
@@ -11,7 +11,7 @@ export class CopyPathUseCase {
     private readonly localFs: LocalFilesystemContract,
   ) {}
 
-  async execute(sourcePath: string, destinationPath: string): Promise<FilesystemSnapshotEntity> {
+  async execute(sourcePath: string, destinationPath: string): Promise<FilesystemEntryEntity> {
     this.logger.info({ sourcePath, destinationPath }, 'Copying path');
 
     const result = await this.localFs.copyPath(sourcePath, destinationPath);

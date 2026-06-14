@@ -105,4 +105,63 @@ describe('ToolMetadataSyncSeed', () => {
 
     expect(created).toEqual([]);
   });
+
+  it('updates existing persisted tool metadata when registry definitions change', async () => {
+    const updated: Array<{ id: string; data: any }> = [];
+
+    const seed = new ToolMetadataSyncSeed(
+      {
+        execute: async () => [
+          {
+            id: 'tool-1',
+            name: 'file_read',
+            description: 'Old description',
+            parametersSchema: { type: 'object', properties: {} },
+            source: 'internal',
+            groupId: null,
+          },
+        ],
+      } as any,
+      { execute: async () => {} } as any,
+      {
+        execute: async (id: string, data: any) => {
+          updated.push({ id, data });
+        },
+      } as any,
+      { execute: async () => {} } as any,
+      { execute: async () => ({ id: 'filesystem-group', slug: 'filesystem' }) } as any,
+      {
+        values: () => [
+          {
+            name: 'file_read',
+            description: 'Read file content with clear semantics',
+            group: 'filesystem',
+            parametersSchema: {
+              type: 'object',
+              properties: { path: { type: 'string', description: 'File path.' } },
+              required: ['path'],
+            },
+          },
+        ],
+      } as any,
+      { warn: () => {} } as any,
+    );
+
+    await seed.sync();
+
+    expect(updated).toEqual([
+      {
+        id: 'tool-1',
+        data: {
+          description: 'Read file content with clear semantics',
+          parametersSchema: {
+            type: 'object',
+            properties: { path: { type: 'string', description: 'File path.' } },
+            required: ['path'],
+          },
+          groupId: 'filesystem-group',
+        },
+      },
+    ]);
+  });
 });

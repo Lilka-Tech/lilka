@@ -18,7 +18,15 @@ describe('AiAdapter', () => {
     } as any,
     createPinoLoggerMock() as any,
   );
-  const createAdapter = (overrides?: { logger?: ReturnType<typeof createPinoLoggerMock>; mapper?: AiStreamMapper; toolSetBuilder?: unknown }) =>
+  const defaultBindingResolver = {
+    resolve: async (_agentId: string) => ({ skills: [], mcpIds: [], toolPermissions: [] }),
+  };
+  const createAdapter = (overrides?: {
+    logger?: ReturnType<typeof createPinoLoggerMock>;
+    mapper?: AiStreamMapper;
+    toolSetBuilder?: unknown;
+    bindingResolver?: { resolve: (agentId: string) => Promise<{ skills: unknown[]; mcpIds: string[]; toolPermissions: unknown[] }> };
+  }) =>
     new AiAdapter(
       (overrides?.logger ?? createPinoLoggerMock()) as any,
       { getModelInstance: () => ({}), getModelInstanceAsync: async () => ({}) } as any,
@@ -28,6 +36,7 @@ describe('AiAdapter', () => {
       overrides?.mapper ?? new AiStreamMapper(),
       historyWindow,
       new AiStreamLogRedactorService(),
+      (overrides?.bindingResolver ?? defaultBindingResolver) as any,
     );
 
   it('creates an instance with generateStream method', () => {
@@ -95,6 +104,7 @@ describe('AiAdapter', () => {
       new AiStreamMapper(),
       historyWindow,
       new AiStreamLogRedactorService(),
+      defaultBindingResolver as any,
     );
 
     const stream = adapter.generateStream({
@@ -172,6 +182,13 @@ describe('AiAdapter', () => {
       new AiStreamMapper(),
       historyWindow,
       new AiStreamLogRedactorService(),
+      {
+        resolve: async () => ({
+          skills: [{ id: 'skill-1', name: 'Research', description: 'Research', files: [] }],
+          mcpIds: [],
+          toolPermissions: [{ id: 'permission-1', tool: { name: 'search_tools' } }],
+        }),
+      } as any,
     );
 
     const stream = adapter.generateStream({
@@ -179,10 +196,8 @@ describe('AiAdapter', () => {
         id: 'agent-1',
         name: 'Agent',
         systemPrompt: '',
-        toolCallPermissions: [{ id: 'permission-1', tool: { name: 'search_tools' } }],
         toolUseMode: AgentCapabilityMode.DISCOVERY,
         skillUseMode: AgentCapabilityMode.DIRECT,
-        skills: [{ id: 'skill-1', name: 'Research' }],
       },
       userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
       parsedPrompt: [{ type: 'text', text: 'hello' }],
@@ -260,6 +275,139 @@ describe('AiAdapter', () => {
     expect(infoLogs).not.toContain('sk-live-secret');
     expect(infoLogs).not.toContain('raw file output');
     expect(infoLogs).not.toContain('raw command stderr');
+  });
+
+  it('falls back to the next model when the primary model hits a rate limit before output', async () => {
+    const mapper = new AiStreamMapper();
+    const attempts: string[] = [];
+    mapper.buildStreamResult = (input) => {
+      const modelId = (input.model as { modelId?: string }).modelId ?? 'unknown';
+      attempts.push(modelId);
+      return {
+        fullStream:
+          modelId === 'primary-model'
+            ? (async function* () {
+                yield { type: 'error', error: { status: 429, message: 'rate limit exceeded' } };
+              })()
+            : (async function* () {
+                yield { type: 'text-delta', text: 'fallback response' };
+                yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 } };
+              })(),
+        text: Promise.resolve(''),
+      } as any;
+    };
+    const adapter = new AiAdapter(
+      createPinoLoggerMock() as any,
+      {
+        getModelInstanceAsync: async (config: { name: string }) =>
+          ({
+            specificationVersion: 'v3',
+            provider: 'test',
+            modelId: config.name,
+            supportedUrls: {},
+          }) as any,
+      } as any,
+      { buildToolSet: () => ({}) } as any,
+      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      progressiveInstructions,
+      mapper,
+      historyWindow,
+      new AiStreamLogRedactorService(),
+      defaultBindingResolver as any,
+    );
+
+    const stream = adapter.generateStream({
+      agent: {
+        id: 'agent-1',
+        name: 'Agent',
+        systemPrompt: '',
+        fallbackModels: [{ id: 'fallback-1', name: 'fallback-model' }],
+      },
+      userSettings: {
+        id: 'settings-1',
+        defaultTemperature: 0.2,
+        defaultTimeout: 1000,
+        defaultMaxTokens: null,
+        defaultTopP: null,
+        defaultPresencePenalty: null,
+        defaultFrequencyPenalty: null,
+      },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: { id: 'primary-1', name: 'primary-model' },
+      taskId: 'task-1',
+    } as any);
+
+    const chunks: unknown[] = [];
+    let next = await stream.next();
+    while (!next.done) {
+      chunks.push(next.value);
+      next = await stream.next();
+    }
+
+    expect(attempts).toEqual(['primary-model', 'fallback-model']);
+    expect(chunks).toContainEqual({ type: 'text-delta', text: 'fallback response' });
+    expect(next.value).toMatchObject({ text: 'fallback response', usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 } });
+  });
+
+  it('includes attached skill, tool and mcp metadata in the system prompt when in direct mode', async () => {
+    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = (input) => {
+      buildInput = input;
+      return {
+        fullStream: (async function* () {
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
+        })(),
+        text: Promise.resolve(''),
+      } as any;
+    };
+    const adapter = createAdapter({
+      mapper,
+      bindingResolver: {
+        resolve: async () => ({
+          skills: [{ id: 'skill-1', name: 'Repo implementation workflow', description: 'Use for scoped repo edits.', files: [{ path: 'SKILL.md' }] }],
+          mcpIds: [],
+          toolPermissions: [
+            { kind: 'tool', tool: { name: 'file_read', description: 'Read files' } },
+            { kind: 'mcp', mcp: { name: 'server-1', tools: [{ name: 'mcp-tool-1', description: 'MCP tool 1' }] } },
+          ],
+        }),
+      },
+    });
+
+    const stream = adapter.generateStream({
+      agent: {
+        id: 'agent-1',
+        name: 'Agent',
+        systemPrompt: 'Act as Lilka.',
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        skillUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DIRECT,
+      },
+      userSettings: {
+        id: 'settings-1',
+        defaultTemperature: 0.2,
+        defaultTimeout: 1000,
+        defaultMaxTokens: null,
+        defaultTopP: null,
+        defaultPresencePenalty: null,
+        defaultFrequencyPenalty: null,
+      },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: { id: 'model-1', name: 'test-model' },
+      taskId: 'task-1',
+    } as any);
+
+    await stream.next();
+
+    expect(buildInput?.systemPrompt).toContain('Skills disponíveis neste agente:');
+    expect(buildInput?.systemPrompt).toContain('## Repo implementation workflow');
+    expect(buildInput?.systemPrompt).toContain('Ferramentas operacionais disponíveis:');
+    expect(buildInput?.systemPrompt).toContain('### file_read');
+    expect(buildInput?.systemPrompt).toContain('Servidores MCP disponíveis:');
+    expect(buildInput?.systemPrompt).toContain('### MCP: server-1');
   });
 
   it('passes OAuth account prompts through OpenAI instructions instead of system messages', async () => {

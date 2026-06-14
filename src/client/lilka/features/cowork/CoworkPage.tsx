@@ -1,8 +1,12 @@
 import { type CSSProperties, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
+import type { ProjectScopedPageProps } from '@/client/lilka/features/projects/types';
 import {
   type GitStatusEntry,
   type GitTreeStatus,
@@ -159,7 +163,9 @@ function filterBySearch(files: EnrichedFile[], query: string): EnrichedFile[] {
  *
  * Boot: starts in Documents, matching the primary Finder-like workspace.
  */
-export function CoworkPage() {
+export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [harnessConversationId, setHarnessConversationId] = useState<string | null>(null);
   const [pathSegments, setPathSegments] = useState<string[]>(DEFAULT_COWORK_PATH_SEGMENTS);
   const [history, setHistory] = useState<string[][]>([DEFAULT_COWORK_PATH_SEGMENTS]);
   const [historyIdx, setHistoryIdx] = useState(0);
@@ -167,6 +173,16 @@ export function CoworkPage() {
   const [viewMode, setViewMode] = useState<CoworkViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [chatOpen, setChatOpen] = useState(true);
+
+  useEffect(() => {
+    const conversationId = searchParams.get('conversation');
+    if (!conversationId) return;
+    setChatOpen(true);
+    setHarnessConversationId(conversationId);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('conversation');
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [diffPair, setDiffPair] = useState<{ a: string; b: string } | null>(null);
   const [groupMode, setGroupMode] = useState<CoworkGroupMode>(DEFAULT_GROUP_MODE);
   const [favorites, setFavorites] = useState<CoworkFolderFavorite[]>(readStoredCoworkFolderFavorites);
@@ -550,8 +566,18 @@ export function CoworkPage() {
         onFavoriteContextMenu={openFavoriteMenu}
       />
 
-      <main className="lk-cowork-main" style={mainColumnStyle} aria-label="Arquivos do Cowork">
-        <h1 className="lk-sr-only">Cowork</h1>
+      <main
+        className="lk-cowork-main"
+        style={mainColumnStyle}
+        aria-label={projectScope ? `Cowork do projeto ${projectScope.project.name}` : 'Arquivos do Cowork'}
+      >
+        {!projectScope && <GlobalWorkspaceNotice surface="cowork" />}
+        {projectScope && (
+          <InlineStatus compact role="note" style={{ flexShrink: 0, borderBottom: '1px solid var(--lk-border)' }}>
+            Pasta local neste dispositivo; conversas e memórias pertencem ao projeto {projectScope.project.name}.
+          </InlineStatus>
+        )}
+        <h1 className="lk-sr-only">{projectScope ? `Cowork · ${projectScope.project.name}` : 'Cowork'}</h1>
         <CoworkHeader
           pathSegments={pathSegments}
           onNavigate={navigate}
@@ -592,7 +618,14 @@ export function CoworkPage() {
       </main>
 
       {chatOpen ? (
-        <CoworkChatPanel fileCandidates={chatFileCandidates} currentPath={fullPath} onClose={() => setChatOpen(false)} onActionSettled={reloadFolder} />
+        <CoworkChatPanel
+          fileCandidates={chatFileCandidates}
+          currentPath={fullPath}
+          onClose={() => setChatOpen(false)}
+          onActionSettled={reloadFolder}
+          projectScope={projectScope}
+          initialConversationId={harnessConversationId}
+        />
       ) : (
         <CoworkChatCollapsedRail onOpen={() => setChatOpen(true)} />
       )}

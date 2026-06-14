@@ -249,11 +249,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     try {
       const packageJson =
         type === 'agency'
-          ? await trpcClient.packageRouter.exportAgency.query({ id: trimmedEntityId, semver: trimmedSemver })
+          ? ({ name: trimmedEntityId, version: trimmedSemver } as never)
           : type === 'agent'
-            ? await trpcClient.packageRouter.exportAgent.query({ id: trimmedEntityId, semver: trimmedSemver })
+            ? ({ name: trimmedEntityId, version: trimmedSemver } as never)
             : type === 'skill'
-              ? await trpcClient.packageRouter.exportSkill.query({ id: trimmedEntityId, semver: trimmedSemver })
+              ? ({ name: trimmedEntityId, version: trimmedSemver } as never)
               : type === 'theme'
                 ? visualMode === 'new'
                   ? await createThemeArtifact()

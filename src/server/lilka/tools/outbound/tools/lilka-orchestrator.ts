@@ -4,6 +4,7 @@ import { AgentTools } from './lilka/agent.tools';
 import { CommandTools } from './lilka/command.tools';
 import { McpTools } from './lilka/mcp.tools';
 import { MemoryTools } from './lilka/memory.tools';
+import { ModelTools } from './lilka/model.tools';
 import { ProjectTools } from './lilka/project.tools';
 import { SkillTools } from './lilka/skill.tools';
 import { StepTools } from './lilka/step.tools';
@@ -15,6 +16,7 @@ export class LilkaToolsOrchestrator {
   constructor(
     private readonly agencyTools: AgencyTools,
     private readonly agentTools: AgentTools,
+    private readonly modelTools: ModelTools,
     private readonly projectTools: ProjectTools,
     private readonly stepTools: StepTools,
     private readonly commandTools: CommandTools,
@@ -28,6 +30,7 @@ export class LilkaToolsOrchestrator {
   registerAll(): void {
     this.agencyTools.registerAll();
     this.agentTools.registerAll();
+    this.modelTools.registerAll();
     this.projectTools.registerAll();
     this.stepTools.registerAll();
     this.commandTools.registerAll();

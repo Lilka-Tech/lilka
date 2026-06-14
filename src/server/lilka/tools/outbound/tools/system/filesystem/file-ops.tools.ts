@@ -15,11 +15,12 @@ export class FileOpsToolsProvider {
     return {
       file_delete: {
         name: 'file_delete',
-        description: 'Delete a file',
+        description:
+          'Delete a file or path after validation. This is destructive and should only be used when the user requested removal or the workflow clearly requires cleanup. Verify the path first with file_stat or directory listing when there is any ambiguity.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
-          properties: { path: { type: 'string' } },
+          properties: { path: { type: 'string', description: 'Path to delete.' } },
           required: ['path'],
         },
         async execute({ path }) {
@@ -35,13 +36,14 @@ export class FileOpsToolsProvider {
 
       file_move: {
         name: 'file_move',
-        description: 'Move file',
+        description:
+          'Move a file or directory from one path to another. Use for relocation within a workspace, preserving content and replacing neither path intentionally unless the filesystem allows it. Validate destination intent before use.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
           properties: {
-            from: { type: 'string' },
-            to: { type: 'string' },
+            from: { type: 'string', description: 'Existing source path.' },
+            to: { type: 'string', description: 'Writable destination path.' },
           },
           required: ['from', 'to'],
         },
@@ -59,13 +61,14 @@ export class FileOpsToolsProvider {
 
       file_copy: {
         name: 'file_copy',
-        description: 'Copy file',
+        description:
+          'Copy a UTF-8 text file from one path to another. Use when the original must remain unchanged. This implementation reads and writes text content, so do not use it for binary files.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
           properties: {
-            from: { type: 'string' },
-            to: { type: 'string' },
+            from: { type: 'string', description: 'Existing source file path.' },
+            to: { type: 'string', description: 'Writable destination file path.' },
           },
           required: ['from', 'to'],
         },
@@ -84,13 +87,14 @@ export class FileOpsToolsProvider {
 
       file_rename: {
         name: 'file_rename',
-        description: 'Rename a file or directory (alias for file_move)',
+        description:
+          'Rename a file or directory by moving it from one path to another. Functionally equivalent to file_move, but use this name when the intent is a rename within the same location.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
           properties: {
-            from: { type: 'string' },
-            to: { type: 'string' },
+            from: { type: 'string', description: 'Existing path to rename.' },
+            to: { type: 'string', description: 'New path or name.' },
           },
           required: ['from', 'to'],
         },
@@ -108,13 +112,14 @@ export class FileOpsToolsProvider {
 
       file_search: {
         name: 'file_search',
-        description: 'Search text in files',
+        description:
+          'Recursively search text files under a directory for an exact text query and return matching file paths. Use for simple content discovery. For large repositories or regex searches, prefer dedicated grep/ripgrep shell commands when available.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
           properties: {
-            query: { type: 'string' },
-            path: { type: 'string' },
+            query: { type: 'string', description: 'Exact text to search for. Must not be empty.' },
+            path: { type: 'string', description: 'Directory path to search recursively.' },
           },
           required: ['query', 'path'],
         },
@@ -152,13 +157,14 @@ export class FileOpsToolsProvider {
 
       file_find: {
         name: 'file_find',
-        description: 'Find files by name pattern',
+        description:
+          'Recursively find files whose names contain a given substring. Use for locating candidate files by filename when the exact path is unknown. This is substring matching, not regex or glob matching.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
           properties: {
-            pattern: { type: 'string' },
-            path: { type: 'string' },
+            pattern: { type: 'string', description: 'Filename substring to match. Must not be empty.' },
+            path: { type: 'string', description: 'Directory path to search recursively.' },
           },
           required: ['pattern', 'path'],
         },

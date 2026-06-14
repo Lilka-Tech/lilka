@@ -15,9 +15,14 @@ export class SkillCatalogRefService {
     if (separator === -1) {
       throw new Error(`Invalid skill ref: ${ref}`);
     }
-    const source = ref.slice(0, separator) as SkillCatalogSource;
+    let source = ref.slice(0, separator) as SkillCatalogSource;
     const id = decodeURIComponent(ref.slice(separator + 1));
-    if (!['installed', 'lilka-marketplace', 'skills-sh', 'huggingface', 'skillregistry'].includes(source)) {
+
+    if ((source as string) === 'marketplace' || source === 'lilka-marketplace') {
+      source = 'skillregistry';
+    }
+
+    if (!['installed', 'skills-sh', 'huggingface', 'skillregistry'].includes(source)) {
       throw new Error(`Unsupported skill source: ${source}`);
     }
     if (!id) {

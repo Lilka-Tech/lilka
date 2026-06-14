@@ -147,6 +147,7 @@ export function SkillsView() {
   const [pendingDelete, setPendingDelete] = useState<SkillResponse | null>(null);
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<SkillGroupResponse | null>(null);
   const [pendingDeleteFile, setPendingDeleteFile] = useState<SkillFileResponse | null>(null);
+  const [showPublishWizard, setShowPublishWizard] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -441,9 +442,14 @@ export function SkillsView() {
         activeTab={mode}
         onTabChange={(id) => setMode(id as SkillMode)}
         right={
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
-            Nova skill
-          </Button>
+          <>
+            <Button variant="ghost" size="sm" leftIcon={<Icon name="FolderOpen" size="sm" />} onClick={() => setShowPublishWizard(true)}>
+              Publicar em projeto...
+            </Button>
+            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
+              Nova skill
+            </Button>
+          </>
         }
         ariaLabel="Seções de Skills"
       />

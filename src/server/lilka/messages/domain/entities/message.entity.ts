@@ -1,6 +1,6 @@
 import type { UUID } from '@/server/shared/types/uuid';
 import '@/server/shared/zod/typeorm-zod.schema';
-import { CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
@@ -40,6 +40,15 @@ export class MessageEntity {
 
   @ZodColumn({ type: 'varchar', nullable: true }, z.string().nullable().optional())
   finishReason?: string | null;
+
+  @ZodColumn({ type: 'boolean', default: false }, z.boolean().default(false))
+  contextExcluded!: boolean;
+
+  @ZodColumn({ type: 'varchar', nullable: true }, z.string().nullable().optional())
+  contextExclusionReason?: string | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  contextExcludedAt?: Date | null;
 
   @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   providerMetadata?: DomainProviderMetadata | null;

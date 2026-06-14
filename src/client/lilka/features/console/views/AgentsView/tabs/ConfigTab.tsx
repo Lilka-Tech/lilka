@@ -14,6 +14,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentUsageCard } from './AgentUsageCard';
 import { AgentUsedByCard } from './AgentUsedByCard';
 import { SaveStatusLabel } from './SaveStatusLabel';
@@ -53,6 +54,28 @@ const providerDisplayName = (providerName?: string | null) => {
 
 const providerKey = (model: { provider?: { id?: string | null } | null }) => model.provider?.id ?? '__missing-provider';
 
+const normalizeFallbackModelIds = (ids: Array<string | null | undefined>, primaryModelId?: string | null) => {
+  const seen = new Set<string>();
+  return ids.flatMap((id) => {
+    if (!id || id === primaryModelId || seen.has(id)) return [];
+    seen.add(id);
+    return [id];
+  });
+};
+
+const contextStrategyOptions = [
+  {
+    value: AgentContextStrategy.SLIDING_WINDOW,
+    label: 'Sliding window',
+    description: 'Remove as mensagens mais antigas quando a janela enche.',
+  },
+  {
+    value: AgentContextStrategy.COMPACTION,
+    label: 'Compactação',
+    description: 'Resume o histórico antigo e mantém as mensagens recentes.',
+  },
+];
+
 /**
  * ConfigTab — identity, model, and parameters for an agent. Fields are
  * controlled and persist through `agentRouter.updateAgent` via
@@ -73,12 +96,16 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [acpArgs, setAcpArgs] = useState(agent.acpArgs ?? '');
   const [acpEnv, setAcpEnv] = useState(agent.acpEnv ?? '');
   const [modelId, setModelId] = useState(agent.model?.id);
+  const [fallbackModelIds, setFallbackModelIds] = useState(() =>
+    normalizeFallbackModelIds(agent.fallbackModels?.map((model) => model.id) ?? agent.fallbackModelIds ?? [], agent.model?.id),
+  );
   const [modelSearch, setModelSearch] = useState('');
   const [hiddenModelProviderIds, setHiddenModelProviderIds] = useState<Set<string>>(() => new Set());
   const [temperature, setTemperature] = useState(agent.temperature ?? 0.7);
   const [topP, setTopP] = useState(agent.topP ?? 0.95);
   const [maxTokens, setMaxTokens] = useState(agent.maxTokens ?? 4096);
   const [frequencyPenalty, setFrequencyPenalty] = useState(agent.frequencyPenalty ?? 0);
+  const [contextStrategy, setContextStrategy] = useState(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
 
   // Resync local state if the agent id changes (swapping agents in the panel)
   useEffect(() => {
@@ -89,10 +116,12 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setAcpArgs(agent.acpArgs ?? '');
     setAcpEnv(agent.acpEnv ?? '');
     setModelId(agent.model?.id);
+    setFallbackModelIds(normalizeFallbackModelIds(agent.fallbackModels?.map((model) => model.id) ?? agent.fallbackModelIds ?? [], agent.model?.id));
     setTemperature(agent.temperature ?? 0.7);
     setTopP(agent.topP ?? 0.95);
     setMaxTokens(agent.maxTokens ?? 4096);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
+    setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
   }, [
     agent.name,
     agent.emoji,
@@ -101,10 +130,13 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     agent.acpArgs,
     agent.acpEnv,
     agent.model?.id,
+    agent.fallbackModelIds,
+    agent.fallbackModels,
     agent.temperature,
     agent.topP,
     agent.maxTokens,
     agent.frequencyPenalty,
+    agent.contextStrategy,
   ]);
 
   const modelProviderFilters = useMemo(() => {
@@ -168,9 +200,37 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     }, []);
   }, [filteredModels]);
 
+  const modelById = useMemo(() => {
+    const entries = [...models, ...(agent.model ? [agent.model] : []), ...(agent.fallbackModels ?? [])].map((model) => [model.id, model] as const);
+    return new Map(entries);
+  }, [agent.fallbackModels, agent.model, models]);
+
+  const updateFallbackModels = (ids: string[], primaryId = modelId) => {
+    const next = normalizeFallbackModelIds(ids, primaryId);
+    setFallbackModelIds(next);
+    updateField('fallbackModelIds', next);
+    return next;
+  };
+
   const selectModel = (id: string) => {
     setModelId(id);
     updateField('modelId', id);
+    updateFallbackModels(fallbackModelIds, id);
+  };
+
+  const toggleFallbackModel = (id: string) => {
+    if (id === modelId) return;
+    const next = fallbackModelIds.includes(id) ? fallbackModelIds.filter((modelId) => modelId !== id) : [...fallbackModelIds, id];
+    updateFallbackModels(next);
+  };
+
+  const moveFallbackModel = (id: string, direction: 1 | -1) => {
+    const currentIndex = fallbackModelIds.indexOf(id);
+    const nextIndex = currentIndex + direction;
+    if (currentIndex === -1 || nextIndex < 0 || nextIndex >= fallbackModelIds.length) return;
+    const next = [...fallbackModelIds];
+    [next[currentIndex], next[nextIndex]] = [next[nextIndex], next[currentIndex]];
+    updateFallbackModels(next);
   };
 
   const moveModelSelection = (direction: 1 | -1) => {
@@ -369,11 +429,90 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                     </div>
                   </fieldset>
                 ) : null}
-                <div
-                  role="radiogroup"
-                  aria-label="Modelo do agente"
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 320, overflowY: 'auto', paddingRight: 2 }}
-                >
+                {fallbackModelIds.length > 0 ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      padding: 10,
+                      border: '1px solid var(--lk-border)',
+                      borderRadius: 8,
+                      background: 'var(--lk-bg-2)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <Icon name="Branch" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Fallbacks em ordem</div>
+                      </div>
+                      <Chip className="lk-mono">{fallbackModelIds.length}</Chip>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {fallbackModelIds.map((id, index) => {
+                        const fallbackModel = modelById.get(id);
+                        const label = fallbackModel?.name ?? 'Modelo indisponível';
+                        const providerLabel = providerDisplayName(fallbackModel?.provider?.name);
+                        return (
+                          <div
+                            key={id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              minHeight: 36,
+                              padding: '6px 8px',
+                              border: '1px solid var(--lk-border)',
+                              borderRadius: 8,
+                              background: 'var(--lk-panel)',
+                              minWidth: 0,
+                            }}
+                          >
+                            <Chip className="lk-mono">{index + 1}</Chip>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={label}>
+                                {label}
+                              </div>
+                              <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {providerLabel}
+                              </div>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(-90deg)' }} />}
+                              disabled={index === 0}
+                              aria-label={`Subir fallback ${label}`}
+                              title={`Subir fallback ${label}`}
+                              onClick={() => moveFallbackModel(id, -1)}
+                            />
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(90deg)' }} />}
+                              disabled={index === fallbackModelIds.length - 1}
+                              aria-label={`Descer fallback ${label}`}
+                              title={`Descer fallback ${label}`}
+                              onClick={() => moveFallbackModel(id, 1)}
+                            />
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              leftIcon={<Icon name="X" size="sm" />}
+                              aria-label={`Remover fallback ${label}`}
+                              title={`Remover fallback ${label}`}
+                              onClick={() => updateFallbackModels(fallbackModelIds.filter((modelId) => modelId !== id))}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 320, overflowY: 'auto', paddingRight: 2 }}>
                   {groupedModels.map((group) => (
                     <div key={group.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 2px 0', minWidth: 0 }}>
@@ -388,36 +527,21 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                       </div>
                       {group.models.map((m) => {
                         const selected = m.id === modelId;
+                        const fallbackIndex = fallbackModelIds.indexOf(m.id);
+                        const isFallback = fallbackIndex !== -1;
                         const displayProviderName = providerDisplayName(m.provider?.name);
                         return (
-                          // biome-ignore lint/a11y/useSemanticElements: option cards are buttons with radio state for a larger accessible target
-                          <button
+                          <div
                             key={m.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            aria-label={`${m.name}, ${displayProviderName}`}
-                            onClick={() => selectModel(m.id)}
-                            onKeyDown={(event) => {
-                              if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-                                event.preventDefault();
-                                moveModelSelection(1);
-                              }
-                              if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-                                event.preventDefault();
-                                moveModelSelection(-1);
-                              }
-                            }}
                             style={{
                               display: 'flex',
                               alignItems: 'center',
-                              gap: 10,
-                              padding: 12,
-                              minHeight: 52,
+                              gap: 8,
+                              padding: 8,
+                              minHeight: 58,
                               background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-                              border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                              border: `1px solid ${selected || isFallback ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
                               borderRadius: 8,
-                              cursor: 'pointer',
                               minWidth: 0,
                               width: '100%',
                               color: 'var(--lk-fg)',
@@ -425,64 +549,106 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                               font: 'inherit',
                             }}
                           >
-                            <span
-                              aria-hidden="true"
-                              style={{
-                                width: 16,
-                                height: 16,
-                                borderRadius: '999px',
-                                border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
-                                background: selected ? 'var(--lk-accent)' : 'var(--lk-panel)',
-                                boxShadow: selected ? 'inset 0 0 0 4px var(--lk-accent-soft)' : 'none',
-                                flex: '0 0 auto',
+                            <button
+                              type="button"
+                              aria-pressed={selected}
+                              aria-label={`Usar ${m.name} como modelo primário`}
+                              onClick={() => selectModel(m.id)}
+                              onKeyDown={(event) => {
+                                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                                  event.preventDefault();
+                                  moveModelSelection(1);
+                                }
+                                if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                                  event.preventDefault();
+                                  moveModelSelection(-1);
+                                }
                               }}
-                            />
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                                <span
-                                  title={m.name}
-                                  style={{
-                                    fontWeight: 600,
-                                    fontSize: 13,
-                                    minWidth: 0,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  {m.name}
-                                </span>
-                                <Chip
-                                  style={{
-                                    flex: '0 1 auto',
-                                    maxWidth: '45%',
-                                    minWidth: 0,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                    fontSize: 10,
-                                  }}
-                                  title={displayProviderName}
-                                >
-                                  {displayProviderName}
-                                </Chip>
-                              </div>
-                              <div
-                                className="lk-mono"
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 10,
+                                flex: 1,
+                                minWidth: 0,
+                                border: 0,
+                                background: 'transparent',
+                                color: 'inherit',
+                                textAlign: 'left',
+                                font: 'inherit',
+                                cursor: 'pointer',
+                                padding: 4,
+                              }}
+                            >
+                              <span
+                                aria-hidden="true"
                                 style={{
-                                  marginTop: 3,
-                                  fontSize: 10.5,
-                                  color: 'var(--lk-fg-3)',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
+                                  width: 16,
+                                  height: 16,
+                                  borderRadius: '999px',
+                                  border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
+                                  background: selected ? 'var(--lk-accent)' : 'var(--lk-panel)',
+                                  boxShadow: selected ? 'inset 0 0 0 4px var(--lk-accent-soft)' : 'none',
+                                  flex: '0 0 auto',
                                 }}
-                              >
-                                {m.supportsTools ? 'usa ferramentas' : 'sem ferramentas'} · {m.supportsStreaming ? 'com streaming' : 'sem streaming'}
-                                {m.contextWindow ? ` · ${m.contextWindow.toLocaleString()} ctx` : ''}
+                              />
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                                  <span
+                                    title={m.name}
+                                    style={{
+                                      fontWeight: 600,
+                                      fontSize: 13,
+                                      minWidth: 0,
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    {m.name}
+                                  </span>
+                                  <Chip
+                                    style={{
+                                      flex: '0 1 auto',
+                                      maxWidth: '45%',
+                                      minWidth: 0,
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                      whiteSpace: 'nowrap',
+                                      fontSize: 10,
+                                    }}
+                                    title={displayProviderName}
+                                  >
+                                    {displayProviderName}
+                                  </Chip>
+                                  {isFallback ? <Chip className="lk-mono">fallback {fallbackIndex + 1}</Chip> : null}
+                                </div>
+                                <div
+                                  className="lk-mono"
+                                  style={{
+                                    marginTop: 3,
+                                    fontSize: 10.5,
+                                    color: 'var(--lk-fg-3)',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {m.supportsTools ? 'usa ferramentas' : 'sem ferramentas'} · {m.supportsStreaming ? 'com streaming' : 'sem streaming'}
+                                  {m.contextWindow ? ` · ${m.contextWindow.toLocaleString()} ctx` : ''}
+                                </div>
                               </div>
-                            </div>
-                          </button>
+                            </button>
+                            <Button
+                              variant={isFallback ? 'primary' : 'ghost'}
+                              size="sm"
+                              leftIcon={<Icon name={isFallback ? 'Check' : 'Plus'} size="sm" />}
+                              disabled={selected}
+                              title={selected ? 'O modelo primário não pode ser fallback' : isFallback ? 'Remover dos fallbacks' : 'Adicionar como fallback'}
+                              onClick={() => toggleFallbackModel(m.id)}
+                            >
+                              {isFallback ? `${fallbackIndex + 1}` : 'Fallback'}
+                            </Button>
+                          </div>
                         );
                       })}
                     </div>
@@ -554,6 +720,40 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                   updateField('frequencyPenalty', v);
                 }}
               />
+            </Card>
+
+            <Card title="Contexto" subtitle="Estratégia usada quando a conversa chega perto do limite">
+              <div style={{ display: 'grid', gap: 8 }}>
+                {contextStrategyOptions.map((option) => {
+                  const selected = contextStrategy === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setContextStrategy(option.value);
+                        updateField('contextStrategy', option.value);
+                      }}
+                      style={{
+                        width: '100%',
+                        textAlign: 'left',
+                        border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                        background: selected ? 'color-mix(in srgb, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
+                        color: 'var(--lk-fg)',
+                        borderRadius: 8,
+                        padding: '10px 12px',
+                        display: 'grid',
+                        gap: 4,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span style={{ fontSize: 13, fontWeight: 700 }}>{option.label}</span>
+                      <span style={{ fontSize: 11.5, color: 'var(--lk-fg-2)', lineHeight: 1.4 }}>{option.description}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </Card>
           </>
         )}

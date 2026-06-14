@@ -19,8 +19,17 @@ export class ConversationAdapter implements ConversationContract {
     private readonly updateConversationUseCase: UpdateConversationUseCase,
   ) {}
 
-  async create(input: { title: string; kind: ConversationKind; surface?: ConversationSurface; projectId?: UUID | null }): Promise<ConversationEntity> {
-    this.logger.info(`input=${JSON.stringify({ title: input.title, kind: input.kind, surface: input.surface, projectId: input.projectId })}`);
+  async create(input: {
+    title: string;
+    kind: ConversationKind;
+    surface?: ConversationSurface;
+    targetId?: UUID | null;
+    targetName?: string | null;
+    projectId?: UUID | null;
+  }): Promise<ConversationEntity> {
+    this.logger.info(
+      `input=${JSON.stringify({ title: input.title, kind: input.kind, surface: input.surface, targetId: input.targetId, projectId: input.projectId })}`,
+    );
     const conversation = await this.createConversationUseCase.execute(input);
     this.logger.info(`completed id=${conversation.id}`);
     return conversation;

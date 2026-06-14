@@ -30,7 +30,7 @@ export const UpsertMemoryProfileSchema = MemoryScopeSchema.extend({
 export const QueryMemoriesSchema = MemoryScopeSchema.extend({
   active: z.boolean().optional(),
   query: z.string().optional(),
-});
+}).partial({ scopeType: true, scopeId: true });
 
 export const CreateMemorySchema = MemoryScopeSchema.extend({
   memoryStrategyId: z.uuid().nullable().optional(),
@@ -102,6 +102,7 @@ export const MemoryScopeSettingResponseSchema = z.object({
   enabled: z.boolean(),
   maxContextEntries: z.number(),
   config: JsonRecordSchema.nullable().optional(),
+  lastConsolidationAt: z.coerce.date().nullable().optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
@@ -170,6 +171,7 @@ export function toMemoryScopeSettingResponse(entity: MemoryScopeSettingEntity): 
     enabled: entity.enabled,
     maxContextEntries: entity.maxContextEntries,
     config: entity.config ?? null,
+    lastConsolidationAt: entity.lastConsolidationAt ?? null,
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
   };

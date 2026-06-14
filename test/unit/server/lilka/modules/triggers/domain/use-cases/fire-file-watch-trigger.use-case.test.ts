@@ -17,6 +17,7 @@ describe('FireFileWatchTriggerUseCase', () => {
           type: TriggerType.FILE_WATCH,
           agencyId: 'agency-1',
           isActive: true,
+          folderPath: '/tmp/project',
         }),
       } as any,
       {

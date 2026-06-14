@@ -1,13 +1,15 @@
+import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
+
 export interface CreateProjectCommand {
   name: string;
   emoji?: string | null;
   description?: string | null;
   visibility: 'private' | 'shared';
-  snapshot: Record<string, unknown>;
+  snapshot: ProjectSnapshot;
 }
 
 export interface SyncProjectCommand {
   id: string;
   version: number;
-  snapshot: Record<string, unknown>;
+  snapshot: ProjectSnapshot;
 }

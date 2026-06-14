@@ -1,0 +1,89 @@
+import { expect, test } from '../agency-fixture';
+import { textResponse } from '../helpers/fixture-builders';
+
+test.describe('Agency: Sub-agency as Step', () => {
+  test('executes sub-agency steps and returns combined output to parent', async ({ agencyApi }) => {
+    // First create the inner sub-agency
+    const innerSeed = await agencyApi.seed({
+      agencyName: 'Inner Pipeline',
+      agents: ['Analyzer', 'Synthesizer'],
+      steps: [
+        { name: 'Analyze', order: 0, agentName: 'Analyzer' },
+        { name: 'Synthesize', order: 1, agentName: 'Synthesizer' },
+      ],
+    });
+
+    // Then create the outer agency that references it as a sub-agency step
+    const outerSeed = await agencyApi.seed({
+      agencyName: 'Outer Pipeline',
+      agents: ['Planner', 'Formatter'],
+      steps: [
+        { name: 'Plan', order: 0, agentName: 'Planner' },
+        { name: 'SubPipeline', order: 1, subAgencyId: innerSeed.agencyId },
+        { name: 'Format', order: 2, agentName: 'Formatter' },
+      ],
+    });
+
+    // Register fixtures for outer steps
+    await agencyApi.registerStepFixture(outerSeed.stepIds.Plan, textResponse('Plan: analyze and synthesize data'));
+
+    // Register fixtures for inner sub-agency steps
+    await agencyApi.registerStepFixture(innerSeed.stepIds.Analyze, textResponse('Analysis: found 5 patterns'));
+    await agencyApi.registerStepFixture(innerSeed.stepIds.Synthesize, textResponse('Synthesis: unified model'));
+
+    // Register fixture for final outer step
+    await agencyApi.registerStepFixture(outerSeed.stepIds.Format, textResponse('Formatted final report'));
+
+    const { id: taskId } = await agencyApi.createAndStartTask(outerSeed.agencyId, 'Process data');
+    const result = await agencyApi.waitForTask(taskId);
+
+    expect(result.status).toBe('completed');
+    expect(result.output).toContain('Formatted final report');
+
+    // Verify the sub-agency steps executed
+    const steps = result.stepExecutions ?? [];
+    const planStep = steps.find((s) => s.stepName === 'Plan');
+    expect(planStep?.status).toBe('completed');
+
+    // The sub-agency step itself should be completed
+    const subStep = steps.find((s) => s.stepName === 'SubPipeline');
+    expect(subStep?.status).toBe('completed');
+    // Its output should contain the synthesis result from the inner agency
+    expect(subStep?.output).toContain('Synthesis: unified model');
+
+    // The Format step should receive the sub-agency output
+    const formatStep = steps.find((s) => s.stepName === 'Format');
+    expect(formatStep?.status).toBe('completed');
+    expect(formatStep?.input).toContain('Synthesis: unified model');
+  });
+
+  test('sub-agency receives parent step output as input', async ({ agencyApi }) => {
+    const innerSeed = await agencyApi.seed({
+      agencyName: 'Child Agency',
+      agents: ['ChildWorker'],
+      steps: [{ name: 'ChildWork', order: 0, agentName: 'ChildWorker' }],
+    });
+
+    const outerSeed = await agencyApi.seed({
+      agencyName: 'Parent Agency',
+      agents: ['ParentWorker'],
+      steps: [
+        { name: 'ParentWork', order: 0, agentName: 'ParentWorker' },
+        { name: 'Delegate', order: 1, subAgencyId: innerSeed.agencyId },
+      ],
+    });
+
+    await agencyApi.registerStepFixture(outerSeed.stepIds.ParentWork, textResponse('Parent produced: context data'));
+    await agencyApi.registerStepFixture(innerSeed.stepIds.ChildWork, textResponse('Child result'));
+
+    const { id: taskId } = await agencyApi.createAndStartTask(outerSeed.agencyId, 'Go');
+    const result = await agencyApi.waitForTask(taskId);
+
+    expect(result.status).toBe('completed');
+
+    // Child step should have received the parent's output
+    const childSteps = result.stepExecutions?.filter((s) => s.stepName === 'ChildWork') ?? [];
+    expect(childSteps.length).toBe(1);
+    expect(childSteps[0]?.input).toContain('Parent produced: context data');
+  });
+});

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
 import type { SidebarView } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import { readStoredSidebarView, writeStoredSidebarView } from '../chatPageStorage';
 import type { ChatComposerAttachment } from '../components/ChatComposer';
@@ -189,28 +189,19 @@ export function ChatShellProvider({ children }: { children: ReactNode }) {
     [persistSidebarView],
   );
 
-  const getDraft = useCallback(
-    (key: string) => drafts[key] ?? { text: '', attachments: [] },
-    [drafts]
-  );
+  const getDraft = useCallback((key: string) => drafts[key] ?? { text: '', attachments: [] }, [drafts]);
 
-  const setDraft = useCallback(
-    (key: string, text: string, attachments: ChatComposerAttachment[]) => {
-      setDrafts((prev) => ({ ...prev, [key]: { text, attachments } }));
-    },
-    []
-  );
+  const setDraft = useCallback((key: string, text: string, attachments: ChatComposerAttachment[]) => {
+    setDrafts((prev) => ({ ...prev, [key]: { text, attachments } }));
+  }, []);
 
-  const clearDraft = useCallback(
-    (key: string) => {
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    },
-    []
-  );
+  const clearDraft = useCallback((key: string) => {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
 
   return (
     <ChatShellContext.Provider

@@ -13,6 +13,7 @@ export abstract class AiContract {
     model: ModelEntity;
     context?: WorkspaceContext;
     memoryContext?: string;
+    conversationContext?: string;
     projectId?: string;
     taskId?: string;
     taskContext?: {

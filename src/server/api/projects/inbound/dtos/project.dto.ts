@@ -1,27 +1,31 @@
 import { z } from 'zod';
+import { EMPTY_PROJECT_SNAPSHOT, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 export const CreateProjectInputSchema = z.object({
   name: z.string().min(1).max(100),
   emoji: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   visibility: z.enum(['private', 'shared']).default('private'),
-  snapshot: z.record(z.string(), z.unknown()).default({}),
+  snapshot: ProjectSnapshotSchema.default(EMPTY_PROJECT_SNAPSHOT),
 });
 export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
 
 export const UpdateSnapshotInputSchema = z.object({
   id: z.string(),
   version: z.number().int(),
-  snapshot: z.record(z.string(), z.unknown()),
+  snapshot: ProjectSnapshotSchema,
 });
 export type UpdateSnapshotInput = z.infer<typeof UpdateSnapshotInputSchema>;
 
 export const SyncProjectInputSchema = z.object({
   id: z.string(),
   version: z.number().int(),
-  snapshot: z.record(z.string(), z.unknown()),
+  snapshot: ProjectSnapshotSchema,
 });
 export type SyncProjectInput = z.infer<typeof SyncProjectInputSchema>;
+
+export const QueryProjectByIdInputSchema = z.string();
+export type QueryProjectByIdInput = z.infer<typeof QueryProjectByIdInputSchema>;
 
 export const ProjectOutputSchema = z.object({
   id: z.string(),

@@ -41,12 +41,21 @@ export class InstalledSkillCatalogSourceAdapter implements SkillCatalogSourceCon
   async install(ref: string): Promise<{ skillId: string | null }> {
     const parsed = SkillCatalogRefService.parse(ref);
     const [skill, error] = await this.querySkillByIdUseCase.execute(parsed.id);
-    if (error) return { skillId: null };
-    return { skillId: skill?.id ?? null };
+    if (!error && skill) return { skillId: skill.id };
+
+    const [skills, queryError] = await this.querySkillsUseCase.execute();
+    if (queryError || !skills) return { skillId: null };
+    const normalizedId = this.normalize(parsed.id);
+    const matchedSkill = skills.find((item) => this.normalize(item.name) === normalizedId);
+    return { skillId: matchedSkill?.id ?? null };
   }
 
   private parseScripts(files: Array<{ path: string; content: string }>) {
     const manifest = files.find((file) => basename(file.path) === 'manifest.json');
     return manifest ? SkillScriptService.parseManifestScripts(manifest.content) : [];
+  }
+
+  private normalize(value: string): string {
+    return value.trim().toLowerCase();
   }
 }

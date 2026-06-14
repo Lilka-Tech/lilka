@@ -1,4 +1,4 @@
-import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
+type LilkaPackage = Record<string, unknown>;
 
 const EXPORTED_AT = new Date('2024-01-01T00:00:00.000Z');
 

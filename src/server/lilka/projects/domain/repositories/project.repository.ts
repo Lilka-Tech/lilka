@@ -46,6 +46,14 @@ export class ProjectRepository {
     this.logger.info('completed');
   }
 
+  async markPendingSyncPush(id: string): Promise<void> {
+    await this.update(id, { pendingSyncPush: true });
+  }
+
+  async clearPendingSyncPush(id: string): Promise<void> {
+    await this.update(id, { pendingSyncPush: false });
+  }
+
   async delete(id: string): Promise<void> {
     this.logger.info(`input=${id}`);
     await this.repo.delete(id as string);

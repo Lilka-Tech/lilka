@@ -9,7 +9,7 @@ type BoundHistoryInput = {
   history: MessageEntity[];
   currentPrompt: ParsedUserPrompt[];
   model: ModelEntity;
-  maxOutputTokens?: number;
+  maxOutputTokens?: number | null;
   contextOverhead?: string[];
 };
 
@@ -22,9 +22,16 @@ export class ConversationHistoryWindowService {
   ) {}
 
   bound(input: BoundHistoryInput): MessageEntity[] {
+    return this.boundWithExclusions(input).history;
+  }
+
+  boundWithExclusions(input: BoundHistoryInput): { history: MessageEntity[]; excluded: MessageEntity[] } {
     const maxMessages = this.env.lilkaAiHistoryMaxMessages;
     const countWindow = maxMessages <= 0 ? [] : input.history.slice(-maxMessages);
+    const countExcluded = maxMessages <= 0 ? input.history : input.history.slice(0, Math.max(0, input.history.length - maxMessages));
     const tokenWindow = this.boundByModelContext(countWindow, input);
+    const tokenExcluded = countWindow.slice(0, Math.max(0, countWindow.length - tokenWindow.length));
+    const excludedById = new Map([...countExcluded, ...tokenExcluded].map((message) => [message.id, message]));
 
     this.logger.info(
       `Bound conversation history: ${JSON.stringify({
@@ -36,7 +43,7 @@ export class ConversationHistoryWindowService {
       })}`,
     );
 
-    return tokenWindow;
+    return { history: tokenWindow, excluded: [...excludedById.values()] };
   }
 
   private boundByModelContext(history: MessageEntity[], input: BoundHistoryInput): MessageEntity[] {
@@ -74,6 +81,14 @@ export class ConversationHistoryWindowService {
     );
   }
 
+  estimateMessagesTokens(messages: MessageEntity[]): number {
+    return messages.reduce((total, message) => total + this.estimateMessageTokens(message), 0);
+  }
+
+  estimateTextTokens(text: string): number {
+    return Math.ceil(text.length / 4);
+  }
+
   private estimateMessageTokens(message: MessageEntity): number {
     return this.estimateTextTokens(
       [
@@ -86,9 +101,5 @@ export class ConversationHistoryWindowService {
         .filter(Boolean)
         .join('\n'),
     );
-  }
-
-  private estimateTextTokens(text: string): number {
-    return Math.ceil(text.length / 4);
   }
 }

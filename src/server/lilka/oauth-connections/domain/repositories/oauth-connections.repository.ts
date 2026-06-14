@@ -35,6 +35,11 @@ export class OAuthConnectionsRepository {
     return result ? this.decryptEntity(result) : null;
   }
 
+  async findById(id: string): Promise<OAuthConnectionEntity | null> {
+    const result = await this.repo.findOne({ where: { id } });
+    return result ? this.decryptEntity(result) : null;
+  }
+
   async create(data: OAuthConnectionCreateData): Promise<OAuthConnectionEntity> {
     this.logger.info(`creating oauth connection for ${data.providerName}`);
     const entity = this.repo.create({

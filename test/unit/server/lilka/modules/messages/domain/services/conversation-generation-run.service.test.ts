@@ -65,6 +65,22 @@ describe('ConversationGenerationRunService', () => {
     expect(service.queryActiveByConversationId(CONVERSATION_ID)).toBeNull();
   });
 
+  it('replays only events after the requested event index', async () => {
+    const service = createService(async function* () {
+      yield { type: 'text-delta', text: 'first' };
+      yield { type: 'text-delta', text: 'second' };
+      return 'done';
+    });
+
+    const run = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'hello' } as any);
+    await waitFor(() => service.queryActiveByConversationId(CONVERSATION_ID) === null);
+
+    const observer = service.subscribe(run.runId, undefined, { fromEventIndex: 1 }) as AsyncIterator<Record<string, unknown>>;
+
+    expect(await observer.next()).toEqual({ done: false, value: { type: 'text-delta', text: 'second' } });
+    expect(await observer.next()).toEqual({ done: true, value: undefined });
+  });
+
   it('rejects a second active run for the same conversation', async () => {
     const service = createService(async function* () {
       await new Promise((resolve) => setTimeout(resolve, 50));

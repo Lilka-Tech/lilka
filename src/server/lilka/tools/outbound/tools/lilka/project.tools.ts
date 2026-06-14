@@ -164,9 +164,7 @@ export class ProjectTools {
       {
         name: 'link_agent_to_project',
         group: WORKSPACE_TOOL_GROUP,
-        description:
-          'Associate an agent with a project. ' +
-          'Creates a logical grouping for the agent within the project workspace.',
+        description: 'Associate an agent with a project. ' + 'Creates a logical grouping for the agent within the project workspace.',
         parametersSchema: {
           type: 'object',
           properties: {

@@ -4,7 +4,7 @@ import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/im
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import type { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AgentImprovementTargetContract, SkillFileImprovementTargetContract } from '../contracts/improvement-targets.contract';
+import { AgencyImprovementTargetContract, AgentImprovementTargetContract, SkillFileImprovementTargetContract } from '../contracts/improvement-targets.contract';
 import { ImprovementRepository } from '../repositories/improvement.repository';
 import { ImprovementApplicationService } from '../services/improvement-application.service';
 
@@ -29,6 +29,7 @@ export class CreateImprovementProposalUseCase {
     private readonly repository: ImprovementRepository,
     private readonly applicationService: ImprovementApplicationService,
     private readonly agentTargets: AgentImprovementTargetContract,
+    private readonly agencyTargets: AgencyImprovementTargetContract,
     private readonly skillFileTargets: SkillFileImprovementTargetContract,
   ) {}
 
@@ -36,7 +37,11 @@ export class CreateImprovementProposalUseCase {
     if (input.targetType === 'memory') {
       throw new BadRequestException('Memory changes must be handled by Memory Manager, not Improvement Manager');
     }
-    const policy = await this.repository.resolvePolicy({ scopeType: input.scopeType, scopeId: input.scopeId ?? null });
+    const policy = await this.repository.resolvePolicy({
+      scopeType: input.scopeType,
+      scopeId: input.scopeId ?? null,
+      targetType: this.policyTargetType(input.targetType),
+    });
     const proposedChange = await this.withPreviousSnapshot(input);
     const proposal = await this.repository.createProposal({
       ...input,
@@ -44,18 +49,21 @@ export class CreateImprovementProposalUseCase {
       scopeId: input.scopeId ?? null,
       status: ImprovementProposalStatus.PENDING_REVIEW,
     });
-    
+
     if (policy.mode === ImprovementPolicyMode.AUTO) {
       try {
         return await this.applicationService.apply(proposal, 'auto');
       } catch (error) {
-        this.logger.error(`Auto-apply failed for proposal ${proposal.id}: ${error instanceof Error ? error.message : String(error)}`, error instanceof Error ? error.stack : undefined);
+        this.logger.error(
+          `Auto-apply failed for proposal ${proposal.id}: ${error instanceof Error ? error.message : String(error)}`,
+          error instanceof Error ? error.stack : undefined,
+        );
         // If auto-apply fails, we return the proposal in PENDING_REVIEW state
         // so the user can review and manually apply it (and see the error).
         return proposal;
       }
     }
-    
+
     return proposal;
   }
 
@@ -72,6 +80,14 @@ export class CreateImprovementProposalUseCase {
       change.previousContent = file?.content ?? '';
     }
 
+    if (input.targetType === ImprovementTargetType.AGENCY && input.targetId && change.previousAgency === undefined) {
+      change.previousAgency = await this.agencyTargets.queryById(input.targetId);
+    }
+
     return change;
+  }
+
+  private policyTargetType(targetType: ImprovementTargetType): ImprovementTargetType {
+    return targetType === ImprovementTargetType.SKILL_FILE ? ImprovementTargetType.SKILL : targetType;
   }
 }

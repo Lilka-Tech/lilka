@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 
 @Injectable()
 export class FileSearchMapper {
-  toSearchResults(stdout: string): FilesystemSnapshotEntity[] {
-    const results: FilesystemSnapshotEntity[] = [];
+  toSearchResults(stdout: string): FilesystemEntryEntity[] {
+    const results: FilesystemEntryEntity[] = [];
     const lineRegex = /^(.+?):(\d+):(.*)$/;
 
     for (const line of stdout.split('\n')) {
@@ -16,7 +16,7 @@ export class FileSearchMapper {
       const lineNumber = Number.parseInt(match[2], 10);
       if (Number.isNaN(lineNumber)) continue;
 
-      const entity = new FilesystemSnapshotEntity();
+      const entity = new FilesystemEntryEntity();
       entity.filePath = match[1];
       entity.line = lineNumber;
       entity.content = match[3].trim();

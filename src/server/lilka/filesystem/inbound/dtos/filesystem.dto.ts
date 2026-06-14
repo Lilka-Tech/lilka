@@ -1,8 +1,4 @@
-import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
-
-export const FilesystemSchemas = createEntitySchemas(FilesystemSnapshotEntity);
 
 export const ListDirectorySchema = z.object({ path: z.string() });
 export const ReadFileSchema = z.object({ path: z.string() });
@@ -37,34 +33,8 @@ export const CopyPathSchema = z.object({
   destinationPath: z.string(),
 });
 
-export const RestoreFilesystemStateSchema = z.object({
-  snapshots: z.array(FilesystemSchemas.full.partial()),
-});
-
-export const FilesystemRestoreFailureSchema = z.object({
-  path: z.string(),
-  message: z.string(),
-});
-
-export const FilesystemRestoreResponseSchema = z.object({
-  operation: z.literal('restore'),
-  status: z.enum(['success', 'partial', 'failed']),
-  success: z.boolean(),
-  path: z.string(),
-  size: z.number(),
-  existedBefore: z.boolean(),
-  isDirectory: z.boolean(),
-  totalCount: z.number(),
-  restoredCount: z.number(),
-  failedCount: z.number(),
-  restoredPaths: z.array(z.string()),
-  failures: z.array(FilesystemRestoreFailureSchema),
-});
-
 export const FilesystemResponseSchema = z
   .object({
-    id: z.string().optional(),
-    snapshotGroupId: z.string().nullable().optional(),
     operation: z.string().nullable().optional(),
     path: z.string(),
     previousPath: z.string().nullable().optional(),
@@ -88,7 +58,6 @@ export const FilesystemResponseSchema = z
     base64: z.string().optional(),
     mimeType: z.string().optional(),
     success: z.boolean().optional(),
-    snapshotId: z.string().optional(),
     filePath: z.string().optional(),
     line: z.number().optional(),
     identical: z.boolean().optional(),
@@ -116,4 +85,3 @@ export type DeleteDirectoryInput = z.infer<typeof DeleteDirectorySchema>;
 export type CreateDirectoryInput = z.infer<typeof CreateDirectorySchema>;
 export type MovePathInput = z.infer<typeof MovePathSchema>;
 export type CopyPathInput = z.infer<typeof CopyPathSchema>;
-export type RestoreFilesystemStateInput = z.infer<typeof RestoreFilesystemStateSchema>;

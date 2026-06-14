@@ -56,7 +56,7 @@ function makeMocks() {
 
   const imported: {
     skills: string[];
-    agents: Array<{ name: string; modelId: string | null; skillIds: string[] }>;
+    agents: Array<{ name: string; modelId: string | null; bindings: Array<{ sourceKind: string; localSkillId?: string | null; localMcpId?: string | null }> }>;
     agencies: string[];
     steps: string[];
     commands: Array<{ name: string; agentId: string }>;
@@ -71,9 +71,20 @@ function makeMocks() {
   } as any;
 
   const agentImporter = {
-    importAgent: async (agent: any, _ctx: any, refs: { modelId: string | null; skillIds: string[] }) => {
+    importAgent: async (
+      agent: any,
+      _ctx: any,
+      refs: { modelId: string | null; bindings: Array<{ sourceKind: string; localSkillId?: string | null; localMcpId?: string | null }> },
+    ) => {
       const id = nextId();
-      imported.agents.push({ name: agent.name, modelId: refs.modelId, skillIds: refs.skillIds });
+      imported.agents.push({ name: agent.name, modelId: refs.modelId, bindings: refs.bindings });
+      return { id };
+    },
+  } as any;
+
+  const mcpImporter = {
+    importMcp: async () => {
+      const id = nextId();
       return { id };
     },
   } as any;
@@ -123,7 +134,7 @@ function makeMocks() {
     transaction: async (fn: any) => fn({} as any),
   } as any;
 
-  return { imported, validator, dataSource, packageResource, skillImporter, agentImporter, commandImporter, agencyImporter, stepImporter };
+  return { imported, validator, dataSource, packageResource, skillImporter, mcpImporter, agentImporter, commandImporter, agencyImporter, stepImporter };
 }
 
 function buildUseCase(m: ReturnType<typeof makeMocks>) {
@@ -133,6 +144,7 @@ function buildUseCase(m: ReturnType<typeof makeMocks>) {
     m.validator,
     m.packageResource,
     m.skillImporter,
+    m.mcpImporter,
     m.agentImporter,
     m.commandImporter,
     m.agencyImporter,
@@ -163,7 +175,34 @@ describe('ImportPackageUseCase', () => {
     expect(result.createdIds.commands).toHaveLength(1);
     expect(m.imported.agents[0].name).toBe('Imported Agent');
     expect(m.imported.agents[0].modelId).toBe('model-1');
+    expect(m.imported.agents[0].bindings).toEqual([{ sourceKind: 'local_skill', localSkillId: 'id-1', localMcpId: null }]);
     expect(m.imported.commands[0].name).toBe('Run');
+  });
+
+  it('imports an MCP package', async () => {
+    const m = makeMocks();
+    const useCase = buildUseCase(m);
+
+    const result = await useCase.execute({
+      manifestVersion: '1.0',
+      semver: '1.0.0',
+      entrypoint: { kind: 'mcp', name: 'github' },
+      type: 'mcp',
+      exportedAt: new Date(),
+      mcp: {
+        name: 'github',
+        transport: 'stdio',
+        command: 'npx',
+        args: ['-y', '@modelcontextprotocol/server-github'],
+        url: null,
+        envTemplate: { GITHUB_TOKEN: '' },
+      },
+      agents: [],
+      skills: [],
+      commands: [],
+    } as LilkaPackage);
+
+    expect(result.createdIds.mcps).toHaveLength(1);
   });
 
   it('propagates validator warnings', async () => {

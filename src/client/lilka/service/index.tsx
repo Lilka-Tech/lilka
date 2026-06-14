@@ -61,6 +61,7 @@ const createQueryClient = () =>
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
         retry: false,
+        staleTime: 30_000,
       },
     },
   });
