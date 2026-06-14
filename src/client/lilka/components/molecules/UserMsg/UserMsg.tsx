@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { MessageContent, type RenderableMessageContent } from '../MessageContent';
 
 export interface UserMsgProps {
@@ -11,7 +12,7 @@ export interface UserMsgProps {
  * UserMsg — right-aligned chat bubble with author initials avatar.
  * Mirrors mock `UserMsg` (chat-mode.jsx:146-155).
  */
-export function UserMsg({ text, authorInitials = 'YN' }: UserMsgProps) {
+export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN' }: UserMsgProps) {
   const initials = authorInitials.trim().slice(0, 2).toUpperCase() || 'YN';
   return (
     <article aria-label="Mensagem do usuário" style={{ display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: 'min(85%, 72ch)', minWidth: 0 }}>
@@ -53,4 +54,4 @@ export function UserMsg({ text, authorInitials = 'YN' }: UserMsgProps) {
       </div>
     </article>
   );
-}
+});

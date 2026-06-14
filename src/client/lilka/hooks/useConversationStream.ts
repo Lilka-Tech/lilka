@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import {
   createStreamUiState,
@@ -86,11 +87,33 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
   const [streaming, setStreaming] = useState<ConversationStreamingState | null>(null);
   const [pendingUserMessage, setPendingUserMessage] = useState<ConversationMessage | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const subscriptionRef = useRef<{ runId: string; conversationId: string; unsubscribe: () => void; resolve: () => void } | null>(null);
+  const subscriptionRef = useRef<{
+    runId: string;
+    conversationId: string;
+    unsubscribe: () => void;
+    resolve: () => void;
+    eventIndexRef: { current: number };
+  } | null>(null);
   const visibleConversationIdRef = useRef(conversationId);
+  const projectIdRef = useRef<string | null>(null);
+  const streamingRef = useRef<ConversationStreamingState | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const throttledSetStreaming = useCallback((state: ConversationStreamingState | null) => {
+    streamingRef.current = state;
+    if (!rafIdRef.current) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        setStreaming(streamingRef.current ? { ...streamingRef.current } : null);
+        rafIdRef.current = null;
+      });
+    }
+  }, []);
   const conversationAgentId =
     conversation.data?.kind === ConversationKind.AGENT && typeof conversation.data.targetId === 'string' ? conversation.data.targetId : undefined;
   const resolvedAgentId = agentId ?? conversationAgentId;
+
+  useEffect(() => {
+    projectIdRef.current = typeof conversation.data?.projectId === 'string' ? conversation.data.projectId : null;
+  }, [conversation.data?.projectId]);
 
   useEffect(() => {
     visibleConversationIdRef.current = conversationId;
@@ -110,6 +133,10 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
       subscriptionRef.current?.unsubscribe();
       subscriptionRef.current?.resolve();
       subscriptionRef.current = null;
+      if (rafIdRef.current) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
     };
   }, []);
 
@@ -121,6 +148,11 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
     current?.unsubscribe();
     current?.resolve();
     subscriptionRef.current = null;
+    if (rafIdRef.current) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    streamingRef.current = null;
     setStreaming(null);
     setPendingUserMessage(null);
   }, []);
@@ -156,6 +188,10 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
             utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
             utils.conversationRouter.queryConversations.invalidate(),
           ]).finally(() => {
+            const projectId = projectIdRef.current;
+            if (projectId) {
+              projectSyncOrchestrator.markDirtyAndSchedule(projectId);
+            }
             if (isVisibleConversation) {
               setPendingUserMessage(null);
               setStreaming(null);
@@ -174,18 +210,24 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
           })
           .then((run) => {
             if (settled) return;
+            const eventIndexRef = { current: 0 };
+            const replaceSubscription = (sub: { unsubscribe: () => void }) => {
+              subscriptionRef.current = { runId: run.runId, conversationId, unsubscribe: () => sub.unsubscribe(), resolve: settle, eventIndexRef };
+            };
             const sub = subscribeConversationGeneration({
               runId: run.runId,
               conversationId,
               streamState,
               agencySteps,
+              eventIndexRef,
               settle,
               isCurrentConversation: () => visibleConversationIdRef.current === conversationId,
+              replaceSubscription,
               setError,
-              setStreaming,
+              setStreaming: throttledSetStreaming,
               utils,
             });
-            subscriptionRef.current = { runId: run.runId, conversationId, unsubscribe: () => sub.unsubscribe(), resolve: settle };
+            replaceSubscription(sub);
           })
           .catch((err: unknown) => {
             setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
@@ -193,7 +235,7 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
           });
       });
     },
-    [context, conversationId, resolvedAgentId, utils],
+    [context, conversationId, resolvedAgentId, utils, throttledSetStreaming],
   );
 
   return {
@@ -211,16 +253,20 @@ function subscribeConversationGeneration(input: {
   conversationId: string;
   streamState: ReturnType<typeof createStreamUiState>;
   agencySteps: ConversationAgencyStep[];
+  eventIndexRef: { current: number };
   settle: () => void;
   isCurrentConversation: () => boolean;
+  replaceSubscription: (subscription: { unsubscribe: () => void }) => void;
   setError: (error: Error | null) => void;
   setStreaming: (state: ConversationStreamingState | null) => void;
   utils: ReturnType<typeof trpc.useUtils>;
+  fromEventIndex?: number;
 }) {
   return trpcClient.messageRouter.subscribeConversationGeneration.subscribe(
-    { runId: input.runId },
+    { runId: input.runId, fromEventIndex: input.fromEventIndex ?? input.eventIndexRef.current },
     {
       onData: (part) => {
+        input.eventIndexRef.current += 1;
         if (!input.isCurrentConversation()) return;
         if (!part || typeof part !== 'object') return;
         const p = part as { type?: string } & Record<string, unknown>;
@@ -270,15 +316,31 @@ function subscribeConversationGeneration(input: {
       },
       onError: (err: unknown) => {
         if (!input.isCurrentConversation()) return;
-        input.setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
-        input.settle();
+        void recoverSubscriptionOrSettle(input, err);
       },
       onComplete: () => {
         if (!input.isCurrentConversation()) return;
-        input.settle();
+        void recoverSubscriptionOrSettle(input);
       },
     },
   );
+}
+
+async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeConversationGeneration>[0], transportError?: unknown): Promise<void> {
+  const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId: input.conversationId }).catch(() => null);
+  if (input.isCurrentConversation() && activeRun?.runId === input.runId && (activeRun.status === 'pending' || activeRun.status === 'running')) {
+    const nextSubscription = subscribeConversationGeneration({
+      ...input,
+      fromEventIndex: input.eventIndexRef.current,
+    });
+    input.replaceSubscription(nextSubscription);
+    return;
+  }
+
+  if (transportError) {
+    input.setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(transportError))));
+  }
+  input.settle();
 }
 
 function buildPendingUserMessage(userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>): ConversationMessage {

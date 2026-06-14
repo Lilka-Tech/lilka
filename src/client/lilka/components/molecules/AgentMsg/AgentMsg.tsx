@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { memo, useId, useMemo, useState } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -43,7 +43,7 @@ export interface AgentMsgProps {
  * `react-markdown` (the mock used inline regex string replacement, which is
  * unsafe and not flexible enough for full GFM support).
  */
-export function AgentMsg({
+export const AgentMsg = memo(function AgentMsg({
   agentName,
   agentColor,
   agentAvatar,
@@ -57,7 +57,7 @@ export function AgentMsg({
   groupByAgent = false,
   hideIdentity = false,
 }: AgentMsgProps) {
-  const markdownComponents = buildMarkdownComponents(compact);
+  const markdownComponents = useMemo(() => buildMarkdownComponents(compact), [compact]);
   const displayBody = stripInlineReasoningTags(messageContentToText(body));
   const renderParts = useMemo(() => buildRenderParts(parts, displayBody, tools), [parts, displayBody, tools]);
   const displayAgentName = agentName.trim() || 'Agente';
@@ -156,7 +156,7 @@ export function AgentMsg({
       </div>
     </article>
   );
-}
+});
 
 function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string, tools: AgentMsgToolCall[]): AgentMsgPart[] {
   const meaningfulParts = parts?.filter((part) => part.type === 'tool-call' || part.text.trim().length > 0);

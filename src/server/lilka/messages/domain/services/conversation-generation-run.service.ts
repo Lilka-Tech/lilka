@@ -39,6 +39,8 @@ export class ConversationGenerationRunService {
   private readonly runs = new Map<UUID, ConversationGenerationRun>();
   private readonly activeByConversationId = new Map<UUID, UUID>();
   private readonly emitter = new EventEmitter();
+  private static readonly RUN_TTL_MS = 5 * 60 * 1000; // 5 minutes after completion
+  private cleanupTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private readonly generateConversationStreamUseCase: GenerateConversationStreamUseCase,
@@ -46,6 +48,21 @@ export class ConversationGenerationRunService {
     private readonly logger: PinoLogger,
   ) {
     this.emitter.setMaxListeners(100);
+    this.cleanupTimer = setInterval(() => this.pruneCompletedRuns(), 60_000);
+  }
+
+  onModuleDestroy(): void {
+    if (this.cleanupTimer) clearInterval(this.cleanupTimer);
+  }
+
+  private pruneCompletedRuns(): void {
+    const now = Date.now();
+    for (const [runId, run] of this.runs) {
+      if (this.isActive(run)) continue;
+      if (run.completedAt && now - new Date(run.completedAt).getTime() > ConversationGenerationRunService.RUN_TTL_MS) {
+        this.runs.delete(runId);
+      }
+    }
   }
 
   async start(input: StartConversationGenerationInput): Promise<ConversationGenerationRunSnapshot> {
@@ -108,8 +125,9 @@ export class ConversationGenerationRunService {
     return this.toResponse(run);
   }
 
-  async *subscribe(runId: UUID, signal?: AbortSignal): AsyncIterable<MessageStreamChunk> {
-    this.logger.info(`input=runId="${runId}"`);
+  async *subscribe(runId: UUID, signal?: AbortSignal, options?: { fromEventIndex?: number }): AsyncIterable<MessageStreamChunk> {
+    const fromEventIndex = Math.max(0, options?.fromEventIndex ?? 0);
+    this.logger.info(`input=runId="${runId}", fromEventIndex=${fromEventIndex}`);
     const run = this.requireRun(runId);
     const iterator = on(this.emitter, this.eventName(runId)) as AsyncIterableIterator<[ConversationGenerationInternalEvent]>;
     const abortCleanup = () => {
@@ -118,7 +136,7 @@ export class ConversationGenerationRunService {
     signal?.addEventListener('abort', abortCleanup);
 
     try {
-      for (const chunk of run.events) yield chunk;
+      for (const chunk of run.events.slice(fromEventIndex)) yield chunk;
       if (!this.isActive(run)) return;
       for await (const [event] of iterator) {
         if (event.kind === 'done') return;

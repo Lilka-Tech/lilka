@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
+import { InactivityDebounceService } from '@/server/lilka/scheduler/domain/services/inactivity-debounce.service';
 import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -14,10 +15,12 @@ export class UpdateMessageUseCase {
     private readonly messagesRepository: MessagesRepository,
     @InjectPinoLogger(UpdateMessageUseCase.name)
     private readonly logger: PinoLogger,
+    private readonly inactivityDebounce: InactivityDebounceService,
     @Optional() private readonly improvementSignals?: ImprovementSignalContract,
   ) {}
 
   async execute({ id, ...data }: DeepPartial<MessageEntity> & { id: UUID }): Promise<MessageEntity> {
+    this.inactivityDebounce.resetTimer();
     this.logger.info(`Updating message: ${JSON.stringify({ id })}`);
 
     const shouldCaptureSignal = this.improvementSignals && (data.content !== undefined || data.input !== undefined || data.output !== undefined);
