@@ -5,14 +5,16 @@ export type TaskStepMessageContext = {
   agentId: string;
   agentName?: string | null;
   agencyId?: string | null;
+  allowedNextStepIds: string[];
   agencyWorkflow?: {
     name: string;
     description: string;
     members: Array<{
       stepId: string;
       stepName: string;
-      roleDescription: string | null;
+      stepDescription: string | null;
       agentName: string;
+      allowedNextStepIds: string[];
     }>;
   } | null;
 };

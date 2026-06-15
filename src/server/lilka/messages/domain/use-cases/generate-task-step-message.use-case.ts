@@ -98,6 +98,7 @@ export class GenerateTaskStepMessageUseCase {
       stepDescription: step.description,
       inputSource: input.inputSource,
       agencyWorkflow: (step as any).agencyWorkflow,
+      allowedNextStepIds: (step as any).allowedNextStepIds,
     });
 
     const model = agent.model;
@@ -233,8 +234,15 @@ export class GenerateTaskStepMessageUseCase {
     agencyWorkflow?: {
       name: string;
       description: string;
-      members: Array<{ stepId: string; stepName: string; roleDescription: string | null; agentName: string }>;
+      members: Array<{
+        stepId: string;
+        stepName: string;
+        stepDescription: string | null;
+        agentName: string;
+        allowedNextStepIds: string[];
+      }>;
     } | null;
+    allowedNextStepIds?: string[];
   }): string {
     const sections = [
       ['Task step', input.stepName ?? 'Unspecified step'],
@@ -248,13 +256,20 @@ export class GenerateTaskStepMessageUseCase {
         '',
         'Team Members:',
         ...input.agencyWorkflow.members.map(
-          (m) => `- ${m.agentName} (Role: ${m.stepName}${m.roleDescription ? ` - ${m.roleDescription}` : ''}) [stepId: ${m.stepId}]`,
+          (m) => `- ${m.agentName} (Role: ${m.stepName}${m.stepDescription ? ` - ${m.stepDescription}` : ''}) [stepId: ${m.stepId}]`,
         ),
         '',
         'GUIDELINES:',
         '1. You are part of this team. Collaborate effectively to achieve the overall goal.',
-        '2. You can use the "send_task" tool to continue the workflow by sending tasks or feedback to specific team members using their stepId.',
-        '3. If you do not specify a targetStepId in "send_task", the task will automatically proceed to the next member in the sequence.',
+        '2. You can use the "send_task" tool to route the workflow by sending tasks or feedback to specific team members using their stepId.',
+        '3. Your allowed destinations are limited. You can only send tasks to the following stepIds:',
+        ...(input.allowedNextStepIds?.length
+          ? input.allowedNextStepIds.map((id) => {
+              const member = input.agencyWorkflow?.members.find((m) => m.stepId === id);
+              return `   - ${id} (${member?.stepName ?? 'Unknown step'})`;
+            })
+          : ['   - [Sequential Next Step] (If you omit targetStepId, it will automatically proceed to the next sequence)']),
+        '4. If you do not specify a targetStepId in "send_task", the task will automatically proceed to the next member in the sequence.',
       ].join('\n');
       sections.push(['Team Overview', teamOverview]);
     }

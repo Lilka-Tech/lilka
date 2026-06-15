@@ -6,7 +6,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/components/FlowCanvas';
+import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/utils/agency-ui.helpers';
 
 export interface StepExecutionCardData {
   key: string;

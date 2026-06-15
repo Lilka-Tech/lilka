@@ -11,7 +11,6 @@ import { QueryStepByIdUseCase } from './domain/use-cases/query-step-by-id.use-ca
 import { QueryStepsUseCase } from './domain/use-cases/query-steps.use-case';
 import { QueryStepsByAgencyUseCase } from './domain/use-cases/query-steps-by-agency.use-case';
 import { UpdateStepUseCase } from './domain/use-cases/update-step.use-case';
-import { QualityGateValidator } from './domain/validators/quality-gate.validator';
 import { StepReferenceValidator } from './domain/validators/step-reference.validator';
 import { StepRouter } from './inbound/routers/step.router';
 
@@ -20,7 +19,6 @@ import { StepRouter } from './inbound/routers/step.router';
   providers: [
     StepRouter,
     StepRepository,
-    QualityGateValidator,
     StepReferenceValidator,
     QueryStepsUseCase,
     QueryStepByIdUseCase,

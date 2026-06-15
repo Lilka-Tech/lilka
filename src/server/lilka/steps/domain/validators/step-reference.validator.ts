@@ -20,8 +20,11 @@ export class StepReferenceValidator {
     await this.assertAgentExists(data.agentId);
     await this.assertAgencyExists(data.subAgencyId, 'subAgencyId');
     await this.assertStepReference(data.parentId, data.agencyId, 'parentId');
-    if (!data.isQualityGate) {
-      await this.assertStepReference(data.returnToStepId, data.agencyId, 'returnToStepId');
+    
+    if (data.allowedNextStepIds) {
+      for (const nextStepId of data.allowedNextStepIds) {
+        await this.assertStepReference(nextStepId, data.agencyId, 'allowedNextStepIds');
+      }
     }
 
     const order = data.order ?? (await this.resolveNextOrder(data.agencyId, data.parentId ?? null));
@@ -41,8 +44,11 @@ export class StepReferenceValidator {
     const parentId = data.parentId === null ? undefined : data.parentId;
     await this.assertStepReference(parentId, existing.agencyId, 'parentId');
 
-    const returnToStepId = data.returnToStepId === null ? undefined : data.returnToStepId;
-    await this.assertStepReference(returnToStepId, existing.agencyId, 'returnToStepId');
+    if (data.allowedNextStepIds) {
+      for (const nextStepId of data.allowedNextStepIds) {
+        await this.assertStepReference(nextStepId, existing.agencyId, 'allowedNextStepIds');
+      }
+    }
 
     if (data.order !== undefined) {
       const targetParentId = data.parentId !== undefined ? data.parentId : (existing.parentId ?? null);
@@ -64,7 +70,7 @@ export class StepReferenceValidator {
     await this.agentRepository.findAgentById(id as UUID);
   }
 
-  private async assertStepReference(id: string | undefined | null, agencyId: string, field: 'parentId' | 'returnToStepId'): Promise<void> {
+  private async assertStepReference(id: string | undefined | null, agencyId: string, field: 'parentId' | 'allowedNextStepIds'): Promise<void> {
     if (!id) return;
     this.logger.info(`validating ${field}=${id}`);
     const step = await this.stepRepository.findById(id);

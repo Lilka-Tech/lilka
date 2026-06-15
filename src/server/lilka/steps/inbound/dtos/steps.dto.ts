@@ -18,8 +18,7 @@ export const CreateStepSchema = z
     order: z.number().optional(),
     parentId: UuidSchema.optional(),
     numberOfReexecutions: z.number().optional(),
-    isQualityGate: z.boolean().optional(),
-    returnToStepId: UuidSchema.optional(),
+    allowedNextStepIds: z.array(z.string().uuid()).optional(),
     maxRetries: z.number().int().min(1).max(10).optional(),
   })
   .strict();
@@ -34,8 +33,7 @@ export const UpdateStepSchema = z
     subAgencyId: UuidSchema.nullable().optional(),
     parentId: UuidSchema.nullable().optional(),
     numberOfReexecutions: z.number().optional(),
-    isQualityGate: z.boolean().optional(),
-    returnToStepId: UuidSchema.nullable().optional(),
+    allowedNextStepIds: z.array(z.string().uuid()).optional(),
     maxRetries: z.number().int().min(1).max(10).optional(),
   })
   .strict();
@@ -54,8 +52,7 @@ export const StepResponseSchema: z.ZodType<{
   agentId?: string | null;
   subAgencyId?: string | null;
   parentId?: string | null;
-  isQualityGate?: boolean;
-  returnToStepId?: string | null;
+  allowedNextStepIds: string[];
   maxRetries?: number;
   parallelChildren?: StepResponse[];
 }> = z
@@ -69,8 +66,7 @@ export const StepResponseSchema: z.ZodType<{
     agentId: UuidSchema.nullable().optional(),
     subAgencyId: UuidSchema.nullable().optional(),
     parentId: UuidSchema.nullable().optional(),
-    isQualityGate: z.boolean().optional(),
-    returnToStepId: UuidSchema.nullable().optional(),
+    allowedNextStepIds: z.array(z.string().uuid()).default([]),
     maxRetries: z.number().optional(),
     parallelChildren: z.array(z.lazy(() => StepResponseSchema)).optional(),
   })
@@ -109,8 +105,7 @@ export function toStepResponse(entity: StepEntity): StepResponse {
     agentId: entity.agentId ?? null,
     subAgencyId: entity.subAgencyId ?? null,
     parentId: entity.parentId ?? null,
-    isQualityGate: entity.isQualityGate,
-    returnToStepId: entity.returnToStepId ?? null,
+    allowedNextStepIds: entity.allowedNextStepIds ?? [],
     maxRetries: entity.maxRetries,
     parallelChildren: entity.parallelChildren?.map((child) => toStepResponse(child)),
   };

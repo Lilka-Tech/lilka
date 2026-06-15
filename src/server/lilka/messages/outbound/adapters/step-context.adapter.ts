@@ -25,14 +25,13 @@ export class StepContextAdapter implements StepContextContract {
           agencyWorkflow = {
             name: agency.name,
             description: agency.description,
-            members: (agency.steps ?? [])
-              .filter((s) => s.agentId || s.agent)
-              .map((s) => ({
-                stepId: s.id,
-                stepName: s.name,
-                roleDescription: s.description ?? null,
-                agentName: s.agent?.name ?? 'Unknown Agent',
-              })),
+            members: (agency.steps ?? []).map((s) => ({
+              stepId: s.id,
+              stepName: s.name,
+              stepDescription: s.description ?? null,
+              agentName: s.agent?.name ?? 'Unknown Agent',
+              allowedNextStepIds: s.allowedNextStepIds ?? [],
+            })),
           };
         }
       } catch (e) {
@@ -47,6 +46,7 @@ export class StepContextAdapter implements StepContextContract {
       agentId,
       agentName: step.agent?.name ?? null,
       agencyId: step.agencyId ?? null,
+      allowedNextStepIds: step.allowedNextStepIds ?? [],
       agencyWorkflow,
     };
   }

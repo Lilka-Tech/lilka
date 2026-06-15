@@ -54,8 +54,7 @@ function sortSteps(steps: StepResponse[]): StepResponse[] {
   return [...steps].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
 
-function getStepKind(step: StepResponse, steps: StepResponse[]): 'agent' | 'subagency' | 'condition' | 'parallel' {
-  if (step.isQualityGate) return 'condition';
+function getStepKind(step: StepResponse, steps: StepResponse[]): 'agent' | 'subagency' | 'parallel' {
   if (steps.some((candidate) => candidate.parentId === step.id)) return 'parallel';
   if (step.subAgencyId) return 'subagency';
   return 'agent';
@@ -70,6 +69,7 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
   const renderStep = (step: StepResponse) => {
     const kind = getStepKind(step, steps);
     const children = sortSteps(steps.filter((s) => s.parentId === step.id));
+    const allowedNextStepNames = step.allowedNextStepIds?.map((id) => steps.find((s) => s.id === id)?.name).filter(Boolean) as string[] | undefined;
 
     return (
       <div key={step.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -80,6 +80,7 @@ export function TeamRosterList({ agencyId, selectedStepId, onSelectStep, onAddSt
           agentId={step.agentId}
           subAgencyId={step.subAgencyId}
           kind={kind}
+          allowedNextStepNames={allowedNextStepNames}
           active={selectedStepId === step.id}
           onClick={() => onSelectStep(step.id)}
         />

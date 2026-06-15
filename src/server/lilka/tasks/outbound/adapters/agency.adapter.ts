@@ -14,8 +14,7 @@ type SharedStepSource = {
   subAgency?: { id: string; name: string } | null;
   parentId?: string | null;
   numberOfReexecutions?: number | null;
-  isQualityGate?: boolean;
-  returnToStepId?: string | null;
+  allowedNextStepIds?: string[];
   maxRetries?: number;
   parallelChildren?: SharedStepSource[];
 };
@@ -58,8 +57,7 @@ export class AgencyAdapter implements AgencyContract {
       subAgency: step.subAgency ? { id: step.subAgency.id, name: step.subAgency.name } : null,
       parentId: step.parentId ?? null,
       numberOfReexecutions: step.numberOfReexecutions ?? null,
-      isQualityGate: step.isQualityGate,
-      returnToStepId: step.returnToStepId ?? null,
+      allowedNextStepIds: step.allowedNextStepIds ?? [],
       maxRetries: step.maxRetries,
       parallelChildren: step.parallelChildren?.map((child) => this.toSharedStep(child)),
     };

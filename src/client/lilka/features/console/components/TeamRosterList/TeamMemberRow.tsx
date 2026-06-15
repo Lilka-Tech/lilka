@@ -8,7 +8,8 @@ export interface TeamMemberRowProps {
   description?: string | null;
   agentId?: string | null;
   subAgencyId?: string | null;
-  kind: 'agent' | 'subagency' | 'condition' | 'parallel';
+  kind: 'agent' | 'subagency' | 'parallel';
+  allowedNextStepNames?: string[];
   active?: boolean;
   onClick: () => void;
 }
@@ -87,12 +88,24 @@ const subtitleStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
-export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kind, active = false, onClick }: TeamMemberRowProps) {
+const routesStyle: CSSProperties = {
+  fontSize: 11,
+  color: 'var(--lk-accent)',
+  fontWeight: 500,
+  marginTop: 2,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 4,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kind, allowedNextStepNames, active = false, onClick }: TeamMemberRowProps) {
   const avatarText = pickAgentAvatar(name);
   const color = pickAgentColor(agentId ?? subAgencyId ?? id);
 
   const getIcon = (): IconName | null => {
-    if (kind === 'condition') return 'Sparkles'; // Quality Gate
     if (kind === 'subagency') return 'Layers';
     if (kind === 'parallel') return 'Branch';
     return null;
@@ -115,7 +128,7 @@ export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kin
       <div
         style={{
           ...avatarStyle,
-          background: kind === 'condition' ? 'var(--lk-accent)' : color,
+          background: color,
         }}
       >
         {icon ? <Icon name={icon} size="sm" /> : avatarText}
@@ -126,6 +139,12 @@ export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kin
           <span style={stepIdStyle}>{id}</span>
         </div>
         {description && <div style={subtitleStyle}>{description}</div>}
+        {allowedNextStepNames && allowedNextStepNames.length > 0 && (
+          <div style={routesStyle}>
+            <Icon name="Arrow" size="sm" style={{ flexShrink: 0 }} />
+            {allowedNextStepNames.join(', ')}
+          </div>
+        )}
       </div>
     </button>
   );

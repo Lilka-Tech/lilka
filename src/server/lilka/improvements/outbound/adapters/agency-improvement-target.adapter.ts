@@ -39,8 +39,7 @@ export class AgencyImprovementTargetAdapter implements AgencyImprovementTargetCo
         agentId: step.agentId,
         subAgencyId: step.subAgencyId,
         parentId: step.parentId,
-        isQualityGate: step.isQualityGate,
-        returnToStepId: step.returnToStepId,
+        allowedNextStepIds: step.allowedNextStepIds,
         maxRetries: step.maxRetries,
         numberOfReexecutions: step.numberOfReexecutions,
       })),
@@ -72,24 +71,20 @@ export class AgencyImprovementTargetAdapter implements AgencyImprovementTargetCo
     if (proposedSteps.length === 0) throw new BadRequestException('proposedChange.steps must include at least one step');
 
     const currentSteps = await this.stepRepository.findByAgencyIdOrdered(agencyId, false);
-    for (const step of currentSteps.slice().sort((a, b) => Number(b.isQualityGate) - Number(a.isQualityGate) || (b.order ?? 0) - (a.order ?? 0))) {
+    for (const step of currentSteps.slice().sort((a, b) => (b.order ?? 0) - (a.order ?? 0))) {
       await this.deleteStepUseCase.execute(step.id);
     }
 
     const createdIds = new Map<string, UUID>();
     const sortedSteps = proposedSteps.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    const regularSteps = sortedSteps.filter((step) => !step.isQualityGate);
-    const qualityGateSteps = sortedSteps.filter((step) => step.isQualityGate);
 
-    await this.createResolvableSteps(agencyId, regularSteps, createdIds, false);
-    await this.createResolvableSteps(agencyId, qualityGateSteps, createdIds, true);
+    await this.createResolvableSteps(agencyId, sortedSteps, createdIds);
   }
 
   private async createResolvableSteps(
     agencyId: UUID,
     steps: ImprovementAgencyTargetStep[],
     createdIds: Map<string, UUID>,
-    requireReturnStep: boolean,
   ): Promise<void> {
     const pending = [...steps];
 
@@ -98,33 +93,40 @@ export class AgencyImprovementTargetAdapter implements AgencyImprovementTargetCo
 
       for (let index = 0; index < pending.length; index += 1) {
         const step = pending[index];
-        const parentId = this.resolveOptionalStepReference(step.parentId, step.parentKey, createdIds);
-        const returnToStepId = this.resolveOptionalStepReference(step.returnToStepId, step.returnToStepKey, createdIds);
+        const parentId = this.resolveOptionalStepReference(step.parentId ? (step.parentId as UUID) : null, step.parentKey, createdIds);
+        
+        let allowedNextStepIds: string[] | undefined = undefined;
+        if (step.allowedNextStepIds || step.allowedNextStepKeys) {
+          allowedNextStepIds = [
+            ...(step.allowedNextStepIds || []),
+            ...(step.allowedNextStepKeys?.map(k => createdIds.get(k)).filter(Boolean) as string[] || [])
+          ];
+        }
+
         if (step.parentKey && !parentId) continue;
-        if (requireReturnStep && step.returnToStepKey && !returnToStepId) continue;
+        if (step.allowedNextStepKeys && step.allowedNextStepKeys.length > 0 && !step.allowedNextStepKeys.every(k => createdIds.has(k))) continue;
 
         const created = await this.createStepUseCase.execute({
           agencyId,
           name: this.requiredStepName(step),
           description: step.description ?? undefined,
           order: step.order ?? 0,
-          agentId: step.agentId ?? undefined,
-          subAgencyId: step.subAgencyId ?? undefined,
+          agentId: step.agentId ? (step.agentId as UUID) : undefined,
+          subAgencyId: step.subAgencyId ? (step.subAgencyId as UUID) : undefined,
           parentId: parentId ?? undefined,
           numberOfReexecutions: step.numberOfReexecutions ?? undefined,
-          isQualityGate: step.isQualityGate ?? false,
-          returnToStepId: returnToStepId ?? undefined,
+          allowedNextStepIds: allowedNextStepIds,
           maxRetries: step.maxRetries ?? undefined,
         });
 
         const key = step.key ?? step.id ?? step.name;
-        createdIds.set(key, created.id);
+        if (key) createdIds.set(key, created.id);
         pending.splice(index, 1);
         index -= 1;
       }
 
       if (pending.length === initialLength) {
-        throw new BadRequestException('proposedChange.steps contains parentKey or returnToStepKey references that cannot be resolved');
+        throw new BadRequestException('proposedChange.steps contains parentKey or allowedNextStepKeys references that cannot be resolved');
       }
     }
   }

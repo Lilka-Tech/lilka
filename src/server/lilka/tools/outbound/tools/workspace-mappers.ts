@@ -44,9 +44,7 @@ export interface WorkspaceStepSummary {
   subAgencyId: string | null;
   subAgencyName: string | null;
   numberOfReexecutions: number | null;
-  isQualityGate: boolean;
-  returnToStepId: string | null;
-  returnToStepName: string | null;
+  allowedNextStepIds: string[];
   maxRetries: number;
 }
 
@@ -154,9 +152,7 @@ export class WorkspaceToolsMappers {
       subAgencyId: step.subAgency?.id ?? null,
       subAgencyName: step.subAgency?.name ?? null,
       numberOfReexecutions: step.numberOfReexecutions ?? null,
-      isQualityGate: step.isQualityGate,
-      returnToStepId: step.returnToStep?.id ?? step.returnToStepId ?? null,
-      returnToStepName: step.returnToStep?.name ?? null,
+      allowedNextStepIds: step.allowedNextStepIds ?? [],
       maxRetries: step.maxRetries,
     };
   }

@@ -11,7 +11,7 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../../utils/agency-ui.helpers';
 
-type StepKind = 'agent' | 'parallel' | 'condition' | 'subagency';
+type StepKind = 'agent' | 'parallel' | 'subagency';
 type BranchKind = 'agent' | 'subagency';
 
 interface AddStepDraft {
@@ -19,7 +19,7 @@ interface AddStepDraft {
   agentId: string;
   subAgencyId: string;
   task: string;
-  returnToStepId: string;
+  allowedNextStepIds: string[];
   branchKind: BranchKind;
   branchAgentId: string;
   branchSubAgencyId: string;
@@ -113,6 +113,16 @@ const errorStyle: CSSProperties = {
   marginBottom: 16,
 };
 
+const cardStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+  padding: 12,
+  borderRadius: 8,
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
+};
+
 const typeButtonStyle: CSSProperties = {
   height: 32,
   borderRadius: 6,
@@ -135,7 +145,6 @@ function sortSteps(steps: StepResponse[]): StepResponse[] {
 }
 
 function getStepKind(step: StepResponse, steps: StepResponse[]): StepKind {
-  if (step.isQualityGate) return 'condition';
   if (steps.some((candidate) => candidate.parentId === step.id)) return 'parallel';
   if (step.subAgencyId) return 'subagency';
   return 'agent';
@@ -147,19 +156,18 @@ function getBranchKind(step: StepResponse): BranchKind {
 
 function stepKindLabel(kind: StepKind): string {
   if (kind === 'parallel') return 'Paralelo';
-  if (kind === 'condition') return 'Condição';
   if (kind === 'subagency') return 'Subagência';
   return 'Agente';
 }
 
-function defaultAddDraft(agents: AgentResponse[], agencies: AgencyResponse[], currentAgencyId: string, returnToStepId = ''): AddStepDraft {
+function defaultAddDraft(agents: AgentResponse[], agencies: AgencyResponse[], currentAgencyId: string, allowedNextStepIds: string[] = []): AddStepDraft {
   const subAgencyId = agencies.find((agency) => agency.id !== currentAgencyId)?.id ?? '';
   return {
     kind: 'agent',
     agentId: agents[0]?.id ?? '',
     subAgencyId,
     task: '',
-    returnToStepId,
+    allowedNextStepIds,
     branchKind: 'agent',
     branchAgentId: agents[0]?.id ?? '',
     branchSubAgencyId: subAgencyId,
@@ -239,7 +247,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
     setName(step.name ?? '');
     setTask(step.description ?? '');
     setMaxRetries(String(step.maxRetries ?? 3));
-    setAddDraft(defaultAddDraft(agents, agencies, agencyId, nextStepReturnOptions.at(-1)?.id ?? ''));
+    setAddDraft(defaultAddDraft(agents, agencies, agencyId, [nextStepReturnOptions.at(-1)?.id].filter(Boolean) as string[]));
     setBranchDraft(defaultBranchDraft(agents, agencies, agencyId));
     setErrorMessage(null);
   }, [agencyId, agencies, agents, nextStepReturnOptions, step]);
@@ -291,6 +299,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         name: buildStepName('agent', draft),
         agentId: draft.agentId,
         description: draft.task,
+        allowedNextStepIds: draft.allowedNextStepIds,
       });
       onStepCreated?.(created.id);
       return;
@@ -302,20 +311,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
         name: buildStepName('subagency', draft),
         subAgencyId: draft.subAgencyId,
         description: draft.task,
-      });
-      onStepCreated?.(created.id);
-      return;
-    }
-    if (draft.kind === 'condition') {
-      if (!draft.agentId) return setErrorMessage('Selecione o agente que avaliará a condição.');
-      if (!draft.returnToStepId) return setErrorMessage('Selecione para qual passo a condição deve voltar.');
-      const created = await createStep.mutateAsync({
-        ...base,
-        name: 'Condição',
-        agentId: draft.agentId,
-        description: draft.task,
-        isQualityGate: true,
-        returnToStepId: draft.returnToStepId,
+        allowedNextStepIds: draft.allowedNextStepIds,
       });
       onStepCreated?.(created.id);
       return;
@@ -325,6 +321,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
     const parent = await createStep.mutateAsync({
       ...base,
       name: 'Paralelo',
+      allowedNextStepIds: draft.allowedNextStepIds,
     });
     const branchPayload =
       draft.branchKind === 'subagency'
@@ -704,70 +701,6 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
             </>
           )}
 
-          {stepKind === 'condition' && (
-            <>
-              <Field label="Agente Avaliador">
-                <SelectWrap>
-                  <select
-                    aria-label="Agente avaliador da condição"
-                    value={step.agentId ?? ''}
-                    onChange={(event) => updateConditionAgent(event.target.value)}
-                    style={selectStyle}
-                  >
-                    <option value="">Selecione o agente avaliador</option>
-                    {agents.map((agent) => (
-                      <option key={agent.id} value={agent.id}>
-                        {agent.name}
-                      </option>
-                    ))}
-                  </select>
-                </SelectWrap>
-              </Field>
-              <Field label="Critério de Aceite / Condição">
-                <textarea
-                  aria-label="Condição que o agente avaliará"
-                  value={task}
-                  onChange={(event) => setTask(event.target.value)}
-                  onBlur={commitTextFields}
-                  style={textareaStyle}
-                  placeholder="Ex: Verifique se o código segue os padrões..."
-                />
-              </Field>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px', gap: 12 }}>
-                <Field label="Em caso de falha, volte para">
-                  <SelectWrap>
-                    <select
-                      aria-label="Step de retorno da condição"
-                      value={step.returnToStepId ?? ''}
-                      onChange={(event) => updateConditionReturn(event.target.value)}
-                      style={selectStyle}
-                    >
-                      <option value="">Selecione um step anterior</option>
-                      {returnOptions.map((candidate) => (
-                        <option key={candidate.id} value={candidate.id}>
-                          {candidate.name}
-                        </option>
-                      ))}
-                    </select>
-                  </SelectWrap>
-                  {returnOptions.length === 0 ? <div style={hintStyle}>Nenhum passo anterior disponível para retorno.</div> : null}
-                </Field>
-                <Field label="Tentativas">
-                  <input
-                    aria-label="Máximo de retries da condição"
-                    type="number"
-                    min={1}
-                    max={10}
-                    value={maxRetries}
-                    onChange={(event) => setMaxRetries(event.target.value)}
-                    onBlur={commitMaxRetries}
-                    style={inputStyle}
-                  />
-                </Field>
-              </div>
-            </>
-          )}
-
           {stepKind === 'subagency' && (
             <>
               <Field label="Subagência Destino">
@@ -885,6 +818,35 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
               </div>
             </div>
           )}
+
+          {stepKind !== 'parallel' && (
+            <Field label="Caminhos Permitidos (Opcional)">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {steps.filter((s) => s.id !== step.id && !s.parentId).map((s) => {
+                  const checked = step.allowedNextStepIds?.includes(s.id) ?? false;
+                  return (
+                    <label key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--lk-fg-2)', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const newIds = e.target.checked
+                            ? [...(step.allowedNextStepIds ?? []), s.id]
+                            : (step.allowedNextStepIds ?? []).filter((id) => id !== s.id);
+                          updateStep.mutate({ id: step.id, allowedNextStepIds: newIds });
+                        }}
+                      />
+                      {s.name}
+                    </label>
+                  );
+                })}
+                {steps.filter((s) => s.id !== step.id && !s.parentId).length === 0 && (
+                  <span style={{ fontSize: 11, color: 'var(--lk-fg-4)' }}>Nenhum outro passo disponível.</span>
+                )}
+                <div style={hintStyle}>Se nenhum for selecionado, o fluxo seguirá sequencialmente (se não houver instrução contrária no agente).</div>
+              </div>
+            </Field>
+          )}
         </div>
 
         <div style={sectionStyle}>
@@ -904,7 +866,6 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
                 >
                   <option value="agent">Agente</option>
                   <option value="parallel">Paralelo</option>
-                  <option value="condition">Condição</option>
                   <option value="subagency">Subagência</option>
                 </select>
               </SelectWrap>
@@ -980,6 +941,31 @@ function AddStepFields({
             style={textareaStyle}
           />
         </Field>
+        <Field label="Caminhos Permitidos (Opcional)">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {returnOptions.map((step) => {
+              const checked = draft.allowedNextStepIds.includes(step.id);
+              return (
+                <label key={step.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--lk-fg-2)', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      setDraft((current) => ({
+                        ...current,
+                        allowedNextStepIds: e.target.checked
+                          ? [...current.allowedNextStepIds, step.id]
+                          : current.allowedNextStepIds.filter((id) => id !== step.id),
+                      }));
+                    }}
+                  />
+                  {step.name}
+                </label>
+              );
+            })}
+            {returnOptions.length === 0 && <span style={{ fontSize: 11, color: 'var(--lk-fg-4)' }}>Nenhum passo disponível.</span>}
+          </div>
+        </Field>
       </>
     );
   }
@@ -1002,54 +988,6 @@ function AddStepFields({
           </select>
         </SelectWrap>
       </Field>
-    );
-  }
-  if (draft.kind === 'condition') {
-    return (
-      <>
-        <Field label="Agente avaliador">
-          <SelectWrap>
-            <select
-              aria-label="Agente avaliador do novo step"
-              value={draft.agentId}
-              onChange={(event) => setDraft((current) => ({ ...current, agentId: event.target.value }))}
-              style={selectStyle}
-            >
-              <option value="">Selecione o agente avaliador</option>
-              {agents.map((agent) => (
-                <option key={agent.id} value={agent.id}>
-                  {agent.name}
-                </option>
-              ))}
-            </select>
-          </SelectWrap>
-        </Field>
-        <Field label="Condição">
-          <textarea
-            aria-label="Condição do novo step"
-            value={draft.task}
-            onChange={(event) => setDraft((current) => ({ ...current, task: event.target.value }))}
-            style={textareaStyle}
-          />
-        </Field>
-        <Field label="Voltar para">
-          <SelectWrap>
-            <select
-              aria-label="Step de retorno do novo step"
-              value={draft.returnToStepId}
-              onChange={(event) => setDraft((current) => ({ ...current, returnToStepId: event.target.value }))}
-              style={selectStyle}
-            >
-              <option value="">Selecione um step anterior</option>
-              {returnOptions.map((step) => (
-                <option key={step.id} value={step.id}>
-                  {step.name}
-                </option>
-              ))}
-            </select>
-          </SelectWrap>
-        </Field>
-      </>
     );
   }
   return (

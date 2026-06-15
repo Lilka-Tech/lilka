@@ -7,8 +7,7 @@ export type SharedAgencyStep = {
   subAgency?: { id: string; name?: string | null } | null;
   parentId?: string | null;
   numberOfReexecutions?: number | null;
-  isQualityGate?: boolean;
-  returnToStepId?: string | null;
+  allowedNextStepIds: string[];
   maxRetries?: number;
   parallelChildren?: SharedAgencyStep[];
 };

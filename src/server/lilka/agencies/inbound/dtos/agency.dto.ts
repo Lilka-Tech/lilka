@@ -31,7 +31,7 @@ export const AgencyStepSummarySchema = z
     agencyId: UuidSchema,
     agentId: UuidSchema.nullable().optional(),
     subAgencyId: UuidSchema.nullable().optional(),
-    returnToStepId: UuidSchema.nullable().optional(),
+    allowedNextStepIds: z.array(z.string().uuid()).optional(),
     parentId: UuidSchema.nullable().optional(),
     name: z.string(),
     order: z.number().optional(),
