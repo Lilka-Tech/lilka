@@ -51,8 +51,8 @@ export class StepTools {
           'Steps are the atomic units of work in Lilka, usually delegating a task to a specialized agent. ' +
           'Key configurations: ' +
           '1. Sequential Order: Determines the execution chain (starts at 0). ' +
-          '2. Quality Gates: Advanced review steps. Set isQualityGate=true to allow an agent to approve or reject outputs. ' +
-          '   Rejection triggers a loop back to returnToStepId for iteration. ' +
+          '2. Dynamic Routing: Use allowedNextStepIds to define multiple possible destinations for an agent. ' +
+          '   Agents use the send_task tool to route the workflow to one of these allowed steps. ' +
           '3. Parallelism: Use parentId to create concurrent execution branches. ' +
           '4. Composition: Use subAgencyId to nest an entire workflow within a single step.',
         parametersSchema: {
@@ -66,7 +66,7 @@ export class StepTools {
             },
             agentId: {
               type: 'string',
-              description: 'The worker agent ID. Required for standard and quality gate steps.',
+              description: 'The worker agent ID. Required for standard steps.',
             },
             subAgencyId: {
               type: 'string',
@@ -80,17 +80,14 @@ export class StepTools {
               type: 'number',
               description: 'Number of times to repeat this step before moving to the next one (useful for generating variations).',
             },
-            isQualityGate: {
-              type: 'boolean',
-              description: 'Enable iteration logic. Requires a reviewer agent and a return target.',
-            },
-            returnToStepId: {
-              type: 'string',
-              description: 'The ID of an earlier step to restart from if this quality gate fails validation.',
+            allowedNextStepIds: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'List of step IDs this agent is allowed to route tasks to. Empty array means sequential flow.',
             },
             maxRetries: {
               type: 'number',
-              description: 'Maximum allowed iterations through the quality gate loop (1-10).',
+              description: 'Maximum allowed iterations through loop (1-10).',
             },
             description: {
               type: 'string',
@@ -107,8 +104,7 @@ export class StepTools {
           subAgencyId,
           parentId,
           numberOfReexecutions,
-          isQualityGate,
-          returnToStepId,
+          allowedNextStepIds,
           maxRetries,
           description,
         }: {
@@ -119,8 +115,7 @@ export class StepTools {
           subAgencyId?: string;
           parentId?: string;
           numberOfReexecutions?: number;
-          isQualityGate?: boolean;
-          returnToStepId?: string;
+          allowedNextStepIds?: string[];
           maxRetries?: number;
           description?: string;
         }) => {
@@ -132,8 +127,7 @@ export class StepTools {
             subAgencyId,
             parentId,
             numberOfReexecutions,
-            isQualityGate,
-            returnToStepId,
+            allowedNextStepIds,
             maxRetries,
             description,
           });
@@ -208,13 +202,10 @@ export class StepTools {
               type: 'number',
               description: 'Number of repeated executions.',
             },
-            isQualityGate: {
-              type: 'boolean',
-              description: 'Toggle quality gate iteration logic.',
-            },
-            returnToStepId: {
-              type: 'string',
-              description: 'New loop-back target for quality gate iterations.',
+            allowedNextStepIds: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'List of allowed target step IDs this agent can route to.',
             },
             maxRetries: {
               type: 'number',
@@ -232,8 +223,7 @@ export class StepTools {
           subAgencyId,
           parentId,
           numberOfReexecutions,
-          isQualityGate,
-          returnToStepId,
+          allowedNextStepIds,
           maxRetries,
         }: {
           id: string;
@@ -244,8 +234,7 @@ export class StepTools {
           subAgencyId?: string | null;
           parentId?: string | null;
           numberOfReexecutions?: number;
-          isQualityGate?: boolean;
-          returnToStepId?: string | null;
+          allowedNextStepIds?: string[];
           maxRetries?: number;
         }) => {
           const step = await this.updateStepUseCase.execute({
@@ -257,8 +246,7 @@ export class StepTools {
             subAgencyId,
             parentId,
             numberOfReexecutions,
-            isQualityGate,
-            returnToStepId,
+            allowedNextStepIds,
             maxRetries,
           });
           return WorkspaceToolResultHelper.build('step', 'updated', { id: step?.id, name: step?.name });

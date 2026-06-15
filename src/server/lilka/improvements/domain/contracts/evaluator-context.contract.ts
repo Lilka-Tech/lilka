@@ -31,9 +31,7 @@ export type EvaluatorAgencyStep = {
   subAgencyId?: UUID | null;
   subAgencyName?: string | null;
   parentId?: UUID | null;
-  isQualityGate: boolean;
-  returnToStepId?: UUID | null;
-  returnToStepName?: string | null;
+  allowedNextStepIds: string[];
   maxRetries?: number | null;
   numberOfReexecutions?: number | null;
 };
@@ -51,7 +49,6 @@ export type EvaluatorAgencySummary = {
   name: string;
   description?: string | null;
   stepCount: number;
-  qualityGateCount: number;
   stepNames: string[];
 };
 export type EvaluatorMemory = { id: UUID; title: string; content: string; tags?: string[] | null; active: boolean };

@@ -131,7 +131,6 @@ export class EvaluatorContextAdapter implements EvaluatorContextContract {
         name: agency.name,
         description: agency.description,
         stepCount: steps.length,
-        qualityGateCount: steps.filter((step) => step.isQualityGate).length,
         stepNames: steps
           .slice()
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
@@ -156,9 +155,7 @@ export class EvaluatorContextAdapter implements EvaluatorContextContract {
     subAgencyId?: UUID | null;
     subAgency?: { name?: string | null } | null;
     parentId?: UUID | null;
-    isQualityGate?: boolean;
-    returnToStepId?: UUID | null;
-    returnToStep?: { name?: string | null } | null;
+    allowedNextStepIds?: string[];
     maxRetries?: number | null;
     numberOfReexecutions?: number | null;
   }): EvaluatorAgencyStep {
@@ -173,9 +170,7 @@ export class EvaluatorContextAdapter implements EvaluatorContextContract {
       subAgencyId: step.subAgencyId,
       subAgencyName: step.subAgency?.name ?? null,
       parentId: step.parentId,
-      isQualityGate: step.isQualityGate ?? false,
-      returnToStepId: step.returnToStepId,
-      returnToStepName: step.returnToStep?.name ?? null,
+      allowedNextStepIds: step.allowedNextStepIds ?? [],
       maxRetries: step.maxRetries,
       numberOfReexecutions: step.numberOfReexecutions,
     };

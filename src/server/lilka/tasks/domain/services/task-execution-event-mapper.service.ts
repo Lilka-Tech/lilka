@@ -14,8 +14,8 @@ export class TaskExecutionEventMapper {
       stepName: step.name,
       agentName: step.agent?.name ?? step.subAgency?.name ?? step.name,
       attempt,
-      maxRetries: step.isQualityGate ? (step.maxRetries ?? 3) : undefined,
-      returnToStepId: step.returnToStepId ?? undefined,
+      maxRetries: step.maxRetries ?? undefined,
+      allowedNextStepIds: step.allowedNextStepIds ?? undefined,
     };
   }
 
@@ -29,8 +29,8 @@ export class TaskExecutionEventMapper {
       stepName: step.name,
       agentName: step.agent?.name ?? step.subAgency?.name ?? step.name,
       attempt,
-      maxRetries: step.isQualityGate ? (step.maxRetries ?? 3) : undefined,
-      returnToStepId: step.returnToStepId ?? undefined,
+      maxRetries: step.maxRetries ?? undefined,
+      allowedNextStepIds: step.allowedNextStepIds ?? undefined,
     };
   }
 
@@ -66,7 +66,7 @@ export class TaskExecutionEventMapper {
       feedback: result.feedback,
       attempt,
       maxRetries: step.maxRetries ?? 3,
-      returnToStepId: step.returnToStepId ?? undefined,
+      allowedNextStepIds: step.allowedNextStepIds ?? undefined,
     };
   }
 

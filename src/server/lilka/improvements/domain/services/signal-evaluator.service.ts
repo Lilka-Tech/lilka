@@ -200,7 +200,7 @@ export class SignalEvaluatorService {
                 step.agentId ? `Agent: ${step.agentName ?? 'unknown'} (${step.agentId})` : null,
                 step.subAgencyId ? `Sub-agency: ${step.subAgencyName ?? 'unknown'} (${step.subAgencyId})` : null,
                 step.parentId ? `Parent step id: ${step.parentId}` : null,
-                step.isQualityGate ? `Quality gate: true, returns to ${step.returnToStepName ?? step.returnToStepId ?? 'unknown'}` : 'Quality gate: false',
+                step.allowedNextStepIds?.length ? `Allowed next steps: ${step.allowedNextStepIds.join(', ')}` : 'Allowed next steps: default/sequential',
                 step.maxRetries != null ? `Max retries: ${step.maxRetries}` : null,
               ]
                 .filter(Boolean)
@@ -310,7 +310,6 @@ export class SignalEvaluatorService {
                   `Name: ${agency.name}`,
                   agency.description ? `Description: ${agency.description}` : null,
                   `Steps: ${agency.stepCount}`,
-                  `Quality gates: ${agency.qualityGateCount}`,
                   agency.stepNames.length ? `Step names: ${agency.stepNames.join(', ')}` : null,
                 ]
                   .filter(Boolean)

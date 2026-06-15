@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ExecutableAgencyStep, ExecutionRuntime, ParallelBranchResult, StepRunResult } from '../../domain/use-cases/types';
 import { AgencyContract } from '../contracts/agency.contract';
 import { MessageContract } from '../contracts/message.contract';
@@ -22,6 +23,8 @@ export class TaskStepTraversalService {
     private readonly state: StepStateManager,
     private readonly qualityGateEvaluator: QualityGateEvaluator,
     private readonly taskRepository: TaskRepository,
+    @InjectPinoLogger(TaskStepTraversalService.name)
+    private readonly logger: PinoLogger,
   ) {}
 
   async executePlannedStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
@@ -93,7 +96,7 @@ export class TaskStepTraversalService {
   }
 
   private async executeAgentStepWithRepeats(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
-    const repeatCount = step.isQualityGate ? 1 : this.prep.executionCount(step);
+    const repeatCount = this.prep.executionCount(step);
     let currentInput = input;
     let lastAttempt = 0;
     let sendTasks: Array<{ instruction: string; targetStepId?: string | null }> | undefined;
@@ -185,40 +188,29 @@ export class TaskStepTraversalService {
           }
 
           if (targetStepId) {
-            await this.taskRepository.create({
-              type: runtime.task.type,
-              agencyId: runtime.task.agencyId ?? undefined,
-              agentId: runtime.task.agentId ?? undefined,
-              userProfileId: runtime.task.userProfileId ?? undefined,
-              dependsOnTaskId: runtime.task.id,
-              startStepId: targetStepId,
-              targetStepId: runtime.task.targetStepId,
-              input: sendTask.instruction,
-            });
+            // Validate if the targetStepId is in the allowedNextStepIds
+            // If allowedNextStepIds is empty, we assume it's legacy or open and allow the default sequential step
+            const allowed = step.allowedNextStepIds?.length > 0 ? step.allowedNextStepIds.includes(targetStepId) : true;
+
+            if (allowed) {
+              await this.taskRepository.create({
+                type: runtime.task.type,
+                agencyId: runtime.task.agencyId ?? undefined,
+                agentId: runtime.task.agentId ?? undefined,
+                userProfileId: runtime.task.userProfileId ?? undefined,
+                dependsOnTaskId: runtime.task.id,
+                startStepId: targetStepId,
+                targetStepId: runtime.task.targetStepId,
+                input: sendTask.instruction,
+              });
+            } else {
+              this.logger.warn(`Agent tried to route to unauthorized step ${targetStepId}. Route blocked.`);
+            }
           }
         }
         break; // Stop traversing this task, the child tasks will handle the continuation
       }
 
-      if (step.isQualityGate) {
-        const gate = this.qualityGateEvaluator.evaluate(currentInput);
-        await this.state.markQualityGateValidation(runtime, step, result.attempt, gate.passed, gate.feedback);
-        this.progressPublisher.publishQualityGateResult(runtime.task.id, step, gate, result.attempt);
-        if (!gate.passed) {
-          const maxRetries = step.maxRetries ?? 3;
-          if (result.attempt >= maxRetries) {
-            qualityGateBypasses.push({ stepName: step.name, attempt: result.attempt, maxRetries, feedback: gate.feedback });
-            currentInput = this.qualityGateEvaluator.buildBypassInput(gate.feedback, currentInput, step.name, result.attempt, maxRetries);
-            stepIndex += 1;
-            continue;
-          }
-          const returnIndex = step.returnToStepId ? stepIndexById.get(step.returnToStepId) : undefined;
-          if (returnIndex === undefined) throw new Error(`Quality gate "${step.name}" failed but has no valid return step configured.`);
-          currentInput = this.qualityGateEvaluator.buildRetryInput(gate.feedback, currentInput);
-          stepIndex = returnIndex;
-          continue;
-        }
-      }
       stepIndex += 1;
     }
     return { output: currentInput, bypasses: qualityGateBypasses };

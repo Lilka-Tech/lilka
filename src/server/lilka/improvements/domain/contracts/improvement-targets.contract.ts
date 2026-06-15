@@ -39,19 +39,18 @@ export abstract class SkillFileImprovementTargetContract {
 }
 
 export type ImprovementAgencyTargetStep = {
-  id?: UUID;
+  id?: string;
   key?: string;
-  name: string;
+  name?: string;
   description?: string | null;
-  order: number;
-  agentId?: UUID | null;
-  subAgencyId?: UUID | null;
-  parentId?: UUID | null;
+  order?: number;
+  agentId?: string | null;
+  subAgencyId?: string | null;
+  parentId?: string | null;
   parentKey?: string | null;
-  isQualityGate?: boolean;
-  returnToStepId?: UUID | null;
-  returnToStepKey?: string | null;
-  maxRetries?: number | null;
+  allowedNextStepIds?: string[] | null;
+  allowedNextStepKeys?: string[] | null;
+  maxRetries?: number;
   numberOfReexecutions?: number | null;
 };
 

@@ -14,8 +14,7 @@ export type StepCreateData = {
   order?: number;
   parentId?: string;
   numberOfReexecutions?: number;
-  isQualityGate?: boolean;
-  returnToStepId?: string;
+  allowedNextStepIds?: string[];
   maxRetries?: number;
 };
 
@@ -28,8 +27,7 @@ export type StepUpdateData = {
   subAgencyId?: string | null;
   parentId?: string | null;
   numberOfReexecutions?: number;
-  isQualityGate?: boolean;
-  returnToStepId?: string | null;
+  allowedNextStepIds?: string[];
   maxRetries?: number;
 };
 
@@ -108,8 +106,7 @@ export class StepRepository {
       order: data.order ?? 0,
       parentId: data.parentId as UUID | undefined,
       numberOfReexecutions: data.numberOfReexecutions,
-      isQualityGate: data.isQualityGate,
-      returnToStepId: data.returnToStepId as UUID | undefined,
+      allowedNextStepIds: data.allowedNextStepIds ?? [],
       maxRetries: data.maxRetries,
     });
     const result = this.repository.save(step);

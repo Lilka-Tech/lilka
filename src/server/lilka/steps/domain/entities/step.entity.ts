@@ -42,15 +42,8 @@ export class StepEntity {
   @ZodColumn({ nullable: true }, NullableNumberSchema)
   numberOfReexecutions?: number | null;
 
-  @ZodColumn({ default: false }, z.boolean().default(false))
-  isQualityGate!: boolean;
-
-  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
-  returnToStepId?: UUID | null;
-
-  @ManyToOne(() => StepEntity, { nullable: true, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'returnToStepId' })
-  returnToStep?: Relation<StepEntity> | null;
+  @ZodColumn({ type: 'json', default: '[]' }, z.array(z.string().uuid()).default([]))
+  allowedNextStepIds!: string[];
 
   @ZodColumn({ default: 3 }, z.number().int().min(0).default(3))
   maxRetries!: number;

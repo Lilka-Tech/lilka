@@ -33,7 +33,7 @@ export const TaskExecutionEventSchema = z.object({
   feedback: z.string().optional(),
   attempt: z.number().optional(),
   maxRetries: z.number().optional(),
-  returnToStepId: z.string().optional(),
+  allowedNextStepIds: z.array(z.string()).optional(),
   task: z.unknown().optional(),
   createdAt: z.string(),
 });
