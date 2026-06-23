@@ -9,17 +9,15 @@ import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspaceP
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
-import { MobileDrawerTrigger } from '@/client/lilka/layouts/MobileDrawerTrigger';
 import { isElectron } from '@/client/lilka/lib/electron';
 
-const VaultPage = lazy(() => import('@/client/lilka/features/vault/VaultPage.js').then((m) => ({ default: m.VaultPage })));
+const ConsolePage = lazy(() => import('@/client/lilka/features/console/ConsolePage.js').then((m) => ({ default: m.ConsolePage })));
 const ChatPage = lazy(() => import('@/client/lilka/features/chat/index.js').then((m) => ({ default: m.ChatPage })));
 const SharedConversationPage = lazy(() =>
   import('@/client/lilka/features/chat/SharedConversationPage.js').then((m) => ({ default: m.SharedConversationPage })),
 );
 const CoworkPage = lazy(() => import('@/client/lilka/features/cowork/index.js').then((m) => ({ default: m.CoworkPage })));
 const CodePage = lazy(() => import('@/client/lilka/features/code/index.js').then((m) => ({ default: m.CodePage })));
-const MobilePage = lazy(() => import('@/client/lilka/features/mobile/index.js').then((m) => ({ default: m.MobilePage })));
 const AgentsPage = lazy(() => import('@/client/lilka/features/agents/AgentsPage.js').then((m) => ({ default: m.AgentsPage })));
 const AgenciesPage = lazy(() => import('@/client/lilka/features/agencies/AgenciesPage.js').then((m) => ({ default: m.AgenciesPage })));
 const ProjectsPage = lazy(() => import('@/client/lilka/features/projects/ProjectsPage.js').then((m) => ({ default: m.ProjectsPage })));
@@ -167,11 +165,11 @@ function AppShellRoutes() {
               }
             />
             <Route
-              path="/agent-stack/*"
+              path="/console/*"
               element={
-                <FeatureErrorBoundary feature="Agent Stack">
-                  <Suspense fallback={<RouteFallback title="Abrindo Agent Stack" />}>
-                    <VaultPage />
+                <FeatureErrorBoundary feature="Console">
+                  <Suspense fallback={<RouteFallback title="Abrindo Console" />}>
+                    <ConsolePage />
                   </Suspense>
                 </FeatureErrorBoundary>
               }
@@ -258,25 +256,15 @@ function AppShellRoutes() {
               }
             />
 
-            {/* Mobile */}
-            <Route
-              path="/mobile/*"
-              element={
-                <Suspense fallback={<RouteFallback title="Abrindo Mobile" />}>
-                  <MobilePage />
-                </Suspense>
-              }
-            />
-
             {/* Legacy redirects */}
-            <Route path="/console/*" element={<Navigate to="/agent-stack" replace />} />
-            <Route path="/vault/*" element={<Navigate to="/agent-stack" replace />} />
+            <Route path="/agent-stack/*" element={<Navigate to="/console" replace />} />
+            <Route path="/vault/*" element={<Navigate to="/console" replace />} />
             <Route path="/market/*" element={<Navigate to="/marketplace" replace />} />
             <Route path="/studio/*" element={<Navigate to="/chat" replace />} />
             <Route path="/scout/*" element={<Navigate to="/chat" replace />} />
             <Route path="/forge/*" element={<Navigate to="/code" replace />} />
-            <Route path="/foundation" element={<Navigate to="/agent-stack" replace />} />
-            <Route path="/molecules" element={<Navigate to="/agent-stack" replace />} />
+            <Route path="/foundation" element={<Navigate to="/console" replace />} />
+            <Route path="/molecules" element={<Navigate to="/console" replace />} />
             <Route path="/" element={<Navigate to="/chat" replace />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>
@@ -290,7 +278,6 @@ function AppShellRoutes() {
             </div>
           )}
         </div>
-        <MobileDrawerTrigger />
       </div>
     </>
   );

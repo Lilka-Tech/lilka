@@ -9,7 +9,7 @@ import { MEMORY_MANAGER_PROMPT_VERSION, MEMORY_MANAGER_SYSTEM_PROMPT } from './m
 
 export const MEMORY_MANAGER_AGENT_NAME = 'Memory Manager';
 export const MEMORY_MANAGER_AGENT_DESCRIPTION =
-  'System agent that extracts scoped memories, consolidates principal profiles, resolves stale memory records, and keeps memory ownership separate from prompt and skill improvements.';
+  'System agent that extracts scoped memories, consolidates principal profiles, resolves stale memory records, and keeps memory ownership separate from prompt and skill changes.';
 const LEGACY_PROMPT_MARKERS = [
   'You are the Memory Manager, a system agent responsible for organizing, maintaining, and extracting memories in the Lilka workspace.',
   '## Core Mandate: Multi-Level Replication',

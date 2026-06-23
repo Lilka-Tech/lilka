@@ -15,10 +15,6 @@ function createMemoryContext(context = '') {
   return { buildContext: async () => context } as any;
 }
 
-function createImprovementSignals() {
-  return { create: async () => ({ id: 'signal-1' }) } as any;
-}
-
 function createAcpStream() {
   return {
     generateStream: async function* () {
@@ -79,7 +75,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createStreamCollector(),
       { publishTaskChunk: () => {} } as any,
       createMemoryContext('Use focused tests.'),
-      createImprovementSignals(),
       logger,
     );
 
@@ -165,7 +160,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createStreamCollector(),
       { publishTaskChunk: () => {} } as any,
       createMemoryContext(),
-      createImprovementSignals(),
       logger,
     );
 
@@ -233,7 +227,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createStreamCollector(),
       { publishTaskChunk: (taskId: string, stepId: string, chunk: any) => published.push({ taskId, stepId, ...chunk }) } as any,
       createMemoryContext(),
-      createImprovementSignals(),
       createLogger(),
     );
 
@@ -245,46 +238,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { taskId: 'task-1', stepId: 'step-1', type: 'tool-call', toolName: 'read_file', input: { path: 'a.ts' } },
       { taskId: 'task-1', stepId: 'step-1', type: 'tool-result', toolName: 'read_file', output: 'ok' },
     ]);
-  });
-
-  it('does not duplicate assistant task messages when improvement signal capture fails', async () => {
-    let assistantMessages = 0;
-    const useCase = new GenerateTaskStepMessageUseCase(
-      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
-      {
-        generateStream: async function* () {
-          yield { type: 'text-delta', text: 'hello' } as any;
-          return { text: 'hello', streamParts: [] };
-        },
-      } as any,
-      createAcpStream(),
-      { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
-      {
-        createUserTaskMessage: async () => ({}),
-        createAssistantTaskMessage: async () => {
-          assistantMessages += 1;
-          return { id: 'message-1' };
-        },
-      } as any,
-      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
-      createStepContext(),
-      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
-      { resolve: async () => [] } as any,
-      createStreamCollector(),
-      { publishTaskChunk: () => {} } as any,
-      createMemoryContext(),
-      {
-        create: async () => {
-          throw new Error('signal unavailable');
-        },
-      } as any,
-      createLogger(),
-    );
-
-    const result = await useCase.execute({ taskId: 'task-1', stepId: 'step-1', input: 'prompt' });
-
-    expect(result.output).toBe('hello');
-    expect(assistantMessages).toBe(1);
   });
 
   it('throws when agent is not found', async () => {
@@ -309,7 +262,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createStreamCollector(),
       { publishTaskChunk: () => {} } as any,
       createMemoryContext(),
-      createImprovementSignals(),
       logger,
     );
 

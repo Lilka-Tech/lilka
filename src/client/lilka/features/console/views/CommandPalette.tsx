@@ -123,7 +123,6 @@ const CONSOLE_ITEM_SEARCH: Partial<Record<ConsoleNavId, string>> = {
   commands: 'commands comandos reutilizaveis slash prompts',
   triggers: 'triggers gatilhos pastas watcher automacao',
   memories: 'memories memorias contexto persistente',
-  improvements: 'improvements melhorias sugestões ia',
   appearance: 'aparencia temas icones cores vscode symbols dracula',
   ai: 'ai modelos providers model provider inteligencia artificial llm',
 };

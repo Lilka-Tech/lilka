@@ -16,8 +16,6 @@ const DEFAULT_AGENT_NAMES = new Set([
   'Orch',
   'Turbo',
   'Memory Manager',
-  'Improvement Manager',
-  'Self-Improvement',
   'Lilka',
   'General Assistant',
 ]);

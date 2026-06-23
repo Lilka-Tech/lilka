@@ -8,16 +8,15 @@ import { appModePath } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { type ConsoleNavId, OPEN_COMMAND_PALETTE_EVENT, readStoredConsoleNav, writeStoredConsoleNav } from '@/client/lilka/layouts/ConsoleSidebar';
 import { CONSOLE_NAV_ITEMS } from '@/client/lilka/layouts/ConsoleSidebar/ConsoleSidebar.helpers';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
-import { AiView } from '../console/views/AiView';
-import { AnalyticsView } from '../console/views/AnalyticsView';
-import { AppearanceView } from '../console/views/AppearanceView';
-import { CommandPalette } from '../console/views/CommandPalette';
-import { CommandsView } from '../console/views/CommandsView';
-import { ImprovementsView } from '../console/views/ImprovementsView';
-import { McpView } from '../console/views/McpView/McpView';
-import { MemoriesView } from '../console/views/MemoriesView';
-import { SkillsView } from '../console/views/SkillsView';
-import { TriggersView } from '../console/views/TriggersView';
+import { AiView } from './views/AiView';
+import { AnalyticsView } from './views/AnalyticsView';
+import { AppearanceView } from './views/AppearanceView';
+import { CommandPalette } from './views/CommandPalette';
+import { CommandsView } from './views/CommandsView';
+import { McpView } from './views/McpView/McpView';
+import { MemoriesView } from './views/MemoriesView';
+import { SkillsView } from './views/SkillsView';
+import { TriggersView } from './views/TriggersView';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -183,72 +182,72 @@ const emptyStateStyle: CSSProperties = {
   fontSize: 13,
 };
 
-const vaultResponsiveCss = `
-  .lk-vault-nav-label {
+const consoleResponsiveCss = `
+  .lk-console-nav-label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .lk-vault-mobile-nav::-webkit-scrollbar {
+  .lk-console-mobile-nav::-webkit-scrollbar {
     height: 6px;
   }
 
-  .lk-vault-mobile-nav::-webkit-scrollbar-thumb {
+  .lk-console-mobile-nav::-webkit-scrollbar-thumb {
     background: var(--lk-border-strong);
     border-radius: 999px;
   }
 
   @media (max-width: 900px) {
-    .lk-vault-main {
+    .lk-console-main {
       width: 100%;
     }
 
-    .lk-vault-header {
+    .lk-console-header {
       min-height: auto !important;
       padding: 10px 12px !important;
       align-items: flex-start !important;
     }
 
-    .lk-vault-description {
+    .lk-console-description {
       max-width: 68vw;
     }
 
-    .lk-vault-mobile-nav {
+    .lk-console-mobile-nav {
       display: flex !important;
     }
 
-    .lk-vault-header-actions {
+    .lk-console-header-actions {
       padding-top: 1px;
     }
 
-    .lk-vault-header-actions .lk-btn {
+    .lk-console-header-actions .lk-btn {
       min-width: 44px;
       min-height: 44px;
     }
   }
 
   @media (max-width: 560px) {
-    .lk-vault-header {
+    .lk-console-header {
       gap: 8px !important;
     }
 
-    .lk-vault-header-icon {
+    .lk-console-header-icon {
       display: none !important;
     }
 
-    .lk-vault-description {
+    .lk-console-description {
       max-width: 56vw;
     }
 
-    .lk-vault-command-label {
+    .lk-console-command-label {
       display: none;
     }
   }
 `;
 
-const VAULT_NAV_META: Record<ConsoleNavId, { label: string; description: string }> = {
+const CONSOLE_NAV_META: Record<ConsoleNavId, { label: string; description: string }> = {
   skills: {
     label: 'Skills',
     description: 'Crie, organize e edite capacidades locais do workspace.',
@@ -268,10 +267,6 @@ const VAULT_NAV_META: Record<ConsoleNavId, { label: string; description: string 
   memories: {
     label: 'Memórias',
     description: 'Inspecione contexto persistido e fontes usadas pelo workspace.',
-  },
-  improvements: {
-    label: 'Melhorias',
-    description: 'Acompanhe sugestões aplicáveis ao produto e ao repositório.',
   },
   appearance: {
     label: 'Aparência',
@@ -299,8 +294,6 @@ function renderConsoleView(nav: ConsoleNavId): ReactNode {
       return <TriggersView />;
     case 'memories':
       return <MemoriesView />;
-    case 'improvements':
-      return <ImprovementsView />;
     case 'appearance':
       return <AppearanceView />;
     case 'ai':
@@ -310,18 +303,18 @@ function renderConsoleView(nav: ConsoleNavId): ReactNode {
     default:
       return (
         <div style={emptyStateStyle} role="status">
-          Selecione uma área do Vault para continuar.
+          Selecione uma área do Console para continuar.
         </div>
       );
   }
 }
 
-export function VaultPage() {
+export function ConsolePage() {
   const navigate = useNavigate();
   const { setMode } = useAppMode();
   const [consoleNav, setConsoleNav] = useState<ConsoleNavId>(readStoredConsoleNav);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const activeMeta = VAULT_NAV_META[consoleNav];
+  const activeMeta = CONSOLE_NAV_META[consoleNav];
   const activeView = useMemo(() => renderConsoleView(consoleNav), [consoleNav]);
 
   const handleNavChange = useCallback((next: ConsoleNavId) => {
@@ -351,12 +344,12 @@ export function VaultPage() {
 
   return (
     <div style={rootStyle}>
-      <style>{vaultResponsiveCss}</style>
-      <WorkspaceSidebar title="Vault" icon="Box" ariaLabel="Navegação do Vault">
-        <nav style={subNavStyle} aria-label="Áreas do Vault">
+      <style>{consoleResponsiveCss}</style>
+      <WorkspaceSidebar title="Console" icon="Box" ariaLabel="Navegação do Console">
+        <nav style={subNavStyle} aria-label="Áreas do Console">
           {CONSOLE_NAV_ITEMS.map((item) => {
             const isActive = item.id === consoleNav;
-            const itemMeta = VAULT_NAV_META[item.id];
+            const itemMeta = CONSOLE_NAV_META[item.id];
             return (
               <button
                 key={item.id}
@@ -366,42 +359,42 @@ export function VaultPage() {
                 style={{ ...subNavItemStyle, ...(isActive ? subNavItemActiveStyle : {}) }}
               >
                 <Icon name={item.icon} size="sm" style={{ flexShrink: 0 }} />
-                <span className="lk-vault-nav-label">{itemMeta.label}</span>
+                <span className="lk-console-nav-label">{itemMeta.label}</span>
               </button>
             );
           })}
         </nav>
       </WorkspaceSidebar>
-      <main className="lk-vault-main" style={mainStyle} aria-label="Conteúdo do Vault">
-        <header className="lk-vault-header" style={headerStyle}>
+      <main className="lk-console-main" style={mainStyle} aria-label="Conteúdo do Console">
+        <header className="lk-console-header" style={headerStyle}>
           <div style={headerCopyStyle}>
-            <div className="lk-vault-header-icon" style={headerIconStyle} aria-hidden="true">
+            <div className="lk-console-header-icon" style={headerIconStyle} aria-hidden="true">
               <Icon name={CONSOLE_NAV_ITEMS.find((item) => item.id === consoleNav)?.icon ?? 'Box'} size="sm" />
             </div>
             <div style={{ minWidth: 0 }}>
               <h1 style={titleStyle}>{activeMeta.label}</h1>
-              <p className="lk-vault-description" style={descriptionStyle}>
+              <p className="lk-console-description" style={descriptionStyle}>
                 {activeMeta.description}
               </p>
             </div>
           </div>
-          <div className="lk-vault-header-actions" style={headerActionsStyle}>
+          <div className="lk-console-header-actions" style={headerActionsStyle}>
             <Button
               variant="ghost"
               size="sm"
               leftIcon={<Icon name="Terminal" size="sm" />}
               style={{ minHeight: 44 }}
               onClick={openCommandPalette}
-              aria-label="Abrir paleta do Agent Stack"
+              aria-label="Abrir paleta do Console"
             >
-              <span className="lk-vault-command-label">Abrir paleta</span>
+              <span className="lk-console-command-label">Abrir paleta</span>
             </Button>
           </div>
         </header>
-        <nav className="lk-vault-mobile-nav" style={mobileNavStyle} aria-label="Áreas do Vault">
+        <nav className="lk-console-mobile-nav" style={mobileNavStyle} aria-label="Áreas do Console">
           {CONSOLE_NAV_ITEMS.map((item) => {
             const isActive = item.id === consoleNav;
-            const itemMeta = VAULT_NAV_META[item.id];
+            const itemMeta = CONSOLE_NAV_META[item.id];
             return (
               <button
                 key={item.id}

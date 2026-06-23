@@ -22,7 +22,7 @@ export interface AgentsSidebarProps {
 }
 
 const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch']);
-const SYSTEM_AGENT_NAMES = new Set(['Memory Manager', 'Improvement Manager', 'Self-Improvement']);
+const SYSTEM_AGENT_NAMES = new Set(['Memory Manager']);
 
 const groupMeta = {
   lilka: { label: 'Assistentes do Lilka' },

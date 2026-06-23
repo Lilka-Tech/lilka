@@ -65,7 +65,6 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async () => ({ history: [], excluded: [] }) } as any,
       { generateAndUpdate: async () => null } as any,
       { buildContext: async () => '' } as any,
-      { create: async () => ({ id: 'signal-1' }) } as any,
       { execute: async () => undefined } as any,
       createLogger(),
     );

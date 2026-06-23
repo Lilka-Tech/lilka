@@ -7,7 +7,7 @@ describe('CreateNotificationUseCase', () => {
     const created = { id: 'n-1', title: 'Done', type: NotificationType.TASK_COMPLETED };
     const repository = { create: mock(() => Promise.resolve(created)) } as any;
     const getPreferences = {
-      execute: mock(() => Promise.resolve({ taskCompleted: true, taskFailed: true, boardTaskAwaiting: true, improvementProposal: true, triggerFailed: true })),
+      execute: mock(() => Promise.resolve({ taskCompleted: true, taskFailed: true, triggerFailed: true })),
     } as any;
     const useCase = new CreateNotificationUseCase(repository, getPreferences);
 
@@ -20,7 +20,7 @@ describe('CreateNotificationUseCase', () => {
   it('returns null when the notification type is disabled', async () => {
     const repository = { create: mock(() => Promise.resolve(null)) } as any;
     const getPreferences = {
-      execute: mock(() => Promise.resolve({ taskCompleted: false, taskFailed: true, boardTaskAwaiting: true, improvementProposal: true, triggerFailed: true })),
+      execute: mock(() => Promise.resolve({ taskCompleted: false, taskFailed: true, triggerFailed: true })),
     } as any;
     const useCase = new CreateNotificationUseCase(repository, getPreferences);
 

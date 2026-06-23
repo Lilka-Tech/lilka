@@ -8,7 +8,6 @@ import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
-import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
@@ -68,7 +67,6 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
       StepsModule,
       MemoriesModule,
       FilesystemModule,
-      ImprovementsModule,
       OAuthConnectionsModule,
     ],
   });

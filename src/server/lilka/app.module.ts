@@ -12,14 +12,12 @@ import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
-import { BoardTasksModule } from './board-tasks/board-tasks.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
-import { ImprovementsModule } from './improvements/improvements.module';
 import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
 import { MemoriesModule } from './memories/memories.module';
@@ -67,7 +65,6 @@ const DomainModules = [
   AgencyModule,
   AgencyVersionsModule,
   AgentsModule,
-  BoardTasksModule,
   AppearanceIconsModule,
   AppearanceThemesModule,
   CommandsModule,
@@ -79,7 +76,6 @@ const DomainModules = [
   LspModule,
   McpsModule,
   MemoriesModule,
-  ImprovementsModule,
   MessagesModule,
   ModelsModule,
   NotificationsModule,

@@ -43,8 +43,6 @@ const toggleRowStyle: CSSProperties = {
 const PREF_TOGGLES = [
   { key: 'taskCompleted', label: 'Task concluída' },
   { key: 'taskFailed', label: 'Task falhou' },
-  { key: 'boardTaskAwaiting', label: 'Tarefa aguardando validação' },
-  { key: 'improvementProposal', label: 'Proposta de melhoria' },
   { key: 'triggerFailed', label: 'Trigger falhou' },
 ] as const;
 

@@ -23,10 +23,6 @@ function createMemoryContext() {
   return { buildContext: async () => '' } as any;
 }
 
-function createImprovementSignal() {
-  return { create: async () => ({}) } as any;
-}
-
 function createFireEventTrigger() {
   return { execute: async () => ({}) } as any;
 }
@@ -65,7 +61,6 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
-      createImprovementSignal(),
       createFireEventTrigger(),
       createLogger(),
     );
@@ -117,7 +112,6 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
-      createImprovementSignal(),
       createFireEventTrigger(),
       createLogger(),
     );
@@ -164,7 +158,6 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
-      createImprovementSignal(),
       createFireEventTrigger(),
       createLogger(),
     );

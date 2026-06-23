@@ -10,9 +10,7 @@ Desktop-class AI development workspace. A React client (web + Electron) paired w
 
 **Code** — Integrated IDE with Monaco editor, terminal (xterm.js + bun-pty), LSP support, and agency-driven chat panel. File icon themes and color themes applied per workspace space. Git status integration.
 
-**Cowork** — AI-assisted file manager. Scout classifies files in the background, suggests organization, detects duplicates, and provides smart folder views.
-
-**Mobile** — Responsive mobile interface for on-the-go access.
+**Cowork** — File manager with workspace file operations, git-ignore awareness, and directory navigation.
 
 **Marketplace** — Discover, install, and publish agencies, skills, and appearance extensions. Appearance Marketplace for color themes and icon themes.
 
@@ -186,10 +184,6 @@ bun run start:all:dev
 | `STRIPE_WEBHOOK_SECRET` | — | Stripe webhook signing secret |
 | `STRIPE_PRICE_PRO` | — | Stripe price ID for Pro plan |
 | `STRIPE_PRICE_TEAM` | — | Stripe price ID for Team plan |
-| `SCOUT_SCHEDULER_ENABLED` | `true` | Enable Scout background file classification |
-| `SCOUT_PROVIDER` | — | LLM provider for Scout |
-| `SCOUT_MODEL_NAME` | — | Model ID for Scout |
-| `SCOUT_API_KEY` | — | API key for Scout provider |
 
 ### Remote API (port 3001)
 
@@ -263,8 +257,7 @@ Each module follows hexagonal architecture: `domain/` (entities, contracts, use-
 | console | Agency builder, agent config, marketplace, settings (appearance, models, providers) |
 | chat | Conversation UI with streaming, multimodal input, share links |
 | code | Monaco editor, terminal, LSP, agency-driven chat panel |
-| cowork | File manager with AI classification, smart folders, duplicate detection |
-| mobile | Responsive mobile interface |
+| cowork | File manager with workspace file operations, git-ignore awareness, and directory navigation |
 | workspace-files | Workspace file tree, git-ignore awareness, file operations |
 | appearance | Theme resolution, icon theme application |
 

@@ -12,11 +12,5 @@ export class NotificationPreferencesEntity {
   taskFailed!: boolean;
 
   @Column({ default: true })
-  boardTaskAwaiting!: boolean;
-
-  @Column({ default: true })
-  improvementProposal!: boolean;
-
-  @Column({ default: true })
   triggerFailed!: boolean;
 }

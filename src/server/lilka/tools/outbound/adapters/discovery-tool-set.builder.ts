@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { jsonSchema, type ToolSet, tool } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
+import { BackgroundProcessRegistry } from '../../domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
 import { DiscoveryTools, EXECUTE_MCP_SCHEMA, EXECUTE_TOOL_SCHEMA, FIND_MCP_SCHEMA, SEARCH_TOOLS_SCHEMA } from '../tools/runtime';
 
@@ -18,6 +19,7 @@ export class DiscoveryToolSetBuilder {
     @InjectPinoLogger(DiscoveryToolSetBuilder.name)
     private readonly logger: PinoLogger,
     private readonly discoveryService: ToolDiscoveryService,
+    private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
   ) {}
 
   build(permittedNames: string[], permittedMcpNames: string[] = [], options: DiscoveryToolSetBuildOptions = {}): ToolSet {
@@ -34,9 +36,26 @@ export class DiscoveryToolSetBuilder {
       });
       tools.execute_tool = tool({
         description: DiscoveryTools.execute_tool.description,
-        inputSchema: jsonSchema(EXECUTE_TOOL_SCHEMA),
-        execute: async (input) =>
-          this.discoveryService.execute(input.name, this.extractToolArgs(input), permittedNames, abortSignal, permittedSkillRefs, discoveryContext),
+        inputSchema: jsonSchema({ ...EXECUTE_TOOL_SCHEMA, properties: { ...(EXECUTE_TOOL_SCHEMA.properties as object), blocking: { type: 'boolean', description: 'If false, run in background and return a processId. Default: true (wait for result).' } } }),
+        execute: async (input) => {
+          const args = this.extractToolArgs(input);
+          const explicitBlocking = (input as Record<string, unknown>).blocking;
+          const shouldBlock = explicitBlocking !== undefined ? explicitBlocking === true : true;
+
+          if (shouldBlock) {
+            return this.discoveryService.execute(input.name, args, permittedNames, abortSignal, permittedSkillRefs, discoveryContext);
+          }
+
+          const { processId } = this.backgroundProcessRegistry.register(
+            input.name,
+            (childAbortSignal) => {
+              const merged = abortSignal ? AbortSignal.any([abortSignal, childAbortSignal]) : childAbortSignal;
+              return this.discoveryService.execute(input.name, args, permittedNames, merged, permittedSkillRefs, discoveryContext);
+            },
+            abortSignal,
+          );
+          return { processId, status: 'running', tool: input.name };
+        },
       });
     }
 
@@ -48,8 +67,26 @@ export class DiscoveryToolSetBuilder {
       });
       tools.execute_mcp = tool({
         description: DiscoveryTools.execute_mcp.description,
-        inputSchema: jsonSchema(EXECUTE_MCP_SCHEMA),
-        execute: async (input) => this.discoveryService.executeMcp(input.name, this.extractToolArgs(input), permittedMcpNames, abortSignal),
+        inputSchema: jsonSchema({ ...EXECUTE_MCP_SCHEMA, properties: { ...(EXECUTE_MCP_SCHEMA.properties as object), blocking: { type: 'boolean', description: 'If false, run in background and return a processId. Default: true (wait for result).' } } }),
+        execute: async (input) => {
+          const args = this.extractToolArgs(input);
+          const explicitBlocking = (input as Record<string, unknown>).blocking;
+          const shouldBlock = explicitBlocking !== undefined ? explicitBlocking === true : true;
+
+          if (shouldBlock) {
+            return this.discoveryService.executeMcp(input.name, args, permittedMcpNames, abortSignal);
+          }
+
+          const { processId } = this.backgroundProcessRegistry.register(
+            `mcp:${input.name}`,
+            (childAbortSignal) => {
+              const merged = abortSignal ? AbortSignal.any([abortSignal, childAbortSignal]) : childAbortSignal;
+              return this.discoveryService.executeMcp(input.name, args, permittedMcpNames, merged);
+            },
+            abortSignal,
+          );
+          return { processId, status: 'running', tool: input.name };
+        },
       });
     }
 

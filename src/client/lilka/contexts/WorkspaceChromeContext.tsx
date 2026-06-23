@@ -32,11 +32,11 @@ function readStoredSidebarWidths(): Partial<Record<AppMode, number>> {
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Partial<Record<string, unknown>>;
     const next: Partial<Record<AppMode, number>> = {};
-    for (const mode of ['cowork', 'scout', 'forge', 'vault', 'marketplace', 'logs', 'agents', 'agencies', 'projects'] satisfies AppMode[]) {
+    for (const mode of ['cowork', 'scout', 'forge', 'console', 'marketplace', 'logs', 'agents', 'agencies', 'projects'] satisfies AppMode[]) {
       // Back-compat: read legacy keys.
       let value = parsed[mode];
       if (mode === 'scout' && value === undefined) value = parsed.studio ?? parsed.chat;
-      if (mode === 'vault' && value === undefined) value = parsed.console;
+      if (mode === 'console' && value === undefined) value = parsed.vault;
       if (mode === 'forge' && value === undefined) value = parsed.code;
       if (typeof value === 'number' && Number.isFinite(value)) next[mode] = value;
     }
