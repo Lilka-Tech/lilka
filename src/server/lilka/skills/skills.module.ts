@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
@@ -70,7 +69,6 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
     SkillFrontmatterParser,
     SkillDirectoryScanner,
     SkillsRegistry,
-    BashAdapter,
     SkillBashAdapter,
     QuerySkillsUseCase,
     QuerySkillByIdUseCase,

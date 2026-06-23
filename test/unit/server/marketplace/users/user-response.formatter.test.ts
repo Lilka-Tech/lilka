@@ -11,7 +11,6 @@ function user(overrides: Partial<UserEntity> = {}): UserEntity {
     avatarUrl: 'https://example.com/avatar.png',
     bio: 'Builder',
     defaultTemperature: 0.5,
-    defaultMaxTokens: 1000,
     defaultTopP: 0.9,
     defaultPresencePenalty: 0.1,
     defaultFrequencyPenalty: 0.2,
@@ -47,7 +46,6 @@ describe('user response formatters', () => {
   it('formats user preference fields', () => {
     expect(toUserPreferencesOutput(user())).toEqual({
       defaultTemperature: 0.5,
-      defaultMaxTokens: 1000,
       defaultTopP: 0.9,
       defaultPresencePenalty: 0.1,
       defaultFrequencyPenalty: 0.2,

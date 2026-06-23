@@ -9,6 +9,7 @@ import { QualityGateEvaluator } from './quality-gate-evaluator.service';
 import { StepPreparationService } from './step-preparation.service';
 import { StepStateManager } from './step-state-manager.service';
 import { TaskCancellationHandler } from './task-cancellation-handler.service';
+import { TaskLiveEventService } from './task-live-event.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 import { accumulateStepUsage } from './task-usage.helper';
 
@@ -23,6 +24,7 @@ export class TaskStepTraversalService {
     private readonly state: StepStateManager,
     private readonly qualityGateEvaluator: QualityGateEvaluator,
     private readonly taskRepository: TaskRepository,
+    private readonly liveEvents: TaskLiveEventService,
     @InjectPinoLogger(TaskStepTraversalService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -53,8 +55,9 @@ export class TaskStepTraversalService {
   }
 
   private async executeParallelChild(runtime: ExecutionRuntime, input: string, child: ExecutableAgencyStep): Promise<ParallelBranchResult> {
+    const childRuntime: ExecutionRuntime = { ...runtime, agencyStack: [...runtime.agencyStack] };
     try {
-      return { ok: true, step: child, output: (await this.executePlannedStep(runtime, input, child)).output };
+      return { ok: true, step: child, output: (await this.executePlannedStep(childRuntime, input, child)).output };
     } catch (error) {
       runtime.abortTask();
       return { ok: false, step: child, error };
@@ -166,11 +169,11 @@ export class TaskStepTraversalService {
     runtime: ExecutionRuntime,
     steps: ExecutableAgencyStep[],
     initialInput: string,
-  ): Promise<{ output: string; bypasses: import('../../domain/use-cases/types').QualityGateBypass[] }> {
-    const stepIndexById = new Map(steps.map((step, index) => [step.id, index]));
+  ): Promise<{ output: string; bypasses: import('../../domain/use-cases/types').QualityGateBypass[]; routedToChildTasks: boolean }> {
     const qualityGateBypasses: import('../../domain/use-cases/types').QualityGateBypass[] = [];
     let currentInput = initialInput;
     let stepIndex = 0;
+    let routedToChildTasks = false;
 
     while (stepIndex < steps.length) {
       const step = steps[stepIndex];
@@ -179,6 +182,8 @@ export class TaskStepTraversalService {
       currentInput = result.output;
 
       if (result.sendTasks && result.sendTasks.length > 0) {
+        let childTasksCreated = 0;
+
         for (const sendTask of result.sendTasks) {
           let targetStepId = sendTask.targetStepId;
 
@@ -187,32 +192,55 @@ export class TaskStepTraversalService {
             targetStepId = steps[stepIndex + 1]?.id;
           }
 
-          if (targetStepId) {
-            // Validate if the targetStepId is in the allowedNextStepIds
-            // If allowedNextStepIds is empty, we assume it's legacy or open and allow the default sequential step
-            const allowed = step.allowedNextStepIds?.length > 0 ? step.allowedNextStepIds.includes(targetStepId) : true;
-
-            if (allowed) {
-              await this.taskRepository.create({
-                type: runtime.task.type,
-                agencyId: runtime.task.agencyId ?? undefined,
-                agentId: runtime.task.agentId ?? undefined,
-                userProfileId: runtime.task.userProfileId ?? undefined,
-                dependsOnTaskId: runtime.task.id,
-                startStepId: targetStepId,
-                targetStepId: runtime.task.targetStepId,
-                input: sendTask.instruction,
-              });
-            } else {
-              this.logger.warn(`Agent tried to route to unauthorized step ${targetStepId}. Route blocked.`);
-            }
+          if (!targetStepId) {
+            this.logger.warn(`send_task from step "${step.name}" has no target step and no sequential fallback.`);
+            continue;
           }
+
+          // Validate if the targetStepId is in the allowedNextStepIds
+          // If allowedNextStepIds is empty, we assume it's legacy or open and allow the default sequential step
+          const allowed = step.allowedNextStepIds?.length > 0 ? step.allowedNextStepIds.includes(targetStepId) : true;
+
+          if (!allowed) {
+            this.logger.warn(`Agent tried to route to unauthorized step ${targetStepId}. Route blocked.`);
+            continue;
+          }
+
+          const childTask = await this.taskRepository.create({
+            type: runtime.task.type,
+            agencyId: runtime.task.agencyId ?? undefined,
+            agentId: runtime.task.agentId ?? undefined,
+            userProfileId: runtime.task.userProfileId ?? undefined,
+            dependsOnTaskId: runtime.task.id,
+            startStepId: targetStepId,
+            targetStepId: runtime.task.targetStepId,
+            input: sendTask.instruction,
+          });
+          if (childTask) {
+            this.liveEvents.publishTask(childTask);
+            // Publish on parent stream so the kanban subscription picks up the new child
+            this.liveEvents.publish(runtime.task.id, {
+              source: 'task',
+              kind: 'task.updated',
+              type: 'task-updated',
+              taskId: childTask.id,
+              status: childTask.status,
+              task: childTask,
+            });
+          }
+          childTasksCreated += 1;
         }
-        break; // Stop traversing this task, the child tasks will handle the continuation
+
+        if (childTasksCreated === 0) {
+          throw new Error(`Agent requested routing via send_task from step "${step.name}", but no valid child task could be created.`);
+        }
+
+        routedToChildTasks = true;
+        break;
       }
 
       stepIndex += 1;
     }
-    return { output: currentInput, bypasses: qualityGateBypasses };
+    return { output: currentInput, bypasses: qualityGateBypasses, routedToChildTasks };
   }
 }

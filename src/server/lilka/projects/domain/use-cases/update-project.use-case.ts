@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import type { ProjectEntity } from '../entities/project.entity';
@@ -20,6 +20,7 @@ export class UpdateProjectUseCase {
   ) {}
 
   async execute(data: UpdateProjectInput): Promise<ProjectEntity> {
+    if (data.name && data.name.length > 100) throw new BadRequestException('Name too long (max 100)');
     this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
     try {
       const existing = await this.projectRepository.findById(data.id);

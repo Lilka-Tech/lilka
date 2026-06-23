@@ -311,7 +311,6 @@ describe('SignalEvaluationToolSetAdapter', () => {
             description: 'Make the requested code change using the implementation agent.',
             order: 0,
             agentId: AGENT_ID,
-            isQualityGate: false,
           },
           {
             key: 'qa',
@@ -319,8 +318,6 @@ describe('SignalEvaluationToolSetAdapter', () => {
             description: 'Review the implementation and return to implementation if validation fails.',
             order: 1,
             agentId: AGENT_ID,
-            isQualityGate: true,
-            returnToStepKey: 'implement',
             maxRetries: 2,
           },
         ],
@@ -356,7 +353,7 @@ describe('SignalEvaluationToolSetAdapter', () => {
     );
   });
 
-  it('rejects agency quality gates without an explicit return step key', async () => {
+  it('rejects agency proposals whose steps lack executable owners', async () => {
     const { adapter, createProposalUseCase } = makeAdapter();
     const { tools } = adapter.build(MemoryScopeType.AGENCY, AGENT_ID as any, SIGNAL_ID);
 
@@ -364,24 +361,24 @@ describe('SignalEvaluationToolSetAdapter', () => {
       targetType: ImprovementTargetType.AGENCY,
       targetId: AGENT_ID,
       targetField: 'steps',
-      title: 'Update Build Agency with QA gate',
+      title: 'Broken agency flow',
       rationale:
-        'The signal shows the agency needs review before completion. This is systemic because every execution of this agency would otherwise skip validation.',
+        'The signal shows an agency step sequence without executable owners. This is systemic because the proposed flow cannot run without an agent or sub-agency on every executable step.',
       proposedChange: {
-        changeSummary: 'Adds a QA quality gate after implementation.',
+        changeSummary: 'Adds a structural step without an agent or sub-agency.',
         target: { type: ImprovementTargetType.AGENCY, id: AGENT_ID, field: 'steps', name: 'Build Agency' },
-        steps: [{ key: 'qa', name: 'Quality check', order: 0, agentId: AGENT_ID, isQualityGate: true }],
-        evidence: [{ source: 'signal', excerpt: 'Needs QA.', interpretation: 'Agency flow lacks a quality gate.' }],
-        editPlan: [{ operation: 'replace', path: 'agency.steps', before: 'No QA.', after: 'QA gate.' }],
-        validationPlan: ['Review the agency flow.'],
-        riskNotes: ['The gate can block task completion.'],
-        expectedOutcome: 'Future runs validate before finishing.',
-        rollbackNotes: 'Restore the previous agency steps from beforeSnapshot.',
+        steps: [{ key: 'empty', name: 'Empty step', order: 0 }],
+        evidence: [{ source: 'signal', excerpt: 'Broken flow.', interpretation: 'Needs validation.' }],
+        editPlan: [{ operation: 'replace', path: 'agency.steps', before: 'Valid steps.', after: 'Invalid empty step.' }],
+        validationPlan: ['Review the agency flow canvas.'],
+        riskNotes: ['Invalid steps would break execution.'],
+        expectedOutcome: 'Proposal rejected before apply.',
+        rollbackNotes: 'Reject the proposal before applying.',
       },
     });
 
     expect(result.success).toBe(false);
-    expect(result.error).toContain('quality gate steps must include returnToStepKey');
+    expect(result.error).toContain('executable agentId or subAgencyId');
     expect(createProposalUseCase.execute).not.toHaveBeenCalled();
   });
 });

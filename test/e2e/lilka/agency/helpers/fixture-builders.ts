@@ -10,12 +10,25 @@ export function textResponse(text: string): MockFixture {
   ];
 }
 
-/** Quality gate pass fixture */
+/** Routes workflow via send_task (dynamic multi-path routing) */
+export function sendTaskResponse(instruction: string, targetStepId?: string): MockFixture {
+  return [
+    {
+      type: 'tool-call',
+      toolName: 'send_task',
+      input: { instruction, targetStepId: targetStepId ?? null },
+    },
+    { type: 'text-delta', text: instruction.slice(0, 80) },
+    { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } },
+  ];
+}
+
+/** @deprecated Use sendTaskResponse for dynamic routing tests */
 export function qualityGatePass(feedback = 'Approved'): MockFixture {
   return textResponse(JSON.stringify({ passed: true, feedback }));
 }
 
-/** Quality gate fail fixture */
+/** @deprecated Use sendTaskResponse for dynamic routing tests */
 export function qualityGateFail(feedback: string): MockFixture {
   return textResponse(JSON.stringify({ passed: false, feedback }));
 }

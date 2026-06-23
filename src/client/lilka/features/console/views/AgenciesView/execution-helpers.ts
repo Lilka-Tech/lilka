@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -87,10 +86,27 @@ export function latestRecordForStep(task: TaskLike, stepId: string): StepExecuti
   return [...(task.stepExecutions ?? [])].reverse().find((item) => item.stepId === stepId);
 }
 
+export function mapStepExecutionStatus(status: StepExecutionStatus): StatusKind {
+  if (status === 'completed') return 'done';
+  if (status === 'running') return 'running';
+  if (status === 'failed') return 'error';
+  return 'skipped';
+}
+
 export function buildCardForStep(task: TaskLike, step: StepResponse, agent: AgentResponse | undefined, agencyName: string): StepExecutionCardData {
   const record = latestRecordForStep(task, step.id);
   const agentVersion = task.agentVersions?.find((item) => item.stepId === step.id);
-  const status = mapTaskStatus(task.status);
+  let status = record ? mapStepExecutionStatus(record.status) : 'queued';
+  if (record?.status === 'completed' && isTaskLiveStatus(task.status)) {
+    const hasLaterActivity = (task.stepExecutions ?? []).some((item) => {
+      if (item.stepId === step.id) return false;
+      if (item.status === 'running' || item.status === 'failed') return true;
+      const itemStarted = Date.parse(item.startedAt ?? item.completedAt ?? '');
+      const recordCompleted = Date.parse(record.completedAt ?? record.startedAt ?? '');
+      return Number.isFinite(itemStarted) && Number.isFinite(recordCompleted) && itemStarted > recordCompleted;
+    });
+    if (!hasLaterActivity) status = 'running';
+  }
   const output = record?.output ?? (task.stepId === step.id ? (task.output ?? null) : null);
   const validationStatus = record?.validation?.status ?? 'pending';
 
@@ -115,6 +131,10 @@ export function buildCardForStep(task: TaskLike, step: StepResponse, agent: Agen
   };
 }
 
+export function isTaskLiveStatus(status: TaskStatus | string | null | undefined): boolean {
+  return status === 'running' || status === 'pending';
+}
+
 export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): string | null {
   if (steps.length === 0) return null;
   const stepIds = new Set(steps.map((step) => step.id));
@@ -127,6 +147,14 @@ export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): str
   const lastRunning = [...records].reverse().find((record) => record.status === 'running' && stepIds.has(record.stepId));
   if (lastRunning) return lastRunning.stepId;
 
+  if (isTaskLiveStatus(task.status)) {
+    for (const step of steps) {
+      const record = latestRecordForStep(task, step.id);
+      if (!record) return step.id;
+      if (record.status === 'running' || record.status === 'failed') return step.id;
+    }
+  }
+
   for (let index = records.length - 1; index >= 0; index -= 1) {
     if (stepIds.has(records[index].stepId)) return records[index].stepId;
   }
@@ -136,6 +164,7 @@ export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): str
     if (completed.has(steps[index].id)) return steps[index].id;
   }
 
+  if (task.status === 'completed' && records.length === 0) return null;
   if (task.status === 'completed') return steps.at(-1)?.id ?? null;
   return steps[0].id;
 }

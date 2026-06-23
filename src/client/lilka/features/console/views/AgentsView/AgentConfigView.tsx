@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { CSSProperties } from 'react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -161,9 +160,9 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
         right={
           <div style={topBarRightStyle}>
             <div style={headerStatsStyle}>
-              <Stat label="skills" value={(agent.skills ?? []).length} />
+              <Stat label="skills" value={(agent as unknown as { skills?: unknown[] }).skills?.length ?? 0} />
               <Stat label="ferramentas" value={(agent.toolCallPermissions ?? []).length} />
-              <Stat label="modelo" value={agent.model?.name ?? 'Sem modelo'} />
+              <Stat label="modelo" value={(agent.model?.name as string) ?? 'Sem modelo'} />
             </div>
             <div style={actionGroupStyle}>
               <Button

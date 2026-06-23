@@ -1,8 +1,8 @@
 import type { AppRouter as ApiRouter } from '@/client/lilka/trpc/api';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { AppRouter } from '@/client/lilka/trpc/server';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createTRPCClient, httpLink, httpSubscriptionLink, splitLink } from '@trpc/client';
 import { createTRPCReact } from '@trpc/react-query';
-import type { AnyRouter } from '@trpc/server';
 import type React from 'react';
 import { createContext, useState } from 'react';
 import { config } from '../config';
@@ -15,12 +15,10 @@ export function setApiTokenGetter(getter: () => Promise<string | null>) {
 }
 
 // --- Local tRPC (lilka server, port 3000) ---
-type LocalRouter = AnyRouter;
-
 const localTrpcContext = createContext<any>(null);
 const apiTrpcContext = createContext<any>(null);
 
-const localTrpc = createTRPCReact<LocalRouter>({ context: localTrpcContext }) as any;
+const localTrpc = createTRPCReact<AppRouter>({ context: localTrpcContext });
 export const trpc = localTrpc;
 const LocalTrpcProvider = localTrpc.Provider;
 
@@ -32,9 +30,9 @@ const createLocalLinks = () => [
   }),
 ];
 
-export const trpcClient = createTRPCClient<LocalRouter>({
+export const trpcClient = createTRPCClient<AppRouter>({
   links: createLocalLinks(),
-}) as any;
+});
 
 // --- API tRPC (remote API server, port 3001) ---
 export const apiTrpc = createTRPCReact<ApiRouter>({ context: apiTrpcContext });
@@ -56,11 +54,16 @@ export const apiTrpcClient = createTRPCClient<ApiRouter>({
 // --- Providers ---
 const createQueryClient = () =>
   new QueryClient({
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        console.error('[tRPC Mutation Error]', error.message);
+      },
+    }),
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        refetchOnReconnect: false,
-        retry: false,
+        refetchOnReconnect: true,
+        retry: 1,
         staleTime: 30_000,
       },
     },

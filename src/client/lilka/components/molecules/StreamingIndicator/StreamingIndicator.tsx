@@ -1,4 +1,21 @@
-export function StreamingIndicator() {
+export type StreamingPhase = 'connecting' | 'reasoning' | 'tool-calling' | 'generating';
+
+export interface StreamingIndicatorProps {
+  phase?: StreamingPhase;
+  toolName?: string;
+}
+
+const phaseConfig: Record<StreamingPhase, { emoji: string; label: string }> = {
+  connecting: { emoji: '⏳', label: 'Conectando...' },
+  reasoning: { emoji: '🧠', label: 'Raciocinando...' },
+  'tool-calling': { emoji: '🔧', label: 'Executando' },
+  generating: { emoji: '✍️', label: 'Escrevendo resposta...' },
+};
+
+export function StreamingIndicator({ phase = 'generating', toolName }: StreamingIndicatorProps) {
+  const config = phaseConfig[phase];
+  const label = phase === 'tool-calling' && toolName ? `${config.label} ${toolName}...` : config.label;
+
   return (
     <div
       style={{
@@ -11,7 +28,7 @@ export function StreamingIndicator() {
       }}
       role="status"
       aria-live="polite"
-      aria-label="Resposta em andamento"
+      aria-label={label}
     >
       <span
         style={{
@@ -48,7 +65,9 @@ export function StreamingIndicator() {
         }}
         aria-hidden="true"
       />
-      <span style={{ marginLeft: 4 }}>Gerando resposta…</span>
+      <span style={{ marginLeft: 4 }}>
+        {config.emoji} {label}
+      </span>
     </div>
   );
 }

@@ -1,23 +1,43 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { TaskExecutionEvent } from '../dtos/task-execution.dto';
 import { TaskEntity } from '../entities/task.entity';
 
 @Injectable()
-export class TaskLiveEventService {
+export class TaskLiveEventService implements OnModuleDestroy {
+  private static readonly MAX_BUFFER_SIZE = 500;
+  private static readonly BUFFER_TTL_MS = 5 * 60 * 1000;
+  private static readonly CLEANUP_INTERVAL_MS = 60 * 1000;
+
   private readonly emitter = new EventEmitter();
   private readonly sequences = new Map<string, number>();
+  private readonly buffers = new Map<string, TaskExecutionEvent[]>();
+  private readonly lastActivity = new Map<string, number>();
+  private cleanupTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     @InjectPinoLogger(TaskLiveEventService.name)
     private readonly logger: PinoLogger,
   ) {
     this.emitter.setMaxListeners(100);
+    this.cleanupTimer = setInterval(() => this.evictStaleBuffers(), TaskLiveEventService.CLEANUP_INTERVAL_MS);
+  }
+
+  onModuleDestroy(): void {
+    if (this.cleanupTimer) clearInterval(this.cleanupTimer);
+  }
+
+  releaseTask(taskId: string): void {
+    this.buffers.delete(taskId);
+    this.sequences.delete(taskId);
+    this.lastActivity.delete(taskId);
+    this.emitter.removeAllListeners(this.eventName(taskId));
   }
 
   publishTask(task: TaskEntity): void {
+    this.lastActivity.set(task.id, Date.now());
     this.publish(task.id, {
       source: 'task',
       kind: 'task.updated',
@@ -34,11 +54,21 @@ export class TaskLiveEventService {
   ): void {
     const next = this.withEnvelope(taskId, event);
     this.logger.info(`taskId="${taskId}", kind="${next.kind}", type="${next.type}"`);
+    this.appendBuffer(taskId, next);
     this.emitter.emit(this.eventName(taskId), next);
   }
 
-  async *subscribe(taskId: string, signal?: AbortSignal): AsyncIterable<TaskExecutionEvent> {
-    this.logger.info(`taskId="${taskId}"`);
+  async *subscribe(taskId: string, signal?: AbortSignal, options?: { fromSequence?: number }): AsyncIterable<TaskExecutionEvent> {
+    const fromSequence = Math.max(0, options?.fromSequence ?? 0);
+    this.logger.info(`taskId="${taskId}", fromSequence=${fromSequence}`);
+    let lastSequence = fromSequence;
+
+    for (const event of this.bufferedEventsAfter(taskId, fromSequence)) {
+      yield event;
+      lastSequence = Math.max(lastSequence, event.sequence);
+      if (this.isTerminal(event)) return;
+    }
+
     const iterator = on(this.emitter, this.eventName(taskId)) as AsyncIterableIterator<[TaskExecutionEvent]>;
     const abortCleanup = () => {
       iterator.return?.();
@@ -48,13 +78,28 @@ export class TaskLiveEventService {
 
     try {
       for await (const [event] of iterator) {
+        if (event.sequence <= lastSequence) continue;
         yield event;
+        lastSequence = event.sequence;
         if (this.isTerminal(event)) break;
       }
     } finally {
       signal?.removeEventListener('abort', abortCleanup);
       await iterator.return?.(undefined);
     }
+  }
+
+  private bufferedEventsAfter(taskId: string, fromSequence: number): TaskExecutionEvent[] {
+    return (this.buffers.get(taskId) ?? []).filter((event) => event.sequence > fromSequence);
+  }
+
+  private appendBuffer(taskId: string, event: TaskExecutionEvent): void {
+    const buffer = this.buffers.get(taskId) ?? [];
+    buffer.push(event);
+    if (buffer.length > TaskLiveEventService.MAX_BUFFER_SIZE) {
+      buffer.splice(0, buffer.length - TaskLiveEventService.MAX_BUFFER_SIZE);
+    }
+    this.buffers.set(taskId, buffer);
   }
 
   private withEnvelope(
@@ -66,8 +111,14 @@ export class TaskLiveEventService {
       id: event.id ?? randomUUID(),
       sequence: event.sequence ?? this.nextSequence(taskId),
       taskId,
-      createdAt: event.createdAt ?? new Date().toISOString(),
+      createdAt: this.normalizeEventCreatedAt(event.createdAt),
     };
+  }
+
+  private normalizeEventCreatedAt(value: unknown): string {
+    if (typeof value === 'string') return value;
+    if (value instanceof Date) return value.toISOString();
+    return new Date().toISOString();
   }
 
   private nextSequence(taskId: string): number {
@@ -82,5 +133,14 @@ export class TaskLiveEventService {
 
   private eventName(taskId: string): string {
     return `task.execution.${taskId}`;
+  }
+
+  private evictStaleBuffers(): void {
+    const now = Date.now();
+    for (const [taskId, lastTime] of this.lastActivity) {
+      if (now - lastTime > TaskLiveEventService.BUFFER_TTL_MS) {
+        this.releaseTask(taskId);
+      }
+    }
   }
 }

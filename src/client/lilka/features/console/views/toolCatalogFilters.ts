@@ -1,4 +1,3 @@
-// @ts-nocheck
 export type ConsoleToolCatalogItem = {
   id: string;
   name: string;

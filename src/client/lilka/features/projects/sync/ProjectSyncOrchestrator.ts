@@ -384,7 +384,7 @@ class ProjectSyncOrchestrator {
         name: remote.name,
         emoji: remote.emoji,
         description: remote.description,
-        visibility: remote.visibility,
+        visibility: remote.visibility as ProjectVisibility,
         inviteCode: remote.inviteCode ?? null,
         version: remote.version,
         snapshot: toSnapshot(remote.snapshot),

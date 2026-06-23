@@ -170,6 +170,20 @@ export class GenerateTaskStepMessageUseCase {
         },
       );
 
+      const streamError = generation.streamParts.find((part) => part.type === 'error') as { error?: unknown } | undefined;
+      if (!generation.text.trim() && streamError) {
+        const rawError = streamError.error;
+        const message =
+          typeof rawError === 'string'
+            ? rawError
+            : rawError instanceof Error
+              ? rawError.message
+              : rawError && typeof rawError === 'object' && typeof (rawError as { message?: unknown }).message === 'string'
+                ? (rawError as { message: string }).message
+                : 'Model generation failed';
+        throw new Error(`Task step "${step.name}" failed: ${message}`);
+      }
+
       if (generation.usage && agent.model) {
         generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
           inputTokens: generation.usage.inputTokens,
@@ -183,7 +197,7 @@ export class GenerateTaskStepMessageUseCase {
       const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, generation);
       assistantPersisted = true;
 
-      if (agent.type !== AgentType.SYSTEM) {
+      if (agent.type !== AgentType.SYSTEM && generation.text.trim()) {
         await this.captureImprovementSignal({
           type: ImprovementSignalType.EXECUTION_RESULT,
           scopeType: step.agentId ? MemoryScopeType.AGENT : MemoryScopeType.USER,

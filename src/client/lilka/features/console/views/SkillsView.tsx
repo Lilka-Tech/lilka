@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { Sparkles } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
@@ -147,7 +146,7 @@ export function SkillsView() {
   const [pendingDelete, setPendingDelete] = useState<SkillResponse | null>(null);
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<SkillGroupResponse | null>(null);
   const [pendingDeleteFile, setPendingDeleteFile] = useState<SkillFileResponse | null>(null);
-  const [showPublishWizard, setShowPublishWizard] = useState(false);
+  const [_showPublishWizard, setShowPublishWizard] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);

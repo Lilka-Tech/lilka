@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { CSSProperties } from 'react';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -10,6 +9,7 @@ import { type ConsoleNavId, OPEN_COMMAND_PALETTE_EVENT, readStoredConsoleNav, wr
 import { CONSOLE_NAV_ITEMS } from '@/client/lilka/layouts/ConsoleSidebar/ConsoleSidebar.helpers';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { AiView } from '../console/views/AiView';
+import { AnalyticsView } from '../console/views/AnalyticsView';
 import { AppearanceView } from '../console/views/AppearanceView';
 import { CommandPalette } from '../console/views/CommandPalette';
 import { CommandsView } from '../console/views/CommandsView';
@@ -281,6 +281,10 @@ const VAULT_NAV_META: Record<ConsoleNavId, { label: string; description: string 
     label: 'Modelos de IA',
     description: 'Revise provedores e opções de execução dos agentes.',
   },
+  analytics: {
+    label: 'Analytics',
+    description: 'Métricas de execução, tokens e desempenho dos agentes.',
+  },
 };
 
 function renderConsoleView(nav: ConsoleNavId): ReactNode {
@@ -301,6 +305,8 @@ function renderConsoleView(nav: ConsoleNavId): ReactNode {
       return <AppearanceView />;
     case 'ai':
       return <AiView />;
+    case 'analytics':
+      return <AnalyticsView />;
     default:
       return (
         <div style={emptyStateStyle} role="status">

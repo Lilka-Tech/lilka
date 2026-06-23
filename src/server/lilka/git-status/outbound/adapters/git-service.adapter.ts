@@ -41,7 +41,7 @@ export class GitServiceAdapter implements GitServiceContract {
   async getGitStatus(cwd: string): Promise<GitStatusEntity> {
     const [result, error] = await ResultHelper.execute(async () => {
       const gitCwd = await PathHelper.resolveCwd(cwd);
-      const [statusResult, branchResult, rootResult] = await Promise.all([
+      const [statusResult, branchResult, rootResult, ignoredResult] = await Promise.all([
         GitStatusPorcelainParser.execGit(['status', '--porcelain=v1', '-z'], {
           cwd: gitCwd,
           maxBuffer: GitStatusPorcelainParser.GIT_STATUS_MAX_BUFFER,
@@ -57,21 +57,16 @@ export class GitServiceAdapter implements GitServiceContract {
         ),
         GitStatusPorcelainParser.execGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: gitCwd, timeout: 5000 }).catch(() => ({ stdout: '' })),
         GitStatusPorcelainParser.execGit(['rev-parse', '--show-toplevel'], { cwd: gitCwd, timeout: 5000 }).catch(() => ({ stdout: '' })),
+        GitStatusPorcelainParser.execGit(['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--full-name', '-z'], {
+          cwd: gitCwd,
+          maxBuffer: GitStatusPorcelainParser.GIT_STATUS_MAX_BUFFER,
+          timeout: 8000,
+        }).catch(() => ({ stdout: '' })),
       ]);
 
       const entries = GitStatusPorcelainParser.parse(statusResult.stdout);
       const branch = branchResult.stdout.trim();
       const rawRoot = rootResult.stdout.trim() || gitCwd;
-      const ignoredResult = await GitStatusPorcelainParser.execGit(
-        ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--full-name', '-z'],
-        {
-          cwd: rawRoot,
-          maxBuffer: GitStatusPorcelainParser.GIT_STATUS_MAX_BUFFER,
-          timeout: 8000,
-        },
-      ).catch(() => ({
-        stdout: '',
-      }));
       const root = await GitStatusPorcelainParser.resolveWorkspaceRootAlias(cwd, gitCwd, rawRoot);
       const ignoredPaths = GitStatusPorcelainParser.parseGitPathList(ignoredResult.stdout);
 

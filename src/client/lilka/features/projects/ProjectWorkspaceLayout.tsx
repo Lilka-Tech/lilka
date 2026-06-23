@@ -6,11 +6,13 @@ import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjec
 import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
 import { readProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
+import { ProjectBoardView } from './views/ProjectBoardView';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
 import { ProjectCoworkPage } from './views/ProjectCoworkPage';
 import { ProjectHarnessView } from './views/ProjectHarnessView';
 import { ProjectProvidersView } from './views/ProjectProvidersView';
+import { ProjectRecordingsView } from './views/ProjectRecordingsView';
 import { ProjectSettingsView } from './views/ProjectSettingsView';
 
 const shellStyle: CSSProperties = {
@@ -33,7 +35,16 @@ const bodyStyle: CSSProperties = {
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
-  if (segment === 'chat' || segment === 'code' || segment === 'cowork' || segment === 'harness' || segment === 'providers' || segment === 'settings')
+  if (
+    segment === 'chat' ||
+    segment === 'code' ||
+    segment === 'cowork' ||
+    segment === 'harness' ||
+    segment === 'board' ||
+    segment === 'providers' ||
+    segment === 'recordings' ||
+    segment === 'settings'
+  )
     return segment;
   return 'chat';
 }
@@ -101,6 +112,8 @@ export function ProjectWorkspaceLayout() {
           <Route path="cowork" element={<ProjectCoworkPage />} />
           <Route path="harness" element={<ProjectHarnessView />} />
           <Route path="providers/*" element={<ProjectProvidersView />} />
+          <Route path="recordings" element={<ProjectRecordingsView />} />
+          <Route path="board" element={<ProjectBoardView />} />
           <Route path="settings" element={<ProjectSettingsView />} />
           <Route path="*" element={<ProjectWorkspaceRedirect />} />
         </Route>

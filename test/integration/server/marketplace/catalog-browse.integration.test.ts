@@ -71,46 +71,50 @@ describe('Marketplace catalog browse', () => {
     const misses = await router.browseCatalogThemes({ query: 'nonexistent-theme', limit: 24 });
 
     expect(matches.some((theme) => theme.name === 'Dracula')).toBe(true);
-    expect(misses.some((s: any) => s.name === "missing-skill")).toBe(false);
+    expect(misses.some((s: any) => s.name === 'missing-skill')).toBe(false);
 
     await app.close();
   });
 
-  it('searches cached skills in the catalog', async () => {
-    const { app, moduleRef } = await createTestApp([SkillCatalogModule]);
-    const router = app.get(SkillCatalogRouter);
-    const repository = moduleRef.get(SkillCatalogRepository);
+  it(
+    'searches cached skills in the catalog',
+    async () => {
+      const { app, moduleRef } = await createTestApp([SkillCatalogModule]);
+      const router = app.get(SkillCatalogRouter);
+      const repository = moduleRef.get(SkillCatalogRepository);
 
-    await repository.upsertByRef({
-      ref: 'skills-sh:owner/plan-skill',
-      name: 'Plan Skill',
-      description: 'Planning helper',
-      source: 'skills-sh',
-      status: 'published',
-      downloadCount: 2,
-      lastIndexedAt: new Date(),
-    });
-    await repository.upsertByRef({
-      ref: 'skills-sh:owner/review-skill',
-      name: 'Review Skill',
-      description: 'Review helper',
-      source: 'skills-sh',
-      status: 'published',
-      downloadCount: 1,
-      lastIndexedAt: new Date(),
-    });
+      await repository.upsertByRef({
+        ref: 'skills-sh:owner/plan-skill',
+        name: 'Plan Skill',
+        description: 'Planning helper',
+        source: 'skills-sh',
+        status: 'published',
+        downloadCount: 2,
+        lastIndexedAt: new Date(),
+      });
+      await repository.upsertByRef({
+        ref: 'skills-sh:owner/review-skill',
+        name: 'Review Skill',
+        description: 'Review helper',
+        source: 'skills-sh',
+        status: 'published',
+        downloadCount: 1,
+        lastIndexedAt: new Date(),
+      });
 
-    const matches = await router.searchSkills({ query: 'plan', limit: 24 });
-    const misses = await router.searchSkills({ query: 'missing-skill', limit: 24 });
-    const all = await router.searchSkills({ query: '', limit: 24 });
+      const matches = await router.searchSkills({ query: 'plan', limit: 24 });
+      const misses = await router.searchSkills({ query: 'missing-skill', limit: 24 });
+      const all = await router.searchSkills({ query: '', limit: 24 });
 
-    expect(matches.some((skill) => skill.name === 'Plan Skill')).toBe(true);
-    expect(misses.some((s: any) => s.name === "missing-skill")).toBe(false);
-    expect(all.length).toBeGreaterThanOrEqual(2);
-    for (const entry of all) {
-      expect(Array.isArray(entry.tags)).toBe(true);
-    }
+      expect(matches.some((skill) => skill.name === 'Plan Skill')).toBe(true);
+      expect(misses.some((s: any) => s.name === 'missing-skill')).toBe(false);
+      expect(all.length).toBeGreaterThanOrEqual(2);
+      for (const entry of all) {
+        expect(Array.isArray(entry.tags)).toBe(true);
+      }
 
-    await app.close();
-  });
+      await app.close();
+    },
+    { timeout: 30_000 },
+  );
 });

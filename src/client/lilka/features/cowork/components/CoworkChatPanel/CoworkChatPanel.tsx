@@ -14,7 +14,6 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type PickerKind } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
-import { BlinkDots } from '@/client/lilka/components/molecules/BlinkDots';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
@@ -620,19 +619,16 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, curren
       })}
 
       {streaming && (
-        <div>
-          <AgentMsg
-            agentName={assistantEntry.name}
-            agentColor={assistantEntry.color}
-            agentAvatar={assistantEntry.avatar}
-            body={streaming.text || '…'}
-            tools={streaming.toolCalls}
-            compact
-          />
-          <div style={{ marginLeft: 38, marginTop: 4, fontSize: 11, color: 'var(--lk-fg-3)' }}>
-            <BlinkDots />
-          </div>
-        </div>
+        <AgentMsg
+          agentName={assistantEntry.name}
+          agentColor={assistantEntry.color}
+          agentAvatar={assistantEntry.avatar}
+          body={streaming.text}
+          tools={streaming.toolCalls}
+          parts={streaming.parts}
+          compact
+          isStreaming
+        />
       )}
 
       {error && (

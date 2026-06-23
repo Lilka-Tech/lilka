@@ -22,6 +22,8 @@ export interface AgencyMockApi {
   clearFixtures(): Promise<void>;
   createAndStartTask(agencyId: string, input: string): Promise<{ id: string }>;
   waitForTask(taskId: string, timeoutMs?: number): Promise<TaskResult>;
+  queryTasksByAgency(agencyId: string): Promise<TaskResult[]>;
+  waitForAgencyWorkflow(agencyId: string, timeoutMs?: number): Promise<TaskResult[]>;
   queryTask(taskId: string): Promise<TaskResult>;
   cancelTask(taskId: string): Promise<void>;
 }
@@ -47,7 +49,7 @@ export type StepExecution = {
 };
 
 export const test = base.extend<{ agencyApi: AgencyMockApi }>({
-  agencyApi: async ({}, use) => {
+  agencyApi: async (_fixtures, use) => {
     const serverUrl = getServerUrl();
 
     const api: AgencyMockApi = {
@@ -121,6 +123,24 @@ export const test = base.extend<{ agencyApi: AgencyMockApi }>({
           await new Promise((r) => setTimeout(r, 200));
         }
         throw new Error(`Task ${taskId} did not complete within ${timeoutMs}ms`);
+      },
+
+      async queryTasksByAgency(agencyId) {
+        const res = await fetch(`${serverUrl}/trpc/taskRouter.queryTasksByAgency?input=${encodeURIComponent(JSON.stringify({ agencyId }))}`);
+        const data = (await res.json()) as any;
+        return data?.result?.data ?? data ?? [];
+      },
+
+      async waitForAgencyWorkflow(agencyId, timeoutMs = 45_000) {
+        const start = Date.now();
+        while (Date.now() - start < timeoutMs) {
+          const tasks = await api.queryTasksByAgency(agencyId);
+          if (tasks.length > 0 && tasks.every((task) => ['completed', 'failed', 'cancelled'].includes(task.status))) {
+            return tasks;
+          }
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        throw new Error(`Agency ${agencyId} workflow did not settle within ${timeoutMs}ms`);
       },
 
       async queryTask(taskId) {

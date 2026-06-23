@@ -262,7 +262,7 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   const [terminalPanelMounted, setTerminalPanelMounted] = useState(readStoredTerminalOpen);
   const [terminalFocusSignal, setTerminalFocusSignal] = useState(0);
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(() => readStoredOpenState(CODE_LEFT_SIDEBAR_OPEN_KEY, true));
-  const [chatSidebarOpen, setChatSidebarOpen] = useState(() => readStoredOpenState(CODE_CHAT_SIDEBAR_OPEN_KEY, false));
+  const [chatSidebarOpen, setChatSidebarOpen] = useState(() => readStoredOpenState(CODE_CHAT_SIDEBAR_OPEN_KEY, true));
   const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
   const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);

@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import type { ExecutableAgencyStep, ExecutionRuntime } from '../../domain/use-cases/types';
 import type { StepExecutionRecord } from '../types/task.types';
+import { TaskAbortRegistryService } from './task-abort-registry.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 
 @Injectable()
 export class StepStateManager {
-  constructor(private readonly progressPublisher: TaskProgressPublisher) {}
+  constructor(
+    private readonly progressPublisher: TaskProgressPublisher,
+    private readonly abortRegistry: TaskAbortRegistryService,
+  ) {}
 
   async completeStep(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, output: string, attempt: number): Promise<void> {
     runtime.completedStepIds.add(step.id);
@@ -17,6 +21,7 @@ export class StepStateManager {
       completedAt: new Date().toISOString(),
     });
     this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
+    this.abortRegistry.refreshTimeout(runtime.task.id);
     await runtime.persist({
       completedStepIds: [...runtime.completedStepIds],
       stepId: step.id,

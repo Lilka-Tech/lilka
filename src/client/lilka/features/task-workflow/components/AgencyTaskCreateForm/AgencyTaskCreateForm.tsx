@@ -15,7 +15,7 @@ export interface AgencyTaskCreateFormProps {
   agencyId: string;
   disabled?: boolean;
   compact?: boolean;
-  onCreated?: (task: TaskLike) => void;
+  onCreated?: (task: TaskLike, options?: { stayOnForm?: boolean }) => void;
   onError?: (message: string) => void;
 }
 
@@ -75,24 +75,24 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
     subscribeToVisibleTasks: false,
   });
   const [input, setInput] = useState('');
-  const [startMode, setStartMode] = useState<StartMode>('auto');
+  const [startMode, setStartMode] = useState<StartMode>('manual');
   const [dependsOnTaskId, setDependsOnTaskId] = useState('');
   const [targetStepId, setTargetStepId] = useState('');
-  const [stepId, setStepId] = useState('');
+  const [startStepId, setStartStepId] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
   const createTask = trpc.taskRouter.createTask.useMutation({
-    onSuccess: (task) => {
+    onSuccess: (task, variables) => {
       if (task) {
         const nextTask = task as unknown as TaskLike;
         upsertTaskCache(utils, agencyId, nextTask);
-        onCreated?.(nextTask);
+        onCreated?.(nextTask, { stayOnForm: (variables as Record<string, unknown>).stayOnForm as boolean | undefined });
       }
       setInput('');
-      setStartMode('auto');
+      setStartMode('manual');
       setDependsOnTaskId('');
       setTargetStepId('');
-      setStepId('');
+      setStartStepId('');
       setLocalError(null);
       void refetch();
     },
@@ -106,9 +106,9 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   const dependencyOptions = useMemo(() => tasks.slice(0, 20), [tasks]);
   const selectedDependency = dependencyOptions.find((task) => task.id === dependsOnTaskId) ?? null;
   const selectedTargetStep = steps.find((step) => step.id === targetStepId) ?? null;
-  const selectedInitialStep = steps.find((step) => step.id === stepId) ?? null;
+  const selectedInitialStep = steps.find((step) => step.id === startStepId) ?? null;
   const canCreate = !disabled && !createTask.isPending && (startMode !== 'dependency' || Boolean(dependsOnTaskId));
-  const hasDraft = Boolean(input.trim() || dependsOnTaskId || targetStepId || stepId || startMode !== 'auto');
+  const hasDraft = Boolean(input.trim() || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual');
   const controlsDisabled = disabled || createTask.isPending;
   const inputHelpId = `${formId}-input-help`;
   const errorId = `${formId}-error`;
@@ -116,26 +116,27 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   const targetStepHelpId = `${formId}-target-step-help`;
   const initialStepHelpId = `${formId}-initial-step-help`;
 
-  const submit = () => {
+  const submit = (autoStart: boolean, stayOnForm = false) => {
     if (!canCreate) return;
     setLocalError(null);
     createTask.mutate({
       type: TaskType.AGENCY,
       agencyId,
       input: input.trim() || undefined,
-      autoStart: startMode === 'auto',
+      autoStart,
       dependsOnTaskId: startMode === 'dependency' ? dependsOnTaskId : undefined,
       targetStepId: startMode === 'dependency' && targetStepId ? targetStepId : undefined,
-      stepId: stepId || undefined,
-    });
+      startStepId: startStepId || undefined,
+      stayOnForm,
+    } as Parameters<typeof createTask.mutate>[0] & { stayOnForm?: boolean });
   };
 
   const reset = () => {
     setInput('');
-    setStartMode('auto');
+    setStartMode('manual');
     setDependsOnTaskId('');
     setTargetStepId('');
-    setStepId('');
+    setStartStepId('');
     setLocalError(null);
   };
 
@@ -176,10 +177,9 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
       </label>
 
       <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Modo de início</legend>
+        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência (opcional)</legend>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <ModeButton label="Iniciar agora" active={startMode === 'auto'} disabled={controlsDisabled} onClick={() => setStartMode('auto')} />
-          <ModeButton label="Criar pausada" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
+          <ModeButton label="Sem dependência" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
           <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
         </div>
       </fieldset>
@@ -236,8 +236,8 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
         >
           <select
             id={`${formId}-initial-step`}
-            value={stepId}
-            onChange={(event) => setStepId(event.target.value)}
+            value={startStepId}
+            onChange={(event) => setStartStepId(event.target.value)}
             disabled={controlsDisabled}
             aria-describedby={initialStepHelpId}
             style={inputStyle}
@@ -262,7 +262,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Icon name={startMode === 'dependency' ? 'Git' : startMode === 'manual' ? 'Clock' : 'Play'} size="sm" />
+          <Icon name={startMode === 'dependency' ? 'Git' : 'Clock'} size="sm" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {input.trim() || 'Tarefa sem entrada explícita'}
@@ -275,7 +275,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
             </div>
           </div>
           <span style={{ flexShrink: 0 }}>
-            <StatusChip status={startMode === 'dependency' || startMode === 'manual' ? 'queued' : 'running'} />
+            <StatusChip status="queued" />
           </span>
         </div>
       </div>
@@ -294,8 +294,14 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
         <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
           Limpar
         </Button>
-        <Button variant="primary" size="sm" disabled={!canCreate} onClick={submit} aria-describedby={localError ? errorId : undefined}>
-          <Icon name="Play" size="sm" /> {createTask.isPending ? 'Criando tarefa...' : 'Criar tarefa'}
+        <Button variant="ghost" size="sm" disabled={!canCreate} onClick={() => submit(false)} aria-describedby={localError ? errorId : undefined}>
+          <Icon name="Plus" size="sm" /> {createTask.isPending ? 'Criando...' : 'Criar task'}
+        </Button>
+        <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
+          <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
+        </Button>
+        <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true, true)} aria-describedby={localError ? errorId : undefined}>
+          <Icon name="Refresh" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar + nova task'}
         </Button>
       </div>
     </div>
@@ -347,7 +353,6 @@ function Metric({ label, value }: { label: string; value: number }) {
 }
 
 function startModeLabel(mode: StartMode): string {
-  if (mode === 'manual') return 'Pausada';
   if (mode === 'dependency') return 'Aguardando dependência';
-  return 'Inicia agora';
+  return 'Sem dependência';
 }

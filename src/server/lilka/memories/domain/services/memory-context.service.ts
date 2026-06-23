@@ -18,15 +18,23 @@ export class MemoryContextService {
 
   async build(input: BuildMemoryContextInput): Promise<string> {
     const scopes = this.toScopes(input);
+    if (scopes.length === 0) return '';
+
+    const results = await Promise.all(
+      scopes.map(async (scope) => {
+        const [setting, profile, memories] = await Promise.all([
+          this.repository.findScopeSetting(scope),
+          this.repository.findProfile(scope),
+          this.repository.queryMemories({ ...scope, active: true, take: 5 }),
+        ]);
+        return { scope, setting, profile, memories };
+      }),
+    );
+
     const sections: string[] = [];
 
-    for (const scope of scopes) {
-      const setting = await this.repository.findScopeSetting(scope);
+    for (const { scope, setting, profile, memories } of results) {
       if (setting?.enabled === false) continue;
-
-      const profile = await this.repository.findProfile(scope);
-      const memories = await this.repository.queryMemories({ ...scope, active: true, take: 5 });
-
       if ((!profile?.active || !profile.content.trim()) && memories.length === 0) continue;
 
       const lines = [`### Escopo: ${scope.scopeType}${scope.scopeId ? `/${scope.scopeId}` : ''}`];

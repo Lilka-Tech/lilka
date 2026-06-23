@@ -164,6 +164,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
     modules.skills,
     modules.commands,
     modules.messages,
+    modules.triggers,
   ];
 
   const builder = Test.createTestingModule({

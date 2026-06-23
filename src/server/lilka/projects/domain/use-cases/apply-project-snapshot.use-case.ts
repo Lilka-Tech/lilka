@@ -409,7 +409,7 @@ export class ApplyProjectSnapshotUseCase {
     }
   }
 
-  private async applySkills(snapshot: ProjectSnapshotV2, refMap: Map<string, string>, projectId: string): Promise<void> {
+  private async applySkills(snapshot: ProjectSnapshotV2, refMap: Map<string, string>, _projectId: string): Promise<void> {
     for (const s of snapshot.skills) {
       const existing = await this.skillRepository.findByName(s.name);
       if (existing) {

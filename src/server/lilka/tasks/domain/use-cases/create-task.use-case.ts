@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
+import { StepPreparationService } from '../services/step-preparation.service';
 import type { CreateTaskInput } from '../types/task.types';
 import { ExecuteTaskUseCase } from './execute-task.use-case';
 
@@ -20,6 +23,8 @@ export class CreateTaskUseCase {
   constructor(
     private readonly taskRepository: TaskRepository,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
+    private readonly agencyService: AgencyContract,
+    private readonly stepPrep: StepPreparationService,
     @InjectPinoLogger(CreateTaskUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -27,7 +32,16 @@ export class CreateTaskUseCase {
   async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
     this.logger.info(`input=${JSON.stringify({ type: data.type })}`);
     try {
-      const task = await this.taskRepository.create(data);
+      if (data.type === TaskType.AGENCY && data.agencyId) {
+        await this.assertAgencyHasExecutableSteps(data.agencyId);
+      }
+
+      const payload: CreateTaskInput = {
+        ...data,
+        startStepId: data.startStepId ?? data.stepId,
+      };
+
+      const task = await this.taskRepository.create(payload);
       if (!task) {
         this.logger.warn(`error=Failed to create task`);
         this.logger.info(`completed`);
@@ -45,6 +59,18 @@ export class CreateTaskUseCase {
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;
+    }
+  }
+
+  private async assertAgencyHasExecutableSteps(agencyId: string): Promise<void> {
+    const agency = await this.agencyService.queryAgencyById(agencyId);
+    if (!agency) {
+      throw new Error(`Agency ${agencyId} not found`);
+    }
+
+    const rootSteps = this.stepPrep.rootExecutableSteps(this.stepPrep.prepareExecutableSteps(agency.steps ?? []));
+    if (rootSteps.length === 0) {
+      throw new Error(`Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before creating tasks.`);
     }
   }
 }

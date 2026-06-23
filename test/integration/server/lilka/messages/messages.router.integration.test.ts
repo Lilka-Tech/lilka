@@ -6,7 +6,7 @@ let app: any;
 let messageRouter: MessageRouter;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([modules.messages, modules.tasks, modules.agents, modules.providers, modules.models, modules.tools]));
+  ({ app } = await createTestApp([modules.messages, modules.tasks, modules.agents, modules.providers, modules.models, modules.tools, modules.triggers]));
   messageRouter = app.get(MessageRouter);
 });
 
@@ -16,7 +16,7 @@ afterAll(async () => {
 
 describe('MessageRouter integration', () => {
   it('exposes conversation stream and message revision entry points', async () => {
-    expect(typeof messageRouter.generateConversationStream).toBe('function');
+    expect(typeof messageRouter.startConversationGeneration).toBe('function');
     expect(typeof messageRouter.updateMessage).toBe('function');
   });
 });

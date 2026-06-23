@@ -10,7 +10,6 @@ const user = {
   avatarUrl: null,
   bio: 'Builder',
   defaultTemperature: 0.7,
-  defaultMaxTokens: 4000,
   defaultTopP: null,
   defaultPresencePenalty: null,
   defaultFrequencyPenalty: null,
@@ -45,7 +44,6 @@ describe('user inbound formatters and mappers', () => {
   it('formats user preferences output', () => {
     expect(toUserPreferencesOutput(user as any)).toEqual({
       defaultTemperature: 0.7,
-      defaultMaxTokens: 4000,
       defaultTopP: null,
       defaultPresencePenalty: null,
       defaultFrequencyPenalty: null,
@@ -65,7 +63,6 @@ describe('user inbound formatters and mappers', () => {
   it('maps preference updates to a domain command', () => {
     expect(toUpdateUserPreferencesCommand({ defaultTemperature: 0.5, preferences: { model: 'fast' } })).toEqual({
       defaultTemperature: 0.5,
-      defaultMaxTokens: undefined,
       defaultTopP: undefined,
       defaultPresencePenalty: undefined,
       defaultFrequencyPenalty: undefined,

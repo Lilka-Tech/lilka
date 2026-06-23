@@ -14,13 +14,15 @@ export class ConversationRepository {
     private readonly logger: PinoLogger,
   ) {}
 
-  async findAll(): Promise<ConversationEntity[]> {
+  async findAll(options?: { limit?: number; offset?: number }): Promise<ConversationEntity[]> {
     this.logger.info('Finding all conversations');
 
     const where: FindOptionsWhere<ConversationEntity> = {};
     const conversations = await this.repository.find({
       where,
       order: { updatedAt: 'DESC' },
+      take: options?.limit ?? 100,
+      skip: options?.offset ?? 0,
     });
 
     this.logger.info(`Found ${conversations.length} conversations`);
@@ -28,7 +30,7 @@ export class ConversationRepository {
     return conversations.map((conversation) => this.orderByCreationDate(conversation));
   }
 
-  async findAllByProjectId(projectId: UUID): Promise<ConversationEntity[]> {
+  async findAllByProjectId(projectId: UUID, options?: { limit?: number; offset?: number }): Promise<ConversationEntity[]> {
     this.logger.info(`Finding conversations for project ${projectId}`);
 
     const where: FindOptionsWhere<ConversationEntity> = {};
@@ -37,6 +39,8 @@ export class ConversationRepository {
     const conversations = await this.repository.find({
       where,
       order: { updatedAt: 'DESC' },
+      take: options?.limit ?? 100,
+      skip: options?.offset ?? 0,
     });
 
     this.logger.info(`Found ${conversations.length} conversations for project ${projectId}`);

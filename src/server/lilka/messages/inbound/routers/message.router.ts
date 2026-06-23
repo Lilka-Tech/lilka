@@ -4,6 +4,7 @@ import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscri
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
+import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-stream.mapper';
 import {
   ConversationGenerationConversationIdSchema,
   type ConversationGenerationConversationInput,
@@ -18,7 +19,6 @@ import {
   SubscriptionConversationStreamInput,
   type SubscriptionTaskMessageStream,
   SubscriptionTaskMessageStreamInput,
-  TaskMessageStreamEventSchema,
   type UpdateMessageInput,
   UpdateMessageInputSchema,
 } from '../dtos/message.dto';
@@ -92,11 +92,12 @@ export class MessageRouter {
 
   @Subscription({
     input: SubscriptionTaskMessageStreamInput,
-    output: TaskMessageStreamEventSchema,
   })
-  subscribeTaskMessageStream(@Input() data: SubscriptionTaskMessageStream) {
+  async *subscribeTaskMessageStream(@Input() data: SubscriptionTaskMessageStream, @Options() options: ProcedureOptions) {
     this.logger.info(`input=${JSON.stringify(data)}`);
-    return this.messageStream.subscribeTask(data.taskId);
+    for await (const event of this.messageStream.subscribeTask(data.taskId, options.signal, { fromSequence: data.fromSequence })) {
+      yield toTaskMessageStreamEvent(event);
+    }
   }
 
   private toUploadedAttachmentPart(attachment: ConversationStreamAttachmentInput) {

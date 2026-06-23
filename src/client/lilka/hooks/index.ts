@@ -1,6 +1,14 @@
 export type { UseAgencyKanbanReturn } from './useAgencyKanban';
 export { useAgencyKanban } from './useAgencyKanban';
 export { useAttachments } from './useAttachments';
+export {
+  measureTextareaHeight,
+  resolveTextareaMaxHeight,
+  TEXTAREA_MAX_HEIGHT_PX,
+  TEXTAREA_MAX_HEIGHT_VH,
+  TEXTAREA_MIN_HEIGHT_PX,
+  useAutoResizeTextarea,
+} from './useAutoResizeTextarea';
 export { useAutoScroll } from './useAutoScroll';
 export { useDebouncedCallback } from './useDebounce';
 export type { AgentSaveStatus, UseDebouncedAgentUpdateResult } from './useDebouncedAgentUpdate';

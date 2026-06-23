@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
+import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
@@ -74,7 +74,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     UserSettingsModule,
     ToolsModule,
     AgentsModule,
-    AgencyModule,
+    AgencyCoreModule,
     CommandsModule,
     SkillsModule,
     FilesystemModule,

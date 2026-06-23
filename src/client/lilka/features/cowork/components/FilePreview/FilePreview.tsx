@@ -12,6 +12,11 @@ export interface FilePreviewProps {
   onClose: () => void;
 }
 
+interface FilePreviewData {
+  mimeType: string;
+  base64: string;
+}
+
 const overlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
@@ -128,15 +133,16 @@ export function FilePreview({ file, onClose }: FilePreviewProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previewQuery = trpc.filesystemRouter.readFileBinary.useQuery({ path: file.path }, { enabled: !file.isDirectory, retry: false });
-  const dataUrl = previewQuery.data ? `data:${previewQuery.data.mimeType};base64,${previewQuery.data.base64}` : null;
+  const previewData = previewQuery.data as unknown as FilePreviewData | undefined;
+  const dataUrl = previewData ? `data:${previewData.mimeType};base64,${previewData.base64}` : null;
   const textPreview = useMemo(() => {
-    if (!previewQuery.data || !isTextPreview(file.name, previewQuery.data.mimeType)) return null;
+    if (!previewData || !isTextPreview(file.name, previewData.mimeType)) return null;
     try {
-      return decodeBase64Text(previewQuery.data.base64);
+      return decodeBase64Text(previewData.base64);
     } catch {
       return null;
     }
-  }, [file.name, previewQuery.data]);
+  }, [file.name, previewData]);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -201,9 +207,9 @@ export function FilePreview({ file, onClose }: FilePreviewProps) {
             </div>
             <div
               style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              title={`${formatBytes(file.size)} · ${previewQuery.data?.mimeType ?? file.mimeHint ?? 'tipo desconhecido'}`}
+              title={`${formatBytes(file.size)} · ${previewData?.mimeType ?? file.mimeHint ?? 'tipo desconhecido'}`}
             >
-              {formatBytes(file.size)} · {previewQuery.data?.mimeType ?? file.mimeHint ?? 'tipo desconhecido'}
+              {formatBytes(file.size)} · {previewData?.mimeType ?? file.mimeHint ?? 'tipo desconhecido'}
             </div>
           </div>
           <Button variant="default" size="sm" onClick={() => void handleOpenInApp()} leftIcon={<Icon name="Arrow" size="sm" />}>
@@ -243,19 +249,19 @@ export function FilePreview({ file, onClose }: FilePreviewProps) {
               Não foi possível abrir no app: {openError}
             </InlineStatus>
           )}
-          {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewQuery.data?.mimeType.startsWith('image/') && (
+          {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewData?.mimeType.startsWith('image/') && (
             <img src={dataUrl} alt={file.name} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%', margin: '0 auto', objectFit: 'contain' }} />
           )}
-          {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewQuery.data?.mimeType === 'application/pdf' && (
+          {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewData?.mimeType === 'application/pdf' && (
             <iframe src={dataUrl} title={file.name} style={{ width: '100%', height: '100%', minHeight: 560, border: 0, background: 'white' }} />
           )}
-          {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewQuery.data?.mimeType.startsWith('audio/') && (
+          {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewData?.mimeType.startsWith('audio/') && (
             <div style={{ ...emptyStateStyle, alignItems: 'center', justifyContent: 'center' }}>
               {/* biome-ignore lint/a11y/useMediaCaption: local previews do not have caption sidecars. */}
               <audio src={dataUrl} controls style={{ width: 'min(520px, 100%)' }} />
             </div>
           )}
-          {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewQuery.data?.mimeType.startsWith('video/') && (
+          {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewData?.mimeType.startsWith('video/') && (
             <>
               {/* biome-ignore lint/a11y/useMediaCaption: local previews do not have caption sidecars. */}
               <video src={dataUrl} controls style={{ display: 'block', width: '100%', maxHeight: '100%', background: 'black' }} />
@@ -279,16 +285,16 @@ export function FilePreview({ file, onClose }: FilePreviewProps) {
           {!previewQuery.isLoading &&
             !previewQuery.isError &&
             dataUrl &&
-            !previewQuery.data?.mimeType.startsWith('image/') &&
-            previewQuery.data?.mimeType !== 'application/pdf' &&
-            !previewQuery.data?.mimeType.startsWith('audio/') &&
-            !previewQuery.data?.mimeType.startsWith('video/') &&
+            !previewData?.mimeType.startsWith('image/') &&
+            previewData?.mimeType !== 'application/pdf' &&
+            !previewData?.mimeType.startsWith('audio/') &&
+            !previewData?.mimeType.startsWith('video/') &&
             textPreview === null && (
               <div style={emptyStateStyle}>
                 <EmptyState
                   icon="File"
                   title={file.name}
-                  description={`${previewQuery.data?.mimeType ?? 'Arquivo binário'} não tem pré-visualização embutida. Use Abrir no app para inspecionar o arquivo.`}
+                  description={`${previewData?.mimeType ?? 'Arquivo binário'} não tem pré-visualização embutida. Use Abrir no app para inspecionar o arquivo.`}
                   density="fill"
                   role="note"
                 />

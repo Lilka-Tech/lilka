@@ -1,0 +1,38 @@
+import { Injectable } from '@nestjs/common';
+import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
+import type { NotificationEntity } from '../entities/notification.entity';
+import type { NotificationPreferencesEntity } from '../entities/notification-preferences.entity';
+import { NotificationRepository } from '../repositories/notification.repository';
+import { GetNotificationPreferencesUseCase } from './get-notification-preferences.use-case';
+
+@Injectable()
+export class CreateNotificationUseCase {
+  constructor(
+    private readonly repository: NotificationRepository,
+    private readonly getPreferences: GetNotificationPreferencesUseCase,
+  ) {}
+
+  async execute(data: {
+    type: NotificationType;
+    title: string;
+    description?: string | null;
+    metadata?: Record<string, unknown> | null;
+  }): Promise<NotificationEntity | null> {
+    const prefs = await this.getPreferences.execute();
+    const typeEnabled = this.isTypeEnabled(prefs, data.type);
+    if (!typeEnabled) return null;
+
+    return this.repository.create(data);
+  }
+
+  private isTypeEnabled(prefs: NotificationPreferencesEntity, type: NotificationType): boolean {
+    const map: Record<NotificationType, boolean> = {
+      [NotificationType.TASK_COMPLETED]: prefs.taskCompleted,
+      [NotificationType.TASK_FAILED]: prefs.taskFailed,
+      [NotificationType.BOARD_TASK_AWAITING]: prefs.boardTaskAwaiting,
+      [NotificationType.IMPROVEMENT_PROPOSAL]: prefs.improvementProposal,
+      [NotificationType.TRIGGER_FAILED]: prefs.triggerFailed,
+    };
+    return map[type] ?? true;
+  }
+}

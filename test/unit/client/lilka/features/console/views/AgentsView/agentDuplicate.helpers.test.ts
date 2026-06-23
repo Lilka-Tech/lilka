@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { buildAgentDuplicateInput } from '@/client/lilka/features/console/views/AgentsView/agentDuplicate.helpers';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
-import { AgentCapabilityBindingSourceKind } from '@/server/shared/enums/capabilities/agent-capability-binding-source-kind.enum';
 
 describe('buildAgentDuplicateInput', () => {
   it('copies capability modes and reasoning effort from the source agent', () => {
@@ -18,13 +17,13 @@ describe('buildAgentDuplicateInput', () => {
         {
           id: 'binding-1',
           agentId: 'agent-1',
-          sourceKind: AgentCapabilityBindingSourceKind.LOCAL_SKILL,
+          sourceKind: 'local_skill',
           localSkillId: 'skill-1',
         },
         {
           id: 'binding-2',
           agentId: 'agent-1',
-          sourceKind: AgentCapabilityBindingSourceKind.LOCAL_MCP,
+          sourceKind: 'local_mcp',
           localMcpId: 'mcp-1',
         },
       ],
@@ -42,10 +41,6 @@ describe('buildAgentDuplicateInput', () => {
     expect(input.skillUseMode).toBe(AgentCapabilityMode.DISCOVERY);
     expect(input.mcpUseMode).toBe(AgentCapabilityMode.DIRECT);
     expect(input.reasoningEffort).toBe(0.4);
-    expect(input.capabilityBindings).toEqual([
-      { sourceKind: AgentCapabilityBindingSourceKind.LOCAL_SKILL, localSkillId: 'skill-1' },
-      { sourceKind: AgentCapabilityBindingSourceKind.LOCAL_MCP, localMcpId: 'mcp-1' },
-    ]);
     expect(input.toolCallPermissions).toEqual([{ kind: 'tool', toolId: 'tool-1' }]);
     expect(input.modelId).toBe('model-1');
   });

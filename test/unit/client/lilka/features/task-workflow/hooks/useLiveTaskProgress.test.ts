@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   buildLiveTaskProgressLinesFromTimeline,
   type LiveTaskProgressState,
+  mergeProgressLines,
   reduceLiveTaskProgressEvent,
 } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 
@@ -77,16 +78,18 @@ describe('useLiveTaskProgress orchestration helpers', () => {
     expect(next.lines[0].text).toBe('Review failed');
   });
 
-  it('hydrates live progress from timeline events before stream parts', () => {
+  it('merges timeline events and message stream parts', () => {
     const lines = buildLiveTaskProgressLinesFromTimeline({
       task: { id: 'task-1' },
-      events: [{ type: 'step-start', stepName: 'Event step' }],
-      messages: [{ stepId: 'step-1', streamParts: [{ type: 'text-delta', text: 'Message part' }] }],
+      events: [{ type: 'step-start', stepName: 'Event step', createdAt: '2026-01-01T00:00:01.000Z' }],
+      messages: [{ stepId: 'step-1', createdAt: '2026-01-01T00:00:02.000Z', streamParts: [{ type: 'text-delta', text: 'Message part' }] }],
     });
 
-    expect(lines).toHaveLength(1);
+    expect(lines).toHaveLength(2);
     expect(lines[0].kind).toBe('step-start');
     expect(lines[0].stepName).toBe('Event step');
+    expect(lines[1].kind).toBe('text-delta');
+    expect(lines[1].text).toBe('Message part');
   });
 
   it('hydrates live progress from message stream parts when no events exist', () => {
@@ -99,5 +102,25 @@ describe('useLiveTaskProgress orchestration helpers', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0].kind).toBe('text-delta');
     expect(lines[0].text).toBe('Message part');
+  });
+
+  it('marks task-updated events as running progress', () => {
+    const next = reduceLiveTaskProgressEvent(emptyState(), {
+      type: 'task-updated',
+      status: 'running',
+      taskId: 'task-1',
+    });
+
+    expect(next.status).toBe('running');
+  });
+
+  it('merges timeline and live lines without dropping streamed text', () => {
+    const merged = mergeProgressLines(
+      [{ id: '1', kind: 'step-start', stepName: 'Draft' }],
+      [{ id: '2', kind: 'text-delta', stepName: 'Draft', text: 'Hello' }],
+    );
+
+    expect(merged).toHaveLength(2);
+    expect(merged[1].text).toBe('Hello');
   });
 });

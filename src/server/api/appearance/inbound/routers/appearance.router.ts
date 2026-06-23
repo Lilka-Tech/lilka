@@ -1,6 +1,8 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { CurrentApiUserContract } from '@/server/api/users/domain/contracts/current-api-user.contract';
+import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
 import { AppearanceSourceContract } from '../../domain/contracts/appearance-source.contract';
 import { BrowseAppearanceCatalogUseCase } from '../../domain/use-cases/browse-appearance-catalog.use-case';
 import { GetAppearanceIconUseCase } from '../../domain/use-cases/get-appearance-icon.use-case';
@@ -42,6 +44,7 @@ export class AppearanceRouter {
   constructor(
     @InjectPinoLogger(AppearanceRouter.name)
     private readonly logger: PinoLogger,
+    private readonly currentApiUser: CurrentApiUserContract,
     private readonly publishThemeUseCase: PublishAppearanceThemeUseCase,
     private readonly getThemeUseCase: GetAppearanceThemeUseCase,
     private readonly publishIconUseCase: PublishAppearanceIconUseCase,
@@ -51,7 +54,8 @@ export class AppearanceRouter {
   ) {}
 
   @Mutation({ input: AppearanceThemePayloadSchema, output: AppearanceThemeResponseSchema })
-  async publishTheme(@Input() payload: AppearanceThemePayload) {
+  async publishTheme(@Ctx() ctx: MarketplaceContextData, @Input() payload: AppearanceThemePayload) {
+    await this.currentApiUser.requireUserId(ctx);
     this.logger.info(`Publishing theme name=${payload.name}`);
     return this.publishThemeUseCase.execute(payload);
   }
@@ -63,7 +67,8 @@ export class AppearanceRouter {
   }
 
   @Mutation({ input: AppearanceIconPayloadSchema, output: AppearanceIconResponseSchema })
-  async publishIcon(@Input() payload: AppearanceIconPayload) {
+  async publishIcon(@Ctx() ctx: MarketplaceContextData, @Input() payload: AppearanceIconPayload) {
+    await this.currentApiUser.requireUserId(ctx);
     this.logger.info(`Publishing icon name=${payload.name}`);
     return this.publishIconUseCase.execute(payload);
   }

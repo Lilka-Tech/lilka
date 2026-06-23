@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
@@ -8,7 +7,7 @@ import { ProvidersTab } from '../SettingsView/tabs/ProvidersTab';
 
 type AiTabId = 'models' | 'providers';
 
-const TABS: readonly TopBarTabDef[] = [
+const TABS: TopBarTabDef[] = [
   { id: 'models', label: 'Modelos', icon: 'Model', panelId: 'ai-panel-models' },
   { id: 'providers', label: 'Providers', icon: 'Tool', panelId: 'ai-panel-providers' },
 ];

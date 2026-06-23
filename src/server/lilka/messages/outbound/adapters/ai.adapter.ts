@@ -52,10 +52,10 @@ interface GenerateStreamParams {
 
 type ParsedFilePrompt = Extract<ParsedUserPrompt, { type: 'file' }>;
 
-class AiModelFallbackRateLimitError extends Error {
+class AiModelFallbackError extends Error {
   constructor(readonly originalError: unknown) {
     super(AiAdapter.rateLimitErrorMessage(originalError));
-    this.name = 'AiModelFallbackRateLimitError';
+    this.name = 'AiModelFallbackError';
   }
 }
 
@@ -129,12 +129,12 @@ export class AiAdapter implements AiContract {
 
         yield* this.processStream(agent, model, params.userSettings, result, state, params.abortSignal);
         yield* this.tryFallbackText(result, state);
-        this.emitEmptyResponseWarning(agent, state);
+        this.assertMeaningfulGeneration(params, agent, state);
 
         this.logger.info(`completed model="${model.name}" fallbackAttempt=${index > 0}`);
         return this.aiStreamMapper.toGenerationResult(state);
       } catch (error) {
-        lastError = error instanceof AiModelFallbackRateLimitError ? error.originalError : error;
+        lastError = error instanceof AiModelFallbackError ? error.originalError : error;
         if (this.canTryNextModel(error, state, index, models.length)) {
           this.logger.warn(
             `[stream:model-fallback] agent="${agent.name}" failedModel="${model.name}" nextModel="${models[index + 1].name}" reason="${AiAdapter.rateLimitErrorMessage(
@@ -187,8 +187,8 @@ export class AiAdapter implements AiContract {
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
       this.logChunk(chunk);
-      if (chunk.type === 'error' && this.isRateLimitError(chunk.error) && !this.hasMeaningfulStreamOutput(state)) {
-        throw new AiModelFallbackRateLimitError(chunk.error);
+      if (chunk.type === 'error' && !this.hasMeaningfulStreamOutput(state) && !this.isAbortError(chunk.error)) {
+        throw new AiModelFallbackError(chunk.error);
       }
       this.aiStreamMapper.captureChunk(chunk, state);
 
@@ -492,8 +492,8 @@ export class AiAdapter implements AiContract {
       yield this.aiStreamMapper.normalizeChunk(chunk);
       this.logger.info(`[stream:fallback] used result.text, length=${finalText.length}`);
     } catch (err) {
-      if (this.isRateLimitError(err) && !this.hasMeaningfulStreamOutput(state)) {
-        throw new AiModelFallbackRateLimitError(err);
+      if (!this.hasMeaningfulStreamOutput(state) && !this.isAbortError(err)) {
+        throw new AiModelFallbackError(err);
       }
       this.logger.warn('AI fallback text retrieval failed', err);
     }
@@ -511,8 +511,23 @@ export class AiAdapter implements AiContract {
   private canTryNextModel(error: unknown, state: AiStreamState, index: number, modelCount: number): boolean {
     if (index >= modelCount - 1) return false;
     if (this.hasMeaningfulStreamOutput(state)) return false;
-    if (error instanceof AiModelFallbackRateLimitError) return true;
-    return this.isRateLimitError(error);
+    const rootError = error instanceof AiModelFallbackError ? error.originalError : error;
+    if (this.isAbortError(rootError)) return false;
+    if (error instanceof AiModelFallbackError) return true;
+    if (this.isRateLimitError(error)) return true;
+    return true;
+  }
+
+  private isAbortError(error: unknown): boolean {
+    if (!error) return false;
+    if (error instanceof DOMException && error.name === 'AbortError') return true;
+    if (typeof error === 'object') {
+      const record = error as Record<string, unknown>;
+      if (record.name === 'AbortError') return true;
+      if (this.isAbortError(record.cause)) return true;
+    }
+    const message = AiAdapter.rateLimitErrorMessage(error).toLowerCase();
+    return message.includes('aborted') || message.includes('abort signal') || message.includes('task execution timed out') || message.includes('timed out');
   }
 
   private hasMeaningfulStreamOutput(state: AiStreamState): boolean {
@@ -542,10 +557,44 @@ export class AiAdapter implements AiContract {
     }
   }
 
-  private emitEmptyResponseWarning(agent: AgentEntity, state: AiStreamState): void {
-    if (!state.accumulatedText) {
-      this.logger.warn(`[stream:empty] agent="${agent.name}" returned empty response`);
+  private assertMeaningfulGeneration(params: GenerateStreamParams, agent: AgentEntity, state: AiStreamState): void {
+    if (params.abortSignal?.aborted) {
+      const reason = params.abortSignal.reason;
+      if (reason instanceof Error) throw reason;
+      throw new Error(typeof reason === 'string' ? reason : 'Task execution timed out');
     }
+    if (this.hasMeaningfulStreamOutput(state)) return;
+
+    const streamError = this.extractStreamErrorMessage(state);
+    if (streamError) {
+      throw new Error(`Agent "${agent.name}" failed: ${streamError}`);
+    }
+
+    if (params.taskId) {
+      throw new Error(`Agent "${agent.name}" returned an empty response during task execution.`);
+    }
+
+    this.emitEmptyResponseWarning(agent, state);
+  }
+
+  private extractStreamErrorMessage(state: AiStreamState): string | null {
+    for (const part of state.streamParts) {
+      if (part.type !== 'error') continue;
+      const error = (part as { error?: unknown }).error;
+      return AiAdapter.rateLimitErrorMessage(error);
+    }
+    return null;
+  }
+
+  private emitEmptyResponseWarning(agent: AgentEntity, state: AiStreamState): void {
+    if (state.accumulatedText) return;
+    if (state.finishReason === 'tool-calls') {
+      this.logger.warn(
+        `[stream:incomplete] agent="${agent.name}" finished with finishReason="tool-calls" and no assistant text (steps may have ended before the task completed)`,
+      );
+      return;
+    }
+    this.logger.warn(`[stream:empty] agent="${agent.name}" returned empty response finishReason="${state.finishReason ?? 'unknown'}"`);
   }
 
   private formatWorkspaceContext(context?: WorkspaceContext): string {

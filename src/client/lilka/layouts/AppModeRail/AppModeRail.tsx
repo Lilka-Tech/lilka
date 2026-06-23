@@ -12,15 +12,12 @@ interface AppModeNavItem {
 }
 
 export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
-  { id: 'cowork', label: 'Cowork', icon: 'Cowork', path: '/cowork' },
   { id: 'scout', label: 'Chat', icon: 'Chat', path: '/chat' },
-  { id: 'forge', label: 'Code', icon: 'Code', path: '/code' },
-  { id: 'vault', label: 'Agent Stack', icon: 'Box', path: '/agent-stack' },
+  { id: 'forge', label: 'Código', icon: 'Code', path: '/code' },
+  { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
+  { id: 'vault', label: 'Agências', icon: 'Box', path: '/agent-stack' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
-  { id: 'logs', label: 'Logs', icon: 'File', path: '/logs' },
-  { id: 'agents', label: 'Agents', icon: 'Agents', path: '/agents' },
-  { id: 'agencies', label: 'Agencies', icon: 'Agency', path: '/agencies' },
-  { id: 'projects', label: 'Projects', icon: 'FolderOpen', path: '/projects' },
+  { id: 'cowork', label: 'Arquivos', icon: 'Cowork', path: '/cowork' },
 ];
 
 const itemStyle: CSSProperties = {
@@ -58,8 +55,10 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (!segment) return null;
   if (segment === 'chat' || segment === 'scout' || segment === 'studio') return 'scout';
   if (segment === 'code' || segment === 'forge') return 'forge';
-  if (segment === 'agent-stack' || segment === 'vault' || segment === 'console') return 'vault';
+  if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'agents' || segment === 'agencies' || segment === 'logs')
+    return 'vault';
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';
+  if (segment === 'inbox') return 'scout';
   const item = APP_MODE_NAV_ITEMS.find((candidate) => candidate.id === segment);
   return item?.id ?? null;
 }

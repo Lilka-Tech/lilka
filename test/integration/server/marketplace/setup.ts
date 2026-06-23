@@ -7,7 +7,7 @@ import { LoggerModule } from 'nestjs-pino';
 
 const entitiesPath = path.join(__dirname, '../../../../src/server/api/**/*.entity{.ts,.js}');
 
-export async function createTestApp(modules: any[] = []) {
+export async function createTestApp(modules: any[] = [], providers: any[] = []) {
   const builder = Test.createTestingModule({
     imports: [
       TypeOrmModule.forRoot({
@@ -21,6 +21,7 @@ export async function createTestApp(modules: any[] = []) {
 
       ...modules,
     ],
+    providers,
   });
 
   const moduleRef = await builder.compile();

@@ -161,7 +161,7 @@ export function CodeSearchPanel() {
   }, []);
 
   const grouped = useMemo(() => {
-    const data = (searchQuery.data ?? []) as SearchHit[];
+    const data = (searchQuery.data ?? []) as unknown as SearchHit[];
     const byFile = new Map<string, Array<{ line: number; content: string }>>();
     for (const r of data) {
       const arr = byFile.get(r.filePath) ?? [];

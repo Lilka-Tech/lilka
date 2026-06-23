@@ -169,11 +169,11 @@ export function LogsPage() {
   const navigate = useNavigate();
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery({ take: 80 }, { staleTime: 15_000, retry: false });
   const conversationsQuery = trpc.conversationRouter.queryConversations.useQuery({}, { staleTime: 30_000, retry: false });
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery({}, { staleTime: 30_000, retry: false });
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000, retry: false });
 
   const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data]);
   const conversations = useMemo(() => conversationsQuery.data ?? [], [conversationsQuery.data]);
-  const agentNames = useMemo(() => new Map((agentsQuery.data ?? []).map((agent) => [agent.id, agent.name])), [agentsQuery.data]);
+  const agentNames = useMemo(() => new Map<string, string>((agentsQuery.data ?? []).map((agent) => [agent.id, agent.name])), [agentsQuery.data]);
 
   const timeline = useMemo<TimelineEvent[]>(() => {
     const taskEvents = tasks.flatMap((task): TimelineEvent[] => {

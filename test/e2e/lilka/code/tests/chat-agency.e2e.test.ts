@@ -164,7 +164,7 @@ test.describe('Code Chat: Agency Flow', () => {
       agents: ['Worker', 'Checker'],
       steps: [
         { name: 'Work', order: 0, agentName: 'Worker' },
-        { name: 'Check', order: 1, agentName: 'Checker', isQualityGate: true, returnToStepName: 'Work', maxRetries: 2 },
+        { name: 'Check', order: 1, agentName: 'Checker', maxRetries: 2 },
       ],
     });
 

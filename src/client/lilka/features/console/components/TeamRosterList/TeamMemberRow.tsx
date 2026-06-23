@@ -139,10 +139,15 @@ export function TeamMemberRow({ id, name, description, agentId, subAgencyId, kin
           <span style={stepIdStyle}>{id}</span>
         </div>
         {description && <div style={subtitleStyle}>{description}</div>}
-        {allowedNextStepNames && allowedNextStepNames.length > 0 && (
+        {allowedNextStepNames && allowedNextStepNames.length > 0 ? (
           <div style={routesStyle}>
             <Icon name="Arrow" size="sm" style={{ flexShrink: 0 }} />
             {allowedNextStepNames.join(', ')}
+          </div>
+        ) : (
+          <div style={{ ...routesStyle, color: 'var(--lk-fg-4)' }}>
+            <Icon name="Arrow" size="sm" style={{ flexShrink: 0 }} />
+            próximo na sequência
           </div>
         )}
       </div>

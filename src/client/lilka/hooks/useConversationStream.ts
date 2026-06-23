@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import {
   createStreamUiState,
   parseStreamUiEvent,
@@ -37,7 +38,6 @@ export interface ConversationAgencyStep {
   maxRetries?: number;
   passed?: boolean;
   feedback?: string;
-  returnToStepId?: string;
 }
 
 export interface UseConversationStreamOptions {
@@ -186,20 +186,22 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
           if (subscriptionRef.current?.conversationId === conversationId) {
             subscriptionRef.current = null;
           }
-          void Promise.all([
-            utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
-            utils.conversationRouter.queryConversations.invalidate(),
-          ]).finally(() => {
-            const projectId = projectIdRef.current;
-            if (projectId) {
-              projectSyncOrchestrator.markDirtyAndSchedule(projectId);
-            }
-            if (isVisibleConversation) {
-              setPendingUserMessage(null);
-              setStreaming(null);
-            }
-            resolve();
-          });
+          if (isVisibleConversation) {
+            setPendingUserMessage(null);
+            setStreaming(null);
+          }
+          setTimeout(() => {
+            void Promise.all([
+              utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
+              utils.conversationRouter.queryConversations.invalidate(),
+            ]).finally(() => {
+              const projectId = projectIdRef.current;
+              if (projectId) {
+                projectSyncOrchestrator.markDirtyAndSchedule(projectId);
+              }
+              resolve();
+            });
+          }, 150);
         };
 
         trpcClient.messageRouter.startConversationGeneration
@@ -298,6 +300,7 @@ function subscribeConversationGeneration(input: {
           p.type === 'tool-output-available' ||
           p.type === 'tool-output-error' ||
           p.type === 'tool-output-denied' ||
+          p.type === 'finish-step' ||
           p.type === 'finish'
         ) {
           const parsed = parseStreamUiEvent(p);
@@ -378,8 +381,8 @@ function toAgentToolCall(toolCall: StreamUiToolCall): AgentMsgToolCall {
     name: toolCall.name,
     input: toolCall.input,
     out: toolCall.out,
-    status: inferToolStatus(toolCall.out),
-    errorMessage: inferToolErrorMessage(toolCall.out),
+    status: toolCall.out ? inferToolOutputStatus(toolCall.out) : 'running',
+    errorMessage: extractStructuredToolErrorMessage(toolCall.out),
     agentName: toolCall.agentName,
     stepName: toolCall.stepName,
   };
@@ -409,7 +412,6 @@ function upsertAgencyStep(agencySteps: ConversationAgencyStep[], part: Record<st
     maxRetries: typeof part.maxRetries === 'number' ? part.maxRetries : existing?.maxRetries,
     passed: typeof part.passed === 'boolean' ? part.passed : existing?.passed,
     feedback: typeof part.feedback === 'string' ? part.feedback : existing?.feedback,
-    returnToStepId: typeof part.returnToStepId === 'string' ? part.returnToStepId : existing?.returnToStepId,
   };
 
   for (const step of agencySteps) {
@@ -451,27 +453,4 @@ function formatStreamRecoveryMessage(rawMessage: string): string {
           ? 'Provável causa: modelo ou provider incompleto na configuração do agente.'
           : 'Provável causa: falha no stream, provider indisponível ou erro em uma ferramenta chamada pelo agente.';
   return `A geração foi interrompida: ${message}. ${likelyWhy} Próximo passo: abra Logs para ver o evento completo, ajuste a configuração do agente ou da ferramenta e reenvie a mensagem.`;
-}
-
-function inferToolStatus(output: string | undefined): AgentMsgToolCall['status'] {
-  if (!output) return undefined;
-  const lower = output.toLowerCase();
-  if (lower.includes('denied') || lower.includes('permission')) return 'denied';
-  if (/\b(error|failed|failure|timeout|timed out|enoent|not found)\b/i.test(output)) return 'error';
-  return 'done';
-}
-
-function inferToolErrorMessage(output: string | undefined): string | undefined {
-  if (!output) return undefined;
-  try {
-    const parsed = JSON.parse(output) as unknown;
-    if (parsed && typeof parsed === 'object') {
-      const record = parsed as Record<string, unknown>;
-      const error = record.error ?? record.message ?? record.errorText;
-      if (typeof error === 'string' && error.trim()) return error.trim();
-    }
-  } catch {
-    // Plain-text output is handled below.
-  }
-  return inferToolStatus(output) === 'error' || inferToolStatus(output) === 'denied' ? output.slice(0, 600) : undefined;
 }

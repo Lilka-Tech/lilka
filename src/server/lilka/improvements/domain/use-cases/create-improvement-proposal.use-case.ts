@@ -1,8 +1,10 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
+import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { ImprovementPolicyMode } from '@/server/shared/enums/improvements/improvement-policy-mode.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import type { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyImprovementTargetContract, AgentImprovementTargetContract, SkillFileImprovementTargetContract } from '../contracts/improvement-targets.contract';
 import { ImprovementRepository } from '../repositories/improvement.repository';
@@ -31,6 +33,7 @@ export class CreateImprovementProposalUseCase {
     private readonly agentTargets: AgentImprovementTargetContract,
     private readonly agencyTargets: AgencyImprovementTargetContract,
     private readonly skillFileTargets: SkillFileImprovementTargetContract,
+    @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
   ) {}
 
   async execute(input: CreateImprovementProposalInput) {
@@ -49,6 +52,14 @@ export class CreateImprovementProposalUseCase {
       scopeId: input.scopeId ?? null,
       status: ImprovementProposalStatus.PENDING_REVIEW,
     });
+
+    if (proposal.status === ImprovementProposalStatus.PENDING_REVIEW && this.createNotificationUseCase) {
+      void this.createNotificationUseCase.execute({
+        type: NotificationType.IMPROVEMENT_PROPOSAL,
+        title: `Nova proposta de melhoria: ${proposal.title}`,
+        metadata: { proposalId: proposal.id, targetType: input.targetType },
+      });
+    }
 
     if (policy.mode === ImprovementPolicyMode.AUTO) {
       try {

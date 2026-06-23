@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'bun:test';
+import { buildCardForStep, pickTaskColumnStepId, type TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+
+const steps = [
+  { id: 'step-1', name: 'Draft', order: 1, agentId: null },
+  { id: 'step-2', name: 'Review', order: 2, agentId: null },
+  { id: 'step-3', name: 'Publish', order: 3, agentId: null },
+] as const;
+
+function makeTask(overrides: Partial<TaskLike> = {}): TaskLike {
+  return {
+    id: 'task-1',
+    status: 'running',
+    input: 'hello',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('execution-helpers kanban placement', () => {
+  it('places running tasks on the next pending step after completed executions', () => {
+    const fourSteps = [...steps, { id: 'step-4', name: 'Ship', order: 4, agentId: null }] as const;
+
+    const task = makeTask({
+      stepExecutions: [
+        { stepId: 'step-1', stepName: 'Draft', status: 'completed', input: 'a', completedAt: '2026-01-01T00:00:01.000Z' },
+        { stepId: 'step-2', stepName: 'Review', status: 'completed', input: 'b', completedAt: '2026-01-01T00:00:02.000Z' },
+        { stepId: 'step-3', stepName: 'Publish', status: 'completed', input: 'c', completedAt: '2026-01-01T00:00:03.000Z' },
+      ],
+    });
+
+    expect(pickTaskColumnStepId(task, [...fourSteps])).toBe('step-4');
+  });
+
+  it('shows running card status when task is live but step record is completed', () => {
+    const task = makeTask({
+      stepExecutions: [{ stepId: 'step-3', stepName: 'Publish', status: 'completed', input: 'c', completedAt: '2026-01-01T00:00:03.000Z' }],
+    });
+
+    const card = buildCardForStep(task, steps[2], undefined, 'Agency');
+    expect(card.status).toBe('running');
+  });
+
+  it('keeps failed step placement priority', () => {
+    const task = makeTask({
+      status: 'failed',
+      stepExecutions: [{ stepId: 'step-2', stepName: 'Review', status: 'failed', input: 'b', completedAt: '2026-01-01T00:00:02.000Z' }],
+    });
+
+    expect(pickTaskColumnStepId(task, [...steps])).toBe('step-2');
+  });
+});

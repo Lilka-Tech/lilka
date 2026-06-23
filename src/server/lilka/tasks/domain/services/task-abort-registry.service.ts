@@ -9,7 +9,9 @@ type TaskAbortRegistration = {
 
 @Injectable()
 export class TaskAbortRegistryService {
-  static readonly DEFAULT_TASK_TIMEOUT_MS = 120_000;
+  /** Per-step budget; refreshed after each completed step during agency execution. */
+  static readonly DEFAULT_STEP_TIMEOUT_MS = 120_000;
+  static readonly DEFAULT_TASK_TIMEOUT_MS = TaskAbortRegistryService.DEFAULT_STEP_TIMEOUT_MS;
 
   private readonly registrations = new Map<string, TaskAbortRegistration>();
 
@@ -18,23 +20,24 @@ export class TaskAbortRegistryService {
     private readonly logger: PinoLogger,
   ) {}
 
-  register(taskId: string, timeoutMs = TaskAbortRegistryService.DEFAULT_TASK_TIMEOUT_MS): AbortController {
+  register(taskId: string, timeoutMs = TaskAbortRegistryService.DEFAULT_STEP_TIMEOUT_MS): AbortController {
     this.logger.info(`input=taskId="${taskId}", timeoutMs=${timeoutMs}`);
     this.unregister(taskId);
     const controller = new AbortController();
-    const timeout =
-      timeoutMs > 0
-        ? setTimeout(() => {
-            const registration = this.registrations.get(taskId);
-            if (registration && !controller.signal.aborted) {
-              registration.timedOut = true;
-              controller.abort();
-            }
-          }, timeoutMs)
-        : undefined;
+    const timeout = this.scheduleTimeout(taskId, controller, timeoutMs);
     this.registrations.set(taskId, { controller, timeout });
     this.logger.info('completed');
     return controller;
+  }
+
+  refreshTimeout(taskId: string, timeoutMs = TaskAbortRegistryService.DEFAULT_STEP_TIMEOUT_MS): void {
+    const registration = this.registrations.get(taskId);
+    if (!registration || registration.controller.signal.aborted) return;
+    this.logger.info(`input=taskId="${taskId}", timeoutMs=${timeoutMs}`);
+    if (registration.timeout) clearTimeout(registration.timeout);
+    registration.timedOut = false;
+    registration.timeout = this.scheduleTimeout(taskId, registration.controller, timeoutMs);
+    this.logger.info('completed');
   }
 
   abort(taskId: string): void {
@@ -56,10 +59,26 @@ export class TaskAbortRegistryService {
     return this.registrations.get(taskId)?.timedOut === true;
   }
 
+  isActive(taskId: string): boolean {
+    const registration = this.registrations.get(taskId);
+    return Boolean(registration && !registration.controller.signal.aborted);
+  }
+
   unregister(taskId: string): void {
     const registration = this.registrations.get(taskId);
     if (!registration) return;
     if (registration.timeout) clearTimeout(registration.timeout);
     this.registrations.delete(taskId);
+  }
+
+  private scheduleTimeout(taskId: string, controller: AbortController, timeoutMs: number): ReturnType<typeof setTimeout> | undefined {
+    if (timeoutMs <= 0) return undefined;
+    return setTimeout(() => {
+      const registration = this.registrations.get(taskId);
+      if (registration && !controller.signal.aborted) {
+        registration.timedOut = true;
+        controller.abort(new Error('Task execution timed out'));
+      }
+    }, timeoutMs);
   }
 }

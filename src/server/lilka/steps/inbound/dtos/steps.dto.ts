@@ -42,6 +42,19 @@ export const QueryStepByIdSchema = UuidSchema;
 export const QueryStepsByAgencySchema = UuidSchema;
 export const DeleteStepSchema = UuidSchema;
 
+export const ApplyModelConfigToAgencyAgentsSchema = z
+  .object({
+    agencyId: UuidSchema,
+    sourceAgentId: UuidSchema,
+  })
+  .strict();
+
+export const ApplyModelConfigToAgencyAgentsResponseSchema = z
+  .object({
+    updatedAgentIds: z.array(UuidSchema),
+  })
+  .strict();
+
 export const StepResponseSchema: z.ZodType<{
   id: string;
   name: string;
@@ -89,6 +102,8 @@ export const DeleteStepResponseSchema = z
 
 export type CreateStepInput = z.infer<typeof CreateStepSchema>;
 export type UpdateStepInput = z.infer<typeof UpdateStepSchema>;
+export type ApplyModelConfigToAgencyAgentsInput = z.infer<typeof ApplyModelConfigToAgencyAgentsSchema>;
+export type ApplyModelConfigToAgencyAgentsResponse = z.infer<typeof ApplyModelConfigToAgencyAgentsResponseSchema>;
 export type QueryStepByIdInput = z.infer<typeof QueryStepByIdSchema>;
 export type StepResponse = z.infer<typeof StepResponseSchema>;
 export type StepListResponse = z.infer<typeof StepListResponseSchema>;

@@ -151,12 +151,11 @@ export class SignalEvaluationToolSetAdapter implements SignalEvaluationToolSetCo
                       agentId: { type: 'string', nullable: true },
                       subAgencyId: { type: 'string', nullable: true },
                       parentKey: { type: 'string', nullable: true },
-                      isQualityGate: { type: 'boolean' },
-                      returnToStepKey: { type: 'string', nullable: true },
+                      allowedNextStepKeys: { type: 'array', items: { type: 'string' } },
                       maxRetries: { type: 'number', nullable: true },
                       numberOfReexecutions: { type: 'number', nullable: true },
                     },
-                    required: ['key', 'name', 'order', 'isQualityGate'],
+                    required: ['key', 'name', 'order'],
                   },
                 },
                 changeSummary: { type: 'string' },
@@ -309,10 +308,6 @@ export class SignalEvaluationToolSetAdapter implements SignalEvaluationToolSetCo
       if (steps.length === 0) return 'proposedChange.steps must include the complete proposed agency step sequence.';
       if (!steps.some((step) => step.agentId || step.subAgencyId))
         return 'proposedChange.steps must include at least one executable agentId or subAgencyId step.';
-      for (const step of steps) {
-        if (step.isQualityGate && !step.agentId) return 'quality gate steps must include agentId so the condition can be evaluated.';
-        if (step.isQualityGate && !step.returnToStepKey) return 'quality gate steps must include returnToStepKey so the flow can loop back explicitly.';
-      }
     }
 
     return null;
@@ -354,7 +349,7 @@ export class SignalEvaluationToolSetAdapter implements SignalEvaluationToolSetCo
 
   private agencySteps(
     value: unknown,
-  ): Array<{ key: string; name: string; agentId?: string | null; subAgencyId?: string | null; isQualityGate: boolean; returnToStepKey?: string | null }> {
+  ): Array<{ key: string; name: string; agentId?: string | null; subAgencyId?: string | null; allowedNextStepKeys: string[] }> {
     if (!Array.isArray(value)) return [];
     return value.flatMap((item) => {
       const record = this.asRecord(item);
@@ -362,14 +357,19 @@ export class SignalEvaluationToolSetAdapter implements SignalEvaluationToolSetCo
       const key = this.stringField(record.key);
       const name = this.stringField(record.name);
       if (!key || !name) return [];
+
+      let allowedNextStepKeys: string[] = [];
+      if (Array.isArray(record.allowedNextStepKeys)) {
+        allowedNextStepKeys = record.allowedNextStepKeys.map((k) => String(k));
+      }
+
       return [
         {
           key,
           name,
           agentId: this.stringField(record.agentId),
           subAgencyId: this.stringField(record.subAgencyId),
-          isQualityGate: record.isQualityGate === true,
-          returnToStepKey: this.stringField(record.returnToStepKey),
+          allowedNextStepKeys,
         },
       ];
     });

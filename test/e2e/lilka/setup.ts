@@ -13,6 +13,7 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
+import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
@@ -27,7 +28,6 @@ import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
-import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
 
 const entitiesPath = path.join(__dirname, '../../../src/**/*.entity{.ts,.js}');
 

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { Plug } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -157,7 +156,7 @@ function endpointLabel(mcp: McpServer): string {
 export function McpView() {
   const utils = trpc.useUtils();
   const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
-  const servers = mcpsQuery.data ?? [];
+  const servers = (mcpsQuery.data ?? []) as unknown as McpServer[];
 
   const [statuses, setStatuses] = useState<Record<string, ServerStatus>>({});
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -200,14 +199,15 @@ export function McpView() {
   });
 
   const connectMutation = trpc.mcpRouter.connectMcp.useMutation({
-    onSuccess: (mcp) => {
+    onSuccess: (data: any) => {
+      const mcp = data as McpServer;
       setStatuses((prev) => ({
         ...prev,
         [mcp.id]: { status: 'connected', lastError: null },
       }));
       void utils.mcpRouter.queryMcps.invalidate();
     },
-    onError: (err, variables) => {
+    onError: (err: any, variables: any) => {
       setStatuses((prev) => ({
         ...prev,
         [variables.id]: { status: 'error', lastError: err.message || 'Falha ao conectar' },
@@ -216,7 +216,8 @@ export function McpView() {
   });
 
   const disconnectMutation = trpc.mcpRouter.disconnectMcp.useMutation({
-    onSuccess: (mcp) => {
+    onSuccess: (data: any) => {
+      const mcp = data as McpServer;
       setStatuses((prev) => ({
         ...prev,
         [mcp.id]: { status: 'disconnected', lastError: null },
@@ -226,7 +227,7 @@ export function McpView() {
   });
 
   const deleteMutation = trpc.mcpRouter.deleteMcp.useMutation({
-    onSuccess: async (_, variables) => {
+    onSuccess: async (_: any, variables: any) => {
       await utils.mcpRouter.queryMcps.invalidate();
       setPendingDelete(null);
       setDeleteError(null);
@@ -236,7 +237,7 @@ export function McpView() {
         setDraft(emptyDraft());
       }
     },
-    onError: (err) => setDeleteError(err.message || 'Falha ao excluir servidor MCP.'),
+    onError: (err: any) => setDeleteError(err.message || 'Falha ao excluir servidor MCP.'),
   });
 
   const filteredServers = useMemo(() => {
@@ -286,7 +287,9 @@ export function McpView() {
     };
 
     try {
-      const result = isCreating || !selected ? await createMutation.mutateAsync(payload) : await updateMutation.mutateAsync({ id: selected.id, ...payload });
+      const result = (isCreating || !selected
+        ? await createMutation.mutateAsync(payload)
+        : await updateMutation.mutateAsync({ id: selected.id, ...payload })) as unknown as McpServer;
       setSelectedId(result.id);
       setDraft(draftFromServer(result));
       setIsCreating(false);
@@ -491,7 +494,7 @@ export function McpView() {
                 <div style={{ padding: '8px 10px', border: '1px solid var(--lk-divider)', borderRadius: 8, background: 'var(--lk-bg-2)' }}>
                   <button
                     type="button"
-                    onClick={() => setExpanded((current) => (current === selected.id ? null : selected.id))}
+                    onClick={() => setExpanded((current) => (current === selected.id ? null : selected.id) as string | null)}
                     aria-expanded={expanded === selected.id}
                     style={{
                       display: 'flex',

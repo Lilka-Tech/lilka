@@ -128,8 +128,7 @@ describe('Lilka server workflows E2E', () => {
       agentId: agent.id,
       name: 'Review',
       order: 2,
-      isQualityGate: true,
-      returnToStepId: firstStep.id,
+      allowedNextStepIds: [firstStep.id],
     });
 
     const task = await trpc.taskRouter.createTask.mutate({ type: TaskType.AGENCY, agencyId: agency.id, input: 'Validate Kanban card flow', autoStart: false });
@@ -213,7 +212,7 @@ describe('Lilka server workflows E2E', () => {
     expect(savedAgency.name).toBe('NVIDIA Server E2E Agency');
     expect(savedSteps.map((step) => step.id)).toEqual([firstStep.id, childStep.id, gateStep.id]);
     expect(savedSteps[1].subAgencyId).toBe(childAgency.id);
-    expect(savedSteps[2].returnToStepId).toBe(firstStep.id);
+    expect(savedSteps[2].allowedNextStepIds).toEqual([firstStep.id]);
     expect(savedTask.status).toBe(TaskStatus.COMPLETED);
     expect(savedConversation.targetId).toBe(agent.id);
     expect(savedProject.linkedAgentIds).toContain(agent.id);

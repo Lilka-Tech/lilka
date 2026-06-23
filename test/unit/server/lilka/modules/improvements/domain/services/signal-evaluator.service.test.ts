@@ -22,6 +22,7 @@ function makeService(overrides: Record<string, any> = {}) {
     findUnprocessedSignals: mock(async () => [signal]),
     querySignals: mock(async () => [signal]),
     markSignalsAsProcessed: mock(async () => undefined),
+    resolvePolicy: mock(async () => ({ evaluationEnabled: true })),
     ...overrides.repository,
   };
   const evaluationConfig = {
@@ -63,6 +64,11 @@ function makeService(overrides: Record<string, any> = {}) {
     ...overrides.evaluatorContext,
   };
 
+  const userSettingsService = {
+    execute: mock(async () => ({ defaultTimeout: 120_000 })),
+    ...overrides.userSettingsService,
+  };
+
   const service = new SignalEvaluatorService(
     createPinoLoggerMock() as any,
     evaluationConfig as any,
@@ -70,8 +76,9 @@ function makeService(overrides: Record<string, any> = {}) {
     repository as any,
     evaluatorToolSet as any,
     evaluatorContext as any,
+    userSettingsService as any,
   );
-  return { service, repository, evaluationConfig, evaluationAi, evaluatorToolSet, evaluatorContext, proposals };
+  return { service, repository, evaluationConfig, evaluationAi, evaluatorToolSet, evaluatorContext, proposals, userSettingsService };
 }
 
 describe('SignalEvaluatorService', () => {
@@ -94,6 +101,7 @@ describe('SignalEvaluatorService', () => {
       expect.objectContaining({
         userPrompt: expect.stringContaining('The prompt missed the project convention.'),
         maxSteps: 15,
+        timeoutMs: 120_000,
       }),
     );
     expect(evaluationAi.run.mock.calls[0]?.[0].userPrompt).toContain('## Context packet');

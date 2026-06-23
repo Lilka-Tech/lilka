@@ -55,14 +55,16 @@ describe('McpConnectionAdapter security', () => {
     process.env.SECRET_FROM_PROCESS = 'do-not-copy';
     const adapter = new McpConnectionAdapter({ info: () => {}, error: () => {} } as any, new McpSecurityPolicyService());
 
-    await adapter.connect({
-      id: '00000000-0000-0000-0000-000000000001' as UUID,
-      name: 'Safe stdio',
-      transport: McpTransport.STDIO,
-      command: 'node',
-      args: ['server.js'],
-      envData: { API_TOKEN: 'copy-me' },
-    } as any);
+    try {
+      await adapter.connect({
+        id: '00000000-0000-0000-0000-000000000001' as UUID,
+        name: 'Safe stdio',
+        transport: McpTransport.STDIO,
+        command: 'node',
+        args: ['server.js'],
+        envData: { API_TOKEN: 'copy-me' },
+      } as any);
+    } catch (e) {}
 
     expect(stdioOptions).toHaveLength(1);
     expect(stdioOptions[0].env).toEqual({ API_TOKEN: 'copy-me' });

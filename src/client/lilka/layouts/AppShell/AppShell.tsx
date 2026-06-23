@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { FeatureErrorBoundary } from '@/client/lilka/components/molecules/FeatureErrorBoundary';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -26,6 +27,7 @@ const ProjectWorkspaceLayout = lazy(() =>
   import('@/client/lilka/features/projects/ProjectWorkspaceLayout.js').then((m) => ({ default: m.ProjectWorkspaceLayout })),
 );
 const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').then((m) => ({ default: m.LogsPage })));
+const InboxPage = lazy(() => import('@/client/lilka/features/inbox/InboxPage.js').then((m) => ({ default: m.InboxPage })));
 const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
 
 const isAppMode = (value: string): value is AppMode => (APP_MODES as readonly string[]).includes(value);
@@ -147,73 +149,101 @@ function AppShellRoutes() {
             <Route
               path="/chat/*"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo Chat" />}>
-                  <ChatPage />
-                </Suspense>
+                <FeatureErrorBoundary feature="Chat">
+                  <Suspense fallback={<RouteFallback title="Abrindo Chat" />}>
+                    <ChatPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
               }
             />
             <Route
               path="/code/*"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo Code" />}>
-                  <CodePage />
-                </Suspense>
+                <FeatureErrorBoundary feature="Code">
+                  <Suspense fallback={<RouteFallback title="Abrindo Code" />}>
+                    <CodePage />
+                  </Suspense>
+                </FeatureErrorBoundary>
               }
             />
             <Route
               path="/agent-stack/*"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo Agent Stack" />}>
-                  <VaultPage />
-                </Suspense>
+                <FeatureErrorBoundary feature="Agent Stack">
+                  <Suspense fallback={<RouteFallback title="Abrindo Agent Stack" />}>
+                    <VaultPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
               }
             />
             <Route
               path="/marketplace/*"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo Marketplace" />}>
-                  <MarketPage />
-                </Suspense>
+                <FeatureErrorBoundary feature="Marketplace">
+                  <Suspense fallback={<RouteFallback title="Abrindo Marketplace" />}>
+                    <MarketPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
               }
             />
             <Route
               path="/logs/*"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo Logs" />}>
-                  <LogsPage />
-                </Suspense>
+                <FeatureErrorBoundary feature="Logs">
+                  <Suspense fallback={<RouteFallback title="Abrindo Logs" />}>
+                    <LogsPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
+              }
+            />
+            <Route
+              path="/inbox"
+              element={
+                <FeatureErrorBoundary feature="Inbox">
+                  <Suspense fallback={<RouteFallback title="Abrindo Inbox" />}>
+                    <InboxPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
               }
             />
             <Route
               path="/agents/*"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo Agents" />}>
-                  <AgentsPage />
-                </Suspense>
+                <FeatureErrorBoundary feature="Agents">
+                  <Suspense fallback={<RouteFallback title="Abrindo Agents" />}>
+                    <AgentsPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
               }
             />
             <Route
               path="/agencies/*"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo Agencies" />}>
-                  <AgenciesPage />
-                </Suspense>
+                <FeatureErrorBoundary feature="Agencies">
+                  <Suspense fallback={<RouteFallback title="Abrindo Agencies" />}>
+                    <AgenciesPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
               }
             />
             <Route
               path="/projects"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo Projects" />}>
-                  <ProjectsPage />
-                </Suspense>
+                <FeatureErrorBoundary feature="Projects">
+                  <Suspense fallback={<RouteFallback title="Abrindo Projects" />}>
+                    <ProjectsPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
               }
             />
             <Route
               path="/projects/:projectId/*"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo workspace do projeto" />}>
-                  <ProjectWorkspaceLayout />
-                </Suspense>
+                <FeatureErrorBoundary feature="Project Workspace">
+                  <Suspense fallback={<RouteFallback title="Abrindo workspace do projeto" />}>
+                    <ProjectWorkspaceLayout />
+                  </Suspense>
+                </FeatureErrorBoundary>
               }
             />
             <Route path="/cowork/*" element={null} />
@@ -252,9 +282,11 @@ function AppShellRoutes() {
           </Routes>
           {hasVisitedCowork && (
             <div ref={coworkSurfaceRef} style={isCoworkRoute ? persistentSurfaceStyle : hiddenPersistentSurfaceStyle}>
-              <Suspense fallback={<RouteFallback title="Abrindo Cowork" />}>
-                <CoworkPage />
-              </Suspense>
+              <FeatureErrorBoundary feature="Cowork">
+                <Suspense fallback={<RouteFallback title="Abrindo Cowork" />}>
+                  <CoworkPage />
+                </Suspense>
+              </FeatureErrorBoundary>
             </div>
           )}
         </div>

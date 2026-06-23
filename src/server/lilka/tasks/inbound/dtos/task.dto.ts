@@ -60,6 +60,7 @@ export namespace TaskDto {
     stepId: z.uuid().optional(),
     commandId: z.uuid().optional(),
     targetStepId: z.uuid().optional(),
+    startStepId: z.uuid().optional(),
     dependsOnTaskId: z.uuid().optional(),
     context: WorkspaceContext.optional(),
     autoStart: z.boolean().optional(),
@@ -93,7 +94,10 @@ export namespace TaskDto {
   export const QueryTasksByStatusInput = z.object({ status: TaskStatusEnum });
   export const MutationCancelTaskInput = z.object({ id: z.uuid() });
   export const QueryTaskExecutionTimelineInput = z.object({ taskId: z.uuid() });
-  export const SubscriptionTaskExecutionEventsInput = z.object({ taskId: z.uuid() });
+  export const SubscriptionTaskExecutionEventsInput = z.object({
+    taskId: z.uuid(),
+    fromSequence: z.number().int().nonnegative().optional(),
+  });
   export const QueryAgentUsageInput = z.object({
     agentId: z.uuid(),
     days: z.number().int().positive().max(90).default(7),
@@ -106,6 +110,23 @@ export namespace TaskDto {
       durationMsAvg: z.number().nullable(),
     })
     .strict();
+  export const QueryAnalyticsDashboardInput = z.object({
+    days: z.number().int().min(1).max(90).default(7),
+  });
+  export const AgentAnalyticsEntrySchema = z.object({
+    agentId: z.string(),
+    agentName: z.string(),
+    executions: z.number(),
+    completedCount: z.number(),
+    failedCount: z.number(),
+    tokensTotal: z.number(),
+    avgDurationMs: z.number(),
+  });
+  export const QueryAnalyticsDashboardOutput = z.object({
+    period: z.object({ days: z.number(), since: z.string() }),
+    global: z.object({ totalExecutions: z.number(), totalTokens: z.number(), avgDurationMs: z.number(), successRate: z.number() }),
+    agents: z.array(AgentAnalyticsEntrySchema),
+  });
   export const TaskResponse = z
     .object({
       id: z.string(),
@@ -166,6 +187,8 @@ export const SubscriptionTaskExecutionEventsInput = TaskDto.SubscriptionTaskExec
 export const QueryTasksInput = TaskDto.QueryTasksInput;
 export const QueryAgentUsageInput = TaskDto.QueryAgentUsageInput;
 export const QueryAgentUsageOutput = TaskDto.QueryAgentUsageOutput;
+export const QueryAnalyticsDashboardInput = TaskDto.QueryAnalyticsDashboardInput;
+export const QueryAnalyticsDashboardOutput = TaskDto.QueryAnalyticsDashboardOutput;
 export const TaskResponseSchema = TaskDto.TaskResponse;
 export const TaskListResponseSchema = TaskDto.TaskResponse.array();
 export const TaskExecutionEventResponseSchema = TaskExecutionEventSchema;

@@ -22,6 +22,8 @@ export class FireEventTriggerUseCase {
     const input = context ?? `Event trigger fired: ${eventType}`;
 
     for (const trigger of triggers) {
+      if (!trigger.isActive) continue;
+
       if (trigger.agentId) {
         const [task, err] = await this.taskExecution.createAgentTask(trigger.agentId, input);
         if (err) {

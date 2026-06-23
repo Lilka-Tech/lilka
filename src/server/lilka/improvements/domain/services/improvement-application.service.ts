@@ -147,8 +147,7 @@ export class ImprovementApplicationService {
         agentId: this.optionalNullableUuid(record.agentId, `steps[${index}].agentId`),
         subAgencyId: this.optionalNullableUuid(record.subAgencyId, `steps[${index}].subAgencyId`),
         parentKey: this.optionalNullableString(record.parentKey, `steps[${index}].parentKey`),
-        isQualityGate: typeof record.isQualityGate === 'boolean' ? record.isQualityGate : false,
-        returnToStepKey: this.optionalNullableString(record.returnToStepKey, `steps[${index}].returnToStepKey`),
+        allowedNextStepKeys: Array.isArray(record.allowedNextStepKeys) ? record.allowedNextStepKeys.map(String) : [],
         maxRetries: this.optionalNumber(record.maxRetries, `steps[${index}].maxRetries`),
         numberOfReexecutions: this.optionalNumber(record.numberOfReexecutions, `steps[${index}].numberOfReexecutions`),
       };

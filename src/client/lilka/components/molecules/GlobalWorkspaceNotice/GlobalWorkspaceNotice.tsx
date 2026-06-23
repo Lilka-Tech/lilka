@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { projectWorkspacePath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
-import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { trpc } from '@/client/lilka/service';
 
 const bannerStyle: CSSProperties = {

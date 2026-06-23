@@ -360,8 +360,8 @@ export function MarketView() {
     if (isInstalling && !marketItem.skillCatalogRef) return;
 
     void dispatchMarketInstall(marketItem, {
-      saveAppearanceTheme: (input) => saveAppearanceTheme.mutateAsync(input),
-      saveAppearanceIcon: (input) => saveAppearanceIcon.mutateAsync(input),
+      saveAppearanceTheme: (input) => saveAppearanceTheme.mutateAsync(input) as Promise<{ id: string }>,
+      saveAppearanceIcon: (input) => saveAppearanceIcon.mutateAsync(input) as Promise<{ id: string }>,
       saveRemoteSkill: saveRemoteSkill.mutate,
       importPackage: importPackage.mutateAsync,
       downloadSkill: ({ ref }) => apiTrpcClient.skillCatalogRouter.downloadSkill.query({ ref }),

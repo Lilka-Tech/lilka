@@ -21,4 +21,20 @@ describe('TaskLiveEventService', () => {
     expect(second.value).toMatchObject({ sequence: 2, taskId: 'task-1', kind: 'task.completed', type: 'done' });
     expect(third.done).toBe(true);
   });
+
+  it('replays buffered events for late subscribers from a sequence cursor', async () => {
+    const service = new TaskLiveEventService(createPinoLoggerMock() as any);
+    service.publish('task-1', { taskId: 'task-1', source: 'step', kind: 'step.started', type: 'step-start' });
+    service.publish('task-1', { taskId: 'task-1', source: 'step', kind: 'step.completed', type: 'step-done' });
+    service.publish('task-1', { taskId: 'task-1', source: 'task', kind: 'task.completed', type: 'done' });
+
+    const events: unknown[] = [];
+    for await (const event of service.subscribe('task-1', undefined, { fromSequence: 1 })) {
+      events.push(event);
+    }
+
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({ sequence: 2, type: 'step-done' });
+    expect(events[1]).toMatchObject({ sequence: 3, type: 'done' });
+  });
 });

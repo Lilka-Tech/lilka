@@ -31,6 +31,18 @@ const config = defineConfig({
       '/trpc': {
         target: 'http://localhost:3000',
         changeOrigin: true,
+        configure: (proxy) => {
+          proxy.on('proxyRes', (proxyRes) => {
+            if (proxyRes.headers['content-type']?.includes('text/event-stream')) {
+              proxyRes.headers['cache-control'] = 'no-cache';
+              proxyRes.headers['x-accel-buffering'] = 'no';
+            }
+          });
+        },
+      },
+      '/api/recordings': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
       },
       '/api/trpc': {
         target: 'http://localhost:3001',

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { buildColumns, computeMetrics, type TaskLike, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
+import { useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -34,7 +35,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   // --- Queries ---
   const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery(
     { agencyId },
-    { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: options.subscribeToVisibleTasks ? AGENCY_KANBAN_STALE_TIME_MS : false },
+    { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: options.subscribeToVisibleTasks ? 10_000 : false },
   );
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
@@ -54,6 +55,9 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   });
 
   const tasks = (tasksQuery.data ?? []) as unknown as TaskLike[];
+
+  useAgencyTaskLiveSync(agencyId, tasks, options.subscribeToVisibleTasks ?? false);
+
   // --- Derived data ---
   const agentMap = useMemo(() => {
     const map = new Map<string, AgentResponse>();

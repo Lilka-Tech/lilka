@@ -18,6 +18,8 @@ import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { CHAT_CONTENT_MAX_WIDTH } from './chatLayout';
 import { type ChatAction, ChatActionsMenu } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment } from './components/ChatComposer';
 import { ChatSidebar } from './components/ChatSidebar';
@@ -152,7 +154,7 @@ export interface ChatPageProps {
 }
 
 export function ChatPage({ projectScope = null }: ChatPageProps) {
-  const navigate = useNavigate();
+  const _navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [draftTarget, setDraftTarget] = useState<AgentAgencyPickerValue | null>(null);
   const {
@@ -243,7 +245,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
       changed = true;
     }
     if (changed) setSearchParams(nextParams, { replace: true });
-  }, [searchParams, setActiveConversationId, setDraftTarget, setIsDraftOpen, setSearchParams, setSelectedAgentId]);
+  }, [searchParams, setActiveConversationId, setIsDraftOpen, setSearchParams, setSelectedAgentId]);
 
   // Auto-select most recent conversation on first load.
   useEffect(() => {
@@ -617,7 +619,8 @@ function ActiveChatPane({
           <Icon name="Menu" size="sm" />
         </Button>
       )}
-      <div style={{ ...floatingControlStyle, right: 12 }}>
+      <div style={{ ...floatingControlStyle, right: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <MemoriesBadge conversationId={conversation.id} kind={conversation.kind} targetId={conversationTargetId} />
         <ChatActionsMenu onAction={handleMenuAction} canManageAgent={canManageAgent} />
       </div>
 
@@ -641,7 +644,7 @@ function ActiveChatPane({
       />
 
       {error && (
-        <div style={{ padding: '6px 20px', fontSize: 11.5, color: 'var(--lk-danger, var(--lk-fg-3))', textAlign: 'center' }} role="alert">
+        <div style={{ padding: '6px 20px', fontSize: 11.5, color: 'var(--lk-err, var(--lk-fg-3))', textAlign: 'center' }} role="alert">
           {error.message}
         </div>
       )}
@@ -711,7 +714,7 @@ function AgencyTaskComposer({
 }) {
   return (
     <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: '100%', maxWidth: 720 }}>
+      <div style={{ width: '100%', maxWidth: CHAT_CONTENT_MAX_WIDTH }}>
         <AgencyTaskCreateForm agencyId={agencyId} disabled={disabled} compact onCreated={() => onCreated()} onError={onError} />
       </div>
     </div>
@@ -776,6 +779,31 @@ function EmptyState({
       )}
       <div style={emptyStateStyle}>
         <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: 'var(--lk-fg)' }}>Nova conversa</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, maxWidth: 440, width: '100%' }}>
+          {[
+            { icon: '📎', title: 'Multimodal', desc: 'Envie imagens, áudio e documentos junto com suas mensagens' },
+            { icon: '🔧', title: 'Ferramentas', desc: 'Agentes executam código, acessam arquivos e navegam na web' },
+            { icon: '🧠', title: 'Memória', desc: 'Preferências e decisões são lembradas entre conversas' },
+            { icon: '🤝', title: 'Multi-agentes', desc: 'Agências orquestram equipes de agentes em pipelines' },
+          ].map((cap) => (
+            <div
+              key={cap.title}
+              style={{
+                background: 'var(--lk-panel)',
+                border: '1px solid var(--lk-border)',
+                borderRadius: 'var(--lk-r-md)',
+                padding: 12,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              <span style={{ fontSize: 20, lineHeight: 1 }}>{cap.icon}</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>{cap.title}</span>
+              <span style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.3 }}>{cap.desc}</span>
+            </div>
+          ))}
+        </div>
         <div style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', textAlign: 'center', maxWidth: 360 }}>
           {defaultAgentName
             ? 'Escolha um agente no composer, descreva o trabalho e mantenha o histórico aqui.'
@@ -805,5 +833,31 @@ function EmptyState({
         />
       </div>
     </div>
+  );
+}
+
+function MemoriesBadge({ conversationId, kind, targetId }: { conversationId: string; kind?: string; targetId?: string }) {
+  const scopeType = kind === ConversationKind.AGENT ? MemoryScopeType.AGENT : kind === ConversationKind.AGENCY ? MemoryScopeType.AGENCY : undefined;
+  const memoriesQuery = trpc.memoryRouter.queryMemories.useQuery(
+    { active: true, ...(scopeType && targetId ? { scopeType, scopeId: targetId } : {}) },
+    { enabled: !!conversationId, staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS },
+  );
+  const memoriesCount = memoriesQuery.data?.length ?? 0;
+
+  if (memoriesCount === 0) return null;
+
+  return (
+    <span
+      style={{
+        fontSize: 11,
+        color: 'var(--lk-fg-3)',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 3,
+        marginLeft: 8,
+      }}
+    >
+      🧠 {memoriesCount} memórias
+    </span>
   );
 }

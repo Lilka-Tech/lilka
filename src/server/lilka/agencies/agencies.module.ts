@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
+import { AgentsModule } from '../agents/agents.module';
+import { StepsModule } from '../steps/steps.module';
+import { TriggersModule } from '../triggers/triggers.module';
+import { AgencyCoreModule } from './agencies-core.module';
 import { AgencyVersionContract } from './domain/contracts/agency-version.contract';
-import { AgencyEntity } from './domain/entities/agency.entity';
-import { AgencyRepository } from './domain/repositories/agency.repository';
 import { CreateAgencyUseCase } from './domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from './domain/use-cases/delete-agency.use-case';
 import { QueryAgenciesUseCase } from './domain/use-cases/query-agencies.use-case';
@@ -11,22 +12,23 @@ import { QueryAgencyByIdUseCase } from './domain/use-cases/query-agency-by-id.us
 import { UpdateAgencyUseCase } from './domain/use-cases/update-agency.use-case';
 import { AgencyRouter } from './inbound/routers/agency.router';
 import { AgencyVersionAdapter } from './outbound/adapters/agency-version.adapter';
+import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AgencyEntity]), AgencyVersionsModule],
+  imports: [AgencyCoreModule, AgencyVersionsModule, AgentsModule, StepsModule, TriggersModule],
   providers: [
     AgencyRouter,
-    AgencyRepository,
     QueryAgenciesUseCase,
     QueryAgencyByIdUseCase,
     CreateAgencyUseCase,
     UpdateAgencyUseCase,
     DeleteAgencyUseCase,
+    SystemAgenciesSeed,
     {
       provide: AgencyVersionContract,
       useClass: AgencyVersionAdapter,
     },
   ],
-  exports: [AgencyRepository, QueryAgenciesUseCase, QueryAgencyByIdUseCase, CreateAgencyUseCase, UpdateAgencyUseCase, DeleteAgencyUseCase],
+  exports: [AgencyCoreModule, QueryAgenciesUseCase, QueryAgencyByIdUseCase, CreateAgencyUseCase, UpdateAgencyUseCase, DeleteAgencyUseCase],
 })
 export class AgencyModule {}

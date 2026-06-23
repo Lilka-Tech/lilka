@@ -26,7 +26,7 @@ function makeService(overrides: Record<string, any> = {}) {
         id: 'agency-1',
         name: 'Build agency',
         description: 'Old flow',
-        steps: [{ id: 'step-1', name: 'Build', order: 0, agentId: 'agent-1', isQualityGate: false }],
+        steps: [{ id: 'step-1', name: 'Build', order: 0, agentId: 'agent-1' }],
       }),
       updateFlow: async (id: string, data: any) => ({
         id,
@@ -178,8 +178,8 @@ describe('ImprovementApplicationService', () => {
           name: 'Build agency',
           description: 'Builds and checks changes.',
           steps: [
-            { key: 'build', name: 'Build', order: 0, agentId: 'agent-1', isQualityGate: false },
-            { key: 'qa', name: 'QA', order: 1, agentId: 'agent-2', isQualityGate: true, returnToStepKey: 'build', maxRetries: 2 },
+            { key: 'build', name: 'Build', order: 0, agentId: 'agent-1' },
+            { key: 'qa', name: 'QA', order: 1, agentId: 'agent-2', allowedNextStepKeys: ['build'], maxRetries: 2 },
           ],
         },
         status: ImprovementProposalStatus.PENDING_REVIEW,
@@ -189,7 +189,7 @@ describe('ImprovementApplicationService', () => {
 
     expect(updatedFlow.steps).toHaveLength(2);
     expect(revisions[0].beforeSnapshot.steps[0].name).toBe('Build');
-    expect(revisions[0].afterSnapshot.steps[1].isQualityGate).toBe(true);
+    expect(revisions[0].afterSnapshot.steps[1].allowedNextStepKeys).toContain('build');
     expect(revisions[0].targetType).toBe(ImprovementTargetType.AGENCY);
   });
 

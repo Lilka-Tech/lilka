@@ -2,10 +2,12 @@ import { memo, useId, useMemo, useState } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
 import { stripInlineReasoningTags } from '../../../utils/reasoningText';
 import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
 import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
+import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
@@ -42,6 +44,8 @@ export interface AgentMsgProps {
   groupByAgent?: boolean;
   /** Hides avatar and agent name header — used when agent identity is irrelevant. */
   hideIdentity?: boolean;
+  /** Shows a single activity indicator below partial content while the stream is active. */
+  isStreaming?: boolean;
 }
 
 /**
@@ -64,6 +68,7 @@ export const AgentMsg = memo(function AgentMsg({
   compact = false,
   groupByAgent = false,
   hideIdentity = false,
+  isStreaming = false,
 }: AgentMsgProps) {
   const markdownComponents = useMemo(() => buildMarkdownComponents(compact), [compact]);
   const displayBody = stripInlineReasoningTags(messageContentToText(body));
@@ -103,9 +108,9 @@ export const AgentMsg = memo(function AgentMsg({
   const content = (
     <>
       {groupByAgent && renderParts.some((part) => getPartAgentName(part)) ? (
-        <AgentPartGroups parts={renderParts} compact={compact} markdownComponents={markdownComponents} />
+        <AgentPartGroups parts={renderParts} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} tools={tools} />
       ) : (
-        <OrderedParts parts={renderParts} compact={compact} markdownComponents={markdownComponents} />
+        <OrderedParts parts={renderParts} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} tools={tools} />
       )}
 
       {handoff && (
@@ -211,22 +216,58 @@ function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string
   return result;
 }
 
-function OrderedParts({ parts, compact, markdownComponents }: { parts: AgentMsgPart[]; compact: boolean; markdownComponents: Components }) {
-  if (parts.length === 0) {
-    return <ThinkingPart />;
+function deriveStreamingPhase(parts: AgentMsgPart[], tools: AgentMsgToolCall[]): { phase: StreamingPhase; toolName?: string } {
+  const lastTool = tools[tools.length - 1];
+  if (lastTool && !lastTool.out && lastTool.status !== 'done' && lastTool.status !== 'error') {
+    return { phase: 'tool-calling', toolName: lastTool.name };
   }
+  const hasActiveReasoning = parts.some((p) => p.type === 'reasoning' && p.isActive);
+  const hasText = parts.some((p) => p.type === 'text' && p.text.trim().length > 0);
+  if (hasActiveReasoning && !hasText) return { phase: 'reasoning' };
+  if (hasText) return { phase: 'generating' };
+  return { phase: 'connecting' };
+}
+
+function OrderedParts({
+  parts,
+  compact,
+  markdownComponents,
+  isStreaming,
+  tools,
+}: {
+  parts: AgentMsgPart[];
+  compact: boolean;
+  markdownComponents: Components;
+  isStreaming: boolean;
+  tools?: AgentMsgToolCall[];
+}) {
+  const { phase, toolName } = deriveStreamingPhase(parts, tools ?? []);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       {parts.map((part, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: ordered stream parts are append-only
-        <PartView key={index} part={part} compact={compact} markdownComponents={markdownComponents} />
+        <PartView key={index} part={part} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming && index === parts.length - 1} />
       ))}
+      {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
     </div>
   );
 }
 
-function AgentPartGroups({ parts, compact, markdownComponents }: { parts: AgentMsgPart[]; compact: boolean; markdownComponents: Components }) {
+function AgentPartGroups({
+  parts,
+  compact,
+  markdownComponents,
+  isStreaming,
+  tools,
+}: {
+  parts: AgentMsgPart[];
+  compact: boolean;
+  markdownComponents: Components;
+  isStreaming: boolean;
+  tools?: AgentMsgToolCall[];
+}) {
   const groups = groupPartsByAgent(parts);
+  const { phase, toolName } = deriveStreamingPhase(parts, tools ?? []);
   return (
     <div
       style={{
@@ -265,22 +306,58 @@ function AgentPartGroups({ parts, compact, markdownComponents }: { parts: AgentM
             >
               {group.name}
             </div>
-            <OrderedParts parts={group.parts} compact={compact} markdownComponents={markdownComponents} />
+            <OrderedParts parts={group.parts} compact={compact} markdownComponents={markdownComponents} isStreaming={false} />
           </div>
         ))}
       </div>
+      {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
     </div>
   );
 }
 
-function PartView({ part, compact, markdownComponents }: { part: AgentMsgPart; compact: boolean; markdownComponents: Components }) {
+function PartView({
+  part,
+  compact,
+  markdownComponents,
+  isStreaming,
+}: {
+  part: AgentMsgPart;
+  compact: boolean;
+  markdownComponents: Components;
+  isStreaming?: boolean;
+}) {
   if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} />;
   if (part.type === 'reasoning') return <ReasoningPart text={part.text} isActive={part.isActive} />;
-  return <ResponsePart text={part.text} compact={compact} markdownComponents={markdownComponents} />;
+  return <ResponsePart text={part.text} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />;
 }
 
-function ResponsePart({ text, compact, markdownComponents }: { text: string; compact: boolean; markdownComponents: Components }) {
+function splitAtLastNewline(text: string): [string, string] {
+  const lastNl = text.lastIndexOf('\n');
+  if (lastNl === -1) return ['', text];
+  return [text.slice(0, lastNl), text.slice(lastNl + 1)];
+}
+
+const MemoizedMarkdown = memo(function MemoizedMarkdown({ content, components }: { content: string; components: Components }) {
+  return (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      {content}
+    </ReactMarkdown>
+  );
+});
+
+function ResponsePart({
+  text,
+  compact,
+  markdownComponents,
+  isStreaming,
+}: {
+  text: string;
+  compact: boolean;
+  markdownComponents: Components;
+  isStreaming?: boolean;
+}) {
   const displayText = stripInlineReasoningTags(text).trim();
+  const [completedText, activeLine] = useMemo(() => (isStreaming ? splitAtLastNewline(displayText) : [displayText, '']), [displayText, isStreaming]);
   return (
     <div
       style={{
@@ -320,9 +397,18 @@ function ResponsePart({ text, compact, markdownComponents }: { text: string; com
         dir="auto"
       >
         {displayText ? (
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-            {displayText}
-          </ReactMarkdown>
+          isStreaming ? (
+            <>
+              {completedText && <MemoizedMarkdown content={completedText} components={markdownComponents} />}
+              {activeLine && (
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                  {activeLine}
+                </ReactMarkdown>
+              )}
+            </>
+          ) : (
+            <MemoizedMarkdown content={displayText} components={markdownComponents} />
+          )
         ) : (
           <span style={{ color: 'var(--lk-fg-3)' }}>Resposta sem texto visível.</span>
         )}
@@ -432,19 +518,6 @@ function ToolRecoveryPanel({ failure }: { failure: ToolFailure }) {
   );
 }
 
-function ThinkingPart() {
-  return (
-    <div
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--lk-fg-3)', fontSize: 12, minHeight: 28 }}
-      role="status"
-      aria-live="polite"
-    >
-      <Icon name="Sparkles" size="sm" />
-      <span>Gerando resposta...</span>
-    </div>
-  );
-}
-
 function ToolPayload({ label, value }: { label: string; value: string }) {
   return (
     <div>
@@ -548,8 +621,9 @@ function describeToolStatus(toolCall: AgentMsgToolCall, failure: ToolFailure | n
 }
 
 function describeToolFailure(toolCall: AgentMsgToolCall): ToolFailure | null {
-  const message = toolCall.errorMessage ?? extractToolErrorMessage(toolCall.out);
-  if (toolCall.status !== 'error' && toolCall.status !== 'denied' && !message) return null;
+  const message = toolCall.errorMessage ?? extractStructuredToolErrorMessage(toolCall.out);
+  if (toolCall.status !== 'error' && toolCall.status !== 'denied') return null;
+  if (!message && toolCall.status !== 'denied') return null;
   const normalized = `${toolCall.status ?? ''} ${message ?? ''}`.toLowerCase();
   const label = toolCall.status === 'denied' || normalized.includes('denied') || normalized.includes('permission') ? 'bloqueada' : 'falhou';
   const why =
@@ -566,23 +640,6 @@ function describeToolFailure(toolCall: AgentMsgToolCall): ToolFailure | null {
     why,
     next: 'Próximo passo: confira o log completo, ajuste a configuração do agente ou da ferramenta e reenvie a última mensagem pelo composer.',
   };
-}
-
-function extractToolErrorMessage(out: string | undefined): string | null {
-  if (!out) return null;
-  const trimmed = out.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = JSON.parse(trimmed) as unknown;
-    if (parsed && typeof parsed === 'object') {
-      const record = parsed as Record<string, unknown>;
-      const error = record.error ?? record.message ?? record.errorText;
-      if (typeof error === 'string' && error.trim()) return error.trim();
-    }
-  } catch {
-    // Plain-text tool output is handled below.
-  }
-  return /\b(error|failed|failure|denied|timeout|timed out|enoent|not found)\b/i.test(trimmed) ? trimmed.slice(0, 600) : null;
 }
 
 function navigateWorkspace(path: string): void {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import fc from 'fast-check';
 import {
   buildCardForStep,
-  mapTaskStatus,
+  mapStepExecutionStatus,
   type StepExecutionRecord,
   type StepExecutionStatus,
   type TaskLike,
@@ -49,8 +49,6 @@ function stepArb(): fc.Arbitrary<StepResponse> {
     numberOfReexecutions: fc.constant(null),
     subAgencyId: fc.constant(null),
     parentId: fc.constant(null),
-    isQualityGate: fc.constant(false),
-    returnToStepId: fc.constant(null),
     maxRetries: fc.constant(undefined),
     parallelChildren: fc.constant(undefined),
   }) as fc.Arbitrary<StepResponse>;
@@ -197,32 +195,26 @@ describe('Property 5: Task card displays complete information', () => {
     );
   });
 
-  it('status is correctly mapped from task status via mapTaskStatus', () => {
+  it('status reflects the step execution record when present, otherwise queued', () => {
     fc.assert(
       fc.property(scenarioArb, ({ task, step, agent, agencyName }) => {
         const card = buildCardForStep(task, step, agent, agencyName);
-        const expectedStatus = mapTaskStatus(task.status);
+        const record = task.stepExecutions?.find((item) => item.stepId === step.id);
+        let expectedStatus = record ? mapStepExecutionStatus(record.status) : 'queued';
+
+        // When the step is completed but the task is still live and no later activity exists, status becomes 'running'
+        if (record?.status === 'completed' && (task.status === 'running' || task.status === 'pending')) {
+          const hasLaterActivity = (task.stepExecutions ?? []).some((item) => {
+            if (item.stepId === step.id) return false;
+            if (item.status === 'running' || item.status === 'failed') return true;
+            const itemStarted = Date.parse(item.startedAt ?? item.completedAt ?? '');
+            const recordCompleted = Date.parse(record.completedAt ?? record.startedAt ?? '');
+            return Number.isFinite(itemStarted) && Number.isFinite(recordCompleted) && itemStarted > recordCompleted;
+          });
+          if (!hasLaterActivity) expectedStatus = 'running';
+        }
 
         expect(card.status).toBe(expectedStatus);
-
-        // Verify the mapping explicitly
-        switch (task.status) {
-          case 'pending':
-            expect(card.status).toBe('queued');
-            break;
-          case 'running':
-            expect(card.status).toBe('running');
-            break;
-          case 'completed':
-            expect(card.status).toBe('done');
-            break;
-          case 'cancelled':
-            expect(card.status).toBe('skipped');
-            break;
-          case 'failed':
-            expect(card.status).toBe('error');
-            break;
-        }
       }),
       { numRuns: 100 },
     );
