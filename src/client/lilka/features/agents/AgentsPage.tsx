@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
@@ -9,6 +8,7 @@ import { AgentConfigView } from '@/client/lilka/features/console/views/AgentsVie
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -48,12 +48,12 @@ const statusBarStyle: CSSProperties = {
   margin: '10px 14px 0',
 };
 
-function getAgentDisplayName(agent): string {
+function getAgentDisplayName(agent: AgentResponse | null): string {
   const name = typeof agent?.name === 'string' ? agent.name.trim() : '';
   return name || 'este agente';
 }
 
-function getDeleteMessage(agent): string {
+function getDeleteMessage(agent: AgentResponse | null): string {
   const name = getAgentDisplayName(agent);
   return `Excluir "${name}"? Esta ação não pode ser desfeita.`;
 }
@@ -65,7 +65,7 @@ export function AgentsPage() {
   const agents = useMemo(() => agentsQuery.data ?? [], [agentsQuery.data]);
   const [activeAgentId, setActiveAgentId] = useState<string | null>(null);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
-  const [agentToDelete, setAgentToDelete] = useState(null);
+  const [agentToDelete, setAgentToDelete] = useState<AgentResponse | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const deleteAgentMutation = trpc.agentRouter.deleteAgent.useMutation({
@@ -144,7 +144,7 @@ export function AgentsPage() {
             ) : null}
             <AgentConfigView
               key={activeAgent.id}
-              agent={activeAgent}
+              agent={activeAgent as AgentResponse}
               onSelectAgent={setActiveAgentId}
               onRequestDelete={(agent) => {
                 setDeleteError(null);

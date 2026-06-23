@@ -30,8 +30,6 @@ function stepArb(order: number, agentId: string | null): fc.Arbitrary<StepRespon
     numberOfReexecutions: fc.constant(null),
     subAgencyId: fc.constant(null),
     parentId: fc.constant(null),
-    isQualityGate: fc.constant(false),
-    returnToStepId: fc.constant(null),
     maxRetries: fc.constant(undefined),
     parallelChildren: fc.constant(undefined),
   }) as fc.Arbitrary<StepResponse>;

@@ -1,5 +1,3 @@
-// @ts-nocheck
-
 import type { SaveRemoteSkillInput } from '@/server/lilka/skills/domain/types/skill-catalog.types';
 import { isAppearanceCatalogPlaceholder } from '@/server/shared/marketplace/appearance-catalog.constants';
 import type { MarketItem } from './types';
@@ -91,7 +89,7 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
   if (item.appearanceMarketplaceId && item.type === 'iconTheme') {
     if (item.active) return;
     const icon = await dispatch.downloadIcon({ marketplaceId: item.appearanceMarketplaceId });
-    if (isAppearanceCatalogPlaceholder(icon.definition) || Object.keys(icon.assets).length === 0) {
+    if (isAppearanceCatalogPlaceholder(icon.definition as Record<string, string>) || Object.keys(icon.assets).length === 0) {
       throw new Error('Não foi possível baixar o pacote de ícones. Tente outro item ou busque novamente.');
     }
     await dispatch.saveAppearanceIcon({

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { CatalogPublishingModule } from '../catalog-publishing/catalog-publishing.module';
+import { UserAccountsModule } from '../users/user-accounts.module';
 import { AppearanceSourceContract } from './domain/contracts/appearance-source.contract';
 import { MarketplaceAppearanceIconEntity } from './domain/entities/marketplace-appearance-icon.entity';
 import { MarketplaceAppearanceThemeEntity } from './domain/entities/marketplace-appearance-theme.entity';
@@ -19,7 +20,12 @@ import { VscodeThemeConverter } from './outbound/mappers/vscode-theme.converter'
 import { AppearanceSeed } from './outbound/seed/appearance.seed';
 
 @Module({
-  imports: [GlobalModule, CatalogPublishingModule, TypeOrmModule.forFeature([MarketplaceAppearanceThemeEntity, MarketplaceAppearanceIconEntity])],
+  imports: [
+    GlobalModule,
+    CatalogPublishingModule,
+    UserAccountsModule,
+    TypeOrmModule.forFeature([MarketplaceAppearanceThemeEntity, MarketplaceAppearanceIconEntity]),
+  ],
   providers: [
     AppearanceRouter,
     AppearanceSeed,

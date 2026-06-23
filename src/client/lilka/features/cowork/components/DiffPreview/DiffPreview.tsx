@@ -213,8 +213,8 @@ export function DiffPreview({ pathA, pathB, onClose }: DiffPreviewProps) {
                 )}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <DiffRow label="A" path={pathA} hash={data.hashA} size={data.sizeA} />
-                <DiffRow label="B" path={pathB} hash={data.hashB} size={data.sizeB} />
+                <DiffRow label="A" path={pathA} hash={data.hashA as string} size={data.sizeA as number} />
+                <DiffRow label="B" path={pathB} hash={data.hashB as string} size={data.sizeB as number} />
               </div>
             </>
           )}

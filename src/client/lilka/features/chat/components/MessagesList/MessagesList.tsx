@@ -1,10 +1,12 @@
-import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, useMemo } from 'react';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg, type AgentMsgPart, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
-import { StreamingIndicator } from '@/client/lilka/components/molecules/StreamingIndicator';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
+import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
+import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
+import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 export interface MessagesListProps {
@@ -17,7 +19,7 @@ export interface MessagesListProps {
 
 const listStyle: CSSProperties = {
   width: '100%',
-  maxWidth: 1170,
+  maxWidth: CHAT_CONTENT_MAX_WIDTH,
   display: 'flex',
   flexDirection: 'column',
   gap: 22,
@@ -83,7 +85,15 @@ const attachmentChipStyle: CSSProperties = {
  * minimum until that metadata lands.
  */
 export function MessagesList({ conversation, streaming, agencySteps }: MessagesListProps) {
-  const scrollerRef = useRef<HTMLElement>(null);
+  const streamingPartsCount = streaming?.parts.length ?? 0;
+  const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
+  const { containerRef } = useAutoScroll([
+    streaming?.text,
+    streaming?.toolCalls.length,
+    streamingPartsCount,
+    streamingAgencyStepsCount,
+    conversation.messages.length,
+  ]);
 
   const assistantEntry = useMemo(
     () => buildEntry({ id: conversation.targetId ?? conversation.id, name: conversation.targetName ?? 'Assistente', role: '', kind: conversation.kind }),
@@ -106,18 +116,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
     return cache;
   }, [conversation.messages]);
 
-  // Auto-scroll to bottom as messages arrive / stream tokens in. The effect
-  // body reads the streaming fields so biome's hook-deps rule registers them
-  // legitimately (without `_` referencing, it would flag the deps as unused).
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const _ = `${streaming?.text ?? ''}:${streaming?.toolCalls.length ?? 0}:${conversation.messages.length}`;
-    void _;
-    requestAnimationFrame(() => {
-      el.scrollTop = el.scrollHeight;
-    });
-  }, [streaming?.text, streaming?.toolCalls.length, conversation.messages.length]);
+  // Auto-scroll respects when the user has scrolled up (see useAutoScroll).
 
   const liveAgencySteps = streaming?.agencySteps.length ? streaming.agencySteps.map((step) => step.name) : (agencySteps ?? []);
   const liveActiveIdx = streaming?.agencySteps.length
@@ -129,7 +128,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
   const hasVisibleMessages = conversation.messages.some((message) => message.role === 'user' || message.role === 'assistant');
 
   return (
-    <section ref={scrollerRef} style={scrollerStyle} aria-label="Mensagens da conversa">
+    <section ref={containerRef} style={scrollerStyle} aria-label="Mensagens da conversa">
       <div style={listStyle} role="log" aria-live="polite" aria-relevant="additions text">
         {showAgencyFlow && (
           <AgencyFlowInline
@@ -192,20 +191,18 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
         )}
 
         {streaming && (
-          <div role="status" aria-label="Resposta em andamento">
-            <StreamingIndicator />
-            <AgentMsg
-              agentName={assistantEntry.name}
-              agentColor={assistantEntry.color}
-              agentAvatar={assistantEntry.avatar}
-              body={streaming.text}
-              tools={streaming.toolCalls}
-              parts={streaming.parts}
-              usage={streaming.usage}
-              groupByAgent={conversation.kind === 'agency'}
-              hideIdentity={conversation.kind !== 'agency'}
-            />
-          </div>
+          <AgentMsg
+            agentName={assistantEntry.name}
+            agentColor={assistantEntry.color}
+            agentAvatar={assistantEntry.avatar}
+            body={streaming.text}
+            tools={streaming.toolCalls}
+            parts={streaming.parts}
+            usage={streaming.usage}
+            groupByAgent={conversation.kind === 'agency'}
+            hideIdentity={conversation.kind !== 'agency'}
+            isStreaming
+          />
         )}
       </div>
     </section>
@@ -276,7 +273,7 @@ function resolveAgentMsgParts(msg: ConversationResponse['messages'][number]): Ag
       if (part.input !== undefined || part.args !== undefined) toolCall.input = stringifyPayload(part.input ?? part.args ?? '');
       if (type === 'tool-result' || type === 'tool-output-available') {
         toolCall.out = stringifyPayload(part.output ?? part.result ?? '');
-        toolCall.status = 'done';
+        toolCall.status = inferToolOutputStatus(toolCall.out) ?? 'done';
       }
       if (type === 'tool-error' || type === 'tool-output-error' || type === 'tool-output-denied') {
         const fallback = type === 'tool-output-denied' ? 'A saída da ferramenta foi negada.' : 'A execução da ferramenta falhou.';
@@ -309,8 +306,8 @@ function toAgentMsgPart(part: NonNullable<ConversationResponse['messages'][numbe
       name: part.name,
       input: part.input ?? '',
       out: part.output,
-      status: inferToolStatus(part.output),
-      errorMessage: inferToolErrorMessage(part.output),
+      status: part.output ? inferToolOutputStatus(part.output) : undefined,
+      errorMessage: extractStructuredToolErrorMessage(part.output),
       agentName: part.agentName,
       stepName: part.stepName,
     };
@@ -360,27 +357,4 @@ function stringifyPayload(value: unknown): string {
   } catch {
     return String(value);
   }
-}
-
-function inferToolStatus(output: string | undefined): AgentMsgToolCall['status'] {
-  if (!output) return undefined;
-  const lower = output.toLowerCase();
-  if (lower.includes('denied') || lower.includes('permission')) return 'denied';
-  if (/\b(error|failed|failure|timeout|timed out|enoent|not found)\b/i.test(output)) return 'error';
-  return 'done';
-}
-
-function inferToolErrorMessage(output: string | undefined): string | undefined {
-  if (!output) return undefined;
-  try {
-    const parsed = JSON.parse(output) as unknown;
-    if (parsed && typeof parsed === 'object') {
-      const record = parsed as Record<string, unknown>;
-      const error = record.error ?? record.message ?? record.errorText;
-      if (typeof error === 'string' && error.trim()) return error.trim();
-    }
-  } catch {
-    // Plain-text output is handled below.
-  }
-  return inferToolStatus(output) === 'error' || inferToolStatus(output) === 'denied' ? output.slice(0, 600) : undefined;
 }

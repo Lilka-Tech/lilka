@@ -4,14 +4,10 @@ import { ImprovementTargetType } from '@/server/shared/enums/improvements/improv
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ImprovementRepository } from '../repositories/improvement.repository';
-import { ImprovementSchedulerService } from '../services/improvement-scheduler.service';
 
 @Injectable()
 export class UpdateImprovementPolicyUseCase {
-  constructor(
-    private readonly repository: ImprovementRepository,
-    private readonly scheduler: ImprovementSchedulerService,
-  ) {}
+  constructor(private readonly repository: ImprovementRepository) {}
 
   async execute(input: {
     scopeType: MemoryScopeType;
@@ -21,10 +17,6 @@ export class UpdateImprovementPolicyUseCase {
     inactivityTimeoutMinutes?: number | null;
     evaluationEnabled?: boolean;
   }) {
-    const policy = await this.repository.upsertPolicy(input);
-    if (policy.scopeType === MemoryScopeType.USER && !policy.scopeId) {
-      this.scheduler.configureFromPolicy(policy);
-    }
-    return policy;
+    return this.repository.upsertPolicy(input);
   }
 }

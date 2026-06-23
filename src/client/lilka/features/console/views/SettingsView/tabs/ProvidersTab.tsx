@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { type ReactNode, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -64,7 +63,7 @@ const normalizeAuthFields = (fields: AuthFieldDraft[]) =>
       target: field.target,
       name: field.name.trim(),
       value: field.value,
-      prefix: field.prefix || undefined,
+      ...(field.prefix ? { prefix: field.prefix } : {}),
     }));
 
 const normalizeEditedAuthFields = (fields: AuthFieldDraft[]) => {
@@ -150,7 +149,7 @@ export function ProvidersTab() {
         name: draft.name.trim(),
         baseUrl: draft.baseUrl.trim(),
         apiKey: draft.apiKey.trim() ? draft.apiKey : undefined,
-        authFields: authFields.length ? authFields : undefined,
+        authFields: (authFields.length ? authFields : undefined) as any,
       });
       setDraft(emptyDraft());
     } catch {
@@ -166,7 +165,7 @@ export function ProvidersTab() {
         name: editingDraft.name.trim(),
         baseUrl: editingDraft.baseUrl.trim(),
         apiKey: editingDraft.apiKey.trim() ? editingDraft.apiKey : undefined,
-        authFields: normalizeEditedAuthFields(editingDraft.authFields),
+        authFields: normalizeEditedAuthFields(editingDraft.authFields) as any,
       });
       setEditingId(null);
       setEditingDraft(null);

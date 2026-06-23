@@ -42,7 +42,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     Object.assign(tools, this.buildDirectTools(directNames, options));
 
     if (options?.taskContext?.agencyId) {
-      tools['send_task'] = tool({
+      tools.send_task = tool({
         description:
           'Continues the agency workflow by sending a specific instruction or sub-task to another team member. Use this to maintain proper continuity or distribute work dynamically. You can target specific members by their stepId from the Team Overview context.',
         inputSchema: jsonSchema<{ instruction: string; targetStepId?: string | null }>({

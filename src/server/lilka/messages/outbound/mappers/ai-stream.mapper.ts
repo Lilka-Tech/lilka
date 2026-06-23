@@ -43,6 +43,8 @@ export type AiStreamResult = {
   readonly text: PromiseLike<string>;
 };
 
+export const MAX_AGENT_STREAM_STEPS = 100;
+
 @Injectable()
 export class AiStreamMapper {
   createState(): AiStreamState {
@@ -57,9 +59,7 @@ export class AiStreamMapper {
       ...((input.sendSystemPrompt ?? true) && input.systemPrompt ? { system: input.systemPrompt } : {}),
       messages: input.messages,
       tools: input.tools,
-      // @ts-expect-error
-      experimental_continueSteps: true,
-      maxSteps: 100,
+      stopWhen: stepCountIs(MAX_AGENT_STREAM_STEPS),
     });
   }
 

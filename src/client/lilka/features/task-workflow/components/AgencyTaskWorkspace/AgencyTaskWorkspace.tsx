@@ -58,7 +58,9 @@ const workflowStyle: CSSProperties = {
 
 export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
   const utils = trpc.useUtils();
-  const { columns, tasks, steps, isLoading, retryTask, cancelTask, isActionPending, agencyName } = useAgencyKanban(agencyId);
+  const { columns, tasks, steps, isLoading, retryTask, cancelTask, isActionPending, agencyName } = useAgencyKanban(agencyId, {
+    subscribeToVisibleTasks: true,
+  });
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
 
   const activeTask = useMemo(() => {

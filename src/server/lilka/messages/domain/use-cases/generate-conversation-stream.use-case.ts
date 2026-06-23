@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { InactivityDebounceService } from '@/server/lilka/scheduler/domain/services/inactivity-debounce.service';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -46,7 +45,6 @@ export class GenerateConversationStreamUseCase {
     private readonly memoryContext: MemoryContextContract,
     private readonly improvementSignals: ImprovementSignalContract,
     private readonly fireEventTrigger: FireEventTriggerUseCase,
-    private readonly inactivityDebounce: InactivityDebounceService,
     @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -64,7 +62,6 @@ export class GenerateConversationStreamUseCase {
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
-    this.inactivityDebounce.resetTimer();
     this.logger.info(
       `Generating conversation message stream: ${JSON.stringify({
         conversationId: input.conversationId,

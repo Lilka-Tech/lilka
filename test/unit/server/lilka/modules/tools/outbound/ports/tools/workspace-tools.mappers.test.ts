@@ -54,9 +54,7 @@ describe('workspace-tools mappers', () => {
       subAgencyId: 'agency-2',
       subAgencyName: 'Polisher',
       numberOfReexecutions: null,
-      isQualityGate: undefined,
-      returnToStepId: null,
-      returnToStepName: null,
+      allowedNextStepIds: [],
       maxRetries: undefined,
     });
   });

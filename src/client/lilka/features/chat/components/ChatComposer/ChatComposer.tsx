@@ -4,6 +4,8 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
+import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
+import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
 
 export interface ChatComposerAttachment {
   id: string;
@@ -64,7 +66,7 @@ export function ChatComposer({
 
   const [assistIndex, setAssistIndex] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { textareaRef, resizeTextarea } = useAutoResizeTextarea(text);
   const assist = usePromptAssist({ value: text, fileCandidates });
   const assistOpen = assist.isOpen && assistIndex < assist.options.length;
 
@@ -146,7 +148,7 @@ export function ChatComposer({
 
   return (
     <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: '100%', maxWidth: 720, position: 'relative' }}>
+      <div style={{ width: '100%', maxWidth: CHAT_CONTENT_MAX_WIDTH, position: 'relative' }}>
         {assistOpen && <PromptAssistPanel options={assist.options} activeIndex={assistIndex} onSelect={selectAssistOption} />}
         <div
           style={{
@@ -167,11 +169,12 @@ export function ChatComposer({
           )}
           <textarea
             ref={textareaRef}
-            rows={2}
+            rows={1}
             value={text}
             onChange={(e) => {
               handleTextChange(e.target.value);
               setAssistIndex(0);
+              resizeTextarea(e.target);
             }}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
@@ -183,6 +186,8 @@ export function ChatComposer({
               background: 'transparent',
               outline: 'none',
               resize: 'none',
+              minHeight: TEXTAREA_MIN_HEIGHT_PX,
+              overflowY: 'hidden',
               fontSize: 13.5,
               lineHeight: 1.5,
               color: 'var(--lk-fg)',

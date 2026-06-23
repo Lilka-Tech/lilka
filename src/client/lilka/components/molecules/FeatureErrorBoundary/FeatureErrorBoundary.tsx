@@ -1,0 +1,88 @@
+import React, { type ReactNode } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { logger } from '@/client/lilka/lib/logger';
+
+interface Props {
+  feature: string;
+  children: ReactNode;
+}
+
+interface State {
+  hasError: boolean;
+  error?: Error;
+}
+
+export class FeatureErrorBoundary extends React.Component<Props, State> {
+  state: State = { hasError: false };
+
+  static getDerivedStateFromError(error: Error): State {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    logger.error(`[${this.props.feature}] Error boundary caught:`, error, info);
+  }
+
+  private reset = () => this.setState({ hasError: false, error: undefined });
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+
+    return (
+      <div
+        role="alert"
+        aria-label={`Erro em ${this.props.feature}`}
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 32,
+          background: 'var(--lk-bg)',
+          color: 'var(--lk-fg)',
+        }}
+      >
+        <div style={{ width: 'min(420px, 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 'var(--lk-r-md)',
+              display: 'grid',
+              placeItems: 'center',
+              background: 'var(--lk-err-soft)',
+              color: 'var(--lk-err)',
+            }}
+          >
+            <Icon name="Flag" size="sm" />
+          </div>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{this.props.feature} encontrou um erro</p>
+          <pre
+            style={{
+              width: '100%',
+              maxHeight: 100,
+              overflow: 'auto',
+              margin: 0,
+              padding: 10,
+              borderRadius: 'var(--lk-r-md)',
+              border: '1px solid var(--lk-border)',
+              background: 'var(--lk-bg-2)',
+              color: 'var(--lk-fg-2)',
+              textAlign: 'left',
+              fontSize: 11,
+              fontFamily: 'var(--lk-ff-mono)',
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {this.state.error?.message}
+          </pre>
+          <Button variant="default" size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={this.reset}>
+            Tentar novamente
+          </Button>
+        </div>
+      </div>
+    );
+  }
+}

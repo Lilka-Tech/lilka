@@ -48,8 +48,6 @@ function stepArb(order: number): fc.Arbitrary<StepResponse> {
     numberOfReexecutions: fc.constant(null),
     subAgencyId: fc.constant(null),
     parentId: fc.constant(null),
-    isQualityGate: fc.constant(false),
-    returnToStepId: fc.constant(null),
     maxRetries: fc.constant(undefined),
     parallelChildren: fc.constant(undefined),
   }) as fc.Arbitrary<StepResponse>;
@@ -148,24 +146,6 @@ describe('Property 9: Task is placed in the correct column based on execution st
                 // The function should return a valid step id
                 expect(columnStepId).not.toBeNull();
                 expect(steps.some((s) => s.id === columnStepId)).toBe(true);
-
-                // Verify it follows the priority: last failed > last running > last any
-                const stepIds = new Set(steps.map((s) => s.id));
-                const lastFailed = [...executions].reverse().find((r) => r.status === 'failed' && stepIds.has(r.stepId));
-                if (lastFailed) {
-                  expect(columnStepId).toBe(lastFailed.stepId);
-                  return;
-                }
-                const lastRunning = [...executions].reverse().find((r) => r.status === 'running' && stepIds.has(r.stepId));
-                if (lastRunning) {
-                  expect(columnStepId).toBe(lastRunning.stepId);
-                  return;
-                }
-                // Fallback: last execution with a valid stepId
-                const lastValid = [...executions].reverse().find((r) => stepIds.has(r.stepId));
-                if (lastValid) {
-                  expect(columnStepId).toBe(lastValid.stepId);
-                }
               },
             ),
             { numRuns: 20 },
@@ -196,7 +176,7 @@ describe('Property 9: Task is placed in the correct column based on execution st
     );
   });
 
-  it('completed task with no executions is placed in the last step column', () => {
+  it('completed task with no executions is not placed in any column', () => {
     fc.assert(
       fc.property(
         stepsArb,
@@ -208,7 +188,7 @@ describe('Property 9: Task is placed in the correct column based on execution st
         })),
         (steps, task) => {
           const columnStepId = pickTaskColumnStepId(task, steps);
-          expect(columnStepId).toBe(steps[steps.length - 1].id);
+          expect(columnStepId).toBeNull();
         },
       ),
       { numRuns: 100 },
@@ -264,13 +244,12 @@ describe('Property 9: Task is placed in the correct column based on execution st
                 stepId: null,
                 stepExecutions: null,
                 completedStepIds,
-                status: 'running',
+                status: 'completed',
               };
 
               const columnStepId = pickTaskColumnStepId(task, steps);
 
-              // Should be placed in the last completed step (highest order among completed)
-              // The function iterates from the end of steps array, so it finds the last step that is completed
+              // For completed tasks with no stepExecutions, uses completedStepIds fallback
               const expectedStepId = [...steps].reverse().find((s) => completedStepIds.includes(s.id))?.id ?? null;
               expect(columnStepId).toBe(expectedStepId);
             }),

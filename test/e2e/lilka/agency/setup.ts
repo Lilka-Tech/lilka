@@ -146,8 +146,7 @@ export type SeedStepInput = {
   order: number;
   agentName?: string;
   subAgencyId?: string;
-  isQualityGate?: boolean;
-  returnToStepName?: string;
+  allowedNextStepNames?: string[];
   maxRetries?: number;
   numberOfReexecutions?: number;
   parentStepName?: string;
@@ -211,15 +210,11 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
     outputFormat: 'md',
   });
 
-  // Create steps — first pass: non-QG steps, then QG steps (which need returnToStepId)
+  // Create steps in order, then wire parentId and allowedNextStepIds
   const createStep = app.get(CreateStepUseCase);
   const stepIds: Record<string, string> = {};
 
-  const nonQgSteps = seed.steps.filter((s) => !s.isQualityGate);
-  const qgSteps = seed.steps.filter((s) => s.isQualityGate);
-
-  // Create non-QG steps first
-  for (const stepInput of nonQgSteps) {
+  for (const stepInput of seed.steps) {
     const agentId = stepInput.agentName ? agentIds[stepInput.agentName] : undefined;
     const subAgencyId = stepInput.subAgencyId ? (subAgencyResults[stepInput.subAgencyId]?.agencyId ?? stepInput.subAgencyId) : undefined;
 
@@ -227,41 +222,28 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
       agencyId: agency.id,
       name: stepInput.name,
       order: stepInput.order,
-      agentId: agentId,
-      subAgencyId: subAgencyId,
-      isQualityGate: false,
+      agentId,
+      subAgencyId,
       maxRetries: stepInput.maxRetries ?? 3,
       numberOfReexecutions: stepInput.numberOfReexecutions,
     });
     stepIds[stepInput.name] = step.id;
   }
 
-  // Create QG steps (they need returnToStepId pointing to an existing step)
-  for (const stepInput of qgSteps) {
-    const agentId = stepInput.agentName ? agentIds[stepInput.agentName] : undefined;
-    const returnToStepId = stepInput.returnToStepName ? stepIds[stepInput.returnToStepName] : undefined;
-    if (!returnToStepId) throw new Error(`QG step "${stepInput.name}" references unknown returnToStepName "${stepInput.returnToStepName}"`);
-
-    const step = await createStep.execute({
-      agencyId: agency.id,
-      name: stepInput.name,
-      order: stepInput.order,
-      agentId: agentId,
-      isQualityGate: true,
-      returnToStepId,
-      maxRetries: stepInput.maxRetries ?? 3,
-    });
-    stepIds[stepInput.name] = step.id;
-  }
-
-  // Set parentId relationships and create parallel children
   const stepRepo = ds.getRepository('StepEntity');
+
   for (const stepInput of seed.steps) {
     if (stepInput.parentStepName && stepIds[stepInput.parentStepName]) {
       await stepRepo.update(stepIds[stepInput.name], { parentId: stepIds[stepInput.parentStepName] });
     }
 
-    // Create parallel children
+    if (stepInput.allowedNextStepNames?.length) {
+      const allowedNextStepIds = stepInput.allowedNextStepNames.map((name) => stepIds[name]).filter((id): id is string => !!id);
+      if (allowedNextStepIds.length) {
+        await stepRepo.update(stepIds[stepInput.name], { allowedNextStepIds });
+      }
+    }
+
     if (stepInput.parallelChildren?.length) {
       for (const child of stepInput.parallelChildren) {
         const childAgentId = child.agentName ? agentIds[child.agentName] : undefined;
@@ -271,7 +253,6 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
           order: child.order,
           agentId: childAgentId,
           subAgencyId: undefined,
-          isQualityGate: false,
           maxRetries: 3,
           parentId: stepIds[stepInput.name],
         });

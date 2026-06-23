@@ -52,7 +52,6 @@ describe('MemoryConsolidationEvaluatorService', () => {
     expect(managementAi.generateText).toHaveBeenCalledWith(
       expect.objectContaining({
         userPrompt: expect.stringContaining('complement to the system prompt'),
-        maxOutputTokens: 4000,
       }),
     );
     expect(repository.upsertProfile).toHaveBeenCalledWith(

@@ -1,5 +1,5 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
+import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateTaskInput,
   DeleteTaskResponseSchema,
@@ -12,20 +12,23 @@ import {
   MutationUpdateTaskInput,
   QueryAgentUsageInput,
   QueryAgentUsageOutput,
+  QueryAnalyticsDashboardInput,
+  QueryAnalyticsDashboardOutput,
   QueryTaskByIdInput,
   QueryTaskExecutionTimelineInput,
   QueryTasksByAgencyInput,
   QueryTasksByStatusInput,
   QueryTasksInput,
   SubscriptionTaskExecutionEventsInput,
-  TaskExecutionEventResponseSchema,
   TaskExecutionTimelineResponseSchema,
   TaskListResponseSchema,
   TaskResponseSchema,
   type UpdateTaskInput,
 } from '@/server/lilka/tasks/inbound/dtos/task.dto';
+import { toTaskExecutionStreamEvent, toTaskExecutionTimelineResponse } from '@/server/lilka/tasks/inbound/mappers/task-execution-timeline.mapper';
 import { toTaskListResponse, toTaskResponse } from '@/server/lilka/tasks/inbound/mappers/task-response.mapper';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
+import { TaskExecutionSubscribeGuardService } from '../../domain/services/task-execution-subscribe-guard.service';
 import { TaskLiveEventService } from '../../domain/services/task-live-event.service';
 import type { QueryTasksFilter } from '../../domain/types/task.types';
 import { CancelTaskUseCase } from '../../domain/use-cases/cancel-task.use-case';
@@ -34,6 +37,7 @@ import { CreateTasksUseCase } from '../../domain/use-cases/create-tasks.use-case
 import { DeleteTaskUseCase } from '../../domain/use-cases/delete-task.use-case';
 import { ExecuteTaskUseCase } from '../../domain/use-cases/execute-task.use-case';
 import { QueryAgentUsageUseCase } from '../../domain/use-cases/query-agent-usage.use-case';
+import { QueryAnalyticsDashboardUseCase } from '../../domain/use-cases/query-analytics-dashboard.use-case';
 import { QueryTaskByIdUseCase } from '../../domain/use-cases/query-task-by-id.use-case';
 import { QueryTaskExecutionTimelineUseCase } from '../../domain/use-cases/query-task-execution-timeline.use-case';
 import { QueryTasksUseCase } from '../../domain/use-cases/query-tasks.use-case';
@@ -59,8 +63,10 @@ export class TaskRouter {
     private readonly retryTaskUseCase: RetryTaskUseCase,
     private readonly cancelTaskUseCase: CancelTaskUseCase,
     private readonly queryAgentUsageUseCase: QueryAgentUsageUseCase,
+    private readonly queryAnalyticsDashboardUseCase: QueryAnalyticsDashboardUseCase,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly liveEvents: TaskLiveEventService,
+    private readonly subscribeGuard: TaskExecutionSubscribeGuardService,
   ) {}
 
   @Query({
@@ -93,7 +99,7 @@ export class TaskRouter {
     this.logger.info(`input=${JSON.stringify(data)}`);
     const timeline = await this.queryTaskExecutionTimelineUseCase.execute(data.taskId);
     this.logger.info(`completed found=${Boolean(timeline)}`);
-    return timeline ? { ...timeline, task: toTaskResponse(timeline.task) } : null;
+    return timeline ? toTaskExecutionTimelineResponse(timeline) : null;
   }
 
   @Query({
@@ -205,15 +211,32 @@ export class TaskRouter {
     return this.queryAgentUsageUseCase.execute(data.agentId, data.days ?? 7);
   }
 
+  @Query({
+    input: QueryAnalyticsDashboardInput,
+    output: QueryAnalyticsDashboardOutput,
+  })
+  async queryAnalyticsDashboard(@Input() data: { days?: number }) {
+    this.logger.info(`Querying analytics dashboard for ${data.days ?? 7} days`);
+    return this.queryAnalyticsDashboardUseCase.execute(data.days ?? 7);
+  }
+
   @Subscription({
     input: SubscriptionTaskExecutionEventsInput,
-    output: TaskExecutionEventResponseSchema,
   })
-  subscribeTaskExecutionEvents(
+  async *subscribeTaskExecutionEvents(
     @Input()
-    data: { taskId: string },
+    data: { taskId: string; fromSequence?: number },
+    @Options() options: ProcedureOptions,
   ) {
     this.logger.info(`input=${JSON.stringify(data)}`);
-    return this.liveEvents.subscribe(data.taskId);
+    const prepared = await this.subscribeGuard.prepare(data.taskId);
+    for (const event of prepared.replay) {
+      yield toTaskExecutionStreamEvent(event);
+    }
+    if (!prepared.continueLive) return;
+
+    for await (const event of this.liveEvents.subscribe(data.taskId, options.signal, { fromSequence: data.fromSequence })) {
+      yield toTaskExecutionStreamEvent(event);
+    }
   }
 }

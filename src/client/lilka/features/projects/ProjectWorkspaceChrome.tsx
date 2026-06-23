@@ -49,9 +49,11 @@ const activeTabStyle: CSSProperties = {
 
 const BASE_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
   { id: 'chat', label: 'Chat', icon: 'Chat' },
-  { id: 'code', label: 'Code', icon: 'Code' },
-  { id: 'cowork', label: 'Cowork', icon: 'Cowork' },
+  { id: 'code', label: 'Código', icon: 'Code' },
+  { id: 'cowork', label: 'Arquivos', icon: 'Cowork' },
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
+  { id: 'recordings', label: 'Gravações', icon: 'PlayO' },
+  { id: 'board', label: 'Quadro', icon: 'Flag' },
 ];
 
 const SHARED_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
@@ -72,7 +74,7 @@ export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, a
   const tabs = isShared ? [...BASE_TABS, ...SHARED_TABS] : BASE_TABS;
 
   return (
-    <header style={headerStyle} aria-label={`Projeto ${projectName}`}>
+    <header style={headerStyle}>
       <Button variant="ghost" size="sm" onClick={() => navigate('/projects')} aria-label="Voltar para lista de projetos">
         <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
         Projetos

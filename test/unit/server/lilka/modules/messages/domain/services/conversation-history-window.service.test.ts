@@ -25,7 +25,6 @@ describe('ConversationHistoryWindowService', () => {
       history,
       currentPrompt: [{ type: 'text', text: 'current prompt' }],
       model: { name: 'large-model' },
-      maxOutputTokens: 16,
     } as any);
 
     expect(bounded.map((item) => String(item.id))).toEqual(['m-1', 'm-2']);
@@ -39,7 +38,6 @@ describe('ConversationHistoryWindowService', () => {
       history,
       currentPrompt: [{ type: 'text', text: 'current prompt' }],
       model: { name: 'large-model' },
-      maxOutputTokens: 16,
     } as any);
 
     expect(bounded.map((item) => String(item.id))).toEqual(['m-2', 'm-3', 'm-4']);
@@ -57,8 +55,7 @@ describe('ConversationHistoryWindowService', () => {
     const bounded = service.bound({
       history,
       currentPrompt: [{ type: 'text', text: 'current prompt text that must always remain outside the history drop candidates' }],
-      model: { name: 'small-model', contextWindow: 45 },
-      maxOutputTokens: 8,
+      model: { name: 'small-model', contextWindow: 37 },
     } as any);
 
     expect(bounded.map((item) => String(item.id))).toEqual(['m-3', 'm-4']);
@@ -72,8 +69,7 @@ describe('ConversationHistoryWindowService', () => {
       history,
       currentPrompt: [{ type: 'text', text: 'current prompt' }],
       contextOverhead: ['system prompt '.repeat(22)],
-      model: { name: 'small-model', contextWindow: 95 },
-      maxOutputTokens: 8,
+      model: { name: 'small-model', contextWindow: 87 },
     } as any);
 
     expect(bounded.map((item) => String(item.id))).toEqual(['m-3']);

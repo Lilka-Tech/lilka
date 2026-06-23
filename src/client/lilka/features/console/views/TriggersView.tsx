@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { Bolt } from 'lucide-react';
 import type React from 'react';
 import type { CSSProperties } from 'react';
@@ -328,14 +327,14 @@ export function TriggersView() {
                     aria-label={`Editar trigger ${triggerDisplayName(trigger)}`}
                     title={triggerDisplayName(trigger)}
                   >
-                    <Icon name={iconForType(trigger.type)} size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)' }} />
+                    <Icon name={iconForType(trigger.type as TriggerType)} size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)' }} />
                     <span style={{ display: 'grid', gap: 6, minWidth: 0, flex: 1 }}>
                       <span style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {trigger.name || typeLabel(trigger.type)}
+                        {trigger.name || typeLabel(trigger.type as TriggerType)}
                       </span>
                       <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         <Chip tone={trigger.isActive ? 'ok' : 'default'}>{trigger.isActive ? 'Ativo' : 'Pausado'}</Chip>
-                        <Chip>{typeLabel(trigger.type)}</Chip>
+                        <Chip>{typeLabel(trigger.type as TriggerType)}</Chip>
                       </span>
                     </span>
                   </button>
@@ -577,9 +576,9 @@ function emptyForm(agencyId = ''): TriggerFormState {
 
 function formFromTrigger(trigger: TriggerResponse): TriggerFormState {
   return {
-    type: trigger.type,
+    type: trigger.type as TriggerType,
     name: trigger.name ?? '',
-    agencyId: trigger.agencyId,
+    agencyId: trigger.agencyId ?? '',
     isActive: trigger.isActive,
     watchMode: trigger.watchForAdditions && trigger.watchForModifications ? 'folder-add-edit' : 'file-edit',
     folderPath: trigger.folderPath ?? '',
@@ -637,7 +636,7 @@ function typeLabel(type: TriggerType): string {
 }
 
 function triggerDisplayName(trigger: TriggerResponse): string {
-  return trigger.name?.trim() || typeLabel(trigger.type);
+  return trigger.name?.trim() || typeLabel(trigger.type as TriggerType);
 }
 
 function requiredFieldMessage(form: TriggerFormState): string {

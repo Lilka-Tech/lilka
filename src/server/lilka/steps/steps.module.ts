@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { AgencyModule } from '../agencies/agencies.module';
+import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { AgentsModule } from '../agents/agents.module';
 import { StepEntity } from './domain/entities/step.entity';
 import { StepRepository } from './domain/repositories/step.repository';
+import { ApplyModelConfigToAgencyAgentsUseCase } from './domain/use-cases/apply-model-config-to-agency-agents.use-case';
 import { CreateStepUseCase } from './domain/use-cases/create-step.use-case';
 import { DeleteStepUseCase } from './domain/use-cases/delete-step.use-case';
 import { QueryStepByIdUseCase } from './domain/use-cases/query-step-by-id.use-case';
@@ -15,7 +16,7 @@ import { StepReferenceValidator } from './domain/validators/step-reference.valid
 import { StepRouter } from './inbound/routers/step.router';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([StepEntity]), AgencyModule, AgentsModule],
+  imports: [TypeOrmModule.forFeature([StepEntity]), AgencyCoreModule, AgentsModule],
   providers: [
     StepRouter,
     StepRepository,
@@ -26,7 +27,16 @@ import { StepRouter } from './inbound/routers/step.router';
     CreateStepUseCase,
     UpdateStepUseCase,
     DeleteStepUseCase,
+    ApplyModelConfigToAgencyAgentsUseCase,
   ],
-  exports: [QueryStepByIdUseCase, QueryStepsByAgencyUseCase, CreateStepUseCase, UpdateStepUseCase, DeleteStepUseCase, StepRepository],
+  exports: [
+    QueryStepByIdUseCase,
+    QueryStepsByAgencyUseCase,
+    CreateStepUseCase,
+    UpdateStepUseCase,
+    DeleteStepUseCase,
+    StepRepository,
+    ApplyModelConfigToAgencyAgentsUseCase,
+  ],
 })
 export class StepsModule {}

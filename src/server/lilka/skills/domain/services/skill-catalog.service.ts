@@ -87,16 +87,17 @@ export class SkillCatalogService {
   }
 
   private async ensureInstalled(ref: string): Promise<string | null> {
-    if (!ref.includes(':')) {
-      const [skill, error] = await this.querySkillByIdUseCase.execute(ref);
+    let resolvedRef = ref;
+    if (!resolvedRef.includes(':')) {
+      const [skill, error] = await this.querySkillByIdUseCase.execute(resolvedRef);
       if (error) throw error;
       if (skill) return skill.id;
-      ref = SkillCatalogRefService.build('installed', ref);
+      resolvedRef = SkillCatalogRefService.build('installed', resolvedRef);
     }
-    const parsed = SkillCatalogRefService.parse(ref);
+    const parsed = SkillCatalogRefService.parse(resolvedRef);
     const source = this.sources.find((item) => item.source === parsed.source);
     if (!source) throw new Error(`Unsupported skill source: ${parsed.source}`);
-    const result = await source.install(ref);
+    const result = await source.install(resolvedRef);
     return result.skillId;
   }
 

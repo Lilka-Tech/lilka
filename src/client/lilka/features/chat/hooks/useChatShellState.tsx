@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
 import type { SidebarView } from '@/client/lilka/components/molecules/SidebarViewToggle';
-import { readStoredSidebarView, writeStoredSidebarView } from '../chatPageStorage';
+import { writeStoredSidebarView } from '../chatPageStorage';
 import type { ChatComposerAttachment } from '../components/ChatComposer';
 
 export type UploadedChatAttachment = {

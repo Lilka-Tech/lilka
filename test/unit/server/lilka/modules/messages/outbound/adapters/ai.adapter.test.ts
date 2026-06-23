@@ -350,6 +350,151 @@ describe('AiAdapter', () => {
     expect(next.value).toMatchObject({ text: 'fallback response', usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 } });
   });
 
+  it('falls back to the next model when the primary model fails with a provider ModelError before output', async () => {
+    const mapper = new AiStreamMapper();
+    const attempts: string[] = [];
+    mapper.buildStreamResult = (input) => {
+      const modelId = (input.model as { modelId?: string }).modelId ?? 'unknown';
+      attempts.push(modelId);
+      return {
+        fullStream:
+          modelId === 'primary-model'
+            ? (async function* () {
+                yield {
+                  type: 'error',
+                  error: new Error('Free promotion has ended for Qwen3.6 Plus Free'),
+                };
+              })()
+            : (async function* () {
+                yield { type: 'text-delta', text: 'fallback after model error' };
+                yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 2, outputTokens: 3, totalTokens: 5 } };
+              })(),
+        text: Promise.resolve(''),
+      } as any;
+    };
+    const adapter = new AiAdapter(
+      createPinoLoggerMock() as any,
+      {
+        getModelInstanceAsync: async (config: { name: string }) =>
+          ({
+            specificationVersion: 'v3',
+            provider: 'test',
+            modelId: config.name,
+            supportedUrls: {},
+          }) as any,
+      } as any,
+      { buildToolSet: () => ({}) } as any,
+      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      progressiveInstructions,
+      mapper,
+      historyWindow,
+      new AiStreamLogRedactorService(),
+      defaultBindingResolver as any,
+    );
+
+    const stream = adapter.generateStream({
+      agent: {
+        id: 'agent-1',
+        name: 'Agent',
+        systemPrompt: '',
+        fallbackModels: [{ id: 'fallback-1', name: 'fallback-model' }],
+      },
+      userSettings: {
+        id: 'settings-1',
+        defaultTemperature: 0.2,
+        defaultTimeout: 1000,
+        defaultMaxTokens: null,
+        defaultTopP: null,
+        defaultPresencePenalty: null,
+        defaultFrequencyPenalty: null,
+      },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: { id: 'primary-1', name: 'primary-model' },
+      taskId: 'task-1',
+    } as any);
+
+    const chunks: unknown[] = [];
+    let next = await stream.next();
+    while (!next.done) {
+      chunks.push(next.value);
+      next = await stream.next();
+    }
+
+    expect(attempts).toEqual(['primary-model', 'fallback-model']);
+    expect(chunks).toContainEqual({ type: 'text-delta', text: 'fallback after model error' });
+    expect(next.value).toMatchObject({ text: 'fallback after model error', usage: { inputTokens: 2, outputTokens: 3, totalTokens: 5 } });
+  });
+
+  it('does not fall back when the primary model already produced meaningful output', async () => {
+    const mapper = new AiStreamMapper();
+    const attempts: string[] = [];
+    mapper.buildStreamResult = (input) => {
+      const modelId = (input.model as { modelId?: string }).modelId ?? 'unknown';
+      attempts.push(modelId);
+      return {
+        fullStream: (async function* () {
+          yield { type: 'text-delta', text: 'partial' };
+          yield { type: 'error', error: new Error('provider failed after partial output') };
+        })(),
+        text: Promise.resolve(''),
+      } as any;
+    };
+    const adapter = new AiAdapter(
+      createPinoLoggerMock() as any,
+      {
+        getModelInstanceAsync: async (config: { name: string }) =>
+          ({
+            specificationVersion: 'v3',
+            provider: 'test',
+            modelId: config.name,
+            supportedUrls: {},
+          }) as any,
+      } as any,
+      { buildToolSet: () => ({}) } as any,
+      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      progressiveInstructions,
+      mapper,
+      historyWindow,
+      new AiStreamLogRedactorService(),
+      defaultBindingResolver as any,
+    );
+
+    const stream = adapter.generateStream({
+      agent: {
+        id: 'agent-1',
+        name: 'Agent',
+        systemPrompt: '',
+        fallbackModels: [{ id: 'fallback-1', name: 'fallback-model' }],
+      },
+      userSettings: {
+        id: 'settings-1',
+        defaultTemperature: 0.2,
+        defaultTimeout: 1000,
+        defaultMaxTokens: null,
+        defaultTopP: null,
+        defaultPresencePenalty: null,
+        defaultFrequencyPenalty: null,
+      },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: { id: 'primary-1', name: 'primary-model' },
+      taskId: 'task-1',
+    } as any);
+
+    const chunks: unknown[] = [];
+    let next = await stream.next();
+    while (!next.done) {
+      chunks.push(next.value);
+      next = await stream.next();
+    }
+
+    expect(attempts).toEqual(['primary-model']);
+    expect(chunks).toContainEqual({ type: 'text-delta', text: 'partial' });
+    expect(chunks).toContainEqual({ type: 'error', error: expect.any(Error) });
+    expect(next.value).toMatchObject({ text: 'partial' });
+  });
+
   it('includes attached skill, tool and mcp metadata in the system prompt when in direct mode', async () => {
     let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
     const mapper = new AiStreamMapper();
@@ -447,7 +592,6 @@ describe('AiAdapter', () => {
     expect(buildInput?.sendSystemPrompt).toBe(false);
     expect(buildInput?.settings).toMatchObject({
       temperature: 0.2,
-      maxOutputTokens: undefined,
       topP: undefined,
       presencePenalty: undefined,
       frequencyPenalty: undefined,

@@ -45,8 +45,8 @@ export class ExecuteTaskUseCase {
       return;
     }
 
+    const abortController = this.abortRegistry.register(task.id, TaskAbortRegistryService.DEFAULT_STEP_TIMEOUT_MS);
     await this.updateStatus(task, TaskStatus.RUNNING);
-    const abortController = this.abortRegistry.register(task.id);
     const startedAt = Date.now();
     const usage = { tokensIn: 0, tokensOut: 0, costUsd: null as number | null };
 
@@ -61,7 +61,7 @@ export class ExecuteTaskUseCase {
         durationMs: Date.now() - startedAt,
       });
 
-      await this.taskLifecycleNotifier.notifyCompleted(task.id, task.agencyId ?? null);
+      void this.taskLifecycleNotifier.notifyCompleted(task.id, task.agencyId ?? null);
     } catch (err) {
       if (isTaskCancelledError(err)) {
         const refreshed = await this.repo.findById(task.id);
@@ -76,6 +76,7 @@ export class ExecuteTaskUseCase {
 
         try {
           await this.updateStatus(task, TaskStatus.FAILED);
+          void this.taskLifecycleNotifier.notifyFailed(task.id, task.agencyId ?? null);
         } catch (updateErr) {
           this.logger.error(`Failed to update task ${task.id} status to failed: ${updateErr}`);
         }
@@ -158,6 +159,20 @@ export class ExecuteTaskUseCase {
       }
     }
 
+    this.logger.info(
+      `Agency execution prepared: ${JSON.stringify({
+        taskId: task.id,
+        agencyId: agency.id,
+        rootStepCount: rootSteps.length,
+        rootSteps: rootSteps.map((step) => ({ id: step.id, name: step.name, order: step.order })),
+        startStepId: task.startStepId ?? null,
+      })}`,
+    );
+
+    if (rootSteps.length === 0) {
+      throw new Error(`Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before running tasks.`);
+    }
+
     await this.persistVersionSnapshot(task.id, agency.id, this.stepPrep.flattenSteps(rootSteps));
 
     const runtime: ExecutionRuntime = {
@@ -173,7 +188,25 @@ export class ExecuteTaskUseCase {
       messageService: this.messageService,
     };
 
-    const { output, bypasses } = await this.taskStepTraversal.executeStepSequence(runtime, rootSteps, task.input);
+    const { output, bypasses, routedToChildTasks } = await this.taskStepTraversal.executeStepSequence(runtime, rootSteps, task.input);
+
+    const completedExecutions = stepExecutions.filter((record) => record.status === 'completed');
+    this.logger.info(
+      `Agency execution finished: ${JSON.stringify({
+        taskId: task.id,
+        stepExecutionCount: stepExecutions.length,
+        completedStepCount: completedExecutions.length,
+        routedToChildTasks,
+      })}`,
+    );
+
+    if (stepExecutions.length === 0 && !routedToChildTasks) {
+      throw new Error(`Task ${task.id} completed without executing any agency steps.`);
+    }
+
+    if (!routedToChildTasks && completedExecutions.length > 0 && completedExecutions.every((record) => !record.output?.trim()) && !output.trim()) {
+      throw new Error(`Task ${task.id} completed without generating any step output.`);
+    }
 
     const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
     if (bypasses.length > 0) {

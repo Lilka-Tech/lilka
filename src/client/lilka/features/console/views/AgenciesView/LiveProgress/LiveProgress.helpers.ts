@@ -1,4 +1,3 @@
-// @ts-nocheck
 export type ProgressKind =
   | 'text-delta'
   | 'reasoning'
@@ -55,9 +54,13 @@ export function toLiveProgressLine(raw: unknown): LiveProgressLine | null {
           ? event.textDelta
           : typeof event.delta === 'string'
             ? event.delta
-            : typeof event.error === 'string'
-              ? event.error
-              : undefined,
+            : typeof event.message === 'string'
+              ? event.message
+              : typeof event.error === 'string'
+                ? event.error
+                : event.error && typeof event.error === 'object' && typeof (event.error as { message?: unknown }).message === 'string'
+                  ? ((event.error as { message: string }).message ?? undefined)
+                  : undefined,
     toolName: typeof event.toolName === 'string' ? event.toolName : undefined,
     payload: event.result ?? event.output ?? event.args ?? event.input,
     attempt: typeof event.attempt === 'number' ? event.attempt : undefined,

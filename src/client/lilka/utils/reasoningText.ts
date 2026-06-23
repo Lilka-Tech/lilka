@@ -1,12 +1,9 @@
 export function stripInlineReasoningTags(text: string): string {
-  let output = text.replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, '');
-
-  const lower = output.toLowerCase();
-  const closingIndex = lower.lastIndexOf('</think>');
-  if (closingIndex !== -1) {
-    output = output.slice(closingIndex + '</think>'.length);
-  }
-
-  output = output.replace(/<think\b[^>]*>[\s\S]*$/gi, '');
-  return output.replace(/^\s+/, '');
+  // Remove complete <think>...</think> blocks (and trailing newline)
+  let result = text.replace(/<think\b[^>]*>[\s\S]*?<\/think>\s*/gi, '');
+  // Remove stray closing </think> and everything before it (malformed)
+  result = result.replace(/^[\s\S]*?<\/think>\s*/i, '');
+  // Remove trailing unclosed <think> tag (streaming partial)
+  result = result.replace(/<think\b[^>]*>[\s\S]*$/i, '');
+  return result;
 }

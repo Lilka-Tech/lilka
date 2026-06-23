@@ -1,15 +1,17 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
+import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
+import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
+import { BoardTaskLifecycleContract } from './domain/contracts/board-task-lifecycle.contract';
 import { TaskImprovementSignalContract } from './domain/contracts/improvement-signal.contract';
 import { MessageContract } from './domain/contracts/message.contract';
 import { MessageQueryContract } from './domain/contracts/message-query.contract';
@@ -27,6 +29,7 @@ import { TaskBootstrapService } from './domain/services/task-bootstrap.service';
 import { TaskCancellationHandler } from './domain/services/task-cancellation-handler.service';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
 import { TaskExecutionEventMapper } from './domain/services/task-execution-event-mapper.service';
+import { TaskExecutionSubscribeGuardService } from './domain/services/task-execution-subscribe-guard.service';
 import { TaskLiveEventService } from './domain/services/task-live-event.service';
 import { TaskProgressPublisher } from './domain/services/task-progress-publisher.service';
 import { TaskStepTraversalService } from './domain/services/task-step-traversal.service';
@@ -36,6 +39,7 @@ import { CreateTasksUseCase } from './domain/use-cases/create-tasks.use-case';
 import { DeleteTaskUseCase } from './domain/use-cases/delete-task.use-case';
 import { ExecuteTaskUseCase } from './domain/use-cases/execute-task.use-case';
 import { QueryAgentUsageUseCase } from './domain/use-cases/query-agent-usage.use-case';
+import { QueryAnalyticsDashboardUseCase } from './domain/use-cases/query-analytics-dashboard.use-case';
 import { QueryTaskByIdUseCase } from './domain/use-cases/query-task-by-id.use-case';
 import { QueryTaskExecutionTimelineUseCase } from './domain/use-cases/query-task-execution-timeline.use-case';
 import { QueryTasksUseCase } from './domain/use-cases/query-tasks.use-case';
@@ -56,10 +60,11 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
 @Module({
   imports: [
     TypeOrmModule.forFeature([TaskEntity, UserSettingsEntity, AgentEntity]),
-    AgencyModule,
+    AgencyCoreModule,
     AgencyVersionsModule,
     MessagesModule,
     ImprovementsModule,
+    NotificationsModule,
     UserSettingsModule,
   ],
 
@@ -77,6 +82,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     QueryTasksByAgencyUseCase,
     QueryTasksByStatusUseCase,
     QueryAgentUsageUseCase,
+    QueryAnalyticsDashboardUseCase,
     CreateTaskUseCase,
     CreateTasksUseCase,
     UpdateTaskUseCase,
@@ -84,6 +90,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     RetryTaskUseCase,
     CancelTaskUseCase,
     TaskBootstrapService,
+    TaskExecutionSubscribeGuardService,
 
     AgencyVersionQueryAdapter,
     ImprovementSignalAdapter,

@@ -12,7 +12,6 @@ describe('StepRouter', () => {
           name: 'step',
           order: 0,
           agencyId: 'a',
-          isQualityGate: false,
           maxRetries: 3,
         },
       ],
@@ -27,6 +26,7 @@ describe('StepRouter', () => {
       { execute: async () => ({}) } as any, // createStepUseCase
       { execute: async () => null } as any, // updateStepUseCase
       { execute: async () => ({}) } as any, // deleteStepUseCase
+      { execute: async () => ({ updatedAgentIds: [] }) } as any, // applyModelConfigToAgencyAgentsUseCase
     );
 
     const output = await router.querySteps();

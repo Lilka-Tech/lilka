@@ -93,7 +93,10 @@ export const UpdateMessageInputSchema = MessageSchemas.update;
 
 export const SubscriptionConversationStreamInput = ConversationStreamInputSchema;
 export const SubscriptionConversationGenerationInput = ConversationGenerationSubscriptionSchema;
-export const SubscriptionTaskMessageStreamInput = z.object({ taskId: UuidSchema });
+export const SubscriptionTaskMessageStreamInput = z.object({
+  taskId: UuidSchema,
+  fromSequence: z.number().int().nonnegative().optional(),
+});
 export const TaskMessageStreamEventSchema = z
   .object({
     id: z.string(),

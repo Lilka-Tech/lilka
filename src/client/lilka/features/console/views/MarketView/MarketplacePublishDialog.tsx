@@ -164,7 +164,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const dialogRef = useRef<HTMLFormElement>(null);
   const utils = trpc.useUtils();
   const apiUtils = apiTrpc.useUtils();
-  const trpcClient = trpc.useUtils().client;
+  const _trpcClient = trpc.useUtils().client;
   const [type, setType] = useState<ListingType>('agent');
   const [entityId, setEntityId] = useState('');
   const [semver, setSemver] = useState('1.0.0');

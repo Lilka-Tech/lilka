@@ -261,7 +261,7 @@ export class ProjectRouter {
     input: QueryProjectByIdInput,
     output: z.array(z.object({ id: z.string(), name: z.string(), transport: z.string(), needsEnvSetup: z.boolean() })),
   })
-  async queryProjectMcps(@Input() data: { id: string }) {
+  async queryProjectMcps(@Input() _data: { id: string }) {
     const mcps = await this.mcpRepository.findAll();
     return mcps.map((mcp) => ({
       id: mcp.id,

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -81,9 +80,19 @@ const contextStrategyOptions = [
  * controlled and persist through `agentRouter.updateAgent` via
  * `useDebouncedAgentUpdate`.
  */
+interface ModelItem {
+  id: string;
+  name: string;
+  supportsTools?: boolean | null;
+  supportsStreaming?: boolean | null;
+  contextWindow?: number | null;
+  provider?: { id?: string | null; name?: string | null } | null;
+  [k: string]: unknown;
+}
+
 export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
-  const models = modelsQuery.data ?? [];
+  const models = (modelsQuery.data ?? []) as ModelItem[];
 
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
 
@@ -95,9 +104,12 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [acpCommand, setAcpCommand] = useState(agent.acpCommand ?? '');
   const [acpArgs, setAcpArgs] = useState(agent.acpArgs ?? '');
   const [acpEnv, setAcpEnv] = useState(agent.acpEnv ?? '');
-  const [modelId, setModelId] = useState(agent.model?.id);
+  const [modelId, setModelId] = useState(agent.model?.id as string | undefined);
   const [fallbackModelIds, setFallbackModelIds] = useState(() =>
-    normalizeFallbackModelIds(agent.fallbackModels?.map((model) => model.id) ?? agent.fallbackModelIds ?? [], agent.model?.id),
+    normalizeFallbackModelIds(
+      (agent.fallbackModels?.map((model) => model.id) ?? agent.fallbackModelIds ?? []) as string[],
+      agent.model?.id as string | undefined,
+    ),
   );
   const [modelSearch, setModelSearch] = useState('');
   const [hiddenModelProviderIds, setHiddenModelProviderIds] = useState<Set<string>>(() => new Set());
@@ -114,8 +126,13 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setAcpCommand(agent.acpCommand ?? '');
     setAcpArgs(agent.acpArgs ?? '');
     setAcpEnv(agent.acpEnv ?? '');
-    setModelId(agent.model?.id);
-    setFallbackModelIds(normalizeFallbackModelIds(agent.fallbackModels?.map((model) => model.id) ?? agent.fallbackModelIds ?? [], agent.model?.id));
+    setModelId(agent.model?.id as string | undefined);
+    setFallbackModelIds(
+      normalizeFallbackModelIds(
+        (agent.fallbackModels?.map((model) => model.id) ?? agent.fallbackModelIds ?? []) as string[],
+        agent.model?.id as string | undefined,
+      ),
+    );
     setTemperature(agent.temperature ?? 0.7);
     setTopP(agent.topP ?? 0.95);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
@@ -147,16 +164,19 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         return left.index - right.index;
       });
 
-    return sortedModels.reduce((providers, { model }) => {
-      const key = providerKey(model);
-      const current = providers.find((provider) => provider.key === key);
-      if (current) {
-        current.count += 1;
+    return sortedModels.reduce(
+      (providers, { model }) => {
+        const key = providerKey(model);
+        const current = providers.find((provider) => provider.key === key);
+        if (current) {
+          current.count += 1;
+          return providers;
+        }
+        providers.push({ key, label: providerDisplayName(model.provider?.name), count: 1 });
         return providers;
-      }
-      providers.push({ key, label: providerDisplayName(model.provider?.name), count: 1 });
-      return providers;
-    }, []);
+      },
+      [] as Array<{ key: string; label: string; count: number }>,
+    );
   }, [models]);
 
   const filteredModels = useMemo(() => {
@@ -164,7 +184,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     return models.filter((model) => {
       if (hiddenModelProviderIds.has(providerKey(model))) return false;
       if (!query) return true;
-      const providerName = model.provider?.name ?? '';
+      const providerName = (model.provider?.name ?? '') as string;
       return `${model.name} ${providerName} ${providerDisplayName(providerName)}`.toLowerCase().includes(query);
     });
   }, [hiddenModelProviderIds, modelSearch, models]);
@@ -184,23 +204,32 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         return left.index - right.index;
       });
 
-    return sortedModels.reduce((groups, { model }) => {
-      const key = model.provider?.id ?? '__missing-provider';
-      const label = providerDisplayName(model.provider?.name);
-      const current = groups.at(-1);
-      if (current?.key === key) {
-        current.models.push(model);
+    return sortedModels.reduce(
+      (groups, { model }) => {
+        const key = model.provider?.id ?? '__missing-provider';
+        const label = providerDisplayName(model.provider?.name);
+        const current = groups.at(-1);
+        if (current?.key === key) {
+          current.models.push(model);
+          return groups;
+        }
+        groups.push({ key: key as string, label, models: [model] });
         return groups;
-      }
-      groups.push({ key, label, models: [model] });
-      return groups;
-    }, []);
+      },
+      [] as Array<{ key: string; label: string; models: ModelItem[] }>,
+    );
   }, [filteredModels]);
 
   const modelById = useMemo(() => {
-    const entries = [...models, ...(agent.model ? [agent.model] : []), ...(agent.fallbackModels ?? [])].map((model) => [model.id, model] as const);
-    return new Map(entries);
+    const entries = [...models, ...(agent.model ? [agent.model as ModelItem] : []), ...((agent.fallbackModels ?? []) as ModelItem[])].map(
+      (model) => [model.id, model] as const,
+    );
+    return new Map<string, ModelItem>(entries);
   }, [agent.fallbackModels, agent.model, models]);
+
+  const selectedPrimaryModel = modelId ? modelById.get(modelId) : undefined;
+  const selectedPrimaryLabel = selectedPrimaryModel?.name ?? 'Modelo indisponível';
+  const selectedPrimaryProviderLabel = providerDisplayName(selectedPrimaryModel?.provider?.name);
 
   const updateFallbackModels = (ids: string[], primaryId = modelId) => {
     const next = normalizeFallbackModelIds(ids, primaryId);
@@ -234,7 +263,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     if (filteredModels.length === 0) return;
     const currentIndex = filteredModels.findIndex((model) => model.id === modelId);
     const nextIndex = currentIndex === -1 ? 0 : (currentIndex + direction + filteredModels.length) % filteredModels.length;
-    selectModel(filteredModels[nextIndex].id);
+    selectModel(filteredModels[nextIndex].id as string);
   };
 
   const setProviderVisible = (providerId: string, visible: boolean) => {
@@ -426,89 +455,130 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                     </div>
                   </fieldset>
                 ) : null}
-                {fallbackModelIds.length > 0 ? (
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 8,
-                      padding: 10,
-                      border: '1px solid var(--lk-border)',
-                      borderRadius: 8,
-                      background: 'var(--lk-bg-2)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      <Icon name="Branch" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Fallbacks em ordem</div>
-                      </div>
-                      <Chip className="lk-mono">{fallbackModelIds.length}</Chip>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {fallbackModelIds.map((id, index) => {
-                        const fallbackModel = modelById.get(id);
-                        const label = fallbackModel?.name ?? 'Modelo indisponível';
-                        const providerLabel = providerDisplayName(fallbackModel?.provider?.name);
-                        return (
-                          <div
-                            key={id}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 8,
-                              minHeight: 36,
-                              padding: '6px 8px',
-                              border: '1px solid var(--lk-border)',
-                              borderRadius: 8,
-                              background: 'var(--lk-panel)',
-                              minWidth: 0,
-                            }}
-                          >
-                            <Chip className="lk-mono">{index + 1}</Chip>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={label}>
-                                {label}
-                              </div>
-                              <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {providerLabel}
-                              </div>
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              iconOnly
-                              leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(-90deg)' }} />}
-                              disabled={index === 0}
-                              aria-label={`Subir fallback ${label}`}
-                              title={`Subir fallback ${label}`}
-                              onClick={() => moveFallbackModel(id, -1)}
-                            />
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              iconOnly
-                              leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(90deg)' }} />}
-                              disabled={index === fallbackModelIds.length - 1}
-                              aria-label={`Descer fallback ${label}`}
-                              title={`Descer fallback ${label}`}
-                              onClick={() => moveFallbackModel(id, 1)}
-                            />
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              iconOnly
-                              leftIcon={<Icon name="X" size="sm" />}
-                              aria-label={`Remover fallback ${label}`}
-                              title={`Remover fallback ${label}`}
-                              onClick={() => updateFallbackModels(fallbackModelIds.filter((modelId) => modelId !== id))}
-                            />
-                          </div>
-                        );
-                      })}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    padding: 10,
+                    border: '1px solid var(--lk-border)',
+                    borderRadius: 8,
+                    background: 'var(--lk-bg-2)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    <Icon name="Model" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Modelo em uso</div>
                     </div>
                   </div>
-                ) : null}
+                  {modelId ? (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        minHeight: 36,
+                        padding: '6px 8px',
+                        border: '1px solid var(--lk-accent)',
+                        borderRadius: 8,
+                        background: 'var(--lk-accent-soft)',
+                        minWidth: 0,
+                      }}
+                    >
+                      <Chip className="lk-mono">LLM</Chip>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                          title={selectedPrimaryLabel}
+                        >
+                          {selectedPrimaryLabel}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {selectedPrimaryProviderLabel}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>Nenhum modelo selecionado. Escolha um na lista abaixo.</div>
+                  )}
+                  {fallbackModelIds.length > 0 ? (
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, paddingTop: 2 }}>
+                        <Icon name="Branch" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Fallbacks em ordem</div>
+                        </div>
+                        <Chip className="lk-mono">{fallbackModelIds.length}</Chip>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {fallbackModelIds.map((id, index) => {
+                          const fallbackModel = modelById.get(id) as ModelItem | undefined;
+                          const label = fallbackModel?.name ?? 'Modelo indisponível';
+                          const providerLabel = providerDisplayName(fallbackModel?.provider?.name);
+                          return (
+                            <div
+                              key={id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                minHeight: 36,
+                                padding: '6px 8px',
+                                border: '1px solid var(--lk-border)',
+                                borderRadius: 8,
+                                background: 'var(--lk-panel)',
+                                minWidth: 0,
+                              }}
+                            >
+                              <Chip className="lk-mono">{index + 1}</Chip>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div
+                                  style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                                  title={label}
+                                >
+                                  {label}
+                                </div>
+                                <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {providerLabel}
+                                </div>
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                iconOnly
+                                leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(-90deg)' }} />}
+                                disabled={index === 0}
+                                aria-label={`Subir fallback ${label}`}
+                                title={`Subir fallback ${label}`}
+                                onClick={() => moveFallbackModel(id, -1)}
+                              />
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                iconOnly
+                                leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(90deg)' }} />}
+                                disabled={index === fallbackModelIds.length - 1}
+                                aria-label={`Descer fallback ${label}`}
+                                title={`Descer fallback ${label}`}
+                                onClick={() => moveFallbackModel(id, 1)}
+                              />
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                iconOnly
+                                leftIcon={<Icon name="X" size="sm" />}
+                                aria-label={`Remover fallback ${label}`}
+                                title={`Remover fallback ${label}`}
+                                onClick={() => updateFallbackModels(fallbackModelIds.filter((modelId) => modelId !== id))}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 320, overflowY: 'auto', paddingRight: 2 }}>
                   {groupedModels.map((group) => (
                     <div key={group.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>

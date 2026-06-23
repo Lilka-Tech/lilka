@@ -20,7 +20,7 @@ describe('CreateImprovementProposalUseCase', () => {
       id: targetId,
       name: 'Build agency',
       description: 'Old flow',
-      steps: [{ id: 'step-1', name: 'Build', order: 0, agentId: targetId, isQualityGate: false }],
+      steps: [{ id: 'step-1', name: 'Build', order: 0, agentId: targetId }],
     }),
   };
 
@@ -100,7 +100,7 @@ describe('CreateImprovementProposalUseCase', () => {
       targetId,
       title: 'Improve agency flow',
       rationale: 'feedback',
-      proposedChange: { steps: [{ key: 'build', name: 'Build', order: 0, agentId: targetId, isQualityGate: false }] },
+      proposedChange: { steps: [{ key: 'build', name: 'Build', order: 0, agentId: targetId }] },
     });
 
     expect(resolvedTargetType).toBe(ImprovementTargetType.AGENCY);

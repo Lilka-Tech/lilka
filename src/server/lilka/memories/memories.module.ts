@@ -2,13 +2,12 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
-import { AgencyModule } from '../agencies/agencies.module';
+import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { AgentsModule } from '../agents/agents.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { OAuthConnectionsModule } from '../oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '../oauth-connections/outbound/adapters/oauth-provider.adapter';
-import { SchedulerModule } from '../scheduler/scheduler.module';
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { MemoryExtractionContextContract } from './domain/contracts/memory-extraction-context.contract';
 import { MemoryExtractionToolSetContract } from './domain/contracts/memory-extraction-tool-set.contract';
@@ -21,7 +20,6 @@ import { MemoryRepository } from './domain/repositories/memory.repository';
 import { MemoryConsolidationEvaluatorService } from './domain/services/memory-consolidation-evaluator.service';
 import { MemoryContextService } from './domain/services/memory-context.service';
 import { MemoryExtractionEvaluatorService } from './domain/services/memory-extraction-evaluator.service';
-import { MemoryExtractionSchedulerService } from './domain/services/memory-extraction-scheduler.service';
 import { BuildMemoryContextUseCase } from './domain/use-cases/build-memory-context.use-case';
 import { CreateMemoryUseCase } from './domain/use-cases/create-memory.use-case';
 import { QueryMemoriesUseCase } from './domain/use-cases/query-memories.use-case';
@@ -41,9 +39,8 @@ import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notif
   imports: [
     TypeOrmModule.forFeature([MemoryEntryEntity, MemoryProfileEntity, MemoryScopeSettingEntity, ConversationEntity, MessageEntity, TaskEntity]),
     AgentsModule,
-    AgencyModule,
+    AgencyCoreModule,
     OAuthConnectionsModule,
-    SchedulerModule,
   ],
   providers: [
     AiPort,
@@ -54,7 +51,6 @@ import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notif
     MemoryContextService,
     MemoryConsolidationEvaluatorService,
     MemoryExtractionEvaluatorService,
-    MemoryExtractionSchedulerService,
     QueryMemoryScopeSettingsUseCase,
     UpdateMemoryScopeSettingUseCase,
     QueryMemoryProfilesUseCase,

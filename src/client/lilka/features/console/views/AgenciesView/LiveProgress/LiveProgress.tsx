@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import {

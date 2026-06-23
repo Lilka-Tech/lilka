@@ -144,8 +144,6 @@ describe.skip('Task execution flow integration', () => {
       name: 'Validator',
       order: 3,
       agentId: validator.id,
-      isQualityGate: true,
-      returnToStepId: parallelStep.id,
       maxRetries: 2,
     });
 
@@ -194,7 +192,7 @@ describe.skip('Task execution flow integration', () => {
     expect(messageChunks.some((chunk) => chunk.type === 'tool-call' && chunk.toolName === 'execute_mcp')).toBe(true);
     expect(messageChunks.some((chunk) => chunk.type === 'tool-result' && chunk.toolName === 'execute_mcp')).toBe(true);
     expect(messageChunks.some((chunk) => chunk.type === 'text-delta')).toBe(true);
-    expect(progress.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false && chunk.returnToStepId === parallelStep.id)).toBe(true);
+    expect(progress.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false)).toBe(true);
     expect(progress.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === true)).toBe(true);
     expect(ai.calls.find((call) => call.agentName === 'Refiner')?.mcpNames).toContain('scenario-mcp');
   });

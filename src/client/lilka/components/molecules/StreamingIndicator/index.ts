@@ -1,2 +1,2 @@
+export type { StreamingIndicatorProps, StreamingPhase } from './StreamingIndicator';
 export { StreamingIndicator } from './StreamingIndicator';
-export type { } from './StreamingIndicator';

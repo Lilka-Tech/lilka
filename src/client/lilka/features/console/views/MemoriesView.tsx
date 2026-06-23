@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { Brain } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
@@ -303,7 +302,7 @@ function scopeLabel(
 function MemoryAutomationTab() {
   const utils = trpc.useUtils();
   const settingsQuery = trpc.memoryRouter.queryScopeSettings.useQuery({ scopeType: MemoryScopeType.USER });
-  const updateSetting = trpc.memoryRouter.updateScopeSetting.useMutation({ onSuccess: () => utils.memoryRouter.queryScopeSettings.invalidate() });
+  const updateSetting = trpc.memoryRouter.updateScopeSettings.useMutation({ onSuccess: () => utils.memoryRouter.queryScopeSettings.invalidate() });
 
   const userSetting = (settingsQuery.data ?? []).find(
     (s: { scopeType: string; scopeId?: string | null }) => s.scopeType === MemoryScopeType.USER && !s.scopeId,
@@ -316,7 +315,7 @@ function MemoryAutomationTab() {
   useEffect(() => {
     setEnabled(typeof config.autoExtractionEnabled === 'boolean' ? config.autoExtractionEnabled : true);
     setTimeoutMinutes(typeof config.inactivityTimeoutMinutes === 'number' ? config.inactivityTimeoutMinutes : 10);
-  }, [userSetting?.id]);
+  }, [config.autoExtractionEnabled, config.inactivityTimeoutMinutes]);
 
   const handleSave = () => {
     updateSetting.mutate({

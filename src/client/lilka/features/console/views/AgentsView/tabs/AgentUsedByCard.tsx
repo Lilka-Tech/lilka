@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useMemo } from 'react';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -20,7 +19,7 @@ export function AgentUsedByCard({ agentId }: AgentUsedByCardProps) {
   const agencies = agenciesQuery.data ?? [];
 
   const matches = useMemo(() => {
-    return agencies.filter((a) => (a.steps ?? []).some((s) => s.agent?.id === agentId));
+    return agencies.filter((a) => ((a.steps ?? []) as Array<{ agent?: { id?: string } }>).some((s) => s.agent?.id === agentId));
   }, [agencies, agentId]);
 
   return (

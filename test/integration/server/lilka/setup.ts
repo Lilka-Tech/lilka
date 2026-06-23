@@ -8,7 +8,6 @@ import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
-import { AgentBindingsMigrationBootstrap } from '@/server/lilka/project-capabilities/outbound/bootstrap/agent-bindings-migration.bootstrap';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -41,6 +40,7 @@ export async function createTestApp(modules: any[] = []) {
       }),
 
       GlobalModule,
+      TriggersModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },
       }),

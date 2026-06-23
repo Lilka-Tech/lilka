@@ -2,16 +2,19 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
-import { AgencyModule } from '../agencies/agencies.module';
+import { AgencyCoreModule } from '../agencies/agencies-core.module';
+import { AgencyRepository } from '../agencies/domain/repositories/agency.repository';
 import { AgentsModule } from '../agents/agents.module';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
-import { SchedulerModule } from '../scheduler/scheduler.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { SkillsModule } from '../skills/skills.module';
 import { StepsModule } from '../steps/steps.module';
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
+import { UserSettingsModule } from '../user-settings/user-settings.module';
+import { AgencyUpdateContract } from './domain/contracts/agency-update.contract';
 import { EvaluatorContextContract } from './domain/contracts/evaluator-context.contract';
 import {
   AgencyImprovementTargetContract,
@@ -28,7 +31,6 @@ import { ImprovementRevisionEntity } from './domain/entities/improvement-revisio
 import { ImprovementSignalEntity } from './domain/entities/improvement-signal.entity';
 import { ImprovementRepository } from './domain/repositories/improvement.repository';
 import { ImprovementApplicationService } from './domain/services/improvement-application.service';
-import { ImprovementSchedulerService } from './domain/services/improvement-scheduler.service';
 import { SignalEvaluatorService } from './domain/services/signal-evaluator.service';
 import { ApplyImprovementProposalUseCase } from './domain/use-cases/apply-improvement-proposal.use-case';
 import { CreateImprovementProposalUseCase } from './domain/use-cases/create-improvement-proposal.use-case';
@@ -64,11 +66,12 @@ import { SelfImprovementAgentSeed } from './outbound/seed/self-improvement-agent
       AgentEntity,
     ]),
     AgentsModule,
-    AgencyModule,
+    AgencyCoreModule,
+    NotificationsModule,
     SkillsModule,
     StepsModule,
     MemoriesModule,
-    SchedulerModule,
+    UserSettingsModule,
   ],
   providers: [
     ImprovementRouter,
@@ -87,9 +90,9 @@ import { SelfImprovementAgentSeed } from './outbound/seed/self-improvement-agent
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
     SignalEvaluatorService,
-    ImprovementSchedulerService,
     SelfImprovementAgentSeed,
     { provide: EvaluatorContextContract, useClass: EvaluatorContextAdapter },
+    { provide: AgencyUpdateContract, useExisting: AgencyRepository },
     { provide: AgentImprovementTargetContract, useClass: AgentImprovementTargetAdapter },
     { provide: AgencyImprovementTargetContract, useClass: AgencyImprovementTargetAdapter },
     { provide: SkillImprovementTargetContract, useClass: SkillImprovementTargetAdapter },

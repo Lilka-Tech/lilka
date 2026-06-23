@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { randomUUID } from 'node:crypto';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
 import { DeleteSkillUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill.use-case';
 import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
@@ -31,17 +32,18 @@ afterAll(async () => {
 
 describe('Skill use-cases integration', () => {
   let skillId: string;
+  const skillName = `TestSkill_${randomUUID().slice(0, 8)}`;
 
   it('creates a skill', async () => {
     const [skill, error] = await createSkill.execute({
-      name: 'TestSkill',
+      name: skillName,
       description: 'A test skill',
     });
     if (error || !skill) {
       throw error ?? new Error('Expected skill to be created');
     }
     expect(skill.id).toBeDefined();
-    expect(skill.name).toBe('TestSkill');
+    expect(skill.name).toBe(skillName);
     skillId = skill.id;
   });
 
@@ -55,11 +57,11 @@ describe('Skill use-cases integration', () => {
     const [found, findError] = await querySkillById.execute(skillId);
     if (findError) throw findError;
     expect(found).not.toBeNull();
-    expect(found!.name).toBe('TestSkill');
+    expect(found!.name).toBe(skillName);
   });
 
   it('finds by name', async () => {
-    const found = await querySkillByName.execute('TestSkill');
+    const found = await querySkillByName.execute(skillName);
     expect(found).not.toBeNull();
     expect(found!.id).toBe(skillId);
   });

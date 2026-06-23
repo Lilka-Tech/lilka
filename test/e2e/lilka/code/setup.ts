@@ -147,8 +147,7 @@ export type SeedStepInput = {
   name: string;
   order: number;
   agentName?: string;
-  isQualityGate?: boolean;
-  returnToStepName?: string;
+  allowedNextStepNames?: string[];
   maxRetries?: number;
 };
 
@@ -207,7 +206,6 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
       name: stepInput.name,
       order: stepInput.order,
       agentId,
-      isQualityGate: stepInput.isQualityGate ?? false,
       maxRetries: stepInput.maxRetries ?? 3,
     });
     stepIds[stepInput.name] = step.id;
@@ -215,8 +213,11 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
 
   const stepRepo = ds.getRepository('StepEntity');
   for (const stepInput of seed.steps) {
-    if (stepInput.returnToStepName && stepIds[stepInput.returnToStepName]) {
-      await stepRepo.update(stepIds[stepInput.name], { returnToStepId: stepIds[stepInput.returnToStepName] });
+    if (stepInput.allowedNextStepNames?.length) {
+      const allowedNextStepIds = stepInput.allowedNextStepNames.map((name) => stepIds[name]).filter((id): id is string => !!id);
+      if (allowedNextStepIds.length) {
+        await stepRepo.update(stepIds[stepInput.name], { allowedNextStepIds });
+      }
     }
   }
 

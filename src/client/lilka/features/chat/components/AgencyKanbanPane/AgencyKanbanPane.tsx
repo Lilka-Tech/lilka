@@ -444,7 +444,17 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       {paneTab === 'task' && (
         <div style={{ ...paneBodyStyle, padding: 'clamp(12px, 4vw, 20px)' }}>
           <div style={{ maxWidth: 760, margin: '0 auto', minWidth: 0 }}>
-            <AgencyTaskCreateForm agencyId={agencyId} onCreated={() => refetch()} />
+            <AgencyTaskCreateForm
+              agencyId={agencyId}
+              onCreated={(task, options) => {
+                if (!options?.stayOnForm) {
+                  writeStoredPaneTab(agencyId, 'kanban');
+                  handlePaneTabChange('kanban');
+                  setOpen({ taskId: task.id, stepId: task.stepId ?? steps[0]?.id ?? task.id });
+                }
+                refetch();
+              }}
+            />
           </div>
         </div>
       )}
@@ -601,10 +611,11 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
   const history = useMemo(() => sortStepExecutions(context.task.stepExecutions ?? []), [context.task.stepExecutions]);
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
-  const { lines: progressLines } = useLiveTaskProgress({
+  const { lines: progressLines, timelineTask } = useLiveTaskProgress({
     taskId: context.task.id,
     subscribe: context.task.status === 'running',
   });
+  const liveTask = (timelineTask as TaskLike | null) ?? context.task;
 
   useEffect(() => {
     setValidationStatus(record?.validation?.status ?? context.card.validationStatus);
@@ -634,7 +645,7 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: 'clamp(12px, 3vw, 16px)', display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-          {(context.task.status === 'running' || progressLines.length > 0) && (
+          {(liveTask.status === 'running' || progressLines.length > 0) && (
             <Section title="Tempo real">
               <LiveProgress lines={progressLines} records={history} />
             </Section>

@@ -10,7 +10,7 @@ export function useSharedProjects() {
 
   const sharedProjects = useMemo(
     () =>
-      projects.filter((project, index) => {
+      projects.filter((_project, index) => {
         const sync = syncQueries[index]?.data;
         return Boolean(sync?.remoteId);
       }),

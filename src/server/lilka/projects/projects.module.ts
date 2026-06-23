@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AgencyModule } from '../agencies/agencies.module';
+import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { AgentsModule } from '../agents/agents.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { McpsModule } from '../mcps/mcps.module';
@@ -41,7 +41,7 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
 @Module({
   imports: [
     TypeOrmModule.forFeature([ProjectEntity, ProjectSyncMappingEntity, MessageEntity]),
-    AgencyModule,
+    AgencyCoreModule,
     AgentsModule,
     ConversationsModule,
     McpsModule,

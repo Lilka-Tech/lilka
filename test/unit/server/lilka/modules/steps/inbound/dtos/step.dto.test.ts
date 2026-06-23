@@ -11,8 +11,7 @@ const stepResponse = {
   agentId: null,
   subAgencyId: null,
   parentId: null,
-  isQualityGate: false,
-  returnToStepId: null,
+  allowedNextStepIds: [],
   maxRetries: 3,
 };
 

@@ -1,14 +1,26 @@
 import { describe, expect, it } from 'bun:test';
 import { AppearanceModule } from '@/server/api/appearance/appearance.module';
 import { AppearanceRouter } from '@/server/api/appearance/inbound/routers/appearance.router';
+import { CurrentApiUserContract } from '@/server/api/users/domain/contracts/current-api-user.contract';
 import { createTestApp } from './setup';
+
+const mockCtx = { externalIdentity: 'test-user', displayName: 'Test', email: 'test@test.com', avatarUrl: null } as any;
+
+class MockCurrentApiUser extends CurrentApiUserContract {
+  async requireUserId() {
+    return 'test-user-id';
+  }
+  async optionalUserId() {
+    return 'test-user-id';
+  }
+}
 
 describe('Marketplace appearance contract', () => {
   it('persists and returns native appearance theme payloads with marketplaceId', async () => {
-    const { app } = await createTestApp([AppearanceModule]);
+    const { app } = await createTestApp([AppearanceModule], [{ provide: CurrentApiUserContract, useClass: MockCurrentApiUser }]);
     const router = app.get(AppearanceRouter);
 
-    const published = await router.publishTheme({
+    const published = await router.publishTheme(mockCtx, {
       name: 'Ocean',
       description: 'Ocean theme',
       tokens: { background: '#001122', foreground: '#ddeeff' },
@@ -29,10 +41,10 @@ describe('Marketplace appearance contract', () => {
   });
 
   it('persists and returns native appearance icon payloads with marketplaceId', async () => {
-    const { app } = await createTestApp([AppearanceModule]);
+    const { app } = await createTestApp([AppearanceModule], [{ provide: CurrentApiUserContract, useClass: MockCurrentApiUser }]);
     const router = app.get(AppearanceRouter);
 
-    const published = await router.publishIcon({
+    const published = await router.publishIcon(mockCtx, {
       name: 'Product Icons',
       description: null,
       definition: { fileExtensions: { ts: 'typescript' } },
@@ -51,16 +63,16 @@ describe('Marketplace appearance contract', () => {
   });
 
   it('updates existing marketplace appearance records when marketplaceId is supplied', async () => {
-    const { app } = await createTestApp([AppearanceModule]);
+    const { app } = await createTestApp([AppearanceModule], [{ provide: CurrentApiUserContract, useClass: MockCurrentApiUser }]);
     const router = app.get(AppearanceRouter);
 
-    const first = await router.publishTheme({
+    const first = await router.publishTheme(mockCtx, {
       marketplaceId: '11111111-1111-4111-8111-111111111111',
       name: 'First',
       tokens: { foreground: '#fff' },
     });
 
-    const second = await router.publishTheme({
+    const second = await router.publishTheme(mockCtx, {
       marketplaceId: first.marketplaceId,
       name: 'Second',
       tokens: { foreground: '#000' },

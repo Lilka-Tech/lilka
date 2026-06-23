@@ -1,0 +1,38 @@
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { CreateRecordingUseCase } from '../../domain/use-cases/create-recording.use-case';
+import { DeleteRecordingUseCase } from '../../domain/use-cases/delete-recording.use-case';
+import { QueryRecordingsUseCase } from '../../domain/use-cases/query-recordings.use-case';
+import {
+  CreateRecordingInput,
+  type CreateRecordingInputType,
+  DeleteRecordingInput,
+  type DeleteRecordingInputType,
+  ListRecordingsInput,
+  type ListRecordingsInputType,
+  RecordingListResponseSchema,
+  RecordingResponseSchema,
+} from '../dtos/recording.dto';
+
+@Router()
+export class RecordingRouter {
+  constructor(
+    private readonly queryRecordingsUseCase: QueryRecordingsUseCase,
+    private readonly createRecordingUseCase: CreateRecordingUseCase,
+    private readonly deleteRecordingUseCase: DeleteRecordingUseCase,
+  ) {}
+
+  @Query({ input: ListRecordingsInput, output: RecordingListResponseSchema })
+  async listByProject(@Input() input: ListRecordingsInputType) {
+    return this.queryRecordingsUseCase.execute(input.projectId);
+  }
+
+  @Mutation({ input: CreateRecordingInput, output: RecordingResponseSchema })
+  async createRecording(@Input() input: CreateRecordingInputType) {
+    return this.createRecordingUseCase.execute(input);
+  }
+
+  @Mutation({ input: DeleteRecordingInput, output: RecordingResponseSchema })
+  async deleteRecording(@Input() input: DeleteRecordingInputType) {
+    return this.deleteRecordingUseCase.execute(input.id);
+  }
+}

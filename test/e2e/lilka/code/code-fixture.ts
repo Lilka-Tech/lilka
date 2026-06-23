@@ -31,7 +31,7 @@ export interface CodeTestFixtures {
 }
 
 export const test = base.extend<CodeTestFixtures>({
-  mockApi: async ({}, use) => {
+  mockApi: async (_fixtures, use) => {
     const serverUrl = getServerUrl();
     const api: CodeMockApi = {
       async registerFixture(agentName, fixture) {
@@ -72,7 +72,7 @@ export const test = base.extend<CodeTestFixtures>({
     await use(api);
   },
 
-  projectDir: async ({}, use) => {
+  projectDir: async (_fixtures, use) => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'lilka-code-e2e-'));
 
     // Create initial project structure

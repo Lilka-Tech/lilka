@@ -76,6 +76,14 @@ export class FileValidationService {
     }
   }
 
+  assertWithinWorkspace(resolvedPath: string, workspaceRoot: string | undefined): void {
+    if (!workspaceRoot) return;
+    const resolvedRoot = resolve(workspaceRoot);
+    if (!resolvedPath.startsWith(`${resolvedRoot}/`) && resolvedPath !== resolvedRoot) {
+      throw new BadRequestException(`Path "${resolvedPath}" is outside the workspace boundary`);
+    }
+  }
+
   formatDirEntry(entry: FormattableDirEntry) {
     this.logger.debug({ name: entry.name }, 'Formatting directory entry to JSON');
 

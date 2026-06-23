@@ -53,6 +53,13 @@ export class CancelTaskUseCase {
         });
         this.taskLifecycleNotifier.notifyUpdated(refreshed);
       }
+
+      // Cascade cancel child tasks that depend on this task
+      const children = await this.repo.findByDependsOnTaskId(id, [TaskStatus.PENDING, TaskStatus.RUNNING]);
+      for (const child of children) {
+        await this.execute(child.id);
+      }
+
       this.logger.info(`completed`);
       return refreshed;
     } catch (error) {

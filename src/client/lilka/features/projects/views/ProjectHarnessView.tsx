@@ -168,7 +168,8 @@ export function ProjectHarnessView() {
   }, [agencies, project?.linkedAgencyIds]);
 
   const mutateProjectRelation = useCallback(
-    (mutation: typeof linkAgent, payload: { projectId: string; agentId?: string; agencyId?: string }, successMessage: string, errorMessage: string) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (mutation: any, payload: { projectId: string; agentId?: string; agencyId?: string }, successMessage: string, errorMessage: string) => {
       mutation.mutate(payload as never, {
         onSuccess: () => {
           showSuccess(successMessage);
@@ -177,7 +178,7 @@ export function ProjectHarnessView() {
         onError: (err) => showError(err.message ?? errorMessage),
       });
     },
-    [linkAgent, refetchProject, showError, showSuccess],
+    [refetchProject, showError, showSuccess],
   );
 
   const handleStartConversation = useCallback(

@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
+import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
@@ -17,6 +19,7 @@ export class FireCronTriggerUseCase {
     private readonly logger: PinoLogger,
     private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
     private readonly taskExecution: TaskExecutionContract,
+    @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
   ) {}
 
   async handle(event: CronTickEvent): Promise<void> {
@@ -34,6 +37,14 @@ export class FireCronTriggerUseCase {
       const [task, taskErr] = await this.taskExecution.createAgentTask(trigger.agentId, input);
       if (taskErr) {
         this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create agent task for cron trigger');
+        if (this.createNotificationUseCase) {
+          void this.createNotificationUseCase.execute({
+            type: NotificationType.TRIGGER_FAILED,
+            title: `Trigger falhou: ${trigger.name ?? 'Cron trigger'}`,
+            description: taskErr.message,
+            metadata: { triggerId: trigger.id, cronExpression: event.cronExpression },
+          });
+        }
         return;
       }
       if (task) this.taskExecution.executeSafely(task.id);
@@ -45,6 +56,14 @@ export class FireCronTriggerUseCase {
     const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
     if (taskErr) {
       this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create task for cron trigger');
+      if (this.createNotificationUseCase) {
+        void this.createNotificationUseCase.execute({
+          type: NotificationType.TRIGGER_FAILED,
+          title: `Trigger falhou: ${trigger.name ?? 'Cron trigger'}`,
+          description: taskErr.message,
+          metadata: { triggerId: trigger.id, cronExpression: event.cronExpression },
+        });
+      }
       return;
     }
 

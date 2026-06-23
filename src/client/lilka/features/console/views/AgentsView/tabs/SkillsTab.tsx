@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -9,7 +8,6 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { useSharedProjects } from '@/client/lilka/features/projects/hooks/useSharedProjects';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
@@ -990,7 +988,7 @@ function ToolSection({
 
 function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: string }>, queryRaw: string): Array<Section<SkillResponse>> {
   const query = queryRaw.trim().toLowerCase();
-  const filtered = skills.filter((skill) => !query || `\${skill.name} \${skill.description} \${skill.group?.name ?? ''}`.toLowerCase().includes(query));
+  const filtered = skills.filter((_skill) => !query || `\${skill.name} \${skill.description} \${skill.group?.name ?? ''}`.toLowerCase().includes(query));
   const sections = groups
     .map((group) => ({ id: group.id, title: group.name, items: filtered.filter((skill) => skill.groupId === group.id) }))
     .filter((section) => section.items.length > 0);
@@ -1002,7 +1000,7 @@ function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: 
 function groupTools(tools: ToolItem[], groups: Array<{ id: string; name: string; slug: string }>, queryRaw: string): Array<Section<ToolItem>> {
   const query = queryRaw.trim().toLowerCase();
   const filtered = tools.filter(
-    (tool) => !query || `\${tool.name} \${tool.description} \${tool.group?.name ?? ''} \${tool.group?.slug ?? ''}`.toLowerCase().includes(query),
+    (_tool) => !query || `\${tool.name} \${tool.description} \${tool.group?.name ?? ''} \${tool.group?.slug ?? ''}`.toLowerCase().includes(query),
   );
   const sections = groups
     .map((group) => ({ id: group.id, title: group.name, items: filtered.filter((tool) => tool.groupId === group.id || tool.group?.id === group.id) }))
@@ -1016,5 +1014,5 @@ function groupTools(tools: ToolItem[], groups: Array<{ id: string; name: string;
 function filterMcps(mcps: McpItemData[], queryRaw: string): McpItemData[] {
   const query = queryRaw.trim().toLowerCase();
   if (!query) return mcps;
-  return mcps.filter((mcp) => `\${mcp.name} \${mcp.transport} \${mcp.command ?? ''} \${mcp.url ?? ''}`.toLowerCase().includes(query));
+  return mcps.filter((_mcp) => `\${mcp.name} \${mcp.transport} \${mcp.command ?? ''} \${mcp.url ?? ''}`.toLowerCase().includes(query));
 }

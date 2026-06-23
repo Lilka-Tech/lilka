@@ -26,6 +26,7 @@ import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capa
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { formatDirectMcpMetadata, formatDirectSkillMetadata, formatDirectToolMetadata } from '../../domain/services/capability-context.formatter';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
+import { MAX_AGENT_STREAM_STEPS } from '../mappers/ai-stream.mapper';
 
 type SubagentToolCallArgs = {
   prompt?: string;
@@ -199,9 +200,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       system: await this.buildSystemPrompt(systemPrompt, parentAgent, resolvedCapabilities),
       messages: [{ role: 'user', content: prompt }],
       tools,
-      // @ts-expect-error
-      experimental_continueSteps: true,
-      maxSteps: 100,
+      stopWhen: stepCountIs(MAX_AGENT_STREAM_STEPS),
     });
   }
 

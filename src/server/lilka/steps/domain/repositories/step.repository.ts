@@ -44,7 +44,7 @@ export class StepRepository {
     this.logger.info(`input=${JSON.stringify(options)}`);
     const { limit = 50, offset = 0 } = options;
     const [data, total] = await this.repository.findAndCount({
-      relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
+      relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren'],
       take: limit,
       skip: offset,
     });
@@ -57,7 +57,7 @@ export class StepRepository {
     this.logger.info(`input=${id}`);
     const result = this.repository.findOne({
       where: { id: id as UUID },
-      relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
+      relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren'],
     });
     this.logger.info('completed');
     return result;
@@ -67,7 +67,7 @@ export class StepRepository {
     this.logger.info(`input=${agencyId}`);
     const result = this.repository.find({
       where: { agencyId: agencyId as UUID },
-      relations: ['agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
+      relations: ['agent', 'subAgency', 'parent', 'parallelChildren'],
     });
     this.logger.info('completed');
     return result;
@@ -87,7 +87,6 @@ export class StepRepository {
         'parallelChildren.agent',
         'parallelChildren.agent.model',
         'parallelChildren.agent.model.provider',
-        'returnToStep',
       ],
       order: { order: 'ASC' },
     });
@@ -140,7 +139,7 @@ export class StepRepository {
     this.logger.info(`input=${agencyId} deep=${deep}`);
     const result = await this.repository.find({
       where: { agencyId: agencyId as UUID },
-      relations: deep ? ['agent', 'subAgency', 'returnToStep', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.subAgency'] : [],
+      relations: deep ? ['agent', 'subAgency', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.subAgency'] : [],
       order: { order: 'ASC' },
     });
     this.logger.info('completed');
@@ -162,7 +161,7 @@ export class StepRepository {
     this.logger.info(`input=${agencyId}`);
     const result = await this.repository.find({
       where: { agencyId: agencyId as UUID, parentId: IsNull() },
-      relations: ['agent', 'subAgency', 'returnToStep', 'parent'],
+      relations: ['agent', 'subAgency', 'parent'],
       order: { order: 'ASC' },
     });
     this.logger.info(`completed`);
@@ -173,7 +172,7 @@ export class StepRepository {
     this.logger.info(`input=${parentId}`);
     const result = await this.repository.find({
       where: { parentId: parentId as UUID },
-      relations: ['agent', 'subAgency', 'returnToStep', 'parent'],
+      relations: ['agent', 'subAgency', 'parent'],
       order: { order: 'ASC' },
     });
     this.logger.info(`completed`);

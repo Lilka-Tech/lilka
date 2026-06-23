@@ -1,6 +1,9 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
+  type ApplyModelConfigToAgencyAgentsInput,
+  ApplyModelConfigToAgencyAgentsResponseSchema,
+  ApplyModelConfigToAgencyAgentsSchema,
   type CreateStepInput,
   CreateStepSchema,
   DeleteStepResponseSchema,
@@ -16,6 +19,7 @@ import {
   type UpdateStepInput,
   UpdateStepSchema,
 } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { ApplyModelConfigToAgencyAgentsUseCase } from '../../domain/use-cases/apply-model-config-to-agency-agents.use-case';
 import { CreateStepUseCase } from '../../domain/use-cases/create-step.use-case';
 import { DeleteStepUseCase } from '../../domain/use-cases/delete-step.use-case';
 import { QueryStepByIdUseCase } from '../../domain/use-cases/query-step-by-id.use-case';
@@ -34,6 +38,7 @@ export class StepRouter {
     private readonly createStepUseCase: CreateStepUseCase,
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly deleteStepUseCase: DeleteStepUseCase,
+    private readonly applyModelConfigToAgencyAgentsUseCase: ApplyModelConfigToAgencyAgentsUseCase,
   ) {}
 
   @Query({
@@ -129,6 +134,22 @@ export class StepRouter {
     try {
       const result = await this.deleteStepUseCase.execute(id);
       this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Mutation({
+    input: ApplyModelConfigToAgencyAgentsSchema,
+    output: ApplyModelConfigToAgencyAgentsResponseSchema,
+  })
+  async applyModelConfigToAgencyAgents(@Input() data: ApplyModelConfigToAgencyAgentsInput) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.applyModelConfigToAgencyAgentsUseCase.execute(data);
+      this.logger.info(`completed updated=${result.updatedAgentIds.length}`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);

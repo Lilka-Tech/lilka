@@ -34,7 +34,7 @@ export class StepContextAdapter implements StepContextContract {
             })),
           };
         }
-      } catch (e) {
+      } catch (_e) {
         // Silently fail if agency cannot be loaded to avoid breaking the core flow
       }
     }

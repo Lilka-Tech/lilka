@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useMemo, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
 import {
@@ -44,9 +43,9 @@ export function useAppearanceThemes() {
 
   const activateTheme = trpc.appearanceThemeRouter.activateAppearanceTheme.useMutation({
     onSuccess: (theme) => {
-      syncActiveThemeCache(theme);
+      syncActiveThemeCache(theme as unknown as { id: string; name: string; isActive?: boolean });
       setPendingThemeId(null);
-      setMessage(`Tema "${theme.name}" selecionado.`);
+      setMessage(`Tema "${(theme as unknown as { name: string }).name}" selecionado.`);
     },
     onError: () => {
       setPendingThemeId(null);

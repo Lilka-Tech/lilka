@@ -89,6 +89,22 @@ function iconColorForStatus(status: GitTreeStatus | null, fallback: string): str
   return status?.kind === 'ignored' ? 'var(--lk-fg-4)' : fallback;
 }
 
+function nameColorForStatus(status: GitTreeStatus | null): string | undefined {
+  if (!status) return undefined;
+  switch (status.kind) {
+    case 'modified':
+    case 'staged':
+      return 'var(--lk-warn)';
+    case 'added':
+    case 'untracked':
+      return 'var(--lk-ok)';
+    case 'deleted':
+      return 'var(--lk-err)';
+    default:
+      return undefined;
+  }
+}
+
 function GitStatusSlot({ status }: { status: GitTreeStatus | null }) {
   if (status) return <WorkspaceGitStatusBadge status={status} compact />;
   return <span aria-hidden="true" style={{ width: 14, flexShrink: 0 }} />;
@@ -185,7 +201,19 @@ function FileRow({
             isDirectory
             color={iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)')}
           />
-          <span style={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
+          <span
+            style={{
+              flex: 1,
+              minWidth: 0,
+              textAlign: 'left',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              color: nameColorForStatus(gitStatus),
+            }}
+          >
+            {node.name}
+          </span>
         </button>
         {children.map((child) => (
           <FileRow
@@ -252,6 +280,7 @@ function FileRow({
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
           textDecoration: gitStatus?.kind === 'deleted' ? 'line-through' : 'none',
+          color: nameColorForStatus(gitStatus),
         }}
       >
         {node.name}

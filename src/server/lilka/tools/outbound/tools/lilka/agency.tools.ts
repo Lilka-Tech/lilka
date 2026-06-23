@@ -50,7 +50,7 @@ export class AgencyTools {
           'Agencies serve as blueprints for complex tasks, linking multiple specialized agents in a directed pipeline. ' +
           'The workflow follows a sequence of steps where outputs from one stage are passed as inputs to the next. ' +
           'Supports advanced features like parallel execution, nested sub-agencies, recursive loops, and quality gates. ' +
-          'A quality gate acts as an automated reviewer that can validate outputs and redirect execution to previous steps via returnToStepId if criteria are not met. ' +
+          'A conditional step acts as an automated reviewer that can validate outputs and redirect execution to previous steps via allowedNextStepIds if criteria are not met. ' +
           'Note: A newly created agency is a container only; you must use create_step to define its operational logic.',
         parametersSchema: {
           type: 'object',

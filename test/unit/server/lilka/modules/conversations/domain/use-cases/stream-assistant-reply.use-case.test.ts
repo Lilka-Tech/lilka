@@ -67,7 +67,6 @@ describe('GenerateConversationStreamUseCase', () => {
       createMemoryContext(),
       createImprovementSignal(),
       createFireEventTrigger(),
-      { resetTimer: () => {} } as any,
       createLogger(),
     );
 
@@ -120,7 +119,6 @@ describe('GenerateConversationStreamUseCase', () => {
       createMemoryContext(),
       createImprovementSignal(),
       createFireEventTrigger(),
-      { resetTimer: () => {} } as any,
       createLogger(),
     );
 
@@ -168,7 +166,6 @@ describe('GenerateConversationStreamUseCase', () => {
       createMemoryContext(),
       createImprovementSignal(),
       createFireEventTrigger(),
-      { resetTimer: () => {} } as any,
       createLogger(),
     );
 

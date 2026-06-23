@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { test as base, expect } from '@playwright/test';
-import type { MessageStreamChunk } from '../../../src/server/shared/types/message-generation.type';
+import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 
 export type MockFixture = MessageStreamChunk[];
 
@@ -19,7 +19,7 @@ export interface MockApi {
 }
 
 export const test = base.extend<{ mockApi: MockApi }>({
-  mockApi: async ({}, use) => {
+  mockApi: async (_fixtures, use) => {
     const serverUrl = getServerUrl();
     const api: MockApi = {
       async registerFixture(agentName, fixture) {

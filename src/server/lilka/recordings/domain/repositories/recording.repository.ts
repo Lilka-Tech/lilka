@@ -1,0 +1,31 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { type DeepPartial, Repository } from 'typeorm';
+import { RecordingEntity } from '../entities/recording.entity';
+
+@Injectable()
+export class RecordingRepository {
+  constructor(
+    @InjectRepository(RecordingEntity)
+    private readonly repository: Repository<RecordingEntity>,
+  ) {}
+
+  async findByProjectId(projectId: string): Promise<RecordingEntity[]> {
+    return this.repository.find({
+      where: { projectId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async findById(id: string): Promise<RecordingEntity | null> {
+    return this.repository.findOne({ where: { id } });
+  }
+
+  async create(data: DeepPartial<RecordingEntity>): Promise<RecordingEntity> {
+    return this.repository.save(this.repository.create(data));
+  }
+
+  async deleteById(id: string): Promise<void> {
+    await this.repository.delete(id);
+  }
+}

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
-import { ProjectSnapshotSchema, ProjectSnapshotV1Schema } from '@/server/shared/schemas/project-snapshot.schema';
+import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 export const CreateProjectSchema = z.object({
   name: z.string().min(1).max(100),

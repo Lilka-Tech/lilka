@@ -84,6 +84,8 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     terminalRef.current?.focus();
   }, []);
 
+  const retriesRef = useRef(0);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: resizeMutation.mutate is stable across renders
   useEffect(() => {
     if (!containerRef.current || !sessionId) return;
@@ -110,19 +112,33 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     fitAddonRef.current = fitAddon;
 
     const currentSessionId = sessionId;
-    const subscription = trpcClient.terminalRouter.subscribe.subscribe(
-      { sessionId: currentSessionId },
-      {
-        onData: (payload) => {
-          const terminalPayload = payload as { data?: string } | undefined;
-          if (terminalPayload?.data) terminal.write(terminalPayload.data);
+    let activeSubscription: { unsubscribe: () => void } | null = null;
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    const subscribe = () => {
+      activeSubscription = trpcClient.terminalRouter.subscribe.subscribe(
+        { sessionId: currentSessionId },
+        {
+          onData: (payload) => {
+            retriesRef.current = 0;
+            const terminalPayload = payload as { data?: string } | undefined;
+            if (terminalPayload?.data) terminal.write(terminalPayload.data);
+          },
+          onError: (err) => {
+            terminal.write('\r\n\x1b[31m[Terminal connection error]\x1b[0m\r\n');
+            if (onError) onError(`Conexão do terminal caiu: ${err?.message ?? 'unknown'}`);
+            const delay = Math.min(1000 * 2 ** retriesRef.current, 15000);
+            retriesRef.current++;
+            retryTimeout = setTimeout(() => {
+              terminal.write('\r\n\x1b[33m[Reconnecting...]\x1b[0m\r\n');
+              subscribe();
+            }, delay);
+          },
         },
-        onError: (err) => {
-          terminal.write('\r\n\x1b[31m[Terminal connection error]\x1b[0m\r\n');
-          if (onError) onError(`Conexão do terminal caiu: ${err?.message ?? 'unknown'}`);
-        },
-      },
-    );
+      );
+    };
+
+    subscribe();
 
     const dataDisposable = terminal.onData((data) => {
       trpcClient.terminalRouter.write.mutate({ sessionId: currentSessionId, data }).catch((err: unknown) => {
@@ -148,11 +164,12 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     resizeObserver.observe(containerRef.current);
 
     return () => {
+      if (retryTimeout) clearTimeout(retryTimeout);
       resizeObserver.disconnect();
       container?.removeEventListener('mousedown', focusTerminal);
       dataDisposable.dispose();
       resizeDisposable.dispose();
-      subscription.unsubscribe();
+      activeSubscription?.unsubscribe();
       terminalRef.current = null;
       fitAddonRef.current = null;
       lastSizeRef.current = null;

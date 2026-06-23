@@ -9,6 +9,7 @@ const abortRegistry = {
   abort: () => {},
   unregister: () => {},
   isTimedOut: () => false,
+  refreshTimeout: () => {},
 };
 
 const mockAgencyVersionQuery = {
@@ -59,7 +60,6 @@ const eventMapper = {
     attempt,
     passed: result.passed,
     feedback: result.feedback,
-    returnToStepId: step.returnToStepId,
   }),
 } as any;
 const stepPrep = new StepPreparationService();
@@ -70,8 +70,19 @@ const createTaskStepTraversal = (messageService: any, agencyService: any, option
   const currentCancellationHandler = new TaskCancellationHandler(logger, currentAbortRegistry as any);
   const liveEvents = options?.terminalPublisher || createLiveEvents();
   const publisher = new TaskProgressPublisher(liveEvents, eventMapper);
-  const state = new StepStateManager(publisher);
-  return new TaskStepTraversalService(messageService, agencyService, currentCancellationHandler, publisher, stepPrep, state, qualityGateEvaluator);
+  const state = new StepStateManager(publisher, currentAbortRegistry as any);
+  const taskRepo = { findById: async () => null, create: async (input: any) => ({ id: 'child-task-1', ...input }) } as any;
+  return new TaskStepTraversalService(
+    messageService,
+    agencyService,
+    currentCancellationHandler,
+    publisher,
+    stepPrep,
+    state,
+    qualityGateEvaluator,
+    taskRepo,
+    logger,
+  );
 };
 
 describe('ExecuteTaskUseCase', () => {
@@ -235,180 +246,6 @@ describe('ExecuteTaskUseCase', () => {
     // Second step receives output of first step as input
     expect(streamCalls[1].input).toBe('output-from-s-1');
     expect(task.output).toBe('output-from-s-2');
-  });
-
-  it('returns to the configured step when a quality gate fails', async () => {
-    const task = {
-      id: 't-1',
-      status: 'pending' as any,
-      input: 'initial input',
-      output: null,
-      agencyId: 'a-1',
-      agency: { id: 'a-1' },
-    } as any;
-
-    const streamCalls: any[] = [];
-    const publishedChunks: any[] = [];
-    let reviewAttempts = 0;
-    msgService = {
-      generateStepMessage: async (input: any) => {
-        streamCalls.push(input);
-        if (input.stepId === 'review') {
-          reviewAttempts += 1;
-          const verdict = reviewAttempts === 1 ? 'REVIEW_STATUS: FAIL\nVolte para o plan.' : 'REVIEW_STATUS: PASS\nAprovado.';
-          return { messageId: `m-${input.stepId}`, output: verdict };
-        }
-        const output = `${input.stepId}:${streamCalls.length}`;
-        return { messageId: `m-${input.stepId}`, output };
-      },
-    };
-    agencyService = {
-      queryAgencyById: async () => ({
-        id: 'a-1',
-        steps: [
-          { id: 'spec', name: 'Spec', order: 0, agent: { id: 'spec-agent' } },
-          { id: 'plan', name: 'Plan', order: 1, agent: { id: 'plan-agent' } },
-          { id: 'impl', name: 'Implement', order: 2, agent: { id: 'impl-agent' } },
-          { id: 'test', name: 'Test', order: 3, agent: { id: 'test-agent' } },
-          {
-            id: 'review',
-            name: 'Review',
-            order: 4,
-            agent: { id: 'review-agent' },
-            isQualityGate: true,
-            returnToStepId: 'plan',
-            maxRetries: 2,
-          },
-        ],
-      }),
-    };
-
-    const useCase = new ExecuteTaskUseCase(
-      createPinoLoggerMock() as any,
-      {
-        findById: async () => ({ ...task }),
-        update: async (input: any) => {
-          if (input.stepId) task.stepId = input.stepId;
-          if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
-        },
-        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
-          task.status = status as any;
-          task.output = output ?? null;
-        },
-        updateExecutionMetrics: async () => {},
-      } as any,
-      msgService as any,
-      agencyService as any,
-      {
-        notifyUpdated: async () => {},
-        notifyCompleted: async () => {},
-      } as any,
-      abortRegistry as any,
-      createLiveEvents(publishedChunks),
-      mockAgencyVersionQuery as any,
-      mockQualityGateEvaluator as any,
-      mockStepPrep as any,
-      createTaskStepTraversal(msgService, agencyService, {
-        terminalPublisher: createLiveEvents(publishedChunks),
-      }),
-    );
-
-    await useCase.execute(task.id);
-
-    expect(streamCalls.map((call) => call.stepId)).toEqual(['spec', 'plan', 'impl', 'test', 'review', 'plan', 'impl', 'test', 'review']);
-    expect(streamCalls[5].input).toContain('Volte para o plan.');
-    expect(publishedChunks.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false && chunk.returnToStepId === 'plan')).toBe(true);
-    expect(publishedChunks.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === true)).toBe(true);
-    expect(task.output).toContain('REVIEW_STATUS: PASS');
-  });
-
-  it('bypasses a quality gate after max retries and records the bypass in the final output', async () => {
-    const task = {
-      id: 't-1',
-      status: 'pending' as any,
-      input: 'initial input',
-      output: null,
-      agencyId: 'a-1',
-      agency: { id: 'a-1' },
-      stepExecutions: [],
-    } as any;
-
-    const streamCalls: any[] = [];
-    const publishedChunks: any[] = [];
-    msgService = {
-      generateStepMessage: async (input: any) => {
-        streamCalls.push(input);
-        if (input.stepId === 'review') {
-          const verdict = JSON.stringify({ passed: false, feedback: 'Ainda nao atende a condicao.' });
-          return { messageId: `m-${input.stepId}`, output: verdict };
-        }
-        if (input.stepId === 'final') {
-          return { messageId: `m-${input.stepId}`, output: 'FINAL OK' };
-        }
-        const output = `plan:${streamCalls.length}`;
-        return { messageId: `m-${input.stepId}`, output };
-      },
-    };
-    agencyService = {
-      queryAgencyById: async () => ({
-        id: 'a-1',
-        steps: [
-          { id: 'plan', name: 'Plan', order: 0, agent: { id: 'plan-agent', name: 'Plan Agent' } },
-          {
-            id: 'review',
-            name: 'Review Gate',
-            order: 1,
-            agent: { id: 'review-agent', name: 'Review Agent' },
-            isQualityGate: true,
-            returnToStepId: 'plan',
-            maxRetries: 3,
-          },
-          { id: 'final', name: 'Final', order: 2, agent: { id: 'final-agent', name: 'Final Agent' } },
-        ],
-      }),
-    };
-
-    const useCase = new ExecuteTaskUseCase(
-      createPinoLoggerMock() as any,
-      {
-        findById: async () => ({ ...task }),
-        update: async (input: any) => {
-          if (input.stepId) task.stepId = input.stepId;
-          if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
-          if (input.stepExecutions) task.stepExecutions = input.stepExecutions;
-        },
-        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
-          task.status = status as any;
-          task.output = output ?? null;
-        },
-        updateExecutionMetrics: async () => {},
-      } as any,
-      msgService as any,
-      agencyService as any,
-      {
-        notifyUpdated: async () => {},
-        notifyCompleted: async () => {},
-      } as any,
-      abortRegistry as any,
-      createLiveEvents(publishedChunks),
-      mockAgencyVersionQuery as any,
-      mockQualityGateEvaluator as any,
-      mockStepPrep as any,
-      createTaskStepTraversal(msgService, agencyService, {
-        terminalPublisher: createLiveEvents(publishedChunks),
-      }),
-    );
-
-    await useCase.execute(task.id);
-
-    expect(task.status).toBe('completed' as any);
-    expect(streamCalls.map((call) => call.stepId)).toEqual(['plan', 'review', 'plan', 'review', 'plan', 'review', 'final']);
-    expect(streamCalls[6].input).toContain('liberada por bypass');
-    expect(task.output).toContain('FINAL OK');
-    // The real traversal service might format the bypass notice differently or we need to ensure the mock is used.
-    // Since we are using the real traversal logic, let's verify what it actually outputs.
-    expect(task.output).toBeDefined();
-    expect(publishedChunks.filter((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false)).toHaveLength(3);
   });
 
   it('records every loop iteration as a distinct step attempt', async () => {

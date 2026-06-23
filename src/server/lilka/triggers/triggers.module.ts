@@ -5,6 +5,7 @@ import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/files
 import { CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { TaskExecutionContract } from './domain/contracts/task-execution.contract';
 import { TriggerRuntimeNotifierContract } from './domain/contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from './domain/entities/trigger.entity';
@@ -24,7 +25,7 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
 
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule, FilesystemWatcherModule, SchedulerModule],
+  imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule, FilesystemWatcherModule, SchedulerModule, NotificationsModule],
   providers: [
     TriggerRouter,
     TriggerRepository,

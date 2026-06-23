@@ -1,0 +1,37 @@
+import { describe, expect, it, mock } from 'bun:test';
+
+const streamTextMock = mock((_input: Record<string, unknown>) => ({
+  fullStream: (async function* () {})(),
+  text: Promise.resolve(''),
+}));
+
+mock.module('ai', () => ({
+  stepCountIs: (count: number) => ({ kind: 'step-count-is', count }),
+  streamText: streamTextMock,
+}));
+
+describe('AiStreamMapper buildStreamResult', () => {
+  it('uses stopWhen stepCountIs for multi-step tool loops (AI SDK v6)', async () => {
+    const { AiStreamMapper, MAX_AGENT_STREAM_STEPS } = await import('@/server/lilka/messages/outbound/mappers/ai-stream.mapper');
+    const mapper = new AiStreamMapper();
+
+    mapper.buildStreamResult({
+      settings: { temperature: 0.2 },
+      model: { modelId: 'test-model' } as never,
+      messages: [{ role: 'user', content: 'hello' }],
+      tools: {},
+      systemPrompt: 'system',
+    });
+
+    expect(streamTextMock).toHaveBeenCalledTimes(1);
+    const call = streamTextMock.mock.calls[0]?.[0] as {
+      stopWhen?: { kind: string; count: number };
+      experimental_continueSteps?: boolean;
+      maxSteps?: number;
+    };
+    expect(call.stopWhen).toEqual({ kind: 'step-count-is', count: MAX_AGENT_STREAM_STEPS });
+    expect(call.experimental_continueSteps).toBeUndefined();
+    expect(call.maxSteps).toBeUndefined();
+    expect(MAX_AGENT_STREAM_STEPS).toBe(100);
+  });
+});

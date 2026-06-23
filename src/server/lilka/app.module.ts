@@ -12,7 +12,9 @@ import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
+import { BoardTasksModule } from './board-tasks/board-tasks.module';
 import { CommandsModule } from './commands/commands.module';
+import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
@@ -24,10 +26,12 @@ import { MemoriesModule } from './memories/memories.module';
 import type { PromptDirectiveFileMentionErrorCause } from './messages/domain/services/prompt-directive-resolver.service';
 import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
 import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
+import { RecordingsModule } from './recordings/recordings.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
@@ -63,10 +67,12 @@ const DomainModules = [
   AgencyModule,
   AgencyVersionsModule,
   AgentsModule,
+  BoardTasksModule,
   AppearanceIconsModule,
   AppearanceThemesModule,
   CommandsModule,
   ConversationsModule,
+  ConversationTemplatesModule,
   FilesystemModule,
   FilesystemWatcherModule,
   GitStatusModule,
@@ -76,10 +82,12 @@ const DomainModules = [
   ImprovementsModule,
   MessagesModule,
   ModelsModule,
+  NotificationsModule,
   OAuthConnectionsModule,
   ProjectSyncNotifierModule,
   ProjectsModule,
   ProvidersModule,
+  RecordingsModule,
   SchedulerModule,
   SkillsModule,
   StepsModule,

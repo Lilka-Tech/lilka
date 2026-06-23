@@ -20,7 +20,7 @@ export class StepReferenceValidator {
     await this.assertAgentExists(data.agentId);
     await this.assertAgencyExists(data.subAgencyId, 'subAgencyId');
     await this.assertStepReference(data.parentId, data.agencyId, 'parentId');
-    
+
     if (data.allowedNextStepIds) {
       for (const nextStepId of data.allowedNextStepIds) {
         await this.assertStepReference(nextStepId, data.agencyId, 'allowedNextStepIds');

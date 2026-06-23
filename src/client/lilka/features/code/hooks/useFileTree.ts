@@ -120,7 +120,7 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
 
   const loadDirectory = useCallback(
     async (dirPath: string): Promise<FileNode[]> => {
-      const entries = (await trpcClient.filesystemRouter.listDirectory.query({ path: dirPath })) as DirectoryEntry[];
+      const entries = (await trpcClient.filesystemRouter.listDirectory.query({ path: dirPath })) as unknown as DirectoryEntry[];
       return entries
         .map((entry) => ({
           name: entry.name,

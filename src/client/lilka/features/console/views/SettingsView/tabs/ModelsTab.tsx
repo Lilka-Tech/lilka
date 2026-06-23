@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -100,7 +99,8 @@ export function ModelsTab() {
   const modelGroups = useMemo<ModelGroup[]>(() => {
     const providerOrder = new Map(availableProviders.map((provider, index) => [provider.id, index]));
     const fallbackProviderOrder = Number.MAX_SAFE_INTEGER;
-    const sortedModels = (models.data ?? [])
+    const rawModels = (models.data ?? []) as unknown as ModelItem[];
+    const sortedModels = rawModels
       .map((model, index) => ({ index, model }))
       .sort((left, right) => {
         const leftProviderOrder = providerOrder.get(left.model.provider?.id ?? '') ?? fallbackProviderOrder;

@@ -51,6 +51,14 @@ export class TaskRepository {
     return result;
   }
 
+  async findByDependsOnTaskId(dependsOnTaskId: string, statuses?: TaskEntity['status'][]) {
+    this.logger.info(`input=${JSON.stringify({ dependsOnTaskId, statuses })}`);
+    const where: FindOptionsWhere<TaskEntity>[] = statuses ? statuses.map((status) => ({ dependsOnTaskId, status })) : [{ dependsOnTaskId }];
+    const result = await this.repo.find({ where, relations: ['agency'] });
+    this.logger.info('completed');
+    return result;
+  }
+
   async create(data: TaskCreateData) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     const task = this.repo.create({

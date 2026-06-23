@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { MessageStreamChunk } from '../../../../src/server/shared/types/message-generation.type';
+import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { MockFixture } from '../chat-fixture';
 
 export function textFixture(text: string): MockFixture {

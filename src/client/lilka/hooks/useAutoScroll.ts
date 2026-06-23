@@ -7,7 +7,7 @@ const BOTTOM_THRESHOLD = 80;
  * Attaches directly to the scrollable container — no sentinel element needed.
  */
 export function useAutoScroll(deps: unknown[]) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const userScrolledUp = useRef(false);
   const lastScrollTop = useRef(0);

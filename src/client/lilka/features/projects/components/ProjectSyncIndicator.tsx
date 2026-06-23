@@ -44,7 +44,7 @@ export function ProjectSyncIndicator({ projectId }: ProjectSyncIndicatorProps) {
 
   if (!syncState?.syncEnabled || !syncState.remoteId) {
     return (
-      <div style={wrapStyle} aria-label="Projeto local">
+      <div style={wrapStyle}>
         <span style={badgeStyle}>
           <Icon name="FolderOpen" size="sm" />
           Local

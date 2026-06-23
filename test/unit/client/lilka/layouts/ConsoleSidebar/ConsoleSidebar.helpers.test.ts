@@ -44,7 +44,7 @@ describe('ConsoleSidebar helpers', () => {
   });
 
   it('includes skills as a console navigation item', () => {
-    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'skills' && item.label === 'Skills')).toBe(true);
+    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'skills' && item.label === 'Habilidades')).toBe(true);
   });
 
   it('does not include agent or agency management in console navigation', () => {

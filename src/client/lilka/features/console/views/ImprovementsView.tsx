@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { Lightbulb } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useEffect, useState } from 'react';
@@ -118,7 +117,7 @@ const POLICY_TARGETS = [
   {
     targetType: ImprovementTargetType.AGENCY,
     title: 'Agências',
-    description: 'Fluxos, steps, handoffs e quality gates de agências existentes.',
+    description: 'Fluxos, steps, handoffs e rotas dinâmicas de agências existentes.',
   },
 ];
 
@@ -469,7 +468,7 @@ function formatSkillFilePaths(value: unknown): string | null {
 }
 
 function formatSkillProposalContent(change: Record<string, unknown>): string {
-  const parts = [];
+  const parts: string[] = [];
   const name = asText(change.name);
   const description = asText(change.description);
   if (name) parts.push(`name: ${name}`);
@@ -481,7 +480,7 @@ function formatSkillProposalContent(change: Record<string, unknown>): string {
 }
 
 function formatAgencyProposalContent(change: Record<string, unknown>): string {
-  const parts = [];
+  const parts: string[] = [];
   const name = asText(change.name);
   const description = asText(change.description);
   if (name) parts.push(`name: ${name}`);
@@ -492,12 +491,16 @@ function formatAgencyProposalContent(change: Record<string, unknown>): string {
       steps
         .map((step) =>
           [
-            `${step.order}. ${step.name}${step.isQualityGate ? ' [quality gate]' : ''}`,
+            `${step.order}. ${step.name}`,
             step.description ? `description: ${step.description}` : null,
             step.agentId ? `agentId: ${step.agentId}` : null,
             step.subAgencyId ? `subAgencyId: ${step.subAgencyId}` : null,
-            step.parentKey ? `parentKey: ${step.parentKey}` : null,
-            step.returnToStepKey ? `returnToStepKey: ${step.returnToStepKey}` : null,
+            step.parentId ? `parentId: ${step.parentId}` : step.parentKey ? `parentKey: ${step.parentKey}` : null,
+            step.allowedNextStepIds?.length
+              ? `allowedNextStepIds: ${step.allowedNextStepIds.join(', ')}`
+              : step.allowedNextStepKeys?.length
+                ? `allowedNextStepKeys: ${step.allowedNextStepKeys.join(', ')}`
+                : null,
             step.maxRetries != null ? `maxRetries: ${step.maxRetries}` : null,
           ]
             .filter(Boolean)
@@ -557,18 +560,25 @@ function normalizeSkillFiles(value: unknown): Array<{ path: string; content: str
   });
 }
 
-function normalizeAgencySteps(value: unknown): Array<Record<string, unknown> & { name: string; order: number; isQualityGate: boolean }> {
+function normalizeAgencySteps(
+  value: unknown,
+): Array<Record<string, unknown> & { name: string; order: number; allowedNextStepIds?: string[]; allowedNextStepKeys?: string[] }> {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item, index) => {
     const record = asRecord(item);
     const name = asText(record?.name);
     if (!record || !name) return [];
+
+    const allowedNextStepIds = Array.isArray(record.allowedNextStepIds) ? record.allowedNextStepIds.map(String) : undefined;
+    const allowedNextStepKeys = Array.isArray(record.allowedNextStepKeys) ? record.allowedNextStepKeys.map(String) : undefined;
+
     return [
       {
         ...record,
         name,
         order: typeof record.order === 'number' ? record.order : index,
-        isQualityGate: record.isQualityGate === true,
+        allowedNextStepIds,
+        allowedNextStepKeys,
       },
     ];
   });
@@ -691,7 +701,7 @@ function PoliciesTab() {
   const policyPayload = (targetType: ImprovementTargetType) => ({
     scopeType: MemoryScopeType.USER,
     scopeId: null,
-    targetType,
+    targetType: targetType as any,
     mode: modes[targetType] ?? ImprovementPolicyMode.REQUEST_REVIEW,
     inactivityTimeoutMinutes: timeoutMinutes,
     evaluationEnabled: enabled,

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { MarketFilterId, MarketItem, MarketSortId } from './types';
 
 type AgencyCatalogEntry = {
@@ -231,7 +230,7 @@ export function dedupeAppearanceCatalogItems(items: MarketItem[]): MarketItem[] 
   return items.filter((item) => !duplicateThemeIds.has(item.id));
 }
 
-export function getListingTime(item: MarketItem): number {
+export function getListingTime(item: MarketItem, _now?: number): number {
   const parsed = Date.parse(item.publishedAt ?? item.createdAt);
   return Number.isNaN(parsed) ? 0 : parsed;
 }

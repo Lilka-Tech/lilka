@@ -86,10 +86,9 @@ Agency proposals must improve an existing agency, not create a new one. Read the
 - An agency is incomplete without ordered executable steps.
 - Each executable step should reference either agentId or subAgencyId.
 - Steps should have clear names and descriptions that explain the handoff.
-- Use isQualityGate true only for explicit review/condition steps.
-- Quality gate steps must include returnToStepKey and maxRetries so the retry loop is visible and bounded.
+- Ensure allowedNextStepKeys is properly used when a step can route backwards or skip steps.
 - Preserve useful existing agents/sub-agencies unless the evidence shows they are wrong.
-- proposedChange.steps must be complete. Use stable key values for every step, and reference parentKey or returnToStepKey instead of old step ids when pointing at another proposed step.
+- proposedChange.steps must be complete. Use stable key values for every step, and reference parentKey or allowedNextStepKeys instead of old step ids when pointing at another proposed step.
 - Include proposedChange.previousAgency only if available from the proposal creation path; do not fabricate it.
 
 ## Quality bar for new skills

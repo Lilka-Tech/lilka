@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { EvaluatorContextContract } from '../contracts/evaluator-context.contract';
@@ -18,6 +19,7 @@ export class SignalEvaluatorService {
     private readonly repository: ImprovementRepository,
     private readonly evaluatorToolSet: SignalEvaluationToolSetContract,
     private readonly evaluatorContext: EvaluatorContextContract,
+    private readonly userSettingsService: GetOrCreateDefaultUserSettingsUseCase,
   ) {}
 
   async evaluateConversation(conversationId: UUID): Promise<SubmittedProposal[]> {
@@ -47,10 +49,20 @@ export class SignalEvaluatorService {
     }
 
     const firstSignal = signals[0];
+    const policy = await this.repository.resolvePolicy({
+      scopeType: firstSignal.scopeType,
+      scopeId: firstSignal.scopeId ?? null,
+    });
+    if (policy.evaluationEnabled === false) {
+      this.logger.info(`Signal evaluation disabled by policy for ${firstSignal.scopeType}, skipping evaluation`);
+      return [];
+    }
+
     const { tools, proposals } = this.evaluatorToolSet.build(firstSignal.scopeType, firstSignal.scopeId ?? null, firstSignal.id);
     const signalIds = signals.map((s) => s.id);
 
     const userPrompt = await this.formatSignalsPrompt(signals);
+    const userSettings = await this.userSettingsService.execute();
 
     try {
       await this.evaluationAi.run({
@@ -58,6 +70,7 @@ export class SignalEvaluatorService {
         userPrompt,
         tools,
         maxSteps: 15,
+        timeoutMs: userSettings.defaultTimeout ?? undefined,
       });
 
       await this.repository.markSignalsAsProcessed(signalIds);

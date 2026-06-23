@@ -10,6 +10,8 @@ export type RunSignalEvaluationInput = {
   userPrompt: string;
   tools: unknown;
   maxSteps: number;
+  timeoutMs?: number;
+  abortSignal?: AbortSignal;
 };
 
 export abstract class SignalEvaluationConfigContract {

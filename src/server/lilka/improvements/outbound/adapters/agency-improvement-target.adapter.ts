@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
-import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { DeleteStepUseCase } from '@/server/lilka/steps/domain/use-cases/delete-step.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
+import { AgencyUpdateContract } from '../../domain/contracts/agency-update.contract';
 import {
   AgencyImprovementTargetContract,
   type ImprovementAgencyTarget,
@@ -16,7 +16,7 @@ export class AgencyImprovementTargetAdapter implements AgencyImprovementTargetCo
   constructor(
     private readonly agencyRepository: AgencyRepository,
     private readonly stepRepository: StepRepository,
-    private readonly updateAgencyUseCase: UpdateAgencyUseCase,
+    private readonly updateAgencyUseCase: AgencyUpdateContract,
     private readonly createStepUseCase: CreateStepUseCase,
     private readonly deleteStepUseCase: DeleteStepUseCase,
   ) {}
@@ -56,7 +56,7 @@ export class AgencyImprovementTargetAdapter implements AgencyImprovementTargetCo
       steps: ImprovementAgencyTargetStep[];
     },
   ): Promise<ImprovementAgencyTarget> {
-    await this.updateAgencyUseCase.execute(id, {
+    await this.updateAgencyUseCase.update(id, {
       ...(data.name !== undefined ? { name: data.name } : {}),
       ...(data.description !== undefined ? { description: data.description } : {}),
       ...(data.outputPath !== undefined ? { outputPath: data.outputPath } : {}),
@@ -81,11 +81,7 @@ export class AgencyImprovementTargetAdapter implements AgencyImprovementTargetCo
     await this.createResolvableSteps(agencyId, sortedSteps, createdIds);
   }
 
-  private async createResolvableSteps(
-    agencyId: UUID,
-    steps: ImprovementAgencyTargetStep[],
-    createdIds: Map<string, UUID>,
-  ): Promise<void> {
+  private async createResolvableSteps(agencyId: UUID, steps: ImprovementAgencyTargetStep[], createdIds: Map<string, UUID>): Promise<void> {
     const pending = [...steps];
 
     while (pending.length > 0) {
@@ -94,17 +90,17 @@ export class AgencyImprovementTargetAdapter implements AgencyImprovementTargetCo
       for (let index = 0; index < pending.length; index += 1) {
         const step = pending[index];
         const parentId = this.resolveOptionalStepReference(step.parentId ? (step.parentId as UUID) : null, step.parentKey, createdIds);
-        
-        let allowedNextStepIds: string[] | undefined = undefined;
+
+        let allowedNextStepIds: string[] | undefined;
         if (step.allowedNextStepIds || step.allowedNextStepKeys) {
           allowedNextStepIds = [
             ...(step.allowedNextStepIds || []),
-            ...(step.allowedNextStepKeys?.map(k => createdIds.get(k)).filter(Boolean) as string[] || [])
+            ...((step.allowedNextStepKeys?.map((k) => createdIds.get(k)).filter(Boolean) as string[]) || []),
           ];
         }
 
         if (step.parentKey && !parentId) continue;
-        if (step.allowedNextStepKeys && step.allowedNextStepKeys.length > 0 && !step.allowedNextStepKeys.every(k => createdIds.has(k))) continue;
+        if (step.allowedNextStepKeys && step.allowedNextStepKeys.length > 0 && !step.allowedNextStepKeys.every((k) => createdIds.has(k))) continue;
 
         const created = await this.createStepUseCase.execute({
           agencyId,

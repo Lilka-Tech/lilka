@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useMemo, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
 import { getActiveIconThemeId, mapIconThemeManifests, mapLocalAppearanceIconThemes } from './appearanceView.mappers';
@@ -36,9 +35,9 @@ export function useAppearanceIcons() {
 
   const activateIconTheme = trpc.appearanceIconRouter.activateAppearanceIcon.useMutation({
     onSuccess: (theme) => {
-      syncActiveIconThemeCache(theme);
+      syncActiveIconThemeCache(theme as unknown as { id: string; name: string; isActive?: boolean });
       setPendingIconThemeId(null);
-      setMessage(`Tema de ícones "${theme.name}" selecionado.`);
+      setMessage(`Tema de ícones "${(theme as unknown as { name: string }).name}" selecionado.`);
     },
     onError: () => {
       setPendingIconThemeId(null);

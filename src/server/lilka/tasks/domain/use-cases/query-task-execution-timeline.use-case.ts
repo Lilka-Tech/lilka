@@ -54,7 +54,6 @@ export class QueryTaskExecutionTimelineUseCase {
         type: task.status === TaskStatus.FAILED ? 'error' : 'done',
         status: task.status,
         error: task.status === TaskStatus.FAILED ? this.taskError(task) : undefined,
-        task,
         createdAt: (task.updatedAt ?? task.createdAt).toISOString(),
       });
     }

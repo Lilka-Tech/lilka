@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -7,6 +6,16 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
+
+type VersionItem = {
+  id: string;
+  isCurrent?: boolean;
+  versionLabel?: string | null;
+  message?: string | null;
+  authorName?: string | null;
+  runCount?: number | null;
+  createdAt: string;
+};
 
 export interface VersionsTabProps {
   agencyId: string;
@@ -122,7 +131,7 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
   const versionsQuery = trpc.agencyVersionRouter.queryVersionsByAgency.useQuery({ agencyId });
   const [diffTarget, setDiffTarget] = useState<string | null>(null);
 
-  const revertMutation = trpc.agencyVersionRouter.revertToVersion.useMutation({
+  const revertMutation = (trpc.agencyVersionRouter as any).revertToVersion.useMutation({
     onSuccess: () => {
       utils.agencyVersionRouter.queryVersionsByAgency.invalidate({ agencyId });
       utils.agencyRouter.queryAgencyById.invalidate({ id: agencyId });
@@ -130,7 +139,7 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
     },
   });
 
-  const versions = versionsQuery.data ?? [];
+  const versions = (versionsQuery.data ?? []) as unknown as VersionItem[];
   const current = versions.find((v) => v.isCurrent) ?? versions[0];
   const isInitialLoading = versionsQuery.isLoading && versions.length === 0;
   const isInitialError = versionsQuery.isError && versions.length === 0;
@@ -306,6 +315,15 @@ interface DiffDrawerProps {
   onClose: () => void;
 }
 
+type DiffChange = { field?: string; from?: unknown; to?: unknown };
+type DiffStep = { id?: string; name?: string; changes: DiffChange[] };
+type DiffData = {
+  metadataChanges: DiffChange[];
+  additions: { id?: string; name?: string }[];
+  removals: { id?: string; name?: string }[];
+  modifications: DiffStep[];
+};
+
 const diffBackdropStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
@@ -395,8 +413,8 @@ const nestedDiffLineStyle: CSSProperties = {
  * modifications. We render each section only when non-empty.
  */
 function DiffDrawer({ fromVersionId, toVersionId, onClose }: DiffDrawerProps) {
-  const diffQuery = trpc.agencyVersionRouter.diffVersions.useQuery({ fromVersionId, toVersionId });
-  const diff = diffQuery.data;
+  const diffQuery = (trpc.agencyVersionRouter as any).diffVersions.useQuery({ fromVersionId, toVersionId });
+  const diff = diffQuery.data as DiffData | undefined;
   const panelRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
