@@ -2,10 +2,8 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '../agencies/agencies.module';
 import { AgentsModule } from '../agents/agents.module';
-import { BoardTasksModule } from '../board-tasks/board-tasks.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
-import { ImprovementsModule } from '../improvements/improvements.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
@@ -24,7 +22,6 @@ import { AgencyTools } from './outbound/tools/lilka/agency.tools';
 import { AgentTools } from './outbound/tools/lilka/agent.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
 import { ConversationTools } from './outbound/tools/lilka/conversation.tools';
-import { ImprovementTools } from './outbound/tools/lilka/improvement.tools';
 import { McpTools } from './outbound/tools/lilka/mcp.tools';
 import { MemoryTools } from './outbound/tools/lilka/memory.tools';
 import { ModelTools } from './outbound/tools/lilka/model.tools';
@@ -43,7 +40,6 @@ import { ToolsModule } from './tools.module';
     TypeOrmModule.forFeature([ConversationEntity, MessageEntity]),
     AgencyModule,
     AgentsModule,
-    BoardTasksModule,
     ModelsModule,
     StepsModule,
     CommandsModule,
@@ -54,7 +50,6 @@ import { ToolsModule } from './tools.module';
     TasksModule,
     ProjectsModule,
     ToolCallPermissionsModule,
-    ImprovementsModule,
   ],
   providers: [
     LilkaToolsOrchestrator,
@@ -70,7 +65,6 @@ import { ToolsModule } from './tools.module';
     TriggerTools,
     TaskTools,
     ConversationTools,
-    ImprovementTools,
     WorkspaceToolsMappers,
     ToolGroupsSeed,
     ToolMetadataSyncSeed,

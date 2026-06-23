@@ -10,6 +10,8 @@ export type ToolExecuteIn = 'registry' | 'discovery' | 'subagent';
 export type ToolDefinition = {
   name: string;
   description: string;
+  /** The code-defined description before any user edits. Set by ToolMetadataSyncSeed. */
+  originalDescription?: string;
   group: string;
   parametersSchema: ToolParametersSchema;
   // biome-ignore lint/suspicious/noExplicitAny: Runtime-validated via JSONSchema

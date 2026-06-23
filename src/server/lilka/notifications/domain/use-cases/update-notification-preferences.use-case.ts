@@ -13,7 +13,7 @@ export class UpdateNotificationPreferencesUseCase {
   ) {}
 
   async execute(
-    data: Partial<Pick<NotificationPreferencesEntity, 'taskCompleted' | 'taskFailed' | 'boardTaskAwaiting' | 'improvementProposal' | 'triggerFailed'>>,
+    data: Partial<Pick<NotificationPreferencesEntity, 'taskCompleted' | 'taskFailed' | 'triggerFailed'>>,
   ): Promise<NotificationPreferencesEntity> {
     const prefs = await this.getPreferences.execute();
     await this.repo.update(prefs.id, data);

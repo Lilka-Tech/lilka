@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type {
   AssistantGenerationResult,
@@ -15,7 +13,6 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
-import { ImprovementSignalContract } from '../contracts/improvement-signal.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
@@ -41,7 +38,6 @@ export class GenerateTaskStepMessageUseCase {
     private readonly streamCollector: AssistantStreamCollectorService,
     private readonly messageStream: MessageStreamService,
     private readonly memoryContext: MemoryContextContract,
-    private readonly improvementSignals: ImprovementSignalContract,
     @InjectPinoLogger(GenerateTaskStepMessageUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -197,24 +193,6 @@ export class GenerateTaskStepMessageUseCase {
       const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, generation);
       assistantPersisted = true;
 
-      if (agent.type !== AgentType.SYSTEM && generation.text.trim()) {
-        await this.captureImprovementSignal({
-          type: ImprovementSignalType.EXECUTION_RESULT,
-          scopeType: step.agentId ? MemoryScopeType.AGENT : MemoryScopeType.USER,
-          scopeId: (step.agentId ?? null) as UUID | null,
-          content: generation.text || 'Task step generation completed.',
-          source: 'message.generateTaskStepMessage',
-          taskId: input.taskId as UUID,
-          stepId: persistedStepId,
-          messageId: assistantMessage.id,
-          metadata: {
-            usage: generation.usage ?? null,
-            finishReason: generation.finishReason ?? null,
-            inputSource: input.inputSource ?? null,
-          },
-        });
-      }
-
       this.logger.info(
         `Generated task message stream: ${JSON.stringify({ taskId: input.taskId, textLength: generation.text.length, streamParts: generation.streamParts.length })}`,
       );
@@ -314,14 +292,6 @@ export class GenerateTaskStepMessageUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
-  }
-
-  private async captureImprovementSignal(input: Parameters<ImprovementSignalContract['create']>[0]): Promise<void> {
-    try {
-      await this.improvementSignals.create(input);
-    } catch (error) {
-      this.logger.warn(`Failed to capture improvement signal: ${this.errorMessage(error)}`);
-    }
   }
 
   private parseContentParts(content: StreamContentPart[], textOverride: string): ParsedUserPrompt[] {

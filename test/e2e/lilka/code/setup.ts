@@ -12,7 +12,6 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from '@/server/lilka/git-status/git-status.module';
-import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
@@ -79,7 +78,6 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
       FilesystemWatcherModule,
       GitStatusModule,
       TerminalModule,
-      ImprovementsModule,
       OAuthConnectionsModule,
       AgencyModule,
     ],

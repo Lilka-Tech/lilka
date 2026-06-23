@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { jsonSchema, tool } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import type { DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
+import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 
@@ -21,6 +23,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly toolRegistry: ToolRegistryAdapter,
     private readonly workspaceDispatcher: WorkspaceToolDispatcher,
     private readonly discoveryService: ToolDiscoveryService,
+    private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -80,7 +83,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }
 
     this.logger.info(`completed tools.length=${Object.keys(tools).length}`);
-    return tools;
+    return this.injectBackgroundProcessTools(tools, options?.abortSignal);
   }
 
   private buildDirectTools(names: string[], options?: ToolSetBuildOptions): DomainToolSet {
@@ -93,39 +96,44 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const definition = this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name);
       if (!definition) continue;
 
+      const isSubagentTool = (SUBAGENT_TOOL_NAMES as readonly string[]).includes(definition.name);
       const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);
-      const execute = isWorkspaceTool
-        ? async (input: unknown) => {
-            const args = this.toToolInput(input);
-
-            if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
-              return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
-            }
-
-            return this.workspaceDispatcher.execute(definition.name, args, abortSignal);
-          }
-        : definition.execute
-          ? async (input: unknown) => {
+      const rawExecute: ((input: unknown, signal?: AbortSignal) => Promise<unknown>) | undefined = isSubagentTool
+        ? undefined // Subagent tools are intercepted in processStream for streaming events
+        : isWorkspaceTool
+          ? async (input: unknown, signal?: AbortSignal) => {
               const args = this.toToolInput(input);
 
               if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
                 return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
               }
 
-              if (definition.name === 'run_shell' && workspaceCwd && !args.cwd) {
-                args.cwd = workspaceCwd;
-              }
-              try {
-                return await definition.execute?.(args, abortSignal);
-              } catch (error) {
-                return this.toToolFailure(definition.name, error);
-              }
+              return this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal);
             }
-          : undefined;
+          : definition.execute
+            ? async (input: unknown, signal?: AbortSignal) => {
+                const args = this.toToolInput(input);
+
+                if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
+                  return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
+                }
+
+                if (definition.name === 'run_shell' && workspaceCwd && !args.cwd) {
+                  args.cwd = workspaceCwd;
+                }
+                try {
+                  return await definition.execute?.(args, signal ?? abortSignal);
+                } catch (error) {
+                  return this.toToolFailure(definition.name, error);
+                }
+              }
+            : undefined;
+
+      const execute = rawExecute ? this.wrapWithBlocking(definition.name, rawExecute, abortSignal) : undefined;
 
       tools[definition.name] = tool({
         description: definition.description,
-        inputSchema: jsonSchema(definition.parametersSchema as never),
+        inputSchema: jsonSchema(this.withBlockingParam(definition.parametersSchema) as never),
         ...(execute ? { execute } : {}),
         ...(definition.toModelOutput ? { toModelOutput: definition.toModelOutput } : {}),
       } as never) as unknown as DomainToolSet[string];
@@ -186,5 +194,87 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       nextStep: `Review the input and configuration for ${name}, then retry with corrected arguments.`,
       details: { tool: name },
     };
+  }
+
+  private wrapWithBlocking(
+    toolName: string,
+    executeFn: (input: unknown, abortSignal?: AbortSignal) => Promise<unknown>,
+    parentAbortSignal?: AbortSignal,
+  ): (input: unknown) => Promise<unknown> {
+    const isLongRunning = this.isLongRunningTool(toolName);
+    return async (input: unknown) => {
+      const args = this.toToolInput(input);
+      const explicitBlocking = args.blocking;
+      delete args.blocking;
+
+      // Default: blocking=true for most tools, blocking=false only for long-running ones
+      const shouldBlock = explicitBlocking !== undefined ? explicitBlocking === true : !isLongRunning;
+
+      if (shouldBlock) {
+        return executeFn(args, parentAbortSignal);
+      }
+
+      const { processId } = this.backgroundProcessRegistry.register(
+        toolName,
+        (childAbortSignal) => {
+          const mergedSignal = parentAbortSignal
+            ? AbortSignal.any([parentAbortSignal, childAbortSignal])
+            : childAbortSignal;
+          return executeFn(args, mergedSignal);
+        },
+        parentAbortSignal,
+      );
+
+      return { processId, status: 'running', tool: toolName };
+    };
+  }
+
+  private isLongRunningTool(name: string): boolean {
+    return (SUBAGENT_TOOL_NAMES as readonly string[]).includes(name)
+      || name === 'run_shell'
+      || name === 'execute_skill_script';
+  }
+
+  private withBlockingParam(schema: Record<string, unknown>): Record<string, unknown> {
+    const properties = (schema.properties ?? {}) as Record<string, unknown>;
+    return {
+      ...schema,
+      properties: {
+        ...properties,
+        blocking: {
+          type: 'boolean',
+          description: 'If false, run in background and return a processId. Default: true for most tools, false for long-running tools (subagents, shell).',
+        },
+      },
+    };
+  }
+
+  private injectBackgroundProcessTools(tools: DomainToolSet, abortSignal?: AbortSignal): DomainToolSet {
+    tools.check_process = tool({
+      description: 'Check the status of a background process. Returns status and result if completed.',
+      inputSchema: jsonSchema<{ processId: string }>({
+        type: 'object',
+        properties: { processId: { type: 'string', description: 'The process ID to check.' } },
+        required: ['processId'],
+      }),
+      execute: async ({ processId }) => {
+        const status = this.backgroundProcessRegistry.getStatus(processId);
+        return status ?? { processId, status: 'not_found', error: `Process "${processId}" not found` };
+      },
+    }) as unknown as DomainToolSet[string];
+
+    tools.await_process = tool({
+      description: 'Wait for a background process to complete. Blocks until the process finishes and returns the result.',
+      inputSchema: jsonSchema<{ processId: string }>({
+        type: 'object',
+        properties: { processId: { type: 'string', description: 'The process ID to wait for.' } },
+        required: ['processId'],
+      }),
+      execute: async ({ processId }) => {
+        return this.backgroundProcessRegistry.waitForCompletion(processId, abortSignal);
+      },
+    }) as unknown as DomainToolSet[string];
+
+    return tools;
   }
 }

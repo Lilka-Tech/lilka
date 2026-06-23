@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
-import { CreateBoardTaskUseCase } from '@/server/lilka/board-tasks/domain/use-cases/create-board-task.use-case';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '@/server/lilka/projects/domain/use-cases/delete-project.use-case';
 import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
@@ -23,7 +22,6 @@ export const PROJECT_WORKSPACE_TOOL_NAMES = [
   'unlink_agency_from_project',
   'link_agent_to_project',
   'unlink_agent_from_project',
-  'create_board_task',
 ] as const;
 
 @Injectable()
@@ -38,7 +36,6 @@ export class ProjectTools {
     private readonly unlinkAgencyFromProjectUseCase: UnlinkAgencyFromProjectUseCase,
     private readonly linkAgentToProjectUseCase: LinkAgentToProjectUseCase,
     private readonly unlinkAgentFromProjectUseCase: UnlinkAgentFromProjectUseCase,
-    private readonly createBoardTaskUseCase: CreateBoardTaskUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
   ) {}
 
@@ -197,35 +194,6 @@ export class ProjectTools {
         execute: async ({ projectId, agentId }: { projectId: string; agentId?: string }) => {
           const project = await this.unlinkAgentFromProjectUseCase.execute({ projectId, agentId: agentId ?? '' });
           return WorkspaceToolResultHelper.build('project', 'agent_unlinked', { id: project.id, name: project.name });
-        },
-      },
-      {
-        name: 'create_board_task',
-        group: WORKSPACE_TOOL_GROUP,
-        description: 'Create a task on a project board. Board tasks track work items that can be dispatched to agencies for execution.',
-        parametersSchema: {
-          type: 'object',
-          properties: {
-            projectId: { type: 'string', description: 'The unique ID of the project.' },
-            title: { type: 'string', description: 'Title of the board task.' },
-            description: { type: 'string', description: 'Optional description of the task.' },
-            suggestedAgencyId: { type: 'string', description: 'UUID of an agency that could handle this task.' },
-          },
-          required: ['projectId', 'title'],
-        },
-        execute: async ({
-          projectId,
-          title,
-          description,
-          suggestedAgencyId,
-        }: {
-          projectId: string;
-          title: string;
-          description?: string;
-          suggestedAgencyId?: string;
-        }) => {
-          const task = await this.createBoardTaskUseCase.execute({ projectId, title, description, suggestedAgencyId });
-          return WorkspaceToolResultHelper.build('board_task', 'created', { id: task.id, name: task.title });
         },
       },
     ]);

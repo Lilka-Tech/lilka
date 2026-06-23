@@ -6,7 +6,6 @@ import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjec
 import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
 import { readProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
-import { ProjectBoardView } from './views/ProjectBoardView';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
 import { ProjectCoworkPage } from './views/ProjectCoworkPage';
@@ -40,7 +39,6 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
     segment === 'code' ||
     segment === 'cowork' ||
     segment === 'harness' ||
-    segment === 'board' ||
     segment === 'providers' ||
     segment === 'recordings' ||
     segment === 'settings'
@@ -113,7 +111,6 @@ export function ProjectWorkspaceLayout() {
           <Route path="harness" element={<ProjectHarnessView />} />
           <Route path="providers/*" element={<ProjectProvidersView />} />
           <Route path="recordings" element={<ProjectRecordingsView />} />
-          <Route path="board" element={<ProjectBoardView />} />
           <Route path="settings" element={<ProjectSettingsView />} />
           <Route path="*" element={<ProjectWorkspaceRedirect />} />
         </Route>

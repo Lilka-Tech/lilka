@@ -48,8 +48,9 @@ export class ToolMetadataSyncSeed {
         });
       } else {
         const current = existing[0];
+        const descriptionChanged = !current.descriptionEdited && current.description !== tool.description;
         const patch = {
-          ...(current.description !== tool.description ? { description: tool.description } : {}),
+          ...(descriptionChanged ? { description: tool.description } : {}),
           ...(JSON.stringify(current.parametersSchema ?? {}) !== JSON.stringify(tool.parametersSchema ?? {})
             ? { parametersSchema: tool.parametersSchema }
             : {}),
@@ -59,6 +60,11 @@ export class ToolMetadataSyncSeed {
 
         if (Object.keys(patch).length > 0) {
           await this.updateToolUseCase.execute(current.id, patch);
+        }
+
+        if (current.descriptionEdited && current.description !== tool.description) {
+          tool.originalDescription = tool.description;
+          tool.description = current.description;
         }
       }
     }

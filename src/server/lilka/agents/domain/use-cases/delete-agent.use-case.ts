@@ -5,7 +5,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
 
-const PROTECTED_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Memory Manager', 'Improvement Manager', 'Self-Improvement']);
+const PROTECTED_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Memory Manager']);
 
 @Injectable()
 export class DeleteAgentUseCase {

@@ -9,46 +9,27 @@ const createLogger = () =>
   }) as any;
 
 describe('TaskLifecycleNotifierAdapter', () => {
-  it('awaits task completion evaluation', async () => {
-    const calls: string[] = [];
+  it('creates a notification when task completes', async () => {
     const logger = createLogger();
-    const notifier = new TaskLifecycleNotifierAdapter(logger, {
-      evaluateCompletedTask: mock(async () => {
-        calls.push('evaluation');
-      }),
-    } as any);
+    const createNotification = { execute: mock(async () => ({ id: 'n-1' })) };
+    const notifier = new TaskLifecycleNotifierAdapter(logger, createNotification as any);
 
     await notifier.notifyCompleted('task-1', null);
 
-    expect(calls).toEqual(['evaluation']);
+    expect(createNotification.execute).toHaveBeenCalled();
   });
 
-  it('logs evaluation failures without failing task lifecycle notification', async () => {
-    const logger = createLogger();
-    const notifier = new TaskLifecycleNotifierAdapter(logger, {
-      evaluateCompletedTask: mock(async () => {
-        throw new Error('evaluator unavailable');
-      }),
-    } as any);
-
-    await expect(notifier.notifyCompleted('task-1', null)).resolves.toBeUndefined();
-    expect((logger.warn.mock.calls as unknown[][]).map(([message]) => String(message)).join('\n')).toContain('evaluator unavailable');
-  });
-
-  it('allows deployments without a completion evaluation handler', async () => {
+  it('allows deployments without a notification handler', async () => {
     const logger = createLogger();
     const notifier = new TaskLifecycleNotifierAdapter(logger);
 
     await expect(notifier.notifyCompleted('task-1', null)).resolves.toBeUndefined();
-    expect(logger.debug).toHaveBeenCalled();
   });
 
-  it('does not evaluate improvements on ordinary task updates', async () => {
-    const evaluation = { evaluateCompletedTask: mock(async () => {}) };
-    const notifier = new TaskLifecycleNotifierAdapter({ info: mock(() => {}) } as any, evaluation as any);
+  it('does not fail on ordinary task updates', async () => {
+    const logger = createLogger();
+    const notifier = new TaskLifecycleNotifierAdapter(logger);
 
-    await notifier.notifyUpdated({ id: 'task-1' } as any);
-
-    expect(evaluation.evaluateCompletedTask).not.toHaveBeenCalled();
+    await expect(notifier.notifyUpdated({ id: 'task-1' } as any)).resolves.toBeUndefined();
   });
 });

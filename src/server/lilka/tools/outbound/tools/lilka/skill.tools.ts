@@ -137,7 +137,7 @@ export class SkillTools {
         description:
           'Update the metadata of an existing skill. ' +
           'Allows changing the name, description, or organizational group. ' +
-          'To update actual file content (like SKILL.md), use appropriate file-level tools or improvement proposals.',
+          'To update actual file content (like SKILL.md), use appropriate file-level tools.',
         parametersSchema: {
           type: 'object',
           properties: {

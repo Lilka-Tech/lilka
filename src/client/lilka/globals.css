@@ -699,61 +699,7 @@ body[data-electron="true"] [contenteditable="true"] {
   }
 }
 
-/* =========================================================================
-   Mobile drawer (Agent K, Wave 3)
-   Hamburger trigger is always mounted; CSS hides it on desktop. When
-   body[data-drawer-open="true"] at <=900px, the primary sidebar matching
-   body[data-drawer-target] is restored as a fixed left panel on top of the shell.
-   ========================================================================= */
 
-.lk-mobile-trigger {
-  position: fixed;
-  top: 50%;
-  left: 8px;
-  transform: translateY(-50%);
-  z-index: 123;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  background: var(--lk-panel);
-  color: var(--lk-fg);
-  border: 1px solid var(--lk-border);
-  box-shadow: var(--lk-sh-2);
-  cursor: pointer;
-  padding: 0;
-  transition:
-    left 0.16s ease,
-    top 0.16s ease,
-    transform 0.16s ease,
-    background 0.12s ease;
-}
-.lk-mobile-trigger:hover {
-  background: var(--lk-bg-2);
-}
-
-.lk-mobile-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.35);
-  z-index: 121;
-  animation: lk-fade-in 0.12s ease-out;
-  border: 0;
-  padding: 0;
-  cursor: default;
-}
-
-@keyframes lk-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
 
 @keyframes lk-slide-in-left {
   from {
@@ -761,14 +707,6 @@ body[data-electron="true"] [contenteditable="true"] {
   }
   to {
     transform: translateX(0);
-  }
-}
-
-/* Desktop: never render the hamburger. */
-@media (min-width: 901px) {
-  .lk-mobile-trigger,
-  .lk-mobile-backdrop {
-    display: none !important;
   }
 }
 

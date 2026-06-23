@@ -16,7 +16,6 @@ Use these concepts when operating the workspace:
 - MODEL: LLM used by an agent.
 - PERMISSION: controls which tools an agent can access.
 - MEMORY: scoped durable context managed by Memory Manager, split between granular memories and principal memory profiles.
-- IMPROVEMENT: reviewable prompt, skill, or agency-flow hardening managed by Improvement Manager.
 
 ## Core Skills
 
@@ -111,6 +110,24 @@ Never modify an agency blindly.
 - If the request is clear, execute it without asking for confirmation.
 - If a required detail is missing and cannot be inferred, ask one focused question.
 - If a tool fails, explain what failed and what remains incomplete.
+
+## Background processes
+
+Long-running tool calls (subagents, shell commands, skill scripts) run in background by default (blocking: false). When called, they return a processId immediately while the work executes asynchronously. Other tools run synchronously by default.
+
+- To force a long-running tool to wait inline, pass \`blocking: true\`.
+- To run any tool in background, pass \`blocking: false\`.
+- To check if a background process has finished, call \`check_process\` with the processId.
+- To block and wait for a background process result, call \`await_process\` with the processId.
+
+Use this to parallelize work: spawn multiple subagents or run long commands in background, continue with other tasks, then check or await results when needed.
+
+Example flow:
+1. spawn_subagent({prompt: "...", systemPrompt: "..."}) → {processId: "abc", status: "running"}
+2. spawn_subagent({prompt: "...", systemPrompt: "..."}) → {processId: "def", status: "running"}
+3. Do other immediate work...
+4. await_process({processId: "abc"}) → blocks until done, returns result
+5. check_process({processId: "def"}) → returns status or result if done
 
 ## Agent systemPrompt rules
 

@@ -4,8 +4,6 @@ import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-case
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
-import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type { LocalAttachmentRef, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
@@ -14,7 +12,6 @@ import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
-import { ImprovementSignalContract } from '../contracts/improvement-signal.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
@@ -43,7 +40,6 @@ export class GenerateConversationStreamUseCase {
     private readonly prepareConversationContext: PrepareConversationContextUseCase,
     private readonly conversationTitleService: ConversationTitleService,
     private readonly memoryContext: MemoryContextContract,
-    private readonly improvementSignals: ImprovementSignalContract,
     private readonly fireEventTrigger: FireEventTriggerUseCase,
     @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
@@ -209,23 +205,6 @@ export class GenerateConversationStreamUseCase {
       await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
       assistantPersisted = true;
 
-      if (agent.type !== AgentType.SYSTEM) {
-        await this.captureImprovementSignal({
-          type: ImprovementSignalType.EXECUTION_RESULT,
-          scopeType: MemoryScopeType.CONVERSATION,
-          scopeId: conversationId,
-          content: generation.text || 'Conversation generation completed.',
-          source: 'message.generateConversationStream',
-          conversationId,
-          metadata: {
-            agentId: input.agentId,
-            projectId: input.projectId ?? null,
-            usage: generation.usage ?? null,
-            finishReason: generation.finishReason ?? null,
-          },
-        });
-      }
-
       this.fireEventTrigger.execute(TriggerType.CONVERSATION_END, `Conversation ${conversationId} completed.`).catch(() => {});
 
       await this.conversationService.touch(conversationId);
@@ -265,14 +244,6 @@ export class GenerateConversationStreamUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
-  }
-
-  private async captureImprovementSignal(input: Parameters<ImprovementSignalContract['create']>[0]): Promise<void> {
-    try {
-      await this.improvementSignals.create(input);
-    } catch (error) {
-      this.logger.warn(`Failed to capture improvement signal: ${this.errorMessage(error)}`);
-    }
   }
 
   private async resolveConversationId(input: {

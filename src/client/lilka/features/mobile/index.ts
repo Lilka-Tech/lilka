@@ -1,1 +1,0 @@
-export { MobilePage } from './MobilePage';

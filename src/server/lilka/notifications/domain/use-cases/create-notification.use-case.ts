@@ -29,8 +29,6 @@ export class CreateNotificationUseCase {
     const map: Record<NotificationType, boolean> = {
       [NotificationType.TASK_COMPLETED]: prefs.taskCompleted,
       [NotificationType.TASK_FAILED]: prefs.taskFailed,
-      [NotificationType.BOARD_TASK_AWAITING]: prefs.boardTaskAwaiting,
-      [NotificationType.IMPROVEMENT_PROPOSAL]: prefs.improvementProposal,
       [NotificationType.TRIGGER_FAILED]: prefs.triggerFailed,
     };
     return map[type] ?? true;

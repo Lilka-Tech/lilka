@@ -53,7 +53,6 @@ const BASE_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName 
   { id: 'cowork', label: 'Arquivos', icon: 'Cowork' },
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
   { id: 'recordings', label: 'Gravações', icon: 'PlayO' },
-  { id: 'board', label: 'Quadro', icon: 'Flag' },
 ];
 
 const SHARED_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [

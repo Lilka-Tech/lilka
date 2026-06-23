@@ -9,6 +9,7 @@ import { ToolRegistryContract } from './domain/contracts/tool-registry.contract'
 import { ToolEntity } from './domain/entities/tool.entity';
 import { ToolGroupEntity } from './domain/entities/tool-group.entity';
 import { ToolRepository } from './domain/repositories/tool.repository';
+import { BackgroundProcessRegistry } from './domain/services/background-process-registry.service';
 import { GitValidationService } from './domain/services/git-validation.service';
 import { HttpValidationService } from './domain/services/http-validation.service';
 import { ToolDiscoveryService } from './domain/services/tool-discovery.service';
@@ -90,6 +91,7 @@ import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     DiscoveryToolSetBuilder,
+    BackgroundProcessRegistry,
   ],
   exports: [
     QueryToolsUseCase,
@@ -103,6 +105,7 @@ import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
     ToolDiscoveryService,
     WorkspaceToolDispatcher,
     DiscoveryToolSetBuilder,
+    BackgroundProcessRegistry,
     BashAdapter,
     ToolRepository,
   ],
