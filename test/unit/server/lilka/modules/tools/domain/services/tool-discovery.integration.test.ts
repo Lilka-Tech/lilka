@@ -56,8 +56,12 @@ describe('ToolDiscoveryService (integration with real registry)', () => {
     new MockFileWriteToolsProvider() as unknown as FileWriteToolsProvider,
     new MockDirToolsProvider() as unknown as DirToolsProvider,
     new MockGitToolsProvider() as unknown as GitToolsProvider,
-    { build: () => ({}) } as any,
-    { build: () => ({}) } as any,
+    { build: () => ({}) } as any, // shellToolsProvider
+    { build: () => ({}) } as any, // computerUseToolsProvider
+    { build: () => ({}) } as any, // codeToolsProvider
+    { build: () => ({}) } as any, // astGrepToolsProvider
+    { build: () => ({}) } as any, // lspToolsProvider
+    { build: () => ({}) } as any, // dapToolsProvider
   );
   const dispatcher = new WorkspaceToolDispatcher(createPinoLoggerMock() as any, registry);
   const mcpToolClient = {

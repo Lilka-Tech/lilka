@@ -98,6 +98,7 @@
         "postcss": "^8.5.9",
         "tailwindcss": "^3.4.0",
         "typescript": "^5.7.3",
+        "typescript-language-server": "^5.3.0",
         "vite": "^8.0.1",
         "vite-plugin-electron": "^0.29.1",
         "vite-plugin-electron-renderer": "^0.14.7",
@@ -1863,6 +1864,8 @@
     "typeorm-zod": ["typeorm-zod@1.0.0", "", { "dependencies": { "chokidar": "^4.0.3", "commander": "^14.0.1", "fast-glob": "^3.3.3", "reflect-metadata": "^0.2.2", "typeorm": "^0.3.26" }, "peerDependencies": { "zod": "^3.20.0" }, "bin": { "typeorm-zod-codegen": "bin/cli.js" } }, "sha512-Pn40JMDzktksfFR9tlsthVEDIRre9wbQkizyDLAE3/RgxYlP6xKnzOQjwBk01pVujCfjtE5ft5y3/bnPmMb82Q=="],
 
     "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
+
+    "typescript-language-server": ["typescript-language-server@5.3.0", "", { "bin": { "typescript-language-server": "lib/cli.mjs" } }, "sha512-5puofxZHgFdAYtfNpmwCAvgtaYgg8wrUnH30m7Ze3QuguId5RNRadKASpOpyDxTyUdAF51FjhTdjntLw/EuWcQ=="],
 
     "uid": ["uid@2.0.2", "", { "dependencies": { "@lukeed/csprng": "^1.0.0" } }, "sha512-u3xV3X7uzvi5b1MncmZo3i2Aw222Zk1keqLA1YkHldREkAhAqi65wuPfe7lHx8H/Wzy+8CE7S7uS3jekIM5s8g=="],
 
