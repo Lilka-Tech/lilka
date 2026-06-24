@@ -8,6 +8,7 @@ import { QueryModelByIdUseCase } from '../../domain/use-cases/query-model-by-id.
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
 import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-models-by-provider.use-case';
 import { UpdateModelUseCase } from '../../domain/use-cases/update-model.use-case';
+import { EstimateCostUseCase } from '../../domain/use-cases/estimate-cost.use-case';
 import {
   type CreateModelInput,
   CreateModelSchema,
@@ -19,6 +20,8 @@ import {
   QueryModelByIdSchema,
   type QueryModelsByProviderInput,
   QueryModelsByProviderSchema,
+  type EstimateCostInput,
+  EstimateCostSchema,
   type UpdateModelInput,
   UpdateModelSchema,
 } from '../dtos/model.dto';
@@ -34,6 +37,7 @@ export class ModelRouter {
     private readonly createModelUseCase: CreateModelUseCase,
     private readonly updateModelUseCase: UpdateModelUseCase,
     private readonly deleteModelUseCase: DeleteModelUseCase,
+    private readonly estimateCostUseCase: EstimateCostUseCase,
   ) {}
 
   @Query({
@@ -94,6 +98,19 @@ export class ModelRouter {
     const model = await this.updateModelUseCase.execute(id, updateData);
 
     return model;
+  }
+
+
+  @Query({
+    input: EstimateCostSchema,
+    output: z.number().optional(),
+  })
+  async estimateCost(@Input() data: EstimateCostInput): Promise<number | undefined> {
+    this.logger.info(`Estimating cost for model ${data.id}`);
+
+    const cost = await this.estimateCostUseCase.execute(data.id, data.inputTokens, data.outputTokens);
+
+    return cost;
   }
 
   @Mutation({

@@ -5,6 +5,7 @@ import { QueryModelByIdUseCase } from '@/server/lilka/models/domain/use-cases/qu
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { QueryModelsByProviderUseCase } from '@/server/lilka/models/domain/use-cases/query-models-by-provider.use-case';
 import { SyncProviderModelsUseCase } from '@/server/lilka/models/domain/use-cases/sync-provider-models.use-case';
+import { EstimateCostUseCase } from '@/server/lilka/models/domain/use-cases/estimate-cost.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { createTestApp, modules } from '../setup';
@@ -16,6 +17,7 @@ let queryModelByIdUc: QueryModelByIdUseCase;
 let queryModelsUc: QueryModelsUseCase;
 let queryModelsByProviderUc: QueryModelsByProviderUseCase;
 let syncProviderModelsUc: SyncProviderModelsUseCase;
+let estimateCostUc: EstimateCostUseCase;
 let createProvider: CreateProviderUseCase;
 let providerId: any;
 
@@ -27,6 +29,7 @@ beforeAll(async () => {
   queryModelsUc = app.get(QueryModelsUseCase);
   queryModelsByProviderUc = app.get(QueryModelsByProviderUseCase);
   syncProviderModelsUc = app.get(SyncProviderModelsUseCase);
+  estimateCostUc = app.get(EstimateCostUseCase);
   createProvider = app.get(CreateProviderUseCase);
 
   const provider = await createProvider.execute({
@@ -75,6 +78,23 @@ describe('Models module integration', () => {
   it('syncs provider models', async () => {
     const result = await syncProviderModelsUc.execute(providerId, ['gpt-4', 'gpt-3.5-turbo']);
     expect(result.created).toBeGreaterThanOrEqual(0);
+  });
+
+
+  it('estimates cost for a model', async () => {
+    // We already have a model created in the previous step
+    // update the model to have prices
+    const updateModelUc = app.get(require('@/server/lilka/models/domain/use-cases/update-model.use-case').UpdateModelUseCase);
+    await updateModelUc.execute(modelId, {
+      pricePerMTokensIn: 10,
+      pricePerMTokensOut: 20,
+    });
+
+    const cost = await estimateCostUc.execute(modelId, 100000, 50000);
+    // (100000 / 1000000) * 10 = 1
+    // (50000 / 1000000) * 20 = 1
+    // 1 + 1 = 2
+    expect(cost).toBe(2);
   });
 
   it('deletes a model', async () => {
