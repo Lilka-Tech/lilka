@@ -48,6 +48,7 @@ interface GenerateStreamParams {
     agencyId: string | null;
   };
   abortSignal?: AbortSignal;
+  onContextReady?: (context: any) => Promise<void> | void;
 }
 
 type ParsedFilePrompt = Extract<ParsedUserPrompt, { type: 'file' }>;
@@ -126,6 +127,23 @@ export class AiAdapter implements AiContract {
 
         const result = await this.buildStreamResult(settings, message, model, tools, systemPrompt, providerOptions);
         this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
+
+        if (index === 0 && params.onContextReady) {
+          try {
+            await params.onContextReady({
+              systemPrompt,
+              messages: message,
+              tools: Object.keys(tools).map((name) => {
+                const t = tools[name] as any;
+                return { name, description: t.description || '', parameters: t.parameters || t.inputSchema || {} };
+              }),
+              modelConfig: providerOptions,
+              timestamp: new Date().toISOString(),
+            });
+          } catch (err) {
+            this.logger.error(`Failed to invoke onContextReady: ${err}`);
+          }
+        }
 
         yield* this.processStream(agent, model, params.userSettings, result, state, params.abortSignal);
         yield* this.tryFallbackText(result, state);

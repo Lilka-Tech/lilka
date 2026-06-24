@@ -370,7 +370,11 @@ function mergePendingUserMessage(messages: ConversationMessage[], pending: Conve
 function messageText(message: ConversationMessage): string {
   if (typeof message.content === 'string') return message.content;
   return message.content
-    .map((part) => (part.type === 'text' ? part.text : (part.name ?? part.url ?? '')))
+    .map((part) => {
+      if (part.type === 'text') return part.text;
+      if (part.type === 'knowledge') return part.source;
+      return (part as any).name ?? (part as any).url ?? '';
+    })
     .join(' ')
     .trim();
 }

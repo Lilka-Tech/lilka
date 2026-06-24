@@ -17,4 +17,7 @@ export function accumulateStepUsage(streamUsage: DomainLanguageModelUsage | unde
   if (input === 0 && output === 0 && (streamUsage.totalTokens ?? 0) > 0) {
     usage.tokensOut += streamUsage.totalTokens as number;
   }
+  if (streamUsage.costUsd != null) {
+    usage.costUsd = (usage.costUsd ?? 0) + streamUsage.costUsd;
+  }
 }

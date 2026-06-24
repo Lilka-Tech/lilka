@@ -22,6 +22,7 @@ export abstract class AiContract {
       agencyId: string | null;
     };
     abortSignal?: AbortSignal;
+    onContextReady?: (context: any) => Promise<void> | void;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;
 
   abstract generateConversationTitle(data: {

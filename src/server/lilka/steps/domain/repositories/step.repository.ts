@@ -29,6 +29,7 @@ export type StepUpdateData = {
   numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
   maxRetries?: number;
+  executionContext?: any;
 };
 
 @Injectable()

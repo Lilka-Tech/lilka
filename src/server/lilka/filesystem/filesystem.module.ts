@@ -47,6 +47,6 @@ import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mappe
       useClass: GrepFileSearchAdapter,
     },
   ],
-  exports: [ReadFileUseCase, ReadFileBinaryUseCase, GetFileStatUseCase],
+  exports: [ReadFileUseCase, ReadFileBinaryUseCase, GetFileStatUseCase, FileSearchContract],
 })
 export class FilesystemModule {}

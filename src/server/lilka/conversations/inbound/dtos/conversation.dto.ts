@@ -26,6 +26,7 @@ export const ConversationMessageContentPartSchema = z.discriminatedUnion('type',
   z.object({ type: z.literal('text'), text: z.string() }),
   ConversationMediaPartSchema.extend({ type: z.literal('image') }),
   ConversationMediaPartSchema.extend({ type: z.literal('file') }),
+  z.object({ type: z.literal('knowledge'), source: z.string(), score: z.number().optional() }),
 ]);
 
 const ConversationMessagePartSchema = z.discriminatedUnion('type', [

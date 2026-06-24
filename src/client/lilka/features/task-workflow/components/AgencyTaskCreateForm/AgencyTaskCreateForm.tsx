@@ -1,12 +1,15 @@
 import { type CSSProperties, type ReactNode, useId, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components/molecules/AttachmentPicker';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
+import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
+import { estimateCost } from '@/client/lilka/utils/cost';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
 type StartMode = 'auto' | 'manual' | 'dependency';
@@ -75,6 +78,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
     subscribeToVisibleTasks: false,
   });
   const [input, setInput] = useState('');
+  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [startMode, setStartMode] = useState<StartMode>('manual');
   const [dependsOnTaskId, setDependsOnTaskId] = useState('');
   const [targetStepId, setTargetStepId] = useState('');
@@ -89,6 +93,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
         onCreated?.(nextTask, { stayOnForm: (variables as Record<string, unknown>).stayOnForm as boolean | undefined });
       }
       setInput('');
+      setAttachments([]);
       setStartMode('manual');
       setDependsOnTaskId('');
       setTargetStepId('');
@@ -108,7 +113,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   const selectedTargetStep = steps.find((step) => step.id === targetStepId) ?? null;
   const selectedInitialStep = steps.find((step) => step.id === startStepId) ?? null;
   const canCreate = !disabled && !createTask.isPending && (startMode !== 'dependency' || Boolean(dependsOnTaskId));
-  const hasDraft = Boolean(input.trim() || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual');
+  const hasDraft = Boolean(input.trim() || attachments.length > 0 || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual');
   const controlsDisabled = disabled || createTask.isPending;
   const inputHelpId = `${formId}-input-help`;
   const errorId = `${formId}-error`;
@@ -123,6 +128,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
       type: TaskType.AGENCY,
       agencyId,
       input: input.trim() || undefined,
+      attachments: attachments.map((a) => ({ path: a.path || (a.file as any)?.path || a.name, mimeType: a.mimeType })),
       autoStart,
       dependsOnTaskId: startMode === 'dependency' ? dependsOnTaskId : undefined,
       targetStepId: startMode === 'dependency' && targetStepId ? targetStepId : undefined,
@@ -133,6 +139,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
 
   const reset = () => {
     setInput('');
+    setAttachments([]);
     setStartMode('manual');
     setDependsOnTaskId('');
     setTargetStepId('');
@@ -174,6 +181,21 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
         <span id={inputHelpId} style={helpTextStyle}>
           Pode ficar vazio; nesse caso a tarefa começa com o contexto da agência e da coluna selecionada.
         </span>
+        {attachments.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+            {attachments.map((a) => (
+              <FileAttachmentChip
+                key={a.id}
+                name={a.name}
+                extension={a.extension}
+                onRemove={() => setAttachments((atts) => atts.filter((x) => x.id !== a.id))}
+              />
+            ))}
+          </div>
+        )}
+        <div style={{ marginTop: 4 }}>
+          <AttachmentPicker disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
+        </div>
       </label>
 
       <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
@@ -290,19 +312,36 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-        <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
-          Limpar
-        </Button>
-        <Button variant="ghost" size="sm" disabled={!canCreate} onClick={() => submit(false)} aria-describedby={localError ? errorId : undefined}>
-          <Icon name="Plus" size="sm" /> {createTask.isPending ? 'Criando...' : 'Criar task'}
-        </Button>
-        <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
-          <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
-        </Button>
-        <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true, true)} aria-describedby={localError ? errorId : undefined}>
-          <Icon name="Refresh" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar + nova task'}
-        </Button>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            fontSize: 11.5,
+            color: 'var(--lk-fg-3)',
+            background: 'var(--lk-bg)',
+            padding: '4px 8px',
+            borderRadius: 6,
+            border: '1px solid var(--lk-border)',
+          }}
+        >
+          <Icon name="Dollar" size="sm" style={{ marginRight: 4, opacity: 0.7 }} />
+          Est. Max Cost: <strong style={{ color: 'var(--lk-fg)', marginLeft: 4, fontWeight: 700 }}>{estimateCost(input.length, 'gpt-4o')}</strong>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+          <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
+            Limpar
+          </Button>
+          <Button variant="ghost" size="sm" disabled={!canCreate} onClick={() => submit(false)} aria-describedby={localError ? errorId : undefined}>
+            <Icon name="Plus" size="sm" /> {createTask.isPending ? 'Criando...' : 'Criar task'}
+          </Button>
+          <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
+            <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
+          </Button>
+          <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true, true)} aria-describedby={localError ? errorId : undefined}>
+            <Icon name="Refresh" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar + nova task'}
+          </Button>
+        </div>
       </div>
     </div>
   );

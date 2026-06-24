@@ -19,7 +19,7 @@ export interface MockApi {
 }
 
 export const test = base.extend<{ mockApi: MockApi }>({
-  mockApi: async (_fixtures, use) => {
+  mockApi: async ({}, use) => {
     const serverUrl = getServerUrl();
     const api: MockApi = {
       async registerFixture(agentName, fixture) {

@@ -2,6 +2,7 @@ import { type ChangeEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
+import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components/molecules/AttachmentPicker';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
@@ -12,7 +13,9 @@ export interface ChatComposerAttachment {
   name: string;
   extension: string;
   size: number;
-  file: File;
+  file?: File;
+  path?: string;
+  mimeType?: string;
 }
 
 export interface ChatComposerProps {
@@ -65,7 +68,6 @@ export function ChatComposer({
   };
 
   const [assistIndex, setAssistIndex] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const { textareaRef, resizeTextarea } = useAutoResizeTextarea(text);
   const assist = usePromptAssist({ value: text, fileCandidates });
   const assistOpen = assist.isOpen && assistIndex < assist.options.length;
@@ -122,21 +124,8 @@ export function ChatComposer({
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
-  const handleFilesSelected = (e: ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    const next: ChatComposerAttachment[] = [];
-    for (const file of Array.from(files)) {
-      next.push({
-        id: `${file.name}-${file.lastModified}-${file.size}`,
-        name: file.name,
-        extension: extractExtension(file.name),
-        size: file.size,
-        file,
-      });
-    }
-    handleAttachmentsChange([...attachments, ...next]);
-    e.target.value = '';
+  const handleAttachmentsSelected = (next: AttachmentItem[]) => {
+    handleAttachmentsChange([...attachments, ...(next as ChatComposerAttachment[])]);
   };
 
   const removeAttachment = (id: string) => {
@@ -196,17 +185,7 @@ export function ChatComposer({
             aria-label="Mensagem"
           />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={disabled}
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Anexar arquivo"
-              style={{ minHeight: 44 }}
-            >
-              <Icon name="Folder" size="sm" /> Anexar
-            </Button>
-            <input ref={fileInputRef} type="file" multiple hidden onChange={handleFilesSelected} aria-hidden="true" tabIndex={-1} />
+            <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} />
             <div style={{ flex: 1 }} />
             {showAgentPicker && (
               <AgentPicker agents={agents} value={selectedAgentId} onChange={(agentId) => onAgentChange?.(agentId)} disabled={disabled} compact />

@@ -1,67 +1,5 @@
 # Features Roadmap — Análise de Escopo
 
-## Features Candidatas à Remoção
-
-### 1. Scout (Cowork AI Classification)
-
-**O que é:** Sistema que roda em background classificando arquivos com LLM, sugere reorganização, detecta duplicatas, e oferece "smart folder views".
-
-**Por que remover:**
-- Complexidade alta (scheduler em background, provider dedicado, env vars exclusivas) para valor questionável
-- Devs já têm organização própria — o que eles precisam é navegar e operar nos arquivos, não que a AI reorganize por eles
-- O Cowork como file manager pode continuar existindo sem a camada AI de classificação
-- Consome tokens do usuário em background sem ação explícita
-- O .gitignore + tree view + search já resolvem 90% da necessidade de organização
-
-**Impacto da remoção:** Manter a feature Cowork como file manager simples (sem Scout), removendo:
-- `SCOUT_*` env vars e scheduler
-- Lógica de classificação AI em background
-- Smart folders / duplicate detection
-- A view de Cowork fica como explorador de arquivos + operações básicas
-
----
-
-### 2. Mobile
-
-**O que é:** Interface responsiva mobile para acessar o workspace pelo celular.
-
-**Por que remover:**
-- O produto é declaradamente "desktop-class" — é um IDE/workspace denso
-- Ninguém configura pipelines multi-agente ou edita código no celular
-- O custo de manter responsividade real para todas as features é alto
-- Chat mobile pode ter valor, mas manter a feature inteira é desproporcional ao uso
-
-**Alternativa:** Se mobile for necessário no futuro, considerar um app separado focado apenas em chat + monitoramento de execuções (read-only para o resto).
-
----
-
-### 3. Improvements (AI-driven suggestions)
-
-**O que é:** Subsistema complexo com signals, proposals, revisions, e policies que avalia tasks completadas e sugere melhorias automaticamente.
-
-**Por que questionar:**
-- É um sistema autônomo que gera sugestões sem o usuário pedir
-- Pode ser substituído por um agente dedicado que o usuário invoca quando quiser (via chat)
-- Adiciona 5+ entities, vários use-cases, e integração no lifecycle de tasks
-- O usuário pode configurar um agente com prompt de "revisor" que faz o mesmo trabalho sob demanda
-
-**Decisão:** Questionar se vale a complexidade. Se o diferencial do produto é orquestração explícita e inspectable, um sistema que roda "por conta" pode ir contra a filosofia.
-
----
-
-### 4. Triggers (Cron/Watcher automations)
-
-**O que é:** Automações agendadas (cron) e watchers que disparam tasks/agencies automaticamente.
-
-**Por que questionar:**
-- Adiciona scheduler + filesystem watcher integration
-- Pode ser substituído por MCPs ou scripts externos que chamam a API
-- Porém: se agencies são o core do produto, ter triggers nativos faz sentido para "self-operating workflows"
-
-**Decisão:** Manter se agencies/automation for diferencial. Remover se o foco for workspace manual (dev-in-the-loop).
-
----
-
 ## Features que Fazem Sentido Adicionar
 
 ### 1. Prompt Library & Versioning
@@ -135,52 +73,163 @@
 
 ---
 
-### 6. Agent Templates / Starter Kits
+## Inventário Atual de Tools (baseline)
 
-**O que seria:** Agentes pré-configurados para tarefas comuns: "Code Reviewer", "PR Writer", "Test Generator", "Documentation Writer", "Refactor Assistant". O usuário instala do marketplace ou cria a partir de templates.
+Antes de planejar novas features, o catálogo **já existente** em `ToolRegistryAdapter` + `LilkaToolsOrchestrator` cobre muito do que benchmarks como oh-my-pi listam — mas com qualidade/descrição desigual e lacunas pontuais em **edição de código** e **code intelligence para agentes**.
 
-**Por que faz sentido:**
-- Reduz time-to-value — o dev não precisa configurar tudo do zero
-- O marketplace existe mas pode ser enriquecido com templates oficiais
-- Incentiva boas práticas na configuração de agentes
-- Cria um ecossistema (community templates)
+### System tools (`tools/outbound/tools/system/`)
 
-**Complexidade:** Baixa. São presets de configuração de agente (prompt + tools + model) com import/export.
+| Grupo | Tools | Notas |
+|---|---|---|
+| **Filesystem — read** | `file_read`, `file_read_range`, `file_line_count`, `file_stat`, `file_diff`, `file_list`, `dir_list` | `file_read_range` já cobre leitura por linhas; não existe equivalente de **write por range** |
+| **Filesystem — write** | `file_write`, `file_create`, `file_append`, `file_replace_text` | `file_replace_text` substitui **todas** as ocorrências — frágil para código |
+| **Filesystem — ops** | `file_delete`, `file_move`, `file_copy`, `file_rename`, `file_search`, `file_find`, `dir_create` | `file_search` faz match exato lendo arquivos recursivamente; `GrepFileSearchAdapter` (grep -rn) existe no módulo filesystem mas **não está ligado** a nenhuma tool |
+| **Git** | 20+ tools (`git_status`, `git_diff`, `git_commit`, branches, remotes, stash, tags, clone…) | Cobertura forte; equivalente parcial ao `github` do oh-my-pi via shell/MCP |
+| **Shell** | `run_shell` | PTY, timeout, background via `blocking: false` |
+| **AI / coordenação** | `spawn_subagent`, `spawn_subagent_team`, `check_process`, `await_process` | Background jobs parciais; sem `todo`/`ask` estruturados como tools |
+| **Computer use** | `computer_screenshot`, `computer_click`, …, `computer_get_accessibility_tree` | Automação de desktop nativa — abordagem diferente do `browser` headless do oh-my-pi |
+| **General** | `http_request`, `calculate`, `json_parse` | — |
+| **Discovery** | `search_tools`, `execute_tool`, `find_mcp`, `execute_mcp` | Proxies runtime; não persistidos no DB |
 
----
+### Workspace tools (`tools/outbound/tools/lilka/`)
 
-### 7. Workspace Sync (Multi-device)
+Agents, agencies, steps, tasks, projects, skills, MCPs, memories, triggers, commands, conversations, models — CRUD e execução do próprio Lilka. Memory tools (`query_memories`, `create_memory`, …) já cobrem o papel de `retain`/`recall`/`reflect` do oh-my-pi, com escopo mais rico (MemPalace + profiles).
 
-**O que seria:** Sincronizar configuração do workspace (agents, agencies, providers, themes, skills) entre máquinas do mesmo usuário. Hoje o SQLite é local — se o dev usa 2 máquinas, precisa reconfigurar tudo.
+### O que **não** existe hoje (lacunas reais)
 
-**Por que faz sentido:**
-- Devs usam desktop + laptop
-- A Remote API já existe — pode servir como backend de sync
-- Diferencial versus ferramentas que são puramente local (Cursor)
-- Projects já tem um `project-sync-notifier` — a infra parece parcialmente pronta
-
-**Complexidade:** Alta. Conflict resolution, sync protocol, partial sync.
-
----
-
-### 8. Structured Output Validation
-
-**O que seria:** Permitir definir schemas (JSON Schema, Zod) para outputs esperados de agentes/steps. Se o output não conformar, retry automático ou flag para o dev.
-
-**Por que faz sentido:**
-- Agencies que produzem dados estruturados (JSON, code, configs) precisam de garantia de formato
-- Hoje o dev precisa verificar manualmente se o output está correto
-- Reduz taxa de falha em pipelines automatizados
-- Zod já está no stack — é natural
-
-**Complexidade:** Baixa-Média. Schema definition por step, validação no pipeline de execução.
+| Lacuna | Impacto |
+|---|---|
+| Edição por range/hashline | Agentes dependem de `file_replace_text` ou rewrite total via `file_write` |
+| `ast_grep` / `ast_edit` | Refactors semânticos impossíveis de forma confiável |
+| `project_structure` | Só `dir_list`/`file_list` flat; sem mapa de imports/exports/deps |
+| LSP exposto ao agente | `LspAdapter` alimenta o **editor** via tRPC subscription; zero tools LSP |
+| DAP | Inexistente |
+| Search robusto como tool | Infra grep existe; tool exposta é naive |
+| Preview/resolve de edits | Sem fila de preview antes de apply |
+| Recordings → agente | Backend + UI de gravação existem; sem picker/anexo em chat ou agency task |
 
 ---
 
-9: UI para Recordings
+### 6. Project Recordings → Agent Attachments
 
-- onde o usuário pode ver os recordings atrelados ao projeto
-- pode também enviar para análise especifica de um agente (podemos criar um agente feito para analisar a gravação e criar um resumo utilizável para o usuário e outros agentes, podendo criar esse resumo e por exemplo acionar um agente que cria tasks via mcp)
+**O que seria:** Fechar o loop entre gravações de projeto e agentes. Hoje `ProjectRecordingsView` já grava, lista e reproduz vídeos; `LocalAttachmentResolverService` já resolve arquivos locais por path para modelos com suporte nativo (vídeo/imagem) ou fallback textual.
+
+**Estado atual:**
+- ✅ `RecordingEntity`, CRUD, storage em `/api/recordings/{projectId}/{filename}`
+- ✅ Chat/Cowork: composer com attachments (`useAttachments`, upload por path)
+- ✅ Pipeline de step: `GenerateTaskStepMessageUseCase` aceita `attachments?: { path }[]`
+- ❌ `AgencyTaskCreateForm` só envia `input` texto — sem attachments
+- ❌ `TaskEntity` não persiste attachments; task execution não propaga anexos ao primeiro step
+- ❌ Sem picker de recordings existentes no composer
+
+**Por que faz sentido:**
+- Bugs visuais, demos e regressões de UI são contexto que texto não captura
+- A infra de attachment já existe — é integração de produto, não greenfield
+
+**Escopo mínimo:**
+1. Picker "Anexar gravação" no chat composer e no form de agency task
+2. Resolver path do recording → `{ path }` compatível com `LocalAttachmentResolverService`
+3. Estender `createTask` / `TaskEntity` (ou pass-through no execute) para anexos no input do step inicial
+4. Validar delivery `native` vs `text` para modelos sem modality de vídeo
+
+**Fora de escopo (P3):** transcrição automática de vídeo.
+
+**Complexidade:** Média.
+
+---
+
+### 7. Code Operations Tools (epic única)
+
+**O que seria:** Uma única iniciativa de engenharia para elevar as tools de código do Lilka — unificando hashline edits, AST, estrutura de projeto e melhorias de search — em vez de features separadas que competem pelo mesmo módulo (`filesystem` group, `FileWriteToolsProvider`, prompts de agente).
+
+**Por que faz sentido:**
+- O catálogo base **já existe** (read/write/git/shell); o gargalo não é "faltam 40 tools", e sim **qualidade e precisão** das operações de código
+- Hashline, AST e project structure compartilham infra (validação de path, preview, output legível para LLM, testes e2e em `filesystem.e2e.test.ts`)
+- oh-my-pi é referência de **design de edit/search**, não checklist de copy-paste — Lilka já tem git completo, memory rico, subagents e computer use
+
+**Como integrar (padrão técnico):**
+
+```
+src/server/lilka/tools/outbound/tools/system/code/
+├── hashline-edit.tools.ts      # file_edit_range
+├── ast.tools.ts                # ast_grep, ast_edit (via ast-grep CLI ou lib)
+├── project-structure.tools.ts  # project_structure
+└── search.tools.ts             # file_grep (wrap GrepFileSearchAdapter)
+```
+
+1. **Provider(s)** registrados em `ToolRegistryAdapter` (ou sub-provider `CodeToolsProvider`)
+2. **Sync** via `ToolMetadataSyncSeed` → grupo `filesystem` ou novo grupo `code`
+3. **Permissões** default em `WorkspaceToolsPermissionsSeed` para agentes de código
+4. **Prompts** em `agent-system.prompts.ts`: hierarquia clara — `file_edit_range` > `ast_edit` > `file_replace_text` > `file_write`
+5. **Testes** unit + e2e por tool; ast-grep como dependência opcional/binário empacotado
+
+**Entregas dentro da epic (ordem sugerida):**
+
+| # | Entrega | Descrição | Depende de |
+|---|---|---|---|
+| 7.1 | `file_grep` | Regex/recursivo via `GrepFileSearchAdapter` existente; deprecar mentalmente `file_search` naive | — |
+| 7.2 | `file_edit_range` | Write por linha:coluna + content-hash + stale recovery; complementa `file_read_range` | — |
+| 7.3 | `project_structure` | Mapa shallow: tree recursiva opcional, exports/imports por linguagem (TS via ts-morph ou LSP symbols), package boundaries | 7.1 útil |
+| 7.4 | `ast_grep` | Queries estruturais tree-sitter | binário ast-grep |
+| 7.5 | `ast_edit` | Rewrite com **preview obrigatório** antes de apply | 7.4 |
+| 7.6 | Hardening | Ajustar descriptions de tools existentes; marcar `file_replace_text` como fallback; docs em `TOOLS.md` | 7.1–7.2 |
+
+**Relação com tools existentes (não duplicar):**
+
+| oh-my-pi | Lilka hoje | Ação nesta epic |
+|---|---|---|
+| `read` | `file_read`, `file_read_range`, `file_stat` | Manter; melhorar cross-references nos descriptions |
+| `write` | `file_write`, `file_create`, `file_append` | Manter |
+| `edit` (hashline) | `file_replace_text` only | **Adicionar** `file_edit_range` |
+| `search` | `file_search` (weak) + `run_shell rg` | **Adicionar** `file_grep`; manter shell como escape hatch |
+| `find` | `file_find` (substring) | Manter; considerar glob no futuro |
+| `ast_grep` / `ast_edit` | — | **Adicionar** |
+| `lsp` | Editor only (feature 8) | Fora desta epic |
+| `debug` | — | Fora desta epic (feature 9) |
+
+**Complexidade:** Alta no conjunto; **7.1 + 7.2** são Média e entregam valor imediato. **7.4 + 7.5** são o bulk do esforço.
+
+---
+
+### 8. LSP Tools for Agents
+
+**O que seria:** Ponte entre o `LspAdapter` existente (TS/JS/Python/Rust, usado pelo editor Code via `lspRouter.subscribeLsp`) e tools operacionais para agentes.
+
+**Estado atual:**
+- ✅ Processos LSP managed, strategies por linguagem, subscription tRPC para UI
+- ❌ Nenhuma tool em `ToolRegistryAdapter` chama LSP
+- ❌ Agente não recebe diagnostics após editar arquivo
+
+**Por que faz sentido (e por que é feature separada da 7):**
+- LSP é **serviço de longa duração** (process spawn, cache, rootPath) — integração diferente de ast-grep ou hashline
+- Complementa a epic 7: hashline/AST editam texto/estrutura; LSP valida tipos/imports/diagnostics
+
+**Escopo mínimo:**
+- Tools: `lsp_diagnostics`, `lsp_document_symbols`, `lsp_definition`, `lsp_references`
+- Shared session manager reutilizando `LspAdapter` (evitar N processos por tool call)
+- Hook opcional pós-`file_edit_range`/`file_write`: injetar resumo de erros no turno seguinte
+- Respeitar workspace root do projeto ativo + `toolCallPermissions`
+
+**Complexidade:** Média.
+
+---
+
+### 9. Debugger Adapter Protocol (DAP) for Agents
+
+**O que seria:** Runtime debugging para agentes — breakpoints, step, stack, variables — via DAP. Referência: oh-my-pi `debug` tool; Agent Pi.
+
+**Estado atual:** Inexistente. `run_shell` permite debug manual (node --inspect, pdb) mas sem estrutura para LLM.
+
+**Por que faz sentido (e por que é separado de 7 e 8):**
+- DAP exige gerenciamento de processo **em execução**, sessões, timeouts — escopo distinto de edit/search (7) e análise estática (8)
+- Complementa Execution Replay (feature 5): replay = o que o agente fez; DAP = o que o código fez ao rodar
+
+**Escopo mínimo:**
+- Módulo `debug/` espelhando pattern LSP: `DapAdapter` + strategies Node/Python
+- Tool `debug_session` com subcomandos ou params: attach, setBreakpoint, continue, stepIn/Over/Out, evaluate, stackTrace, scopes
+- Output JSON compacto para LLM
+
+**Complexidade:** Alta. MVP: Node/TS + Python apenas.
 
 ---
 
@@ -191,8 +240,25 @@
 | P0 | Context / Knowledge Base | Alto — table stakes | Alto |
 | P1 | Agent Playground | Alto — decisão de modelo | Médio |
 | P1 | Execution Replay & Debug | Alto — filosofia do produto | Médio |
+| P1 | Code Operations Tools — 7.1 + 7.2 (`file_grep`, `file_edit_range`) | Alto — edição/search confiáveis | Médio |
+| P1 | LSP Tools for Agents | Alto — feedback pós-edição | Médio |
+| P2 | Code Operations Tools — 7.3–7.6 (structure, AST, hardening) | Alto — refactors semânticos | Alto |
 | P2 | Run Cost Estimation | Médio — confiança para executar | Médio |
 | P2 | Prompt Library & Versioning | Médio — gestão de assets | Médio |
+| P2 | Project Recordings → Attachments | Médio — contexto visual | Médio |
 | P2 | Structured Output Validation | Médio — reliability | Baixo |
+| P3 | Debugger Adapter Protocol (DAP) | Médio — debugging runtime | Alto |
 | P3 | Agent Templates / Starter Kits | Médio — onboarding | Baixo |
 | P3 | Workspace Sync | Médio — multi-device | Alto |
+
+### Fora do roadmap imediato (já coberto ou via MCP/skills)
+
+| Capability | Cobertura Lilka |
+|---|---|
+| Git / repo ops | 20+ git tools nativas |
+| Memory retain/recall/reflect | Memory Manager + 6 workspace tools |
+| Subagents / parallel work | `spawn_subagent`, `spawn_subagent_team` |
+| Browser automation | `computer_*` tools + MCP browser skills |
+| Web search / GitHub API | MCP servers, skills, `run_shell gh` |
+| Session checkpoint/rewind | Não first-party; memories parcialmente substituem |
+| Structured `ask` / session `todo` | UX de chat; não tools dedicadas hoje |

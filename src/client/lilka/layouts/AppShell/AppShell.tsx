@@ -20,6 +20,7 @@ const CoworkPage = lazy(() => import('@/client/lilka/features/cowork/index.js').
 const CodePage = lazy(() => import('@/client/lilka/features/code/index.js').then((m) => ({ default: m.CodePage })));
 const AgentsPage = lazy(() => import('@/client/lilka/features/agents/AgentsPage.js').then((m) => ({ default: m.AgentsPage })));
 const AgenciesPage = lazy(() => import('@/client/lilka/features/agencies/AgenciesPage.js').then((m) => ({ default: m.AgenciesPage })));
+const PromptsPage = lazy(() => import('@/client/lilka/features/prompts/PromptsPage.js').then((m) => ({ default: m.PromptsPage })));
 const ProjectsPage = lazy(() => import('@/client/lilka/features/projects/ProjectsPage.js').then((m) => ({ default: m.ProjectsPage })));
 const ProjectWorkspaceLayout = lazy(() =>
   import('@/client/lilka/features/projects/ProjectWorkspaceLayout.js').then((m) => ({ default: m.ProjectWorkspaceLayout })),
@@ -27,6 +28,8 @@ const ProjectWorkspaceLayout = lazy(() =>
 const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').then((m) => ({ default: m.LogsPage })));
 const InboxPage = lazy(() => import('@/client/lilka/features/inbox/InboxPage.js').then((m) => ({ default: m.InboxPage })));
 const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
+const PlaygroundPage = lazy(() => import('@/client/lilka/features/playground/index.js').then((m) => ({ default: m.PlaygroundPage })));
+const KnowledgePage = lazy(() => import('@/client/lilka/features/knowledge/KnowledgePage.js').then((m) => ({ default: m.KnowledgePage })));
 
 const isAppMode = (value: string): value is AppMode => (APP_MODES as readonly string[]).includes(value);
 
@@ -225,6 +228,16 @@ function AppShellRoutes() {
               }
             />
             <Route
+              path="/prompts/*"
+              element={
+                <FeatureErrorBoundary feature="Prompts">
+                  <Suspense fallback={<RouteFallback title="Abrindo Prompts" />}>
+                    <PromptsPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
+              }
+            />
+            <Route
               path="/projects"
               element={
                 <FeatureErrorBoundary feature="Projects">
@@ -240,6 +253,26 @@ function AppShellRoutes() {
                 <FeatureErrorBoundary feature="Project Workspace">
                   <Suspense fallback={<RouteFallback title="Abrindo workspace do projeto" />}>
                     <ProjectWorkspaceLayout />
+                  </Suspense>
+                </FeatureErrorBoundary>
+              }
+            />
+            <Route
+              path="/playground/*"
+              element={
+                <FeatureErrorBoundary feature="Playground">
+                  <Suspense fallback={<RouteFallback title="Abrindo Playground" />}>
+                    <PlaygroundPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
+              }
+            />
+            <Route
+              path="/knowledge/*"
+              element={
+                <FeatureErrorBoundary feature="Knowledge">
+                  <Suspense fallback={<RouteFallback title="Abrindo Conhecimento" />}>
+                    <KnowledgePage />
                   </Suspense>
                 </FeatureErrorBoundary>
               }

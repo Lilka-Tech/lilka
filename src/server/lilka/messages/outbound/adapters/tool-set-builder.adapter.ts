@@ -217,9 +217,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const { processId } = this.backgroundProcessRegistry.register(
         toolName,
         (childAbortSignal) => {
-          const mergedSignal = parentAbortSignal
-            ? AbortSignal.any([parentAbortSignal, childAbortSignal])
-            : childAbortSignal;
+          const mergedSignal = parentAbortSignal ? AbortSignal.any([parentAbortSignal, childAbortSignal]) : childAbortSignal;
           return executeFn(args, mergedSignal);
         },
         parentAbortSignal,
@@ -230,9 +228,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   }
 
   private isLongRunningTool(name: string): boolean {
-    return (SUBAGENT_TOOL_NAMES as readonly string[]).includes(name)
-      || name === 'run_shell'
-      || name === 'execute_skill_script';
+    return (SUBAGENT_TOOL_NAMES as readonly string[]).includes(name) || name === 'run_shell' || name === 'execute_skill_script';
   }
 
   private withBlockingParam(schema: Record<string, unknown>): Record<string, unknown> {
