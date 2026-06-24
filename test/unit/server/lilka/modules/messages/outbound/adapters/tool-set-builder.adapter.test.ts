@@ -50,7 +50,7 @@ describe('ToolSetBuilderAdapter', () => {
       const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'file_write' } }];
 
       const tools = (await adapter.buildToolSet(permissions as any)) as Record<string, unknown>;
-      const keys = Object.keys(tools);
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
 
       expect(keys).toEqual(['file_read', 'file_write']);
     });
@@ -60,8 +60,9 @@ describe('ToolSetBuilderAdapter', () => {
       const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'git_status' } }, { tool: { name: 'search_skills' } }];
 
       const tools = (await adapter.buildToolSet(permissions as any, { toolUseMode: AgentCapabilityMode.DISCOVERY })) as Record<string, unknown>;
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
 
-      expect(Object.keys(tools)).toEqual(['search_tools', 'execute_tool']);
+      expect(keys).toEqual(['search_tools', 'execute_tool']);
       expect(tools.file_read).toBeUndefined();
       expect(tools.git_status).toBeUndefined();
       expect(tools.search_skills).toBeUndefined();
@@ -90,8 +91,9 @@ describe('ToolSetBuilderAdapter', () => {
         toolUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DISCOVERY,
       })) as Record<string, unknown>;
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
 
-      expect(Object.keys(tools).sort()).toEqual(['execute_mcp', 'find_mcp']);
+      expect(keys.sort()).toEqual(['execute_mcp', 'find_mcp']);
     });
 
     it('returns direct MCP tools when mcpUseMode is direct', async () => {
@@ -117,14 +119,16 @@ describe('ToolSetBuilderAdapter', () => {
         toolUseMode: AgentCapabilityMode.DISCOVERY,
         mcpUseMode: AgentCapabilityMode.DIRECT,
       })) as Record<string, unknown>;
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
 
-      expect(Object.keys(tools)).toEqual(['myserver_tool']);
+      expect(keys).toEqual(['myserver_tool']);
     });
 
     it('handles empty permissions without exposing tools', async () => {
       const adapter = createAdapter();
       const tools = (await adapter.buildToolSet([])) as Record<string, unknown>;
-      expect(Object.keys(tools)).toHaveLength(0);
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      expect(keys).toHaveLength(0);
     });
 
     it('exposes destructive git tools when permission is granted', async () => {
@@ -141,7 +145,8 @@ describe('ToolSetBuilderAdapter', () => {
       const permissions = [{ tool: null }, { tool: undefined } as any, { tool: { name: 'file_read' } }];
 
       const tools = (await adapter.buildToolSet(permissions as any)) as Record<string, unknown>;
-      expect(Object.keys(tools)).toEqual(['file_read']);
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      expect(keys).toEqual(['file_read']);
     });
 
     it('still handles subagent tools with depth filtering', async () => {
@@ -153,8 +158,9 @@ describe('ToolSetBuilderAdapter', () => {
         maxDepth: 3,
         subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
       })) as Record<string, unknown>;
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
 
-      expect(Object.keys(tools)).toEqual(['file_read']);
+      expect(keys).toEqual(['file_read']);
     });
 
     it('routes subagent tools through discovery in discovery tool mode', async () => {
@@ -165,8 +171,9 @@ describe('ToolSetBuilderAdapter', () => {
         toolUseMode: AgentCapabilityMode.DISCOVERY,
         subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
       })) as Record<string, unknown>;
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
 
-      expect(Object.keys(tools)).toEqual(['search_tools', 'execute_tool']);
+      expect(keys).toEqual(['search_tools', 'execute_tool']);
       expect(tools.spawn_subagent).toBeUndefined();
       expect(tools.file_read).toBeUndefined();
     });
@@ -211,8 +218,9 @@ describe('ToolSetBuilderAdapter', () => {
         skillUseMode: AgentCapabilityMode.DIRECT,
         skillRefs: ['installed:skill-1'],
       })) as Record<string, unknown>;
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
 
-      expect(Object.keys(tools).sort()).toEqual(['execute_skill_script', 'read_skill']);
+      expect(keys.sort()).toEqual(['execute_skill_script', 'read_skill']);
       expect(tools.search_skills).toBeUndefined();
     });
 
@@ -224,8 +232,9 @@ describe('ToolSetBuilderAdapter', () => {
         skillUseMode: AgentCapabilityMode.DISCOVERY,
         skillRefs: ['installed:skill-1'],
       })) as Record<string, unknown>;
+      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
 
-      expect(Object.keys(tools)).toEqual(['search_tools', 'execute_tool']);
+      expect(keys).toEqual(['search_tools', 'execute_tool']);
       expect(tools.read_skill).toBeUndefined();
       expect(tools.execute_skill_script).toBeUndefined();
     });

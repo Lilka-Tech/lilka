@@ -33,26 +33,13 @@ export class LspAdapter extends LspContract {
   }
 
   async *subscribeLsp(input: LspEntity, signal?: AbortSignal): AsyncGenerator<LspEntity, void, unknown> {
+    const session = await this.createSession(input, signal);
+    yield* session.stream;
+  }
+
+  async createSession(input: LspEntity, signal?: AbortSignal): Promise<any> {
     const config = await this.resolveConfig(input);
 
-    yield* this.runProcess(input, config, signal);
-  }
-
-  private async resolveConfig(input: LspEntity): Promise<LspEntity> {
-    for (const strategy of this.strategies) {
-      const subscription = strategy.subscribeLsp(input);
-      const result = await subscription.next();
-
-      if (!result.done && result.value.command) {
-        await subscription.return(undefined);
-        return result.value;
-      }
-    }
-
-    throw new BadRequestException(`No LSP strategy found for languageId ${input.languageId}`);
-  }
-
-  private async *runProcess(input: LspEntity, config: LspEntity, signal?: AbortSignal): AsyncGenerator<LspEntity, void, unknown> {
     if (!input.rootPath) throw new BadRequestException('LSP rootPath is required');
     if (!config.command) throw new BadRequestException(`LSP command is required for languageId ${input.languageId}`);
 
@@ -73,27 +60,55 @@ export class LspAdapter extends LspContract {
 
     this.initialize(managed, input, config, rootUri);
 
-    try {
-      while (!managed.destroyed && !signal?.aborted) {
-        while (managed.messages.length > 0) {
-          const message = managed.messages.shift();
-          if (message) yield message;
-        }
-
-        if (managed.destroyed || signal?.aborted) break;
-
-        await new Promise<void>((resolve) => {
-          managed.notify = resolve;
-          if (managed.messages.length > 0 || managed.destroyed || signal?.aborted) {
-            managed.notify = undefined;
-            resolve();
+    const stream = async function* (this: LspAdapter) {
+      try {
+        while (!managed.destroyed && !signal?.aborted) {
+          while (managed.messages.length > 0) {
+            const message = managed.messages.shift();
+            if (message) yield message;
           }
-        });
+
+          if (managed.destroyed || signal?.aborted) break;
+
+          await new Promise<void>((resolve) => {
+            managed.notify = resolve;
+            if (managed.messages.length > 0 || managed.destroyed || signal?.aborted) {
+              managed.notify = undefined;
+              resolve();
+            }
+          });
+        }
+      } finally {
+        signal?.removeEventListener('abort', stop);
+        this.destroyProcess(managed);
       }
-    } finally {
-      signal?.removeEventListener('abort', stop);
-      this.destroyProcess(managed);
+    }.bind(this)();
+
+    return {
+      stream,
+      send: (message: unknown) => {
+        if (!managed.destroyed) {
+          this.writeMessage(managed, message);
+        }
+      },
+      close: () => {
+        this.destroyProcess(managed);
+      },
+    };
+  }
+
+  private async resolveConfig(input: LspEntity): Promise<LspEntity> {
+    for (const strategy of this.strategies) {
+      const subscription = strategy.subscribeLsp(input);
+      const result = await subscription.next();
+
+      if (!result.done && result.value.command) {
+        await subscription.return(undefined);
+        return result.value;
+      }
     }
+
+    throw new BadRequestException(`No LSP strategy found for languageId ${input.languageId}`);
   }
 
   private initialize(managed: ManagedLspProcess, input: LspEntity, config: LspEntity, rootUri: string): void {

@@ -36,7 +36,8 @@ const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
 export const readStoredConsoleNav = (): ConsoleNavId => {
   try {
     const raw = localStorage.getItem(CONSOLE_NAV_STORAGE_KEY);
-    if (raw === 'agencies' || raw === 'agents' || raw === 'remoteAccess' || raw === 'gitStatus' || raw === 'market' || raw === 'improvements') return DEFAULT_CONSOLE_NAV;
+    if (raw === 'agencies' || raw === 'agents' || raw === 'remoteAccess' || raw === 'gitStatus' || raw === 'market' || raw === 'improvements')
+      return DEFAULT_CONSOLE_NAV;
     if (raw === 'settings') return 'appearance';
     return isConsoleNavId(raw) ? raw : DEFAULT_CONSOLE_NAV;
   } catch {

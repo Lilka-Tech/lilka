@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type {
@@ -13,6 +14,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
+import { KnowledgeContract } from '../contracts/knowledge.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
@@ -21,6 +23,7 @@ import { AssistantStreamCollectorService } from '../services/assistant-stream-co
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
+import { PromptContract } from '../contracts/prompt.contract';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 
 @Injectable()
@@ -38,6 +41,9 @@ export class GenerateTaskStepMessageUseCase {
     private readonly streamCollector: AssistantStreamCollectorService,
     private readonly messageStream: MessageStreamService,
     private readonly memoryContext: MemoryContextContract,
+    private readonly knowledgeService: KnowledgeContract,
+    private readonly promptService: PromptContract,
+    private readonly updateStepUseCase: UpdateStepUseCase,
     @InjectPinoLogger(GenerateTaskStepMessageUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -101,9 +107,24 @@ export class GenerateTaskStepMessageUseCase {
     const attachmentParts = model ? await this.localAttachmentResolver.resolve(input.attachments ?? [], model) : [];
 
     const userSettings = await this.userSettingsService.getOrCreateDefault();
+    
+    let knowledgeChunks: ParsedUserPrompt[] = [];
+    if (agent.knowledgeBaseIds && agent.knowledgeBaseIds.length > 0) {
+      try {
+        const chunks = await this.knowledgeService.retrieveKnowledge(agent.knowledgeBaseIds, input.input);
+        if (chunks.length > 0) {
+          const chunkTexts = chunks.map((c, i) => `--- Knowledge Document ${i + 1} ---\n${c.content}`).join('\n\n');
+          knowledgeChunks = [{ type: 'text', text: `\n\n[RELEVANT CONTEXT FROM KNOWLEDGE BASE]\n${chunkTexts}\n[/RELEVANT CONTEXT FROM KNOWLEDGE BASE]\n\n` }];
+        }
+      } catch (err) {
+        this.logger.error(`Failed to retrieve knowledge chunks: ${err}`);
+      }
+    }
+
     const parsedPrompt = [
       ...(input.content ? this.parseContentParts(input.content, taskPrompt) : this.userPromptParser.parse(taskPrompt)),
       ...resolvedPrompt.parts,
+      ...knowledgeChunks,
       ...attachmentParts,
     ];
 
@@ -118,6 +139,15 @@ export class GenerateTaskStepMessageUseCase {
         attachmentParts: attachmentParts.length,
       })}`,
     );
+
+    let systemPrompt = agent.systemPrompt ?? undefined;
+    if ((agent as any).promptId) {
+      const promptContent = await this.promptService.getActivePromptContent((agent as any).promptId);
+      if (promptContent) {
+        systemPrompt = promptContent;
+      }
+    }
+
     try {
       const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
 
@@ -138,7 +168,7 @@ export class GenerateTaskStepMessageUseCase {
           query: input.input,
         });
         resultStream = this.aiContract.generateStream({
-          agent,
+          agent: { ...agent, systemPrompt },
           userSettings,
           parsedPrompt,
           history: [],
@@ -152,6 +182,18 @@ export class GenerateTaskStepMessageUseCase {
             agencyId: step.agencyId ?? null,
           },
           abortSignal: input.abortSignal,
+          onContextReady: async (contextSnapshot) => {
+            if (persistedStepId) {
+              try {
+                await this.updateStepUseCase.execute({
+                  id: persistedStepId,
+                  executionContext: contextSnapshot,
+                });
+              } catch (updateErr) {
+                this.logger.error(`Failed to update execution context for step ${persistedStepId}: ${updateErr}`);
+              }
+            }
+          },
         });
       }
 

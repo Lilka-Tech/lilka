@@ -49,7 +49,7 @@ export type StepExecution = {
 };
 
 export const test = base.extend<{ agencyApi: AgencyMockApi }>({
-  agencyApi: async (_fixtures, use) => {
+  agencyApi: async ({}, use) => {
     const serverUrl = getServerUrl();
 
     const api: AgencyMockApi = {

@@ -74,4 +74,13 @@ export class StepEntity {
     { cascade: true },
   )
   parallelChildren?: Relation<StepEntity[]>;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, z.any().nullable().optional())
+  executionContext?: {
+    systemPrompt: string;
+    messages: Array<{ role: string; content: string | unknown[] }>;
+    tools: Array<{ name: string; description: string; parameters: unknown }>;
+    modelConfig: Record<string, unknown>;
+    timestamp: string;
+  } | null;
 }

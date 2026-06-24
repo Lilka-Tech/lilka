@@ -18,6 +18,7 @@ import { ConversationsModule } from './conversations/conversations.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
+import { KnowledgeModule } from './knowledge/knowledge.module';
 import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
 import { MemoriesModule } from './memories/memories.module';
@@ -26,8 +27,10 @@ import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
+import { PlaygroundModule } from './playground/playground.module';
 import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { ProjectsModule } from './projects/projects.module';
+import { PromptsModule } from './prompts/prompts.module';
 import { ProvidersModule } from './providers/providers.module';
 import { RecordingsModule } from './recordings/recordings.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
@@ -40,6 +43,7 @@ import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
+import { DapModule } from './dap/dap.module';
 
 const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
@@ -73,6 +77,7 @@ const DomainModules = [
   FilesystemModule,
   FilesystemWatcherModule,
   GitStatusModule,
+  KnowledgeModule,
   LspModule,
   McpsModule,
   MemoriesModule,
@@ -82,6 +87,7 @@ const DomainModules = [
   OAuthConnectionsModule,
   ProjectSyncNotifierModule,
   ProjectsModule,
+  PromptsModule,
   ProvidersModule,
   RecordingsModule,
   SchedulerModule,
@@ -94,6 +100,8 @@ const DomainModules = [
   WorkspaceToolsModule,
   TriggersModule,
   UserSettingsModule,
+  PlaygroundModule,
+  DapModule,
 ];
 
 function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {

@@ -43,11 +43,7 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
     this.parentSignalMap.clear();
   }
 
-  register(
-    toolName: string,
-    executeFn: (abortSignal: AbortSignal) => Promise<unknown>,
-    parentAbortSignal?: AbortSignal,
-  ): { processId: string } {
+  register(toolName: string, executeFn: (abortSignal: AbortSignal) => Promise<unknown>, parentAbortSignal?: AbortSignal): { processId: string } {
     const id = randomUUID();
     const abortController = new AbortController();
 
@@ -107,14 +103,16 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
     return { processId, status: 'running', toolName: entry.toolName };
   }
 
-  async waitForCompletion(processId: string, abortSignal?: AbortSignal, timeoutMs = 120_000): Promise<{ processId: string; status: BackgroundProcessStatus; result?: unknown; error?: string }> {
+  async waitForCompletion(
+    processId: string,
+    abortSignal?: AbortSignal,
+    timeoutMs = 120_000,
+  ): Promise<{ processId: string; status: BackgroundProcessStatus; result?: unknown; error?: string }> {
     const entry = this.processes.get(processId);
     if (!entry) return { processId, status: 'failed', error: `Process "${processId}" not found` };
 
     if (entry.status !== 'running') {
-      return entry.status === 'completed'
-        ? { processId, status: 'completed', result: entry.result }
-        : { processId, status: 'failed', error: entry.error };
+      return entry.status === 'completed' ? { processId, status: 'completed', result: entry.result } : { processId, status: 'failed', error: entry.error };
     }
 
     return new Promise((resolve) => {
@@ -124,11 +122,7 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
       entry.resolveWaiter.push((result) => {
         clearTimeout(timeout);
         abortSignal?.removeEventListener('abort', onAbort);
-        resolve(
-          entry.status === 'completed'
-            ? { processId, status: 'completed', result }
-            : { processId, status: 'failed', error: entry.error },
-        );
+        resolve(entry.status === 'completed' ? { processId, status: 'completed', result } : { processId, status: 'failed', error: entry.error });
       });
 
       if (abortSignal) {

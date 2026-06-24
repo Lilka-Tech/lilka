@@ -1,0 +1,1 @@
+Melhoria de feature: subagente pode ser esperado, mas pode mandar mensagem/tool de conclusao ao agente pai, o mesmo com subagent team, e no subagent team eles podem conversar entre si

@@ -25,5 +25,4 @@ describe('UpdateMessageUseCase', () => {
     expect(result.input).toBe('new content');
     expect(result.conversationId as string).toBe(conversationId);
   });
-
 });
