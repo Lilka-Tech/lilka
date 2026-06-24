@@ -59,6 +59,20 @@ describe('ModelRouter integration', () => {
     expect(updated!.name).toBe('Updated Model');
   });
 
+
+  it('estimates cost through router', async () => {
+    // Update the model to have prices first
+    await modelRouter.updateModel({ id: modelId, pricePerMTokensIn: 10, pricePerMTokensOut: 20 });
+    
+    const cost = await modelRouter.estimateCost({
+      id: modelId,
+      inputTokens: 100000,
+      outputTokens: 50000,
+    });
+    
+    expect(cost).toBe(2);
+  });
+
   it('deletes model through router', async () => {
     const result = await modelRouter.deleteModel({ id: modelId });
     expect(result.success).toBe(true);
