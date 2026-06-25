@@ -11,10 +11,10 @@ export class ReadFileUseCase {
     private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(filePath: string): Promise<FilesystemEntryEntity> {
+  async execute(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Reading file ${filePath}`);
 
-    const content = await this.localFilesystem.readFile(filePath);
+    const content = await this.localFilesystem.readFile(filePath, projectRoot);
 
     this.logger.info(`File ${filePath} read`);
 

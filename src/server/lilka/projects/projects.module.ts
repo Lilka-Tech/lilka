@@ -32,10 +32,13 @@ import { RemoveConversationFromProjectUseCase } from './domain/use-cases/remove-
 import { UnlinkAgencyFromProjectUseCase } from './domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from './domain/use-cases/unlink-agent-from-project.use-case';
 import { UpdateProjectUseCase } from './domain/use-cases/update-project.use-case';
+import { QueryProjectProvidersUseCase } from './domain/use-cases/query-project-providers.use-case';
+import { QueryProjectMcpsUseCase } from './domain/use-cases/query-project-mcps.use-case';
 import { ProjectRouter } from './inbound/routers/project.router';
 import { AgencyLookupAdapter } from './outbound/adapters/agency-lookup.adapter';
 import { AgentLookupAdapter } from './outbound/adapters/agent-lookup.adapter';
 import { ConversationProjectAdapter } from './outbound/adapters/conversation-project.adapter';
+import { ProjectRepositoryAdapter } from './outbound/adapters/project.repository.adapter';
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
 
 @Module({
@@ -52,7 +55,7 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
   ],
   providers: [
     ProjectRouter,
-    ProjectRepository,
+    { provide: ProjectRepository, useClass: ProjectRepositoryAdapter },
     { provide: ProjectSyncMappingRepository, useClass: TypeOrmProjectSyncMappingRepository },
     HarnessRefResolverService,
     CreateProjectUseCase,
@@ -70,6 +73,8 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
     ApplyProjectSnapshotUseCase,
     LinkProjectToRemoteUseCase,
     ImportRemoteProjectsUseCase,
+    QueryProjectProvidersUseCase,
+    QueryProjectMcpsUseCase,
     { provide: AgentLookupContract, useClass: AgentLookupAdapter },
     { provide: AgencyLookupContract, useClass: AgencyLookupAdapter },
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },

@@ -11,10 +11,10 @@ export class MovePathUseCase {
     private readonly localFs: LocalFilesystemContract,
   ) {}
 
-  async execute(sourcePath: string, destinationPath: string): Promise<FilesystemEntryEntity> {
+  async execute(sourcePath: string, destinationPath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info({ sourcePath, destinationPath }, 'Moving path');
 
-    const result = await this.localFs.movePath(sourcePath, destinationPath);
+    const result = await this.localFs.movePath(sourcePath, destinationPath, projectRoot);
 
     this.logger.info({ sourcePath, destinationPath }, 'Path moved');
 

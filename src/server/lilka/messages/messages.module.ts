@@ -71,6 +71,10 @@ import { KnowledgeAdapter } from './outbound/adapters/knowledge.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-redactor.service';
 
+import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
+
+import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity]),
@@ -93,8 +97,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
     { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
-    MessagesRepository,
-    ConversationCompactionRepository,
+    { provide: MessagesRepository, useClass: MessagesRepositoryAdapter },
+    { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
     AcpProcessManager,
     AcpStreamAdapter,
     GenerateConversationStreamUseCase,

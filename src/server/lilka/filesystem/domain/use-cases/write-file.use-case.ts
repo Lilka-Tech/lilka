@@ -11,10 +11,10 @@ export class WriteFileUseCase {
     private readonly localFs: LocalFilesystemContract,
   ) {}
 
-  async execute(path: string, content: string): Promise<FilesystemEntryEntity> {
+  async execute(path: string, content: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info({ path }, 'Writing file');
 
-    const result = await this.localFs.writeFile(path, content);
+    const result = await this.localFs.writeFile(path, content, projectRoot);
 
     this.logger.info({ path }, 'File written');
 

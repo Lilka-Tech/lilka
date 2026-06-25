@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
+import { ProvidersRepositoryAdapter } from '@/server/lilka/providers/outbound/adapters/providers.repository.adapter';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-describe('ProvidersRepository', () => {
+describe('ProvidersRepositoryAdapter', () => {
   it('sanitizes provider secrets from create and update input logs', async () => {
     const logger = createPinoLoggerMock();
     const repo = {
@@ -11,7 +11,7 @@ describe('ProvidersRepository', () => {
       save: async (entity: unknown) => ({ id: 'p-1', ...(entity as object) }),
       update: async () => {},
     };
-    const repository = new ProvidersRepository(logger as any, repo as any);
+    const repository = new ProvidersRepositoryAdapter(logger as any, repo as any);
 
     await repository.create({
       name: 'OpenAI',

@@ -135,7 +135,7 @@ export function CodeSearchPanel() {
   const [activeQuery, setActiveQuery] = useState('');
 
   const searchQuery = trpc.filesystemRouter.searchFiles.useQuery(
-    { path: projectRoot ?? '', query: activeQuery },
+    { path: projectRoot ?? '', query: activeQuery, projectRoot: projectRoot ?? undefined },
     {
       enabled: !!projectRoot && activeQuery.trim().length >= 2,
       retry: false,

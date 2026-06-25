@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { SkillRepositoryAdapter } from '@/server/lilka/skills/outbound/adapters/skill.repository.adapter';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-describe('SkillRepository', () => {
+describe('SkillRepositoryAdapter', () => {
   it('finds all skills', async () => {
     let called = false;
 
-    const repo = new SkillRepository(
+    const repo = new SkillRepositoryAdapter(
       createPinoLoggerMock() as any,
       {
         find: async () => {
@@ -31,7 +31,7 @@ describe('SkillRepository', () => {
   it('finds skill by name', async () => {
     let capturedWhere: any;
 
-    const repo = new SkillRepository(
+    const repo = new SkillRepositoryAdapter(
       createPinoLoggerMock() as any,
       {
         find: async () => [],
@@ -54,7 +54,7 @@ describe('SkillRepository', () => {
   });
 
   it('does not hydrate operating-system metadata files', async () => {
-    const repo = new SkillRepository(
+    const repo = new SkillRepositoryAdapter(
       createPinoLoggerMock() as any,
       {
         find: async () => [],

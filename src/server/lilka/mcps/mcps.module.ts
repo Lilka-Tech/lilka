@@ -16,12 +16,13 @@ import { QueryMcpsUseCase } from './domain/use-cases/query-mcps.use-case';
 import { UpdateMcpUseCase } from './domain/use-cases/update-mcp.use-case';
 import { McpRouter } from './inbound/routers/mcp.router';
 import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter';
+import { McpRepositoryAdapter } from './outbound/adapters/mcp.repository.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([McpEntity])],
   providers: [
     McpRouter,
-    McpRepository,
+    { provide: McpRepository, useClass: McpRepositoryAdapter },
     McpToolRepository,
     McpSecurityPolicyService,
     QueryMcpsUseCase,

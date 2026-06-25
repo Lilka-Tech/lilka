@@ -11,10 +11,10 @@ export class DeleteDirectoryUseCase {
     private readonly localFs: LocalFilesystemContract,
   ) {}
 
-  async execute(path: string): Promise<FilesystemEntryEntity> {
+  async execute(path: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info({ path }, 'Deleting directory');
 
-    const result = await this.localFs.deleteDirectory(path);
+    const result = await this.localFs.deleteDirectory(path, projectRoot);
 
     this.logger.info({ path }, 'Directory deleted');
 

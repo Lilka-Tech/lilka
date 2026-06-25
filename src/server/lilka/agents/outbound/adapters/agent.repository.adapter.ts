@@ -1,0 +1,191 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { DeepPartial, In, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import type { UUID } from '@/server/shared/types/uuid';
+import { AgentEntity } from '../../domain/entities/agent.entity';
+import { AgentRepository } from '../../domain/repositories/agent.repository';
+
+type ToolCallPermissionMutation = {
+  kind: ToolCallPermissionKind;
+  toolId?: UUID | null;
+  mcpId?: UUID | null;
+  skillId?: UUID | null;
+};
+
+@Injectable()
+export class AgentRepositoryAdapter implements AgentRepository {
+  private readonly agentRelations = [
+    'model',
+    'model.provider',
+    'toolCallPermissions',
+    'toolCallPermissions.tool',
+    'toolCallPermissions.mcp',
+    'toolCallPermissions.skill',
+    'toolCallPermissions.skill.files',
+  ] as const;
+
+  constructor(
+    @InjectRepository(AgentEntity)
+    private readonly repository: Repository<AgentEntity>,
+    @InjectRepository(ToolCallPermissionEntity)
+    private readonly toolCallPermissionRepository: Repository<ToolCallPermissionEntity>,
+    @InjectRepository(ModelEntity)
+    private readonly modelRepository: Repository<ModelEntity>,
+    @InjectPinoLogger(AgentRepository.name)
+    private readonly logger: PinoLogger,
+  ) {}
+
+  async findAllAgents(): Promise<AgentEntity[]> {
+    this.logger.info('Querying all agents');
+
+    const agents = await this.repository.find({ relations: [...this.agentRelations] });
+    await this.hydrateFallbackModels(agents);
+
+    this.logger.info(`Found ${agents.length} agents`);
+
+    return agents;
+  }
+
+  async findAgentById(id: UUID): Promise<AgentEntity> {
+    this.logger.info(`Querying agent with id ${id}`);
+
+    const agent = await this.repository.findOne({
+      where: { id },
+      relations: [...this.agentRelations],
+    });
+
+    if (!agent) {
+      this.logger.info(`Agent with id ${id} not found`);
+      throw new NotFoundException(`Agent with id ${id} not found`);
+    }
+
+    await this.hydrateFallbackModels([agent]);
+
+    this.logger.info(`Agent with id ${id} found`);
+
+    return agent;
+  }
+
+  async findAgentsByIds(ids: UUID[]): Promise<AgentEntity[]> {
+    if (!ids || ids.length === 0) return [];
+
+    this.logger.info(`Querying ${ids.length} agents by ids`);
+
+    const agents = await this.repository.find({
+      where: { id: In(ids) },
+      relations: [...this.agentRelations],
+    });
+
+    await this.hydrateFallbackModels(agents);
+
+    this.logger.info(`Found ${agents.length} agents by ids`);
+
+    return agents;
+  }
+
+  async createAgent(agent: DeepPartial<AgentEntity>): Promise<AgentEntity> {
+    this.logger.info(`Creating agent with data ${JSON.stringify(agent)}`);
+
+    const { toolCallPermissions, ...agentData } = agent as DeepPartial<AgentEntity>;
+    const result = toolCallPermissions
+      ? await this.toolCallPermissionRepository.manager.transaction(async (manager) => {
+          const savedAgent = await manager.getRepository(AgentEntity).save(agentData);
+          if (toolCallPermissions.length > 0) {
+            const permissionRepository = manager.getRepository(ToolCallPermissionEntity);
+            const permissions = toolCallPermissions as ToolCallPermissionMutation[];
+            await permissionRepository.save(this.buildPermissionRows(permissionRepository, savedAgent.id, permissions));
+          }
+          return savedAgent;
+        })
+      : await this.repository.save(agentData);
+
+    this.logger.info(`Agent ${result.id} created`);
+
+    return await this.findAgentById(result.id);
+  }
+
+  async deleteAgent(id: UUID): Promise<AgentEntity> {
+    this.logger.info(`Deleting agent with id ${id}`);
+
+    const agent = await this.findAgentById(id);
+
+    if (!agent) {
+      this.logger.info(`Agent with id ${id} not found`);
+      throw new NotFoundException(`Agent with id ${id} not found`);
+    }
+
+    await this.repository.delete(id);
+
+    this.logger.info(`Agent with id ${id} deleted`);
+
+    return agent;
+  }
+
+  async updateAgent(id: UUID, data: DeepPartial<AgentEntity>): Promise<AgentEntity> {
+    this.logger.info(`Updating agent with id ${id}`);
+
+    const { id: _ignoredId, toolCallPermissions, ...agentData } = data as DeepPartial<AgentEntity> & { id?: UUID };
+    const hasAgentUpdates = Object.keys(agentData).length > 0;
+
+    if (toolCallPermissions) {
+      await this.toolCallPermissionRepository.manager.transaction(async (manager) => {
+        if (hasAgentUpdates) {
+          await manager.getRepository(AgentEntity).update(id, agentData as QueryDeepPartialEntity<AgentEntity>);
+        }
+
+        const permissionRepository = manager.getRepository(ToolCallPermissionEntity);
+        if (toolCallPermissions) {
+          await permissionRepository.delete({ agentId: id });
+          if (toolCallPermissions.length > 0) {
+            const permissions = toolCallPermissions as ToolCallPermissionMutation[];
+            await permissionRepository.save(this.buildPermissionRows(permissionRepository, id, permissions));
+          }
+        }
+      });
+    } else if (hasAgentUpdates) {
+      await this.repository.update(id, agentData as QueryDeepPartialEntity<AgentEntity>);
+    }
+
+    this.logger.info(`Agent ${id} updated`);
+
+    return await this.findAgentById(id);
+  }
+
+  private async hydrateFallbackModels(agents: AgentEntity[]): Promise<void> {
+    const fallbackIds = [...new Set(agents.flatMap((agent) => agent.fallbackModelIds ?? []))];
+    if (fallbackIds.length === 0) {
+      for (const agent of agents) agent.fallbackModels = [];
+      return;
+    }
+
+    const models = await this.modelRepository.find({
+      where: { id: In(fallbackIds as UUID[]) },
+      relations: ['provider'],
+    });
+    const modelById = new Map(models.map((model) => [model.id, model]));
+
+    for (const agent of agents) {
+      agent.fallbackModels = (agent.fallbackModelIds ?? []).map((id) => modelById.get(id)).filter((model): model is ModelEntity => Boolean(model));
+    }
+  }
+
+  private buildPermissionRows(
+    permissionRepository: Repository<ToolCallPermissionEntity>,
+    agentId: UUID,
+    permissions: ToolCallPermissionMutation[],
+  ): ToolCallPermissionEntity[] {
+    return permissions.map((permission) =>
+      permissionRepository.create({
+        agentId,
+        kind: permission.kind,
+        toolId: permission.kind === ToolCallPermissionKind.TOOL ? permission.toolId : null,
+        mcpId: permission.kind === ToolCallPermissionKind.MCP ? permission.mcpId : null,
+        skillId: permission.kind === ToolCallPermissionKind.SKILL ? permission.skillId : null,
+      }),
+    );
+  }
+}

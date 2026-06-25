@@ -15,11 +15,13 @@ import { UpdateStepUseCase } from './domain/use-cases/update-step.use-case';
 import { StepReferenceValidator } from './domain/validators/step-reference.validator';
 import { StepRouter } from './inbound/routers/step.router';
 
+import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapter';
+
 @Module({
   imports: [TypeOrmModule.forFeature([StepEntity]), AgencyCoreModule, AgentsModule],
   providers: [
     StepRouter,
-    StepRepository,
+    { provide: StepRepository, useClass: StepRepositoryAdapter },
     StepReferenceValidator,
     QueryStepsUseCase,
     QueryStepByIdUseCase,

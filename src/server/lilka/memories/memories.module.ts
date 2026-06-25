@@ -35,6 +35,8 @@ import { MemoryManagementAiAdapter } from './outbound/adapters/memory-management
 import { MemoryManagerConfigAdapter } from './outbound/adapters/memory-manager-config.adapter';
 import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notifier-noop.adapter';
 
+import { MemoryRepositoryAdapter } from './outbound/adapters/memory.repository.adapter';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([MemoryEntryEntity, MemoryProfileEntity, MemoryScopeSettingEntity, ConversationEntity, MessageEntity, TaskEntity]),
@@ -47,7 +49,7 @@ import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notif
     CustomOpenAiCompatibleProviderFactory,
     { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
     MemoryRouter,
-    MemoryRepository,
+    { provide: MemoryRepository, useClass: MemoryRepositoryAdapter },
     MemoryContextService,
     MemoryConsolidationEvaluatorService,
     MemoryExtractionEvaluatorService,

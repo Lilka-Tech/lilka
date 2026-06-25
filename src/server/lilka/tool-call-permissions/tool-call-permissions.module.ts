@@ -6,9 +6,16 @@ import { GiveToolCallPermissionUseCase } from './domain/use-cases/give-tool-call
 import { RemoveToolCallPermissionUseCase } from './domain/use-cases/remove-tool-call-permission.use-case';
 import { ToolCallPermissionRouter } from './inbound/routers/tool-call-permission.router';
 
+import { ToolCallPermissionRepositoryAdapter } from './outbound/adapters/tool-call-permission.repository.adapter';
+
 @Module({
   imports: [TypeOrmModule.forFeature([ToolCallPermissionEntity])],
-  providers: [ToolCallPermissionRepository, GiveToolCallPermissionUseCase, RemoveToolCallPermissionUseCase, ToolCallPermissionRouter],
+  providers: [
+    { provide: ToolCallPermissionRepository, useClass: ToolCallPermissionRepositoryAdapter },
+    GiveToolCallPermissionUseCase,
+    RemoveToolCallPermissionUseCase,
+    ToolCallPermissionRouter,
+  ],
   exports: [TypeOrmModule, GiveToolCallPermissionUseCase],
 })
 export class ToolCallPermissionsModule {}

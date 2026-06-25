@@ -23,7 +23,7 @@ export class FileValidationService {
     private readonly logger: PinoLogger,
   ) {}
 
-  async validatePath(userPath: string): Promise<string> {
+  async validatePath(userPath: string, projectRoot?: string): Promise<string> {
     this.logger.debug({ userPathLength: userPath?.length ?? 0 }, 'Validating path');
 
     const absolutePath = this.resolveUserPath(userPath);
@@ -35,34 +35,43 @@ export class FileValidationService {
       throw new BadRequestException(`Invalid path — ${error.message}`);
     }
 
+    if (projectRoot) {
+      this.assertWithinWorkspace(resolved, projectRoot);
+    }
+
     return resolved;
   }
 
-  async validateWritablePath(userPath: string): Promise<string> {
+  async validateWritablePath(userPath: string, projectRoot?: string): Promise<string> {
     this.logger.debug({ userPathLength: userPath?.length ?? 0 }, 'Validating writable path');
 
     const absolutePath = this.resolveUserPath(userPath);
 
+    let resolved: string;
     if (this.getPathState(absolutePath) === 'exists') {
-      return this.validateExistingWritablePath(userPath, absolutePath);
+      resolved = this.validateExistingWritablePath(userPath, absolutePath);
+    } else {
+      const existingAncestor = this.findExistingAncestor(dirname(absolutePath));
+      const [resolvedAncestor, error] = await ResultHelper.execute(() => realpathSync(existingAncestor));
+
+      if (error) {
+        this.logger.error({ userPath, error }, 'Error validating writable path');
+        throw new BadRequestException(`Invalid path — ${error.message}`);
+      }
+
+      const relativeTarget = relative(existingAncestor, absolutePath);
+      if (relativeTarget === '') {
+        throw new BadRequestException(`Invalid writable path "${userPath}"`);
+      }
+
+      resolved = resolve(resolvedAncestor, relativeTarget);
     }
 
-    const existingAncestor = this.findExistingAncestor(dirname(absolutePath));
-    const [resolvedAncestor, error] = await ResultHelper.execute(() => realpathSync(existingAncestor));
-
-    if (error) {
-      this.logger.error({ userPath, error }, 'Error validating writable path');
-      throw new BadRequestException(`Invalid path — ${error.message}`);
+    if (projectRoot) {
+      this.assertWithinWorkspace(resolved, projectRoot);
     }
 
-    const relativeTarget = relative(existingAncestor, absolutePath);
-    if (relativeTarget === '') {
-      throw new BadRequestException(`Invalid writable path "${userPath}"`);
-    }
-
-    const resolvedTarget = resolve(resolvedAncestor, relativeTarget);
-
-    return resolvedTarget;
+    return resolved;
   }
 
   assertCanDeleteDirectory(dirPath: string): void {

@@ -11,10 +11,10 @@ export class ListDirectoryUseCase {
     private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(dirPath: string): Promise<FilesystemEntryEntity[]> {
+  async execute(dirPath: string, projectRoot?: string): Promise<FilesystemEntryEntity[]> {
     this.logger.info(`Listing directory ${dirPath}`);
 
-    const entries = await this.localFilesystem.listDirectory(dirPath);
+    const entries = await this.localFilesystem.listDirectory(dirPath, projectRoot);
 
     this.logger.info(`Directory ${dirPath} listed with ${entries.length} entries`);
 

@@ -126,5 +126,5 @@ export type DomainToolSet = Record<
   }
 >;
 
-export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team'] as const;
+export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] as const;
 export const SKILL_ACCESS_TOOL_NAMES = ['search_skills', 'read_skill', 'execute_skill_script'] as const;

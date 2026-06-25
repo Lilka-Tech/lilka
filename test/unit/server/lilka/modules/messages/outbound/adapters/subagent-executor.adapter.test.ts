@@ -39,7 +39,7 @@ describe('SubagentExecutorAdapter', () => {
     });
 
     it('exposes SUBAGENT_TOOL_NAMES from shared constant', () => {
-      expect([...SUBAGENT_TOOL_NAMES]).toEqual(['spawn_subagent', 'spawn_subagent_team']);
+      expect([...SUBAGENT_TOOL_NAMES]).toEqual(['spawn_subagent', 'spawn_subagent_team', 'submit_result']);
     });
   });
 

@@ -4,7 +4,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
   spawn_subagent: {
     name: 'spawn_subagent',
     description:
-      'Spawn one autonomous subagent for a bounded, well-described subtask. The subagent runs as an independent LLM conversation and returns its final result. Use this for parallel research, focused code review, alternate analysis, or specialist work that can be judged from a written result. Provide a concrete task prompt and a full systemPrompt that defines the temporary agent role, boundaries, tools expectations, and output format.',
+      'Spawn one autonomous subagent for a bounded, well-described subtask. The subagent runs as an independent LLM conversation and returns its final result when it calls `submit_result`. Use this for parallel research, focused code review, alternate analysis, or specialist work that can be judged from a written result. Provide a concrete task prompt and a full systemPrompt that defines the temporary agent role, boundaries, tools expectations, and output format. Instruct the subagent that it MUST call the `submit_result` tool to finish.',
     group: 'ai',
     parametersSchema: {
       type: 'object',
@@ -16,7 +16,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
         systemPrompt: {
           type: 'string',
           description:
-            'The full system prompt defining the subagent role, expertise, boundaries, tool behavior, and response format. Write it as if onboarding a new assistant for this specific task.',
+            'The full system prompt defining the subagent role, expertise, boundaries, tool behavior, and response format. Write it as if onboarding a new assistant for this specific task. You MUST instruct the assistant to use the `submit_result` tool to conclude its work.',
         },
       },
       required: ['prompt', 'systemPrompt'],
@@ -25,7 +25,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
   spawn_subagent_team: {
     name: 'spawn_subagent_team',
     description:
-      'Spawn a coordinated temporary team of subagents led by a planning leader. Use for broad work that benefits from multiple independent perspectives or parallel subtasks. The leader may refine the suggested task split, delegate to workers, compare results, and return one synthesized answer. Provide a clear objective, suggested tasks, and a leader system prompt that defines coordination and quality standards.',
+      'Spawn a coordinated temporary team of subagents led by a planning leader. Use for broad work that benefits from multiple independent perspectives or parallel subtasks. The leader may refine the suggested task split, delegate to workers (by using `spawn_subagent`), compare results, and return one synthesized answer by calling `submit_result`. Provide a clear objective, suggested tasks, and a leader system prompt that defines coordination and quality standards.',
     group: 'ai',
     parametersSchema: {
       type: 'object',
@@ -42,10 +42,25 @@ export const SubagentTools: Record<string, ToolDefinition> = {
         leaderSystemPrompt: {
           type: 'string',
           description:
-            'The full system prompt for the team leader, including delegation strategy, worker expectations, validation criteria, and final synthesis format.',
+            'The full system prompt for the team leader, including delegation strategy, worker expectations, validation criteria, and final synthesis format. You MUST instruct the leader to use `submit_result` when the team has achieved the objective.',
         },
       },
       required: ['objective', 'suggestedTasks', 'leaderSystemPrompt'],
+    },
+  },
+  submit_result: {
+    name: 'submit_result',
+    description: 'Explicitly conclude your subtask execution and return the final output to your parent agent or leader. Calling this tool immediately terminates your execution. Do NOT output the final answer as regular text, you MUST pass it through this tool.',
+    group: 'ai',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        result: {
+          type: 'string',
+          description: 'The final synthesized result, answer, or artifact to return to the parent.',
+        },
+      },
+      required: ['result'],
     },
   },
 };

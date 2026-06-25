@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { SyncWatchContract } from '../contracts/sync-watch.contract';
 
 @Injectable()
@@ -8,13 +9,20 @@ export class SubscribeFolderChangesUseCase {
     @InjectPinoLogger(SubscribeFolderChangesUseCase.name)
     private readonly logger: PinoLogger,
     private readonly folderWatch: SyncWatchContract,
+    private readonly fileValidation: FileValidationService,
   ) {}
 
-  async *execute(folderPath: string, signal?: AbortSignal, options?: { recursive?: boolean }): AsyncGenerator<boolean> {
+  async *execute(
+    folderPath: string,
+    signal?: AbortSignal,
+    options?: { recursive?: boolean; projectRoot?: string },
+  ): AsyncGenerator<boolean> {
     this.logger.info({ folderPath, recursive: options?.recursive ?? false }, 'Subscribing folder changes');
 
-    yield* this.folderWatch.subscribe(folderPath, signal, options);
+    const validatedPath = await this.fileValidation.validatePath(folderPath, options?.projectRoot);
 
-    this.logger.info({ folderPath }, 'Folder changes subscription completed');
+    yield* this.folderWatch.subscribe(validatedPath, signal, options);
+
+    this.logger.info({ folderPath: validatedPath }, 'Folder changes subscription completed');
   }
 }

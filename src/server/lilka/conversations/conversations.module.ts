@@ -8,12 +8,13 @@ import { QueryConversationByIdUseCase } from './domain/use-cases/query-conversat
 import { QueryConversationsUseCase } from './domain/use-cases/query-conversations.use-case';
 import { UpdateConversationUseCase } from './domain/use-cases/update-conversation.use-case';
 import { ConversationRouter } from './inbound/routers/conversation.router';
+import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.repository.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ConversationEntity])],
   providers: [
     ConversationRouter,
-    ConversationRepository,
+    { provide: ConversationRepository, useClass: ConversationRepositoryAdapter },
     QueryConversationsUseCase,
     QueryConversationByIdUseCase,
     CreateConversationUseCase,

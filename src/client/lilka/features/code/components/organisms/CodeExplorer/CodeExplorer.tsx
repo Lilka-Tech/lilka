@@ -379,6 +379,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
   const resolvedIcons = useResolvedFileSystemIcons('code', iconTargets);
   const resolvedIconForPath = useCallback((path: string) => resolvedIcons.get(path), [resolvedIcons]);
   const fileActions = useWorkspaceFileActions({
+    projectRoot,
     onActionSettled: () => {
       setContextMenu(null);
       void refreshTree();

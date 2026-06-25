@@ -9,6 +9,7 @@ export type UpdateProjectInput = {
   name?: string;
   emoji?: string | null;
   description?: string | null;
+  localFolderPath?: string | null;
 };
 
 @Injectable()
@@ -40,6 +41,9 @@ export class UpdateProjectUseCase {
       }
       if (fields.description !== undefined) {
         updateData.description = fields.description;
+      }
+      if (fields.localFolderPath !== undefined) {
+        updateData.localFolderPath = fields.localFolderPath;
       }
 
       if (Object.keys(updateData).length > 0) {
