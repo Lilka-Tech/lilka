@@ -119,7 +119,7 @@ describe('AiAdapter', () => {
     await stream.next();
 
     expect(buildCall?.permissions).toEqual([]);
-    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'] });
+    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] });
   });
 
   it('passes agent capability options into the executable tool set', async () => {
@@ -213,7 +213,7 @@ describe('AiAdapter', () => {
       toolUseMode: AgentCapabilityMode.DISCOVERY,
       skillUseMode: AgentCapabilityMode.DIRECT,
       skillRefs: ['skill-1', 'Research'],
-      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
+      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result'],
     });
   });
 

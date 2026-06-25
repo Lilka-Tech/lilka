@@ -29,47 +29,11 @@ import { ShareDialog } from './components/ShareDialog';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
 import { uploadAttachments } from './uploadAttachments';
 
-const rootStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  minHeight: 0,
-  minWidth: 0,
-  background: 'var(--lk-bg)',
-};
-
-const mainStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0,
-  minHeight: 0,
-  background: 'var(--lk-bg)',
-};
-
-const paneChromeStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 0,
-  minWidth: 0,
-  position: 'relative',
-};
-
-const floatingControlStyle: CSSProperties = {
-  position: 'absolute',
-  top: 10,
-  zIndex: 20,
-};
-
-const emptyStateStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 14,
-  padding: 32,
-};
+const rootClassName = 'flex-1 flex min-h-0 min-w-0 bg-bg';
+const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0 bg-bg';
+const paneChromeClassName = 'flex-1 flex flex-col min-h-0 min-w-0 relative';
+const floatingControlClassName = 'absolute top-[10px] z-20';
+const emptyStateClassName = 'flex-1 flex flex-col items-center justify-center gap-3.5 p-8';
 
 type ChatAgent = { id: string; name: string; description?: string | null; emoji?: string | null };
 type ChatAgency = {
@@ -380,6 +344,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
           draftAttachments={getDraft(active.id).attachments}
           onDraftAttachmentsChange={(attachments) => setDraft(active.id, getDraft(active.id).text, attachments)}
           onClearDraft={() => clearDraft(active.id)}
+          projectScope={projectScope}
         />
       );
     }
@@ -407,14 +372,14 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     );
   };
 
-  const mainColumnStyle: CSSProperties = projectScope ? mainStyle : { ...mainStyle, display: 'flex', flexDirection: 'column', minHeight: 0 };
+  const mainColumnClassName = projectScope ? mainClassName : `${mainClassName} flex flex-col min-h-0`;
 
   return (
-    <div style={rootStyle}>
+    <div className={rootClassName}>
       {renderSidebar()}
-      <div style={mainColumnStyle}>
+      <div className={mainColumnClassName}>
         {!projectScope && <GlobalWorkspaceNotice surface="chat" />}
-        <main style={{ ...mainStyle, flex: 1, minHeight: 0 }} aria-label={projectScope ? `Chat do projeto ${projectScope.project.name}` : 'Conversa'}>
+        <main className={`${mainClassName} flex-1 min-h-0`} aria-label={projectScope ? `Chat do projeto ${projectScope.project.name}` : 'Conversa'}>
           <h1 className="lk-sr-only">{projectScope ? `Chat · ${projectScope.project.name}` : 'Chat'}</h1>
           {renderMainPane()}
         </main>
@@ -443,6 +408,7 @@ interface ActiveChatPaneProps {
   draftAttachments: ChatComposerAttachment[];
   onDraftAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
   onClearDraft: () => void;
+  projectScope?: ProjectScope | null;
 }
 
 /**
@@ -469,6 +435,7 @@ function ActiveChatPane({
   draftAttachments,
   onDraftAttachmentsChange,
   onClearDraft,
+  projectScope = null,
 }: ActiveChatPaneProps) {
   // Stable taskId per conversation (client-synthesized until backend exposes one).
   const taskId = useMemo(() => {
@@ -502,7 +469,11 @@ function ActiveChatPane({
     taskId,
   });
   const canManageAgent = conversation.kind === ConversationKind.AGENT && agent ? !isBuiltInChatAgent(agent) : false;
-  const promptFileCandidates = useRootPromptFileCandidates('code', { includeGitIgnoredFilter: false });
+  const promptFileCandidates = useRootPromptFileCandidates('code', {
+    includeGitIgnoredFilter: false,
+    projectRoot: projectScope?.project?.localFolderPath || undefined,
+    projectRootRequired: !!projectScope,
+  });
 
   // Fetch agency steps (names only) when this is an agency conversation, to
   // drive `AgencyFlowInline`. Skipped for agent-kind conversations.
@@ -613,13 +584,13 @@ function ActiveChatPane({
   };
 
   return (
-    <div style={paneChromeStyle}>
+    <div className={paneChromeClassName}>
       {isSidebarCollapsed && (
-        <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" style={{ ...floatingControlStyle, left: 10 }}>
+        <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" className={`${floatingControlClassName} left-[10px]`}>
           <Icon name="Menu" size="sm" />
         </Button>
       )}
-      <div style={{ ...floatingControlStyle, right: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div className={`${floatingControlClassName} right-[12px] flex items-center gap-2`}>
         <MemoriesBadge conversationId={conversation.id} kind={conversation.kind} targetId={conversationTargetId} />
         <ChatActionsMenu onAction={handleMenuAction} canManageAgent={canManageAgent} />
       </div>
@@ -644,7 +615,7 @@ function ActiveChatPane({
       />
 
       {error && (
-        <div style={{ padding: '6px 20px', fontSize: 11.5, color: 'var(--lk-err, var(--lk-fg-3))', textAlign: 'center' }} role="alert">
+        <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">
           {error.message}
         </div>
       )}
@@ -713,7 +684,7 @@ function AgencyTaskComposer({
   onError: (message: string) => void;
 }) {
   return (
-    <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
+    <div className="w-full px-5 pb-5 pt-3 flex justify-center">
       <div style={{ width: '100%', maxWidth: CHAT_CONTENT_MAX_WIDTH }}>
         <AgencyTaskCreateForm agencyId={agencyId} disabled={disabled} compact onCreated={() => onCreated()} onError={onError} />
       </div>
@@ -771,45 +742,34 @@ function EmptyState({
   );
 
   return (
-    <div style={paneChromeStyle}>
+    <div className={paneChromeClassName}>
       {isSidebarCollapsed && (
-        <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" style={{ ...floatingControlStyle, left: 10 }}>
+        <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" className={`${floatingControlClassName} left-[10px]`}>
           <Icon name="Menu" size="sm" />
         </Button>
       )}
-      <div style={emptyStateStyle}>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: 'var(--lk-fg)' }}>Nova conversa</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, maxWidth: 440, width: '100%' }}>
+      <div className={emptyStateClassName}>
+        <h2 className="m-0 text-lg font-semibold text-fg">Nova conversa</h2>
+        <div className="grid grid-cols-2 gap-2 max-w-[440px] w-full">
           {[
             { icon: '📎', title: 'Multimodal', desc: 'Envie imagens, áudio e documentos junto com suas mensagens' },
             { icon: '🔧', title: 'Ferramentas', desc: 'Agentes executam código, acessam arquivos e navegam na web' },
             { icon: '🧠', title: 'Memória', desc: 'Preferências e decisões são lembradas entre conversas' },
             { icon: '🤝', title: 'Multi-agentes', desc: 'Agências orquestram equipes de agentes em pipelines' },
           ].map((cap) => (
-            <div
-              key={cap.title}
-              style={{
-                background: 'var(--lk-panel)',
-                border: '1px solid var(--lk-border)',
-                borderRadius: 'var(--lk-r-md)',
-                padding: 12,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-              }}
-            >
-              <span style={{ fontSize: 20, lineHeight: 1 }}>{cap.icon}</span>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>{cap.title}</span>
-              <span style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.3 }}>{cap.desc}</span>
+            <div key={cap.title} className="bg-panel border border-border rounded-md p-3 flex flex-col gap-1">
+              <span className="text-[20px] leading-none">{cap.icon}</span>
+              <span className="text-[13px] font-bold text-fg">{cap.title}</span>
+              <span className="text-xs text-fg-muted leading-tight">{cap.desc}</span>
             </div>
           ))}
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', textAlign: 'center', maxWidth: 360 }}>
+        <div className="text-[12.5px] text-fg-muted text-center max-w-[360px]">
           {defaultAgentName
             ? 'Escolha um agente no composer, descreva o trabalho e mantenha o histórico aqui.'
             : 'Nenhum assistente está disponível. Crie ou habilite um agente antes de iniciar.'}
         </div>
-        <div style={{ width: 300, maxWidth: '90vw' }}>
+        <div className="w-[300px] max-w-[90vw]">
           <AgentAgencyPicker
             value={target}
             onChange={handleHeaderTargetChange}
@@ -846,18 +806,5 @@ function MemoriesBadge({ conversationId, kind, targetId }: { conversationId: str
 
   if (memoriesCount === 0) return null;
 
-  return (
-    <span
-      style={{
-        fontSize: 11,
-        color: 'var(--lk-fg-3)',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 3,
-        marginLeft: 8,
-      }}
-    >
-      🧠 {memoriesCount} memórias
-    </span>
-  );
+  return <span className="text-[11px] text-fg-muted inline-flex items-center gap-[3px] ml-2">🧠 {memoriesCount} memórias</span>;
 }

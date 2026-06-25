@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
+import { TaskRepositoryAdapter } from '@/server/lilka/tasks/outbound/adapters/task.repository.adapter';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-describe('TaskRepository', () => {
+describe('TaskRepositoryAdapter', () => {
   it('finds all tasks with agency relation', async () => {
     let capturedArgs: any;
 
-    const repo = new TaskRepository(
+    const repo = new TaskRepositoryAdapter(
       createPinoLoggerMock() as any,
       {
         find: async (args: any) => {
@@ -29,7 +29,7 @@ describe('TaskRepository', () => {
   it('finds tasks by status', async () => {
     let capturedWhere: any;
 
-    const repo = new TaskRepository(
+    const repo = new TaskRepositoryAdapter(
       createPinoLoggerMock() as any,
       {
         find: async (args: any) => {

@@ -235,6 +235,18 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         accumulatedText += chunk.text;
         yield { type: 'subagent-text-delta', subagentId, depth, text: chunk.text };
       } else if (chunk.type === 'tool-call' && (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)) {
+        if (chunk.toolName === 'submit_result') {
+          yield {
+            type: 'subagent-tool-call',
+            subagentId,
+            depth,
+            toolName: chunk.toolName,
+            args: chunk.input,
+          };
+          accumulatedText = String((chunk.input as any).result || '');
+          break;
+        }
+        
         const childResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, parentAgent, model, userSettings, subagentId, depth, abortSignal);
         accumulatedText += `\n[Subagent result]: ${childResult.text}\n`;
         usage = LanguageModelUsageHelper.add(usage, childResult.usage);

@@ -112,7 +112,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     }
 
     trpcClient.filesystemRouter.readFile
-      .query({ path: activeFilePath })
+      .query({ path: activeFilePath, projectRoot })
       .then((content) => {
         monacoOpen(activeFilePath, filesystemContent(content), file.language);
       })
@@ -133,7 +133,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
         continue;
       }
       trpcClient.filesystemRouter.readFile
-        .query({ path: file.path })
+        .query({ path: file.path, projectRoot })
         .then((content) => {
           replaceFileContent(file.path, filesystemContent(content), file.language);
           markDirty(file.path, false);
@@ -149,7 +149,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     (e: MouseEvent, path: string, language: string) => {
       e.stopPropagation();
       trpcClient.filesystemRouter.readFile
-        .query({ path })
+        .query({ path, projectRoot })
         .then((content) => {
           replaceFileContent(path, filesystemContent(content), language);
           markDirty(path, false);
@@ -187,7 +187,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     if (!activeFile || content === null) return;
 
     try {
-      await trpcClient.filesystemRouter.writeFile.mutate({ path: activeFile.path, content });
+      await trpcClient.filesystemRouter.writeFile.mutate({ path: activeFile.path, content, projectRoot });
       markDirty(activeFile.path, false);
       markChangedOnDisk(activeFile.path, false);
       void utils.gitStatusRouter.queryGitStatus.invalidate();

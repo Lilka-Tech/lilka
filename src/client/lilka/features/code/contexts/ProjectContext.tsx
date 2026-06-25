@@ -27,13 +27,15 @@ function writeStoredProjectRoot(path: string): void {
   }
 }
 
-export function ProjectProvider({ children }: { children: ReactNode }) {
+export function ProjectProvider({ children, overrideProjectRoot }: { children: ReactNode; overrideProjectRoot?: string }) {
   const [projectRootState, setProjectRootState] = useState(readStoredProjectRoot);
   const setProjectRoot = (path: string) => {
     setProjectRootState(path);
-    writeStoredProjectRoot(path);
+    if (overrideProjectRoot === undefined) {
+      writeStoredProjectRoot(path);
+    }
   };
-  const projectRoot = projectRootState;
+  const projectRoot = overrideProjectRoot !== undefined ? overrideProjectRoot : projectRootState;
   const projectName = projectRoot ? projectRoot.split('/').pop() || '' : '';
   return <ProjectContext.Provider value={{ projectRoot, setProjectRoot, projectName }}>{children}</ProjectContext.Provider>;
 }

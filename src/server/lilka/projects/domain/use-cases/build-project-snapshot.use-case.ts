@@ -39,7 +39,7 @@ export class BuildProjectSnapshotUseCase {
     const linkedAgencyIds = project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : []);
 
     // --- Collect agents with full relations ---
-    const agentEntities = await Promise.all(linkedAgentIds.map((id) => this.agentRepository.findAgentById(id as UUID)));
+    const agentEntities = await this.agentRepository.findAgentsByIds(linkedAgentIds as UUID[]);
 
     // --- Deduplicate providers & models from agents ---
     const providerMap = new Map<string, { id: string; name: string; baseUrl: string; authFields?: Array<{ name: string }> }>();
@@ -166,9 +166,9 @@ export class BuildProjectSnapshotUseCase {
     );
 
     // --- Agencies ---
+    const agencyEntities = await this.agencyRepository.findAgenciesByIds(linkedAgencyIds as UUID[]);
     const agencies = await Promise.all(
-      linkedAgencyIds.map(async (agencyId) => {
-        const agency = await this.agencyRepository.findById(agencyId as UUID);
+      agencyEntities.map(async (agency) => {
         const ref = await this.harnessRefResolver.getOrCreateHarnessRef(projectId, 'agency', agency.id);
         return { ref, name: agency.name, description: agency.description, emoji: agency.emoji ?? null };
       }),

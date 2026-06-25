@@ -15,6 +15,8 @@ const ROOT_PROMPT_FILE_CANDIDATES_RECOVERY_LABEL = 'Tente recarregar os arquivos
 
 export interface RootPromptFileCandidatesOptions {
   includeGitIgnoredFilter?: boolean;
+  projectRoot?: string;
+  projectRootRequired?: boolean;
 }
 
 export interface RootPromptFileCandidatesState {
@@ -69,18 +71,23 @@ export function useRootPromptFileCandidatesState(
   options: RootPromptFileCandidatesOptions = {},
 ): RootPromptFileCandidatesState {
   const includeGitIgnoredFilter = options.includeGitIgnoredFilter ?? true;
-  const rootFilesQuery = trpc.filesystemRouter.listDirectory.useQuery({ path: '.' }, { staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS });
+  const projectRootRequired = options.projectRootRequired ?? false;
+  const projectRoot = options.projectRoot;
+  const rootFilesQuery = trpc.filesystemRouter.listDirectory.useQuery(
+    { path: projectRoot || '.', projectRoot: projectRoot || undefined },
+    { staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS, enabled: !projectRootRequired || !!projectRoot },
+  );
   const gitStatusQuery = trpc.gitStatusRouter.queryGitStatus.useQuery(
-    { cwd: '.' },
-    { enabled: includeGitIgnoredFilter, retry: false, staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS },
+    { cwd: projectRoot || '.' },
+    { enabled: includeGitIgnoredFilter && (!projectRootRequired || !!projectRoot), retry: false, staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS },
   );
   const fileIconFor = useFileSystemIconResolver(space);
 
   const isGitIgnoredPath = useMemo(() => {
     if (!includeGitIgnoredFilter) return () => false;
     const status = gitStatusQuery.data as { root?: string; ignoredPaths?: string[]; entries?: GitIgnoreStatusEntry[] } | undefined;
-    return createGitIgnoredPathMatcher(status?.root ?? '.', status?.ignoredPaths ?? [], status?.entries ?? []);
-  }, [gitStatusQuery.data, includeGitIgnoredFilter]);
+    return createGitIgnoredPathMatcher(status?.root ?? projectRoot ?? '.', status?.ignoredPaths ?? [], status?.entries ?? []);
+  }, [gitStatusQuery.data, includeGitIgnoredFilter, projectRoot]);
 
   const visibleEntries = useMemo(
     () =>

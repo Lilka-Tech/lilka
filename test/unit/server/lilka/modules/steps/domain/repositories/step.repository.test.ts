@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
+import { StepRepositoryAdapter } from '@/server/lilka/steps/outbound/adapters/step.repository.adapter';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-describe('StepRepository.findSequenceByAgency', () => {
+describe('StepRepositoryAdapter.findSequenceByAgency', () => {
   it('queries only root steps', async () => {
     let capturedFindArgs: any;
 
@@ -13,7 +13,7 @@ describe('StepRepository.findSequenceByAgency', () => {
       },
     };
 
-    const stepRepository = new StepRepository(createPinoLoggerMock() as any, repositoryMock as any);
+    const stepRepository = new StepRepositoryAdapter(createPinoLoggerMock() as any, repositoryMock as any);
 
     await stepRepository.findSequenceByAgency('agency-1');
 

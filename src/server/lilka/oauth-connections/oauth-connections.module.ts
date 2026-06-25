@@ -11,10 +11,12 @@ import { OAuthConnectionFormatter } from './inbound/formatters/oauth-connection.
 import { OAuthConnectionRouter } from './inbound/routers/oauth-connection.router';
 import { OAuthProviderAdapter } from './outbound/adapters/oauth-provider.adapter';
 
+import { OAuthConnectionsRepositoryAdapter } from './outbound/adapters/oauth-connections.repository.adapter';
+
 @Module({
   imports: [TypeOrmModule.forFeature([OAuthConnectionEntity])],
   providers: [
-    OAuthConnectionsRepository,
+    { provide: OAuthConnectionsRepository, useClass: OAuthConnectionsRepositoryAdapter },
     OAuthFlowService,
     OAuthTokenRefreshService,
     OAuthModelDiscoveryService,

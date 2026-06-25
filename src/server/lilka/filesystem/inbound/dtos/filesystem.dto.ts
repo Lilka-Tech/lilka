@@ -1,36 +1,42 @@
 import { z } from 'zod';
 
-export const ListDirectorySchema = z.object({ path: z.string() });
-export const ReadFileSchema = z.object({ path: z.string() });
-export const GetFileStatSchema = z.object({ path: z.string() });
-export const SearchFilesSchema = z.object({ path: z.string(), query: z.string() });
-export const DiffFilesSchema = z.object({ pathA: z.string(), pathB: z.string() });
+export const ListDirectorySchema = z.object({ path: z.string(), projectRoot: z.string().optional() });
+export const ReadFileSchema = z.object({ path: z.string(), projectRoot: z.string().optional() });
+export const GetFileStatSchema = z.object({ path: z.string(), projectRoot: z.string().optional() });
+export const SearchFilesSchema = z.object({ path: z.string(), query: z.string(), projectRoot: z.string().optional() });
+export const DiffFilesSchema = z.object({ pathA: z.string(), pathB: z.string(), projectRoot: z.string().optional() });
 
 export const WriteFileSchema = z.object({
   path: z.string(),
   content: z.string(),
+  projectRoot: z.string().optional(),
 });
 
 export const DeleteFileSchema = z.object({
   path: z.string(),
+  projectRoot: z.string().optional(),
 });
 
 export const DeleteDirectorySchema = z.object({
   path: z.string(),
+  projectRoot: z.string().optional(),
 });
 
 export const CreateDirectorySchema = z.object({
   path: z.string(),
+  projectRoot: z.string().optional(),
 });
 
 export const MovePathSchema = z.object({
   sourcePath: z.string(),
   destinationPath: z.string(),
+  projectRoot: z.string().optional(),
 });
 
 export const CopyPathSchema = z.object({
   sourcePath: z.string(),
   destinationPath: z.string(),
+  projectRoot: z.string().optional(),
 });
 
 export const FilesystemResponseSchema = z

@@ -1,9 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
+import { McpRepositoryAdapter } from '@/server/lilka/mcps/outbound/adapters/mcp.repository.adapter';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 
-describe('McpRepository', () => {
+describe('McpRepositoryAdapter', () => {
   it('does not log raw envData when creating MCPs', async () => {
     const info = mock((_message: string) => {});
     const logger = {
@@ -15,7 +15,7 @@ describe('McpRepository', () => {
       transport: McpTransport.STDIO,
       envData: { API_TOKEN: 'secret-token-value' },
     };
-    const repository = new McpRepository(
+    const repository = new McpRepositoryAdapter(
       {
         save: mock(async () => saved),
         findOne: mock(async () => saved),

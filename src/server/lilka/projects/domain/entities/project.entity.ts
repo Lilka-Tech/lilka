@@ -17,6 +17,9 @@ export class ProjectEntity {
   description?: string | null;
 
   @Column({ nullable: true })
+  localFolderPath?: string | null;
+
+  @Column({ nullable: true })
   linkedAgencyId?: string | null;
 
   @Column({ nullable: true })

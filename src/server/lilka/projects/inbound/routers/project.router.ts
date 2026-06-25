@@ -2,8 +2,6 @@ import { NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import {
   type AddConversationInput,
@@ -53,6 +51,8 @@ import { RemoveConversationFromProjectUseCase } from '../../domain/use-cases/rem
 import { UnlinkAgencyFromProjectUseCase } from '../../domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from '../../domain/use-cases/unlink-agent-from-project.use-case';
 import { UpdateProjectUseCase } from '../../domain/use-cases/update-project.use-case';
+import { QueryProjectProvidersUseCase } from '../../domain/use-cases/query-project-providers.use-case';
+import { QueryProjectMcpsUseCase } from '../../domain/use-cases/query-project-mcps.use-case';
 
 @Router()
 export class ProjectRouter {
@@ -75,8 +75,8 @@ export class ProjectRouter {
     private readonly applyProjectSnapshotUseCase: ApplyProjectSnapshotUseCase,
     private readonly linkProjectToRemoteUseCase: LinkProjectToRemoteUseCase,
     private readonly importRemoteProjectsUseCase: ImportRemoteProjectsUseCase,
-    private readonly agentRepository: AgentRepository,
-    private readonly mcpRepository: McpRepository,
+    private readonly queryProjectProvidersUseCase: QueryProjectProvidersUseCase,
+    private readonly queryProjectMcpsUseCase: QueryProjectMcpsUseCase,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
@@ -241,20 +241,7 @@ export class ProjectRouter {
     output: z.array(z.object({ id: z.string(), name: z.string(), baseUrl: z.string(), needsApiKey: z.boolean() })),
   })
   async queryProjectProviders(@Input() data: { id: string }) {
-    const project = await this.projectRepository.findById(data.id);
-    if (!project?.linkedAgentIds?.length) return [];
-
-    const agents = await Promise.all(project.linkedAgentIds.map((agentId) => this.agentRepository.findAgentById(agentId as never).catch(() => null)));
-
-    const providerMap = new Map<string, { id: string; name: string; baseUrl: string; needsApiKey: boolean }>();
-    for (const agent of agents) {
-      const provider = agent?.model?.provider;
-      if (provider && !providerMap.has(provider.id)) {
-        providerMap.set(provider.id, { id: provider.id, name: provider.name, baseUrl: provider.baseUrl, needsApiKey: !provider.apiKey });
-      }
-    }
-
-    return [...providerMap.values()];
+    return this.queryProjectProvidersUseCase.execute(data.id);
   }
 
   @Query({
@@ -262,12 +249,6 @@ export class ProjectRouter {
     output: z.array(z.object({ id: z.string(), name: z.string(), transport: z.string(), needsEnvSetup: z.boolean() })),
   })
   async queryProjectMcps(@Input() _data: { id: string }) {
-    const mcps = await this.mcpRepository.findAll();
-    return mcps.map((mcp) => ({
-      id: mcp.id,
-      name: mcp.name,
-      transport: mcp.transport,
-      needsEnvSetup: Boolean(mcp.envData && Object.values(mcp.envData).some((v) => !v)),
-    }));
+    return this.queryProjectMcpsUseCase.execute(_data.id);
   }
 }

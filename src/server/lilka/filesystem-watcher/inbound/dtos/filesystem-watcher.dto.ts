@@ -47,6 +47,7 @@ export const SubscribeWorkspaceChangesSchema = z.object({
 export const SubscribeFolderChangesSchema = z.object({
   path: z.string().min(1),
   recursive: z.boolean().optional(),
+  projectRoot: z.string().optional(),
 });
 
 export const SyncWatchNotificationSchema = z.boolean();

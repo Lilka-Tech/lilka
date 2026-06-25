@@ -15,10 +15,12 @@ import { ProviderRouter } from './inbound/routers/provider.router';
 import { ModelSyncAdapter } from './outbound/adapters/model-sync.adapter';
 import { ProvidersSeed } from './outbound/seed/provider.seed';
 
+import { ProvidersRepositoryAdapter } from './outbound/adapters/providers.repository.adapter';
+
 @Module({
   imports: [TypeOrmModule.forFeature([ProviderEntity]), ModelsModule],
   providers: [
-    ProvidersRepository,
+    { provide: ProvidersRepository, useClass: ProvidersRepositoryAdapter },
     ProviderRouter,
 
     ProvidersSeed,

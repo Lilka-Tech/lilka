@@ -1,9 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { AgentRepositoryAdapter } from '@/server/lilka/agents/outbound/adapters/agent.repository.adapter';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-describe('AgentRepository', () => {
+describe('AgentRepositoryAdapter', () => {
   it('creates tool-call permissions in a transaction when creating an agent', async () => {
     const agent = { id: 'agent-1', name: 'Agent' } as any;
     const agentTransactionRepository = {
@@ -27,7 +27,13 @@ describe('AgentRepository', () => {
     const modelRepository = {
       find: mock(async () => []),
     };
-    const repository = new AgentRepository(agentRepository as any, permissionRepository as any, modelRepository as any, createPinoLoggerMock() as any);
+    
+    const repository = new AgentRepositoryAdapter(
+      agentRepository as any,
+      permissionRepository as any,
+      modelRepository as any,
+      createPinoLoggerMock() as any,
+    );
 
     const result = await repository.createAgent({
       name: 'Agent',
@@ -72,7 +78,13 @@ describe('AgentRepository', () => {
     const modelRepository = {
       find: mock(async () => []),
     };
-    const repository = new AgentRepository(agentRepository as any, permissionRepository as any, modelRepository as any, createPinoLoggerMock() as any);
+    
+    const repository = new AgentRepositoryAdapter(
+      agentRepository as any,
+      permissionRepository as any,
+      modelRepository as any,
+      createPinoLoggerMock() as any,
+    );
 
     const result = await repository.updateAgent('agent-1' as any, {
       name: 'Updated',

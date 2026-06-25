@@ -18,12 +18,13 @@ import { EstimateCostUseCase } from './domain/use-cases/estimate-cost.use-case';
 import { ModelRouter } from './inbound/routers/model.router';
 import { ModelCapabilitySeed } from './outbound/seed/model-capability.seed';
 import { ModelsSeed } from './outbound/seed/models.seed';
+import { ModelsRepositoryAdapter } from './outbound/adapters/models.repository.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ModelEntity, ProviderEntity]), OAuthConnectionsModule],
   providers: [
     ModelRouter,
-    ModelsRepository,
+    { provide: ModelsRepository, useClass: ModelsRepositoryAdapter },
     QueryModelsUseCase,
     QueryModelByIdUseCase,
     QueryModelsByProviderUseCase,

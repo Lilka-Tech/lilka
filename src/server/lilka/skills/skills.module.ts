@@ -50,15 +50,19 @@ import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.ada
 import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.parser';
 import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
 
+import { SkillFileRepositoryAdapter } from './outbound/adapters/skill-file.repository.adapter';
+import { SkillGroupRepositoryAdapter } from './outbound/adapters/skill-group.repository.adapter';
+import { SkillRepositoryAdapter } from './outbound/adapters/skill.repository.adapter';
+
 @Module({
   imports: [TypeOrmModule.forFeature([SkillEntity, SkillFileEntity, SkillGroupEntity])],
   providers: [
     SkillGroupService,
     SkillRouter,
     SkillGroupRouter,
-    SkillRepository,
-    SkillFileRepository,
-    SkillGroupRepository,
+    { provide: SkillRepository, useClass: SkillRepositoryAdapter },
+    { provide: SkillFileRepository, useClass: SkillFileRepositoryAdapter },
+    { provide: SkillGroupRepository, useClass: SkillGroupRepositoryAdapter },
     SkillCliService,
     SkillFilesystemAdapter,
     SkillFileSyncService,

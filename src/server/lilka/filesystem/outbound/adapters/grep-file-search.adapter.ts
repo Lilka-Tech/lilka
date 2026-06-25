@@ -15,10 +15,10 @@ export class GrepFileSearchAdapter implements FileSearchContract {
     private readonly mapper: FileSearchMapper,
   ) {}
 
-  async searchFiles(dirPath: string, query: string): Promise<FilesystemEntryEntity[]> {
+  async searchFiles(dirPath: string, query: string, projectRoot?: string): Promise<FilesystemEntryEntity[]> {
     this.logger.info(`Searching files in ${dirPath}`);
 
-    const validatedPath = await this.fileValidation.validatePath(dirPath);
+    const validatedPath = await this.fileValidation.validatePath(dirPath, projectRoot);
 
     const args = this.buildGrepArgs(query, validatedPath);
 

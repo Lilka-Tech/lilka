@@ -1,0 +1,244 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Between, type FindOptionsWhere, IsNull, Repository } from 'typeorm';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
+import { TaskEntity } from '../../domain/entities/task.entity';
+import { TaskRepository } from '../../domain/repositories/task.repository';
+import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload as TaskUpdateData } from '../../domain/types/task.types';
+
+@Injectable()
+export class TaskRepositoryAdapter implements TaskRepository {
+  constructor(
+    @InjectPinoLogger(TaskRepository.name)
+    private readonly logger: PinoLogger,
+    @InjectRepository(TaskEntity)
+    private readonly repo: Repository<TaskEntity>,
+  ) {}
+
+  async findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string }) {
+    this.logger.info(`input=${JSON.stringify(filter)}`);
+    const where: FindOptionsWhere<TaskEntity> = {};
+    if (filter?.type) where.type = filter.type;
+    if (filter?.status) where.status = filter.status;
+    if (filter?.agencyId) where.agencyId = filter.agencyId;
+    const result = await this.repo.find({ where, relations: ['agency'], order: { createdAt: 'DESC' } });
+    this.logger.info('completed');
+    return result;
+  }
+
+  async findById(id: string) {
+    this.logger.info(`input=${id}`);
+    const result = await this.repo.findOne({ where: { id: id as string }, relations: ['agency'] });
+    this.logger.info('completed');
+    return result;
+  }
+
+  async findByStatus(status: TaskEntity['status']) {
+    this.logger.info(`input=${status}`);
+    const result = await this.repo.find({ where: { status }, relations: ['agency'] });
+    this.logger.info('completed');
+    return result;
+  }
+
+  async findByAgencyId(agencyId: string) {
+    this.logger.info(`input=${agencyId}`);
+    const result = await this.repo.find({
+      where: { agencyId },
+      relations: ['agency'],
+      order: { createdAt: 'DESC' },
+    });
+    this.logger.info('completed');
+    return result;
+  }
+
+  async findByDependsOnTaskId(dependsOnTaskId: string, statuses?: TaskEntity['status'][]) {
+    this.logger.info(`input=${JSON.stringify({ dependsOnTaskId, statuses })}`);
+    const where: FindOptionsWhere<TaskEntity>[] = statuses ? statuses.map((status) => ({ dependsOnTaskId, status })) : [{ dependsOnTaskId }];
+    const result = await this.repo.find({ where, relations: ['agency'] });
+    this.logger.info('completed');
+    return result;
+  }
+
+  async create(data: TaskCreateData) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    const task = this.repo.create({
+      type: data.type,
+      input: data.input ?? '',
+      agencyId: data.agencyId as string,
+      stepId: data.stepId as string,
+      commandId: data.commandId as string,
+      targetStepId: data.targetStepId as string,
+      startStepId: data.startStepId as string,
+      dependsOnTaskId: data.dependsOnTaskId as string,
+      context: data.context,
+      userProfileId: data.userProfileId,
+      agentId: data.agentId,
+      status: TaskStatus.PENDING,
+      completedStepIds: [],
+      stepExecutions: [],
+    });
+    const saved = await this.repo.save(task);
+    const result = await this.findById(saved.id);
+    this.logger.info('completed');
+    return result;
+  }
+
+  async createMany(inputs: TaskCreateData[]) {
+    this.logger.info(`input=${JSON.stringify(inputs)}`);
+    const tasks = inputs.map((input) =>
+      this.repo.create({
+        type: input.type,
+        input: input.input ?? '',
+        agencyId: input.agencyId as string,
+        stepId: input.stepId as string,
+        commandId: input.commandId as string,
+        targetStepId: input.targetStepId as string,
+        startStepId: input.startStepId as string,
+        dependsOnTaskId: input.dependsOnTaskId as string,
+        context: input.context,
+        userProfileId: input.userProfileId,
+        agentId: input.agentId,
+        status: TaskStatus.PENDING,
+        completedStepIds: [],
+        stepExecutions: [],
+      }),
+    );
+    const saved = await this.repo.save(tasks);
+    const result = this.repo.find({
+      where: saved.map((t) => ({ id: t.id as string })),
+      relations: ['agency'],
+    });
+    this.logger.info('completed');
+    return result;
+  }
+
+  async update(input: TaskUpdateData) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    const { id, ...fields } = input;
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      if (v !== undefined) clean[k] = v;
+    }
+    if (Object.keys(clean).length > 0) {
+      await this.repo.update(id as string, clean);
+    }
+    const result = await this.findById(id);
+    this.logger.info('completed');
+    return result;
+  }
+
+  async delete(id: string) {
+    this.logger.info(`input=${id}`);
+    const task = await this.findById(id);
+    if (task) await this.repo.delete(id as string);
+    this.logger.info('completed');
+    return task;
+  }
+
+  async save(task: TaskEntity) {
+    this.logger.info(`input=${task.id}`);
+    await this.repo.save(task);
+    const result = this.findById(task.id) as Promise<TaskEntity>;
+    this.logger.info('completed');
+    return result;
+  }
+
+  async updateStatus(id: string, status: TaskEntity['status']) {
+    this.logger.info(`input=${JSON.stringify({ id, status })}`);
+    await this.repo.update(id as string, { status });
+    this.logger.info('completed');
+  }
+
+  async updateExecutionState(id: string, status: TaskEntity['status'], output?: string | null) {
+    this.logger.info(`input=${JSON.stringify({ id, status, output })}`);
+    await this.repo.update(id as string, {
+      status,
+      ...(output !== undefined ? { output } : {}),
+    });
+    this.logger.info('completed');
+  }
+
+  async resetForRetry(id: string) {
+    this.logger.info(`input=${id}`);
+    await this.repo.update(id as string, {
+      status: TaskStatus.PENDING,
+      completedStepIds: [],
+      stepExecutions: [],
+      output: null,
+    });
+    this.logger.info('completed');
+  }
+
+  async updateExecutionMetrics(
+    id: string,
+    metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null },
+  ) {
+    this.logger.info(`input=${JSON.stringify({ id, metrics })}`);
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(metrics)) {
+      if (v !== undefined) clean[k] = v;
+    }
+    if (Object.keys(clean).length > 0) {
+      await this.repo.update(id as string, clean);
+    }
+    this.logger.info('completed');
+  }
+
+  async findUsageInPeriodForProfile(
+    userProfileId: string,
+    periodStart: Date,
+    periodEnd: Date,
+  ): Promise<Array<{ tokensIn: number | null; tokensOut: number | null; costUsd: number | null; status: TaskEntity['status'] }>> {
+    this.logger.info(`input=${JSON.stringify({ userProfileId, periodStart, periodEnd })}`);
+    const rows = await this.repo.find({
+      where: [
+        { createdAt: Between(periodStart, periodEnd), userProfileId },
+        { createdAt: Between(periodStart, periodEnd), userProfileId: IsNull() },
+      ],
+      select: ['tokensIn', 'tokensOut', 'costUsd', 'status'],
+    });
+    this.logger.info(`completed rows=${rows.length}`);
+    return rows.map((r) => ({
+      tokensIn: r.tokensIn ?? null,
+      tokensOut: r.tokensOut ?? null,
+      costUsd: r.costUsd ?? null,
+      status: r.status as TaskEntity['status'],
+    }));
+  }
+
+  async findUsageForAgent(
+    agentId: string,
+    sinceDate: Date,
+    userProfileId?: string,
+  ): Promise<{ executions: number; tokensTotal: number; costUsdTotal: number; durationMsAvg: number | null }> {
+    this.logger.info(`input=${JSON.stringify({ agentId, sinceDate, userProfileId })}`);
+    let query = this.repo
+      .createQueryBuilder('task')
+      .leftJoin('step_entity', 's', 's.id = task.stepId')
+      .where('task.createdAt >= :since', { since: sinceDate })
+      .andWhere('(task.agentId = :agentId OR s.agentId = :agentId)', { agentId });
+    if (userProfileId) {
+      query = query.andWhere('(task.userProfileId = :userProfileId OR task.userProfileId IS NULL)', { userProfileId });
+    }
+    const rows = await query.getMany();
+
+    let tokensTotal = 0;
+    let costUsdTotal = 0;
+    const durations: number[] = [];
+    for (const t of rows) {
+      tokensTotal += (t.tokensIn ?? 0) + (t.tokensOut ?? 0);
+      costUsdTotal += t.costUsd ?? 0;
+      if (t.durationMs != null) durations.push(t.durationMs);
+    }
+    const durationMsAvg = durations.length > 0 ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length) : null;
+    const result = {
+      executions: rows.length,
+      tokensTotal,
+      costUsdTotal,
+      durationMsAvg,
+    };
+    this.logger.info('completed');
+    return result;
+  }
+}

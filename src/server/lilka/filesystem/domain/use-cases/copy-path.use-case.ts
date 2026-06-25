@@ -11,10 +11,10 @@ export class CopyPathUseCase {
     private readonly localFs: LocalFilesystemContract,
   ) {}
 
-  async execute(sourcePath: string, destinationPath: string): Promise<FilesystemEntryEntity> {
+  async execute(sourcePath: string, destinationPath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info({ sourcePath, destinationPath }, 'Copying path');
 
-    const result = await this.localFs.copyPath(sourcePath, destinationPath);
+    const result = await this.localFs.copyPath(sourcePath, destinationPath, projectRoot);
 
     this.logger.info({ sourcePath, destinationPath }, 'Path copied');
 

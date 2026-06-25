@@ -13,11 +13,13 @@ import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentSeed } from './outbound/seed/agents.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
 
+import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
+
 @Module({
   imports: [TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity])],
   providers: [
     AgentRouter,
-    AgentRepository,
+    { provide: AgentRepository, useClass: AgentRepositoryAdapter },
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,
     CreateAgentUseCase,
