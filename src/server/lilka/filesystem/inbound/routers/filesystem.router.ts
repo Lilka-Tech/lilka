@@ -59,27 +59,27 @@ export class FilesystemRouter {
 
   @Query({ input: ListDirectorySchema, output: FilesystemListResponseSchema })
   async listDirectory(@Input() data: ListDirectoryInput) {
-    return this.listDirectoryUseCase.execute(data.path);
+    return this.listDirectoryUseCase.execute(data.path, data.projectRoot);
   }
 
   @Query({ input: ReadFileSchema, output: FilesystemResponseSchema })
   async readFile(@Input() data: ReadFileInput) {
-    return this.readFileUseCase.execute(data.path);
+    return this.readFileUseCase.execute(data.path, data.projectRoot);
   }
 
   @Query({ input: ReadFileSchema, output: FilesystemResponseSchema })
   async readFileBinary(@Input() data: ReadFileInput) {
-    return this.readFileBinaryUseCase.execute(data.path);
+    return this.readFileBinaryUseCase.execute(data.path, data.projectRoot);
   }
 
   @Query({ input: GetFileStatSchema, output: FilesystemResponseSchema })
   async getFileStat(@Input() data: GetFileStatInput) {
-    return this.getFileStatUseCase.execute(data.path);
+    return this.getFileStatUseCase.execute(data.path, data.projectRoot);
   }
 
   @Query({ input: SearchFilesSchema, output: FilesystemListResponseSchema })
   async searchFiles(@Input() data: SearchFilesInput) {
-    return this.searchFilesUseCase.execute(data.path, data.query);
+    return this.searchFilesUseCase.execute(data.path, data.query, data.projectRoot);
   }
 
   @Query({ input: DiffFilesSchema, output: FilesystemResponseSchema })
@@ -89,31 +89,31 @@ export class FilesystemRouter {
 
   @Mutation({ input: WriteFileSchema })
   async writeFile(@Input() data: WriteFileInput) {
-    return this.writeFileUseCase.execute(data.path, data.content);
+    return this.writeFileUseCase.execute(data.path, data.content, data.projectRoot);
   }
 
   @Mutation({ input: DeleteFileSchema })
   async deleteFile(@Input() data: DeleteFileInput) {
-    return this.deleteFileUseCase.execute(data.path);
+    return this.deleteFileUseCase.execute(data.path, data.projectRoot);
   }
 
   @Mutation({ input: CreateDirectorySchema })
   async createDirectory(@Input() data: CreateDirectoryInput) {
-    return this.createDirectoryUseCase.execute(data.path);
+    return this.createDirectoryUseCase.execute(data.path, data.projectRoot);
   }
 
   @Mutation({ input: DeleteDirectorySchema })
   async deleteDirectory(@Input() data: DeleteDirectoryInput) {
-    return this.deleteDirectoryUseCase.execute(data.path);
+    return this.deleteDirectoryUseCase.execute(data.path, data.projectRoot);
   }
 
   @Mutation({ input: MovePathSchema })
   async movePath(@Input() data: MovePathInput) {
-    return this.movePathUseCase.execute(data.sourcePath, data.destinationPath);
+    return this.movePathUseCase.execute(data.sourcePath, data.destinationPath, data.projectRoot);
   }
 
   @Mutation({ input: CopyPathSchema })
   async copyPath(@Input() data: CopyPathInput) {
-    return this.copyPathUseCase.execute(data.sourcePath, data.destinationPath);
+    return this.copyPathUseCase.execute(data.sourcePath, data.destinationPath, data.projectRoot);
   }
 }

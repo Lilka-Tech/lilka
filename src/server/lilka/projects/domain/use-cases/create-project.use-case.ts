@@ -10,6 +10,7 @@ export type CreateProjectInput = {
   name: string;
   emoji?: string;
   description?: string;
+  localFolderPath?: string | null;
 };
 
 @Injectable()
@@ -37,6 +38,7 @@ export class CreateProjectUseCase {
         name: data.name,
         emoji: data.emoji ?? null,
         description: data.description ?? null,
+        localFolderPath: data.localFolderPath ?? null,
       });
     });
     this.logger.info('completed');

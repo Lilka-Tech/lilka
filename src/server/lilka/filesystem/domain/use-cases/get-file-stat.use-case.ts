@@ -11,10 +11,10 @@ export class GetFileStatUseCase {
     private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(filePath: string): Promise<FilesystemEntryEntity> {
+  async execute(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Getting file stat for ${filePath}`);
 
-    const stat = await this.localFilesystem.getFileStat(filePath);
+    const stat = await this.localFilesystem.getFileStat(filePath, projectRoot);
 
     this.logger.info(`File stat for ${filePath} loaded`);
 

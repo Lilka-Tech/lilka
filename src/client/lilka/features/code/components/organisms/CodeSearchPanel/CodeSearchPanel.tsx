@@ -130,12 +130,12 @@ const hiddenHitsStyle: CSSProperties = {
  * own navigation.
  */
 export function CodeSearchPanel() {
-  const { projectRoot } = useProject();
+  const { projectRoot, workspaceBoundaryRoot } = useProject();
   const [query, setQuery] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
 
   const searchQuery = trpc.filesystemRouter.searchFiles.useQuery(
-    { path: projectRoot ?? '', query: activeQuery },
+    { path: projectRoot ?? '', query: activeQuery, projectRoot: workspaceBoundaryRoot },
     {
       enabled: !!projectRoot && activeQuery.trim().length >= 2,
       retry: false,

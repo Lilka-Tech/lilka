@@ -11,10 +11,10 @@ export class ReadFileBinaryUseCase {
     private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(filePath: string): Promise<FilesystemEntryEntity> {
+  async execute(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Reading binary file ${filePath}`);
 
-    const file = await this.localFilesystem.readFileBinary(filePath);
+    const file = await this.localFilesystem.readFileBinary(filePath, projectRoot);
 
     this.logger.info(`Binary file ${filePath} read`);
 

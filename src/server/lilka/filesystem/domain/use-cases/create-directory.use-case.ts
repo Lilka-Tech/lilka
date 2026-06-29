@@ -11,10 +11,10 @@ export class CreateDirectoryUseCase {
     private readonly localFs: LocalFilesystemContract,
   ) {}
 
-  async execute(path: string): Promise<FilesystemEntryEntity> {
+  async execute(path: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info({ path }, 'Creating directory');
 
-    const result = await this.localFs.createDirectory(path);
+    const result = await this.localFs.createDirectory(path, projectRoot);
 
     this.logger.info({ path }, 'Directory created');
 

@@ -108,7 +108,7 @@ export function sortCodeExplorerNodes(nodes: FileNode[]): FileNode[] {
     .map((node) => (node.children ? { ...node, children: sortCodeExplorerNodes(node.children) } : node));
 }
 
-export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVisibilityOptions = {}) {
+export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVisibilityOptions = {}, workspaceBoundaryRoot?: string) {
   const [tree, setTree] = useState<FileNode[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -120,7 +120,10 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
 
   const loadDirectory = useCallback(
     async (dirPath: string): Promise<FileNode[]> => {
-      const entries = (await trpcClient.filesystemRouter.listDirectory.query({ path: dirPath })) as unknown as DirectoryEntry[];
+      const entries = (await trpcClient.filesystemRouter.listDirectory.query({
+        path: dirPath,
+        projectRoot: workspaceBoundaryRoot,
+      })) as unknown as DirectoryEntry[];
       return entries
         .map((entry) => ({
           name: entry.name,
@@ -134,7 +137,7 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
           return left.name.localeCompare(right.name, undefined, { sensitivity: 'base', numeric: true });
         });
     },
-    [rootPath, visibilityOptions],
+    [rootPath, visibilityOptions, workspaceBoundaryRoot],
   );
 
   const loadRoot = useCallback(async () => {

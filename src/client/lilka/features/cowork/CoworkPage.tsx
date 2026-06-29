@@ -6,6 +6,7 @@ import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/Globa
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
+import { FolderBrowser } from '@/client/lilka/features/code/components/organisms/FolderBrowser/FolderBrowser';
 import type { ProjectScopedPageProps } from '@/client/lilka/features/projects/types';
 import {
   type GitStatusEntry,
@@ -16,7 +17,7 @@ import {
   type WorkspaceFileContextMenuAction,
   workspaceRelativePath,
 } from '@/client/lilka/features/workspace-files';
-import { trpc } from '@/client/lilka/service';
+import { trpc, trpcClient } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import { CoworkChatPanel } from './components/CoworkChatPanel';
 import { type CoworkGroupMode, CoworkHeader, type CoworkViewMode, DEFAULT_GROUP_MODE, GroupToggleButton } from './components/CoworkHeader';
@@ -166,13 +167,42 @@ function filterBySearch(files: EnrichedFile[], query: string): EnrichedFile[] {
 export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [harnessConversationId, setHarnessConversationId] = useState<string | null>(null);
-  const [pathSegments, setPathSegments] = useState<string[]>(DEFAULT_COWORK_PATH_SEGMENTS);
-  const [history, setHistory] = useState<string[][]>([DEFAULT_COWORK_PATH_SEGMENTS]);
+
+  const projectRoot = projectScope?.project?.localFolderPath || '';
+  const initialSegments = useMemo(() => {
+    if (projectScope) {
+      return projectRoot ? coworkPathToSegments(projectRoot) : [];
+    }
+    return DEFAULT_COWORK_PATH_SEGMENTS;
+  }, [projectScope, projectRoot]);
+
+  const [pathSegments, setPathSegments] = useState<string[]>(initialSegments);
+  const [history, setHistory] = useState<string[][]>([initialSegments]);
   const [historyIdx, setHistoryIdx] = useState(0);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<CoworkViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [chatOpen, setChatOpen] = useState(true);
+  const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
+  const utils = trpc.useUtils();
+
+  const handleSelectProject = useCallback(
+    (absolutePath: string) => {
+      if (projectScope) {
+        trpcClient.projectRouter.updateProject.mutate({ id: projectScope.projectId, localFolderPath: absolutePath }).then(() => {
+          utils.projectRouter.queryProjects.invalidate();
+        });
+      }
+      setFolderBrowserOpen(false);
+    },
+    [projectScope, utils.projectRouter.queryProjects],
+  );
+
+  useEffect(() => {
+    setPathSegments(initialSegments);
+    setHistory([initialSegments]);
+    setHistoryIdx(0);
+  }, [initialSegments]);
 
   useEffect(() => {
     const conversationId = searchParams.get('conversation');
@@ -186,6 +216,21 @@ export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
   const [diffPair, setDiffPair] = useState<{ a: string; b: string } | null>(null);
   const [groupMode, setGroupMode] = useState<CoworkGroupMode>(DEFAULT_GROUP_MODE);
   const [favorites, setFavorites] = useState<CoworkFolderFavorite[]>(readStoredCoworkFolderFavorites);
+
+  const projectFavorites = useMemo(() => {
+    if (projectScope && projectScope.project.localFolderPath) {
+      return [
+        {
+          name: projectScope.project.name,
+          icon: 'Folder' as IconName,
+          segments: coworkPathToSegments(projectScope.project.localFolderPath),
+          locked: true,
+        },
+      ];
+    }
+    return favorites;
+  }, [projectScope, favorites]);
+
   const [hiddenPaths, setHiddenPaths] = useState<string[]>(readStoredCoworkHiddenPaths);
   const [showHiddenPaths, setShowHiddenPaths] = useState(false);
   const [contextMenu, setContextMenu] = useState<CoworkContextMenuState | null>(null);
@@ -194,9 +239,12 @@ export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
   const fileIconFor = useFileSystemIconResolver('cowork');
 
   const fullPath = coworkSegmentsToPath(pathSegments);
-  const folderWatchInput = useMemo(() => ({ path: fullPath }), [fullPath]);
+  const folderWatchInput = useMemo(() => ({ path: fullPath, projectRoot: projectRoot || undefined }), [fullPath, projectRoot]);
 
-  const folderEntries = trpc.filesystemRouter.listDirectory.useQuery({ path: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
+  const folderEntries = trpc.filesystemRouter.listDirectory.useQuery(
+    { path: fullPath, projectRoot: projectRoot || undefined },
+    { retry: false, enabled: pathSegments.length > 0 },
+  );
   const gitStatus = trpc.gitStatusRouter.queryGitStatus.useQuery({ cwd: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
   const gitStatusData = gitStatus.data as unknown as CoworkGitStatusResponse | undefined;
   const gitRoot = gitStatusData?.root || fullPath;
@@ -218,6 +266,7 @@ export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
   }, [clearScheduledReload, folderEntries.refetch, gitStatus.refetch, pathSegments.length]);
 
   const fileActions = useWorkspaceFileActions({
+    projectRoot: projectRoot || undefined,
     onActionSettled: reloadFolder,
     onPathDeleted: (path) => {
       setSelectedPath((current) => (current === path ? null : current));
@@ -290,6 +339,12 @@ export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
 
   // History navigation — purely client-side. Pushes segments on navigate.
   const navigate = (next: string[]) => {
+    if (projectScope && projectScope.project.localFolderPath) {
+      const projectRootSegments = coworkPathToSegments(projectScope.project.localFolderPath);
+      if (next.length < projectRootSegments.length || projectRootSegments.some((seg, idx) => next[idx] !== seg)) {
+        return;
+      }
+    }
     // Dedup against current entry; no-op prevents historyIdx from drifting past history.length.
     const current = history[historyIdx];
     if (current && coworkSegmentsToPath(current) === coworkSegmentsToPath(next)) {
@@ -301,6 +356,29 @@ export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
     setSelectedPath(null);
     setHistory((prev) => [...prev.slice(0, historyIdx + 1), next]);
     setHistoryIdx((i) => i + 1);
+  };
+
+  const displayPathSegments = useMemo(() => {
+    if (projectScope && projectScope.project.localFolderPath) {
+      const projectRootSegments = coworkPathToSegments(projectScope.project.localFolderPath);
+      const startsWithRoot = projectRootSegments.every((seg, idx) => pathSegments[idx] === seg);
+      if (startsWithRoot) {
+        const relativeSegments = pathSegments.slice(projectRootSegments.length);
+        return [projectScope.project.name, ...relativeSegments];
+      }
+    }
+    return pathSegments;
+  }, [projectScope, pathSegments]);
+
+  const handleNavigate = (nextDisplaySegments: string[]) => {
+    if (projectScope && projectScope.project.localFolderPath) {
+      const projectRootSegments = coworkPathToSegments(projectScope.project.localFolderPath);
+      const relativeSegments = nextDisplaySegments.slice(1);
+      const actualSegments = [...projectRootSegments, ...relativeSegments];
+      navigate(actualSegments);
+    } else {
+      navigate(nextDisplaySegments);
+    }
   };
 
   const goBack = () => {
@@ -489,6 +567,18 @@ export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
 
   const filesColumn = (() => {
     if (pathSegments.length === 0) {
+      if (projectScope) {
+        return (
+          <EmptyState
+            icon="Folder"
+            title="Nenhuma pasta vinculada ao projeto"
+            description="Escolha uma pasta local para organizar, comparar e editar os arquivos do projeto."
+            density="fill"
+            role="status"
+            actions={[{ label: 'Escolher pasta', variant: 'primary', onClick: () => setFolderBrowserOpen(true) }]}
+          />
+        );
+      }
       return (
         <EmptyState
           icon="Folder"
@@ -556,10 +646,11 @@ export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
 
   return (
     <div className="lk-cowork-root" style={rootStyle}>
+      {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
       <PlacesRail
         activePathSegments={pathSegments}
         onNavigate={navigate}
-        favorites={favorites}
+        favorites={projectFavorites}
         favoriteIconFor={iconForFavorite}
         favoriteResolvedIconFor={resolvedIconForFavorite}
         headerAccessory={sidebarControls}
@@ -579,8 +670,8 @@ export function CoworkPage({ projectScope = null }: ProjectScopedPageProps) {
         )}
         <h1 className="lk-sr-only">{projectScope ? `Cowork · ${projectScope.project.name}` : 'Cowork'}</h1>
         <CoworkHeader
-          pathSegments={pathSegments}
-          onNavigate={navigate}
+          pathSegments={displayPathSegments}
+          onNavigate={handleNavigate}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           canGoBack={historyIdx > 0}

@@ -4,6 +4,8 @@ const CODE_PROJECT_ROOT_KEY = 'lilka:code:projectRoot';
 
 interface ProjectContextValue {
   projectRoot: string;
+  /** When set, filesystem APIs reject paths outside this root (project-scoped Code only). */
+  workspaceBoundaryRoot?: string;
   setProjectRoot: (path: string) => void;
   projectName: string;
 }
@@ -27,15 +29,27 @@ function writeStoredProjectRoot(path: string): void {
   }
 }
 
-export function ProjectProvider({ children }: { children: ReactNode }) {
+export function ProjectProvider({
+  children,
+  overrideProjectRoot,
+  workspaceBoundaryRoot,
+}: {
+  children: ReactNode;
+  overrideProjectRoot?: string;
+  workspaceBoundaryRoot?: string;
+}) {
   const [projectRootState, setProjectRootState] = useState(readStoredProjectRoot);
   const setProjectRoot = (path: string) => {
     setProjectRootState(path);
-    writeStoredProjectRoot(path);
+    if (overrideProjectRoot === undefined) {
+      writeStoredProjectRoot(path);
+    }
   };
-  const projectRoot = projectRootState;
+  const projectRoot = overrideProjectRoot !== undefined ? overrideProjectRoot : projectRootState;
   const projectName = projectRoot ? projectRoot.split('/').pop() || '' : '';
-  return <ProjectContext.Provider value={{ projectRoot, setProjectRoot, projectName }}>{children}</ProjectContext.Provider>;
+  return (
+    <ProjectContext.Provider value={{ projectRoot, workspaceBoundaryRoot, setProjectRoot, projectName }}>{children}</ProjectContext.Provider>
+  );
 }
 
 export function useProject() {

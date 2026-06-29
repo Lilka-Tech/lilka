@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ProjectForm, type ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
+import { ProjectActionsMenu } from '@/client/lilka/features/projects/components/ProjectActionsMenu';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 
 export interface ProjectsSidebarProps {
@@ -91,16 +92,30 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
       {/* Project list */}
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
         {filtered.map((project) => (
-          <EntityListItem
-            key={project.id}
-            emoji={project.emoji}
-            fallbackEmoji="📁"
-            fallbackIcon="FolderOpen"
-            showAvatar={false}
-            name={project.name}
-            active={project.id === activeProjectId}
-            onClick={() => onSelectProject(project.id)}
-          />
+          <div key={project.id} style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <EntityListItem
+                emoji={project.emoji}
+                fallbackEmoji="📁"
+                fallbackIcon="FolderOpen"
+                showAvatar={false}
+                name={project.name}
+                active={project.id === activeProjectId}
+                onClick={() => onSelectProject(project.id)}
+              />
+            </div>
+            <div style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }}>
+              <ProjectActionsMenu
+                project={{
+                  id: project.id,
+                  name: project.name,
+                  emoji: project.emoji,
+                  description: project.description,
+                  localFolderPath: project.localFolderPath,
+                }}
+              />
+            </div>
+          </div>
         ))}
 
         {filtered.length === 0 && (

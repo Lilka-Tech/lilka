@@ -14,14 +14,14 @@ export class DiffFilesUseCase {
     private readonly getFileStatUseCase: GetFileStatUseCase,
   ) {}
 
-  async execute(input: { pathA: string; pathB: string }): Promise<FilesystemEntryEntity> {
+  async execute(input: { pathA: string; pathB: string; projectRoot?: string }): Promise<FilesystemEntryEntity> {
     this.logger.info(`Diffing files ${input.pathA} and ${input.pathB}`);
 
     const [fileA, fileB, statA, statB] = await Promise.all([
-      this.readFileBinaryUseCase.execute(input.pathA),
-      this.readFileBinaryUseCase.execute(input.pathB),
-      this.getFileStatUseCase.execute(input.pathA),
-      this.getFileStatUseCase.execute(input.pathB),
+      this.readFileBinaryUseCase.execute(input.pathA, input.projectRoot),
+      this.readFileBinaryUseCase.execute(input.pathB, input.projectRoot),
+      this.getFileStatUseCase.execute(input.pathA, input.projectRoot),
+      this.getFileStatUseCase.execute(input.pathB, input.projectRoot),
     ]);
 
     const hashA = FileHashHelper.hash(Buffer.from(fileA.base64 ?? '', 'base64'));

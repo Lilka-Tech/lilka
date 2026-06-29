@@ -11,10 +11,10 @@ export class DeleteFileUseCase {
     private readonly localFs: LocalFilesystemContract,
   ) {}
 
-  async execute(path: string): Promise<FilesystemEntryEntity> {
+  async execute(path: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info({ path }, 'Deleting file');
 
-    const result = await this.localFs.deleteFile(path);
+    const result = await this.localFs.deleteFile(path, projectRoot);
 
     this.logger.info({ path }, 'File deleted');
 

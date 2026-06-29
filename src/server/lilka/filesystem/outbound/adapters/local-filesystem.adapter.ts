@@ -25,10 +25,10 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     private readonly mapper: LocalFilesystemMapper,
   ) {}
 
-  async listDirectory(dirPath: string): Promise<FilesystemEntryEntity[]> {
+  async listDirectory(dirPath: string, projectRoot?: string): Promise<FilesystemEntryEntity[]> {
     this.logger.info(`Listing directory ${dirPath}`);
 
-    const validatedPath = await this.fileValidation.validatePath(dirPath);
+    const validatedPath = await this.fileValidation.validatePath(dirPath, projectRoot);
     const [dir, dirError] = await ResultHelper.execute(() => opendir(validatedPath));
 
     if (dirError) {
@@ -53,10 +53,10 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entries;
   }
 
-  async readFile(filePath: string): Promise<FilesystemEntryEntity> {
+  async readFile(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Reading file ${filePath}`);
 
-    const validatedPath = await this.fileValidation.validatePath(filePath);
+    const validatedPath = await this.fileValidation.validatePath(filePath, projectRoot);
     const [content, readError] = await ResultHelper.execute(() => readFile(validatedPath, 'utf-8'));
 
     if (readError) {
@@ -68,10 +68,10 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async readFileBinary(filePath: string): Promise<FilesystemEntryEntity> {
+  async readFileBinary(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Reading binary file ${filePath}`);
 
-    const validatedPath = await this.fileValidation.validatePath(filePath);
+    const validatedPath = await this.fileValidation.validatePath(filePath, projectRoot);
     const [buffer, readError] = await ResultHelper.execute(() => readFile(validatedPath));
 
     if (readError) {
@@ -83,10 +83,10 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async readRawFile(filePath: string): Promise<Buffer> {
+  async readRawFile(filePath: string, projectRoot?: string): Promise<Buffer> {
     this.logger.info(`Reading raw file ${filePath}`);
 
-    const validatedPath = await this.fileValidation.validatePath(filePath);
+    const validatedPath = await this.fileValidation.validatePath(filePath, projectRoot);
     const [buffer, error] = await ResultHelper.execute(() => readFile(validatedPath));
 
     if (error) {
@@ -97,21 +97,21 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return buffer;
   }
 
-  async getFileStat(filePath: string): Promise<FilesystemEntryEntity> {
+  async getFileStat(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Getting file stat for ${filePath}`);
 
-    const validatedPath = await this.fileValidation.validatePath(filePath);
+    const validatedPath = await this.fileValidation.validatePath(filePath, projectRoot);
     const entity = await this.getPopulatedEntity(validatedPath);
 
     this.logger.info(`File stat for ${validatedPath} loaded`);
     return entity;
   }
 
-  async writeFile(filePath: string, content: string): Promise<FilesystemEntryEntity> {
+  async writeFile(filePath: string, content: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Writing file ${filePath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
-      const validatedPath = await this.fileValidation.validateWritablePath(filePath);
+      const validatedPath = await this.fileValidation.validateWritablePath(filePath, projectRoot);
       await this.ensureDirectoryExists(dirname(validatedPath));
       await writeFile(validatedPath, content, 'utf-8');
       return this.getPopulatedEntity(validatedPath, content);
@@ -125,11 +125,11 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async writeRawFile(filePath: string, content: Buffer): Promise<FilesystemEntryEntity> {
+  async writeRawFile(filePath: string, content: Buffer, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Writing raw file ${filePath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
-      const validatedPath = await this.fileValidation.validateWritablePath(filePath);
+      const validatedPath = await this.fileValidation.validateWritablePath(filePath, projectRoot);
       await this.ensureDirectoryExists(dirname(validatedPath));
       await writeFile(validatedPath, content);
       return this.getPopulatedEntity(validatedPath, content);
@@ -143,11 +143,11 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async deleteFile(filePath: string): Promise<FilesystemEntryEntity> {
+  async deleteFile(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Deleting file ${filePath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
-      const validatedPath = await this.fileValidation.validateWritablePath(filePath);
+      const validatedPath = await this.fileValidation.validateWritablePath(filePath, projectRoot);
       const entityBeforeDeletion = await this.getPopulatedEntity(validatedPath);
 
       if (entityBeforeDeletion.isDirectory) {
@@ -168,11 +168,11 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async deleteDirectory(dirPath: string): Promise<FilesystemEntryEntity> {
+  async deleteDirectory(dirPath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Deleting directory ${dirPath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
-      const validatedPath = await this.fileValidation.validateWritablePath(dirPath);
+      const validatedPath = await this.fileValidation.validateWritablePath(dirPath, projectRoot);
       const entityBeforeDeletion = await this.getPopulatedEntity(validatedPath);
 
       if (!entityBeforeDeletion.isDirectory) {
@@ -196,11 +196,11 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async createDirectory(dirPath: string): Promise<FilesystemEntryEntity> {
+  async createDirectory(dirPath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Creating directory ${dirPath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
-      const validatedPath = await this.fileValidation.validateWritablePath(dirPath);
+      const validatedPath = await this.fileValidation.validateWritablePath(dirPath, projectRoot);
       await mkdir(validatedPath, { recursive: true });
 
       const result = await this.getPopulatedEntity(validatedPath);
@@ -216,12 +216,12 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async movePath(sourcePath: string, destinationPath: string): Promise<FilesystemEntryEntity> {
+  async movePath(sourcePath: string, destinationPath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Moving path from ${sourcePath} to ${destinationPath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
-      const validatedSource = await this.fileValidation.validatePath(sourcePath);
-      const validatedDestination = await this.fileValidation.validateWritablePath(destinationPath);
+      const validatedSource = await this.fileValidation.validatePath(sourcePath, projectRoot);
+      const validatedDestination = await this.fileValidation.validateWritablePath(destinationPath, projectRoot);
 
       await this.ensureDirectoryExists(dirname(validatedDestination));
       await rename(validatedSource, validatedDestination);
@@ -239,12 +239,12 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async copyPath(sourcePath: string, destinationPath: string): Promise<FilesystemEntryEntity> {
+  async copyPath(sourcePath: string, destinationPath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
     this.logger.info(`Copying path from ${sourcePath} to ${destinationPath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
-      const validatedSource = await this.fileValidation.validatePath(sourcePath);
-      const validatedDestination = await this.fileValidation.validateWritablePath(destinationPath);
+      const validatedSource = await this.fileValidation.validatePath(sourcePath, projectRoot);
+      const validatedDestination = await this.fileValidation.validateWritablePath(destinationPath, projectRoot);
 
       await this.ensureDirectoryExists(dirname(validatedDestination));
       await cp(validatedSource, validatedDestination, {
