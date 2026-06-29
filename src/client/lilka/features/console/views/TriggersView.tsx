@@ -15,7 +15,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 
-type TriggerType = 'file-watch' | 'cron';
+type TriggerType = 'file-watch' | 'cron' | 'recording-complete';
 type WatchMode = 'file-edit' | 'folder-add-edit';
 
 interface TriggerFormState {
@@ -366,6 +366,7 @@ export function TriggersView() {
                   >
                     <option value="file-watch">Arquivo/Pasta</option>
                     <option value="cron">Cron</option>
+                    <option value="recording-complete">Gravação finalizada</option>
                   </select>
                 </Field>
               </div>
@@ -619,6 +620,9 @@ function buildPayload(form: TriggerFormState) {
       timezone: form.timezone.trim() || null,
     };
   }
+  if (form.type === 'recording-complete') {
+    return { ...base };
+  }
   return null;
 }
 
@@ -632,6 +636,7 @@ function setFormValue<TKey extends keyof TriggerFormState>(
 
 function typeLabel(type: TriggerType): string {
   if (type === 'cron') return 'Cron';
+  if (type === 'recording-complete') return 'Gravação finalizada';
   return 'Arquivo/Pasta';
 }
 
@@ -648,10 +653,12 @@ function requiredFieldMessage(form: TriggerFormState): string {
 
 function iconForType(type: TriggerType): IconName {
   if (type === 'cron') return 'Clock';
+  if (type === 'recording-complete') return 'Film';
   return 'Folder';
 }
 
 function triggerDescription(form: TriggerFormState): string {
+  if (form.type === 'recording-complete') return 'Ao finalizar e salvar uma gravação';
   if (form.type === 'cron') return form.cronExpression || 'Cron não definido';
   if (form.watchMode === 'file-edit') return `Edição em ${form.folderPath || 'arquivo/pasta não definido'}`;
   return `Adição ou edição em ${form.folderPath || 'pasta não definida'}`;

@@ -1,0 +1,42 @@
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryColumn, type Relation, UpdateDateColumn } from 'typeorm';
+import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { z } from 'zod';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import type { UUID } from '@/server/shared/types/uuid';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import type { ConversationGenerationStatus } from '../services/conversation-generation-run.service';
+
+@Entity()
+export class ConversationGenerationRunEntity {
+  @PrimaryColumn('uuid')
+  @ZodProperty(UuidSchema)
+  id!: UUID;
+
+  @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
+  conversationId!: UUID | null;
+
+  @ManyToOne(() => ConversationEntity, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'conversationId' })
+  conversation?: Relation<ConversationEntity> | null;
+
+  @ZodColumn({ type: 'varchar' }, UuidSchema)
+  agentId!: UUID;
+
+  @ZodColumn({ type: 'text' }, z.enum(['pending', 'running', 'completed', 'error', 'cancelled']))
+  status!: ConversationGenerationStatus;
+
+  @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
+  error?: string | null;
+
+  @ZodColumn({ type: 'text' }, z.string())
+  startedAt!: string;
+
+  @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
+  completedAt?: string | null;
+
+  @CreateDateColumn()
+  createdAt!: Date;
+
+  @UpdateDateColumn()
+  updatedAt!: Date;
+}

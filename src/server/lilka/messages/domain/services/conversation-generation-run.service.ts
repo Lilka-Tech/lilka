@@ -4,7 +4,9 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
 import { GenerateConversationStreamUseCase } from '../use-cases/generate-conversation-stream.use-case';
+import { isConversationGenerationActiveStatus } from './conversation-orphan.helper';
 
 export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
 export type ConversationGenerationStatus = 'pending' | 'running' | 'completed' | 'error' | 'cancelled';
@@ -34,16 +36,22 @@ type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conver
 
 type ConversationGenerationInternalEvent = { kind: 'chunk'; chunk: MessageStreamChunk } | { kind: 'done' };
 
+export type ConversationGenerationLiveRun = {
+  isActive: boolean;
+  events: MessageStreamChunk[];
+};
+
 @Injectable()
 export class ConversationGenerationRunService {
   private readonly runs = new Map<UUID, ConversationGenerationRun>();
   private readonly activeByConversationId = new Map<UUID, UUID>();
   private readonly emitter = new EventEmitter();
-  private static readonly RUN_TTL_MS = 5 * 60 * 1000; // 5 minutes after completion
+  private static readonly RUN_TTL_MS = 5 * 60 * 1000;
   private cleanupTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private readonly generateConversationStreamUseCase: GenerateConversationStreamUseCase,
+    private readonly runRepo: ConversationGenerationRunRepository,
     @InjectPinoLogger(ConversationGenerationRunService.name)
     private readonly logger: PinoLogger,
   ) {
@@ -53,6 +61,16 @@ export class ConversationGenerationRunService {
 
   onModuleDestroy(): void {
     if (this.cleanupTimer) clearInterval(this.cleanupTimer);
+  }
+
+  getLiveRun(runId: UUID): (ConversationGenerationLiveRun & { run: ConversationGenerationRun }) | null {
+    const run = this.runs.get(runId);
+    if (!run) return null;
+    return {
+      isActive: this.isActive(run),
+      events: run.events,
+      run,
+    };
   }
 
   private pruneCompletedRuns(): void {
@@ -88,6 +106,14 @@ export class ConversationGenerationRunService {
     this.runs.set(runId, run);
     if (input.conversationId) this.activeByConversationId.set(input.conversationId, runId);
 
+    await this.runRepo.upsert({
+      id: runId,
+      conversationId: input.conversationId ?? null,
+      agentId,
+      status: 'pending',
+      startedAt,
+    });
+
     this.execute(run, input);
     const conversationId = run.conversationId ?? (await this.waitForConversationId(run));
     this.logger.info(`completed runId="${runId}", conversationId="${conversationId}"`);
@@ -103,6 +129,7 @@ export class ConversationGenerationRunService {
       run.controller.abort(new Error('Conversation generation cancelled'));
       this.deactivate(run);
       this.publishDone(run.runId);
+      void this.persistRunState(run);
     }
     this.logger.info(`completed runId="${runId}", status="${run.status}"`);
     return this.toResponse(run);
@@ -111,18 +138,35 @@ export class ConversationGenerationRunService {
   queryActiveByConversationId(conversationId: UUID): ConversationGenerationRunSnapshot | null {
     this.logger.info(`input=conversationId="${conversationId}"`);
     const runId = this.activeByConversationId.get(conversationId);
-    if (!runId) {
-      this.logger.info('completed active=false');
-      return null;
-    }
-    const run = this.runs.get(runId);
-    if (!run || !this.isActive(run)) {
+    if (runId) {
+      const run = this.runs.get(runId);
+      if (run && this.isActive(run)) {
+        this.logger.info(`completed active=true, runId="${runId}"`);
+        return this.toResponse(run);
+      }
       this.activeByConversationId.delete(conversationId);
-      this.logger.info('completed active=false');
-      return null;
     }
-    this.logger.info(`completed active=true, runId="${runId}"`);
-    return this.toResponse(run);
+
+    this.logger.info('completed active=false');
+    return null;
+  }
+
+  async queryRunById(runId: UUID): Promise<ConversationGenerationRunSnapshot | null> {
+    const live = this.runs.get(runId);
+    if (live?.conversationId) return this.toResponse(live);
+
+    const persisted = await this.runRepo.findById(runId);
+    if (!persisted?.conversationId) return null;
+
+    return {
+      runId: persisted.id,
+      conversationId: persisted.conversationId,
+      agentId: persisted.agentId,
+      status: persisted.status,
+      startedAt: persisted.startedAt,
+      completedAt: persisted.completedAt ?? undefined,
+      error: persisted.error ?? undefined,
+    };
   }
 
   async *subscribe(runId: UUID, signal?: AbortSignal, options?: { fromEventIndex?: number }): AsyncIterable<MessageStreamChunk> {
@@ -150,6 +194,7 @@ export class ConversationGenerationRunService {
 
   private execute(run: ConversationGenerationRun, input: StartConversationGenerationInput): void {
     run.status = 'running';
+    void this.runRepo.update(run.runId, { status: 'running' });
     void (async () => {
       try {
         for await (const chunk of this.generateConversationStreamUseCase.execute({ ...input, abortSignal: run.controller.signal })) {
@@ -167,6 +212,7 @@ export class ConversationGenerationRunService {
         this.logger.error(`error=runId="${run.runId}", message="${this.errorMessage(error)}"`);
       } finally {
         run.completedAt = run.completedAt ?? new Date().toISOString();
+        await this.persistRunState(run);
         this.resolveConversationWaiters(run);
         this.deactivate(run);
         this.publishDone(run.runId);
@@ -174,11 +220,21 @@ export class ConversationGenerationRunService {
     })();
   }
 
+  private async persistRunState(run: ConversationGenerationRun): Promise<void> {
+    await this.runRepo.update(run.runId, {
+      conversationId: run.conversationId ?? null,
+      status: run.status,
+      completedAt: run.completedAt ?? null,
+      error: run.error ?? null,
+    });
+  }
+
   private captureConversationId(run: ConversationGenerationRun, chunk: MessageStreamChunk): void {
     if (chunk.type !== 'conversation-created') return;
     const conversationId = chunk.conversationId as UUID;
     run.conversationId = conversationId;
     this.activeByConversationId.set(conversationId, run.runId);
+    void this.runRepo.update(run.runId, { conversationId });
     this.resolveConversationWaiters(run);
   }
 
@@ -223,7 +279,7 @@ export class ConversationGenerationRunService {
   }
 
   private isActive(run: ConversationGenerationRun): boolean {
-    return run.status === 'pending' || run.status === 'running';
+    return isConversationGenerationActiveStatus(run.status);
   }
 
   private toResponse(run: ConversationGenerationRun & { conversationId?: UUID }): ConversationGenerationRunSnapshot {

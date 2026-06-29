@@ -43,6 +43,20 @@ const mockShell = {
   openPath: mock(async (_path: string) => ''),
 };
 
+const mockSession = {
+  defaultSession: {
+    setDisplayMediaRequestHandler: mock((_handler: unknown) => {}),
+  },
+};
+
+const mockDesktopCapturer = {
+  getSources: mock(async (_opts: unknown) => []),
+};
+
+const mockSystemPreferences = {
+  getMediaAccessStatus: mock((_type: string) => 'granted'),
+};
+
 // Register the electron mock BEFORE importing preload.ts
 // Include ALL electron exports to avoid cross-file mock conflicts in Bun
 mock.module('electron', () => ({
@@ -53,6 +67,9 @@ mock.module('electron', () => ({
     contextBridge: mockContextBridge,
     ipcRenderer: mockIpcRenderer,
     shell: mockShell,
+    session: mockSession,
+    desktopCapturer: mockDesktopCapturer,
+    systemPreferences: mockSystemPreferences,
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -60,6 +77,9 @@ mock.module('electron', () => ({
   contextBridge: mockContextBridge,
   ipcRenderer: mockIpcRenderer,
   shell: mockShell,
+  session: mockSession,
+  desktopCapturer: mockDesktopCapturer,
+  systemPreferences: mockSystemPreferences,
 }));
 
 // --- Helpers ---
@@ -136,12 +156,12 @@ describe('Electron Preload Script', () => {
       expect(api.isElectron).toBe(true);
     });
 
-    it('exposes exactly four properties: platform, appVersion, isElectron, openPath', async () => {
+    it('exposes the expected API surface', async () => {
       const api = await loadPreload();
 
       expect(api).toBeDefined();
       const keys = Object.keys(api).sort();
-      expect(keys).toEqual(['appVersion', 'isElectron', 'openPath', 'platform']);
+      expect(keys).toEqual(['appVersion', 'getDesktopSources', 'getScreenAccess', 'isElectron', 'openPath', 'platform', 'setPendingDesktopCaptureSource']);
     });
   });
 

@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
+import { RecordingIndicator } from '@/client/lilka/features/projects/components/RecordingIndicator';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
 import { isElectron } from '@/client/lilka/lib/electron';
@@ -142,6 +143,7 @@ function AppShellRoutes() {
   return (
     <>
       <ModeRouteSync />
+      <RecordingIndicator />
       <div className="lk-shell" style={shellStyle}>
         <AppModeRail />
         <div style={routeContainerStyle}>

@@ -1,109 +1,206 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
+import type { DesktopSource } from '@/client/lilka/types/electron';
+import {
+  captureDisplayStream,
+  composeRecordingStream,
+  displaySourceFromTrack,
+  emptyRecordingError,
+  MIN_RECORDING_BYTES,
+  pickRecordingMimeType,
+  stopMediaRecorder,
+  type AudioInput,
+} from '../lib/recordingCapture';
+import { recordingRegistry } from '../state/recordingRegistry';
+
+export type { AudioInput } from '../lib/recordingCapture';
 
 type SessionState = 'idle' | 'recording' | 'saving' | 'error';
 type Source = { type: 'display' | 'audio'; label: string };
 
-export function useRecordingSession(projectId: string) {
+interface UseRecordingSessionOptions {
+  onSaved?: (recordingId: string) => void;
+}
+
+export function useRecordingSession(projectId: string, options: UseRecordingSessionOptions = {}) {
+  const { onSaved } = options;
+  const sessionId = useRef(crypto.randomUUID()).current;
   const [state, setState] = useState<SessionState>('idle');
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [activeSources, setActiveSources] = useState<Source[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const combinedStream = useRef(new MediaStream());
+  // Granular, per-session selection — captured only when recording starts.
+  const [displaySource, setDisplaySource] = useState<DesktopSource | null>(null);
+  const [audioInputs, setAudioInputs] = useState<AudioInput[]>([]);
+
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const rawStreamsRef = useRef<MediaStream[]>([]);
+  const outputStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef(0);
+  const stopRef = useRef<() => Promise<void>>(async () => {});
+  const captureSourcesRef = useRef<Source[]>([]);
 
+  const utils = trpc.useUtils();
   const createMutation = trpc.recordingRouter.createRecording.useMutation();
+  const electron = isElectron();
 
-  const addDisplaySource = useCallback(async () => {
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-      for (const track of stream.getTracks()) {
-        combinedStream.current.addTrack(track);
-        track.onended = () => {
-          combinedStream.current.removeTrack(track);
-          setActiveSources((s) => s.filter((src) => src.label !== track.label));
-        };
-      }
-      setActiveSources((s) => [...s, { type: 'display', label: stream.getVideoTracks()[0]?.label ?? 'Screen' }]);
-    } catch {
-      /* user cancelled */
+  const activeSources = useMemo<Source[]>(() => {
+    const list: Source[] = [];
+    if (displaySource) list.push({ type: 'display', label: displaySource.name });
+    for (const input of audioInputs) list.push({ type: 'audio', label: input.label });
+    return list;
+  }, [displaySource, audioInputs]);
+
+  const selectDisplay = useCallback((source: DesktopSource | null) => {
+    setDisplaySource(source);
+    setError(null);
+  }, []);
+
+  const toggleAudioInput = useCallback((input: AudioInput) => {
+    setAudioInputs((current) =>
+      current.some((entry) => entry.deviceId === input.deviceId) ? current.filter((entry) => entry.deviceId !== input.deviceId) : [...current, input],
+    );
+  }, []);
+
+  const releaseStreams = useCallback(() => {
+    for (const stream of rawStreamsRef.current) {
+      for (const track of stream.getTracks()) track.stop();
+    }
+    rawStreamsRef.current = [];
+    if (outputStreamRef.current) {
+      for (const track of outputStreamRef.current.getTracks()) track.stop();
+      outputStreamRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
     }
   }, []);
 
-  const setAudioDevice = useCallback(async (deviceId: string | null) => {
-    // Remove existing audio input tracks
-    for (const track of combinedStream.current.getAudioTracks()) {
-      track.stop();
-      combinedStream.current.removeTrack(track);
-    }
-    setActiveSources((s) => s.filter((src) => src.type !== 'audio'));
-
-    if (!deviceId) return;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId } });
-    for (const track of stream.getAudioTracks()) {
-      combinedStream.current.addTrack(track);
-    }
-    setActiveSources((s) => [...s, { type: 'audio', label: stream.getAudioTracks()[0]?.label ?? 'Microphone' }]);
-  }, []);
-
-  const startRecording = useCallback(() => {
-    if (combinedStream.current.getTracks().length === 0) return;
-    chunksRef.current = [];
-    const recorder = new MediaRecorder(combinedStream.current, { mimeType: 'video/webm' });
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) chunksRef.current.push(e.data);
-    };
-    recorder.start(1000);
-    recorderRef.current = recorder;
-    startTimeRef.current = Date.now();
-    setState('recording');
-    timerRef.current = setInterval(() => setElapsedMs(Date.now() - startTimeRef.current), 1000);
-  }, []);
-
-  const stopRecording = useCallback(async () => {
-    const recorder = recorderRef.current;
-    if (!recorder || recorder.state === 'inactive') return;
-
-    setState('saving');
+  const stopTimer = useCallback(() => {
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
+  }, []);
 
-    await new Promise<void>((resolve) => {
-      recorder.onstop = () => resolve();
-      recorder.stop();
-    });
+  const startRecording = useCallback(async () => {
+    if (state === 'recording' || state === 'saving') return;
+    if (!displaySource && electron) {
+      setError('Selecione uma tela ou janela para gravar.');
+      setState('error');
+      return;
+    }
 
-    const blob = new Blob(chunksRef.current, { type: 'video/webm' });
-    const durationMs = Date.now() - startTimeRef.current;
+    setError(null);
+
+    try {
+      const displayStream = await captureDisplayStream(electron, displaySource);
+      const videoTrack = displayStream.getVideoTracks()[0];
+      if (!videoTrack) throw new Error('A fonte selecionada não retornou vídeo.');
+
+      if (!electron) {
+        setDisplaySource(displaySourceFromTrack(videoTrack));
+      }
+
+      const composed = await composeRecordingStream(displayStream, audioInputs);
+      rawStreamsRef.current = composed.rawStreams;
+      audioContextRef.current = composed.audioContext;
+      const output = composed.output;
+
+      captureSourcesRef.current = [
+        { type: 'display', label: displaySource?.name ?? videoTrack.label ?? 'Tela compartilhada' },
+        ...audioInputs.map((input) => ({ type: 'audio' as const, label: input.label })),
+      ];
+
+      videoTrack.onended = () => void stopRef.current();
+
+      const mimeType = pickRecordingMimeType(electron);
+      const recorder = new MediaRecorder(output, mimeType ? { mimeType } : undefined);
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data);
+      };
+      recorder.start(1000);
+
+      recorderRef.current = recorder;
+      outputStreamRef.current = output;
+      startTimeRef.current = Date.now();
+      setElapsedMs(0);
+      setState('recording');
+      recordingRegistry.start({ id: sessionId, label: displaySource?.name ?? videoTrack.label ?? 'Tela', startedAt: startTimeRef.current });
+      timerRef.current = setInterval(() => setElapsedMs(Date.now() - startTimeRef.current), 500);
+    } catch (err) {
+      releaseStreams();
+      const isAbort = err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'AbortError');
+      setError(isAbort ? 'Captura cancelada.' : err instanceof Error ? err.message : 'Falha ao iniciar a gravação.');
+      setState('error');
+    }
+  }, [state, displaySource, audioInputs, sessionId, releaseStreams, electron]);
+
+  const stopRecording = useCallback(async () => {
+    const recorder = recorderRef.current;
+    recordingRegistry.stop(sessionId);
+    stopTimer();
+    if (!recorder || recorder.state === 'inactive') {
+      releaseStreams();
+      if (state === 'recording') setState('idle');
+      return;
+    }
+
+    setState('saving');
+    const blob = await stopMediaRecorder(recorder, chunksRef.current);
+    releaseStreams();
+
+    if (blob.size < MIN_RECORDING_BYTES) {
+      setError(emptyRecordingError(electron));
+      setState('error');
+      return;
+    }
+
+    const durationMs = Math.max(1, Date.now() - startTimeRef.current);
 
     try {
       const base64 = await blobToBase64(blob);
       const now = new Date();
-      const name = `Recording ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      await createMutation.mutateAsync({ projectId, name, durationMs, data: base64, sources: [...activeSources] });
+      const name = `Gravação ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const saved = await createMutation.mutateAsync({ projectId, name, durationMs, data: base64, sources: [...captureSourcesRef.current] });
+      await utils.recordingRouter.listByProject.invalidate({ projectId });
       setState('idle');
       setElapsedMs(0);
+      onSaved?.(saved.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
+      setError(err instanceof Error ? err.message : 'Falha ao salvar a gravação.');
       setState('error');
     }
-  }, [projectId, activeSources, createMutation]);
+  }, [projectId, createMutation, utils, onSaved, sessionId, state, stopTimer, releaseStreams, electron]);
 
-  // Cleanup on unmount
+  stopRef.current = stopRecording;
+
   useEffect(() => {
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      for (const track of combinedStream.current.getTracks()) track.stop();
+      stopTimer();
+      releaseStreams();
+      recordingRegistry.stop(sessionId);
     };
-  }, []);
+  }, [stopTimer, releaseStreams, sessionId]);
 
-  return { state, elapsedMs, activeSources, error, addDisplaySource, setAudioDevice, startRecording, stopRecording };
+  return {
+    state,
+    elapsedMs,
+    error,
+    displaySource,
+    audioInputs,
+    activeSources,
+    selectDisplay,
+    toggleAudioInput,
+    startRecording,
+    stopRecording,
+  };
 }
 
 function blobToBase64(blob: Blob): Promise<string> {

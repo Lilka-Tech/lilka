@@ -5,10 +5,31 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 const CONVERSATION_ID = '019b96d2-8488-7c5f-9a91-7e39bb11d951';
 const AGENT_ID = '019b96d2-8488-7c5f-9a91-7e39bb11d952';
 
+function createRunRepoMock() {
+  const rows = new Map<string, Record<string, unknown>>();
+  return {
+    rows,
+    upsert: async (data: Record<string, unknown>) => {
+      rows.set(String(data.id), { ...data });
+      return data;
+    },
+    update: async (id: string, data: Record<string, unknown>) => {
+      const current = rows.get(id) ?? { id };
+      const next = { ...current, ...data };
+      rows.set(id, next);
+      return next;
+    },
+    findById: async (id: string) => rows.get(id) ?? null,
+    findActiveByConversationId: async () => null,
+    findByStatuses: async () => [],
+  };
+}
+
 function createService(
   execute: (input: { abortSignal?: AbortSignal }) => AsyncGenerator<Record<string, unknown>, string, unknown>,
+  runRepo = createRunRepoMock(),
 ): ConversationGenerationRunService {
-  return new ConversationGenerationRunService({ execute } as any, createPinoLoggerMock() as any);
+  return new ConversationGenerationRunService({ execute } as any, runRepo as any, createPinoLoggerMock() as any);
 }
 
 async function waitFor(condition: () => boolean) {
@@ -92,5 +113,20 @@ describe('ConversationGenerationRunService', () => {
     await expect(service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'again' } as any)).rejects.toThrow(
       'already has an active generation',
     );
+  });
+
+  it('persists run status transitions in the repository', async () => {
+    const runRepo = createRunRepoMock();
+    const service = createService(async function* () {
+      yield { type: 'text-delta', text: 'ok' };
+      return 'done';
+    }, runRepo);
+
+    const run = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'hello' } as any);
+    await waitFor(() => service.queryActiveByConversationId(CONVERSATION_ID) === null);
+
+    const persisted = runRepo.rows.get(run.runId);
+    expect(persisted?.status).toBe('completed');
+    expect(persisted?.conversationId).toBe(CONVERSATION_ID);
   });
 });

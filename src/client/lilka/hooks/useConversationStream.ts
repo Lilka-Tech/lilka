@@ -344,6 +344,13 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
     return;
   }
 
+  const runSnapshot = await trpcClient.messageRouter.queryConversationGenerationRun.query({ runId: input.runId }).catch(() => null);
+  if (runSnapshot?.status === 'error' && runSnapshot.error) {
+    input.setError(new Error(formatStreamRecoveryMessage(runSnapshot.error)));
+    input.settle();
+    return;
+  }
+
   if (transportError) {
     input.setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(transportError))));
   }
@@ -447,6 +454,7 @@ function extractStreamErrorMessage(err: unknown): string {
 
 function formatStreamRecoveryMessage(rawMessage: string): string {
   const message = rawMessage.trim() || 'Erro na geração';
+  if (message.includes('Reenvie a mensagem')) return message;
   const lower = message.toLowerCase();
   const likelyWhy =
     lower.includes('timeout') || lower.includes('timed out')

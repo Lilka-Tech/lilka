@@ -1,0 +1,70 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { In, Repository } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
+import { ConversationGenerationRunEntity } from '../../domain/entities/conversation-generation-run.entity';
+import {
+  ConversationGenerationRunRepository,
+  type ConversationGenerationRunUpsert,
+} from '../../domain/repositories/conversation-generation-run.repository';
+import type { ConversationGenerationStatus } from '../../domain/services/conversation-generation-run.service';
+
+@Injectable()
+export class ConversationGenerationRunRepositoryAdapter implements ConversationGenerationRunRepository {
+  constructor(
+    @InjectRepository(ConversationGenerationRunEntity)
+    private readonly repository: Repository<ConversationGenerationRunEntity>,
+    @InjectPinoLogger(ConversationGenerationRunRepository.name)
+    private readonly logger: PinoLogger,
+  ) {}
+
+  async findById(id: UUID): Promise<ConversationGenerationRunEntity | null> {
+    return this.repository.findOne({ where: { id } });
+  }
+
+  async findActiveByConversationId(conversationId: UUID): Promise<ConversationGenerationRunEntity | null> {
+    return this.repository.findOne({
+      where: { conversationId, status: In(['pending', 'running'] satisfies ConversationGenerationStatus[]) },
+      order: { startedAt: 'DESC' },
+    });
+  }
+
+  async findByStatuses(statuses: ConversationGenerationStatus[]): Promise<ConversationGenerationRunEntity[]> {
+    if (statuses.length === 0) return [];
+    return this.repository.find({ where: { status: In(statuses) } });
+  }
+
+  async upsert(data: ConversationGenerationRunUpsert): Promise<ConversationGenerationRunEntity> {
+    this.logger.info(`input=runId="${data.id}", status="${data.status}"`);
+    const existing = await this.findById(data.id);
+    const payload = {
+      ...data,
+      ...(data.conversationId ? { conversation: { id: data.conversationId } } : {}),
+    };
+    const saved = existing
+      ? await this.repository.save({ ...existing, ...payload })
+      : await this.repository.save(this.repository.create(payload));
+    this.logger.info('completed');
+    return saved;
+  }
+
+  async update(
+    id: UUID,
+    data: Partial<Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error'>>,
+  ): Promise<ConversationGenerationRunEntity | null> {
+    this.logger.info(`input=runId="${id}", fields=${JSON.stringify(Object.keys(data))}`);
+    const existing = await this.findById(id);
+    if (!existing) {
+      this.logger.info('completed found=false');
+      return null;
+    }
+    const saved = await this.repository.save({
+      ...existing,
+      ...data,
+      ...(data.conversationId ? { conversation: { id: data.conversationId } } : {}),
+    });
+    this.logger.info('completed');
+    return saved;
+  }
+}
