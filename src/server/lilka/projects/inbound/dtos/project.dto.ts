@@ -7,6 +7,7 @@ export const CreateProjectSchema = z.object({
   name: z.string().min(1).max(100),
   emoji: z.string().max(10).optional(),
   description: z.string().max(500).optional(),
+  localFolderPath: z.string().nullable().optional(),
 });
 
 export const UpdateProjectSchema = z.object({
@@ -14,6 +15,7 @@ export const UpdateProjectSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   emoji: z.string().max(10).nullable().optional(),
   description: z.string().max(500).nullable().optional(),
+  localFolderPath: z.string().nullable().optional(),
 });
 
 export const LinkAgencySchema = z.object({
@@ -49,6 +51,7 @@ export const ProjectListItemResponseSchema = z.object({
   name: z.string(),
   emoji: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
+  localFolderPath: z.string().nullable().optional(),
   linkedAgentIds: z.string().array(),
   linkedAgencyIds: z.string().array(),
   createdAt: z.string(),

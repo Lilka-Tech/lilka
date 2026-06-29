@@ -7,6 +7,7 @@ export interface ProjectFormValues {
   name: string;
   emoji?: string;
   description?: string;
+  localFolderPath?: string;
 }
 
 export interface ProjectFormProps {
@@ -41,6 +42,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const [name, setName] = useState(initialValues?.name ?? '');
   const [emoji, setEmoji] = useState(initialValues?.emoji ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
+  const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
   const [errors, setErrors] = useState<ProjectFormErrors>({});
 
   const clearError = useCallback((field: keyof ProjectFormErrors) => {
@@ -95,9 +97,14 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         values.description = trimmedDescription;
       }
 
+      const trimmedPath = localFolderPath.trim();
+      if (trimmedPath) {
+        values.localFolderPath = trimmedPath;
+      }
+
       onSubmit(values);
     },
-    [name, emoji, description, validate, onSubmit],
+    [name, emoji, description, localFolderPath, validate, onSubmit],
   );
 
   return (
@@ -128,6 +135,19 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         maxLength={EMOJI_MAX}
         helperText={`Opcional. Use um emoji ou texto curto, até ${EMOJI_MAX} caracteres.`}
         errorText={errors.emoji}
+      />
+
+      <FormField
+        id={`${fieldPrefix}-localFolderPath`}
+        label="Pasta local"
+        placeholder="Ex: /Users/nome/Projetos/MeuProjeto"
+        value={localFolderPath}
+        onChange={(e) => {
+          setLocalFolderPath(e.target.value);
+          clearError('localFolderPath' as keyof ProjectFormErrors);
+        }}
+        helperText="Opcional. Caminho absoluto da pasta vinculada ao projeto."
+        errorText={errors.localFolderPath as string | undefined}
       />
 
       <div className="flex min-w-0 flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)] w-full">

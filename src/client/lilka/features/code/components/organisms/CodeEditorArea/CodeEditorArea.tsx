@@ -64,7 +64,7 @@ function filesystemContent(snapshot: unknown): string {
 export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) {
   const utils = trpc.useUtils();
   const { openFiles, activeFilePath, setActiveFile, closeFiles, markDirty, markChangedOnDisk } = useEditorTabs();
-  const { projectRoot } = useProject();
+  const { projectRoot, workspaceBoundaryRoot } = useProject();
   const processedWorkspaceVersionRef = useRef<number | null>(null);
   const closeAllChordPendingRef = useRef(false);
   const closeAllChordTimerRef = useRef<number | null>(null);
@@ -112,14 +112,14 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     }
 
     trpcClient.filesystemRouter.readFile
-      .query({ path: activeFilePath })
+      .query({ path: activeFilePath, projectRoot: workspaceBoundaryRoot })
       .then((content) => {
         monacoOpen(activeFilePath, filesystemContent(content), file.language);
       })
       .catch((error) => {
         console.error('Failed to read file:', error);
       });
-  }, [activeFilePath, getContent, monacoOpen, openFiles]);
+  }, [activeFilePath, getContent, monacoOpen, openFiles, workspaceBoundaryRoot]);
 
   useEffect(() => {
     if (!workspaceChange) return;
@@ -133,7 +133,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
         continue;
       }
       trpcClient.filesystemRouter.readFile
-        .query({ path: file.path })
+        .query({ path: file.path, projectRoot: workspaceBoundaryRoot })
         .then((content) => {
           replaceFileContent(file.path, filesystemContent(content), file.language);
           markDirty(file.path, false);
@@ -143,13 +143,13 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           markChangedOnDisk(file.path, true);
         });
     }
-  }, [markChangedOnDisk, markDirty, openFiles, replaceFileContent, workspaceChange]);
+  }, [markChangedOnDisk, markDirty, openFiles, replaceFileContent, workspaceBoundaryRoot, workspaceChange]);
 
   const handleReloadFromDisk = useCallback(
     (e: MouseEvent, path: string, language: string) => {
       e.stopPropagation();
       trpcClient.filesystemRouter.readFile
-        .query({ path })
+        .query({ path, projectRoot: workspaceBoundaryRoot })
         .then((content) => {
           replaceFileContent(path, filesystemContent(content), language);
           markDirty(path, false);
@@ -159,7 +159,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           console.error('Failed to reload file from disk:', error);
         });
     },
-    [markChangedOnDisk, markDirty, replaceFileContent],
+    [markChangedOnDisk, markDirty, replaceFileContent, workspaceBoundaryRoot],
   );
 
   const confirmCloseFiles = useCallback((filesToClose: typeof openFiles) => {
@@ -187,7 +187,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     if (!activeFile || content === null) return;
 
     try {
-      await trpcClient.filesystemRouter.writeFile.mutate({ path: activeFile.path, content });
+      await trpcClient.filesystemRouter.writeFile.mutate({ path: activeFile.path, content, projectRoot: workspaceBoundaryRoot });
       markDirty(activeFile.path, false);
       markChangedOnDisk(activeFile.path, false);
       void utils.gitStatusRouter.queryGitStatus.invalidate();
@@ -195,7 +195,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
       window.alert(`Não foi possível salvar ${basename(activeFile.path)}.`);
     }
-  }, [activeFilePath, getContent, markChangedOnDisk, markDirty, openFiles, utils.gitStatusRouter.queryGitStatus]);
+  }, [activeFilePath, getContent, markChangedOnDisk, markDirty, openFiles, utils.gitStatusRouter.queryGitStatus, workspaceBoundaryRoot]);
 
   const handleClosePaths = useCallback(
     (paths: string[]) => {
