@@ -248,6 +248,7 @@ export class ExecuteTaskUseCase {
         input: task.input ?? '',
         inputSource: 'user-input',
         context: task.context ?? undefined,
+        attachments: task.attachments ?? undefined,
         abortSignal,
       });
       accumulateStepUsage(result.usage, usage);

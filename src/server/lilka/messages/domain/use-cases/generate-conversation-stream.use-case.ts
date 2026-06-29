@@ -13,6 +13,7 @@ import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
+import { PromptContract } from '../contracts/prompt.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
@@ -40,6 +41,7 @@ export class GenerateConversationStreamUseCase {
     private readonly prepareConversationContext: PrepareConversationContextUseCase,
     private readonly conversationTitleService: ConversationTitleService,
     private readonly memoryContext: MemoryContextContract,
+    private readonly promptService: PromptContract,
     private readonly fireEventTrigger: FireEventTriggerUseCase,
     @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
@@ -108,6 +110,14 @@ export class GenerateConversationStreamUseCase {
       })}`,
     );
 
+    let systemPrompt = agent.systemPrompt ?? undefined;
+    if ((agent as any).promptId) {
+      const promptContent = await this.promptService.getActivePromptContent((agent as any).promptId);
+      if (promptContent) {
+        systemPrompt = promptContent;
+      }
+    }
+
     const [loadedConversationHistory, activeContextHistory] = await Promise.all([
       this.messagesRepository.findHistoryByConversationId(conversationId),
       this.messagesRepository.findContextHistoryByConversationId(conversationId),
@@ -175,7 +185,7 @@ export class GenerateConversationStreamUseCase {
       } else {
         if (!agent.model) throw new Error(`Agent ${agent.id} has no model configured`);
         resultStream = this.aiContract.generateStream({
-          agent,
+          agent: { ...agent, systemPrompt },
           userSettings,
           parsedPrompt,
           history,

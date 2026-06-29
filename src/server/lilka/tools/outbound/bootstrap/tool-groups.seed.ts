@@ -33,6 +33,18 @@ const GROUPS = [
     description: 'Ferramentas utilitárias do sistema',
     icon: 'terminal',
   },
+  {
+    name: 'Code',
+    slug: 'code',
+    description: 'Code intelligence tools: search, edit, AST, LSP, project structure, and debugging.',
+    icon: 'code',
+  },
+  {
+    name: 'LSP',
+    slug: 'lsp',
+    description: 'Language Server Protocol tools',
+    icon: 'code',
+  },
   { name: 'AI', slug: 'ai', description: 'Ferramentas de inteligência artificial', icon: 'brain' },
 ];
 

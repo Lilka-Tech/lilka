@@ -22,5 +22,6 @@ import { TypescriptLspStrategyAdapter } from './outbound/adapters/strategies/typ
       useExisting: LspAdapter,
     },
   ],
+  exports: [LspContract],
 })
 export class LspModule {}

@@ -12,6 +12,7 @@ import {
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
+import { StepInspectorPanel } from '@/client/lilka/features/task-workflow/components/StepInspector';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
@@ -62,6 +63,7 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
     subscribeToVisibleTasks: true,
   });
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
 
   const activeTask = useMemo(() => {
     if (activeTaskId) return tasks.find((task) => task.id === activeTaskId) ?? tasks[0] ?? null;
@@ -72,73 +74,85 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
     subscribe: activeTask?.status === 'running',
   });
 
+  const selectedStep = useMemo(() => steps.find((step) => step.id === selectedStepId) ?? null, [selectedStepId, steps]);
+
   return (
     <section style={rootStyle} aria-label="Tarefas da agência">
-      <div style={formStyle}>
-        <AgencyTaskCreateForm
-          agencyId={agencyId}
-          onCreated={(task) => {
-            const nextTask = task as unknown as TaskLike;
-            upsertTaskCache(utils, agencyId, nextTask);
-            setActiveTaskId(nextTask.id);
-            resetProgress();
-          }}
-        />
-      </div>
-
-      <div style={ticketListStyle}>
-        {isLoading && tasks.length === 0 && <EmptyBlock text="Carregando tarefas da agência..." />}
-        {!isLoading && tasks.length === 0 && <EmptyBlock text="Nenhuma tarefa criada para esta agência. Crie a primeira tarefa acima." />}
-        {tasks.slice(0, 5).map((task) => (
-          <AgencyTaskTicketCard
-            key={task.id}
-            task={task}
-            agencyName={agencyName}
-            active={activeTask?.id === task.id}
-            onSelect={() => {
-              setActiveTaskId(task.id);
-              resetProgress();
-            }}
-            onRetry={retryTask}
-            onCancel={cancelTask}
-            isActionPending={isActionPending}
-          />
-        ))}
-      </div>
-
-      {activeTask && (
-        <div style={workflowStyle}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              flexWrap: 'wrap',
-              fontSize: 11,
-              color: 'var(--lk-fg-3)',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              minWidth: 0,
-            }}
-          >
-            <Icon name="Git" size="sm" />
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Fluxo da tarefa</span>
-            <span style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-4)', overflowWrap: 'anywhere' }}>
-              {toShortId(activeTask.id)}
-            </span>
-          </div>
-          {progressLines.length > 0 && (
-            <LiveProgress
-              lines={progressLines}
-              records={(activeTask.stepExecutions ?? []).map((record) => ({
-                stepName: record.stepName,
-                parentStepId: record.parentStepId,
-              }))}
+      <div style={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0 }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+          <div style={formStyle}>
+            <AgencyTaskCreateForm
+              agencyId={agencyId}
+              onCreated={(task) => {
+                const nextTask = task as unknown as TaskLike;
+                upsertTaskCache(utils, agencyId, nextTask);
+                setActiveTaskId(nextTask.id);
+                resetProgress();
+              }}
             />
+          </div>
+
+          <div style={ticketListStyle}>
+            {isLoading && tasks.length === 0 && <EmptyBlock text="Carregando tarefas da agência..." />}
+            {!isLoading && tasks.length === 0 && <EmptyBlock text="Nenhuma tarefa criada para esta agência. Crie a primeira tarefa acima." />}
+            {tasks.slice(0, 5).map((task) => (
+              <AgencyTaskTicketCard
+                key={task.id}
+                task={task}
+                agencyName={agencyName}
+                active={activeTask?.id === task.id}
+                onSelect={() => {
+                  setActiveTaskId(task.id);
+                  resetProgress();
+                }}
+                onRetry={retryTask}
+                onCancel={cancelTask}
+                isActionPending={isActionPending}
+              />
+            ))}
+          </div>
+
+          {activeTask && (
+            <div style={workflowStyle}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  fontSize: 11,
+                  color: 'var(--lk-fg-3)',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  minWidth: 0,
+                }}
+              >
+                <Icon name="Git" size="sm" />
+                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Fluxo da tarefa</span>
+                <span style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-4)', overflowWrap: 'anywhere' }}>
+                  {toShortId(activeTask.id)}
+                </span>
+              </div>
+              {progressLines.length > 0 && (
+                <LiveProgress
+                  lines={progressLines}
+                  records={(activeTask.stepExecutions ?? []).map((record) => ({
+                    stepName: record.stepName,
+                    parentStepId: record.parentStepId,
+                  }))}
+                />
+              )}
+              {steps.length === 0 ? (
+                <EmptyBlock text="Esta agência ainda não tem etapas no fluxo." />
+              ) : (
+                <TaskWorkflowSteps task={activeTask} columns={columns} onSelectStep={setSelectedStepId} activeStepId={selectedStepId} />
+              )}
+            </div>
           )}
-          {steps.length === 0 ? <EmptyBlock text="Esta agência ainda não tem etapas no fluxo." /> : <TaskWorkflowSteps task={activeTask} columns={columns} />}
         </div>
-      )}
+
+        {selectedStep && <StepInspectorPanel step={selectedStep} onClose={() => setSelectedStepId(null)} />}
+      </div>
     </section>
   );
 }
@@ -236,6 +250,8 @@ function AgencyTaskTicketCard({
 function TaskWorkflowSteps({
   task,
   columns,
+  onSelectStep,
+  activeStepId,
 }: {
   task: TaskLike;
   columns: Array<{
@@ -245,6 +261,8 @@ function TaskWorkflowSteps({
     agentName: string | null;
     executions: Array<{ taskId: string; status: StatusKind; output: string | null; input: string | null }>;
   }>;
+  onSelectStep: (stepId: string) => void;
+  activeStepId: string | null;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
@@ -265,7 +283,21 @@ function TaskWorkflowSteps({
               />
               <span style={{ width: 1, flex: 1, minHeight: 34, background: 'var(--lk-border)' }} />
             </div>
-            <div style={{ flex: 1, minWidth: 0, border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', padding: 9 }}>
+            <button
+              type="button"
+              onClick={() => onSelectStep(column.stepId)}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                border: `1px solid ${activeStepId === column.stepId ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                borderRadius: 8,
+                background: activeStepId === column.stepId ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
+                boxShadow: activeStepId === column.stepId ? '0 0 0 2px var(--lk-accent-ring)' : undefined,
+                padding: 9,
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
@@ -301,7 +333,7 @@ function TaskWorkflowSteps({
                   {execution.output ?? execution.input}
                 </div>
               )}
-            </div>
+            </button>
           </div>
         );
       })}

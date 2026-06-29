@@ -113,7 +113,7 @@ export class FileOpsToolsProvider {
       file_search: {
         name: 'file_search',
         description:
-          'Recursively search text files under a directory for an exact text query and return matching file paths. Use for simple content discovery. For large repositories or regex searches, prefer dedicated grep/ripgrep shell commands when available.',
+          'Fallback tool to search text files for an exact query. For advanced searches or regex, always prefer grep_search. Use run_shell (rg/grep) as an escape hatch.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',

@@ -3,7 +3,7 @@ import { Icon } from '../../atoms/Icon';
 
 export type RenderableMessageContent = string | ConversationMessageContentPart[];
 
-type MediaPart = Exclude<ConversationMessageContentPart, { type: 'text' }>;
+type MediaPart = Exclude<ConversationMessageContentPart, { type: 'text' } | { type: 'knowledge' }>;
 
 function mediaName(part: MediaPart): string {
   if (part.name) return part.name;
@@ -25,7 +25,11 @@ export function messageContentToText(content: RenderableMessageContent | null | 
   if (!content) return '';
   if (typeof content === 'string') return content;
   return content
-    .map((part) => (part.type === 'text' ? part.text : `[arquivo: ${mediaName(part)}]`))
+    .map((part) => {
+      if (part.type === 'text') return part.text;
+      if (part.type === 'knowledge') return `[Conhecimento: ${part.source}]`;
+      return `[arquivo: ${mediaName(part as MediaPart)}]`;
+    })
     .filter(Boolean)
     .join('\n');
 }
@@ -50,13 +54,38 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
             </span>
           );
         }
-        const key = `${part.type}-${part.url ?? part.attachmentId ?? part.path ?? mediaName(part)}`;
-        if (isImagePart(part) && part.dataUrl) {
+        if (part.type === 'knowledge') {
+          return (
+            <span
+              key={`knowledge-${part.source}`}
+              title={`Contexto injetado da base de conhecimento: ${part.source}`}
+              style={{
+                display: 'inline-flex',
+                width: 'fit-content',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 8px',
+                background: 'var(--lk-accent-soft)',
+                border: '1px solid var(--lk-accent)',
+                borderRadius: 6,
+                fontSize: 11,
+                color: 'var(--lk-accent)',
+                fontWeight: 600,
+              }}
+            >
+              <Icon name="DB" size="sm" />
+              <span>Conhecimento: {part.source}</span>
+            </span>
+          );
+        }
+        const media = part as MediaPart;
+        const key = `${media.type}-${media.url ?? media.attachmentId ?? media.path ?? mediaName(media)}`;
+        if (isImagePart(media) && media.dataUrl) {
           return (
             <img
               key={key}
-              src={part.dataUrl}
-              alt={mediaName(part)}
+              src={media.dataUrl}
+              alt={mediaName(media)}
               style={{
                 width: 'min(280px, 100%)',
                 maxHeight: 220,
@@ -69,12 +98,12 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
             />
           );
         }
-        const type = mediaType(part);
-        const sizeLabel = typeof part.size === 'number' ? ` · ${(part.size / 1024).toFixed(1)} KB` : '';
+        const type = mediaType(media);
+        const sizeLabel = typeof media.size === 'number' ? ` · ${(media.size / 1024).toFixed(1)} KB` : '';
         return (
           <span
             key={key}
-            title={`${mediaName(part)}${type ? ` · ${type}` : ''}${sizeLabel}`}
+            title={`${mediaName(media)}${type ? ` · ${type}` : ''}${sizeLabel}`}
             style={{
               display: 'inline-flex',
               width: 'fit-content',
@@ -92,7 +121,7 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
             }}
           >
             <Icon name="File" size="sm" />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mediaName(part)}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mediaName(media)}</span>
           </span>
         );
       })}

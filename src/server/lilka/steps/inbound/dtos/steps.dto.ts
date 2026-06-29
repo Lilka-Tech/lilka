@@ -68,6 +68,13 @@ export const StepResponseSchema: z.ZodType<{
   allowedNextStepIds: string[];
   maxRetries?: number;
   parallelChildren?: StepResponse[];
+  executionContext?: {
+    systemPrompt: string;
+    messages: Array<{ role: string; content: string | unknown[] }>;
+    tools: Array<{ name: string; description: string; parameters: unknown }>;
+    modelConfig: Record<string, unknown>;
+    timestamp: string;
+  } | null;
 }> = z
   .object({
     id: UuidSchema,
@@ -82,6 +89,16 @@ export const StepResponseSchema: z.ZodType<{
     allowedNextStepIds: z.array(z.string().uuid()).default([]),
     maxRetries: z.number().optional(),
     parallelChildren: z.array(z.lazy(() => StepResponseSchema)).optional(),
+    executionContext: z
+      .object({
+        systemPrompt: z.string(),
+        messages: z.array(z.object({ role: z.string(), content: z.union([z.string(), z.array(z.unknown())]) })),
+        tools: z.array(z.object({ name: z.string(), description: z.string(), parameters: z.unknown() })),
+        modelConfig: z.record(z.string(), z.unknown()),
+        timestamp: z.string(),
+      })
+      .nullable()
+      .optional(),
   })
   .strict();
 
@@ -123,6 +140,7 @@ export function toStepResponse(entity: StepEntity): StepResponse {
     allowedNextStepIds: entity.allowedNextStepIds ?? [],
     maxRetries: entity.maxRetries,
     parallelChildren: entity.parallelChildren?.map((child) => toStepResponse(child)),
+    executionContext: entity.executionContext ?? null,
   };
 }
 

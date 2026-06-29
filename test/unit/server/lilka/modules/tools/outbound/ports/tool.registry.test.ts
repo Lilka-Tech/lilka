@@ -18,6 +18,10 @@ import { GitCoreToolsProvider } from '@/server/lilka/tools/outbound/tools/system
 import { GitRemoteToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-remote.tools';
 import { GitStashToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-stash.tools';
 import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-tag.tools';
+import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/code.tools';
+import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
+import { LspToolsProvider } from '@/server/lilka/tools/outbound/tools/system/lsp/lsp.tools';
+import { DapToolsProvider } from '@/server/lilka/tools/outbound/tools/system/dap/dap.tools';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -53,8 +57,25 @@ const buildRegistry = () => {
   const shellTools = new ShellToolsProvider({ execute: async () => ({ output: '', exitCode: 0, timedOut: false }) } as any);
 
   const computerUseTools = new ComputerUseToolsProvider();
+  const codeTools = new CodeToolsProvider();
+  const astGrepTools = new AstGrepToolsProvider();
+  const lspTools = new LspToolsProvider();
+  const dapTools = new DapToolsProvider();
 
-  return new ToolRegistry(httpTools, fileOpsTools, fileReadTools, fileWriteTools, dirTools, gitTools, shellTools, computerUseTools);
+  return new ToolRegistry(
+    httpTools, 
+    fileOpsTools, 
+    fileReadTools, 
+    fileWriteTools, 
+    dirTools, 
+    gitTools, 
+    shellTools, 
+    computerUseTools,
+    codeTools,
+    astGrepTools,
+    lspTools,
+    dapTools
+  );
 };
 
 describe('ToolRegistry', () => {
