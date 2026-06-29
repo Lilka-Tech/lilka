@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { useActiveRecordingsElsewhere } from './contexts/RecordingSessionsContext';
 import { ProjectSyncIndicator } from './components/ProjectSyncIndicator';
 import { projectWorkspacePath, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
@@ -71,6 +72,7 @@ export interface ProjectWorkspaceChromeProps {
 export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, activeTab, isShared = false }: ProjectWorkspaceChromeProps) {
   const navigate = useNavigate();
   const tabs = isShared ? [...BASE_TABS, ...SHARED_TABS] : BASE_TABS;
+  const otherActiveRecordings = useActiveRecordingsElsewhere(projectId);
 
   return (
     <header style={headerStyle}>
@@ -88,6 +90,22 @@ export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, a
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{isShared ? 'Projeto compartilhado' : 'Workspace do projeto'}</div>
       </div>
       <ProjectSyncIndicator projectId={projectId} />
+      {otherActiveRecordings.length > 0 ? (
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 600,
+            color: 'var(--lk-accent)',
+            background: 'var(--lk-accent-soft)',
+            borderRadius: 999,
+            padding: '4px 10px',
+            whiteSpace: 'nowrap',
+          }}
+          title="Gravações continuam em background ao trocar de tela"
+        >
+          {otherActiveRecordings.length} gravação(ões) ativa(s)
+        </span>
+      ) : null}
       <nav style={tabsStyle} aria-label="Superfícies do projeto">
         {tabs.map((tab) => (
           <NavLink

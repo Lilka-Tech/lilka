@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, relative, resolve } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { PathHelper } from '@/server/shared/helpers/path.helper';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 
 export interface FormattableDirEntry {
@@ -78,7 +79,7 @@ export class FileValidationService {
 
   assertWithinWorkspace(resolvedPath: string, workspaceRoot: string | undefined): void {
     if (!workspaceRoot) return;
-    const resolvedRoot = resolve(workspaceRoot);
+    const resolvedRoot = resolve(PathHelper.expandUserHome(workspaceRoot));
     if (!resolvedPath.startsWith(`${resolvedRoot}/`) && resolvedPath !== resolvedRoot) {
       throw new BadRequestException(`Path "${resolvedPath}" is outside the workspace boundary`);
     }
@@ -133,8 +134,7 @@ export class FileValidationService {
       throw new BadRequestException('Path is required');
     }
 
-    const expandedPath = userPath === '~' || userPath.startsWith('~/') || userPath.startsWith('~\\') ? userPath.replace(/^~(?=$|[/\\])/, homedir()) : userPath;
-    return resolve(expandedPath);
+    return resolve(PathHelper.expandUserHome(userPath));
   }
 
   private validateExistingWritablePath(userPath: string, absolutePath: string): string {
