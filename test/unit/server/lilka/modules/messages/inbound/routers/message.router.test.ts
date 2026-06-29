@@ -23,6 +23,7 @@ describe('MessageRouter', () => {
           };
         },
       } as any,
+      { prepare: async () => ({ continueLive: true, replay: [] }) } as any,
       {} as any,
       {} as any,
     );
@@ -48,6 +49,7 @@ describe('MessageRouter', () => {
           yield { type: 'text-delta', text: 'ok' };
         },
       } as any,
+      { prepare: async () => ({ continueLive: true, replay: [] }) } as any,
       {} as any,
       {} as any,
     );

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { ProjectActionsMenu, type ProjectActionsMenuProject } from './components/ProjectActionsMenu';
 import { ProjectSyncIndicator } from './components/ProjectSyncIndicator';
 import { projectWorkspacePath, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
@@ -66,11 +67,14 @@ export interface ProjectWorkspaceChromeProps {
   projectEmoji?: string | null;
   activeTab: ProjectWorkspaceTab;
   isShared?: boolean;
+  /** Full project used by the actions menu (edit / delete). */
+  project?: ProjectActionsMenuProject;
 }
 
-export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, activeTab, isShared = false }: ProjectWorkspaceChromeProps) {
+export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, activeTab, isShared = false, project }: ProjectWorkspaceChromeProps) {
   const navigate = useNavigate();
   const tabs = isShared ? [...BASE_TABS, ...SHARED_TABS] : BASE_TABS;
+  const actionsProject: ProjectActionsMenuProject = project ?? { id: projectId, name: projectName, emoji: projectEmoji };
 
   return (
     <header style={headerStyle}>
@@ -88,6 +92,7 @@ export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, a
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{isShared ? 'Projeto compartilhado' : 'Workspace do projeto'}</div>
       </div>
       <ProjectSyncIndicator projectId={projectId} />
+      <ProjectActionsMenu project={actionsProject} size="md" onDeleted={() => navigate('/projects')} />
       <nav style={tabsStyle} aria-label="Superfícies do projeto">
         {tabs.map((tab) => (
           <NavLink

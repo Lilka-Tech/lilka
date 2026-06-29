@@ -202,7 +202,9 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
     };
     const recoverSubscriptionOrFail = async (err: unknown) => {
       if (await recoverActiveSubscription()) return;
-      fail(err);
+      const message = await resolveRecoveryError(err);
+      if (message) fail(new Error(message));
+      else finish();
     };
     const recoverActiveSubscription = async () => {
       if (settled || cancelRequested || !runId || !conversationId) return false;
@@ -210,6 +212,12 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
       if (activeRun?.runId !== runId || (activeRun.status !== 'pending' && activeRun.status !== 'running')) return false;
       attachSubscription(runId);
       return true;
+    };
+    const resolveRecoveryError = async (transportError?: unknown): Promise<string | null> => {
+      if (!runId) return transportError ? extractErrorMessage(transportError) : null;
+      const runSnapshot = await trpcClient.messageRouter.queryConversationGenerationRun.query({ runId }).catch(() => null);
+      if (runSnapshot?.status === 'error' && runSnapshot.error) return runSnapshot.error;
+      return transportError ? extractErrorMessage(transportError) : null;
     };
 
     void trpcClient.messageRouter.startConversationGeneration

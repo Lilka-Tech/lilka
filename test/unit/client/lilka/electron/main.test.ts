@@ -63,6 +63,20 @@ const mockShell = {
   openPath: mock(async (_path: string) => ''),
 };
 
+const mockSession = {
+  defaultSession: {
+    setDisplayMediaRequestHandler: mock((_handler: unknown) => {}),
+  },
+};
+
+const mockDesktopCapturer = {
+  getSources: mock(async (_opts: unknown) => []),
+};
+
+const mockSystemPreferences = {
+  getMediaAccessStatus: mock((_type: string) => 'granted'),
+};
+
 // Register the electron mock BEFORE importing main.ts
 // Include ALL electron exports to avoid cross-file mock conflicts in Bun
 mock.module('electron', () => ({
@@ -73,6 +87,9 @@ mock.module('electron', () => ({
     contextBridge: mockContextBridge,
     ipcRenderer: mockIpcRenderer,
     shell: mockShell,
+    session: mockSession,
+    desktopCapturer: mockDesktopCapturer,
+    systemPreferences: mockSystemPreferences,
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -80,6 +97,9 @@ mock.module('electron', () => ({
   contextBridge: mockContextBridge,
   ipcRenderer: mockIpcRenderer,
   shell: mockShell,
+  session: mockSession,
+  desktopCapturer: mockDesktopCapturer,
+  systemPreferences: mockSystemPreferences,
 }));
 
 // --- Helpers ---

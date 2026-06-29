@@ -11,6 +11,7 @@ import {
   type ListRecordingsInputType,
   RecordingListResponseSchema,
   RecordingResponseSchema,
+  toRecordingResponse,
 } from '../dtos/recording.dto';
 
 @Router()
@@ -23,16 +24,17 @@ export class RecordingRouter {
 
   @Query({ input: ListRecordingsInput, output: RecordingListResponseSchema })
   async listByProject(@Input() input: ListRecordingsInputType) {
-    return this.queryRecordingsUseCase.execute(input.projectId);
+    const recordings = await this.queryRecordingsUseCase.execute(input.projectId);
+    return recordings.map(toRecordingResponse);
   }
 
   @Mutation({ input: CreateRecordingInput, output: RecordingResponseSchema })
   async createRecording(@Input() input: CreateRecordingInputType) {
-    return this.createRecordingUseCase.execute(input);
+    return toRecordingResponse(await this.createRecordingUseCase.execute(input));
   }
 
   @Mutation({ input: DeleteRecordingInput, output: RecordingResponseSchema })
   async deleteRecording(@Input() input: DeleteRecordingInputType) {
-    return this.deleteRecordingUseCase.execute(input.id);
+    return toRecordingResponse(await this.deleteRecordingUseCase.execute(input.id));
   }
 }

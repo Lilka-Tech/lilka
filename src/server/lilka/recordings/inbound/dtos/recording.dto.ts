@@ -1,5 +1,12 @@
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { z } from 'zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import type { RecordingEntity } from '../../domain/entities/recording.entity';
+
+export function recordingFilePath(projectId: string, filename: string): string {
+  return path.join(os.homedir(), '.lilka', 'recordings', projectId, filename);
+}
 
 export const ListRecordingsInput = z.object({ projectId: UuidSchema });
 export const CreateRecordingInput = z.object({
@@ -16,6 +23,7 @@ export const RecordingResponseSchema = z.object({
   projectId: z.string(),
   name: z.string(),
   filename: z.string(),
+  filePath: z.string(),
   durationMs: z.number(),
   fileSize: z.number(),
   sources: z
@@ -30,3 +38,18 @@ export const RecordingListResponseSchema = z.array(RecordingResponseSchema);
 export type ListRecordingsInputType = z.infer<typeof ListRecordingsInput>;
 export type CreateRecordingInputType = z.infer<typeof CreateRecordingInput>;
 export type DeleteRecordingInputType = z.infer<typeof DeleteRecordingInput>;
+export type RecordingResponseType = z.infer<typeof RecordingResponseSchema>;
+
+export function toRecordingResponse(entity: RecordingEntity): RecordingResponseType {
+  return {
+    id: entity.id,
+    projectId: entity.projectId,
+    name: entity.name,
+    filename: entity.filename,
+    filePath: recordingFilePath(entity.projectId, entity.filename),
+    durationMs: entity.durationMs,
+    fileSize: entity.fileSize,
+    sources: entity.sources ?? null,
+    createdAt: entity.createdAt,
+  };
+}

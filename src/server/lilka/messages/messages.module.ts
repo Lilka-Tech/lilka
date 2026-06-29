@@ -31,13 +31,17 @@ import { SubagentExecutorContract } from './domain/contracts/subagent-executor.c
 import { ToolSetBuilderContract } from './domain/contracts/tool-set-builder.contract';
 import { UserSettingsContract } from './domain/contracts/user-settings.contract';
 import { ConversationCompactionEntity } from './domain/entities/conversation-compaction.entity';
+import { ConversationGenerationRunEntity } from './domain/entities/conversation-generation-run.entity';
 import { MessageEntity } from './domain/entities/message.entity';
 import { ConversationCompactionRepository } from './domain/repositories/conversation-compaction.repository';
+import { ConversationGenerationRunRepository } from './domain/repositories/conversation-generation-run.repository';
 import { MessagesRepository } from './domain/repositories/messages.repository';
 import { AgentCapabilityResolverService } from './domain/services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
 import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
+import { ConversationGenerationBootstrapService } from './domain/services/conversation-generation-bootstrap.service';
 import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
+import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { ConversationTitleService } from './domain/services/conversation-title.service';
 import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
@@ -74,10 +78,11 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
 import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
 
 import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
+import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity]),
+    TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity]),
     UserSettingsModule,
     ToolsModule,
     AgentsModule,
@@ -99,6 +104,7 @@ import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/con
     { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
     { provide: MessagesRepository, useClass: MessagesRepositoryAdapter },
     { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
+    { provide: ConversationGenerationRunRepository, useClass: ConversationGenerationRunRepositoryAdapter },
     AcpProcessManager,
     AcpStreamAdapter,
     GenerateConversationStreamUseCase,
@@ -107,6 +113,8 @@ import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/con
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
     ConversationGenerationRunService,
+    ConversationGenerationBootstrapService,
+    ConversationGenerationSubscribeGuardService,
     ConversationHistoryWindowService,
     ConversationCompactionService,
     ConversationTitleService,

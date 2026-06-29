@@ -57,7 +57,7 @@ const CronCreateSchema = z.object({
 });
 
 const EventCreateSchema = z.object({
-  type: z.enum([TriggerType.CONVERSATION_END, TriggerType.TASK_COMPLETE, TriggerType.ERROR_DETECTED]),
+  type: z.enum([TriggerType.CONVERSATION_END, TriggerType.TASK_COMPLETE, TriggerType.ERROR_DETECTED, TriggerType.RECORDING_COMPLETE]),
   name: z.string().min(1).optional(),
   agencyId: z.uuid().optional(),
   agentId: z.uuid().optional(),

@@ -4,6 +4,7 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import type { StepExecutionRecord } from '../types/task.types';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
+import { canAutoResumeTaskAfterRestart, TASK_INTERRUPTED_BY_RESTART_MESSAGE } from './task-orphan.helper';
 import { TaskLiveEventService } from './task-live-event.service';
 
 /**
@@ -13,10 +14,11 @@ import { TaskLiveEventService } from './task-live-event.service';
  * server crashes or restarts while a task sits in `pending` (or transitions to
  * `running` but never completes), nothing picks it up afterwards. Every boot
  * we:
+ *   - Auto-resume `running` tasks that never produced completed steps (typical
+ *     hot-reload during dev right after the user starts a task).
+ *   - Mark other `running` tasks as `failed` so the UI can offer Retry.
  *   - Re-queue all `pending` tasks whose dependency (if any) has already
  *     completed.
- *   - Mark `running` tasks as `failed` (no in-process state survived the
- *     restart) so the UI can offer Retry.
  */
 @Injectable()
 export class TaskBootstrapService implements OnApplicationBootstrap {
@@ -31,11 +33,24 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
   async onApplicationBootstrap(): Promise<void> {
     this.logger.info(`rescuing orphaned tasks`);
 
-    // 1. Running → failed (state didn't survive the restart).
     const running = await this.repo.findByStatus(TaskStatus.RUNNING);
     for (const task of running) {
+      if (canAutoResumeTaskAfterRestart(task)) {
+        try {
+          await this.repo.resetForRetry(task.id);
+          this.logger.info(`resumed orphaned running task ${task.id} after restart`);
+          this.executeTaskUseCase.execute(task.id).catch((err) => {
+            const stack = err instanceof Error ? err.stack || err.message : String(err);
+            this.logger.error(`rescue execution error for task ${task.id}: ${stack}`, err);
+          });
+        } catch (err) {
+          this.logger.error(`failed to resume running task ${task.id}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+        continue;
+      }
+
       try {
-        const output = task.output ?? 'Server reiniciou durante execução';
+        const output = task.output ?? TASK_INTERRUPTED_BY_RESTART_MESSAGE;
         await this.repo.update({
           id: task.id,
           status: TaskStatus.FAILED,
@@ -58,7 +73,6 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
       }
     }
 
-    // 2. Pending → dispatch if no dependency blocks it.
     const pending = await this.repo.findByStatus(TaskStatus.PENDING);
     for (const task of pending) {
       if (task.dependsOnTaskId) {

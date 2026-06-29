@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
+import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
 import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-stream.mapper';
@@ -29,6 +30,7 @@ export class MessageRouter {
     @InjectPinoLogger(MessageRouter.name)
     private readonly logger: PinoLogger,
     private readonly conversationGenerationRuns: ConversationGenerationRunService,
+    private readonly conversationGenerationSubscribeGuard: ConversationGenerationSubscribeGuardService,
     private readonly updateMessageUseCase: UpdateMessageUseCase,
     private readonly messageStream: MessageStreamService,
   ) {}
@@ -59,9 +61,17 @@ export class MessageRouter {
   @Subscription({
     input: SubscriptionConversationGenerationInput,
   })
-  subscribeConversationGeneration(@Input() data: ConversationGenerationSubscriptionInput, @Options() options: ProcedureOptions) {
+  async *subscribeConversationGeneration(@Input() data: ConversationGenerationSubscriptionInput, @Options() options: ProcedureOptions) {
     this.logger.info(`input=${JSON.stringify(data)}`);
-    return this.conversationGenerationRuns.subscribe(data.runId, options.signal, { fromEventIndex: data.fromEventIndex });
+    const prepared = await this.conversationGenerationSubscribeGuard.prepare(data.runId, data.fromEventIndex);
+    for (const chunk of prepared.replay) {
+      yield chunk;
+    }
+    if (!prepared.continueLive) return;
+
+    for await (const chunk of this.conversationGenerationRuns.subscribe(data.runId, options.signal, { fromEventIndex: data.fromEventIndex })) {
+      yield chunk;
+    }
   }
 
   @Mutation({
@@ -80,6 +90,15 @@ export class MessageRouter {
   queryActiveConversationGeneration(@Input() data: ConversationGenerationConversationInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     return this.conversationGenerationRuns.queryActiveByConversationId(data.conversationId);
+  }
+
+  @Query({
+    input: ConversationGenerationRunIdSchema,
+    output: ConversationGenerationRunSchema.nullable(),
+  })
+  async queryConversationGenerationRun(@Input() data: ConversationGenerationRunInput) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    return this.conversationGenerationRuns.queryRunById(data.runId);
   }
 
   @Mutation({

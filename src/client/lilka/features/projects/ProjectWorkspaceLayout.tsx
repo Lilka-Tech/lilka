@@ -85,7 +85,14 @@ function ProjectWorkspaceShell() {
 
   return (
     <div style={shellStyle}>
-      <ProjectWorkspaceChrome projectId={projectId} projectName={project.name} projectEmoji={project.emoji} activeTab={activeTab} isShared={isShared} />
+      <ProjectWorkspaceChrome
+        projectId={projectId}
+        projectName={project.name}
+        projectEmoji={project.emoji}
+        activeTab={activeTab}
+        isShared={isShared}
+        project={{ id: projectId, name: project.name, emoji: project.emoji, description: project.description, localFolderPath: project.localFolderPath }}
+      />
       <div style={bodyStyle}>
         <Outlet context={scope} />
       </div>

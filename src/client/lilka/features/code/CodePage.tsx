@@ -263,7 +263,10 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   const [harnessConversationId, setHarnessConversationId] = useState<string | null>(null);
   const utils = trpc.useUtils();
   const { projectRoot: globalProjectRoot, setProjectRoot } = useProject();
-  const projectRoot = projectScope ? (projectScope.project.localFolderPath || '') : globalProjectRoot;
+  const projectRoot = projectScope ? projectScope.project.localFolderPath || '' : globalProjectRoot;
+  // Inside a project, only allow browsing the filesystem to bind the project
+  // folder for the first time. Once bound, the workspace stays confined to it.
+  const canBrowseFolder = !projectScope || !projectRoot;
   const { activeFilePath } = useEditor();
   const { sidebarCollapsed } = useWorkspaceChrome();
   const { preferences } = useWorkspacePreferences();
@@ -310,10 +313,9 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   const handleSelectProject = useCallback(
     (absolutePath: string) => {
       if (projectScope) {
-        trpcClient.projectRouter.updateProject.mutate({ id: projectScope.projectId, localFolderPath: absolutePath })
-          .then(() => {
-            utils.projectRouter.queryProjects.invalidate();
-          });
+        trpcClient.projectRouter.updateProject.mutate({ id: projectScope.projectId, localFolderPath: absolutePath }).then(() => {
+          utils.projectRouter.queryProjects.invalidate();
+        });
       } else {
         setProjectRoot(absolutePath);
       }
@@ -412,7 +414,7 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
     <CodeActivityBar
       activePanel={activePanel}
       onPanelChange={handlePanelChange}
-      onSelectFolder={() => setFolderBrowserOpen(true)}
+      onSelectFolder={canBrowseFolder ? () => setFolderBrowserOpen(true) : undefined}
       onRefresh={handleRefreshExplorer}
       onToggleTerminal={toggleTerminal}
       terminalOpen={terminalOpen}
@@ -481,7 +483,7 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
           }
         }
       `}</style>
-      {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
+      {folderBrowserOpen && canBrowseFolder && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
       <WorkspaceSidebar
         title="Code"
         icon="CodeM"
@@ -532,15 +534,17 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
           >
             <Icon name="Search" size="md" />
           </button>
-          <button
-            type="button"
-            aria-label="Selecionar pasta"
-            title="Selecionar pasta"
-            onClick={() => setFolderBrowserOpen(true)}
-            style={mobileToolbarButtonStyle}
-          >
-            <Icon name="FolderOpen" size="md" />
-          </button>
+          {canBrowseFolder && (
+            <button
+              type="button"
+              aria-label="Selecionar pasta"
+              title="Selecionar pasta"
+              onClick={() => setFolderBrowserOpen(true)}
+              style={mobileToolbarButtonStyle}
+            >
+              <Icon name="FolderOpen" size="md" />
+            </button>
+          )}
           <button type="button" aria-label="Recarregar arquivos" title="Recarregar arquivos" onClick={handleRefreshExplorer} style={mobileToolbarButtonStyle}>
             <Icon name="Refresh" size="md" />
           </button>
@@ -596,7 +600,7 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
 }
 
 export function CodePage({ projectScope = null }: ProjectScopedPageProps) {
-  const projectRootOverride = projectScope ? (projectScope.project.localFolderPath || '') : undefined;
+  const projectRootOverride = projectScope ? projectScope.project.localFolderPath || '' : undefined;
   return (
     <ProjectProvider overrideProjectRoot={projectRootOverride}>
       <EditorProvider>

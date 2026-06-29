@@ -11,10 +11,14 @@ describe('CreateRecordingUseCase', () => {
   let writeFileSpy: ReturnType<typeof spyOn>;
   let uuidSpy: ReturnType<typeof spyOn>;
 
+  const mockFire = mock(async () => {});
+
   beforeEach(() => {
     mockCreate.mockClear();
+    mockFire.mockClear();
     const mockRepo = { create: mockCreate } as any;
-    useCase = new CreateRecordingUseCase(mockRepo);
+    const mockFireUseCase = { execute: mockFire } as any;
+    useCase = new CreateRecordingUseCase(mockRepo, mockFireUseCase);
     mkdirSpy = spyOn(fs, 'mkdir').mockResolvedValue(undefined);
     writeFileSpy = spyOn(fs, 'writeFile').mockResolvedValue(undefined);
     uuidSpy = spyOn(crypto, 'randomUUID').mockReturnValue('fixed-uuid');

@@ -31,10 +31,28 @@ export class RecordingFileServer implements OnModuleInit {
         const stat = await fs.stat(filePath);
         const buffer = await fs.readFile(filePath);
         reply.header('Content-Type', 'video/webm');
+        reply.header('Accept-Ranges', 'bytes');
+
+        // Honour HTTP Range so <video> can seek and Chromium can stream reliably.
+        const range = request.headers.range;
+        if (range) {
+          const match = /bytes=(\d*)-(\d*)/.exec(range);
+          if (match) {
+            const start = match[1] ? Number.parseInt(match[1], 10) : 0;
+            const end = match[2] ? Number.parseInt(match[2], 10) : stat.size - 1;
+            if (Number.isFinite(start) && start <= end && end < stat.size) {
+              reply.status(206);
+              reply.header('Content-Range', `bytes ${start}-${end}/${stat.size}`);
+              reply.header('Content-Length', end - start + 1);
+              return reply.send(buffer.subarray(start, end + 1));
+            }
+          }
+        }
+
         reply.header('Content-Length', stat.size);
-        reply.send(buffer);
+        return reply.send(buffer);
       } catch {
-        reply.status(404).send({ error: 'Not found' });
+        return reply.status(404).send({ error: 'Not found' });
       }
     });
   }

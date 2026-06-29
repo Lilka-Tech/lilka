@@ -66,7 +66,7 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
 
   const activeTask = useMemo(() => {
-    if (activeTaskId) return tasks.find((task) => task.id === activeTaskId) ?? tasks[0] ?? null;
+    if (activeTaskId) return tasks.find((task) => task.id === activeTaskId) ?? null;
     return tasks[0] ?? null;
   }, [activeTaskId, tasks]);
   const { lines: progressLines, reset: resetProgress } = useLiveTaskProgress({

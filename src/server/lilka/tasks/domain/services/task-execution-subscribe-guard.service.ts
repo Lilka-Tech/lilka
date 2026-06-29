@@ -5,7 +5,13 @@ import type { TaskExecutionEvent } from '../dtos/task-execution.dto';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import type { StepExecutionRecord } from '../types/task.types';
+import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
 import { TaskAbortRegistryService } from './task-abort-registry.service';
+import {
+  canAutoResumeTaskAfterRestart,
+  delay,
+  TASK_INTERRUPTED_NO_EXECUTOR_MESSAGE,
+} from './task-orphan.helper';
 import { TaskLiveEventService } from './task-live-event.service';
 
 export type TaskExecutionSubscribePrepareResult = {
@@ -21,6 +27,7 @@ export class TaskExecutionSubscribeGuardService {
     private readonly repo: TaskRepository,
     private readonly abortRegistry: TaskAbortRegistryService,
     private readonly liveEvents: TaskLiveEventService,
+    private readonly executeTaskUseCase: ExecuteTaskUseCase,
   ) {}
 
   async prepare(taskId: string): Promise<TaskExecutionSubscribePrepareResult> {
@@ -31,9 +38,8 @@ export class TaskExecutionSubscribeGuardService {
     }
 
     if (task.status === TaskStatus.RUNNING && !this.abortRegistry.isActive(taskId)) {
-      this.logger.warn(`taskId="${taskId}" is running without an active executor — failing orphaned task`);
-      const failed = await this.failOrphanedRunningTask(task);
-      return { continueLive: false, replay: [this.toFailedEvent(failed)] };
+      this.logger.warn(`taskId="${taskId}" is running without an active executor — reconciling orphaned task`);
+      return this.resolveOrphanedRunningTask(task);
     }
 
     if (task.status !== TaskStatus.RUNNING && task.status !== TaskStatus.PENDING) {
@@ -43,8 +49,44 @@ export class TaskExecutionSubscribeGuardService {
     return { continueLive: true, replay: [] };
   }
 
+  private async resolveOrphanedRunningTask(task: TaskEntity): Promise<TaskExecutionSubscribePrepareResult> {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt > 0) {
+        await delay(50 * attempt);
+      }
+
+      if (this.abortRegistry.isActive(task.id)) {
+        return { continueLive: true, replay: [] };
+      }
+
+      const refreshed = await this.repo.findById(task.id);
+      if (!refreshed) {
+        return { continueLive: false, replay: [] };
+      }
+      if (refreshed.status !== TaskStatus.RUNNING) {
+        return { continueLive: false, replay: [this.toTerminalEvent(refreshed)] };
+      }
+      task = refreshed;
+    }
+
+    if (canAutoResumeTaskAfterRestart(task)) {
+      await this.repo.resetForRetry(task.id);
+      const resumed = await this.repo.findById(task.id);
+      if (resumed) this.liveEvents.publishTask(resumed);
+      this.logger.info(`auto-resumed orphaned running task ${task.id} during subscription`);
+      this.executeTaskUseCase.execute(task.id).catch((err) => {
+        const stack = err instanceof Error ? err.stack || err.message : String(err);
+        this.logger.error(`auto-resume execution error for task ${task.id}: ${stack}`, err);
+      });
+      return { continueLive: true, replay: [] };
+    }
+
+    const failed = await this.failOrphanedRunningTask(task);
+    return { continueLive: false, replay: [this.toFailedEvent(failed)] };
+  }
+
   private async failOrphanedRunningTask(task: TaskEntity): Promise<TaskEntity> {
-    const output = task.output ?? 'Execução interrompida (sem processo ativo)';
+    const output = task.output ?? TASK_INTERRUPTED_NO_EXECUTOR_MESSAGE;
     await this.repo.update({
       id: task.id,
       status: TaskStatus.FAILED,
@@ -104,7 +146,7 @@ export class TaskExecutionSubscribeGuardService {
       kind: 'task.failed',
       type: 'error',
       status: TaskStatus.FAILED,
-      error: failedRecord?.output ?? task.output ?? 'Task execution failed',
+      error: failedRecord?.output ?? task.output ?? TASK_INTERRUPTED_NO_EXECUTOR_MESSAGE,
       createdAt: (task.updatedAt ?? task.createdAt).toISOString(),
     };
   }

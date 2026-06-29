@@ -9,6 +9,9 @@ async function initPreload() {
     appVersion,
     isElectron: true,
     openPath: (path: string) => ipcRenderer.invoke('open-path', path),
+    getDesktopSources: () => ipcRenderer.invoke('get-desktop-sources'),
+    getScreenAccess: () => ipcRenderer.invoke('get-screen-access'),
+    setPendingDesktopCaptureSource: (sourceId: string | null) => ipcRenderer.invoke('set-pending-desktop-capture-source', sourceId),
   };
 
   contextBridge.exposeInMainWorld('electronAPI', electronAPI);
