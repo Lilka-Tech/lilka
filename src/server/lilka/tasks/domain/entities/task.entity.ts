@@ -23,6 +23,9 @@ export class TaskEntity {
   @Column('text', { nullable: true })
   output?: string | null;
 
+  @Column({ type: 'simple-json', nullable: true })
+  attachments?: { path: string; mimeType?: string }[] | null;
+
   @Column({ nullable: true })
   agencyId?: string | null;
 

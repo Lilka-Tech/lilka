@@ -36,7 +36,13 @@ export class DiscoveryToolSetBuilder {
       });
       tools.execute_tool = tool({
         description: DiscoveryTools.execute_tool.description,
-        inputSchema: jsonSchema({ ...EXECUTE_TOOL_SCHEMA, properties: { ...(EXECUTE_TOOL_SCHEMA.properties as object), blocking: { type: 'boolean', description: 'If false, run in background and return a processId. Default: true (wait for result).' } } }),
+        inputSchema: jsonSchema({
+          ...EXECUTE_TOOL_SCHEMA,
+          properties: {
+            ...(EXECUTE_TOOL_SCHEMA.properties as object),
+            blocking: { type: 'boolean', description: 'If false, run in background and return a processId. Default: true (wait for result).' },
+          },
+        }),
         execute: async (input) => {
           const args = this.extractToolArgs(input);
           const explicitBlocking = (input as Record<string, unknown>).blocking;
@@ -67,7 +73,13 @@ export class DiscoveryToolSetBuilder {
       });
       tools.execute_mcp = tool({
         description: DiscoveryTools.execute_mcp.description,
-        inputSchema: jsonSchema({ ...EXECUTE_MCP_SCHEMA, properties: { ...(EXECUTE_MCP_SCHEMA.properties as object), blocking: { type: 'boolean', description: 'If false, run in background and return a processId. Default: true (wait for result).' } } }),
+        inputSchema: jsonSchema({
+          ...EXECUTE_MCP_SCHEMA,
+          properties: {
+            ...(EXECUTE_MCP_SCHEMA.properties as object),
+            blocking: { type: 'boolean', description: 'If false, run in background and return a processId. Default: true (wait for result).' },
+          },
+        }),
         execute: async (input) => {
           const args = this.extractToolArgs(input);
           const explicitBlocking = (input as Record<string, unknown>).blocking;

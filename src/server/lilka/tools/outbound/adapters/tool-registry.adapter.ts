@@ -5,6 +5,8 @@ import { InstructionTools, MetaDiscoveryTools } from '../tools/runtime';
 import { BackgroundProcessTools } from '../tools/system/ai/background-process.tools';
 import { SubagentTools } from '../tools/system/ai/subagent.tools';
 import { ShellToolsProvider } from '../tools/system/bash/shell.tools';
+import { CodeToolsProvider } from '../tools/system/code/code.tools';
+import { AstGrepToolsProvider } from '../tools/system/code/ast-grep.tools';
 import { ComputerUseToolsProvider } from '../tools/system/computer-use/computer-use.tools';
 import { DirToolsProvider } from '../tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from '../tools/system/filesystem/file-ops.tools';
@@ -14,6 +16,8 @@ import { HttpToolsProvider } from '../tools/system/general/http.tools';
 import { JsonTools } from '../tools/system/general/json.tools';
 import { MathTools } from '../tools/system/general/math.tools';
 import { GitToolsProvider } from '../tools/system/git/git.tools';
+import { LspToolsProvider } from '../tools/system/lsp/lsp.tools';
+import { DapToolsProvider } from '../tools/system/dap/dap.tools';
 
 function withExecuteIn(tools: Record<string, ToolDefinition>, executeIn: ToolExecuteIn): Record<string, ToolDefinition> {
   return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, { ...tool, executeIn }]));
@@ -32,6 +36,10 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly gitToolsProvider: GitToolsProvider,
     private readonly shellToolsProvider: ShellToolsProvider,
     private readonly computerUseToolsProvider: ComputerUseToolsProvider,
+    private readonly codeToolsProvider: CodeToolsProvider,
+    private readonly astGrepToolsProvider: AstGrepToolsProvider,
+    private readonly lspToolsProvider: LspToolsProvider,
+    private readonly dapToolsProvider: DapToolsProvider,
   ) {
     this.tools = {
       ...this.httpToolsProvider.build(),
@@ -44,6 +52,10 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...this.dirToolsProvider.build(),
       ...this.gitToolsProvider.build(),
       ...this.computerUseToolsProvider.build(),
+      ...this.codeToolsProvider.build(),
+      ...this.astGrepToolsProvider.build(),
+      ...this.lspToolsProvider.build(),
+      ...this.dapToolsProvider.build(),
       ...InstructionTools,
       ...MetaDiscoveryTools,
       ...withExecuteIn(SubagentTools, 'subagent'),

@@ -1,5 +1,6 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import {
   type ApplyModelConfigToAgencyAgentsInput,
   ApplyModelConfigToAgencyAgentsResponseSchema,
@@ -66,6 +67,23 @@ export class StepRouter {
     try {
       const step = await this.queryStepByIdUseCase.execute(id);
       const result = step ? toStepResponse(step) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Query({
+    input: z.object({ stepId: z.string() }),
+    output: z.any().nullable().optional(),
+  })
+  async getExecutionContext(@Input() input: { stepId: string }) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      const step = await this.queryStepByIdUseCase.execute(input.stepId);
+      const result = step?.executionContext ?? null;
       this.logger.info(`completed`);
       return result;
     } catch (err) {

@@ -55,6 +55,14 @@ export namespace TaskDto {
   export const CreateInput = z.object({
     type: TaskTypeEnum,
     input: z.string().optional(),
+    attachments: z
+      .array(
+        z.object({
+          path: z.string(),
+          mimeType: z.string().optional(),
+        }),
+      )
+      .optional(),
     agencyId: z.uuid().optional(),
     agentId: z.uuid().optional(),
     stepId: z.uuid().optional(),
@@ -133,6 +141,10 @@ export namespace TaskDto {
       type: TaskTypeEnum,
       status: TaskStatusEnum,
       input: z.string().nullable(),
+      attachments: z
+        .array(z.object({ path: z.string(), mimeType: z.string().optional() }))
+        .nullable()
+        .optional(),
       output: z.string().nullable().optional(),
       agencyId: z.string().nullable().optional(),
       stepId: z.string().nullable().optional(),

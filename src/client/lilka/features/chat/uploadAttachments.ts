@@ -5,6 +5,7 @@ export interface UploadedAttachment {
   name: string;
   mimeType: string;
   size: number;
+  path?: string;
 }
 
 /**
@@ -17,7 +18,8 @@ export async function uploadAttachments(attachments: ChatComposerAttachment[], _
   return attachments.map((attachment) => ({
     id: attachment.id,
     name: attachment.name,
-    mimeType: attachment.file.type || 'application/octet-stream',
+    mimeType: attachment.file?.type || attachment.mimeType || 'application/octet-stream',
     size: attachment.size,
+    path: attachment.path,
   }));
 }

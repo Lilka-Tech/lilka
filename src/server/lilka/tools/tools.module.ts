@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { FilesystemModule } from '../filesystem/filesystem.module';
+import { LspModule } from '../lsp/lsp.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { TerminalModule } from '../terminal/terminal.module';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
@@ -30,6 +32,8 @@ import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { McpToolClientAdapter } from './outbound/adapters/mcp-tool-client.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
 import { ShellToolsProvider } from './outbound/tools/system/bash/shell.tools';
+import { CodeToolsProvider } from './outbound/tools/system/code/code.tools';
+import { AstGrepToolsProvider } from './outbound/tools/system/code/ast-grep.tools';
 import { ComputerUseToolsProvider } from './outbound/tools/system/computer-use/computer-use.tools';
 import { DirToolsProvider } from './outbound/tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from './outbound/tools/system/filesystem/file-ops.tools';
@@ -42,9 +46,12 @@ import { GitCoreToolsProvider } from './outbound/tools/system/git/git-core.tools
 import { GitRemoteToolsProvider } from './outbound/tools/system/git/git-remote.tools';
 import { GitStashToolsProvider } from './outbound/tools/system/git/git-stash.tools';
 import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
+import { LspToolsProvider } from './outbound/tools/system/lsp/lsp.tools';
+import { DapToolsProvider } from './outbound/tools/system/dap/dap.tools';
+import { DapModule } from '../dap/dap.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), GlobalModule, McpsModule, TerminalModule],
+  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), GlobalModule, McpsModule, TerminalModule, LspModule, FilesystemModule, DapModule],
   providers: [
     ToolRepository,
     ToolRouter,
@@ -88,6 +95,10 @@ import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
     GitToolsProvider,
     ShellToolsProvider,
     ComputerUseToolsProvider,
+    CodeToolsProvider,
+    AstGrepToolsProvider,
+    LspToolsProvider,
+    DapToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     DiscoveryToolSetBuilder,

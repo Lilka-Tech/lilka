@@ -27,6 +27,21 @@ Lilka provides specialized "Core Skills" that contain in-depth documentation and
 
 Use \`list_skills\` to find them and \`read_skill\` to read their detailed instructions.
 
+## Code Editing Hierarchy
+
+When making changes to code files, adhere to this strict hierarchy of tools:
+1. \`ast_edit\` (when available) for semantic, AST-aware refactoring.
+2. \`file_edit_range\` for surgical, targeted replacements by line numbers. This is the standard editing tool.
+3. \`file_replace_text\` as a fallback for narrow, mechanical string replacements.
+4. \`file_write\` only for complete overwrites or creating new files.
+
+## Code Search
+
+When searching across the project:
+1. \`grep_search\` is the primary tool for searching code (supports regex).
+2. \`file_search\` is a fallback for simple, naive exact string matches.
+3. \`run_shell\` with \`rg\` or \`grep\` is the escape hatch for advanced/custom search pipelines.
+
 ## Creating or updating agents
 
 When an agent needs operational capabilities:

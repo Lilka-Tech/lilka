@@ -18,6 +18,9 @@ export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
   { id: 'cowork', label: 'Arquivos', icon: 'Cowork', path: '/cowork' },
+  { id: 'prompts', label: 'Prompts', icon: 'File', path: '/prompts' },
+  { id: 'playground', label: 'Playground', icon: 'Box', path: '/playground' },
+  { id: 'knowledge', label: 'Conhecimento', icon: 'DB', path: '/knowledge' },
 ];
 
 const itemStyle: CSSProperties = {
@@ -55,9 +58,18 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (!segment) return null;
   if (segment === 'chat' || segment === 'scout' || segment === 'studio') return 'scout';
   if (segment === 'code' || segment === 'forge') return 'forge';
-  if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'agents' || segment === 'agencies' || segment === 'logs')
+  if (
+    segment === 'agent-stack' ||
+    segment === 'vault' ||
+    segment === 'console' ||
+    segment === 'agents' ||
+    segment === 'agencies' ||
+    segment === 'logs' ||
+    segment === 'prompts'
+  )
     return 'console';
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';
+  if (segment === 'playground') return 'playground';
   if (segment === 'inbox') return 'scout';
   const item = APP_MODE_NAV_ITEMS.find((candidate) => candidate.id === segment);
   return item?.id ?? null;

@@ -15,7 +15,7 @@ export class FileWriteToolsProvider {
       file_write: {
         name: 'file_write',
         description:
-          'Overwrite a text file with the exact UTF-8 content provided. Use only after reading the current file when preserving existing content matters. Creates the file if the writable path is valid, and replaces all previous content.',
+          'Overwrite a text file with the exact UTF-8 content provided, or create a new file. Do NOT use this for partial edits (use file_edit_range instead). This is the lowest priority editing tool and should only be used when creating files or replacing the entire file content.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
@@ -84,7 +84,7 @@ export class FileWriteToolsProvider {
       file_replace_text: {
         name: 'file_replace_text',
         description:
-          'Replace every exact occurrence of a search string inside a text file. Use for narrow, mechanical edits after confirming the target text is unique enough. For complex code changes, prefer a structured patch/editing workflow.',
+          'Fallback tool to replace every exact occurrence of a search string inside a text file. Use ONLY when file_edit_range cannot be used, for narrow mechanical edits. For general code editing, prefer file_edit_range. For semantic refactoring, prefer ast_edit.',
         group: 'filesystem',
         parametersSchema: {
           type: 'object',
