@@ -40,6 +40,25 @@ describe('FileValidationService', () => {
     await expect(service.validateWritablePath(join(workspaceRoot, '..config'))).resolves.toBe(join(await realpath(workspaceRoot), '..config'));
   });
 
+  test('does not enforce workspace boundary when projectRoot is omitted', async () => {
+    const filePath = join(workspaceRoot, 'readable.txt');
+    await writeFile(filePath, 'ok', 'utf-8');
+
+    await expect(service.validatePath(filePath)).resolves.toBe(await realpath(filePath));
+  });
+
+  test('rejects paths outside projectRoot when boundary is provided', async () => {
+    const filePath = join(workspaceRoot, 'inside.txt');
+    await writeFile(filePath, 'ok', 'utf-8');
+    const outsidePath = join(tmpdir(), 'outside-boundary.txt');
+    await writeFile(outsidePath, 'nope', 'utf-8');
+
+    await expect(service.validatePath(filePath, workspaceRoot)).resolves.toBe(await realpath(filePath));
+    await expect(service.validatePath(outsidePath, workspaceRoot)).rejects.toThrow('outside the workspace boundary');
+
+    await rm(outsidePath, { force: true });
+  });
+
   test('rejects deleting protected directories', () => {
     expect(() => service.assertCanDeleteDirectory(process.cwd())).toThrow('Refusing to delete protected directory');
   });

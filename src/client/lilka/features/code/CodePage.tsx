@@ -314,7 +314,8 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
     (absolutePath: string) => {
       if (projectScope) {
         trpcClient.projectRouter.updateProject.mutate({ id: projectScope.projectId, localFolderPath: absolutePath }).then(() => {
-          utils.projectRouter.queryProjects.invalidate();
+          void utils.projectRouter.queryProjects.invalidate();
+          void utils.projectRouter.queryProjectById.invalidate({ id: projectScope.projectId });
         });
       } else {
         setProjectRoot(absolutePath);
@@ -345,7 +346,11 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
-  const workspaceWatcherInput = useMemo(() => ({ path: projectRoot ?? '', recursive: true, projectRoot: projectRoot ?? undefined }), [projectRoot]);
+  const workspaceBoundaryRoot = projectScope && projectRoot ? projectRoot : undefined;
+  const workspaceWatcherInput = useMemo(
+    () => ({ path: projectRoot ?? '', recursive: true, projectRoot: workspaceBoundaryRoot }),
+    [projectRoot, workspaceBoundaryRoot],
+  );
   const workspaceWatcherEnabled = !!projectRoot && pageVisible && !sidebarCollapsed && leftSidebarOpen && activePanel === 'files';
 
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(workspaceWatcherInput, {
@@ -601,8 +606,9 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
 
 export function CodePage({ projectScope = null }: ProjectScopedPageProps) {
   const projectRootOverride = projectScope ? projectScope.project.localFolderPath || '' : undefined;
+  const workspaceBoundaryRoot = projectScope && projectRootOverride ? projectRootOverride : undefined;
   return (
-    <ProjectProvider overrideProjectRoot={projectRootOverride}>
+    <ProjectProvider overrideProjectRoot={projectRootOverride} workspaceBoundaryRoot={workspaceBoundaryRoot}>
       <EditorProvider>
         <TerminalProvider>
           <CodePageInner projectScope={projectScope} />
