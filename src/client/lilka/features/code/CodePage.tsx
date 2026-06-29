@@ -13,6 +13,7 @@ import { useWorkspacePreferences } from '../../contexts/WorkspacePreferencesCont
 import { WorkspaceSidebar } from '../../layouts/WorkspaceSidebar';
 import { trpc } from '../../service';
 import type { ProjectScopedPageProps } from '../projects/types';
+import { useProjectWorkspaceRoot } from '../projects/hooks/useProjectWorkspaceRoot';
 import { CodeActivityBar, type CodeActivityPanel } from './components/organisms/CodeActivityBar';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
@@ -254,6 +255,7 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [harnessConversationId, setHarnessConversationId] = useState<string | null>(null);
   const { projectRoot, setProjectRoot } = useProject();
+  const linkedProjectRoot = useProjectWorkspaceRoot(projectScope?.projectId);
   const { activeFilePath } = useEditor();
   const { sidebarCollapsed } = useWorkspaceChrome();
   const { preferences } = useWorkspacePreferences();
@@ -299,14 +301,39 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
 
   const handleSelectProject = useCallback(
     (absolutePath: string) => {
-      setProjectRoot(absolutePath);
-      setFolderBrowserOpen(false);
-      setActivePanel('files');
-      setLeftSidebarOpen(true);
-      setExplorerRefreshToken((value) => value + 1);
+      const applyRoot = async () => {
+        const resolved = projectScope ? await linkedProjectRoot.saveWorkspaceRoot(absolutePath) : absolutePath;
+        setProjectRoot(resolved);
+        setFolderBrowserOpen(false);
+        setActivePanel('files');
+        setLeftSidebarOpen(true);
+        setExplorerRefreshToken((value) => value + 1);
+      };
+      void applyRoot();
     },
-    [setProjectRoot],
+    [linkedProjectRoot, projectScope, setProjectRoot],
   );
+
+  useEffect(() => {
+    if (!projectScope?.projectId || !linkedProjectRoot.workspaceRoot) return;
+    setProjectRoot(linkedProjectRoot.workspaceRoot);
+  }, [linkedProjectRoot.workspaceRoot, projectScope?.projectId, setProjectRoot]);
+
+  const projectFolderLocked = Boolean(projectScope && linkedProjectRoot.workspaceRoot);
+  const folderBrowserProps = projectFolderLocked
+    ? {
+        restrictToRoot: linkedProjectRoot.workspaceRoot,
+        title: 'Pasta do projeto',
+        description: 'Navegue apenas dentro da pasta vinculada a este projeto.',
+        confirmLabel: 'Usar esta pasta',
+      }
+    : projectScope
+      ? {
+          title: 'Vincular pasta do projeto',
+          description: 'Escolha a pasta local deste projeto.',
+          confirmLabel: 'Vincular pasta',
+        }
+      : {};
 
   const handleRefreshExplorer = useCallback(() => {
     setActivePanel('files');
@@ -363,27 +390,38 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
       <CodeActivityBar
         activePanel={activePanel}
         onPanelChange={handlePanelChange}
-        onSelectFolder={() => setFolderBrowserOpen(true)}
+        onSelectFolder={projectFolderLocked ? undefined : () => setFolderBrowserOpen(true)}
         onRefresh={handleRefreshExplorer}
       />
     );
 
     return (
       <div className="lk-code-root" style={shellStyle}>
-        {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
+        {folderBrowserOpen && (
+          <FolderBrowser
+            {...folderBrowserProps}
+            initialPath={linkedProjectRoot.workspaceRoot || undefined}
+            onSelect={handleSelectProject}
+            onCancel={() => setFolderBrowserOpen(false)}
+          />
+        )}
         <WorkspaceSidebar title="Code" icon="CodeM" ariaLabel="Arquivos do Code" width={260} minWidth={220} maxWidth={560} headerAccessory={codeToolbar}>
           <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
             <EmptyState
               icon="Folder"
-              title="Nenhum projeto aberto"
-              description="Escolha uma pasta para ativar arquivos, busca, terminal e chat de código."
+              title={projectScope ? 'Pasta do projeto não vinculada' : 'Nenhum projeto aberto'}
+              description={
+                projectScope
+                  ? 'Vincule a pasta local deste projeto para editar arquivos, usar terminal e chat.'
+                  : 'Escolha uma pasta para ativar arquivos, busca, terminal e chat de código.'
+              }
               density="inline"
               role="note"
-              actions={[{ label: 'Escolher pasta', onClick: () => setFolderBrowserOpen(true) }]}
+              actions={projectFolderLocked ? undefined : [{ label: projectScope ? 'Vincular pasta' : 'Escolher pasta', onClick: () => setFolderBrowserOpen(true) }]}
             />
           </CodeExplorerPanel>
         </WorkspaceSidebar>
-        <Landing />
+        {!projectScope ? <Landing /> : null}
       </div>
     );
   }
@@ -395,7 +433,7 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
     <CodeActivityBar
       activePanel={activePanel}
       onPanelChange={handlePanelChange}
-      onSelectFolder={() => setFolderBrowserOpen(true)}
+      onSelectFolder={projectFolderLocked ? undefined : () => setFolderBrowserOpen(true)}
       onRefresh={handleRefreshExplorer}
       onToggleTerminal={toggleTerminal}
       terminalOpen={terminalOpen}
@@ -464,7 +502,14 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
           }
         }
       `}</style>
-      {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
+      {folderBrowserOpen && !projectFolderLocked && (
+        <FolderBrowser
+          {...folderBrowserProps}
+          initialPath={linkedProjectRoot.workspaceRoot || projectRoot || undefined}
+          onSelect={handleSelectProject}
+          onCancel={() => setFolderBrowserOpen(false)}
+        />
+      )}
       <WorkspaceSidebar
         title="Code"
         icon="CodeM"
@@ -515,15 +560,17 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
           >
             <Icon name="Search" size="md" />
           </button>
-          <button
-            type="button"
-            aria-label="Selecionar pasta"
-            title="Selecionar pasta"
-            onClick={() => setFolderBrowserOpen(true)}
-            style={mobileToolbarButtonStyle}
-          >
-            <Icon name="FolderOpen" size="md" />
-          </button>
+          {!projectFolderLocked ? (
+            <button
+              type="button"
+              aria-label="Selecionar pasta"
+              title="Selecionar pasta"
+              onClick={() => setFolderBrowserOpen(true)}
+              style={mobileToolbarButtonStyle}
+            >
+              <Icon name="FolderOpen" size="md" />
+            </button>
+          ) : null}
           <button type="button" aria-label="Recarregar arquivos" title="Recarregar arquivos" onClick={handleRefreshExplorer} style={mobileToolbarButtonStyle}>
             <Icon name="Refresh" size="md" />
           </button>

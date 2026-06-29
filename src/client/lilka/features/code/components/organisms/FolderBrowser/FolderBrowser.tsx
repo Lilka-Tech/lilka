@@ -1,4 +1,9 @@
 import { useFolderBrowserData } from '@client/lilka/features/code/hooks/useFolderBrowserData';
+import {
+  isPathWithinWorkspaceRoot,
+  joinWorkspaceChildPath,
+  parentWorkspacePath,
+} from '@client/lilka/features/projects/resolveWorkspacePath';
 import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
@@ -6,6 +11,11 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 interface FolderBrowserProps {
   onSelect: (absolutePath: string) => void;
   onCancel: () => void;
+  initialPath?: string;
+  restrictToRoot?: string;
+  title?: string;
+  description?: string;
+  confirmLabel?: string;
 }
 
 const FAVORITES: Array<{ label: string; path: string; icon: IconName }> = [
@@ -122,20 +132,15 @@ const iconTouchButtonStyle: CSSProperties = {
 };
 
 function joinChildPath(base: string, name: string): string {
-  if (base === '/') return `/${name}`;
-  if (base === '~') return `~/${name}`;
-  return `${base.replace(/\/$/, '')}/${name}`;
+  return joinWorkspaceChildPath(base, name);
 }
 
 function parentPath(path: string): string {
-  if (path === '~' || path === '/') return path;
-  const trimmed = path.replace(/\/$/, '');
-  if (trimmed.startsWith('~/')) {
-    const parts = trimmed.slice(2).split('/').filter(Boolean);
-    return parts.length <= 1 ? '~' : `~/${parts.slice(0, -1).join('/')}`;
-  }
-  const index = trimmed.lastIndexOf('/');
-  return index <= 0 ? '/' : trimmed.slice(0, index);
+  return parentWorkspacePath(path);
+}
+
+function normalizeComparablePath(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+$/, '');
 }
 
 function directoryLabel(path: string): string {
@@ -144,9 +149,23 @@ function directoryLabel(path: string): string {
   return last || path;
 }
 
-export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
-  const [currentPath, setCurrentPath] = useState('~');
-  const [pathInput, setPathInput] = useState('~');
+export function FolderBrowser({
+  onSelect,
+  onCancel,
+  initialPath,
+  restrictToRoot,
+  title = 'Abrir pasta no Code',
+  description = 'Escolha o diretório raiz do workspace.',
+  confirmLabel,
+}: FolderBrowserProps) {
+  const locked = Boolean(restrictToRoot?.trim());
+  const rootPath = restrictToRoot?.trim() || '';
+  const defaultPath = initialPath?.trim() || rootPath || '~';
+  const safeInitialPath =
+    locked && rootPath && !isPathWithinWorkspaceRoot(rootPath, defaultPath) ? rootPath : defaultPath;
+
+  const [currentPath, setCurrentPath] = useState(safeInitialPath);
+  const [pathInput, setPathInput] = useState(safeInitialPath);
   const { entries, isLoading, error } = useFolderBrowserData(currentPath);
   const dialogRef = useRef<HTMLElement | null>(null);
   const pathInputRef = useRef<HTMLInputElement | null>(null);
@@ -173,10 +192,33 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
     [entries],
   );
 
-  const isHome = currentPath === '~' || currentPath === '/';
+  const atLockedRoot = locked && normalizeComparablePath(currentPath) === normalizeComparablePath(rootPath);
+  const canGoUp = locked ? !atLockedRoot && isPathWithinWorkspaceRoot(rootPath, currentPath) : currentPath !== '~' && currentPath !== '/';
+
   const goToPathInput = () => {
     const next = pathInput.trim();
-    if (next) setCurrentPath(next);
+    if (!next) return;
+    if (locked && rootPath && !isPathWithinWorkspaceRoot(rootPath, next)) {
+      setCurrentPath(rootPath);
+      return;
+    }
+    setCurrentPath(next);
+  };
+
+  const navigateToPath = useCallback(
+    (nextPath: string) => {
+      if (locked && rootPath && !isPathWithinWorkspaceRoot(rootPath, nextPath)) return;
+      setCurrentPath(nextPath);
+    },
+    [locked, rootPath],
+  );
+
+  const handleConfirm = () => {
+    if (locked && rootPath && !isPathWithinWorkspaceRoot(rootPath, currentPath)) {
+      onSelect(rootPath);
+      return;
+    }
+    onSelect(currentPath);
   };
 
   const handleDialogKeyDown = useCallback(
@@ -278,10 +320,10 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
           </div>
           <div style={{ minWidth: 0 }}>
             <div id="folder-browser-title" style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg)' }}>
-              Abrir pasta no Code
+              {title}
             </div>
             <div id="folder-browser-description" style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
-              Escolha o diretório raiz do workspace.
+              {description}
             </div>
           </div>
           <div style={{ flex: 1 }} />
@@ -291,76 +333,96 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
         </header>
 
         <div className="lk-folder-browser-content" style={contentStyle}>
-          <nav className="lk-folder-browser-rail" style={railStyle} aria-label="Locais rápidos">
-            <div
-              className="lk-folder-browser-rail-label"
-              style={{ padding: '4px 8px 6px', fontSize: 10.5, fontWeight: 700, color: 'var(--lk-fg-4)', textTransform: 'uppercase' }}
-            >
-              Locais
-            </div>
-            {FAVORITES.map((favorite) => {
-              const active = currentPath === favorite.path;
-              return (
-                <button
-                  key={favorite.path}
-                  type="button"
-                  onClick={() => setCurrentPath(favorite.path)}
-                  style={{
-                    minHeight: 44,
-                    border: 0,
-                    borderRadius: 7,
-                    background: active ? 'var(--lk-accent-soft)' : 'transparent',
-                    color: active ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '0 8px',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    textAlign: 'left',
-                    minWidth: 0,
-                  }}
-                >
-                  <Icon name={favorite.icon} size="sm" />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{favorite.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+          {!locked ? (
+            <nav className="lk-folder-browser-rail" style={railStyle} aria-label="Locais rápidos">
+              <div
+                className="lk-folder-browser-rail-label"
+                style={{ padding: '4px 8px 6px', fontSize: 10.5, fontWeight: 700, color: 'var(--lk-fg-4)', textTransform: 'uppercase' }}
+              >
+                Locais
+              </div>
+              {FAVORITES.map((favorite) => {
+                const active = currentPath === favorite.path;
+                return (
+                  <button
+                    key={favorite.path}
+                    type="button"
+                    onClick={() => navigateToPath(favorite.path)}
+                    style={{
+                      minHeight: 44,
+                      border: 0,
+                      borderRadius: 7,
+                      background: active ? 'var(--lk-accent-soft)' : 'transparent',
+                      color: active ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '0 8px',
+                      cursor: 'pointer',
+                      fontSize: 12,
+                      textAlign: 'left',
+                      minWidth: 0,
+                    }}
+                  >
+                    <Icon name={favorite.icon} size="sm" />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{favorite.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          ) : null}
 
-          <div style={bodyStyle}>
+          <div style={{ ...bodyStyle, gridColumn: locked ? '1 / -1' : undefined }}>
             <div className="lk-folder-browser-pathbar" style={pathBarStyle}>
               <button
                 type="button"
                 className="lk-btn lk-ghost lk-sm lk-icon"
-                onClick={() => setCurrentPath(parentPath(currentPath))}
-                disabled={isHome}
+                onClick={() => navigateToPath(parentPath(currentPath))}
+                disabled={!canGoUp}
                 aria-label="Subir pasta"
                 style={iconTouchButtonStyle}
               >
                 <Icon name="Arrow" size="sm" style={{ transform: 'rotate(180deg)' }} />
               </button>
-              <input
-                ref={pathInputRef}
-                value={pathInput}
-                onChange={(e) => setPathInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') goToPathInput();
-                }}
-                style={inputStyle}
-                spellCheck={false}
-                aria-label="Caminho da pasta"
-              />
-              <button type="button" className="lk-btn lk-sm" onClick={goToPathInput} aria-label="Ir para caminho digitado" style={touchButtonStyle}>
-                Ir para pasta
-              </button>
+              {locked ? (
+                <div
+                  style={{
+                    ...inputStyle,
+                    display: 'flex',
+                    alignItems: 'center',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                  title={currentPath}
+                >
+                  {currentPath}
+                </div>
+              ) : (
+                <>
+                  <input
+                    ref={pathInputRef}
+                    value={pathInput}
+                    onChange={(e) => setPathInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') goToPathInput();
+                    }}
+                    style={inputStyle}
+                    spellCheck={false}
+                    aria-label="Caminho da pasta"
+                  />
+                  <button type="button" className="lk-btn lk-sm" onClick={goToPathInput} aria-label="Ir para caminho digitado" style={touchButtonStyle}>
+                    Ir para pasta
+                  </button>
+                </>
+              )}
             </div>
 
             <div style={listStyle}>
               {isLoading && <div style={{ margin: 'auto', fontSize: 12, color: 'var(--lk-fg-3)' }}>Carregando pastas...</div>}
               {error && (
                 <div style={{ margin: 'auto', maxWidth: 360, textAlign: 'center', fontSize: 12, color: 'var(--lk-err)' }}>
-                  {error.message.includes('EACCES') ? 'Sem permissão para abrir esta pasta. Escolha outro local.' : error.message}
+                  {error.message.includes('EACCES') ? 'Sem permissão para abrir esta pasta.' : 'Não foi possível listar esta pasta.'}
                 </div>
               )}
               {!isLoading && !error && directories.length === 0 && (
@@ -375,7 +437,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
                     key={dir.name}
                     type="button"
                     onDoubleClick={() => onSelect(nextPath)}
-                    onClick={() => setCurrentPath(nextPath)}
+                    onClick={() => navigateToPath(nextPath)}
                     style={{
                       minHeight: 44,
                       border: 0,
@@ -430,8 +492,8 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
           <button type="button" className="lk-btn lk-sm" onClick={onCancel} style={touchButtonStyle}>
             Cancelar
           </button>
-          <button type="button" className="lk-btn lk-primary lk-sm" onClick={() => onSelect(currentPath)} style={touchButtonStyle}>
-            Abrir {directoryLabel(currentPath)}
+          <button type="button" className="lk-btn lk-primary lk-sm" onClick={handleConfirm} style={touchButtonStyle}>
+            {confirmLabel ?? `Abrir ${directoryLabel(currentPath)}`}
           </button>
         </footer>
       </section>
