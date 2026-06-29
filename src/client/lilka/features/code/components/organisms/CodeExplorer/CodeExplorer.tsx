@@ -310,7 +310,7 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string, deletedCh
 }
 
 export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
-  const { projectRoot, projectName } = useProject();
+  const { projectRoot, projectName, workspaceBoundaryRoot } = useProject();
   const { openFile, closeFile, openFiles, activeFilePath } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
   const [pendingHiddenPatterns, setPendingHiddenPatterns] = useState<string[]>([]);
@@ -327,7 +327,11 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
     }),
     [codeHiddenFilePatterns, preferences.codeHideConfiguredFiles, projectRoot],
   );
-  const { tree, isLoading: isTreeLoading, error: treeError, refreshTree, toggleDirectory } = useFileTree(projectRoot, visibilityOptions);
+  const { tree, isLoading: isTreeLoading, error: treeError, refreshTree, toggleDirectory } = useFileTree(
+    projectRoot,
+    visibilityOptions,
+    workspaceBoundaryRoot,
+  );
   const lastStatusRefreshTokenRef = useRef(refreshToken);
   const fileIconFor = useFileSystemIconResolver('code');
   const [gitStatusSnapshot, setGitStatusSnapshot] = useState<CodeGitStatusSnapshot | null>(null);
@@ -379,7 +383,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
   const resolvedIcons = useResolvedFileSystemIcons('code', iconTargets);
   const resolvedIconForPath = useCallback((path: string) => resolvedIcons.get(path), [resolvedIcons]);
   const fileActions = useWorkspaceFileActions({
-    projectRoot,
+    projectRoot: workspaceBoundaryRoot,
     onActionSettled: () => {
       setContextMenu(null);
       void refreshTree();

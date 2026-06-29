@@ -87,7 +87,7 @@ export class FileValidationService {
 
   assertWithinWorkspace(resolvedPath: string, workspaceRoot: string | undefined): void {
     if (!workspaceRoot) return;
-    const resolvedRoot = resolve(workspaceRoot);
+    const resolvedRoot = realpathSync(resolve(workspaceRoot));
     if (!resolvedPath.startsWith(`${resolvedRoot}/`) && resolvedPath !== resolvedRoot) {
       throw new BadRequestException(`Path "${resolvedPath}" is outside the workspace boundary`);
     }
