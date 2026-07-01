@@ -11,6 +11,7 @@ export interface ProjectFormValues {
   emoji?: string;
   description?: string;
   localFolderPath?: string;
+  recordingsTtlDays?: number | null;
 }
 
 export interface ProjectFormProps {
@@ -46,6 +47,9 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const [emoji, setEmoji] = useState(initialValues?.emoji ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
   const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
+  const [recordingsTtlDays, setRecordingsTtlDays] = useState(
+    initialValues?.recordingsTtlDays ? String(initialValues.recordingsTtlDays) : '',
+  );
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
 
@@ -78,9 +82,17 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
       next.description = `Use no máximo ${DESCRIPTION_MAX} caracteres na descrição.`;
     }
 
+    const trimmedTtl = recordingsTtlDays.trim();
+    if (trimmedTtl) {
+      const val = Number(trimmedTtl);
+      if (!Number.isInteger(val) || val <= 0) {
+        next.recordingsTtlDays = 'O TTL de gravações deve ser um número inteiro de dias (maior que 0).';
+      }
+    }
+
     setErrors(next);
     return Object.keys(next).length === 0;
-  }, [name, emoji, description]);
+  }, [name, emoji, description, recordingsTtlDays]);
 
   const handleSubmit = useCallback(
     (e: FormEvent) => {
@@ -106,9 +118,16 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         values.localFolderPath = trimmedPath;
       }
 
+      const trimmedTtl = recordingsTtlDays.trim();
+      if (trimmedTtl) {
+        values.recordingsTtlDays = Number.parseInt(trimmedTtl, 10);
+      } else {
+        values.recordingsTtlDays = null;
+      }
+
       onSubmit(values);
     },
-    [name, emoji, description, localFolderPath, validate, onSubmit],
+    [name, emoji, description, localFolderPath, recordingsTtlDays, validate, onSubmit],
   );
 
   return (
@@ -188,6 +207,20 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           clearError('localFolderPath' as keyof ProjectFormErrors);
         }}
         onCancel={() => setFolderPickerOpen(false)}
+      />
+
+      <FormField
+        id={`${fieldPrefix}-recordingsTtlDays`}
+        label="TTL de gravações (dias)"
+        placeholder="Ex: 30"
+        type="number"
+        value={recordingsTtlDays}
+        onChange={(e) => {
+          setRecordingsTtlDays(e.target.value);
+          clearError('recordingsTtlDays' as any);
+        }}
+        helperText="Opcional. Quantidade de dias para manter as gravações guardadas antes de serem deletadas automaticamente."
+        errorText={errors.recordingsTtlDays}
       />
 
       <div className="flex min-w-0 flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)] w-full">

@@ -11,6 +11,7 @@ export type CreateProjectInput = {
   emoji?: string;
   description?: string;
   localFolderPath?: string | null;
+  recordingsTtlDays?: number | null;
 };
 
 @Injectable()
@@ -39,6 +40,7 @@ export class CreateProjectUseCase {
         emoji: data.emoji ?? null,
         description: data.description ?? null,
         localFolderPath: data.localFolderPath ?? null,
+        recordingsTtlDays: data.recordingsTtlDays ?? null,
       });
     });
     this.logger.info('completed');

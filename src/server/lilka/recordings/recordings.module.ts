@@ -8,8 +8,10 @@ import { QueryRecordingsUseCase } from './domain/use-cases/query-recordings.use-
 import { RecordingFileServer } from './inbound/controllers/recording-upload.controller';
 import { RecordingRouter } from './inbound/routers/recording.router';
 
+import { ProjectsModule } from '../projects/projects.module';
+
 @Module({
-  imports: [TypeOrmModule.forFeature([RecordingEntity])],
+  imports: [TypeOrmModule.forFeature([RecordingEntity]), ProjectsModule],
   providers: [RecordingRouter, RecordingRepository, CreateRecordingUseCase, QueryRecordingsUseCase, DeleteRecordingUseCase, RecordingFileServer],
   exports: [RecordingRepository, CreateRecordingUseCase, QueryRecordingsUseCase, DeleteRecordingUseCase],
 })
