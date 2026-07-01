@@ -1,12 +1,12 @@
 import * as React from 'react';
-import { Input, type InputProps } from '@/client/lilka/components/ui/input';
 import { cn } from '@/client/lilka/lib/utils';
-import { Typography } from '../../ui/typography';
 
-export interface FormFieldProps extends InputProps {
+export interface FormFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   helperText?: string;
   errorText?: string;
+  error?: boolean;
+  fullWidth?: boolean;
 }
 
 export const FormField: React.FC<FormFieldProps> = ({ label, helperText, errorText, id, fullWidth = true, className, ...inputProps }) => {
@@ -16,35 +16,35 @@ export const FormField: React.FC<FormFieldProps> = ({ label, helperText, errorTe
   const helperId = helperText ? `${fieldId}-helper` : undefined;
   const errorId = errorText ? `${fieldId}-error` : undefined;
   const describedBy = [inputProps['aria-describedby'], isError ? errorId : helperId].filter(Boolean).join(' ') || undefined;
+  const { style, error: _error, ...nativeInputProps } = inputProps;
 
   return (
-    <div className={cn('flex min-w-0 flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)]', fullWidth && 'w-full')}>
+    <div className={cn('flex min-w-0 flex-col gap-1.5', fullWidth && 'w-full')}>
       {label && (
         <label htmlFor={fieldId} className="min-w-0">
-          <Typography variant="label" className="block max-w-full [overflow-wrap:anywhere] text-[var(--on-surface-variant)]">
-            {label}
-          </Typography>
+          <span className="block max-w-full text-[12px] font-semibold leading-5 text-[var(--lk-fg-2)] [overflow-wrap:anywhere]">{label}</span>
         </label>
       )}
-      <Input
-        {...inputProps}
+      <input
+        {...nativeInputProps}
         id={fieldId}
-        fullWidth={fullWidth}
-        error={isError}
         aria-describedby={describedBy}
         aria-invalid={isError || undefined}
-        className={cn('min-h-11 min-w-0 [overflow-wrap:anywhere]', className)}
+        className={cn(
+          'min-h-0 min-w-0 rounded-[var(--lk-r-sm)] border bg-[var(--lk-bg-2)] px-2.5 text-[12.5px] leading-5 text-[var(--lk-fg)] outline-none transition-[border-color,box-shadow,background] duration-150 placeholder:text-[var(--lk-fg-4)] focus-visible:border-[var(--lk-accent)] focus-visible:ring-2 focus-visible:ring-[var(--lk-accent-ring)] disabled:cursor-not-allowed disabled:opacity-60',
+          isError ? 'border-[var(--lk-err)] focus-visible:ring-[color-mix(in_oklab,var(--lk-err)_26%,transparent)]' : 'border-[var(--lk-border)]',
+          className,
+        )}
+        style={{ height: 34, ...(style as React.CSSProperties | undefined) }}
       />
       {(helperText || errorText) && (
-        <Typography
+        <p
           id={isError ? errorId : helperId}
-          variant="body"
-          color={isError ? 'error' : 'surface-variant'}
           role={isError ? 'alert' : undefined}
-          className="mt-[var(--spacing-1)] max-w-[65ch] [overflow-wrap:anywhere] text-xs leading-5"
+          className={cn('m-0 max-w-[65ch] text-[11.5px] leading-5 [overflow-wrap:anywhere]', isError ? 'text-[var(--lk-err)]' : 'text-[var(--lk-fg-3)]')}
         >
           {errorText || helperText}
-        </Typography>
+        </p>
       )}
     </div>
   );

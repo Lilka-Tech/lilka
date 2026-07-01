@@ -6,10 +6,20 @@ export interface AudioInput {
   label: string;
 }
 
+export type DisplayAudioCapturePreference = 'include' | 'exclude';
+
+type DisplayMediaAudioConstraints = MediaTrackConstraints & {
+  systemAudio?: 'include' | 'exclude';
+  windowAudio?: 'exclude' | 'window' | 'system';
+  suppressLocalAudioPlayback?: boolean;
+};
+
 const MIME_CANDIDATES_ELECTRON = ['video/webm;codecs=vp8', 'video/webm;codecs=vp8,opus', 'video/webm'];
 const MIME_CANDIDATES_BROWSER = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm'];
 
 export const MIN_RECORDING_BYTES = 1024;
+const MAX_SOURCE_LABEL_LENGTH = 80;
+const OPAQUE_LABEL_PATTERN = /^[A-Za-z0-9+/=_-]{40,}$/;
 
 export function pickRecordingMimeType(isElectronEnv: boolean): string | undefined {
   if (typeof MediaRecorder === 'undefined') return undefined;
@@ -17,20 +27,36 @@ export function pickRecordingMimeType(isElectronEnv: boolean): string | undefine
   return candidates.find((type) => MediaRecorder.isTypeSupported(type));
 }
 
-export function getDisplayMediaOptions(isElectronEnv: boolean): DisplayMediaStreamOptions {
-  // Browser: allow tab/system audio when the user shares a tab with sound.
-  // Electron: audio is mixed separately from selected microphones.
-  return { video: true, audio: !isElectronEnv };
+export function getDisplayMediaOptions(isElectronEnv: boolean, audioPreference: DisplayAudioCapturePreference = 'include'): DisplayMediaStreamOptions {
+  if (isElectronEnv || audioPreference === 'exclude') return { video: true, audio: false };
+
+  const audio: DisplayMediaAudioConstraints = {
+    systemAudio: 'include',
+    windowAudio: 'system',
+    suppressLocalAudioPlayback: false,
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+  };
+
+  return { video: true, audio };
 }
 
 export function displaySourceFromTrack(track: MediaStreamTrack): DesktopSource {
   return {
     id: track.id,
-    name: track.label || 'Tela compartilhada',
+    name: formatRecordingSourceLabel(track.label, 'Tela compartilhada'),
     thumbnail: '',
     appIcon: null,
     isScreen: true,
   };
+}
+
+export function formatRecordingSourceLabel(label: string | undefined, fallback: string): string {
+  const normalized = label?.trim();
+  if (!normalized) return fallback;
+  if (normalized.length > MAX_SOURCE_LABEL_LENGTH || OPAQUE_LABEL_PATTERN.test(normalized)) return fallback;
+  return normalized;
 }
 
 export function emptyRecordingError(isElectronEnv: boolean): string {
@@ -39,13 +65,17 @@ export function emptyRecordingError(isElectronEnv: boolean): string {
     : 'A gravação ficou vazia. Compartilhe uma tela ou aba e aguarde alguns segundos antes de parar.';
 }
 
-export async function captureDisplayStream(isElectronEnv: boolean, source: DesktopSource | null): Promise<MediaStream> {
+export async function captureDisplayStream(
+  isElectronEnv: boolean,
+  source: DesktopSource | null,
+  audioPreference: DisplayAudioCapturePreference = 'include',
+): Promise<MediaStream> {
   if (isElectronEnv && source) {
     const api = getElectronAPI();
     if (api?.setPendingDesktopCaptureSource) {
       await setPendingDesktopCaptureSource(source.id);
       try {
-        return await navigator.mediaDevices.getDisplayMedia(getDisplayMediaOptions(true));
+        return await navigator.mediaDevices.getDisplayMedia(getDisplayMediaOptions(true, audioPreference));
       } catch (error) {
         await setPendingDesktopCaptureSource(null);
         throw error;
@@ -64,7 +94,16 @@ export async function captureDisplayStream(isElectronEnv: boolean, source: Deskt
     return navigator.mediaDevices.getUserMedia(constraints);
   }
 
-  return navigator.mediaDevices.getDisplayMedia(getDisplayMediaOptions(false));
+  if (audioPreference === 'exclude') {
+    return navigator.mediaDevices.getDisplayMedia(getDisplayMediaOptions(false, 'exclude'));
+  }
+
+  try {
+    return await navigator.mediaDevices.getDisplayMedia(getDisplayMediaOptions(false, 'include'));
+  } catch (error) {
+    if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError')) throw error;
+    return navigator.mediaDevices.getDisplayMedia(getDisplayMediaOptions(false, 'exclude'));
+  }
 }
 
 export interface ComposedRecordingStream {

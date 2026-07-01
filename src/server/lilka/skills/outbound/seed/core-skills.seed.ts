@@ -5,6 +5,7 @@ import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file
 import { QuerySkillByNameUseCase } from '../../domain/use-cases/query-skill-by-name.use-case';
 import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
 import { UpdateSkillFileUseCase } from '../../domain/use-cases/update-skill-file.use-case';
+import { RECORDING_ANALYSIS_SKILL_CONTENT } from './recording-analysis-skill.content';
 
 type CoreSkillDefinition = {
   name: string;
@@ -225,6 +226,12 @@ export const CORE_SKILL_DEFINITIONS: CoreSkillDefinition[] = [
       '- Report incomplete work or failed tool calls precisely.',
       '- Avoid destructive actions unless requested or clearly necessary.',
     ].join('\n'),
+  },
+  {
+    name: 'Análise de Gravações com FFmpeg e Whisper',
+    description:
+      'Skill completa para analisar gravações de tela/áudio: extração de frames com ffmpeg, transcrição local com Whisper, análise espectral de áudio, e síntese de relatório multimídia.',
+    content: RECORDING_ANALYSIS_SKILL_CONTENT,
   },
 ];
 

@@ -26,6 +26,8 @@ export type ModelCapabilityData = {
   openRouterId: string;
   inputModalities: string[];
   outputModalities: string[];
+  pricePerMTokensIn?: number;
+  pricePerMTokensOut?: number;
 };
 
 export type AccountModelSyncData = {

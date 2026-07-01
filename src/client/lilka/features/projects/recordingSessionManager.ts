@@ -1,5 +1,7 @@
 export type RecordingSessionState = 'idle' | 'recording' | 'saving' | 'error';
 
+import { formatRecordingSourceLabel, getDisplayMediaOptions } from './lib/recordingCapture';
+
 export type RecordingSource = { type: 'display' | 'audio'; label: string };
 
 export type RecordingSessionSnapshot = {
@@ -24,6 +26,7 @@ export type SaveRecordingFn = (payload: SaveRecordingPayload) => Promise<void>;
 type SessionRuntime = {
   snapshot: RecordingSessionSnapshot;
   combinedStream: MediaStream;
+  audioInputTracks: MediaStreamTrack[];
   recorder: MediaRecorder | null;
   chunks: Blob[];
   timer: ReturnType<typeof setInterval> | null;
@@ -47,7 +50,14 @@ function buildRecordingName() {
   return `Recording ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
-
+async function captureDisplayWithOptionalAudio(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getDisplayMedia(getDisplayMediaOptions(false, 'include'));
+  } catch (error) {
+    if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError')) throw error;
+    return navigator.mediaDevices.getDisplayMedia(getDisplayMediaOptions(false, 'exclude'));
+  }
+}
 
 class RecordingSessionManager {
   private sessions = new Map<string, SessionRuntime>();
@@ -81,15 +91,11 @@ class RecordingSessionManager {
   }
 
   getSnapshotsForProject(projectId: string): RecordingSessionSnapshot[] {
-    return [...this.sessions.values()]
-      .map((runtime) => runtime.snapshot)
-      .filter((snapshot) => snapshot.projectId === projectId);
+    return [...this.sessions.values()].map((runtime) => runtime.snapshot).filter((snapshot) => snapshot.projectId === projectId);
   }
 
   getActiveSnapshots(): RecordingSessionSnapshot[] {
-    return [...this.sessions.values()]
-      .map((runtime) => runtime.snapshot)
-      .filter((snapshot) => snapshot.state === 'recording' || snapshot.state === 'saving');
+    return [...this.sessions.values()].map((runtime) => runtime.snapshot).filter((snapshot) => snapshot.state === 'recording' || snapshot.state === 'saving');
   }
 
   getSnapshot(sessionId: string): RecordingSessionSnapshot | null {
@@ -108,6 +114,7 @@ class RecordingSessionManager {
         error: null,
       },
       combinedStream: new MediaStream(),
+      audioInputTracks: [],
       recorder: null,
       chunks: [],
       timer: null,
@@ -134,7 +141,12 @@ class RecordingSessionManager {
     if (!runtime || runtime.snapshot.state === 'saving') return;
 
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      const stream = await captureDisplayWithOptionalAudio();
+      const videoTrack = stream.getVideoTracks()[0];
+      if (!videoTrack) {
+        this.updateSnapshot(sessionId, { state: 'error', error: 'A fonte selecionada não retornou vídeo.' });
+        return;
+      }
       for (const track of stream.getTracks()) {
         runtime.combinedStream.addTrack(track);
         track.onended = () => {
@@ -144,9 +156,14 @@ class RecordingSessionManager {
           });
         };
       }
-      const label = stream.getVideoTracks()[0]?.label ?? 'Screen';
+      const label = formatRecordingSourceLabel(videoTrack.label, 'Tela compartilhada');
+      const displayAudioSources = stream.getAudioTracks().map((track) => ({
+        type: 'audio' as const,
+        label: `Áudio da tela: ${formatRecordingSourceLabel(track.label, 'sistema/aba')}`,
+      }));
       this.updateSnapshot(sessionId, {
-        activeSources: [...runtime.snapshot.activeSources, { type: 'display', label }],
+        activeSources: [...runtime.snapshot.activeSources, { type: 'display', label }, ...displayAudioSources],
+        error: null,
       });
     } catch {
       /* user cancelled */
@@ -157,12 +174,13 @@ class RecordingSessionManager {
     const runtime = this.sessions.get(sessionId);
     if (!runtime || runtime.snapshot.state === 'saving') return;
 
-    for (const track of runtime.combinedStream.getAudioTracks()) {
+    for (const track of runtime.audioInputTracks) {
       track.stop();
       runtime.combinedStream.removeTrack(track);
     }
+    runtime.audioInputTracks = [];
 
-    const withoutAudio = runtime.snapshot.activeSources.filter((source) => source.type !== 'audio');
+    const withoutAudio = runtime.snapshot.activeSources.filter((source) => source.type !== 'audio' || source.label.startsWith('Áudio da tela:'));
     if (!deviceId) {
       this.updateSnapshot(sessionId, { activeSources: withoutAudio });
       return;
@@ -171,6 +189,7 @@ class RecordingSessionManager {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId } });
     for (const track of stream.getAudioTracks()) {
       runtime.combinedStream.addTrack(track);
+      runtime.audioInputTracks.push(track);
     }
     const label = stream.getAudioTracks()[0]?.label ?? 'Microphone';
     this.updateSnapshot(sessionId, {

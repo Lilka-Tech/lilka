@@ -86,8 +86,8 @@ export function ProjectSyncIndicator({ projectId }: ProjectSyncIndicatorProps) {
       <span
         style={{
           ...badgeStyle,
-          ...(tone === 'error' ? { color: 'var(--lk-danger)', borderColor: 'color-mix(in oklab, var(--lk-danger) 35%, var(--lk-border))' } : {}),
-          ...(tone === 'warning' ? { color: 'var(--lk-warn)', borderColor: 'color-mix(in oklab, var(--lk-warn) 35%, var(--lk-border))' } : {}),
+          ...(tone === 'error' ? { color: 'var(--lk-danger)', border: '1px solid color-mix(in oklab, var(--lk-danger) 35%, var(--lk-border))' } : {}),
+          ...(tone === 'warning' ? { color: 'var(--lk-warn)', border: '1px solid color-mix(in oklab, var(--lk-warn) 35%, var(--lk-border))' } : {}),
         }}
       >
         <Icon name={icon} size="sm" />

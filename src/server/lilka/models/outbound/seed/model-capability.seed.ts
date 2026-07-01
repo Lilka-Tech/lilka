@@ -16,6 +16,10 @@ interface OpenRouterModel {
     // biome-ignore lint/style/useNamingConvention: OpenRouter API response field
     output_modalities?: string[];
   };
+  pricing?: {
+    prompt?: string;
+    completion?: string;
+  };
 }
 
 interface OpenRouterResponse {
@@ -56,6 +60,8 @@ export class ModelCapabilitySeed {
           openRouterId: match.id,
           inputModalities: match.architecture?.input_modalities ?? [],
           outputModalities: match.architecture?.output_modalities ?? [],
+          pricePerMTokensIn: this.parsePricePerMTokens(match.pricing?.prompt),
+          pricePerMTokensOut: this.parsePricePerMTokens(match.pricing?.completion),
         });
       }
 
@@ -116,5 +122,12 @@ export class ModelCapabilitySeed {
     }
 
     return null;
+  }
+
+  private parsePricePerMTokens(value?: string): number | undefined {
+    if (!value) return undefined;
+    const perToken = Number.parseFloat(value);
+    if (!Number.isFinite(perToken)) return undefined;
+    return perToken * 1_000_000;
   }
 }

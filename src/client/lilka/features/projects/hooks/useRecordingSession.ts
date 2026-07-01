@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { config } from '@/client/lilka/config';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import type { DesktopSource } from '@/client/lilka/types/electron';
-import { config } from '@/client/lilka/config';
 
 function getBackendUrl(urlPath: string): string {
   const trpcUrl = config.trpcUrl;
@@ -15,15 +15,17 @@ function getBackendUrl(urlPath: string): string {
   }
   return urlPath;
 }
+
 import {
+  type AudioInput,
   captureDisplayStream,
   composeRecordingStream,
   displaySourceFromTrack,
   emptyRecordingError,
+  formatRecordingSourceLabel,
   MIN_RECORDING_BYTES,
   pickRecordingMimeType,
   stopMediaRecorder,
-  type AudioInput,
 } from '../lib/recordingCapture';
 import { recordingRegistry } from '../state/recordingRegistry';
 
@@ -114,6 +116,7 @@ export function useRecordingSession(projectId: string, options: UseRecordingSess
       const displayStream = await captureDisplayStream(electron, displaySource);
       const videoTrack = displayStream.getVideoTracks()[0];
       if (!videoTrack) throw new Error('A fonte selecionada não retornou vídeo.');
+      const displayAudioTracks = displayStream.getAudioTracks();
 
       if (!electron) {
         setDisplaySource(displaySourceFromTrack(videoTrack));
@@ -125,7 +128,11 @@ export function useRecordingSession(projectId: string, options: UseRecordingSess
       const output = composed.output;
 
       captureSourcesRef.current = [
-        { type: 'display', label: displaySource?.name ?? videoTrack.label ?? 'Tela compartilhada' },
+        { type: 'display', label: displaySource?.name ?? formatRecordingSourceLabel(videoTrack.label, 'Tela compartilhada') },
+        ...displayAudioTracks.map((track) => ({
+          type: 'audio' as const,
+          label: `Áudio da tela: ${formatRecordingSourceLabel(track.label, 'sistema/aba')}`,
+        })),
         ...audioInputs.map((input) => ({ type: 'audio' as const, label: input.label })),
       ];
 
@@ -179,7 +186,7 @@ export function useRecordingSession(projectId: string, options: UseRecordingSess
     try {
       const now = new Date();
       const name = `Gravação ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      
+
       const urlPath = `/api/recordings/upload/${projectId}?name=${encodeURIComponent(name)}&durationMs=${durationMs}&sources=${encodeURIComponent(JSON.stringify([...captureSourcesRef.current]))}`;
       const url = getBackendUrl(urlPath);
       const response = await fetch(url, {
@@ -229,8 +236,6 @@ export function useRecordingSession(projectId: string, options: UseRecordingSess
     stopRecording,
   };
 }
-
-
 
 function pad(n: number) {
   return n.toString().padStart(2, '0');

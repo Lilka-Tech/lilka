@@ -45,7 +45,7 @@ const tabStyle: CSSProperties = {
 const activeTabStyle: CSSProperties = {
   background: 'var(--lk-accent-soft)',
   color: 'var(--lk-accent)',
-  borderColor: 'color-mix(in oklab, var(--lk-accent) 42%, transparent)',
+  border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
 };
 
 const BASE_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [

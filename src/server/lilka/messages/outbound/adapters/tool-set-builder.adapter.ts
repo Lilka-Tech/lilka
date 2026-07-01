@@ -201,34 +201,23 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     executeFn: (input: unknown, abortSignal?: AbortSignal) => Promise<unknown>,
     parentAbortSignal?: AbortSignal,
   ): (input: unknown) => Promise<unknown> {
-    const isLongRunning = this.isLongRunningTool(toolName);
     return async (input: unknown) => {
       const args = this.toToolInput(input);
       const explicitBlocking = args.blocking;
       delete args.blocking;
 
-      // Default: blocking=true for most tools, blocking=false only for long-running ones
-      const shouldBlock = explicitBlocking !== undefined ? explicitBlocking === true : !isLongRunning;
+      const shouldBlock = explicitBlocking !== undefined ? explicitBlocking === true : true;
 
       if (shouldBlock) {
         return executeFn(args, parentAbortSignal);
       }
 
-      const { processId } = this.backgroundProcessRegistry.register(
-        toolName,
-        (childAbortSignal) => {
-          const mergedSignal = parentAbortSignal ? AbortSignal.any([parentAbortSignal, childAbortSignal]) : childAbortSignal;
-          return executeFn(args, mergedSignal);
-        },
-        parentAbortSignal,
-      );
+      const { processId } = this.backgroundProcessRegistry.register(toolName, (childAbortSignal) => {
+        return executeFn(args, childAbortSignal);
+      });
 
       return { processId, status: 'running', tool: toolName };
     };
-  }
-
-  private isLongRunningTool(name: string): boolean {
-    return (SUBAGENT_TOOL_NAMES as readonly string[]).includes(name) || name === 'run_shell' || name === 'execute_skill_script';
   }
 
   private withBlockingParam(schema: Record<string, unknown>): Record<string, unknown> {
@@ -239,7 +228,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         ...properties,
         blocking: {
           type: 'boolean',
-          description: 'If false, run in background and return a processId. Default: true for most tools, false for long-running tools (subagents, shell).',
+          description: 'If false, run in background and return a processId. Default: true (wait for result).',
         },
       },
     };

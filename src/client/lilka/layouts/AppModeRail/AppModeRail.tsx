@@ -28,9 +28,7 @@ const itemStyle: CSSProperties = {
   minWidth: 52,
   height: 'auto',
   padding: '6px 8px 4px',
-  borderWidth: 1,
-  borderStyle: 'solid',
-  borderColor: 'transparent',
+  border: '1px solid transparent',
   borderRadius: 12,
   display: 'flex',
   flexDirection: 'column',
@@ -48,7 +46,7 @@ const itemStyle: CSSProperties = {
 const activeItemStyle: CSSProperties = {
   background: 'var(--lk-accent-soft)',
   color: 'var(--lk-accent)',
-  borderColor: 'color-mix(in oklab, var(--lk-accent) 42%, transparent)',
+  border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
 };
 
 export function appModePath(mode: AppMode): string {
@@ -61,8 +59,7 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'code' || segment === 'forge') return 'forge';
   if (segment === 'agents') return 'agents';
   if (segment === 'agencies') return 'agencies';
-  if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs')
-    return 'console';
+  if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs') return 'console';
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';
   if (segment === 'playground') return 'playground';
   if (segment === 'inbox') return 'scout';

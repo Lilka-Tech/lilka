@@ -85,7 +85,7 @@ export function RecordingPanel({ projectId, onRemove, onSaved }: { projectId: st
                   <Icon name="Film" size="sm" /> {displaySource ? 'Trocar fonte' : 'Selecionar tela/janela'}
                 </Button>
               ) : (
-                <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>A tela será escolhida ao iniciar a gravação.</span>
+                <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>A tela será escolhida ao iniciar. Microfone é opcional.</span>
               )}
               {displaySource && (
                 <span style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
@@ -99,7 +99,7 @@ export function RecordingPanel({ projectId, onRemove, onSaved }: { projectId: st
             <span style={sectionLabelStyle}>Microfones</span>
             {permission !== 'granted' ? (
               <Button variant="outline" size="sm" onClick={() => void requestPermission()}>
-                <Icon name="Music" size="sm" /> Permitir microfone
+                <Icon name="Music" size="sm" /> Adicionar microfone
               </Button>
             ) : audioDevices.length === 0 ? (
               <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Nenhum microfone encontrado.</span>

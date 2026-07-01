@@ -1,8 +1,211 @@
 import { describe, expect, it } from 'bun:test';
+import { QualityGateEvaluator } from '@/server/lilka/tasks/domain/services/quality-gate-evaluator.service';
+import { StepPreparationService } from '@/server/lilka/tasks/domain/services/step-preparation.service';
+import { StepStateManager } from '@/server/lilka/tasks/domain/services/step-state-manager.service';
+import { TaskCancellationHandler } from '@/server/lilka/tasks/domain/services/task-cancellation-handler.service';
+import { TaskProgressPublisher } from '@/server/lilka/tasks/domain/services/task-progress-publisher.service';
 import { TaskStepTraversalService } from '@/server/lilka/tasks/domain/services/task-step-traversal.service';
+import type { ExecutableAgencyStep, ExecutionRuntime } from '@/server/lilka/tasks/domain/use-cases/types';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+
+const logger = createPinoLoggerMock() as any;
+
+const eventMapper = {
+  stepStarted: (taskId: string, step: ExecutableAgencyStep, attempt: number) => ({ kind: 'step.started', taskId, stepId: step.id, attempt }),
+  stepCompleted: (taskId: string, step: ExecutableAgencyStep, attempt: number) => ({ kind: 'step.completed', taskId, stepId: step.id, attempt }),
+  stepFailed: (taskId: string, step: ExecutableAgencyStep, attempt: number, error: unknown) => ({
+    kind: 'step.failed',
+    taskId,
+    stepId: step.id,
+    attempt,
+    error: error instanceof Error ? error.message : String(error),
+  }),
+  qualityGateResult: (taskId: string, step: ExecutableAgencyStep, result: { passed: boolean; feedback: string }, attempt: number) => ({
+    kind: 'step.quality_gate.result',
+    taskId,
+    stepId: step.id,
+    attempt,
+    passed: result.passed,
+    feedback: result.feedback,
+  }),
+} as any;
+
+function createRuntime(persisted: any[] = []): ExecutionRuntime {
+  return {
+    task: { id: 'task-1', type: 'agency', agencyId: 'agency-1', status: 'running', input: 'initial input' } as any,
+    usage: { tokensIn: 0, tokensOut: 0, costUsd: null },
+    abortSignal: new AbortController().signal,
+    abortTask: () => {},
+    completedStepIds: new Set(),
+    stepExecutions: [],
+    attemptsByStep: new Map(),
+    persist: async (input) => {
+      persisted.push(structuredClone(input));
+      return null;
+    },
+    agencyStack: [],
+    messageService: {} as any,
+  };
+}
+
+function createService(outputs: Record<string, string[]>, events: any[] = []): { service: TaskStepTraversalService; calls: any[] } {
+  const calls: any[] = [];
+  const messageService = {
+    generateStepMessage: async (input: { stepId: string; input: string }) => {
+      calls.push(input);
+      const queue = outputs[input.stepId] ?? [];
+      const output = queue.shift();
+      if (output === undefined) throw new Error(`No mocked output for step ${input.stepId}`);
+      return { messageId: `message-${input.stepId}-${calls.length}`, output, usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 } };
+    },
+  };
+  const abortRegistry = {
+    isTimedOut: () => false,
+    refreshTimeout: () => {},
+  };
+  const liveEvents = {
+    publishTask: (task: any) => events.push({ kind: 'task.updated', task }),
+    publish: (_taskId: string, event: any) => events.push(event),
+  };
+  const cancellationHandler = new TaskCancellationHandler(logger, abortRegistry as any);
+  const publisher = new TaskProgressPublisher(liveEvents as any, eventMapper);
+  const service = new TaskStepTraversalService(
+    messageService as any,
+    { queryAgencyById: async () => null } as any,
+    cancellationHandler,
+    publisher,
+    new StepPreparationService(),
+    new StepStateManager(publisher, abortRegistry as any),
+    new QualityGateEvaluator(),
+    { create: async (input: any) => ({ id: 'child-task-1', ...input }) } as any,
+    liveEvents as any,
+    logger,
+  );
+  return { service, calls };
+}
+
+const implementStep: ExecutableAgencyStep = {
+  id: 'implement',
+  name: 'Implement',
+  order: 0,
+  agent: { id: 'agent-implement', name: 'Implementer' },
+} as any;
+
+const qaStep: ExecutableAgencyStep = {
+  id: 'qa',
+  name: 'QA',
+  order: 1,
+  agent: { id: 'agent-qa', name: 'QA' },
+  maxRetries: 2,
+  allowedNextStepIds: ['implement'],
+} as any;
+
+const finalizeStep: ExecutableAgencyStep = {
+  id: 'finalize',
+  name: 'Finalize',
+  order: 2,
+  agent: { id: 'agent-finalize', name: 'Finalizer' },
+} as any;
 
 describe('TaskStepTraversalService', () => {
-  it('is the structural task traversal service', () => {
-    expect(TaskStepTraversalService).toBeDefined();
+  it('marks a passing quality gate as approved and continues', async () => {
+    const persisted: any[] = [];
+    const events: any[] = [];
+    const { service, calls } = createService(
+      {
+        implement: ['implementation ready'],
+        qa: ['{"passed":true,"feedback":"Approved by QA"}'],
+        finalize: ['final output'],
+      },
+      events,
+    );
+    const runtime = createRuntime(persisted);
+
+    const result = await service.executeStepSequence(runtime, [implementStep, qaStep, finalizeStep], 'initial input');
+
+    expect(result.output).toBe('final output');
+    expect(result.bypasses).toHaveLength(0);
+    expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa', 'finalize']);
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'qa')?.validation).toMatchObject({
+      status: 'approved',
+      feedback: 'Approved by QA',
+    });
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'step.quality_gate.result', stepId: 'qa', passed: true, attempt: 1 }));
+    expect(persisted.at(-1)?.stepId).toBe('finalize');
+  });
+
+  it('routes a failed quality gate back to the allowed previous step and passes on retry', async () => {
+    const events: any[] = [];
+    const { service, calls } = createService(
+      {
+        implement: ['implementation v1', 'implementation v2'],
+        qa: ['{"passed":false,"feedback":"Missing acceptance criteria"}', '{"passed":true,"feedback":"Approved after retry"}'],
+        finalize: ['final output after retry'],
+      },
+      events,
+    );
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [implementStep, qaStep, finalizeStep], 'initial input');
+
+    expect(result.output).toBe('final output after retry');
+    expect(result.bypasses).toHaveLength(0);
+    expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa', 'implement', 'qa', 'finalize']);
+    expect(calls[2].input).toContain('Missing acceptance criteria');
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'qa' && record.attempt === 1)?.validation).toMatchObject({
+      status: 'changes_requested',
+      feedback: 'Missing acceptance criteria',
+    });
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'qa' && record.attempt === 2)?.validation).toMatchObject({
+      status: 'approved',
+      feedback: 'Approved after retry',
+    });
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'step.quality_gate.result', stepId: 'qa', passed: false, attempt: 1 }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'step.quality_gate.result', stepId: 'qa', passed: true, attempt: 2 }));
+  });
+
+  it('continues with a bypass payload when the quality gate exhausts retries', async () => {
+    const qaNoRetry = { ...qaStep, maxRetries: 1 };
+    const { service, calls } = createService({
+      implement: ['implementation v1'],
+      qa: ['{"passed":false,"feedback":"Still failing"}'],
+      finalize: ['final output with bypass'],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [implementStep, qaNoRetry, finalizeStep], 'initial input');
+
+    expect(result.output).toBe('final output with bypass');
+    expect(result.bypasses).toEqual([{ stepName: 'QA', attempt: 1, maxRetries: 1, feedback: 'Still failing' }]);
+    expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa', 'finalize']);
+    expect(calls[2].input).toContain('liberada por bypass');
+    expect(calls[2].input).toContain('Still failing');
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'qa')?.validation).toMatchObject({
+      status: 'changes_requested',
+      feedback: 'Still failing',
+    });
+  });
+
+  it('does not treat a generic Check step as a quality gate without explicit gate signals', async () => {
+    const checkStep: ExecutableAgencyStep = {
+      id: 'check',
+      name: 'Check',
+      order: 1,
+      agent: { id: 'agent-check', name: 'Checker' },
+      allowedNextStepIds: ['implement'],
+    } as any;
+    const { service, calls } = createService({
+      implement: ['implementation v1'],
+      check: ['ordinary check output without approval language'],
+      finalize: ['final output'],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [implementStep, checkStep, finalizeStep], 'initial input');
+
+    expect(result.output).toBe('final output');
+    expect(result.bypasses).toHaveLength(0);
+    expect(calls.map((call) => call.stepId)).toEqual(['implement', 'check', 'finalize']);
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'check')?.validation).toMatchObject({ status: 'pending' });
   });
 });

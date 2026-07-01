@@ -581,18 +581,42 @@ export class AiAdapter implements AiContract {
       if (reason instanceof Error) throw reason;
       throw new Error(typeof reason === 'string' ? reason : 'Task execution timed out');
     }
-    if (this.hasMeaningfulStreamOutput(state)) return;
 
-    const streamError = this.extractStreamErrorMessage(state);
-    if (streamError) {
-      throw new Error(`Agent "${agent.name}" failed: ${streamError}`);
+    if (state.accumulatedText.trim().length === 0) {
+      const streamError = this.extractStreamErrorMessage(state);
+      if (streamError) {
+        throw new Error(`Agent "${agent.name}" failed: ${streamError}`);
+      }
+
+      const toolError = this.extractFailedToolMessage(state);
+      if (toolError) {
+        throw new Error(toolError);
+      }
+
+      if (params.taskId) {
+        throw new Error(`Agent "${agent.name}" returned an empty response during task execution.`);
+      }
+      throw new Error(`O agente "${agent.name}" foi interrompido ou não retornou uma resposta.`);
     }
+  }
 
-    if (params.taskId) {
-      throw new Error(`Agent "${agent.name}" returned an empty response during task execution.`);
+  private extractFailedToolMessage(state: AiStreamState): string | null {
+    for (const part of state.streamParts) {
+      if (part.type === 'tool-error') {
+        const error = (part as { error?: unknown }).error;
+        return `A ferramenta "${String((part as { toolName?: unknown }).toolName ?? '')}" falhou: ${AiAdapter.rateLimitErrorMessage(error)}`;
+      }
+      if (part.type === 'tool-result') {
+        const output = (part as { output?: unknown }).output;
+        if (output && typeof output === 'object') {
+          const out = output as { success?: boolean; error?: string };
+          if (out.success === false && out.error) {
+            return `A ferramenta "${String((part as { toolName?: unknown }).toolName ?? '')}" falhou: ${out.error}`;
+          }
+        }
+      }
     }
-
-    this.emitEmptyResponseWarning(agent, state);
+    return null;
   }
 
   private extractStreamErrorMessage(state: AiStreamState): string | null {
@@ -602,17 +626,6 @@ export class AiAdapter implements AiContract {
       return AiAdapter.rateLimitErrorMessage(error);
     }
     return null;
-  }
-
-  private emitEmptyResponseWarning(agent: AgentEntity, state: AiStreamState): void {
-    if (state.accumulatedText) return;
-    if (state.finishReason === 'tool-calls') {
-      this.logger.warn(
-        `[stream:incomplete] agent="${agent.name}" finished with finishReason="tool-calls" and no assistant text (steps may have ended before the task completed)`,
-      );
-      return;
-    }
-    this.logger.warn(`[stream:empty] agent="${agent.name}" returned empty response finishReason="${state.finishReason ?? 'unknown'}"`);
   }
 
   private formatWorkspaceContext(context?: WorkspaceContext): string {

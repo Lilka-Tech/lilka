@@ -15,3 +15,9 @@ export function getRecordingPlaybackUrl(projectId: string, filename: string): st
   const origin = localServerOrigin();
   return origin ? `${origin}${path}` : path;
 }
+
+export function getRecordingFramesUrl(projectId: string, filename: string): string {
+  const path = `/api/recordings/${projectId}/${encodeURIComponent(filename)}/frames`;
+  const origin = localServerOrigin();
+  return origin ? `${origin}${path}` : path;
+}

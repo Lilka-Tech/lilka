@@ -404,6 +404,10 @@
   width: 100vw;
 }
 
+.lk-projects-overview {
+  padding: 24px 20px;
+}
+
 body[data-electron="true"] .lk-topbar {
   -webkit-app-region: drag;
 }
@@ -680,6 +684,10 @@ body[data-electron="true"] [contenteditable="true"] {
 @media (max-width: 900px) {
   .lk-workspace-sidebar {
     display: none !important;
+  }
+
+  .lk-projects-overview {
+    padding-top: 84px;
   }
 
   .lk-sidebar-resize-handle {

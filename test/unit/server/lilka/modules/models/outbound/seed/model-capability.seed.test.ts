@@ -36,12 +36,20 @@ describe('ModelCapabilitySeed', () => {
             input_modalities: ['text', 'image'],
             output_modalities: ['text'],
           },
+          pricing: {
+            prompt: '0.0000025',
+            completion: '0.00001',
+          },
         },
         {
           id: 'anthropic/claude-3.5-sonnet',
           architecture: {
             input_modalities: ['text', 'image'],
             output_modalities: ['text'],
+          },
+          pricing: {
+            prompt: '0.000003',
+            completion: '0.000015',
           },
         },
       ],
@@ -69,12 +77,16 @@ describe('ModelCapabilitySeed', () => {
       openRouterId: 'openai/gpt-4o',
       inputModalities: ['text', 'image'],
       outputModalities: ['text'],
+      pricePerMTokensIn: 2.5,
+      pricePerMTokensOut: 10,
     });
     expect(mocks._updates[1]).toEqual({
       id: 'uuid-2',
       openRouterId: 'anthropic/claude-3.5-sonnet',
       inputModalities: ['text', 'image'],
       outputModalities: ['text'],
+      pricePerMTokensIn: 3,
+      pricePerMTokensOut: 15,
     });
   });
 

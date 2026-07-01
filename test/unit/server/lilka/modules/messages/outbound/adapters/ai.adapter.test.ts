@@ -605,4 +605,39 @@ describe('AiAdapter', () => {
       },
     });
   });
+
+  it('throws an error if the model returns an empty text response after a tool fails', async () => {
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = () =>
+      ({
+        fullStream: (async function* () {
+          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: {} };
+          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: { success: false, error: 'File read permission denied' } };
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
+        })(),
+        text: Promise.resolve(''),
+      }) as any;
+
+    const adapter = createAdapter({ mapper });
+    const stream = adapter.generateStream({
+      agent: { id: 'agent-1', name: 'Agent', systemPrompt: '' },
+      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: { id: 'model-1', name: 'test-model' },
+    } as any);
+
+    let errorThrown: any = null;
+    try {
+      let next = await stream.next();
+      while (!next.done) {
+        next = await stream.next();
+      }
+    } catch (err) {
+      errorThrown = err;
+    }
+
+    expect(errorThrown).toBeInstanceOf(Error);
+    expect(errorThrown.message).toContain('A ferramenta "read_file" falhou: File read permission denied');
+  });
 });
