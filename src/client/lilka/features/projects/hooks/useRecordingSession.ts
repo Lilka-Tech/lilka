@@ -2,6 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import type { DesktopSource } from '@/client/lilka/types/electron';
+import { config } from '@/client/lilka/config';
+
+function getBackendUrl(urlPath: string): string {
+  const trpcUrl = config.trpcUrl;
+  if (trpcUrl.startsWith('http')) {
+    const origin = new URL(trpcUrl).origin;
+    return `${origin}${urlPath}`;
+  }
+  if (typeof window !== 'undefined' && window.location.port === '5173') {
+    return `http://localhost:3000${urlPath}`;
+  }
+  return urlPath;
+}
 import {
   captureDisplayStream,
   composeRecordingStream,
@@ -167,7 +180,8 @@ export function useRecordingSession(projectId: string, options: UseRecordingSess
       const now = new Date();
       const name = `Gravação ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
       
-      const url = `/api/recordings/upload/${projectId}?name=${encodeURIComponent(name)}&durationMs=${durationMs}&sources=${encodeURIComponent(JSON.stringify([...captureSourcesRef.current]))}`;
+      const urlPath = `/api/recordings/upload/${projectId}?name=${encodeURIComponent(name)}&durationMs=${durationMs}&sources=${encodeURIComponent(JSON.stringify([...captureSourcesRef.current]))}`;
+      const url = getBackendUrl(urlPath);
       const response = await fetch(url, {
         method: 'POST',
         headers: {
