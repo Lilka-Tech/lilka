@@ -1,6 +1,9 @@
 import { type FormEvent, useCallback, useId, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Input } from '@/client/lilka/components/ui/input';
 import { Typography } from '../../ui/typography';
+import { FolderPickerDialog } from '../FolderPickerDialog';
 import { FormField } from '../FormField/FormField';
 
 export interface ProjectFormValues {
@@ -43,6 +46,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const [emoji, setEmoji] = useState(initialValues?.emoji ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
   const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
+  const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
 
   const clearError = useCallback((field: keyof ProjectFormErrors) => {
@@ -137,17 +141,53 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         errorText={errors.emoji}
       />
 
-      <FormField
-        id={`${fieldPrefix}-localFolderPath`}
-        label="Pasta local"
-        placeholder="Ex: /Users/nome/Projetos/MeuProjeto"
-        value={localFolderPath}
-        onChange={(e) => {
-          setLocalFolderPath(e.target.value);
+      <div className="flex min-w-0 flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)] w-full">
+        <label htmlFor={`${fieldPrefix}-localFolderPath`} className="min-w-0">
+          <Typography variant="label" className="block max-w-full [overflow-wrap:anywhere] text-[var(--on-surface-variant)]">
+            Pasta local
+          </Typography>
+        </label>
+        <div className="flex min-w-0 items-center gap-[var(--spacing-2)]">
+          <Input
+            id={`${fieldPrefix}-localFolderPath`}
+            placeholder="Ex: ~/Projetos/MeuApp"
+            value={localFolderPath}
+            onChange={(e) => {
+              setLocalFolderPath(e.target.value);
+              clearError('localFolderPath' as keyof ProjectFormErrors);
+            }}
+            className="min-h-11 min-w-0 flex-1"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11 shrink-0 px-3"
+            onClick={() => setFolderPickerOpen(true)}
+            aria-label="Escolher pasta"
+          >
+            <Icon name="FolderOpen" size="sm" />
+          </Button>
+        </div>
+        <Typography
+          variant="body"
+          color={errors.localFolderPath ? 'error' : 'surface-variant'}
+          role={errors.localFolderPath ? 'alert' : undefined}
+          className="mt-[var(--spacing-1)] max-w-[65ch] [overflow-wrap:anywhere] text-xs leading-5"
+        >
+          {(errors.localFolderPath as string) ?? 'Opcional. Aceita ~/ para representar a pasta home.'}
+        </Typography>
+      </div>
+
+      <FolderPickerDialog
+        isOpen={folderPickerOpen}
+        initialPath={localFolderPath || undefined}
+        onSelect={(path) => {
+          setLocalFolderPath(path);
+          setFolderPickerOpen(false);
           clearError('localFolderPath' as keyof ProjectFormErrors);
         }}
-        helperText="Opcional. Caminho absoluto da pasta vinculada ao projeto."
-        errorText={errors.localFolderPath as string | undefined}
+        onCancel={() => setFolderPickerOpen(false)}
       />
 
       <div className="flex min-w-0 flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)] w-full">

@@ -7,6 +7,7 @@ import {
   Briefcase,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CirclePlay,
   CircleStop,
@@ -37,6 +38,7 @@ import {
   LayoutGrid,
   List,
   Lock,
+  Pencil,
   LogIn,
   Mail,
   Menu,
@@ -85,6 +87,7 @@ import { Logo } from './customIcons/Logo';
 export const iconMap = {
   // Navigation / chevrons
   Chev: ChevronDown,
+  ChevL: ChevronLeft,
   ChevR: ChevronRight,
   Arrow: ArrowRight,
 
@@ -160,6 +163,7 @@ export const iconMap = {
   List,
   Lock,
   LogIn,
+  Pencil,
   Grid: LayoutGrid,
   PanelBottomClose,
   PanelBottomOpen,

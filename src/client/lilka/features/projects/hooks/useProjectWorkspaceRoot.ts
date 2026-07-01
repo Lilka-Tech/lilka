@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { readProjectWorkspaceRoot, writeProjectWorkspaceRoot } from './projectWorkspaceFolderStorage';
-import { resolveWorkspacePath, workspacePathNeedsResolution } from './resolveWorkspacePath';
+import { readProjectWorkspaceRoot, writeProjectWorkspaceRoot } from '../projectWorkspaceFolderStorage';
+import { resolveWorkspacePath, workspacePathNeedsResolution } from '../resolveWorkspacePath';
 
 export function useProjectWorkspaceRoot(projectId: string | null | undefined) {
   const id = projectId ?? '';

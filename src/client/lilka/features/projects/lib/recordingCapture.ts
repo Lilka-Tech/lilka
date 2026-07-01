@@ -1,6 +1,5 @@
 import { getElectronAPI, setPendingDesktopCaptureSource } from '@/client/lilka/lib/electron';
 import type { DesktopSource } from '@/client/lilka/types/electron';
-import type { DesktopSource } from '@/client/lilka/types/electron';
 
 export interface AudioInput {
   deviceId: string;

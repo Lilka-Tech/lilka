@@ -77,7 +77,7 @@ export class FileValidationService {
   assertCanDeleteDirectory(dirPath: string): void {
     this.logger.debug({ pathLength: dirPath?.length ?? 0 }, 'Asserting directory can be deleted');
 
-    const resolved = realpathSync(resolve(dirPath));
+    const resolved = realpathSync(this.resolveUserPath(dirPath));
 
     if (FileValidationService.PROTECTED_DIRECTORIES.has(resolved)) {
       this.logger.error({ dirPath, resolved }, 'Error deleting directory');
@@ -87,7 +87,7 @@ export class FileValidationService {
 
   assertWithinWorkspace(resolvedPath: string, workspaceRoot: string | undefined): void {
     if (!workspaceRoot) return;
-    const resolvedRoot = realpathSync(resolve(workspaceRoot));
+    const resolvedRoot = realpathSync(this.resolveUserPath(workspaceRoot));
     if (!resolvedPath.startsWith(`${resolvedRoot}/`) && resolvedPath !== resolvedRoot) {
       throw new BadRequestException(`Path "${resolvedPath}" is outside the workspace boundary`);
     }
