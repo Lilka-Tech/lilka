@@ -49,4 +49,15 @@ describe('execution-helpers kanban placement', () => {
 
     expect(pickTaskColumnStepId(task, [...steps])).toBe('step-2');
   });
+
+  it('places pending tasks with startStepId on the intended starting step', () => {
+    const task = makeTask({
+      status: 'pending',
+      startStepId: 'step-3',
+      stepExecutions: [],
+      completedStepIds: [],
+    });
+
+    expect(pickTaskColumnStepId(task, [...steps])).toBe('step-3');
+  });
 });

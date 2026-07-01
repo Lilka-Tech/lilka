@@ -13,6 +13,7 @@ export function toTaskResponse(entity: TaskEntity): TaskResponse {
     commandId: entity.commandId ?? null,
     agentId: entity.agentId ?? null,
     targetStepId: entity.targetStepId ?? null,
+    startStepId: entity.startStepId ?? null,
     dependsOnTaskId: entity.dependsOnTaskId ?? null,
     completedStepIds: entity.completedStepIds ?? null,
     stepExecutions: entity.stepExecutions ?? null,

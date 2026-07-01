@@ -9,8 +9,8 @@ type TaskAbortRegistration = {
 
 @Injectable()
 export class TaskAbortRegistryService {
-  /** Per-step budget; refreshed after each completed step during agency execution. */
-  static readonly DEFAULT_STEP_TIMEOUT_MS = 120_000;
+  /** Task cancellation is explicit; agency execution no longer has a hard time budget by default. */
+  static readonly DEFAULT_STEP_TIMEOUT_MS = 0;
   static readonly DEFAULT_TASK_TIMEOUT_MS = TaskAbortRegistryService.DEFAULT_STEP_TIMEOUT_MS;
 
   private readonly registrations = new Map<string, TaskAbortRegistration>();

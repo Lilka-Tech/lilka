@@ -151,6 +151,7 @@ export namespace TaskDto {
       commandId: z.string().nullable().optional(),
       agentId: z.string().nullable().optional(),
       targetStepId: z.string().nullable().optional(),
+      startStepId: z.string().nullable().optional(),
       dependsOnTaskId: z.string().nullable().optional(),
       completedStepIds: z.string().array().nullish(),
       stepExecutions: StepExecutionRecord.array().nullish(),

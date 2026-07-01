@@ -71,18 +71,7 @@ const createTaskStepTraversal = (messageService: any, agencyService: any, option
   const liveEvents = options?.terminalPublisher || createLiveEvents();
   const publisher = new TaskProgressPublisher(liveEvents, eventMapper);
   const state = new StepStateManager(publisher, currentAbortRegistry as any);
-  const taskRepo = { findById: async () => null, create: async (input: any) => ({ id: 'child-task-1', ...input }) } as any;
-  return new TaskStepTraversalService(
-    messageService,
-    agencyService,
-    currentCancellationHandler,
-    publisher,
-    stepPrep,
-    state,
-    qualityGateEvaluator,
-    taskRepo,
-    logger,
-  );
+  return new TaskStepTraversalService(messageService, agencyService, currentCancellationHandler, publisher, stepPrep, state, qualityGateEvaluator, logger);
 };
 
 describe('ExecuteTaskUseCase', () => {

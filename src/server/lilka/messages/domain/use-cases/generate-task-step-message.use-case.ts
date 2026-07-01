@@ -8,6 +8,7 @@ import type {
   LocalAttachmentRef,
   MessageStreamChunk,
   ParsedUserPrompt,
+  StoredStreamPart,
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -24,6 +25,32 @@ import { LocalAttachmentResolverService } from '../services/local-attachment-res
 import { MessageStreamService } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
+
+type AgencyWorkflowPromptContext = {
+  name: string;
+  description: string;
+  members: Array<{
+    stepId: string;
+    stepName: string;
+    stepDescription: string | null;
+    agentName: string;
+    allowedNextStepIds: string[];
+  }>;
+};
+
+type StepContextWithWorkflow = Awaited<ReturnType<StepContextContract['queryTaskStepContext']>> & {
+  agencyWorkflow?: AgencyWorkflowPromptContext | null;
+  allowedNextStepIds?: string[];
+};
+
+type SendTaskStreamPart = StoredStreamPart & {
+  type: 'tool-call';
+  toolName: 'send_task';
+  input: {
+    instruction?: unknown;
+    targetStepId?: unknown;
+  };
+};
 
 @Injectable()
 export class GenerateTaskStepMessageUseCase {
@@ -97,15 +124,15 @@ export class GenerateTaskStepMessageUseCase {
       stepName: step.name,
       stepDescription: step.description,
       inputSource: input.inputSource,
-      agencyWorkflow: (step as any).agencyWorkflow,
-      allowedNextStepIds: (step as any).allowedNextStepIds,
+      agencyWorkflow: step.agencyWorkflow,
+      allowedNextStepIds: step.allowedNextStepIds,
     });
 
     const model = agent.model;
     const attachmentParts = model ? await this.localAttachmentResolver.resolve(input.attachments ?? [], model) : [];
 
     const userSettings = await this.userSettingsService.getOrCreateDefault();
-    
+
     let knowledgeChunks: ParsedUserPrompt[] = [];
     if (agent.knowledgeBaseIds && agent.knowledgeBaseIds.length > 0) {
       try {
@@ -138,7 +165,7 @@ export class GenerateTaskStepMessageUseCase {
       })}`,
     );
 
-    let systemPrompt = agent.systemPrompt ?? undefined;
+    const systemPrompt = agent.systemPrompt ?? undefined;
 
     try {
       const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
@@ -232,10 +259,10 @@ export class GenerateTaskStepMessageUseCase {
       );
 
       const sendTasks = generation.streamParts
-        .filter((part: any) => part.type === 'tool-call' && part.toolName === 'send_task')
-        .map((part: any) => ({
-          instruction: (part.input as any).instruction,
-          targetStepId: (part.input as any).targetStepId ?? null,
+        .filter((part): part is SendTaskStreamPart => this.isSendTaskStreamPart(part))
+        .map((part) => ({
+          instruction: typeof part.input.instruction === 'string' ? part.input.instruction : '',
+          targetStepId: typeof part.input.targetStepId === 'string' ? part.input.targetStepId : null,
         }));
 
       return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, sendTasks };
@@ -257,17 +284,7 @@ export class GenerateTaskStepMessageUseCase {
     stepName?: string;
     stepDescription?: string | null;
     inputSource?: 'user-input' | 'previous-step-output';
-    agencyWorkflow?: {
-      name: string;
-      description: string;
-      members: Array<{
-        stepId: string;
-        stepName: string;
-        stepDescription: string | null;
-        agentName: string;
-        allowedNextStepIds: string[];
-      }>;
-    } | null;
+    agencyWorkflow?: AgencyWorkflowPromptContext | null;
     allowedNextStepIds?: string[];
   }): string {
     const sections = [
@@ -287,7 +304,7 @@ export class GenerateTaskStepMessageUseCase {
         '',
         'GUIDELINES:',
         '1. You are part of this team. Collaborate effectively to achieve the overall goal.',
-        '2. You can use the "send_task" tool to route the workflow by sending tasks or feedback to specific team members using their stepId.',
+        '2. You can use the "send_task" tool to route the current task to specific team members using their stepId. This keeps the full handoff history in the same task.',
         '3. Your allowed destinations are limited. You can only send tasks to the following stepIds:',
         ...(input.allowedNextStepIds?.length
           ? input.allowedNextStepIds.map((id) => {
@@ -295,7 +312,7 @@ export class GenerateTaskStepMessageUseCase {
               return `   - ${id} (${member?.stepName ?? 'Unknown step'})`;
             })
           : ['   - [Sequential Next Step] (If you omit targetStepId, it will automatically proceed to the next sequence)']),
-        '4. If you do not specify a targetStepId in "send_task", the task will automatically proceed to the next member in the sequence.',
+        '4. If you do not specify a targetStepId in "send_task", the current task will automatically proceed to the next member in the sequence.',
       ].join('\n');
       sections.push(['Team Overview', teamOverview]);
     }
@@ -311,7 +328,7 @@ export class GenerateTaskStepMessageUseCase {
     agencyId?: string | null;
     stepName?: string;
     stepDescription?: string | null;
-  }) {
+  }): Promise<StepContextWithWorkflow> {
     if (input.stepId) return this.stepContextService.queryTaskStepContext(input.stepId);
     if (!input.agentId) throw new Error('Task agent execution requires agentId when stepId is not provided');
     return {
@@ -321,11 +338,17 @@ export class GenerateTaskStepMessageUseCase {
       agentId: input.agentId,
       agentName: null,
       agencyId: input.agencyId ?? null,
+      allowedNextStepIds: [],
     };
   }
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private isSendTaskStreamPart(part: StoredStreamPart): part is SendTaskStreamPart {
+    if (part.type !== 'tool-call' || part.toolName !== 'send_task') return false;
+    return Boolean(part.input && typeof part.input === 'object');
   }
 
   private parseContentParts(content: StreamContentPart[], textOverride: string): ParsedUserPrompt[] {

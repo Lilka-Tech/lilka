@@ -33,6 +33,7 @@ test.describe('Agency: Dynamic routing skip paths', () => {
     const steps = allStepExecutions(tasks);
 
     expect(tasks.every((task) => task.status === 'completed')).toBe(true);
+    expect(tasks).toHaveLength(1);
     expect(steps.some((step) => step.stepName === 'Finish' && step.status === 'completed')).toBe(true);
     expect(steps.some((step) => step.stepName === 'Middle')).toBe(false);
   });

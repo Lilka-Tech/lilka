@@ -47,7 +47,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     if (options?.taskContext?.agencyId) {
       tools.send_task = tool({
         description:
-          'Continues the agency workflow by sending a specific instruction or sub-task to another team member. Use this to maintain proper continuity or distribute work dynamically. You can target specific members by their stepId from the Team Overview context.',
+          'Continues the current agency task by routing a specific instruction or feedback to another team member inside the same task history. Use this to maintain continuity without creating a separate task. You can target specific members by their stepId from the Team Overview context.',
         inputSchema: jsonSchema<{ instruction: string; targetStepId?: string | null }>({
           type: 'object',
           properties: {
@@ -61,7 +61,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           required: ['instruction'],
         }),
         execute: async ({ instruction, targetStepId }) =>
-          `Successfully scheduled task continuity for ${targetStepId ? `member ${targetStepId}` : 'the next member'} with instruction: ${instruction.slice(0, 50)}...`,
+          `Successfully routed this task to ${targetStepId ? `member ${targetStepId}` : 'the next member'} with instruction: ${instruction.slice(0, 50)}...`,
       }) as unknown as DomainToolSet[string];
     }
 
