@@ -20,7 +20,6 @@ export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
   { id: 'cowork', label: 'Arquivos', icon: 'Cowork', path: '/cowork' },
-  { id: 'prompts', label: 'Prompts', icon: 'File', path: '/prompts' },
   { id: 'playground', label: 'Playground', icon: 'Box', path: '/playground' },
   { id: 'knowledge', label: 'Conhecimento', icon: 'DB', path: '/knowledge' },
 ];
@@ -62,7 +61,7 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'code' || segment === 'forge') return 'forge';
   if (segment === 'agents') return 'agents';
   if (segment === 'agencies') return 'agencies';
-  if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs' || segment === 'prompts')
+  if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs')
     return 'console';
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';
   if (segment === 'playground') return 'playground';

@@ -21,7 +21,6 @@ const CoworkPage = lazy(() => import('@/client/lilka/features/cowork/index.js').
 const CodePage = lazy(() => import('@/client/lilka/features/code/index.js').then((m) => ({ default: m.CodePage })));
 const AgentsPage = lazy(() => import('@/client/lilka/features/agents/AgentsPage.js').then((m) => ({ default: m.AgentsPage })));
 const AgenciesPage = lazy(() => import('@/client/lilka/features/agencies/AgenciesPage.js').then((m) => ({ default: m.AgenciesPage })));
-const PromptsPage = lazy(() => import('@/client/lilka/features/prompts/PromptsPage.js').then((m) => ({ default: m.PromptsPage })));
 const ProjectsPage = lazy(() => import('@/client/lilka/features/projects/ProjectsPage.js').then((m) => ({ default: m.ProjectsPage })));
 const ProjectWorkspaceLayout = lazy(() =>
   import('@/client/lilka/features/projects/ProjectWorkspaceLayout.js').then((m) => ({ default: m.ProjectWorkspaceLayout })),
@@ -230,16 +229,6 @@ function AppShellRoutes() {
               }
             />
             <Route
-              path="/prompts/*"
-              element={
-                <FeatureErrorBoundary feature="Prompts">
-                  <Suspense fallback={<RouteFallback title="Abrindo Prompts" />}>
-                    <PromptsPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
               path="/projects"
               element={
                 <FeatureErrorBoundary feature="Projects">
@@ -300,6 +289,7 @@ function AppShellRoutes() {
             <Route path="/forge/*" element={<Navigate to="/code" replace />} />
             <Route path="/foundation" element={<Navigate to="/console" replace />} />
             <Route path="/molecules" element={<Navigate to="/console" replace />} />
+            <Route path="/prompts/*" element={<Navigate to="/console" replace />} />
             <Route path="/" element={<Navigate to="/chat" replace />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>

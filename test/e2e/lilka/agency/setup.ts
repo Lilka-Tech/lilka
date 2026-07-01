@@ -29,7 +29,6 @@ import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { KnowledgeModule } from '@/server/lilka/knowledge/knowledge.module';
-import { PromptsModule } from '@/server/lilka/prompts/prompts.module';
 import { PlaygroundModule } from '@/server/lilka/playground/playground.module';
 import { MockAiAdapter } from '../chat/mocks/mock-ai.adapter';
 
@@ -78,7 +77,6 @@ export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
       AgencyModule,
       TasksModule,
       KnowledgeModule,
-      PromptsModule,
       PlaygroundModule,
     ],
   });

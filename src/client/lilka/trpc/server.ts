@@ -33,7 +33,6 @@ import { ModelListResponseSchema, QueryModelByIdSchema, ModelResponseSchema, Que
 import { OAuthSupportedProvidersSchema, OAuthConnectionListSchema, InitOAuthFlowSchema, InitOAuthFlowResponseSchema, CompleteOAuthFlowSchema, CompleteOAuthFlowResponseSchema, DisconnectOAuthSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { ProjectListResponseSchema, QueryProjectByIdInput, ProjectDetailResponseSchema, MutationCreateProjectInput, MutationUpdateProjectInput, MutationDeleteProjectInput, DeleteProjectResponseSchema, MutationLinkAgentInput, MutationUnlinkAgentInput, MutationLinkAgencyInput, MutationUnlinkAgencyInput, MutationAddConversationInput, MutationRemoveConversationInput, BuildProjectSnapshotInputSchema, ApplyProjectSnapshotInputSchema, GetProjectSyncStateInputSchema, ProjectSyncStateResponseSchema, LinkProjectToRemoteInputSchema, ImportRemoteProjectsInputSchema, SaveRemoteProjectsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { ProjectSnapshotV2Schema } from "@/server/shared/schemas/project-snapshot.schema";
-import { PromptResponseSchema, PromptVariableSchema, PromptVersionResponseSchema } from "../../../server/lilka/prompts/inbound/routers/../dtos/prompt.dto";
 import { ProviderListResponseSchema, QueryProviderByIdSchema, ProviderResponseSchema, CreateProviderSchema, UpdateProviderSchema, DeleteProviderSchema, DeleteProviderResponseSchema, SyncAllModelsResultSchema } from "@/server/lilka/providers/inbound/dtos/provider.dto";
 import { ListRecordingsInput, RecordingListResponseSchema, CreateRecordingInput, RecordingResponseSchema, DeleteRecordingInput } from "../../../server/lilka/recordings/inbound/routers/../dtos/recording.dto";
 import { SkillGroupListResponseSchema, SkillGroupResponseSchema, SkillListResponseSchema, SkillResponseSchema, OnlineSkillListResponseSchema, SearchSkillCatalogOutput, ReadSkillCatalogOutput, InstallCatalogSkillOutput, ExecuteSkillCatalogScriptOutput, DeleteSkillResponseSchema, InstallSkillResponseSchema, DeleteSkillFileResponseSchema, SkillFileResponseSchema } from "../../../server/lilka/skills/inbound/routers/../dtos/skill.dto";
@@ -615,51 +614,6 @@ const appRouter = t.router({
     queryProjectMcps: publicProcedure
       .input(QueryProjectByIdInput)
       .output(z.array(z.object({ id: z.string(), name: z.string(), transport: z.string(), needsEnvSetup: z.boolean() })))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  promptRouter: t.router({
-    createPromptMutation: publicProcedure
-      .input(z.object({
-      name: z.string(),
-      description: z.string().optional(),
-      projectId: z.string(),
-      content: z.string(),
-      variables: z.array(PromptVariableSchema).optional(),
-    }))
-      .output(PromptResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryPromptsQuery: publicProcedure
-      .input(z.object({ projectId: z.string() }))
-      .output(z.array(PromptResponseSchema))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    updatePromptMutation: publicProcedure
-      .input(z.object({
-      id: z.string(),
-      name: z.string().optional(),
-      description: z.string().optional(),
-    }))
-      .output(PromptResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    deletePromptMutation: publicProcedure
-      .input(z.object({ id: z.string() }))
-      .output(z.boolean())
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createPromptVersionMutation: publicProcedure
-      .input(z.object({
-      promptId: z.string(),
-      content: z.string(),
-      variables: z.array(PromptVariableSchema).optional(),
-      isActive: z.boolean().optional(),
-    }))
-      .output(PromptVersionResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    activatePromptVersionMutation: publicProcedure
-      .input(z.object({ id: z.string() }))
-      .output(z.boolean())
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    listPromptVersionsQuery: publicProcedure
-      .input(z.object({ promptId: z.string() }))
-      .output(z.array(PromptVersionResponseSchema))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   providerRouter: t.router({
