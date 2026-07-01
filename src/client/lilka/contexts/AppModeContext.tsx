@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-export type AppMode = 'cowork' | 'scout' | 'forge' | 'console' | 'marketplace' | 'inbox' | 'logs' | 'agents' | 'agencies' | 'projects' | 'prompts' | 'playground' | 'knowledge';
+export type AppMode = 'cowork' | 'scout' | 'forge' | 'console' | 'marketplace' | 'inbox' | 'logs' | 'agents' | 'agencies' | 'projects' | 'playground' | 'knowledge';
 
 export const APP_MODES: readonly AppMode[] = [
   'cowork',
@@ -13,7 +13,6 @@ export const APP_MODES: readonly AppMode[] = [
   'agents',
   'agencies',
   'projects',
-  'prompts',
   'playground',
   'knowledge',
 ];
