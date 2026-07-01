@@ -4,13 +4,65 @@ import * as path from 'node:path';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
+import { CreateRecordingUseCase } from '../../domain/use-cases/create-recording.use-case';
+import { toRecordingResponse } from '../dtos/recording.dto';
 
 @Injectable()
 export class RecordingFileServer implements OnModuleInit {
-  constructor(private readonly httpAdapterHost: HttpAdapterHost) {}
+  constructor(
+    private readonly httpAdapterHost: HttpAdapterHost,
+    private readonly createRecordingUseCase: CreateRecordingUseCase,
+  ) {}
 
   onModuleInit() {
     const fastify = this.httpAdapterHost.httpAdapter.getInstance<FastifyInstance>();
+
+    fastify.addContentTypeParser('application/octet-stream', (request, payload, done) => {
+      done(null, payload);
+    });
+
+    fastify.post('/api/recordings/upload/:projectId', {
+      bodyLimit: 10 * 1024 * 1024 * 1024, // 10 GB
+    }, async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const { name, durationMs: durationMsStr, sources: sourcesJson } = request.query as {
+        name?: string;
+        durationMs?: string;
+        sources?: string;
+      };
+
+      if (!projectId || !name || !durationMsStr) {
+        return reply.status(400).send({ error: 'Missing required parameters (name, durationMs)' });
+      }
+
+      const durationMs = Number.parseInt(durationMsStr, 10);
+      if (Number.isNaN(durationMs)) {
+        return reply.status(400).send({ error: 'durationMs must be a number' });
+      }
+
+      let sources: any[] | null = null;
+      if (sourcesJson) {
+        try {
+          sources = JSON.parse(sourcesJson);
+        } catch {
+          return reply.status(400).send({ error: 'sources must be valid JSON' });
+        }
+      }
+
+      try {
+        const recording = await this.createRecordingUseCase.executeWithStream(
+          projectId,
+          name,
+          durationMs,
+          sources,
+          request.body as any,
+        );
+
+        return reply.status(201).send(toRecordingResponse(recording));
+      } catch (err) {
+        return reply.status(500).send({ error: err instanceof Error ? err.message : 'Upload failed' });
+      }
+    });
 
     fastify.get('/api/recordings/:projectId/:filename', async (request, reply) => {
       const { projectId, filename } = request.params as { projectId: string; filename: string };

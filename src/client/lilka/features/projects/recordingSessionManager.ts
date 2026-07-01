@@ -15,7 +15,7 @@ export type SaveRecordingPayload = {
   projectId: string;
   name: string;
   durationMs: number;
-  data: string;
+  blob: Blob;
   sources: RecordingSource[];
 };
 
@@ -47,17 +47,7 @@ function buildRecordingName() {
   return `Recording ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
-async function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      resolve(result.split(',')[1] ?? '');
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
-}
+
 
 class RecordingSessionManager {
   private sessions = new Map<string, SessionRuntime>();
@@ -228,12 +218,11 @@ class RecordingSessionManager {
 
     try {
       if (!this.saveFn) throw new Error('Recording save handler unavailable');
-      const base64 = await blobToBase64(blob);
       await this.saveFn({
         projectId: runtime.snapshot.projectId,
         name: buildRecordingName(),
         durationMs,
-        data: base64,
+        blob,
         sources,
       });
       this.updateSnapshot(sessionId, { state: 'idle', elapsedMs: 0, error: null });

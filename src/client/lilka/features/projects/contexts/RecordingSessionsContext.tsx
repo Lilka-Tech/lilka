@@ -29,17 +29,40 @@ function useRecordingManagerVersion() {
   );
 }
 
+async function uploadRecording(projectId: string, name: string, durationMs: number, sources: any[], blob: Blob) {
+  const url = `/api/recordings/upload/${projectId}?name=${encodeURIComponent(name)}&durationMs=${durationMs}&sources=${encodeURIComponent(JSON.stringify(sources))}`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+    },
+    body: blob,
+  });
+
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData.error || `Upload failed with status ${response.status}`);
+  }
+
+  return response.json();
+}
+
 export function RecordingSessionsProvider({ children }: { children: ReactNode }) {
   const utils = trpc.useUtils();
-  const createMutation = trpc.recordingRouter.createRecording.useMutation();
   useRecordingManagerVersion();
 
   const saveFn: SaveRecordingFn = useMemo(
     () => async (payload) => {
-      await createMutation.mutateAsync(payload);
+      await uploadRecording(
+        payload.projectId,
+        payload.name,
+        payload.durationMs,
+        payload.sources,
+        payload.blob,
+      );
       await utils.recordingRouter.listByProject.invalidate({ projectId: payload.projectId });
     },
-    [createMutation, utils.recordingRouter.listByProject],
+    [utils.recordingRouter.listByProject],
   );
 
   useEffect(() => {

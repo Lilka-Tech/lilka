@@ -148,7 +148,7 @@ export function GlobalRecordingDock() {
                 Abrir
               </Button>
               <Button
-                variant="outline"
+                variant="default"
                 size="sm"
                 disabled={isSaving}
                 onClick={() => void stopRecording(snapshot.id)}

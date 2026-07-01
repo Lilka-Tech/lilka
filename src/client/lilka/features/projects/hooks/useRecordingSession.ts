@@ -45,7 +45,6 @@ export function useRecordingSession(projectId: string, options: UseRecordingSess
   const captureSourcesRef = useRef<Source[]>([]);
 
   const utils = trpc.useUtils();
-  const createMutation = trpc.recordingRouter.createRecording.useMutation();
   const electron = isElectron();
 
   const activeSources = useMemo<Source[]>(() => {
@@ -165,10 +164,24 @@ export function useRecordingSession(projectId: string, options: UseRecordingSess
     const durationMs = Math.max(1, Date.now() - startTimeRef.current);
 
     try {
-      const base64 = await blobToBase64(blob);
       const now = new Date();
       const name = `Gravação ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      const saved = await createMutation.mutateAsync({ projectId, name, durationMs, data: base64, sources: [...captureSourcesRef.current] });
+      
+      const url = `/api/recordings/upload/${projectId}?name=${encodeURIComponent(name)}&durationMs=${durationMs}&sources=${encodeURIComponent(JSON.stringify([...captureSourcesRef.current]))}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+        },
+        body: blob,
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || `Upload failed with status ${response.status}`);
+      }
+
+      const saved = await response.json();
       await utils.recordingRouter.listByProject.invalidate({ projectId });
       setState('idle');
       setElapsedMs(0);
@@ -177,7 +190,7 @@ export function useRecordingSession(projectId: string, options: UseRecordingSess
       setError(err instanceof Error ? err.message : 'Falha ao salvar a gravação.');
       setState('error');
     }
-  }, [projectId, createMutation, utils, onSaved, sessionId, state, stopTimer, releaseStreams, electron]);
+  }, [projectId, utils, onSaved, sessionId, state, stopTimer, releaseStreams, electron]);
 
   stopRef.current = stopRecording;
 
@@ -203,17 +216,7 @@ export function useRecordingSession(projectId: string, options: UseRecordingSess
   };
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      resolve(result.split(',')[1] ?? '');
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
-}
+
 
 function pad(n: number) {
   return n.toString().padStart(2, '0');

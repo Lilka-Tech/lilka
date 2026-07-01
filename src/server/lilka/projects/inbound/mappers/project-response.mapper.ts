@@ -8,6 +8,7 @@ export function toProjectListItemResponse(entity: ProjectEntity): ProjectListIte
     emoji: entity.emoji ?? null,
     description: entity.description ?? null,
     localFolderPath: entity.localFolderPath ?? null,
+    recordingsTtlDays: entity.recordingsTtlDays ?? null,
     linkedAgentIds: entity.linkedAgentIds ?? [],
     linkedAgencyIds: entity.linkedAgencyIds ?? (entity.linkedAgencyId ? [entity.linkedAgencyId] : []),
     createdAt: entity.createdAt.toISOString(),

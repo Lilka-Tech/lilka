@@ -10,6 +10,7 @@ export type UpdateProjectInput = {
   emoji?: string | null;
   description?: string | null;
   localFolderPath?: string | null;
+  recordingsTtlDays?: number | null;
 };
 
 @Injectable()
@@ -44,6 +45,9 @@ export class UpdateProjectUseCase {
       }
       if (fields.localFolderPath !== undefined) {
         updateData.localFolderPath = fields.localFolderPath;
+      }
+      if (fields.recordingsTtlDays !== undefined) {
+        updateData.recordingsTtlDays = fields.recordingsTtlDays;
       }
 
       if (Object.keys(updateData).length > 0) {

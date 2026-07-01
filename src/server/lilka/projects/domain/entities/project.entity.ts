@@ -63,6 +63,9 @@ export class ProjectEntity {
   @Column({ default: false })
   pendingSyncPush!: boolean;
 
+  @Column({ type: 'int', nullable: true })
+  recordingsTtlDays?: number | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 
