@@ -17,7 +17,8 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
 
   async syncSkillToFilesystem(skillName: string, files: { path: string; content: string }[]): Promise<void> {
     this.logger.info(`input=skillName="${skillName}", files.length=${files.length}`);
-    const skillDir = path.join(this.skillsDir, skillName);
+    const baseDir = await this.getResolvedSkillsDir();
+    const skillDir = path.join(baseDir, skillName);
     await fs.promises.rm(skillDir, { recursive: true, force: true });
 
     for (const file of files) {
@@ -33,11 +34,31 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
 
   async removeSkillDirectory(skillName: string): Promise<void> {
     this.logger.info(`input=skillName="${skillName}"`);
-    const skillDir = path.join(this.skillsDir, skillName);
+    const baseDir = await this.getResolvedSkillsDir();
+    const skillDir = path.join(baseDir, skillName);
     try {
       await fs.promises.rm(skillDir, { recursive: true, force: true });
     } catch {}
     this.logger.info(`completed`);
+  }
+
+  private async getResolvedSkillsDir(): Promise<string> {
+    try {
+      const stats = await fs.promises.lstat(this.skillsDir);
+      if (stats.isSymbolicLink()) {
+        const target = await fs.promises.readlink(this.skillsDir);
+        const absoluteTarget = path.resolve(path.dirname(this.skillsDir), target);
+        await fs.promises.mkdir(absoluteTarget, { recursive: true });
+        return absoluteTarget;
+      }
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT') {
+        await fs.promises.mkdir(this.skillsDir, { recursive: true });
+      } else {
+        throw err;
+      }
+    }
+    return this.skillsDir;
   }
 
   async readSkillDirectory(dirPath: string): Promise<{ path: string; content: string }[]> {
