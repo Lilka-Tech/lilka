@@ -21,6 +21,8 @@ export class BulkUpdateCapabilitiesUseCase {
           openRouterId: update.openRouterId,
           inputModalities: update.inputModalities,
           outputModalities: update.outputModalities,
+          pricePerMTokensIn: update.pricePerMTokensIn,
+          pricePerMTokensOut: update.pricePerMTokensOut,
         }),
       ),
     );

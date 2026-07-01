@@ -1,8 +1,8 @@
 import type React from 'react';
+import type { CSSProperties } from 'react';
 import { useEffect, useId, useRef } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Button } from '@/client/lilka/components/ui/button';
-import { Typography } from '../../ui/typography';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -38,6 +38,19 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   const errorId = errorMessage ? `${idBase}-error` : undefined;
   const ariaDescribedBy = errorId ? `${descriptionId} ${errorId}` : descriptionId;
   const pendingLabel = variant === 'danger' ? 'Excluindo...' : 'Confirmando...';
+  const iconName = variant === 'danger' ? 'Trash' : 'Check';
+  const iconColor = variant === 'danger' ? 'var(--lk-err)' : 'var(--lk-accent)';
+  const iconBackground = variant === 'danger' ? 'var(--lk-err-soft)' : 'var(--lk-accent-soft)';
+  const confirmButtonStyle: CSSProperties =
+    variant === 'danger'
+      ? {
+          minHeight: 32,
+          height: 32,
+          color: '#fff',
+          background: 'var(--lk-err)',
+          borderColor: 'var(--lk-err)',
+        }
+      : { minHeight: 32, height: 32 };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -119,7 +132,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[75] grid place-items-center overflow-auto bg-[oklch(0.2_0.01_300_/_0.45)] p-4">
+    <div className="fixed inset-0 z-[75] grid place-items-center overflow-auto bg-[oklch(0.12_0.01_300_/_0.62)] p-4">
       <button
         type="button"
         className="absolute inset-0 cursor-default border-0 bg-transparent"
@@ -130,36 +143,60 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       />
       <section
         ref={dialogRef}
-        className="floating-layer relative z-[1] flex max-h-[calc(100dvh-32px)] w-[min(400px,calc(100vw-32px))] flex-col gap-[var(--spacing-4)] overflow-auto rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-[var(--surface-container-high)] p-[var(--spacing-6)] outline-none"
+        className="relative z-[1] flex max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] flex-col overflow-hidden rounded-[var(--lk-r-lg)] border border-[var(--lk-border)] bg-[var(--lk-panel)] text-[var(--lk-fg)] shadow-[var(--lk-sh-pop)] outline-none"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={ariaDescribedBy}
         tabIndex={-1}
       >
-        <div className="flex items-start gap-[var(--spacing-3)]">
-          <div className="min-w-0 flex-1">
-            <Typography variant="title" id={titleId}>
-              {title}
-            </Typography>
+        <div className="flex items-start gap-3 border-b border-[var(--lk-divider)] px-4 py-3">
+          <div
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--lk-r-md)] border"
+            style={{
+              background: iconBackground,
+              borderColor: `color-mix(in oklab, ${iconColor} 26%, var(--lk-border))`,
+              color: iconColor,
+            }}
+            aria-hidden="true"
+          >
+            <Icon name={iconName} size="sm" />
           </div>
-          <Button className="min-h-11 min-w-11 shrink-0" variant="ghost" size="icon" aria-label="Fechar diálogo" onClick={handleCancel} disabled={isPending}>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <h2 id={titleId} className="m-0 text-[14px] font-bold leading-5 text-[var(--lk-fg)]">
+              {title}
+            </h2>
+          </div>
+          <Button
+            className="shrink-0"
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="Fechar diálogo"
+            onClick={handleCancel}
+            disabled={isPending}
+            style={{ minHeight: 28, height: 28, width: 28 }}
+          >
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>
-        <Typography id={descriptionId} className="min-w-0 whitespace-pre-wrap break-words" variant="body" color="surface-variant">
+        <p id={descriptionId} className="m-0 min-w-0 whitespace-pre-wrap px-4 py-4 text-[13px] leading-5 text-[var(--lk-fg-2)] [overflow-wrap:anywhere]">
           {message}
-        </Typography>
+        </p>
         {errorMessage && (
-          <Typography id={errorId} className="min-w-0 whitespace-pre-wrap break-words" variant="label" color="error" role="alert">
+          <p
+            id={errorId}
+            className="mx-4 mb-4 mt-0 min-w-0 whitespace-pre-wrap rounded-[var(--lk-r-sm)] bg-[var(--lk-err-soft)] p-2 text-[12px] leading-5 text-[var(--lk-err)] [overflow-wrap:anywhere]"
+            role="alert"
+          >
             {errorMessage}
-          </Typography>
+          </p>
         )}
-        <div className="flex flex-wrap justify-end gap-[var(--spacing-3)]">
-          <Button ref={cancelButtonRef} className="min-h-11" variant="ghost" size="sm" onClick={handleCancel} disabled={isPending}>
+        <div className="flex flex-col-reverse gap-2 border-t border-[var(--lk-divider)] bg-[var(--lk-bg-2)] px-4 py-3 sm:flex-row sm:flex-wrap sm:justify-end">
+          <Button ref={cancelButtonRef} variant="ghost" size="sm" onClick={handleCancel} disabled={isPending} style={{ minHeight: 32, height: 32 }}>
             {cancelLabel}
           </Button>
-          <Button className="min-h-11" variant={variant} size="sm" onClick={onConfirm} disabled={isPending}>
+          <Button variant={variant === 'danger' ? 'default' : 'accent'} size="sm" onClick={onConfirm} disabled={isPending} style={confirmButtonStyle}>
             {isPending ? pendingLabel : confirmLabel}
           </Button>
         </div>

@@ -111,6 +111,8 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
       openRouterId: data.openRouterId,
       inputModalities: data.inputModalities,
       outputModalities: data.outputModalities,
+      ...(data.pricePerMTokensIn != null ? { pricePerMTokensIn: data.pricePerMTokensIn } : {}),
+      ...(data.pricePerMTokensOut != null ? { pricePerMTokensOut: data.pricePerMTokensOut } : {}),
     });
 
     this.logger.info(`Capabilities for model ${id} updated`);

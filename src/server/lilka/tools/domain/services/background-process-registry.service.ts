@@ -71,9 +71,11 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
         entry.status = 'failed';
         entry.error = error instanceof Error ? error.message : String(error);
         entry.completedAt = Date.now();
-        for (const resolve of entry.resolveWaiter) resolve({ error: entry.error });
+        const result = { error: entry.error };
+        for (const resolve of entry.resolveWaiter) resolve(result);
         entry.resolveWaiter = [];
         this.scheduleCleanup(id);
+        return result;
       });
 
     this.processes.set(id, entry);
@@ -83,7 +85,7 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
         this.parentSignalMap.set(parentAbortSignal, new Set());
         parentAbortSignal.addEventListener('abort', () => this.cancelAllForSignal(parentAbortSignal), { once: true });
       }
-      this.parentSignalMap.get(parentAbortSignal)!.add(id);
+      this.parentSignalMap.get(parentAbortSignal)?.add(id);
     }
 
     this.logger.info(`registered processId="${id}" tool="${toolName}"`);
@@ -115,15 +117,31 @@ export class BackgroundProcessRegistry implements OnModuleDestroy {
       return entry.status === 'completed' ? { processId, status: 'completed', result: entry.result } : { processId, status: 'failed', error: entry.error };
     }
 
-    return new Promise((resolve) => {
-      const onAbort = () => resolve({ processId, status: 'failed', error: 'Aborted while waiting' });
-      const timeout = setTimeout(() => resolve({ processId, status: 'failed', error: `Timed out waiting for process (${timeoutMs}ms)` }), timeoutMs);
+    if (abortSignal?.aborted) {
+      return { processId, status: 'failed', error: 'Aborted while waiting' };
+    }
 
-      entry.resolveWaiter.push((result) => {
+    return new Promise((resolve) => {
+      let settled = false;
+      let waiter: (result: unknown) => void;
+      const cleanupWaiter = () => {
         clearTimeout(timeout);
         abortSignal?.removeEventListener('abort', onAbort);
-        resolve(entry.status === 'completed' ? { processId, status: 'completed', result } : { processId, status: 'failed', error: entry.error });
-      });
+        entry.resolveWaiter = entry.resolveWaiter.filter((candidate) => candidate !== waiter);
+      };
+      const settle = (value: { processId: string; status: BackgroundProcessStatus; result?: unknown; error?: string }) => {
+        if (settled) return;
+        settled = true;
+        cleanupWaiter();
+        resolve(value);
+      };
+      const onAbort = () => settle({ processId, status: 'failed', error: 'Aborted while waiting' });
+      const timeout = setTimeout(() => settle({ processId, status: 'failed', error: `Timed out waiting for process (${timeoutMs}ms)` }), timeoutMs);
+
+      waiter = (result) => {
+        settle(entry.status === 'completed' ? { processId, status: 'completed', result } : { processId, status: 'failed', error: entry.error });
+      };
+      entry.resolveWaiter.push(waiter);
 
       if (abortSignal) {
         abortSignal.addEventListener('abort', onAbort, { once: true });

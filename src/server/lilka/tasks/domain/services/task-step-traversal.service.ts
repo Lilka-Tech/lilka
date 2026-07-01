@@ -184,6 +184,29 @@ export class TaskStepTraversalService {
       const result = await this.executePlannedStep(runtime, currentInput, step);
       currentInput = result.output;
 
+      if (!result.sendTasks?.length && this.isQualityGateStep(step)) {
+        const gateResult = this.qualityGateEvaluator.evaluate(result.output);
+        await this.state.markQualityGateValidation(runtime, step, result.attempt, gateResult.passed, gateResult.feedback);
+        this.progressPublisher.publishQualityGateResult(runtime.task.id, step, gateResult, result.attempt);
+
+        if (!gateResult.passed) {
+          const maxRetries = Math.max(1, step.maxRetries ?? 1);
+          if (result.attempt < maxRetries) {
+            currentInput = this.qualityGateEvaluator.buildRetryInput(gateResult.feedback, result.output);
+            stepIndex = this.resolveQualityGateRetryIndex(steps, stepIndex, step);
+            continue;
+          }
+
+          qualityGateBypasses.push({
+            stepName: step.name,
+            attempt: result.attempt,
+            maxRetries,
+            feedback: gateResult.feedback,
+          });
+          currentInput = this.qualityGateEvaluator.buildBypassInput(gateResult.feedback, result.output, step.name, result.attempt, maxRetries);
+        }
+      }
+
       if (result.sendTasks && result.sendTasks.length > 0) {
         let childTasksCreated = 0;
 
@@ -245,5 +268,19 @@ export class TaskStepTraversalService {
       stepIndex += 1;
     }
     return { output: currentInput, bypasses: qualityGateBypasses, routedToChildTasks };
+  }
+
+  private isQualityGateStep(step: ExecutableAgencyStep): boolean {
+    const signals = [step.name, step.description, step.agent?.name].filter(Boolean).join(' ').toLowerCase();
+    return /\b(qa|quality gate|review|reviewer)\b/.test(signals) || /valida(?:r|ção|cao)|aprova(?:r|ção|cao)|reprova(?:r|do|ção|cao)/i.test(signals);
+  }
+
+  private resolveQualityGateRetryIndex(steps: ExecutableAgencyStep[], stepIndex: number, step: ExecutableAgencyStep): number {
+    const allowedPrevious = (step.allowedNextStepIds ?? [])
+      .map((stepId) => steps.findIndex((candidate) => candidate.id === stepId))
+      .filter((index) => index >= 0 && index < stepIndex)
+      .sort((left, right) => left - right);
+
+    return allowedPrevious.at(0) ?? Math.max(0, stepIndex - 1);
   }
 }

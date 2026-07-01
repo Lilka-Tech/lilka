@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -145,15 +145,18 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, {
     staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS,
-    enabled: !projectScope,
   });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, {
     staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS,
     enabled: !projectScope,
   });
   const agents = useMemo(() => {
-    if (projectScope) return projectScope.linkedAgents as ChatAgent[];
-    return (agentsQuery.data ?? []) as ChatAgent[];
+    const globalAgents = (agentsQuery.data ?? []) as ChatAgent[];
+    if (!projectScope) return globalAgents;
+    const linkedAgents = projectScope.linkedAgents as ChatAgent[];
+    const linkedIds = new Set(linkedAgents.map((agent) => agent.id));
+    const builtInAgents = globalAgents.filter((agent) => isBuiltInChatAgent(agent) && !linkedIds.has(agent.id));
+    return [...linkedAgents, ...builtInAgents];
   }, [agentsQuery.data, projectScope]);
   const defaultAgent = useMemo(() => findDefaultChatAgent(agents), [agents]);
 
@@ -357,12 +360,12 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
         }}
         isSidebarCollapsed={sidebarCollapsed}
         onExpandSidebar={() => setSidebarCollapsed(false)}
-        defaultAgentName={defaultAgent?.name}
         agents={agents}
+        agencies={agencies}
         selectedAgentId={selectedAgentId}
         onSelectedAgentChange={setSelectedAgentId}
         initialTarget={draftTarget}
-        allowedAgentIds={projectScope ? projectScope.linkedAgents.map((agent) => agent.id) : undefined}
+        allowedAgentIds={projectScope ? agents.map((agent) => agent.id) : undefined}
         allowedAgencyIds={projectScope ? projectScope.linkedAgencies.map((agency) => agency.id) : undefined}
         draftValue={getDraft('new').text}
         onDraftValueChange={(text) => setDraft('new', text, getDraft('new').attachments)}
@@ -696,8 +699,8 @@ interface EmptyStateProps {
   onSend: (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null) => void | Promise<void>;
   isSidebarCollapsed: boolean;
   onExpandSidebar: () => void;
-  defaultAgentName?: string;
   agents: ChatAgent[];
+  agencies: ChatAgency[];
   selectedAgentId: string | null;
   onSelectedAgentChange: (agentId: string) => void;
   initialTarget?: AgentAgencyPickerValue | null;
@@ -713,8 +716,8 @@ function EmptyState({
   onSend,
   isSidebarCollapsed,
   onExpandSidebar,
-  defaultAgentName,
   agents,
+  agencies,
   selectedAgentId,
   onSelectedAgentChange,
   initialTarget = null,
@@ -726,6 +729,7 @@ function EmptyState({
   onDraftAttachmentsChange,
 }: EmptyStateProps) {
   const [target, setTarget] = useState<AgentAgencyPickerValue | null>(initialTarget);
+  const hasAvailableTarget = agents.length > 0 || agencies.length > 0;
 
   useEffect(() => {
     if (initialTarget) setTarget(initialTarget);
@@ -765,9 +769,9 @@ function EmptyState({
           ))}
         </div>
         <div className="text-[12.5px] text-fg-muted text-center max-w-[360px]">
-          {defaultAgentName
-            ? 'Escolha um agente no composer, descreva o trabalho e mantenha o histórico aqui.'
-            : 'Nenhum assistente está disponível. Crie ou habilite um agente antes de iniciar.'}
+          {hasAvailableTarget
+            ? 'Escolha um agente ou agência no composer, descreva o trabalho e mantenha o histórico aqui.'
+            : 'Nenhum assistente está disponível. Crie ou vincule um agente ou agência antes de iniciar.'}
         </div>
         <div className="w-[300px] max-w-[90vw]">
           <AgentAgencyPicker

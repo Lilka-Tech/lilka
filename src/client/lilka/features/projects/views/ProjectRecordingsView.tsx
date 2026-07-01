@@ -7,6 +7,7 @@ import { trpc } from '@/client/lilka/service';
 import { RecordingPanel } from '../components/RecordingPanel';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useSendRecordingToChat } from '../hooks/useSendRecordingToChat';
+import { getRecordingPlaybackUrl } from '../recordingUrls';
 
 const bodyStyle: CSSProperties = { flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16, padding: 16 };
 const headerStyle: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' };
@@ -92,69 +93,79 @@ export function ProjectRecordingsView() {
 
       {recordings.length > 0 ? (
         <div style={gridStyle}>
-          {recordings.map((rec) => (
-            <div key={rec.id} style={cardStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span style={cardTitleStyle} title={rec.name}>
-                  {rec.name}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => deleteMutation.mutate({ id: rec.id })}
-                  title="Excluir"
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-err)' }}
-                >
-                  <Icon name="Trash" size="sm" />
-                </button>
-              </div>
-
-              <div style={metaRowStyle}>
-                <span>
-                  <Icon name="Clock" size="sm" /> {formatDuration(rec.durationMs)}
-                </span>
-                <span>
-                  <Icon name="HardDrive" size="sm" /> {formatSize(rec.fileSize)}
-                </span>
-                <span>{new Date(rec.createdAt).toLocaleString()}</span>
-              </div>
-
-              {rec.sources && rec.sources.length > 0 && (
-                <div style={sourcesRowStyle}>
-                  {rec.sources.map((source, idx) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: read-only static list; labels may repeat across inputs
-                    <span key={`${source.type}-${source.label}-${idx}`} style={sourceChipStyle}>
-                      {source.type === 'display' ? '🖥' : '🎤'} {source.label}
-                    </span>
-                  ))}
+          {recordings.map((rec) => {
+            const playbackUrl = getRecordingPlaybackUrl(projectId, rec.filename);
+            return (
+              <div key={rec.id} style={cardStyle}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span style={cardTitleStyle} title={rec.name}>
+                    {rec.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => deleteMutation.mutate({ id: rec.id })}
+                    title="Excluir"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-err)' }}
+                  >
+                    <Icon name="Trash" size="sm" />
+                  </button>
                 </div>
-              )}
 
-              {playingId === rec.id && (
-                <video controls autoPlay src={`/api/recordings/${projectId}/${rec.filename}`} style={{ width: '100%', borderRadius: 6, background: '#000' }}>
-                  <track kind="captions" />
-                </video>
-              )}
+                <div style={metaRowStyle}>
+                  <span>
+                    <Icon name="Clock" size="sm" /> {formatDuration(rec.durationMs)}
+                  </span>
+                  <span>
+                    <Icon name="HardDrive" size="sm" /> {formatSize(rec.fileSize)}
+                  </span>
+                  <span>{new Date(rec.createdAt).toLocaleString()}</span>
+                </div>
 
-              <div style={actionsRowStyle}>
-                <Button variant={playingId === rec.id ? 'secondary' : 'outline'} size="sm" onClick={() => setPlayingId(playingId === rec.id ? null : rec.id)}>
-                  <Icon name={playingId === rec.id ? 'Stop' : 'PlayO'} size="sm" /> {playingId === rec.id ? 'Fechar' : 'Assistir'}
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => sendToChat(rec)}>
-                  <Icon name="Chat" size="sm" /> Enviar ao chat
-                </Button>
-                <Button variant="outline" size="sm" asChild>
-                  <a href={`/api/recordings/${projectId}/${rec.filename}`} download={`${rec.name}.webm`}>
-                    <Icon name="Download" size="sm" /> Baixar
-                  </a>
-                </Button>
-                {isElectron() && (
-                  <Button variant="outline" size="sm" onClick={() => openFolder(rec.filePath)}>
-                    <Icon name="FolderOpen" size="sm" /> Abrir pasta
-                  </Button>
+                {rec.sources && rec.sources.length > 0 && (
+                  <div style={sourcesRowStyle}>
+                    {rec.sources.map((source, idx) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: read-only static list; labels may repeat across inputs
+                      <span key={`${source.type}-${source.label}-${idx}`} style={sourceChipStyle}>
+                        {source.type === 'display' ? '🖥' : '🎤'} {source.label}
+                      </span>
+                    ))}
+                  </div>
                 )}
+
+                {playingId === rec.id && (
+                  <video
+                    key={playbackUrl}
+                    controls
+                    autoPlay
+                    preload="metadata"
+                    src={playbackUrl}
+                    style={{ width: '100%', borderRadius: 6, background: '#000' }}
+                  >
+                    <track kind="captions" />
+                  </video>
+                )}
+
+                <div style={actionsRowStyle}>
+                  <Button variant={playingId === rec.id ? 'secondary' : 'outline'} size="sm" onClick={() => setPlayingId(playingId === rec.id ? null : rec.id)}>
+                    <Icon name={playingId === rec.id ? 'Stop' : 'PlayO'} size="sm" /> {playingId === rec.id ? 'Fechar' : 'Assistir'}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => void sendToChat(rec)}>
+                    <Icon name="Chat" size="sm" /> Enviar ao chat
+                  </Button>
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={playbackUrl} download={`${rec.name}.webm`}>
+                      <Icon name="Download" size="sm" /> Baixar
+                    </a>
+                  </Button>
+                  {isElectron() && (
+                    <Button variant="outline" size="sm" onClick={() => openFolder(rec.filePath)}>
+                      <Icon name="FolderOpen" size="sm" /> Abrir pasta
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : sessions.length === 0 ? (
         <EmptyState

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ToolSetBuilderService } from '@/server/lilka/messages/domain/services/tool-set-builder.service';
 import { ToolSetBuilderAdapter } from '@/server/lilka/messages/outbound/adapters/tool-set-builder.adapter';
+import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -8,13 +9,14 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 describe('ToolSetBuilderAdapter', () => {
   const createAdapter = () => {
     const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
+    const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
     const discoveryService: any = {
       search: () => [],
       execute: async () => ({}),
       findMcp: () => [],
       executeMcp: async () => ({}),
     };
-    const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
+    const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry);
     const definition = (name: string) => ({
       name,
       description: `${name} description`,
@@ -31,6 +33,12 @@ describe('ToolSetBuilderAdapter', () => {
     const toolRegistry: any = {
       get: (name: string) => {
         if (name === 'git_status') return definition(name);
+        if (name === 'run_shell') {
+          return {
+            ...definition(name),
+            execute: async (args: { command?: string }) => `shell:${args.command ?? ''}`,
+          };
+        }
         if (name === 'search_skills') return definition(name);
         if (name === 'git_reset_hard') {
           return {
@@ -41,7 +49,15 @@ describe('ToolSetBuilderAdapter', () => {
         return undefined;
       },
     };
-    return new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder, toolRegistry, workspaceDispatcher, discoveryService);
+    return new ToolSetBuilderAdapter(
+      createPinoLoggerMock() as any,
+      domainService,
+      discoveryBuilder,
+      toolRegistry,
+      workspaceDispatcher,
+      discoveryService,
+      backgroundProcessRegistry,
+    );
   };
 
   describe('buildToolSet', () => {
@@ -50,7 +66,7 @@ describe('ToolSetBuilderAdapter', () => {
       const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'file_write' } }];
 
       const tools = (await adapter.buildToolSet(permissions as any)) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys).toEqual(['file_read', 'file_write']);
     });
@@ -60,7 +76,7 @@ describe('ToolSetBuilderAdapter', () => {
       const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'git_status' } }, { tool: { name: 'search_skills' } }];
 
       const tools = (await adapter.buildToolSet(permissions as any, { toolUseMode: AgentCapabilityMode.DISCOVERY })) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys).toEqual(['search_tools', 'execute_tool']);
       expect(tools.file_read).toBeUndefined();
@@ -75,7 +91,8 @@ describe('ToolSetBuilderAdapter', () => {
         findMcp: async () => [{ name: 'myserver_tool', description: 'mcp tool', parameters: {} }],
         executeMcp: async () => ({}),
       };
-      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
+      const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
+      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry);
       const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
       const adapterWithMcp = new ToolSetBuilderAdapter(
         createPinoLoggerMock() as any,
@@ -84,6 +101,7 @@ describe('ToolSetBuilderAdapter', () => {
         { get: () => undefined } as any,
         { getSchema: () => undefined, has: () => false, execute: async () => ({}) } as any,
         discoveryService,
+        backgroundProcessRegistry,
       );
 
       const permissions = [{ kind: 'mcp', mcp: { name: 'myserver' } }];
@@ -91,7 +109,7 @@ describe('ToolSetBuilderAdapter', () => {
         toolUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DISCOVERY,
       })) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys.sort()).toEqual(['execute_mcp', 'find_mcp']);
     });
@@ -103,7 +121,8 @@ describe('ToolSetBuilderAdapter', () => {
         findMcp: async () => [{ name: 'myserver_tool', description: 'mcp tool', parameters: {} }],
         executeMcp: async () => ({}),
       };
-      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
+      const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
+      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry);
       const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
       const adapterWithMcp = new ToolSetBuilderAdapter(
         createPinoLoggerMock() as any,
@@ -112,6 +131,7 @@ describe('ToolSetBuilderAdapter', () => {
         { get: () => undefined } as any,
         { getSchema: () => undefined, has: () => false, execute: async () => ({}) } as any,
         discoveryService,
+        backgroundProcessRegistry,
       );
 
       const permissions = [{ kind: 'mcp', mcp: { name: 'myserver' } }];
@@ -119,7 +139,7 @@ describe('ToolSetBuilderAdapter', () => {
         toolUseMode: AgentCapabilityMode.DISCOVERY,
         mcpUseMode: AgentCapabilityMode.DIRECT,
       })) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys).toEqual(['myserver_tool']);
     });
@@ -127,7 +147,7 @@ describe('ToolSetBuilderAdapter', () => {
     it('handles empty permissions without exposing tools', async () => {
       const adapter = createAdapter();
       const tools = (await adapter.buildToolSet([])) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
       expect(keys).toHaveLength(0);
     });
 
@@ -145,7 +165,7 @@ describe('ToolSetBuilderAdapter', () => {
       const permissions = [{ tool: null }, { tool: undefined } as any, { tool: { name: 'file_read' } }];
 
       const tools = (await adapter.buildToolSet(permissions as any)) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
       expect(keys).toEqual(['file_read']);
     });
 
@@ -158,7 +178,7 @@ describe('ToolSetBuilderAdapter', () => {
         maxDepth: 3,
         subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
       })) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys).toEqual(['file_read']);
     });
@@ -171,7 +191,7 @@ describe('ToolSetBuilderAdapter', () => {
         toolUseMode: AgentCapabilityMode.DISCOVERY,
         subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
       })) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys).toEqual(['search_tools', 'execute_tool']);
       expect(tools.spawn_subagent).toBeUndefined();
@@ -200,6 +220,7 @@ describe('ToolSetBuilderAdapter', () => {
         { get: () => undefined } as any,
         { getSchema: () => undefined, has: () => false, execute: async () => ({}) } as any,
         discoveryService,
+        new BackgroundProcessRegistry(createPinoLoggerMock() as any),
       );
 
       await adapter.buildToolSet([{ tool: { name: 'spawn_subagent' } }, { tool: { name: 'file_read' } }] as any, {
@@ -218,7 +239,7 @@ describe('ToolSetBuilderAdapter', () => {
         skillUseMode: AgentCapabilityMode.DIRECT,
         skillRefs: ['installed:skill-1'],
       })) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys.sort()).toEqual(['execute_skill_script', 'read_skill']);
       expect(tools.search_skills).toBeUndefined();
@@ -232,7 +253,7 @@ describe('ToolSetBuilderAdapter', () => {
         skillUseMode: AgentCapabilityMode.DISCOVERY,
         skillRefs: ['installed:skill-1'],
       })) as Record<string, unknown>;
-      const keys = Object.keys(tools).filter(k => k !== 'check_process' && k !== 'await_process');
+      const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys).toEqual(['search_tools', 'execute_tool']);
       expect(tools.read_skill).toBeUndefined();
@@ -246,11 +267,109 @@ describe('ToolSetBuilderAdapter', () => {
         findMcp: () => [],
         executeMcp: async () => ({}),
       };
-      const builder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService) as any;
+      const builder = new DiscoveryToolSetBuilder(
+        createPinoLoggerMock() as any,
+        discoveryService,
+        new BackgroundProcessRegistry(createPinoLoggerMock() as any),
+      ) as any;
 
       expect(builder.extractToolArgs({ args: { query: 'args' } })).toEqual({ query: 'args' });
       expect(builder.extractToolArgs({ arguments: { query: 'arguments' } })).toEqual({ query: 'arguments' });
       expect(builder.extractToolArgs({ parameters: { query: 'parameters' } })).toEqual({ query: 'parameters' });
+    });
+
+    it('runs run_shell synchronously by default instead of forcing await_process', async () => {
+      const adapter = createAdapter();
+      const tools = (await adapter.buildToolSet([{ tool: { name: 'run_shell' } }] as any)) as Record<string, any>;
+
+      const result = await tools.run_shell.execute({ command: 'echo hi' });
+
+      expect(result).toBe('shell:echo hi');
+    });
+
+    it('keeps explicitly background direct tools independent from the parent abort signal', async () => {
+      const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
+      const parentController = new AbortController();
+      const childController = new AbortController();
+      let parentSignalArg: AbortSignal | undefined;
+      let receivedExecutionSignal: AbortSignal | undefined;
+      const backgroundProcessRegistry = {
+        register: (_toolName: string, execute: (signal: AbortSignal) => Promise<unknown>, parentSignal?: AbortSignal) => {
+          parentSignalArg = parentSignal;
+          void execute(childController.signal);
+          return { processId: 'process-1' };
+        },
+        getStatus: () => null,
+        waitForCompletion: async () => ({}),
+      };
+      const discoveryService: any = {
+        search: () => [],
+        execute: async () => ({}),
+        findMcp: () => [],
+        executeMcp: async () => ({}),
+      };
+      const adapter = new ToolSetBuilderAdapter(
+        createPinoLoggerMock() as any,
+        domainService,
+        new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry as any),
+        {
+          get: (name: string) =>
+            name === 'run_shell'
+              ? {
+                  name,
+                  description: 'run_shell description',
+                  parametersSchema: { type: 'object', properties: {} },
+                  execute: async (_args: unknown, signal?: AbortSignal) => {
+                    receivedExecutionSignal = signal;
+                    return 'done';
+                  },
+                }
+              : undefined,
+        } as any,
+        { getSchema: () => undefined, has: () => false, execute: async () => ({}) } as any,
+        discoveryService,
+        backgroundProcessRegistry as any,
+      );
+      const tools = (await adapter.buildToolSet([{ tool: { name: 'run_shell' } }] as any, { abortSignal: parentController.signal })) as Record<string, any>;
+
+      const result = await tools.run_shell.execute({ command: 'echo hi', blocking: false });
+
+      expect(result).toEqual({ processId: 'process-1', status: 'running', tool: 'run_shell' });
+      expect(parentSignalArg).toBeUndefined();
+      expect(receivedExecutionSignal).toBe(childController.signal);
+      expect(receivedExecutionSignal).not.toBe(parentController.signal);
+    });
+
+    it('keeps explicitly background discovery tools independent from the parent abort signal', async () => {
+      const parentController = new AbortController();
+      const childController = new AbortController();
+      let parentSignalArg: AbortSignal | undefined;
+      let receivedExecutionSignal: AbortSignal | undefined;
+      const backgroundProcessRegistry = {
+        register: (_toolName: string, execute: (signal: AbortSignal) => Promise<unknown>, parentSignal?: AbortSignal) => {
+          parentSignalArg = parentSignal;
+          void execute(childController.signal);
+          return { processId: 'process-1' };
+        },
+      };
+      const discoveryService: any = {
+        search: () => [],
+        execute: async (_name: string, _args: Record<string, unknown>, _permissions: string[], signal?: AbortSignal) => {
+          receivedExecutionSignal = signal;
+          return 'done';
+        },
+        findMcp: () => [],
+        executeMcp: async () => ({}),
+      };
+      const builder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry as any);
+      const tools = builder.build(['file_read'], [], { abortSignal: parentController.signal }) as Record<string, any>;
+
+      const result = await tools.execute_tool.execute({ name: 'file_read', args: {}, blocking: false });
+
+      expect(result).toEqual({ processId: 'process-1', status: 'running', tool: 'file_read' });
+      expect(parentSignalArg).toBeUndefined();
+      expect(receivedExecutionSignal).toBe(childController.signal);
+      expect(receivedExecutionSignal).not.toBe(parentController.signal);
     });
   });
 });

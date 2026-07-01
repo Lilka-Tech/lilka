@@ -52,14 +52,9 @@ export class DiscoveryToolSetBuilder {
             return this.discoveryService.execute(input.name, args, permittedNames, abortSignal, permittedSkillRefs, discoveryContext);
           }
 
-          const { processId } = this.backgroundProcessRegistry.register(
-            input.name,
-            (childAbortSignal) => {
-              const merged = abortSignal ? AbortSignal.any([abortSignal, childAbortSignal]) : childAbortSignal;
-              return this.discoveryService.execute(input.name, args, permittedNames, merged, permittedSkillRefs, discoveryContext);
-            },
-            abortSignal,
-          );
+          const { processId } = this.backgroundProcessRegistry.register(input.name, (childAbortSignal) => {
+            return this.discoveryService.execute(input.name, args, permittedNames, childAbortSignal, permittedSkillRefs, discoveryContext);
+          });
           return { processId, status: 'running', tool: input.name };
         },
       });
@@ -89,14 +84,9 @@ export class DiscoveryToolSetBuilder {
             return this.discoveryService.executeMcp(input.name, args, permittedMcpNames, abortSignal);
           }
 
-          const { processId } = this.backgroundProcessRegistry.register(
-            `mcp:${input.name}`,
-            (childAbortSignal) => {
-              const merged = abortSignal ? AbortSignal.any([abortSignal, childAbortSignal]) : childAbortSignal;
-              return this.discoveryService.executeMcp(input.name, args, permittedMcpNames, merged);
-            },
-            abortSignal,
-          );
+          const { processId } = this.backgroundProcessRegistry.register(`mcp:${input.name}`, (childAbortSignal) => {
+            return this.discoveryService.executeMcp(input.name, args, permittedMcpNames, childAbortSignal);
+          });
           return { processId, status: 'running', tool: input.name };
         },
       });

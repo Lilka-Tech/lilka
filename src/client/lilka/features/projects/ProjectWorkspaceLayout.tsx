@@ -91,7 +91,14 @@ function ProjectWorkspaceShell() {
         projectEmoji={project.emoji}
         activeTab={activeTab}
         isShared={isShared}
-        project={{ id: projectId, name: project.name, emoji: project.emoji, description: project.description, localFolderPath: project.localFolderPath }}
+        project={{
+          id: projectId,
+          name: project.name,
+          emoji: project.emoji,
+          description: project.description,
+          localFolderPath: project.localFolderPath,
+          recordingsTtlDays: project.recordingsTtlDays,
+        }}
       />
       <div style={bodyStyle}>
         <Outlet context={scope} />

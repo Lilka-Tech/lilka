@@ -11,6 +11,7 @@ export interface ProjectActionsMenuProject {
   emoji?: string | null;
   description?: string | null;
   localFolderPath?: string | null;
+  recordingsTtlDays?: number | null;
 }
 
 export interface ProjectActionsMenuProps {
@@ -72,22 +73,36 @@ const editOverlayStyle: CSSProperties = {
   zIndex: 80,
   display: 'grid',
   placeItems: 'center',
-  background: 'oklch(0.2 0.01 300 / 0.45)',
+  background: 'oklch(0.12 0.01 300 / 0.62)',
   padding: 16,
   overflow: 'auto',
 };
 
 const editCardStyle: CSSProperties = {
-  width: 'min(460px, calc(100vw - 32px))',
+  width: 'min(540px, calc(100vw - 32px))',
   maxHeight: 'calc(100dvh - 32px)',
   overflow: 'auto',
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border)',
   borderRadius: 12,
-  padding: 20,
   display: 'flex',
   flexDirection: 'column',
+  boxShadow: 'var(--lk-sh-pop)',
+};
+
+const editHeaderStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
   gap: 12,
+  padding: '14px 16px',
+  borderBottom: '1px solid var(--lk-divider)',
+  background: 'var(--lk-panel)',
+};
+
+const editBodyStyle: CSSProperties = {
+  padding: 16,
+  background: 'var(--lk-panel)',
 };
 
 /**
@@ -129,6 +144,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
           emoji: values.emoji ?? null,
           description: values.description ?? null,
           localFolderPath: values.localFolderPath ?? null,
+          recordingsTtlDays: values.recordingsTtlDays ?? null,
         },
         {
           onSuccess: () => {
@@ -225,19 +241,43 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
             style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
           />
           <section style={{ ...editCardStyle, position: 'relative', zIndex: 1 }} role="dialog" aria-modal="true" aria-labelledby={titleId}>
-            <div id={titleId} style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg)' }}>
-              Editar projeto
+            <div style={editHeaderStyle}>
+              <div id={titleId} style={{ minWidth: 0, fontSize: 14, fontWeight: 700, lineHeight: 1.35, color: 'var(--lk-fg)' }}>
+                Editar projeto
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar edição"
+                onClick={() => setEditOpen(false)}
+                style={{
+                  display: 'grid',
+                  placeItems: 'center',
+                  width: 28,
+                  height: 28,
+                  border: '1px solid transparent',
+                  borderRadius: 6,
+                  background: 'transparent',
+                  color: 'var(--lk-fg-3)',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name="X" size="sm" />
+              </button>
             </div>
-            <ProjectForm
-              initialValues={{
-                name: project.name,
-                emoji: project.emoji ?? '',
-                description: project.description ?? '',
-                localFolderPath: project.localFolderPath ?? '',
-              }}
-              onSubmit={handleEditSubmit}
-              onCancel={() => setEditOpen(false)}
-            />
+            <div style={editBodyStyle}>
+              <ProjectForm
+                initialValues={{
+                  name: project.name,
+                  emoji: project.emoji ?? '',
+                  description: project.description ?? '',
+                  localFolderPath: project.localFolderPath ?? '',
+                  recordingsTtlDays: project.recordingsTtlDays ?? null,
+                }}
+                onSubmit={handleEditSubmit}
+                onCancel={() => setEditOpen(false)}
+              />
+            </div>
           </section>
         </div>
       )}

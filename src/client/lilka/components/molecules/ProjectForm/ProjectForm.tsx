@@ -1,8 +1,6 @@
 import { type FormEvent, useCallback, useId, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Button } from '@/client/lilka/components/ui/button';
-import { Input } from '@/client/lilka/components/ui/input';
-import { Typography } from '../../ui/typography';
 import { FolderPickerDialog } from '../FolderPickerDialog';
 import { FormField } from '../FormField/FormField';
 
@@ -24,6 +22,14 @@ const NAME_MAX = 100;
 const EMOJI_MAX = 10;
 const DESCRIPTION_MAX = 500;
 type ProjectFormErrors = Partial<Record<keyof ProjectFormValues, string>>;
+
+const fieldGroupClassName = 'flex min-w-0 w-full flex-col gap-1.5';
+const labelClassName = 'block max-w-full text-[12px] font-semibold leading-5 text-[var(--lk-fg-2)] [overflow-wrap:anywhere]';
+const helperClassName = 'm-0 max-w-[65ch] text-[11.5px] leading-5 text-[var(--lk-fg-3)] [overflow-wrap:anywhere]';
+const errorHelperClassName = 'm-0 max-w-[65ch] text-[11.5px] leading-5 text-[var(--lk-err)] [overflow-wrap:anywhere]';
+const inputClassName =
+  'min-h-0 min-w-0 rounded-[var(--lk-r-sm)] border border-[var(--lk-border)] bg-[var(--lk-bg-2)] px-2.5 text-[12.5px] leading-5 text-[var(--lk-fg)] outline-none transition-[border-color,box-shadow,background] duration-150 placeholder:text-[var(--lk-fg-4)] focus-visible:border-[var(--lk-accent)] focus-visible:ring-2 focus-visible:ring-[var(--lk-accent-ring)] disabled:cursor-not-allowed disabled:opacity-60';
+const compactButtonStyle = { minHeight: 32, height: 32 };
 
 /**
  * ProjectForm — molecule form for creating / editing a project.
@@ -47,9 +53,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const [emoji, setEmoji] = useState(initialValues?.emoji ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
   const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
-  const [recordingsTtlDays, setRecordingsTtlDays] = useState(
-    initialValues?.recordingsTtlDays ? String(initialValues.recordingsTtlDays) : '',
-  );
+  const [recordingsTtlDays, setRecordingsTtlDays] = useState(initialValues?.recordingsTtlDays ? String(initialValues.recordingsTtlDays) : '');
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
 
@@ -131,7 +135,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   );
 
   return (
-    <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-[var(--spacing-2)]" noValidate>
+    <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-3" noValidate>
       <FormField
         id={nameId}
         label="Nome do projeto"
@@ -160,14 +164,12 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         errorText={errors.emoji}
       />
 
-      <div className="flex min-w-0 flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)] w-full">
+      <div className={fieldGroupClassName}>
         <label htmlFor={`${fieldPrefix}-localFolderPath`} className="min-w-0">
-          <Typography variant="label" className="block max-w-full [overflow-wrap:anywhere] text-[var(--on-surface-variant)]">
-            Pasta local
-          </Typography>
+          <span className={labelClassName}>Pasta local</span>
         </label>
-        <div className="flex min-w-0 items-center gap-[var(--spacing-2)]">
-          <Input
+        <div className="flex min-w-0 items-center gap-2">
+          <input
             id={`${fieldPrefix}-localFolderPath`}
             placeholder="Ex: ~/Projetos/MeuApp"
             value={localFolderPath}
@@ -175,27 +177,25 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
               setLocalFolderPath(e.target.value);
               clearError('localFolderPath' as keyof ProjectFormErrors);
             }}
-            className="min-h-11 min-w-0 flex-1"
+            className={`${inputClassName} flex-1`}
+            style={{ height: 34 }}
           />
           <Button
             type="button"
-            variant="outline"
+            variant="default"
             size="sm"
-            className="min-h-11 shrink-0 px-3"
+            iconOnly
+            className="shrink-0"
+            style={{ ...compactButtonStyle, width: 34 }}
             onClick={() => setFolderPickerOpen(true)}
             aria-label="Escolher pasta"
           >
             <Icon name="FolderOpen" size="sm" />
           </Button>
         </div>
-        <Typography
-          variant="body"
-          color={errors.localFolderPath ? 'error' : 'surface-variant'}
-          role={errors.localFolderPath ? 'alert' : undefined}
-          className="mt-[var(--spacing-1)] max-w-[65ch] [overflow-wrap:anywhere] text-xs leading-5"
-        >
+        <p role={errors.localFolderPath ? 'alert' : undefined} className={errors.localFolderPath ? errorHelperClassName : helperClassName}>
           {(errors.localFolderPath as string) ?? 'Opcional. Aceita ~/ para representar a pasta home.'}
-        </Typography>
+        </p>
       </div>
 
       <FolderPickerDialog
@@ -217,17 +217,15 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         value={recordingsTtlDays}
         onChange={(e) => {
           setRecordingsTtlDays(e.target.value);
-          clearError('recordingsTtlDays' as any);
+          clearError('recordingsTtlDays');
         }}
         helperText="Opcional. Quantidade de dias para manter as gravações guardadas antes de serem deletadas automaticamente."
         errorText={errors.recordingsTtlDays}
       />
 
-      <div className="flex min-w-0 flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)] w-full">
+      <div className={fieldGroupClassName}>
         <label htmlFor={descriptionId} className="min-w-0">
-          <Typography variant="label" className="block max-w-full [overflow-wrap:anywhere] text-[var(--on-surface-variant)]">
-            Descrição
-          </Typography>
+          <span className={labelClassName}>Descrição</span>
         </label>
         <textarea
           id={descriptionId}
@@ -241,24 +239,22 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           rows={3}
           aria-describedby={errors.description ? descriptionErrorId : descriptionHelperId}
           aria-invalid={Boolean(errors.description) || undefined}
-          className="flex min-h-24 min-w-0 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm leading-[1.55] text-foreground ring-offset-background placeholder:text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive"
+          className={`${inputClassName} min-h-[86px] w-full resize-none py-2 [overflow-wrap:anywhere] aria-invalid:border-[var(--lk-err)] aria-invalid:focus-visible:ring-[color-mix(in_oklab,var(--lk-err)_26%,transparent)]`}
         />
-        <Typography
+        <p
           id={errors.description ? descriptionErrorId : descriptionHelperId}
-          variant="body"
-          color={errors.description ? 'error' : 'surface-variant'}
           role={errors.description ? 'alert' : undefined}
-          className="mt-[var(--spacing-1)] max-w-[65ch] [overflow-wrap:anywhere] text-xs leading-5"
+          className={errors.description ? errorHelperClassName : helperClassName}
         >
           {errors.description ?? `Opcional. Até ${DESCRIPTION_MAX} caracteres.`}
-        </Typography>
+        </p>
       </div>
 
-      <div className="flex flex-col-reverse gap-[var(--spacing-3)] sm:flex-row sm:flex-wrap sm:justify-end">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="min-h-11 px-4">
+      <div className="mt-1 flex flex-col-reverse gap-2 border-t border-[var(--lk-divider)] pt-3 sm:flex-row sm:flex-wrap sm:justify-end">
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel} style={compactButtonStyle}>
           Cancelar
         </Button>
-        <Button type="submit" variant="primary" size="sm" className="min-h-11 px-4">
+        <Button type="submit" variant="accent" size="sm" style={compactButtonStyle}>
           Salvar projeto
         </Button>
       </div>

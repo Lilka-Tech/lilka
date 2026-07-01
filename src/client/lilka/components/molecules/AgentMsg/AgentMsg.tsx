@@ -12,6 +12,13 @@ import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } fro
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 
+function formatUsdCost(costUsd?: number | null): string {
+  const value = costUsd ?? 0;
+  if (value === 0) return '$0.00';
+  if (value < 0.01) return `$${value.toFixed(4)}`;
+  return `$${value.toFixed(2)}`;
+}
+
 export interface AgentMsgProps {
   /** Display name (header bold). */
   agentName: string;
@@ -77,31 +84,40 @@ export const AgentMsg = memo(function AgentMsg({
 
   const tokenInfo = useMemo(() => {
     if (!usage) return null;
-    const total = usage.totalTokens ?? (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
+    const inputTokens = usage.inputTokens ?? 0;
+    const outputTokens = usage.outputTokens ?? 0;
+    const total = usage.totalTokens ?? inputTokens + outputTokens;
     if (total === 0) return null;
 
-    const parts: string[] = [];
-    if (usage.inputTokens) {
-      let input = `${usage.inputTokens} de entrada`;
-      if (usage.cachedInputTokens) input += ` (${usage.cachedInputTokens} cache)`;
-      parts.push(input);
+    const fmt = (value: number) => new Intl.NumberFormat('pt-BR').format(value);
+    const tooltipParts: string[] = [];
+    if (inputTokens > 0) {
+      let input = `${fmt(inputTokens)} de entrada`;
+      if (usage.cachedInputTokens) input += ` (${fmt(usage.cachedInputTokens)} cache)`;
+      tooltipParts.push(input);
     }
-    if (usage.outputTokens) {
-      let output = `${usage.outputTokens} de saída`;
-      if (usage.reasoningTokens) output += ` (${usage.reasoningTokens} raciocínio)`;
-      parts.push(output);
+    if (outputTokens > 0) {
+      let output = `${fmt(outputTokens)} de saída`;
+      if (usage.reasoningTokens) output += ` (${fmt(usage.reasoningTokens)} raciocínio)`;
+      tooltipParts.push(output);
     }
+    tooltipParts.push(`${fmt(total)} total`);
     if (usage.contextWindow) {
-      parts.push(`Janela de contexto: ${new Intl.NumberFormat('pt-BR').format(usage.contextWindow)}`);
+      tooltipParts.push(`Janela de contexto: ${fmt(usage.contextWindow)}`);
     }
-    if (usage.costUsd != null) {
-      parts.push(`Custo estimado: $${usage.costUsd.toFixed(4)}`);
+    const costLabel = formatUsdCost(usage.costUsd);
+    tooltipParts.push(`Custo estimado: ${costLabel}`);
+
+    const labelParts: string[] = [];
+    if (inputTokens > 0 || outputTokens > 0) {
+      labelParts.push(`${fmt(inputTokens)} in · ${fmt(outputTokens)} out`);
     }
+    labelParts.push(`${fmt(total)} tok`, costLabel);
 
     return {
-      total,
-      tooltip: parts.join('\n'),
-      cost: usage.costUsd != null ? `$${usage.costUsd.toFixed(4)}` : null,
+      label: labelParts.join(' · '),
+      tooltip: tooltipParts.join('\n'),
+      cost: costLabel,
     };
   }, [usage]);
 
@@ -151,7 +167,7 @@ export const AgentMsg = memo(function AgentMsg({
           {duration && <span title={`Duração: ${duration}`}>{duration}</span>}
           {tokenInfo && (
             <span title={tokenInfo.tooltip} style={{ cursor: 'help' }}>
-              {tokenInfo.total} tok {tokenInfo.cost && `· ${tokenInfo.cost}`}
+              {tokenInfo.label}
             </span>
           )}
         </div>

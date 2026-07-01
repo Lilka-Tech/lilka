@@ -112,6 +112,7 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
                   emoji: project.emoji,
                   description: project.description,
                   localFolderPath: project.localFolderPath,
+                  recordingsTtlDays: project.recordingsTtlDays,
                 }}
               />
             </div>
