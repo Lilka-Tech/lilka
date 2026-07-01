@@ -99,6 +99,8 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
   let conversationId: string | null = null;
   let eventIndex = 0;
   let cancelRequested = false;
+  let pendingError: unknown = null;
+  let pendingComplete = false;
 
   let resolvePromise: () => void;
   const promise = new Promise<void>((resolve) => {
@@ -183,9 +185,13 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
             }
           },
           onError: (err) => {
+            if (pendingComplete || settled) return;
+            pendingError = err;
             void recoverSubscriptionOrFail(err);
           },
           onComplete: () => {
+            if (pendingError || settled) return;
+            pendingComplete = true;
             void recoverSubscriptionOrFinish();
           },
         },
@@ -211,6 +217,8 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
       const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
       if (activeRun?.runId !== runId || (activeRun.status !== 'pending' && activeRun.status !== 'running')) return false;
       attachSubscription(runId);
+      pendingError = null;
+      pendingComplete = false;
       return true;
     };
     const resolveRecoveryError = async (transportError?: unknown): Promise<string | null> => {

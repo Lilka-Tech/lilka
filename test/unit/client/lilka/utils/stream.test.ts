@@ -11,6 +11,7 @@ let handlers: StreamHandlers | null = null;
 const unsubscribeMock = mock(() => {});
 const cancelGenerationMock = mock(async (_input: unknown) => ({}));
 const queryActiveGenerationMock = mock(async (_input: unknown) => null);
+const queryConversationGenerationRunMock = mock(async (_input: unknown) => null);
 const startGenerationMock = mock(async (_input: unknown) => ({
   runId: '019b96d2-8488-7c5f-9a91-7e39bb11d950',
   conversationId: '019b96d2-8488-7c5f-9a91-7e39bb11d951',
@@ -37,6 +38,9 @@ mock.module('@/client/lilka/service', () => ({
       },
       queryActiveConversationGeneration: {
         query: queryActiveGenerationMock,
+      },
+      queryConversationGenerationRun: {
+        query: queryConversationGenerationRunMock,
       },
     },
   },
@@ -70,6 +74,7 @@ describe('stream utility', () => {
     startGenerationMock.mockClear();
     cancelGenerationMock.mockClear();
     queryActiveGenerationMock.mockClear();
+    queryConversationGenerationRunMock.mockClear();
     subscribeMock.mockClear();
     unsubscribeMock.mockClear();
   });
