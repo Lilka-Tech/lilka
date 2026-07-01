@@ -33,9 +33,6 @@ export class AgentEntity {
   @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
   systemPrompt?: string | null;
 
-  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
-  promptId?: UUID | null;
-
   @ZodColumn({ nullable: true }, NullableStringSchema)
   acpCommand?: string | null;
 

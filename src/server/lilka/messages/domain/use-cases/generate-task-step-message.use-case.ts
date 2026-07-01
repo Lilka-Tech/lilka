@@ -23,7 +23,6 @@ import { AssistantStreamCollectorService } from '../services/assistant-stream-co
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
-import { PromptContract } from '../contracts/prompt.contract';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 
 @Injectable()
@@ -42,7 +41,6 @@ export class GenerateTaskStepMessageUseCase {
     private readonly messageStream: MessageStreamService,
     private readonly memoryContext: MemoryContextContract,
     private readonly knowledgeService: KnowledgeContract,
-    private readonly promptService: PromptContract,
     private readonly updateStepUseCase: UpdateStepUseCase,
     @InjectPinoLogger(GenerateTaskStepMessageUseCase.name)
     private readonly logger: PinoLogger,
@@ -141,12 +139,6 @@ export class GenerateTaskStepMessageUseCase {
     );
 
     let systemPrompt = agent.systemPrompt ?? undefined;
-    if ((agent as any).promptId) {
-      const promptContent = await this.promptService.getActivePromptContent((agent as any).promptId);
-      if (promptContent) {
-        systemPrompt = promptContent;
-      }
-    }
 
     try {
       const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;

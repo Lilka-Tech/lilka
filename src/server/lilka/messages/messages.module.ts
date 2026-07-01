@@ -9,7 +9,6 @@ import { KnowledgeModule } from '@/server/lilka/knowledge/knowledge.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
-import { PromptsModule } from '@/server/lilka/prompts/prompts.module';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
@@ -24,7 +23,6 @@ import { ConversationContract } from './domain/contracts/conversation.contract';
 import { FileContentContract } from './domain/contracts/file-content.contract';
 import { MemoryContextContract } from './domain/contracts/memory-context.contract';
 import { ProgressiveInstructionContract } from './domain/contracts/progressive-instruction.contract';
-import { PromptContract } from './domain/contracts/prompt.contract';
 import { SkillContract } from './domain/contracts/skill.contract';
 import { StepContextContract } from './domain/contracts/step-context.contract';
 import { SubagentExecutorContract } from './domain/contracts/subagent-executor.contract';
@@ -64,7 +62,6 @@ import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
 import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
 import { ProgressiveInstructionAdapter } from './outbound/adapters/progressive-instruction.adapter';
-import { PromptAdapter } from './outbound/adapters/prompt.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { StepContextAdapter } from './outbound/adapters/step-context.adapter';
 import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
@@ -96,7 +93,6 @@ import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/
     OAuthConnectionsModule,
     SchedulerModule,
     KnowledgeModule,
-    PromptsModule,
   ],
   providers: [
     AiPort,
@@ -138,7 +134,6 @@ import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/
     { provide: FileContentContract, useClass: FileContentAdapter },
     { provide: MemoryContextContract, useClass: MemoryContextAdapter },
     { provide: ProgressiveInstructionContract, useClass: ProgressiveInstructionAdapter },
-    { provide: PromptContract, useClass: PromptAdapter },
     { provide: UserSettingsContract, useClass: UserSettingsAdapter },
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
