@@ -48,8 +48,14 @@ interface GenerateStreamParams {
     agencyId: string | null;
   };
   abortSignal?: AbortSignal;
-  onContextReady?: (context: any) => Promise<void> | void;
+  onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
 }
+
+type ToolContextSnapshot = {
+  description?: string;
+  parameters?: unknown;
+  inputSchema?: unknown;
+};
 
 type ParsedFilePrompt = Extract<ParsedUserPrompt, { type: 'file' }>;
 
@@ -85,7 +91,7 @@ export class AiAdapter implements AiContract {
     );
     const { agent, userSettings, parsedPrompt, history } = params;
 
-    const settings = this.toCallSettings(agent, userSettings, params.abortSignal);
+    const settings = this.toCallSettings(agent, userSettings, params.abortSignal, { disableTimeout: Boolean(params.taskId) });
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const [systemPrompt, preBuiltTools] = await Promise.all([
       this.buildSystemPrompt(agent, resolvedCapabilities, params.context, params.memoryContext, params.conversationContext),
@@ -134,7 +140,7 @@ export class AiAdapter implements AiContract {
               systemPrompt,
               messages: message,
               tools: Object.keys(tools).map((name) => {
-                const t = tools[name] as any;
+                const t = tools[name] as ToolContextSnapshot;
                 return { name, description: t.description || '', parameters: t.parameters || t.inputSchema || {} };
               }),
               modelConfig: providerOptions,
@@ -401,13 +407,18 @@ export class AiAdapter implements AiContract {
     }
   }
 
-  private toCallSettings(agent: AgentEntity | undefined, userSettings: UserSettingsEntity, abortSignal?: AbortSignal): CallSettings {
+  private toCallSettings(
+    agent: AgentEntity | undefined,
+    userSettings: UserSettingsEntity,
+    abortSignal?: AbortSignal,
+    options: { disableTimeout?: boolean } = {},
+  ): CallSettings {
     return {
       temperature: this.optionalNumber(agent?.temperature ?? userSettings.defaultTemperature),
       topP: this.optionalNumber(agent?.topP ?? userSettings.defaultTopP),
       presencePenalty: this.optionalNumber(agent?.presencePenalty ?? userSettings.defaultPresencePenalty),
       frequencyPenalty: this.optionalNumber(agent?.frequencyPenalty ?? userSettings.defaultFrequencyPenalty),
-      abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+      abortSignal: this.buildAbortSignal(options.disableTimeout ? undefined : userSettings.defaultTimeout, abortSignal),
     };
   }
 

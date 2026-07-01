@@ -6,7 +6,7 @@ function allStepExecutions(tasks: Array<{ stepExecutions?: Array<{ stepName: str
 }
 
 test.describe('Agency: Dynamic routing with send_task', () => {
-  test('reviewer routes back for revision, then workflow completes via child task', async ({ agencyApi }) => {
+  test('reviewer routes back for revision, then workflow completes in the same task', async ({ agencyApi }) => {
     const seed = await agencyApi.seed({
       agencyName: 'Dynamic Retry Agency',
       agents: ['Executor', 'Reviewer', 'Finalizer'],
@@ -34,6 +34,7 @@ test.describe('Agency: Dynamic routing with send_task', () => {
 
     expect(tasks.every((task) => task.status === 'completed')).toBe(true);
     expect(tasks.some((task) => task.id === taskId)).toBe(true);
+    expect(tasks).toHaveLength(1);
 
     const executeAttempts = steps.filter((step) => step.stepName === 'Execute');
     expect(executeAttempts.length).toBe(2);
@@ -49,7 +50,7 @@ test.describe('Agency: Dynamic routing with send_task', () => {
     expect(rootTask?.output).toBeTruthy();
   });
 
-  test('child task receives feedback routed via send_task', async ({ agencyApi }) => {
+  test('same task receives feedback routed via send_task', async ({ agencyApi }) => {
     const seed = await agencyApi.seed({
       agencyName: 'Dynamic Feedback Agency',
       agents: ['Worker', 'Checker'],
@@ -72,6 +73,7 @@ test.describe('Agency: Dynamic routing with send_task', () => {
     const tasks = await agencyApi.waitForAgencyWorkflow(seed.agencyId);
     const workAttempts = allStepExecutions(tasks).filter((step) => step.stepName === 'Work');
 
+    expect(tasks).toHaveLength(1);
     expect(workAttempts.length).toBe(2);
     expect(workAttempts[1]?.input).toContain('Needs more data');
   });

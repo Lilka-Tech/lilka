@@ -48,15 +48,19 @@ function createRuntime(persisted: any[] = []): ExecutionRuntime {
   };
 }
 
-function createService(outputs: Record<string, string[]>, events: any[] = []): { service: TaskStepTraversalService; calls: any[] } {
+type MockStepOutput = string | { output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null }> };
+
+function createService(outputs: Record<string, MockStepOutput[]>, events: any[] = []): { service: TaskStepTraversalService; calls: any[] } {
   const calls: any[] = [];
   const messageService = {
     generateStepMessage: async (input: { stepId: string; input: string }) => {
       calls.push(input);
       const queue = outputs[input.stepId] ?? [];
-      const output = queue.shift();
-      if (output === undefined) throw new Error(`No mocked output for step ${input.stepId}`);
-      return { messageId: `message-${input.stepId}-${calls.length}`, output, usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 } };
+      const next = queue.shift();
+      if (next === undefined) throw new Error(`No mocked output for step ${input.stepId}`);
+      const output = typeof next === 'string' ? next : next.output;
+      const sendTasks = typeof next === 'string' ? undefined : next.sendTasks;
+      return { messageId: `message-${input.stepId}-${calls.length}`, output, sendTasks, usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 } };
     },
   };
   const abortRegistry = {
@@ -77,8 +81,6 @@ function createService(outputs: Record<string, string[]>, events: any[] = []): {
     new StepPreparationService(),
     new StepStateManager(publisher, abortRegistry as any),
     new QualityGateEvaluator(),
-    { create: async (input: any) => ({ id: 'child-task-1', ...input }) } as any,
-    liveEvents as any,
     logger,
   );
   return { service, calls };
@@ -184,6 +186,41 @@ describe('TaskStepTraversalService', () => {
       status: 'changes_requested',
       feedback: 'Still failing',
     });
+  });
+
+  it('routes send_task back through the same task instead of creating child tasks', async () => {
+    const routeStep: ExecutableAgencyStep = {
+      id: 'route',
+      name: 'Route',
+      order: 1,
+      agent: { id: 'agent-route', name: 'Router' },
+      allowedNextStepIds: ['implement', 'finalize'],
+    } as any;
+    const events: any[] = [];
+    const { service, calls } = createService(
+      {
+        implement: ['implementation v1', 'implementation v2'],
+        route: [
+          {
+            output: 'needs work',
+            sendTasks: [{ instruction: 'Revise with more detail', targetStepId: 'implement' }],
+          },
+          'approved',
+        ],
+        finalize: ['final output'],
+      },
+      events,
+    );
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [implementStep, routeStep, finalizeStep], 'initial input');
+
+    expect(result.output).toBe('final output');
+    expect(result.routedToChildTasks).toBe(true);
+    expect(calls.map((call) => call.stepId)).toEqual(['implement', 'route', 'implement', 'route', 'finalize']);
+    expect(calls[2].input).toBe('Revise with more detail');
+    expect(runtime.stepExecutions.filter((record) => record.stepId === 'implement')).toHaveLength(2);
+    expect(events.some((event) => event.kind === 'task.updated' && event.task?.dependsOnTaskId === runtime.task.id)).toBe(false);
   });
 
   it('does not treat a generic Check step as a quality gate without explicit gate signals', async () => {

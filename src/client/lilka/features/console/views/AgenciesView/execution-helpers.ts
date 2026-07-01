@@ -44,6 +44,8 @@ export interface TaskLike {
   output?: string | null;
   agencyId?: string | null;
   stepId?: string | null;
+  startStepId?: string | null;
+  targetStepId?: string | null;
   completedStepIds?: string[] | null | undefined;
   stepExecutions?: StepExecutionRecord[] | null | undefined;
   agencyVersionId?: string | null;
@@ -139,6 +141,8 @@ export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): str
   if (steps.length === 0) return null;
   const stepIds = new Set(steps.map((step) => step.id));
   if (task.stepId && stepIds.has(task.stepId)) return task.stepId;
+  if (task.startStepId && stepIds.has(task.startStepId) && !task.stepExecutions?.length) return task.startStepId;
+  if (task.targetStepId && stepIds.has(task.targetStepId) && !task.stepExecutions?.length) return task.targetStepId;
 
   const records = task.stepExecutions ?? [];
   const lastFailed = [...records].reverse().find((record) => record.status === 'failed' && stepIds.has(record.stepId));

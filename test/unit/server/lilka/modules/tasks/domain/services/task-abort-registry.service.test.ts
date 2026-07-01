@@ -3,6 +3,14 @@ import { TaskAbortRegistryService } from '@/server/lilka/tasks/domain/services/t
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TaskAbortRegistryService', () => {
+  it('does not set a hard timeout by default', async () => {
+    const service = new TaskAbortRegistryService(createPinoLoggerMock() as any);
+    const controller = service.register('task-1');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(controller.signal.aborted).toBe(false);
+    expect(service.isTimedOut('task-1')).toBe(false);
+  });
+
   it('refreshTimeout extends the per-step budget without aborting immediately', async () => {
     const service = new TaskAbortRegistryService(createPinoLoggerMock() as any);
     const controller = service.register('task-1', 50);
