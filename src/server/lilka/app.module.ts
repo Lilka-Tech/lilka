@@ -30,7 +30,6 @@ import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.mo
 import { PlaygroundModule } from './playground/playground.module';
 import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { ProjectsModule } from './projects/projects.module';
-import { PromptsModule } from './prompts/prompts.module';
 import { ProvidersModule } from './providers/providers.module';
 import { RecordingsModule } from './recordings/recordings.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
@@ -87,7 +86,6 @@ const DomainModules = [
   OAuthConnectionsModule,
   ProjectSyncNotifierModule,
   ProjectsModule,
-  PromptsModule,
   ProvidersModule,
   RecordingsModule,
   SchedulerModule,
