@@ -432,14 +432,14 @@ body[data-electron="true"] .lk-electron-titlebar {
   -webkit-app-region: drag;
 }
 
-body[data-electron="true"] .lk-electron-titlebar__nav {
+body[data-electron="true"] .lk-electron-titlebar__nav--primary {
   position: absolute;
   top: 9px;
-  left: 78px;
+  left: 96px;
   display: flex;
   align-items: center;
   gap: 1px;
-  max-width: calc(100vw - 96px);
+  max-width: calc(100vw - 280px);
   overflow-x: auto;
   overflow-y: hidden;
   pointer-events: auto;
@@ -447,8 +447,19 @@ body[data-electron="true"] .lk-electron-titlebar__nav {
   scrollbar-width: none;
 }
 
-body[data-electron="true"] .lk-electron-titlebar__nav::-webkit-scrollbar {
+body[data-electron="true"] .lk-electron-titlebar__nav--primary::-webkit-scrollbar {
   display: none;
+}
+
+body[data-electron="true"] .lk-electron-titlebar__actions {
+  position: absolute;
+  top: 9px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
 }
 
 body[data-electron="true"] .lk-electron-titlebar__item {
@@ -466,6 +477,7 @@ body[data-electron="true"] .lk-electron-titlebar__item {
   transition: background 120ms ease, color 120ms ease;
   font-family: inherit;
   padding: 0;
+  position: relative;
 }
 
 body[data-electron="true"] .lk-electron-titlebar__item:hover {
@@ -492,6 +504,36 @@ body[data-electron="true"] .lk-electron-titlebar__icon-wrap {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+body[data-electron="true"] .lk-electron-titlebar__profile {
+  width: 26px;
+  padding: 0;
+}
+
+body[data-electron="true"] .lk-electron-titlebar__profile-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in oklab, var(--lk-accent) 16%, var(--lk-bg-2));
+  color: var(--lk-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+body[data-electron="true"] .lk-electron-titlebar__profile-dot {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lk-warning, #d97706);
+  border: 1px solid var(--lk-panel);
 }
 
 body[data-electron="true"] button,
