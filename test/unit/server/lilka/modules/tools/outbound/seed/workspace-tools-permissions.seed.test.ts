@@ -26,6 +26,7 @@ describe('WorkspaceToolsPermissionsSeed', () => {
         { name: 'skill_tool', group: 'skills' },
         { name: 'spawn_subagent', group: 'ai' },
         { name: 'git_status', group: 'git' },
+        { name: 'browser_navigate', group: 'system_browser' },
       ]),
     };
     const seed = new WorkspaceToolsPermissionsSeed(
@@ -38,7 +39,7 @@ describe('WorkspaceToolsPermissionsSeed', () => {
 
     await seed.seedPermissions();
 
-    expect(giveToolCallPermissionUseCase.execute).toHaveBeenCalledTimes(6);
+    expect(giveToolCallPermissionUseCase.execute).toHaveBeenCalledTimes(10);
     expect(giveToolCallPermissionUseCase.execute).toHaveBeenCalledWith({
       agentId: 'agent-default',
       kind: ToolCallPermissionKind.TOOL,

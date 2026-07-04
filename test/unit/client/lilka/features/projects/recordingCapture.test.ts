@@ -73,7 +73,17 @@ describe('recordingCapture', () => {
 
   describe('getDisplayMediaOptions', () => {
     it('enables tab audio in the browser', () => {
-      expect(getDisplayMediaOptions(false)).toEqual({ video: true, audio: true });
+      expect(getDisplayMediaOptions(false)).toEqual({
+        video: true,
+        audio: {
+          autoGainControl: false,
+          echoCancellation: false,
+          noiseSuppression: false,
+          suppressLocalAudioPlayback: false,
+          systemAudio: 'include',
+          windowAudio: 'system',
+        },
+      });
     });
 
     it('disables display audio in Electron', () => {
@@ -177,7 +187,14 @@ describe('recordingCapture', () => {
       expect(stream.getVideoTracks()[0]?.label).toBe('Aba compartilhada');
       expect((globalThis as { lastDisplayMediaOptions?: DisplayMediaStreamOptions }).lastDisplayMediaOptions).toEqual({
         video: true,
-        audio: true,
+        audio: {
+          autoGainControl: false,
+          echoCancellation: false,
+          noiseSuppression: false,
+          suppressLocalAudioPlayback: false,
+          systemAudio: 'include',
+          windowAudio: 'system',
+        },
       });
     });
   });

@@ -22,6 +22,7 @@ export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'cowork', label: 'Arquivos', icon: 'Cowork', path: '/cowork' },
   { id: 'playground', label: 'Playground', icon: 'Box', path: '/playground' },
   { id: 'knowledge', label: 'Conhecimento', icon: 'DB', path: '/knowledge' },
+  { id: 'browser', label: 'Navegador', icon: 'Web', path: '/browser' },
 ];
 
 const itemStyle: CSSProperties = {

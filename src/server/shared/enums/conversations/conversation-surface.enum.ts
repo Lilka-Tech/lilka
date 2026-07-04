@@ -3,4 +3,5 @@ export enum ConversationSurface {
   CODE = 'code',
   COWORK = 'cowork',
   PLAYGROUND = 'playground',
+  BROWSER = 'browser',
 }

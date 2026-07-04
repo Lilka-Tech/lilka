@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { APP_MODES, normalizeStoredMode } from '@/client/lilka/contexts/AppModeContext';
 
 describe('AppMode navigation modes', () => {
-  it('exposes all 12 navigation modes', () => {
-    expect(APP_MODES).toEqual(['cowork', 'scout', 'forge', 'console', 'marketplace', 'inbox', 'logs', 'agents', 'agencies', 'projects', 'playground', 'knowledge']);
+  it('exposes all 13 navigation modes', () => {
+    expect(APP_MODES).toEqual(['cowork', 'scout', 'forge', 'console', 'marketplace', 'inbox', 'logs', 'agents', 'agencies', 'projects', 'playground', 'knowledge', 'browser']);
   });
 
   it('does not contain legacy mode names', () => {

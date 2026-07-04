@@ -61,7 +61,6 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
-      { retrievePrompt: async () => undefined } as any,
       createFireEventTrigger(),
       createLogger(),
     );
@@ -113,7 +112,6 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
-      { retrievePrompt: async () => undefined } as any,
       createFireEventTrigger(),
       createLogger(),
     );
@@ -160,7 +158,6 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
-      { retrievePrompt: async () => undefined } as any,
       createFireEventTrigger(),
       createLogger(),
     );

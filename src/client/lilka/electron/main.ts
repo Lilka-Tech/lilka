@@ -1,6 +1,7 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
+import type { BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 
 export interface DesktopSourceInfo {
   id: string;
@@ -34,6 +35,15 @@ function getScreenAccess(): boolean {
 /** Source id chosen in the renderer before calling getDisplayMedia(). */
 let pendingDesktopCaptureSourceId: string | null = null;
 
+const DEFAULT_BROWSER_PARTITION = 'persist:lilka-browser-global';
+
+function normalizeBrowserPartition(partition: unknown): string {
+  if (typeof partition !== 'string' || !partition.startsWith('persist:lilka-')) {
+    return DEFAULT_BROWSER_PARTITION;
+  }
+  return partition;
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -50,6 +60,7 @@ function createWindow(): BrowserWindow {
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.js'),
+      webviewTag: true,
     },
   });
 
@@ -77,6 +88,39 @@ app.whenReady().then(() => {
   ipcMain.handle('set-pending-desktop-capture-source', (_event, sourceId: string | null) => {
     pendingDesktopCaptureSourceId = sourceId;
   });
+  ipcMain.handle('inject-cookies', async (_event, input: Partial<BrowserCookieImportRequest> | BrowserCookie[]) => {
+    const cookies = Array.isArray(input) ? input : (input.cookies ?? []);
+    const partition = Array.isArray(input) ? DEFAULT_BROWSER_PARTITION : normalizeBrowserPartition(input.partition);
+    const s = session.fromPartition(partition);
+    for (const cookie of cookies) {
+      const domain = cookie.domain;
+      const cleanDomain = domain.startsWith('.') ? domain.substring(1) : domain;
+      const protocol = cookie.secure ? 'https' : 'http';
+      const url = `${protocol}://${cleanDomain}${cookie.path}`;
+      try {
+        await s.cookies.set({
+          url,
+          name: cookie.name,
+          value: cookie.value,
+          domain: cookie.domain,
+          path: cookie.path,
+          secure: cookie.secure,
+          httpOnly: cookie.httpOnly,
+          expirationDate: cookie.expirationDate,
+        });
+      } catch (err) {
+        // Log locally in main process console
+        console.error(`Failed to set cookie ${cookie.name} for URL ${url}:`, err);
+      }
+    }
+    return { success: true };
+  });
+  ipcMain.handle('capture-webview', async (_event, wcId: number) => {
+    const wc = webContents.fromId(wcId);
+    if (!wc) throw new Error(`WebContents not found for ID ${wcId}`);
+    const image = await wc.capturePage();
+    return image.toDataURL();
+  });
 
   // Electron 17+ requires a display-media handler. The renderer sets
   // `pendingDesktopCaptureSourceId` via IPC, then calls getDisplayMedia().
@@ -100,6 +144,8 @@ app.whenReady().then(() => {
     ipcMain.removeHandler('get-desktop-sources');
     ipcMain.removeHandler('get-screen-access');
     ipcMain.removeHandler('set-pending-desktop-capture-source');
+    ipcMain.removeHandler('inject-cookies');
+    ipcMain.removeHandler('capture-webview');
   });
 
   app.on('activate', () => {

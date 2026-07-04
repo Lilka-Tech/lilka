@@ -6,6 +6,21 @@ export interface DesktopSource {
   isScreen: boolean;
 }
 
+export interface BrowserCookie {
+  domain: string;
+  name: string;
+  value: string;
+  path: string;
+  secure: boolean;
+  httpOnly: boolean;
+  expirationDate?: number;
+}
+
+export interface BrowserCookieImportRequest {
+  cookies: BrowserCookie[];
+  partition?: string;
+}
+
 export interface ElectronAPI {
   platform: NodeJS.Platform;
   appVersion: string;
@@ -15,6 +30,8 @@ export interface ElectronAPI {
   getScreenAccess?: () => Promise<boolean>;
   /** Must be set before getDisplayMedia() so the main process picks the right source. */
   setPendingDesktopCaptureSource?: (sourceId: string | null) => Promise<void>;
+  injectCookies?: (input: BrowserCookieImportRequest) => Promise<{ success: boolean }>;
+  captureWebview?: (webContentsId: number) => Promise<string>;
 }
 
 declare global {

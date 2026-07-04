@@ -46,6 +46,18 @@ const GROUPS = [
     icon: 'code',
   },
   { name: 'AI', slug: 'ai', description: 'Ferramentas de inteligência artificial', icon: 'brain' },
+  {
+    name: 'Navegador Agêntico',
+    slug: 'system_browser',
+    description: 'Ferramentas de automação e controle do navegador agêntico',
+    icon: 'globe',
+  },
+  {
+    name: 'Conectores de Serviço',
+    slug: 'connectors',
+    description: 'Ferramentas de serviços externos conectados via browser (Slack, Gmail, Notion, WhatsApp, etc.)',
+    icon: 'plug',
+  },
 ];
 
 @Injectable()

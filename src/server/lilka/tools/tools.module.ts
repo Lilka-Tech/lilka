@@ -49,9 +49,11 @@ import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
 import { LspToolsProvider } from './outbound/tools/system/lsp/lsp.tools';
 import { DapToolsProvider } from './outbound/tools/system/dap/dap.tools';
 import { DapModule } from '../dap/dap.module';
+import { BrowserModule } from '../browser/browser.module';
+import { BrowserToolsProvider } from './outbound/tools/system/browser/browser.tools';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), GlobalModule, McpsModule, TerminalModule, LspModule, FilesystemModule, DapModule],
+  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), GlobalModule, McpsModule, TerminalModule, LspModule, FilesystemModule, DapModule, BrowserModule],
   providers: [
     ToolRepository,
     ToolRouter,
@@ -99,6 +101,7 @@ import { DapModule } from '../dap/dap.module';
     AstGrepToolsProvider,
     LspToolsProvider,
     DapToolsProvider,
+    BrowserToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     DiscoveryToolSetBuilder,

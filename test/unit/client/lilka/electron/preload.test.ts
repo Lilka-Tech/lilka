@@ -57,6 +57,14 @@ const mockSystemPreferences = {
   getMediaAccessStatus: mock((_type: string) => 'granted'),
 };
 
+const mockWebContents = {
+  fromId: mock((_id: number) => ({
+    capturePage: mock(async () => ({
+      toDataURL: () => 'data:image/png;base64,mocked_image_data',
+    })),
+  })),
+};
+
 // Register the electron mock BEFORE importing preload.ts
 // Include ALL electron exports to avoid cross-file mock conflicts in Bun
 mock.module('electron', () => ({
@@ -70,6 +78,7 @@ mock.module('electron', () => ({
     session: mockSession,
     desktopCapturer: mockDesktopCapturer,
     systemPreferences: mockSystemPreferences,
+    webContents: mockWebContents,
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -80,6 +89,7 @@ mock.module('electron', () => ({
   session: mockSession,
   desktopCapturer: mockDesktopCapturer,
   systemPreferences: mockSystemPreferences,
+  webContents: mockWebContents,
 }));
 
 // --- Helpers ---
@@ -161,7 +171,31 @@ describe('Electron Preload Script', () => {
 
       expect(api).toBeDefined();
       const keys = Object.keys(api).sort();
-      expect(keys).toEqual(['appVersion', 'getDesktopSources', 'getScreenAccess', 'isElectron', 'openPath', 'platform', 'setPendingDesktopCaptureSource']);
+      expect(keys).toEqual([
+        'appVersion',
+        'captureWebview',
+        'getDesktopSources',
+        'getScreenAccess',
+        'injectCookies',
+        'isElectron',
+        'openPath',
+        'platform',
+        'setPendingDesktopCaptureSource',
+      ]);
+    });
+
+    it('sends cookie import requests with partition data through IPC', async () => {
+      const api = await loadPreload();
+      mockIpcRenderer.invoke.mockClear();
+
+      const input = {
+        partition: 'persist:lilka-project-browser:project-123',
+        cookies: [{ domain: '.example.com', name: 'sid', value: 'abc', path: '/', secure: true, httpOnly: true }],
+      };
+
+      await (api.injectCookies as (payload: typeof input) => Promise<unknown>)(input);
+
+      expect(mockIpcRenderer.invoke).toHaveBeenCalledWith('inject-cookies', input);
     });
   });
 
