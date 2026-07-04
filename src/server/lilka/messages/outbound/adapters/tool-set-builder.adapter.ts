@@ -121,6 +121,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   if (options?.conversationId && !args.conversationId) args.conversationId = options.conversationId;
                   if (options?.agentId && !args.agentId) args.agentId = options.agentId;
                 }
+                if (definition.name.startsWith('browse_')) {
+                  if (options?.projectId && !args.projectId) args.projectId = options.projectId;
+                  if (options?.agentId && !args.agentId) args.agentId = options.agentId;
+                  if (options?.taskContext?.agencyId && !args.agencyId) args.agencyId = options.taskContext.agencyId;
+                }
 
                 return this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal);
               }
@@ -141,6 +146,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   if (definition.name === 'schedule_sleep') {
                     if (options?.conversationId && !args.conversationId) args.conversationId = options.conversationId;
                     if (options?.agentId && !args.agentId) args.agentId = options.agentId;
+                  }
+                  if (definition.name.startsWith('browse_')) {
+                    if (options?.projectId && !args.projectId) args.projectId = options.projectId;
+                    if (options?.agentId && !args.agentId) args.agentId = options.agentId;
+                    if (options?.taskContext?.agencyId && !args.agencyId) args.agencyId = options.taskContext.agencyId;
                   }
                   try {
                     return await definition.execute?.(args, signal ?? abortSignal);

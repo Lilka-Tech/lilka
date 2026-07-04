@@ -19,11 +19,13 @@ import { QueryAgencyVersionsByAgencyIdSchema, AgencyVersionListResponseSchema, Q
 import { AgentListResponseSchema, QueryAgentByIdSchema, AgentResponseSchema, CreateAgentSchema, UpdateAgentSchema, DeleteAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
 import { AppearanceIconListResponseSchema, AppearanceIconResponseSchema, SaveAppearanceIconInputSchema, AppearanceIconIdInputSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema } from "../../../server/lilka/appearance-icons/inbound/routers/../dtos/appearance-icon.dto";
 import { AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema, AppearanceThemeIdInputSchema, DeleteAppearanceThemeResponseSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
+import { QueryBrowseSessionsSchema, BrowseSessionListResponseSchema, QueryBrowseSessionByIdSchema, BrowseSessionResponseSchema, CreateBrowseSessionSchema, UpdateBrowseSessionSchema, OpenBrowseLoginWindowSchema, TestBrowseSessionSchema, BrowseSessionTestResponseSchema } from "../../../server/lilka/browse-sessions/inbound/routers/../dtos/browse-session.dto";
 import { CommandListResponseSchema, QueryCommandByIdSchema, CommandResponseSchema, QueryCommandsByAgentSchema, CreateCommandSchema, UpdateCommandSchema, DeleteCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversationByIdSchema, ConversationResponseSchema, CreateConversationSchema, UpdateConversationSchema, DeleteConversationSchema, DeleteConversationResponseSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { ListDirectorySchema, FilesystemListResponseSchema, ReadFileSchema, FilesystemResponseSchema, GetFileStatSchema, SearchFilesSchema, DiffFilesSchema, WriteFileSchema, DeleteFileSchema, CreateDirectorySchema, DeleteDirectorySchema, MovePathSchema, CopyPathSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, StageFileInputSchema, StageResponseSchema, UnstageFileInputSchema, UnstageResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
+import { QueryGoalsSchema, GoalListResponseSchema, QueryGoalByIdSchema, GoalResponseSchema, CreateGoalSchema, UpdateGoalSchema, ChangeGoalStatusSchema } from "../../../server/lilka/goals/inbound/routers/../dtos/goal.dto";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
@@ -153,79 +155,35 @@ const appRouter = t.router({
       .output(DeleteAppearanceThemeResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
-  browserRouter: t.router({
-    detectProfiles: publicProcedure
-      .output(z.array(
-      z.object({
-        browser: z.string(),
-        name: z.string(),
-        profilePath: z.string(),
-      }),
-    ))
+  browseSessionRouter: t.router({
+    queryBrowseSessions: publicProcedure
+      .input(QueryBrowseSessionsSchema)
+      .output(BrowseSessionListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    importProfile: publicProcedure
-      .input(z.object({
-  browser: z.string(),
-  profilePath: z.string(),
-  options: z.object({
-    cookies: z.boolean(),
-    bookmarks: z.boolean(),
-    history: z.boolean(),
-  }),
-}))
-      .output(z.object({
-      cookies: z.array(
-        z.object({
-          domain: z.string(),
-          name: z.string(),
-          value: z.string(),
-          path: z.string(),
-          secure: z.boolean(),
-          httpOnly: z.boolean(),
-          expirationDate: z.number().optional(),
-        }),
-      ),
-      bookmarks: z.array(
-        z.object({
-          title: z.string(),
-          url: z.string(),
-          folder: z.string().optional(),
-        }),
-      ),
-      history: z.array(
-        z.object({
-          title: z.string(),
-          url: z.string(),
-          visitCount: z.number(),
-          lastVisitTime: z.number(),
-        }),
-      ),
-    }))
+    queryBrowseSessionById: publicProcedure
+      .input(QueryBrowseSessionByIdSchema)
+      .output(BrowseSessionResponseSchema.nullable())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createBrowseSession: publicProcedure
+      .input(CreateBrowseSessionSchema)
+      .output(BrowseSessionResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    reportCommandResult: publicProcedure
-      .input(z.object({
-  commandId: z.string(),
-  success: z.boolean(),
-  data: z.any().optional(),
-  error: z.string().optional(),
-}))
-      .output(z.object({ success: z.boolean() }))
+    updateBrowseSession: publicProcedure
+      .input(UpdateBrowseSessionSchema)
+      .output(BrowseSessionResponseSchema.nullable())
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    subscribeCommands: publicProcedure
-      .output(z.object({
-  id: z.string(),
-  type: z.string(),
-  payload: z.object({
-    url: z.string().optional(),
-    selector: z.string().optional(),
-    text: z.string().optional(),
-    direction: z.string().optional(),
-    tabId: z.string().optional(),
-    html: z.string().optional(),
-    title: z.string().optional(),
-  }),
-}))
-      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    stopBrowseSession: publicProcedure
+      .input(QueryBrowseSessionByIdSchema)
+      .output(BrowseSessionResponseSchema.nullable())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    openBrowseLoginWindow: publicProcedure
+      .input(OpenBrowseLoginWindowSchema)
+      .output(BrowseSessionResponseSchema.nullable())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    testBrowseSession: publicProcedure
+      .input(TestBrowseSessionSchema)
+      .output(BrowseSessionTestResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({
     queryCommands: publicProcedure
@@ -474,6 +432,28 @@ const appRouter = t.router({
     unstageFile: publicProcedure
       .input(UnstageFileInputSchema)
       .output(UnstageResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  goalRouter: t.router({
+    queryGoals: publicProcedure
+      .input(QueryGoalsSchema)
+      .output(GoalListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryGoalById: publicProcedure
+      .input(QueryGoalByIdSchema)
+      .output(GoalResponseSchema.nullable())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createGoal: publicProcedure
+      .input(CreateGoalSchema)
+      .output(GoalResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateGoal: publicProcedure
+      .input(UpdateGoalSchema)
+      .output(GoalResponseSchema.nullable())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    changeGoalStatus: publicProcedure
+      .input(ChangeGoalStatusSchema)
+      .output(GoalResponseSchema.nullable())
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   improvementRouter: t.router({

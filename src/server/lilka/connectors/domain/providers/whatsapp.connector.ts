@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
+import { BrowseSessionRepository } from '@/server/lilka/browse-sessions/domain/repositories/browse-session.repository';
+import { BrowseCliAdapter } from '@/server/lilka/browse-sessions/outbound/adapters/browse-cli.adapter';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
-import { BrowserService } from '@/server/lilka/browser/browser.service';
+import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
 @Injectable()
 export class WhatsAppConnector extends ConnectorProviderContract {
@@ -18,32 +19,32 @@ export class WhatsAppConnector extends ConnectorProviderContract {
   constructor(
     @InjectPinoLogger(WhatsAppConnector.name)
     private readonly logger: PinoLogger,
-    private readonly browserService: BrowserService,
+    private readonly browseSessions: BrowseSessionRepository,
+    private readonly browseCli: BrowseCliAdapter,
   ) {
     super();
   }
 
-  async testConnection(accessToken: string): Promise<{ ok: boolean; error?: string }> {
+  async testConnection(_accessToken: string, config?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
     try {
-      // Tenta obter o HTML da página ativa para checar se o WhatsApp Web está carregado
-      const result = await this.browserService.executeCommand('browser_get_html', {}, 5000) as any;
-      const html = result?.html || '';
-      
-      const isWhatsApp = html.includes('web.whatsapp.com') || html.includes('whatsapp') || html.includes('pane-side');
-      if (isWhatsApp) {
-        return { ok: true };
-      }
-      return { ok: false, error: 'O WhatsApp Web não parece estar aberto ou carregado na aba ativa.' };
-    } catch (err: any) {
-      return { ok: false, error: `Falha ao testar conexão: ${err.message}` };
+      const session = await this.resolveSession(config);
+      const [url, snapshot] = await Promise.all([this.browseCli.get(session, 'url'), this.browseCli.snapshot(session, { compact: true, maxDepth: 4 })]);
+      const text = `${url.stdout}\n${snapshot.stdout}`.toLowerCase();
+      if (text.includes('web.whatsapp.com') || text.includes('whatsapp')) return { ok: true };
+      return { ok: false, error: 'A sessão browse configurada não parece estar no WhatsApp Web.' };
+    } catch (err) {
+      const message = err instanceof Error && err.message.trim() ? err.message : String(err);
+      return { ok: false, error: `Falha ao testar conexão: ${message}` };
     }
   }
 
-  getToolDefinitions(context: { connectorId: string; accessToken?: string }): ToolDefinition[] {
+  getToolDefinitions(context: { connectorId: string; accessToken?: string; providerConfig?: Record<string, unknown> | null }): ToolDefinition[] {
+    const sessionId = typeof context.providerConfig?.browseSessionId === 'string' ? context.providerConfig.browseSessionId : null;
     return [
       {
         name: 'whatsapp_list_chats',
-        description: 'Lista as conversas recentes e ativas do WhatsApp Web na aba do navegador.',
+        description:
+          'Lista conversas e áreas visíveis do WhatsApp Web usando a sessão browse configurada neste conector. Retorna snapshot e texto visível para orientar próximas ações.',
         group: 'connectors',
         parametersSchema: {
           type: 'object',
@@ -51,12 +52,18 @@ export class WhatsAppConnector extends ConnectorProviderContract {
         },
         execute: async () => {
           this.logger.info('Executing whatsapp_list_chats automation');
-          return this.browserService.executeCommand('whatsapp_list_chats', {}, 15000);
+          const session = await this.resolveSession({ browseSessionId: sessionId });
+          await this.browseCli.open(session, 'https://web.whatsapp.com', { wait: 'domcontentloaded', timeoutMs: 30_000 });
+          const [snapshot, text] = await Promise.all([
+            this.browseCli.snapshot(session, { compact: true, maxDepth: 5 }),
+            this.browseCli.get(session, 'text', 'body'),
+          ]);
+          return { snapshot: snapshot.stdout, text: text.stdout };
         },
       },
       {
         name: 'whatsapp_read_chat',
-        description: 'Lê as últimas mensagens de um chat específico no WhatsApp Web usando o nome do contato ou grupo.',
+        description: 'Busca um contato/grupo no WhatsApp Web e retorna o snapshot/texto visível para leitura das mensagens carregadas.',
         group: 'connectors',
         parametersSchema: {
           type: 'object',
@@ -67,12 +74,18 @@ export class WhatsAppConnector extends ConnectorProviderContract {
         },
         execute: async (args: { chatName: string }) => {
           this.logger.info(`Executing whatsapp_read_chat for: ${args.chatName}`);
-          return this.browserService.executeCommand('whatsapp_read_chat', { chatName: args.chatName }, 20000);
+          const session = await this.resolveSession({ browseSessionId: sessionId });
+          await this.openChatSearch(session, args.chatName);
+          const [snapshot, text] = await Promise.all([
+            this.browseCli.snapshot(session, { compact: true, maxDepth: 6 }),
+            this.browseCli.get(session, 'text', 'body'),
+          ]);
+          return { snapshot: snapshot.stdout, text: text.stdout };
         },
       },
       {
         name: 'whatsapp_send_message',
-        description: 'Envia uma mensagem de texto para um contato ou grupo no WhatsApp Web.',
+        description: 'Busca um contato/grupo no WhatsApp Web, preenche a caixa de mensagem e envia o texto informado usando a sessão browse configurada.',
         group: 'connectors',
         parametersSchema: {
           type: 'object',
@@ -84,12 +97,16 @@ export class WhatsAppConnector extends ConnectorProviderContract {
         },
         execute: async (args: { chatName: string; message: string }) => {
           this.logger.info(`Executing whatsapp_send_message to ${args.chatName}`);
-          return this.browserService.executeCommand('whatsapp_send_message', { chatName: args.chatName, message: args.message }, 20000);
+          const session = await this.resolveSession({ browseSessionId: sessionId });
+          await this.openChatSearch(session, args.chatName);
+          await this.browseCli.type(session, args.message);
+          await this.browseCli.press(session, 'Enter');
+          return { ok: true };
         },
       },
       {
         name: 'whatsapp_search',
-        description: 'Filtra/busca por conversas ou mensagens no WhatsApp Web.',
+        description: 'Busca conversas ou mensagens no WhatsApp Web e retorna o snapshot resultante.',
         group: 'connectors',
         parametersSchema: {
           type: 'object',
@@ -100,9 +117,33 @@ export class WhatsAppConnector extends ConnectorProviderContract {
         },
         execute: async (args: { query: string }) => {
           this.logger.info(`Executing whatsapp_search query: ${args.query}`);
-          return this.browserService.executeCommand('whatsapp_search', { query: args.query }, 15000);
+          const session = await this.resolveSession({ browseSessionId: sessionId });
+          await this.openChatSearch(session, args.query);
+          const snapshot = await this.browseCli.snapshot(session, { compact: true, maxDepth: 6 });
+          return { snapshot: snapshot.stdout };
         },
       },
     ];
+  }
+
+  private async resolveSession(config?: Record<string, unknown> | null) {
+    const sessionId = typeof config?.browseSessionId === 'string' ? config.browseSessionId : null;
+    if (!sessionId) throw new Error('WhatsApp connector requires providerConfig.browseSessionId');
+    const session = await this.browseSessions.findById(sessionId);
+    if (!session) throw new Error(`Browse session "${sessionId}" not found`);
+    return session;
+  }
+
+  private async openChatSearch(session: Awaited<ReturnType<WhatsAppConnector['resolveSession']>>, query: string): Promise<void> {
+    await this.browseCli.open(session, 'https://web.whatsapp.com', { wait: 'domcontentloaded', timeoutMs: 30_000 });
+    const snapshot = await this.browseCli.snapshot(session, { compact: true, filter: 'Search', maxDepth: 5 });
+    const searchRef = this.findFirstRef(snapshot.stdout) ?? 'div[role="textbox"]';
+    await this.browseCli.click(session, searchRef);
+    await this.browseCli.fill(session, searchRef, query, { pressEnter: true });
+  }
+
+  private findFirstRef(snapshot: string): string | null {
+    const match = snapshot.match(/@\d+(?:-\d+)*/);
+    return match?.[0] ?? null;
   }
 }

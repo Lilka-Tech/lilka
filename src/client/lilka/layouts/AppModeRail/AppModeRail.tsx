@@ -22,7 +22,6 @@ export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
   { id: 'cowork', label: 'Arquivos', icon: 'Cowork', path: '/cowork' },
-  { id: 'browser', label: 'Navegador', icon: 'Web', path: '/browser' },
 ];
 
 const itemStyle: CSSProperties = {
@@ -63,6 +62,7 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs') return 'console';
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';
   if (segment === 'inbox') return 'inbox';
+  if (segment === 'browser') return 'console';
   const item = APP_MODE_NAV_ITEMS.find((candidate) => candidate.id === segment);
   return item?.id ?? null;
 }

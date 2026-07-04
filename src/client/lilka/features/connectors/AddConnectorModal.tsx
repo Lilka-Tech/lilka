@@ -1,6 +1,6 @@
-import { type CSSProperties, useCallback, useEffect } from 'react';
+import { type CSSProperties, useCallback, useEffect, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { ProviderIcon, getProviderLabel } from './ProviderIcon';
+import { getProviderLabel, ProviderIcon } from './ProviderIcon';
 
 export interface ProviderInfo {
   slug: string;
@@ -11,8 +11,9 @@ export interface ProviderInfo {
 interface AddConnectorModalProps {
   open: boolean;
   onClose: () => void;
-  onConnect: (slug: string) => void;
+  onConnect: (slug: string, browseSessionId?: string) => void;
   providers: ProviderInfo[];
+  browseSessions?: Array<{ id: string; name: string; status: string }>;
 }
 
 const V1_SLUGS = new Set(['notion', 'gmail', 'slack', 'whatsapp', 'outlook', 'teams', 'trello', 'jira', 'asana']);
@@ -134,13 +135,36 @@ const authBadgeStyle: CSSProperties = {
   color: 'var(--lk-accent)',
 };
 
+const connectButtonStyle: CSSProperties = {
+  height: 26,
+  padding: '0 8px',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'var(--lk-bg)',
+  color: 'var(--lk-fg)',
+  fontSize: 11,
+  cursor: 'pointer',
+};
+
 const soonBadgeStyle: CSSProperties = {
   ...badgeStyle,
   background: 'var(--lk-bg-3)',
   color: 'var(--lk-fg-4)',
 };
 
-export function AddConnectorModal({ open, onClose, onConnect, providers }: AddConnectorModalProps) {
+const selectStyle: CSSProperties = {
+  width: '100%',
+  height: 28,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'var(--lk-bg)',
+  color: 'var(--lk-fg)',
+  fontSize: 11,
+  padding: '0 7px',
+};
+
+export function AddConnectorModal({ open, onClose, onConnect, providers, browseSessions = [] }: AddConnectorModalProps) {
+  const [selectedBrowseSessionId, setSelectedBrowseSessionId] = useState('');
   // Close on Escape
   useEffect(() => {
     if (!open) return;
@@ -168,7 +192,16 @@ export function AddConnectorModal({ open, onClose, onConnect, providers }: AddCo
   });
 
   return (
-    <div style={overlayStyle} onClick={handleOverlayClick} role="dialog" aria-modal="true" aria-label="Adicionar Conector">
+    <div
+      style={overlayStyle}
+      onClick={handleOverlayClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Adicionar Conector"
+    >
       <div style={modalStyle}>
         <div style={headerStyle}>
           <span style={titleStyle}>Adicionar Conector</span>
@@ -181,22 +214,38 @@ export function AddConnectorModal({ open, onClose, onConnect, providers }: AddCo
           <div style={gridStyle}>
             {sorted.map((p) => {
               const available = V1_SLUGS.has(p.slug);
+              const normalizedAuthMethod = p.authMethod.toLowerCase();
+              const usesBrowser = normalizedAuthMethod === 'browser' || normalizedAuthMethod === 'browser_session';
+              const disabled = !available || (usesBrowser && !selectedBrowseSessionId);
               return (
-                <div
-                  key={p.slug}
-                  style={available ? cardBaseStyle : cardDisabledStyle}
-                  onClick={available ? () => onConnect(p.slug) : undefined}
-                  role={available ? 'button' : undefined}
-                  tabIndex={available ? 0 : undefined}
-                  onKeyDown={available ? (e) => e.key === 'Enter' && onConnect(p.slug) : undefined}
-                >
+                <div key={p.slug} style={disabled ? cardDisabledStyle : cardBaseStyle}>
                   <ProviderIcon slug={p.slug} size="md" />
                   <div style={cardTextStyle}>
                     <span style={cardNameStyle}>{getProviderLabel(p.slug)}</span>
                     <span style={cardMetaStyle}>{p.category}</span>
+                    {usesBrowser && (
+                      <select value={selectedBrowseSessionId} onChange={(event) => setSelectedBrowseSessionId(event.target.value)} style={selectStyle}>
+                        <option value="">Sessão browse</option>
+                        {browseSessions.map((session) => (
+                          <option key={session.id} value={session.id}>
+                            {session.name} ({session.status})
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
                   {available ? (
-                    <span style={authBadgeStyle}>{p.authMethod}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                      <span style={authBadgeStyle}>{p.authMethod}</span>
+                      <button
+                        type="button"
+                        style={connectButtonStyle}
+                        disabled={disabled}
+                        onClick={() => onConnect(p.slug, usesBrowser ? selectedBrowseSessionId : undefined)}
+                      >
+                        Conectar
+                      </button>
+                    </div>
                   ) : (
                     <span style={soonBadgeStyle}>Em breve</span>
                   )}

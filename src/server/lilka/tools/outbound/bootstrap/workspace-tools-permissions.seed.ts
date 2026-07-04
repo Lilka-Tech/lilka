@@ -12,7 +12,7 @@ import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '../../domain/types/tool.
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
 const DEFAULT_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Turbo', 'Memory Manager', 'Improvement Manager', 'Lilka', 'General Assistant']);
-const PERMISSION_TOOL_GROUPS = new Set([WORKSPACE_TOOL_GROUP, SKILL_TOOL_GROUP, 'ai', 'code', 'system_browser', 'filesystem', 'git', 'connectors']);
+const PERMISSION_TOOL_GROUPS = new Set([WORKSPACE_TOOL_GROUP, SKILL_TOOL_GROUP, 'ai', 'code', 'browser_cli', 'filesystem', 'git', 'connectors']);
 
 @Injectable()
 export class WorkspaceToolsPermissionsSeed {
