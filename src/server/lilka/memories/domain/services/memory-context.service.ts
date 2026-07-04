@@ -12,6 +12,8 @@ export type BuildMemoryContextInput = {
   query?: string;
 };
 
+const SCOPE_PRECEDENCE: MemoryScopeType[] = [MemoryScopeType.AGENT, MemoryScopeType.AGENCY, MemoryScopeType.PROJECT, MemoryScopeType.USER];
+
 @Injectable()
 export class MemoryContextService {
   constructor(private readonly repository: MemoryRepository) {}
@@ -20,32 +22,44 @@ export class MemoryContextService {
     const scopes = this.toScopes(input);
     if (scopes.length === 0) return '';
 
+    const searchTerm = input.query?.trim();
     const results = await Promise.all(
       scopes.map(async (scope) => {
-        const [setting, profile, memories] = await Promise.all([
-          this.repository.findScopeSetting(scope),
-          this.repository.findProfile(scope),
-          this.repository.queryMemories({ ...scope, active: true, take: 5 }),
-        ]);
-        return { scope, setting, profile, memories };
+        const setting = await this.repository.findScopeSetting(scope);
+        const maxEntries = setting?.maxContextEntries ?? 12;
+        const profile = await this.repository.findProfile(scope);
+        let memories = searchTerm ? await this.repository.queryMemories({ ...scope, active: true, query: searchTerm, take: maxEntries }) : [];
+        if (memories.length === 0) {
+          memories = await this.repository.queryMemories({
+            ...scope,
+            active: true,
+            take: Math.min(maxEntries, 8),
+          });
+        }
+        return { scope, setting, profile, memories, maxEntries };
       }),
     );
 
     const sections: string[] = [];
+    const activeScopeLines: string[] = [];
 
     for (const { scope, setting, profile, memories } of results) {
       if (setting?.enabled === false) continue;
       if ((!profile?.active || !profile.content.trim()) && memories.length === 0) continue;
 
+      activeScopeLines.push(this.formatActiveScope(scope));
       const lines = [`### Escopo: ${scope.scopeType}${scope.scopeId ? `/${scope.scopeId}` : ''}`];
 
       if (profile?.active && profile.content.trim()) {
-        lines.push('#### Memória Consolidada (Diretrizes & Metodologia)');
+        lines.push('#### Memória principal (injetada — siga estas diretrizes)');
         lines.push(profile.content.trim());
       }
 
       if (memories.length > 0) {
-        lines.push('#### Memórias Granulares Recentes (Contexto Imediato)');
+        const label = searchTerm
+          ? '#### Memórias granulares relevantes (amostra — use query_memories para buscar mais)'
+          : '#### Memórias granulares recentes (amostra — use query_memories para buscar mais)';
+        lines.push(label);
         for (const memory of memories) {
           lines.push(`- **${memory.title}**: ${memory.content}`);
         }
@@ -55,13 +69,29 @@ export class MemoryContextService {
     }
 
     if (sections.length === 0) return '';
+
     return [
-      '# Arquivo de memória principal do contexto atual',
-      'Use estas memórias como complemento obrigatório do system prompt. Elas descrevem preferências, convenções, decisões arquiteturais e correções duráveis para os escopos ativos.',
-      'Siga estritamente as diretrizes da "Memória Consolidada" e use as "Memórias Granulares Recentes" para entender o trabalho em andamento e decisões tomadas ultimamente.',
-      'Quando houver conflito, prefira o escopo mais específico para a execução atual: agente > agência > projeto > usuário/global.',
+      '# MemPalace — contexto de memória desta execução',
+      '',
+      '## Escopos ativos',
+      ...activeScopeLines.map((line) => `- ${line}`),
+      '',
+      '## Como usar',
+      '- **Memória principal**: diretrizes consolidadas e obrigatórias para este contexto.',
+      '- **Memórias granulares abaixo**: amostra recente ou relacionada ao pedido atual. Não é o arquivo completo.',
+      '- **Busca adicional**: quando precisar de fatos, decisões ou correções que não aparecem abaixo, chame `query_memories` ou `search_memories` filtrando pelo escopo adequado.',
+      '- **Precedência em conflito**: agente > agência > projeto > usuário/global.',
+      '',
+      '## Conteúdo por escopo',
       ...sections,
-    ].join('\n\n');
+    ].join('\n');
+  }
+
+  private formatActiveScope(scope: MemoryScope): string {
+    const label = scope.scopeId ? `${scope.scopeType}/${scope.scopeId}` : `${scope.scopeType}/global`;
+    const precedence = SCOPE_PRECEDENCE.indexOf(scope.scopeType);
+    const rank = precedence >= 0 ? SCOPE_PRECEDENCE.length - precedence : 0;
+    return `${label} (prioridade ${rank})`;
   }
 
   private toScopes(input: BuildMemoryContextInput): MemoryScope[] {

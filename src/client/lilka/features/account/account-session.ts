@@ -1,16 +1,11 @@
 export const MOCK_USER_STORAGE_KEY = 'lilka:mock-user';
-export const MOCK_API_CONNECTION_STORAGE_KEY = 'lilka:mock-api-connection';
+
+export type MockAuthProvider = 'email' | 'google' | 'facebook';
 
 export interface MockUser {
   email: string;
   name: string;
-}
-
-export interface MockApiConnection {
-  connected: boolean;
-  endpoint: string;
-  tokenPreview: string;
-  connectedAt: string;
+  provider: MockAuthProvider;
 }
 
 function readJson<T>(key: string): T | null {
@@ -45,18 +40,24 @@ export function saveMockUser(user: MockUser | null) {
   writeJson(MOCK_USER_STORAGE_KEY, user);
 }
 
-export function readMockApiConnection(): MockApiConnection | null {
-  const connection = readJson<MockApiConnection>(MOCK_API_CONNECTION_STORAGE_KEY);
-  if (!connection?.endpoint) return null;
-  return connection;
-}
-
-export function saveMockApiConnection(connection: MockApiConnection | null) {
-  writeJson(MOCK_API_CONNECTION_STORAGE_KEY, connection);
-}
-
-export function tokenPreview(token: string): string {
-  const trimmed = token.trim();
-  if (trimmed.length <= 8) return '••••••••';
-  return `${trimmed.slice(0, 4)}…${trimmed.slice(-4)}`;
+export function mockUserForProvider(provider: MockAuthProvider): MockUser {
+  if (provider === 'google') {
+    return {
+      name: 'Usuário Google',
+      email: 'usuario@gmail.com',
+      provider: 'google',
+    };
+  }
+  if (provider === 'facebook') {
+    return {
+      name: 'Usuário Facebook',
+      email: 'usuario@facebook.com',
+      provider: 'facebook',
+    };
+  }
+  return {
+    name: 'Usuário Lilka',
+    email: 'usuario@lilka.local',
+    provider: 'email',
+  };
 }

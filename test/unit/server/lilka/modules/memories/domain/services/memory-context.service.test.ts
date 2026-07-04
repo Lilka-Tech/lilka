@@ -39,13 +39,51 @@ describe('MemoryContextService', () => {
       { scopeType: MemoryScopeType.USER, scopeId: null },
       { scopeType: MemoryScopeType.PROJECT, scopeId: projectId },
     ]);
-    expect(context).toContain('# Arquivo de memória principal');
+    expect(context).toContain('# MemPalace — contexto de memória desta execução');
+    expect(context).toContain('## Escopos ativos');
+    expect(context).toContain('query_memories');
     expect(context).toContain('### Escopo: user');
-    expect(context).toContain('#### Memória Consolidada');
+    expect(context).toContain('#### Memória principal');
     expect(context).toContain('Prefere respostas diretas.');
     expect(context).toContain('### Escopo: project/00000000-0000-0000-0000-000000000001');
-    expect(context).toContain('#### Memórias Granulares Recentes');
+    expect(context).toContain('#### Memórias granulares');
     expect(context).toContain('**Fix Bug**: Fixed the auth bug.');
+  });
+
+  it('prefers query-matched granular memories when a search term is provided', async () => {
+    const queries: any[] = [];
+    const service = createService({
+      findProfile: async () => null,
+      queryMemories: async (input: any) => {
+        queries.push(input);
+        if (input.query === 'auth') {
+          return [{ title: 'Auth fix', content: 'Use JWT refresh tokens.' }];
+        }
+        return [{ title: 'Recent', content: 'Unrelated recent memory.' }];
+      },
+    });
+
+    const context = await service.build({
+      projectId: '00000000-0000-0000-0000-000000000001',
+      query: 'auth',
+    });
+
+    expect(queries[0]).toMatchObject({ query: 'auth', scopeType: MemoryScopeType.USER });
+    expect(context).toContain('Auth fix');
+    expect(context).not.toContain('Unrelated recent memory.');
+  });
+
+  it('respects maxContextEntries from scope settings', async () => {
+    const service = createService({
+      findScopeSetting: async () => ({ enabled: true, maxContextEntries: 3 }),
+      findProfile: async () => null,
+      queryMemories: async (input: any) => {
+        expect(input.take).toBe(3);
+        return [];
+      },
+    });
+
+    await service.build({ agentId: '00000000-0000-0000-0000-000000000002' });
   });
 
   it('skips disabled scope settings', async () => {

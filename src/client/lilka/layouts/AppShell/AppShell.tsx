@@ -31,10 +31,6 @@ const MarketPage = lazy(() => import('@/client/lilka/features/console/views/Mark
 const BrowserPage = lazy(() => import('@/client/lilka/features/browser/BrowserPage.js').then((m) => ({ default: m.BrowserPage })));
 const ConnectorsPage = lazy(() => import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage })));
 const LoginPage = lazy(() => import('@/client/lilka/features/account/LoginPage.js').then((m) => ({ default: m.LoginPage })));
-const AccountPreferencesPage = lazy(() =>
-  import('@/client/lilka/features/account/AccountPreferencesPage.js').then((m) => ({ default: m.AccountPreferencesPage })),
-);
-const AccountApiPage = lazy(() => import('@/client/lilka/features/account/AccountApiPage.js').then((m) => ({ default: m.AccountApiPage })));
 
 const isAppMode = (value: string): value is AppMode => (APP_MODES as readonly string[]).includes(value);
 
@@ -278,22 +274,6 @@ function AppShellRoutes() {
               element={
                 <Suspense fallback={<RouteFallback title="Abrindo login" />}>
                   <LoginPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/account/preferences"
-              element={
-                <Suspense fallback={<RouteFallback title="Abrindo preferências" />}>
-                  <AccountPreferencesPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/account/api"
-              element={
-                <Suspense fallback={<RouteFallback title="Abrindo conta da API" />}>
-                  <AccountApiPage />
                 </Suspense>
               }
             />

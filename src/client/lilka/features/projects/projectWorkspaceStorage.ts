@@ -3,7 +3,7 @@ import type { ProjectWorkspaceTab } from './types';
 const LAST_TAB_PREFIX = 'lilka:project:';
 const LAST_TAB_SUFFIX = ':lastTab';
 
-const VALID_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'cowork', 'harness', 'browser', 'providers', 'recordings', 'settings']);
+const VALID_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'cowork', 'harness', 'browser', 'memories', 'providers', 'recordings', 'settings']);
 
 export function readProjectLastTab(projectId: string): ProjectWorkspaceTab {
   try {

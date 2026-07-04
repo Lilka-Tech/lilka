@@ -5,7 +5,13 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { appModePath } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
-import { type ConsoleNavId, OPEN_COMMAND_PALETTE_EVENT, readStoredConsoleNav, writeStoredConsoleNav } from '@/client/lilka/layouts/ConsoleSidebar';
+import {
+  type ConsoleNavId,
+  OPEN_COMMAND_PALETTE_EVENT,
+  parseConsoleNavFromParam,
+  readStoredConsoleNav,
+  writeStoredConsoleNav,
+} from '@/client/lilka/layouts/ConsoleSidebar';
 import { CONSOLE_NAV_ITEMS } from '@/client/lilka/layouts/ConsoleSidebar/ConsoleSidebar.helpers';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { AiView } from './views/AiView';
@@ -273,7 +279,7 @@ const CONSOLE_NAV_META: Record<ConsoleNavId, { label: string; description: strin
   },
   improvements: {
     label: 'Melhorias',
-    description: 'Revise, aplique ou rejeite propostas do Improvement Manager.',
+    description: 'Propostas do Improvement Manager, agendamento Self Improvement e aprovação automática.',
   },
   appearance: {
     label: 'Aparência',
@@ -289,7 +295,7 @@ const CONSOLE_NAV_META: Record<ConsoleNavId, { label: string; description: strin
   },
 };
 
-function renderConsoleView(nav: ConsoleNavId, initialProposalId: string | null): ReactNode {
+function renderConsoleView(nav: ConsoleNavId, initialProposalId: string | null, initialTriggerId: string | null): ReactNode {
   switch (nav) {
     case 'skills':
       return <SkillsView />;
@@ -298,7 +304,7 @@ function renderConsoleView(nav: ConsoleNavId, initialProposalId: string | null):
     case 'commands':
       return <CommandsView />;
     case 'triggers':
-      return <TriggersView />;
+      return <TriggersView initialTriggerId={initialTriggerId} />;
     case 'memories':
       return <MemoriesView />;
     case 'improvements':
@@ -322,15 +328,17 @@ export function ConsolePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { setMode } = useAppMode();
-  const [consoleNav, setConsoleNav] = useState<ConsoleNavId>(() => {
-    const nav = searchParams.get('nav');
-    if (nav === 'improvements') return 'improvements';
-    return readStoredConsoleNav();
-  });
+  const [consoleNav, setConsoleNav] = useState<ConsoleNavId>(() => parseConsoleNavFromParam(searchParams.get('nav')) ?? readStoredConsoleNav());
   const initialProposalId = searchParams.get('proposal');
+  const initialTriggerId = searchParams.get('trigger');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const activeMeta = CONSOLE_NAV_META[consoleNav];
-  const activeView = useMemo(() => renderConsoleView(consoleNav, initialProposalId), [consoleNav, initialProposalId]);
+  const activeView = useMemo(() => renderConsoleView(consoleNav, initialProposalId, initialTriggerId), [consoleNav, initialProposalId, initialTriggerId]);
+
+  useEffect(() => {
+    const navFromParams = parseConsoleNavFromParam(searchParams.get('nav'));
+    if (navFromParams) setConsoleNav(navFromParams);
+  }, [searchParams]);
 
   const handleNavChange = useCallback((next: ConsoleNavId) => {
     setConsoleNav(next);

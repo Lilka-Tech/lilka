@@ -24,6 +24,17 @@ export const CONSOLE_NAV_STORAGE_KEY = 'lilka:consoleNav';
 export const DEFAULT_CONSOLE_NAV: ConsoleNavId = 'skills';
 export const OPEN_COMMAND_PALETTE_EVENT = 'lilka:openCommandPalette';
 
+export const parseConsoleNavFromParam = (value: string | null): ConsoleNavId | null => {
+  return isConsoleNavId(value) ? value : null;
+};
+
+export const consoleSectionPath = (nav: ConsoleNavId, params?: { proposal?: string | null; trigger?: string | null }): string => {
+  const search = new URLSearchParams({ nav });
+  if (params?.proposal) search.set('proposal', params.proposal);
+  if (params?.trigger) search.set('trigger', params.trigger);
+  return `/console?${search.toString()}`;
+};
+
 const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
   value === 'skills' ||
   value === 'mcp' ||
@@ -38,8 +49,7 @@ const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
 export const readStoredConsoleNav = (): ConsoleNavId => {
   try {
     const raw = localStorage.getItem(CONSOLE_NAV_STORAGE_KEY);
-    if (raw === 'agencies' || raw === 'agents' || raw === 'remoteAccess' || raw === 'gitStatus' || raw === 'market')
-      return DEFAULT_CONSOLE_NAV;
+    if (raw === 'agencies' || raw === 'agents' || raw === 'remoteAccess' || raw === 'gitStatus' || raw === 'market') return DEFAULT_CONSOLE_NAV;
     if (raw === 'settings') return 'appearance';
     return isConsoleNavId(raw) ? raw : DEFAULT_CONSOLE_NAV;
   } catch {

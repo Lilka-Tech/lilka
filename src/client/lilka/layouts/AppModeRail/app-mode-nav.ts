@@ -8,16 +8,23 @@ export interface AppModeNavItem {
   path: string;
 }
 
+/** Electron titlebar primary navigation (Console lives in the profile menu). */
 export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'scout', label: 'Chat', icon: 'Chat', path: '/chat' },
   { id: 'forge', label: 'Código', icon: 'Code', path: '/code' },
   { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
   { id: 'agents', label: 'Agentes', icon: 'Agents', path: '/agents' },
   { id: 'agencies', label: 'Agências', icon: 'Agency', path: '/agencies' },
-  { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
   { id: 'cowork', label: 'Arquivos', icon: 'Cowork', path: '/cowork' },
   { id: 'browser', label: 'Navegador', icon: 'Web', path: '/browser' },
 ];
+
+export const CONSOLE_NAV_ITEM: AppModeNavItem = {
+  id: 'console',
+  label: 'Console',
+  icon: 'Box',
+  path: '/console',
+};
 
 /** Shown on the right side of the Electron titlebar. */
 export const ELECTRON_TITLEBAR_ACTION_ITEMS: readonly AppModeNavItem[] = [
@@ -25,17 +32,21 @@ export const ELECTRON_TITLEBAR_ACTION_ITEMS: readonly AppModeNavItem[] = [
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
 
-/** Full list for the floating web dock (includes inbox + marketplace). */
+/** Full list for the floating web dock. */
 export const WEB_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
-  ...APP_MODE_NAV_ITEMS.slice(0, 6),
+  ...APP_MODE_NAV_ITEMS.slice(0, 5),
+  CONSOLE_NAV_ITEM,
   { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
-  ...APP_MODE_NAV_ITEMS.slice(6),
+  ...APP_MODE_NAV_ITEMS.slice(5),
 ];
 
+function allNavItems(): readonly AppModeNavItem[] {
+  return [...APP_MODE_NAV_ITEMS, CONSOLE_NAV_ITEM, ...ELECTRON_TITLEBAR_ACTION_ITEMS];
+}
+
 export function appModePath(mode: AppMode): string {
-  const all = [...APP_MODE_NAV_ITEMS, ...ELECTRON_TITLEBAR_ACTION_ITEMS];
-  return all.find((item) => item.id === mode)?.path ?? '/chat';
+  return allNavItems().find((item) => item.id === mode)?.path ?? '/chat';
 }
 
 export function appModeFromPathSegment(segment: string | undefined): AppMode | null {
@@ -47,7 +58,6 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs') return 'console';
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';
   if (segment === 'inbox') return 'inbox';
-  const all = [...APP_MODE_NAV_ITEMS, ...ELECTRON_TITLEBAR_ACTION_ITEMS];
-  const item = all.find((candidate) => candidate.id === segment);
+  const item = allNavItems().find((candidate) => candidate.id === segment);
   return item?.id ?? null;
 }

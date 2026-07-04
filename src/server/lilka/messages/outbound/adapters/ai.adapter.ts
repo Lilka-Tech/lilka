@@ -656,7 +656,13 @@ export class AiAdapter implements AiContract {
   private formatMemoryContext(memoryContext?: string): string {
     const trimmed = memoryContext?.trim();
     if (!trimmed) return '';
-    return `Addendum de memória:\n${trimmed}`;
+    return [
+      '## MemPalace (memória persistente)',
+      'O bloco abaixo veio do MemPalace e complementa seu system prompt.',
+      'Trate cada "Memória principal" como diretriz obrigatória.',
+      'As memórias granulares são uma amostra; use query_memories ou search_memories quando precisar de contexto adicional.',
+      trimmed,
+    ].join('\n\n');
   }
 
   private formatConversationContext(conversationContext?: string): string {

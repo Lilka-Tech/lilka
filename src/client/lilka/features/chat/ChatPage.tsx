@@ -18,7 +18,6 @@ import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { CHAT_CONTENT_MAX_WIDTH } from './chatLayout';
 import { type ChatAction, ChatActionsMenu } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment } from './components/ChatComposer';
@@ -613,7 +612,13 @@ function ActiveChatPane({
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <MemoriesBadge conversationId={conversation.id} kind={conversation.kind} targetId={conversationTargetId} />
+          <MemoriesBadge
+            conversationId={conversation.id}
+            kind={conversation.kind}
+            targetId={conversationTargetId}
+            projectId={projectScope?.projectId}
+            agentId={selectedAssistant?.id}
+          />
           <ChatActionsMenu onAction={handleMenuAction} canManageAgent={canManageAgent} />
         </div>
       </div>
@@ -836,15 +841,37 @@ function EmptyState({
   );
 }
 
-function MemoriesBadge({ conversationId, kind, targetId }: { conversationId: string; kind?: string; targetId?: string }) {
-  const scopeType = kind === ConversationKind.AGENT ? MemoryScopeType.AGENT : kind === ConversationKind.AGENCY ? MemoryScopeType.AGENCY : undefined;
-  const memoriesQuery = trpc.memoryRouter.queryMemories.useQuery(
-    { active: true, ...(scopeType && targetId ? { scopeType, scopeId: targetId } : {}) },
+function MemoriesBadge({
+  conversationId,
+  kind,
+  targetId,
+  projectId,
+  agentId,
+}: {
+  conversationId: string;
+  kind?: string;
+  targetId?: string;
+  projectId?: string;
+  agentId?: string;
+}) {
+  const agencyId = kind === ConversationKind.AGENCY ? targetId : undefined;
+  const resolvedAgentId = kind === ConversationKind.AGENT ? targetId : agentId;
+  const contextQuery = trpc.memoryRouter.buildMemoryContext.useQuery(
+    {
+      projectId: projectId ?? null,
+      agencyId: agencyId ?? null,
+      agentId: resolvedAgentId ?? null,
+      query: '',
+    },
     { enabled: !!conversationId, staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS },
   );
-  const memoriesCount = memoriesQuery.data?.length ?? 0;
+  const hasMemory = Boolean(contextQuery.data?.context?.trim());
 
-  if (memoriesCount === 0) return null;
+  if (!hasMemory) return null;
 
-  return <span className="text-[11px] text-fg-muted inline-flex items-center gap-[3px] ml-2">🧠 {memoriesCount} memórias</span>;
+  return (
+    <span className="text-[11px] text-fg-muted inline-flex items-center gap-[3px] ml-2" title="MemPalace injetado nesta conversa">
+      🧠 MemPalace
+    </span>
+  );
 }
