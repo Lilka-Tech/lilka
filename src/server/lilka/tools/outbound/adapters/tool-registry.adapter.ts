@@ -4,6 +4,7 @@ import type { ToolDefinition, ToolExecuteIn } from '../../domain/types/tool.type
 import { InstructionTools, MetaDiscoveryTools } from '../tools/runtime';
 import { BackgroundProcessTools } from '../tools/system/ai/background-process.tools';
 import { SubagentTools } from '../tools/system/ai/subagent.tools';
+import { TranscriptionToolsProvider } from '../tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from '../tools/system/bash/shell.tools';
 import { CodeToolsProvider } from '../tools/system/code/code.tools';
 import { AstGrepToolsProvider } from '../tools/system/code/ast-grep.tools';
@@ -42,9 +43,11 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly lspToolsProvider: LspToolsProvider,
     private readonly dapToolsProvider: DapToolsProvider,
     private readonly browserToolsProvider: BrowserToolsProvider,
+    private readonly transcriptionToolsProvider: TranscriptionToolsProvider,
   ) {
     this.tools = {
       ...this.httpToolsProvider.build(),
+      ...this.transcriptionToolsProvider.build(),
       ...this.shellToolsProvider.build(),
       ...JsonTools,
       ...MathTools,

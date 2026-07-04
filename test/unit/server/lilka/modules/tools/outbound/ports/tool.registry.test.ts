@@ -23,6 +23,8 @@ import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system
 import { LspToolsProvider } from '@/server/lilka/tools/outbound/tools/system/lsp/lsp.tools';
 import { DapToolsProvider } from '@/server/lilka/tools/outbound/tools/system/dap/dap.tools';
 import { BrowserToolsProvider } from '@/server/lilka/tools/outbound/tools/system/browser/browser.tools';
+import { TranscriptionToolsProvider } from '@/server/lilka/tools/outbound/tools/system/ai/transcription.tools';
+import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -63,6 +65,7 @@ const buildRegistry = () => {
   const lspTools = new LspToolsProvider();
   const dapTools = new DapToolsProvider();
   const browserTools = new BrowserToolsProvider({} as any);
+  const transcriptionTools = new TranscriptionToolsProvider({ transcribeAudio: async () => ({}), transcribeVideo: async () => ({}) } as TranscriptionService);
 
   return new ToolRegistry(
     httpTools, 
@@ -77,7 +80,8 @@ const buildRegistry = () => {
     astGrepTools,
     lspTools,
     dapTools,
-    browserTools
+    browserTools,
+    transcriptionTools,
   );
 };
 
@@ -92,6 +96,8 @@ describe('ToolRegistry', () => {
     expect(all.calculate).toBeDefined();
     expect(all.http_request).toBeDefined();
     expect(all.run_shell).toBeDefined();
+    expect(all.transcribe_audio).toBeDefined();
+    expect(all.transcribe_video).toBeDefined();
   });
 
   it('registers and unregisters tools', () => {

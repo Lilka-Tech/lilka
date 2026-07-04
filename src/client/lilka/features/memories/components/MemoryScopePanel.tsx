@@ -1,0 +1,249 @@
+import { Brain } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import { useMemo, useState } from 'react';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { trpc } from '@/client/lilka/service';
+import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { useMemoryNameMaps } from '../hooks/useMemoryNameMaps';
+import { formatScopeLabel, memoryEntryStyle, memoryLabelStyle, scopeInjectionHints, scopeTypeLabels } from '../memoryUiShared';
+import { MemoryExplainerCard } from './MemoryExplainerCard';
+import { MemoryInjectionPreview } from './MemoryInjectionPreview';
+
+const selectorStyle: CSSProperties = {
+  padding: '12px 16px',
+  borderBottom: '1px solid var(--lk-border)',
+  display: 'flex',
+  gap: 10,
+  flexWrap: 'wrap',
+  alignItems: 'flex-end',
+  background: 'var(--lk-panel)',
+};
+
+const fieldStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 };
+
+const scopeTypes = [MemoryScopeType.USER, MemoryScopeType.PROJECT, MemoryScopeType.AGENCY, MemoryScopeType.AGENT] as const;
+type ScopeType = (typeof scopeTypes)[number];
+
+export type MemoryScopeSelection = {
+  scopeType: ScopeType;
+  scopeId: string;
+  effectiveScopeId: string | null;
+  needsScopeId: boolean;
+  ready: boolean;
+  options: Array<{ id: string; name: string }>;
+  setScopeType: (next: ScopeType) => void;
+  setScopeId: (next: string) => void;
+};
+
+export function useMemoryScopeSelection(initialScopeType: ScopeType = MemoryScopeType.USER, fixedScopeId?: string | null): MemoryScopeSelection {
+  const [scopeType, setScopeTypeState] = useState<ScopeType>(initialScopeType);
+  const [scopeId, setScopeIdState] = useState(fixedScopeId ?? '');
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const projectsQuery = trpc.projectRouter.queryProjects.useQuery();
+
+  const options = useMemo(() => {
+    if (scopeType === MemoryScopeType.AGENT) return (agentsQuery.data ?? []).map((item) => ({ id: item.id, name: item.name }));
+    if (scopeType === MemoryScopeType.AGENCY) return (agenciesQuery.data ?? []).map((item) => ({ id: item.id, name: item.name }));
+    if (scopeType === MemoryScopeType.PROJECT) return (projectsQuery.data ?? []).map((item) => ({ id: item.id, name: item.name }));
+    return [];
+  }, [agenciesQuery.data, agentsQuery.data, projectsQuery.data, scopeType]);
+
+  const lockedScopeId = fixedScopeId ?? null;
+  const effectiveScopeId = scopeType === MemoryScopeType.USER ? null : (lockedScopeId ?? (scopeId || null));
+  const needsScopeId = scopeType !== MemoryScopeType.USER && lockedScopeId == null;
+  const ready = !needsScopeId || Boolean(effectiveScopeId);
+
+  return {
+    scopeType,
+    setScopeType: (next: ScopeType) => {
+      if (fixedScopeId != null && next !== initialScopeType) return;
+      setScopeTypeState(next);
+      if (fixedScopeId == null) setScopeIdState('');
+    },
+    scopeId: lockedScopeId ?? scopeId,
+    setScopeId: (next: string) => {
+      if (fixedScopeId != null) return;
+      setScopeIdState(next);
+    },
+    effectiveScopeId,
+    needsScopeId,
+    ready,
+    options,
+  };
+}
+
+type MemoryScopeSelectorProps = {
+  scope: MemoryScopeSelection;
+  locked?: boolean;
+};
+
+export function MemoryScopeSelector({ scope, locked = false }: MemoryScopeSelectorProps) {
+  const nameMaps = useMemoryNameMaps();
+  const label =
+    scope.ready && scope.scopeType !== MemoryScopeType.USER
+      ? formatScopeLabel(scope.scopeType, scope.effectiveScopeId, nameMaps)
+      : scopeTypeLabels[scope.scopeType];
+
+  return (
+    <div style={selectorStyle}>
+      {!locked && (
+        <>
+          <label style={{ ...fieldStyle, flex: '0 1 180px' }}>
+            <span style={memoryLabelStyle}>Escopo</span>
+            <select
+              value={scope.scopeType}
+              onChange={(event) => scope.setScopeType(event.target.value as ScopeType)}
+              style={inputStyle}
+              aria-label="Escopo da memória"
+            >
+              {scopeTypes.map((type) => (
+                <option key={type} value={type}>
+                  {scopeTypeLabels[type]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {scope.needsScopeId && (
+            <label style={{ ...fieldStyle, flex: '1 1 280px' }}>
+              <span style={memoryLabelStyle}>Alvo</span>
+              <select value={scope.scopeId} onChange={(event) => scope.setScopeId(event.target.value)} style={inputStyle} aria-label="Alvo da memória">
+                <option value="">Selecione</option>
+                {scope.options.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </>
+      )}
+      {locked && (
+        <div style={{ ...fieldStyle, flex: '1 1 240px' }}>
+          <span style={memoryLabelStyle}>Escopo fixo</span>
+          <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)' }}>{label}</div>
+        </div>
+      )}
+      <InlineStatus compact>{scopeInjectionHints[scope.scopeType]}</InlineStatus>
+    </div>
+  );
+}
+
+type MemoryScopeDetailProps = {
+  scopeType: MemoryScopeType;
+  scopeId: string | null;
+  ready: boolean;
+  showExplainer?: boolean;
+  showInjectionPreview?: boolean;
+  projectIdForPreview?: string | null;
+  agencyIdForPreview?: string | null;
+  agentIdForPreview?: string | null;
+};
+
+export function MemoryScopeDetail({
+  scopeType,
+  scopeId,
+  ready,
+  showExplainer = false,
+  showInjectionPreview = true,
+  projectIdForPreview,
+  agencyIdForPreview,
+  agentIdForPreview,
+}: MemoryScopeDetailProps) {
+  const profileQuery = trpc.memoryRouter.queryProfiles.useQuery(ready ? { scopeType, scopeId } : undefined, { enabled: ready });
+  const memoriesQuery = trpc.memoryRouter.queryMemories.useQuery(
+    ready ? { scopeType, scopeId, active: true } : { scopeType: MemoryScopeType.USER, active: true },
+    { enabled: ready },
+  );
+
+  const profile = profileQuery.data?.[0];
+  const memories = memoriesQuery.data ?? [];
+
+  if (!ready) {
+    return <EmptyState icon={Brain} title="Escopo incompleto" description="Selecione um alvo para ver as memórias deste escopo." density="inline" />;
+  }
+
+  const previewProjectId = projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null);
+  const previewAgencyId = agencyIdForPreview ?? (scopeType === MemoryScopeType.AGENCY ? scopeId : null);
+  const previewAgentId = agentIdForPreview ?? (scopeType === MemoryScopeType.AGENT ? scopeId : null);
+
+  return (
+    <>
+      {showExplainer && <MemoryExplainerCard compact focus={scopeFocus(scopeType)} />}
+      {showInjectionPreview && <MemoryInjectionPreview projectId={previewProjectId} agencyId={previewAgencyId} agentId={previewAgentId} />}
+
+      <div style={memoryEntryStyle}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13, fontWeight: 700 }}>Memória principal</span>
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 600,
+              padding: '2px 7px',
+              borderRadius: 999,
+              background: 'var(--lk-accent-soft)',
+              color: 'var(--lk-accent)',
+            }}
+          >
+            injetada automaticamente
+          </span>
+          <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', marginLeft: 'auto' }}>v{profile?.version ?? 0}</span>
+        </div>
+        {profileQuery.isLoading && <InlineStatus compact>Carregando memória principal…</InlineStatus>}
+        {profile?.content?.trim() ? (
+          <>
+            <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{profile.content}</div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <InlineStatus compact>{profile.active ? 'Ativa' : 'Inativa'}</InlineStatus>
+              {profile.source && <InlineStatus compact>Fonte: {profile.source}</InlineStatus>}
+            </div>
+          </>
+        ) : (
+          <InlineStatus compact>O Memory Manager ainda não consolidou uma memória principal para este escopo.</InlineStatus>
+        )}
+      </div>
+
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 700 }}>Memórias granulares</span>
+          <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>{memories.length} entradas</span>
+        </div>
+        <InlineStatus compact style={{ marginBottom: 10 }}>
+          Leitura apenas. Agentes buscam entradas adicionais com <code>query_memories</code>. Uma amostra entra no prompt automaticamente.
+        </InlineStatus>
+        {memoriesQuery.isLoading && <InlineStatus>Carregando memórias granulares…</InlineStatus>}
+        {memoriesQuery.isError && <InlineStatus tone="error">Não foi possível carregar memórias.</InlineStatus>}
+        {!memoriesQuery.isLoading && !memoriesQuery.isError && memories.length === 0 && (
+          <EmptyState
+            icon={Brain}
+            title="Sem memórias granulares"
+            description="O Memory Manager ainda não registrou fatos ou correções para este escopo."
+            density="inline"
+          />
+        )}
+        <div style={{ display: 'grid', gap: 8 }}>
+          {memories.map((memory) => (
+            <div key={memory.id} style={memoryEntryStyle}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: memory.active ? 'var(--lk-ok)' : 'var(--lk-fg-4)' }} />
+                <span style={{ fontSize: 12.5, fontWeight: 650 }}>{memory.title}</span>
+                {memory.source && <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', marginLeft: 'auto' }}>{memory.source}</span>}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6, whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{memory.content}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function scopeFocus(scopeType: MemoryScopeType): 'global' | 'project' | 'agency' | 'agent' {
+  if (scopeType === MemoryScopeType.PROJECT) return 'project';
+  if (scopeType === MemoryScopeType.AGENCY) return 'agency';
+  if (scopeType === MemoryScopeType.AGENT) return 'agent';
+  return 'global';
+}

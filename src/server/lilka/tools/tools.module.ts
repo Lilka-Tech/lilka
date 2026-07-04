@@ -15,6 +15,7 @@ import { BackgroundProcessRegistry } from './domain/services/background-process-
 import { GitValidationService } from './domain/services/git-validation.service';
 import { HttpValidationService } from './domain/services/http-validation.service';
 import { ToolDiscoveryService } from './domain/services/tool-discovery.service';
+import { TranscriptionService } from './domain/services/transcription.service';
 import { WorkspaceToolDispatcher } from './domain/services/workspace-tool-dispatcher.service';
 import { CreateToolUseCase } from './domain/use-cases/create-tool.use-case';
 import { CreateToolGroupUseCase } from './domain/use-cases/create-tool-group.use-case';
@@ -51,6 +52,7 @@ import { DapToolsProvider } from './outbound/tools/system/dap/dap.tools';
 import { DapModule } from '../dap/dap.module';
 import { BrowserModule } from '../browser/browser.module';
 import { BrowserToolsProvider } from './outbound/tools/system/browser/browser.tools';
+import { TranscriptionToolsProvider } from './outbound/tools/system/ai/transcription.tools';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), GlobalModule, McpsModule, TerminalModule, LspModule, FilesystemModule, DapModule, BrowserModule],
@@ -102,6 +104,8 @@ import { BrowserToolsProvider } from './outbound/tools/system/browser/browser.to
     LspToolsProvider,
     DapToolsProvider,
     BrowserToolsProvider,
+    TranscriptionService,
+    TranscriptionToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     DiscoveryToolSetBuilder,

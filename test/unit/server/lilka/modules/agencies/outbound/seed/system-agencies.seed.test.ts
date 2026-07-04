@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  isLegacyImprovementCronTrigger,
   MEMORY_NOTIFICATION_STEP_DESCRIPTION,
   NOTIFICATION_STEP_NAME,
   SELF_IMPROVEMENT_NOTIFICATION_STEP_DESCRIPTION,
 } from '@/server/lilka/agencies/outbound/seed/system-agencies.seed';
-import { shouldMigrateImprovementManagerPrompt } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.seed';
 import { IMPROVEMENT_MANAGER_PROMPT_VERSION } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.prompt';
-import { shouldMigrateMemoryManagerPrompt } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
+import { shouldMigrateImprovementManagerPrompt } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.seed';
 import { MEMORY_MANAGER_PROMPT_VERSION } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
+import { shouldMigrateMemoryManagerPrompt } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 describe('system agency notification steps', () => {
   it('defines a shared notification step name', () => {
@@ -22,6 +24,30 @@ describe('system agency notification steps', () => {
   it('requires send_notification via subagent team in self improvement notification step', () => {
     expect(SELF_IMPROVEMENT_NOTIFICATION_STEP_DESCRIPTION).toContain('spawn_subagent_team');
     expect(SELF_IMPROVEMENT_NOTIFICATION_STEP_DESCRIPTION).toContain('send_notification');
+  });
+});
+
+describe('isLegacyImprovementCronTrigger', () => {
+  it('matches active orphan improvement manager cron triggers', () => {
+    expect(
+      isLegacyImprovementCronTrigger({
+        type: TriggerType.CRON,
+        agencyId: null,
+        name: 'Improvement Manager: Diariamente às 09:00',
+        isActive: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('ignores canonical self improvement cron triggers', () => {
+    expect(
+      isLegacyImprovementCronTrigger({
+        type: TriggerType.CRON,
+        agencyId: 'agency-id',
+        name: 'Self Improvement (daily)',
+        isActive: true,
+      }),
+    ).toBe(false);
   });
 });
 

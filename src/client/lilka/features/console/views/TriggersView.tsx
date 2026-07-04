@@ -133,7 +133,11 @@ const spacerStyle: CSSProperties = {
   flex: '1 1 80px',
 };
 
-export function TriggersView() {
+export interface TriggersViewProps {
+  initialTriggerId?: string | null;
+}
+
+export function TriggersView({ initialTriggerId = null }: TriggersViewProps) {
   const utils = trpc.useUtils();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -182,6 +186,7 @@ export function TriggersView() {
 
   const triggers = triggersQuery.data ?? [];
   const agencies = agenciesQuery.data ?? [];
+  const agencyNameById = useMemo(() => new Map(agencies.map((agency) => [agency.id, agency.name])), [agencies]);
   const selected = useMemo(() => triggers.find((trigger) => trigger.id === selectedId) ?? null, [selectedId, triggers]);
   const selectedName = selected ? triggerDisplayName(selected) : '';
   const cronValidation = trpc.triggerRouter.validateCronExpression.useQuery(
@@ -192,8 +197,12 @@ export function TriggersView() {
 
   useEffect(() => {
     if (isCreating) return;
+    if (initialTriggerId && triggers.some((trigger) => trigger.id === initialTriggerId)) {
+      setSelectedId(initialTriggerId);
+      return;
+    }
     if (!selected && triggers[0]) setSelectedId(triggers[0].id);
-  }, [isCreating, selected, triggers]);
+  }, [initialTriggerId, isCreating, selected, triggers]);
 
   useEffect(() => {
     if (isCreating) return;
@@ -309,6 +318,7 @@ export function TriggersView() {
             ) : (
               triggers.map((trigger) => {
                 const active = trigger.id === selectedId && !isCreating;
+                const agencyName = trigger.agencyId ? agencyNameById.get(trigger.agencyId) : null;
                 return (
                   <button
                     key={trigger.id}
@@ -336,6 +346,11 @@ export function TriggersView() {
                         <Chip tone={trigger.isActive ? 'ok' : 'default'}>{trigger.isActive ? 'Ativo' : 'Pausado'}</Chip>
                         <Chip>{typeLabel(trigger.type as TriggerType)}</Chip>
                       </span>
+                      {agencyName ? (
+                        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {agencyName}
+                        </span>
+                      ) : null}
                     </span>
                   </button>
                 );
@@ -508,6 +523,7 @@ export function TriggersView() {
             <aside style={{ ...panelStyle, display: 'grid', gap: 12, alignSelf: 'start' }}>
               <h3 style={{ margin: 0, fontSize: 13 }}>Resumo</h3>
               <SummaryLine label="Tipo" value={typeLabel(form.type)} />
+              <SummaryLine label="Agência" value={form.agencyId ? (agencyNameById.get(form.agencyId) ?? 'Agência não encontrada') : 'Não vinculada'} />
               <SummaryLine label="Disparo" value={triggerDescription(form)} />
               <SummaryLine label="Status" value={form.isActive ? 'Ativo' : 'Pausado'} />
             </aside>

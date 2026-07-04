@@ -11,6 +11,7 @@ import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
 import { ProjectCoworkPage } from './views/ProjectCoworkPage';
 import { ProjectHarnessView } from './views/ProjectHarnessView';
+import { ProjectMemoriesView } from './views/ProjectMemoriesView';
 import { ProjectProvidersView } from './views/ProjectProvidersView';
 import { ProjectRecordingsView } from './views/ProjectRecordingsView';
 import { ProjectSettingsView } from './views/ProjectSettingsView';
@@ -41,6 +42,7 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
     segment === 'cowork' ||
     segment === 'harness' ||
     segment === 'browser' ||
+    segment === 'memories' ||
     segment === 'providers' ||
     segment === 'recordings' ||
     segment === 'settings'
@@ -131,6 +133,7 @@ export function ProjectWorkspaceLayout() {
           <Route path="cowork" element={<ProjectCoworkPage />} />
           <Route path="harness" element={<ProjectHarnessView />} />
           <Route path="browser" element={<ProjectBrowserPage />} />
+          <Route path="memories" element={<ProjectMemoriesView />} />
           <Route path="providers/*" element={<ProjectProvidersView />} />
           <Route path="recordings" element={<ProjectRecordingsView />} />
           <Route path="settings" element={<ProjectSettingsView />} />

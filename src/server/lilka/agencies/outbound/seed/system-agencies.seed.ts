@@ -1,10 +1,11 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { IMPROVEMENT_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.seed';
 import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
-import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
+import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
@@ -80,6 +81,11 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
   },
 ];
 
+export function isLegacyImprovementCronTrigger(trigger: { type: TriggerType; agencyId: string | null; name: string | null; isActive: boolean }): boolean {
+  if (trigger.type !== TriggerType.CRON || trigger.agencyId || !trigger.isActive) return false;
+  return (trigger.name?.toLowerCase() ?? '').includes('improvement manager');
+}
+
 @Injectable()
 export class SystemAgenciesSeed implements OnApplicationBootstrap {
   constructor(
@@ -91,6 +97,7 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
     private readonly createTriggerUseCase: CreateTriggerUseCase,
     private readonly queryTriggersUseCase: QueryTriggersUseCase,
+    private readonly changeTriggerStatusUseCase: ChangeTriggerStatusUseCase,
   ) {}
 
   async onApplicationBootstrap() {
@@ -108,14 +115,20 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
       if (existing) {
         await this.ensureAgencyStructure(existing, agent.id, definition);
         await this.ensureCronTrigger(existing.id, definition);
+        if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
+          await this.reconcileLegacyImprovementCronTriggers(existing.id);
+        }
         continue;
       }
 
-      await this.seedAgency(agent.id, definition);
+      const seededAgency = await this.seedAgency(agent.id, definition);
+      if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
+        await this.reconcileLegacyImprovementCronTriggers(seededAgency.id);
+      }
     }
   }
 
-  private async seedAgency(agentId: string, definition: SystemAgencyDefinition): Promise<void> {
+  private async seedAgency(agentId: string, definition: SystemAgencyDefinition): Promise<AgencyEntity> {
     const agency = await this.createAgencyUseCase.execute({
       name: definition.name,
       description: definition.description,
@@ -147,6 +160,7 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
     });
 
     this.logger.info(`Seeded system agency "${definition.name}" with cron trigger "${definition.cronExpression}"`);
+    return agency;
   }
 
   private async ensureAgencyStructure(agency: AgencyEntity, agentId: string, definition: SystemAgencyDefinition): Promise<void> {
@@ -218,5 +232,17 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
       cronExpression: definition.cronExpression,
     });
     this.logger.info(`Added cron trigger for system agency "${definition.name}"`);
+  }
+
+  private async reconcileLegacyImprovementCronTriggers(selfImprovementAgencyId: string): Promise<void> {
+    const triggers = await this.queryTriggersUseCase.execute();
+    const hasCanonicalTrigger = triggers.some((trigger) => trigger.agencyId === selfImprovementAgencyId && trigger.type === TriggerType.CRON);
+    if (!hasCanonicalTrigger) return;
+
+    for (const trigger of triggers) {
+      if (!isLegacyImprovementCronTrigger(trigger)) continue;
+      await this.changeTriggerStatusUseCase.execute(trigger.id, false);
+      this.logger.info(`Deactivated legacy improvement cron trigger "${trigger.name ?? trigger.id}"`);
+    }
   }
 }

@@ -1,6 +1,12 @@
 import { type Auth0Client, createAuth0Client, type User } from '@auth0/auth0-spa-js';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { readMockUser, saveMockUser, type MockUser } from '../features/account/account-session';
+import {
+  mockUserForProvider,
+  readMockUser,
+  saveMockUser,
+  type MockAuthProvider,
+  type MockUser,
+} from '../features/account/account-session';
 import { env } from '../lib/env';
 import { setApiTokenGetter } from '../service';
 
@@ -12,7 +18,8 @@ interface AuthContextValue {
   isMockAuth: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
-  mockLogin: (input: MockUser) => void;
+  mockLogin: (input: { email: string; name: string }) => void;
+  mockSocialLogin: (provider: Exclude<MockAuthProvider, 'email'>) => void;
   getAccessToken: () => Promise<string | null>;
 }
 
@@ -27,15 +34,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState<User | MockUser | null>(null);
-  const [mockUser, setMockUser] = useState<MockUser | null>(() => readMockUser());
 
   const isAuthEnabled = Boolean(AUTH0_DOMAIN && AUTH0_CLIENT_ID);
   const isMockAuth = !isAuthEnabled;
 
   useEffect(() => {
     if (!isAuthEnabled) {
-      if (mockUser) {
-        setUser(mockUser);
+      const stored = readMockUser();
+      if (stored) {
+        setUser(stored);
         setIsAuthenticated(true);
       }
       setIsLoading(false);
@@ -68,13 +75,27 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     init();
   }, [isAuthEnabled]);
 
-  const mockLogin = useCallback((input: MockUser) => {
-    if (!isMockAuth) return;
-    saveMockUser(input);
-    setMockUser(input);
-    setUser(input);
+  const applyMockUser = useCallback((next: MockUser) => {
+    saveMockUser(next);
+    setUser(next);
     setIsAuthenticated(true);
-  }, [isMockAuth]);
+  }, []);
+
+  const mockLogin = useCallback(
+    (input: { email: string; name: string }) => {
+      if (!isMockAuth) return;
+      applyMockUser({ email: input.email, name: input.name, provider: 'email' });
+    },
+    [applyMockUser, isMockAuth],
+  );
+
+  const mockSocialLogin = useCallback(
+    (provider: Exclude<MockAuthProvider, 'email'>) => {
+      if (!isMockAuth) return;
+      applyMockUser(mockUserForProvider(provider));
+    },
+    [applyMockUser, isMockAuth],
+  );
 
   const login = useCallback(async () => {
     if (!client) return;
@@ -90,7 +111,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = useCallback(async () => {
     if (isMockAuth) {
       saveMockUser(null);
-      setMockUser(null);
       setUser(null);
       setIsAuthenticated(false);
       return;
@@ -116,8 +136,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [getAccessToken]);
 
   const value = useMemo(
-    () => ({ isAuthenticated, isLoading, user, isAuthEnabled, isMockAuth, login, logout, mockLogin, getAccessToken }),
-    [isAuthenticated, isLoading, user, isAuthEnabled, isMockAuth, login, logout, mockLogin, getAccessToken],
+    () => ({
+      isAuthenticated,
+      isLoading,
+      user,
+      isAuthEnabled,
+      isMockAuth,
+      login,
+      logout,
+      mockLogin,
+      mockSocialLogin,
+      getAccessToken,
+    }),
+    [isAuthenticated, isLoading, user, isAuthEnabled, isMockAuth, login, logout, mockLogin, mockSocialLogin, getAccessToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

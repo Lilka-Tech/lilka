@@ -525,17 +525,6 @@ body[data-electron="true"] .lk-electron-titlebar__profile-avatar {
   letter-spacing: 0.02em;
 }
 
-body[data-electron="true"] .lk-electron-titlebar__profile-dot {
-  position: absolute;
-  top: 4px;
-  right: 3px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--lk-warning, #d97706);
-  border: 1px solid var(--lk-panel);
-}
-
 body[data-electron="true"] button,
 body[data-electron="true"] input,
 body[data-electron="true"] textarea,
