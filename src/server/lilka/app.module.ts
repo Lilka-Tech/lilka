@@ -43,6 +43,8 @@ import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
 import { DapModule } from './dap/dap.module';
+import { BrowserModule } from './browser/browser.module';
+import { ConnectorsModule } from './connectors/connectors.module';
 
 const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
@@ -100,6 +102,8 @@ const DomainModules = [
   UserSettingsModule,
   PlaygroundModule,
   DapModule,
+  BrowserModule,
+  ConnectorsModule,
 ];
 
 function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {

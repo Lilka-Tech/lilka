@@ -30,6 +30,8 @@ const InboxPage = lazy(() => import('@/client/lilka/features/inbox/InboxPage.js'
 const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
 const PlaygroundPage = lazy(() => import('@/client/lilka/features/playground/index.js').then((m) => ({ default: m.PlaygroundPage })));
 const KnowledgePage = lazy(() => import('@/client/lilka/features/knowledge/KnowledgePage.js').then((m) => ({ default: m.KnowledgePage })));
+const BrowserPage = lazy(() => import('@/client/lilka/features/browser/BrowserPage.js').then((m) => ({ default: m.BrowserPage })));
+const ConnectorsPage = lazy(() => import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage })));
 
 const isAppMode = (value: string): value is AppMode => (APP_MODES as readonly string[]).includes(value);
 
@@ -264,6 +266,26 @@ function AppShellRoutes() {
                 <FeatureErrorBoundary feature="Knowledge">
                   <Suspense fallback={<RouteFallback title="Abrindo Conhecimento" />}>
                     <KnowledgePage />
+                  </Suspense>
+                </FeatureErrorBoundary>
+              }
+            />
+            <Route
+              path="/browser/*"
+              element={
+                <FeatureErrorBoundary feature="Browser">
+                  <Suspense fallback={<RouteFallback title="Abrindo Navegador" />}>
+                    <BrowserPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
+              }
+            />
+            <Route
+              path="/connectors/*"
+              element={
+                <FeatureErrorBoundary feature="Connectors">
+                  <Suspense fallback={<RouteFallback title="Abrindo Conectores" />}>
+                    <ConnectorsPage />
                   </Suspense>
                 </FeatureErrorBoundary>
               }

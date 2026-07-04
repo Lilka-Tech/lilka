@@ -152,6 +152,80 @@ const appRouter = t.router({
       .output(DeleteAppearanceThemeResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
+  browserRouter: t.router({
+    detectProfiles: publicProcedure
+      .output(z.array(
+      z.object({
+        browser: z.string(),
+        name: z.string(),
+        profilePath: z.string(),
+      }),
+    ))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    importProfile: publicProcedure
+      .input(z.object({
+  browser: z.string(),
+  profilePath: z.string(),
+  options: z.object({
+    cookies: z.boolean(),
+    bookmarks: z.boolean(),
+    history: z.boolean(),
+  }),
+}))
+      .output(z.object({
+      cookies: z.array(
+        z.object({
+          domain: z.string(),
+          name: z.string(),
+          value: z.string(),
+          path: z.string(),
+          secure: z.boolean(),
+          httpOnly: z.boolean(),
+          expirationDate: z.number().optional(),
+        }),
+      ),
+      bookmarks: z.array(
+        z.object({
+          title: z.string(),
+          url: z.string(),
+          folder: z.string().optional(),
+        }),
+      ),
+      history: z.array(
+        z.object({
+          title: z.string(),
+          url: z.string(),
+          visitCount: z.number(),
+          lastVisitTime: z.number(),
+        }),
+      ),
+    }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    reportCommandResult: publicProcedure
+      .input(z.object({
+  commandId: z.string(),
+  success: z.boolean(),
+  data: z.any().optional(),
+  error: z.string().optional(),
+}))
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribeCommands: publicProcedure
+      .output(z.object({
+  id: z.string(),
+  type: z.string(),
+  payload: z.object({
+    url: z.string().optional(),
+    selector: z.string().optional(),
+    text: z.string().optional(),
+    direction: z.string().optional(),
+    tabId: z.string().optional(),
+    html: z.string().optional(),
+    title: z.string().optional(),
+  }),
+}))
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   commandRouter: t.router({
     queryCommands: publicProcedure
       .output(CommandListResponseSchema)
@@ -175,6 +249,96 @@ const appRouter = t.router({
     deleteCommand: publicProcedure
       .input(DeleteCommandSchema)
       .output(CommandResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  connectorRouter: t.router({
+    listProviders: publicProcedure
+      .output(z.array(z.object({
+  slug: z.string(),
+  displayName: z.string(),
+  icon: z.string(),
+  category: z.string(),
+  authMethods: z.array(z.string()),
+  description: z.string(),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listConnections: publicProcedure
+      .output(z.array(z.object({
+  id: z.string(),
+  providerSlug: z.string(),
+  displayName: z.string(),
+  authMethod: z.string(),
+  status: z.string(),
+  accountLabel: z.string().optional(),
+  providerConfig: z.record(z.string(), z.unknown()).optional(),
+  oauthConnectionId: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getConnection: publicProcedure
+      .input(z.object({ id: z.string() }))
+      .output(z.object({
+  id: z.string(),
+  providerSlug: z.string(),
+  displayName: z.string(),
+  authMethod: z.string(),
+  status: z.string(),
+  accountLabel: z.string().optional(),
+  providerConfig: z.record(z.string(), z.unknown()).optional(),
+  oauthConnectionId: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+}).nullable())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createConnection: publicProcedure
+      .input(z.object({
+  providerSlug: z.string(),
+  displayName: z.string(),
+  authMethod: z.enum(['oauth', 'browser_session', 'api_key']),
+  oauthConnectionId: z.string().optional(),
+  providerConfig: z.record(z.string(), z.unknown()).optional(),
+  accountLabel: z.string().optional(),
+}))
+      .output(z.object({
+  id: z.string(),
+  providerSlug: z.string(),
+  displayName: z.string(),
+  authMethod: z.string(),
+  status: z.string(),
+  accountLabel: z.string().optional(),
+  providerConfig: z.record(z.string(), z.unknown()).optional(),
+  oauthConnectionId: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteConnection: publicProcedure
+      .input(z.object({ id: z.string() }))
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    testConnection: publicProcedure
+      .input(z.object({ id: z.string() }))
+      .output(z.object({ ok: z.boolean(), error: z.string().optional() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateConfig: publicProcedure
+      .input(z.object({
+  id: z.string(),
+  displayName: z.string().optional(),
+  providerConfig: z.record(z.string(), z.unknown()).optional(),
+}))
+      .output(z.object({
+  id: z.string(),
+  providerSlug: z.string(),
+  displayName: z.string(),
+  authMethod: z.string(),
+  status: z.string(),
+  accountLabel: z.string().optional(),
+  providerConfig: z.record(z.string(), z.unknown()).optional(),
+  oauthConnectionId: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+}))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   conversationTemplateRouter: t.router({

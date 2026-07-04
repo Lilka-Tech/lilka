@@ -22,6 +22,7 @@ import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/co
 import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
 import { LspToolsProvider } from '@/server/lilka/tools/outbound/tools/system/lsp/lsp.tools';
 import { DapToolsProvider } from '@/server/lilka/tools/outbound/tools/system/dap/dap.tools';
+import { BrowserToolsProvider } from '@/server/lilka/tools/outbound/tools/system/browser/browser.tools';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -61,6 +62,7 @@ const buildRegistry = () => {
   const astGrepTools = new AstGrepToolsProvider();
   const lspTools = new LspToolsProvider();
   const dapTools = new DapToolsProvider();
+  const browserTools = new BrowserToolsProvider({} as any);
 
   return new ToolRegistry(
     httpTools, 
@@ -74,7 +76,8 @@ const buildRegistry = () => {
     codeTools,
     astGrepTools,
     lspTools,
-    dapTools
+    dapTools,
+    browserTools
   );
 };
 

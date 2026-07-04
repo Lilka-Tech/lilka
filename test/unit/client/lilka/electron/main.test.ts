@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, type Mock, mock } from 'bun:test';
 // --- Electron mocks ---
 
 type AppEventHandler = () => void;
-type IpcHandler = () => string;
+type IpcHandler = (...args: any[]) => any;
 
 // Track event handlers registered via app.on / app.whenReady
 const appEventHandlers: Record<string, AppEventHandler[]> = {};
@@ -63,10 +63,17 @@ const mockShell = {
   openPath: mock(async (_path: string) => ''),
 };
 
+const mockBrowserSession = {
+  cookies: {
+    set: mock(async (_cookie: unknown) => {}),
+  },
+};
+
 const mockSession = {
   defaultSession: {
     setDisplayMediaRequestHandler: mock((_handler: unknown) => {}),
   },
+  fromPartition: mock((_partition: string) => mockBrowserSession),
 };
 
 const mockDesktopCapturer = {
@@ -75,6 +82,14 @@ const mockDesktopCapturer = {
 
 const mockSystemPreferences = {
   getMediaAccessStatus: mock((_type: string) => 'granted'),
+};
+
+const mockWebContents = {
+  fromId: mock((_id: number) => ({
+    capturePage: mock(async () => ({
+      toDataURL: () => 'data:image/png;base64,mocked_image_data',
+    })),
+  })),
 };
 
 // Register the electron mock BEFORE importing main.ts
@@ -90,6 +105,7 @@ mock.module('electron', () => ({
     session: mockSession,
     desktopCapturer: mockDesktopCapturer,
     systemPreferences: mockSystemPreferences,
+    webContents: mockWebContents,
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -100,6 +116,7 @@ mock.module('electron', () => ({
   session: mockSession,
   desktopCapturer: mockDesktopCapturer,
   systemPreferences: mockSystemPreferences,
+  webContents: mockWebContents,
 }));
 
 // --- Helpers ---
@@ -114,6 +131,8 @@ function resetState() {
   mockApp.quit.mockClear();
   mockApp.getVersion.mockClear();
   mockIpcMain.handle.mockClear();
+  mockSession.fromPartition.mockClear();
+  mockBrowserSession.cookies.set.mockClear();
 
   // Clear module cache so next import re-executes module-level code
   for (const key of Object.keys(require.cache)) {
@@ -326,6 +345,51 @@ describe('Electron Main Process', () => {
       const handler = mockIpcMain.handle.mock.calls[0][1] as IpcHandler;
       const version = handler();
       expect(version).toBe('1.0.0');
+    });
+
+    it('injects browser cookies into the requested project partition', async () => {
+      await loadMainAndReady();
+
+      const call = mockIpcMain.handle.mock.calls.find(([channel]) => channel === 'inject-cookies');
+      expect(call).toBeDefined();
+
+      const handler = call?.[1] as IpcHandler;
+      await handler(null, {
+        partition: 'persist:lilka-project-browser:project-123',
+        cookies: [
+          {
+            domain: '.example.com',
+            name: 'sid',
+            value: 'abc',
+            path: '/',
+            secure: true,
+            httpOnly: true,
+            expirationDate: 123456,
+          },
+        ],
+      });
+
+      expect(mockSession.fromPartition).toHaveBeenCalledWith('persist:lilka-project-browser:project-123');
+      expect(mockBrowserSession.cookies.set).toHaveBeenCalledWith({
+        url: 'https://example.com/',
+        name: 'sid',
+        value: 'abc',
+        domain: '.example.com',
+        path: '/',
+        secure: true,
+        httpOnly: true,
+        expirationDate: 123456,
+      });
+    });
+
+    it('falls back to the global Lilka browser partition for invalid cookie partitions', async () => {
+      await loadMainAndReady();
+
+      const call = mockIpcMain.handle.mock.calls.find(([channel]) => channel === 'inject-cookies');
+      const handler = call?.[1] as IpcHandler;
+      await handler(null, { partition: 'persist:other-app', cookies: [] });
+
+      expect(mockSession.fromPartition).toHaveBeenCalledWith('persist:lilka-browser-global');
     });
   });
 });

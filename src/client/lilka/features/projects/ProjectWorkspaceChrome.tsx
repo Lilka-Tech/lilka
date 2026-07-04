@@ -53,6 +53,7 @@ const BASE_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName 
   { id: 'code', label: 'Código', icon: 'Code' },
   { id: 'cowork', label: 'Arquivos', icon: 'Cowork' },
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
+  { id: 'browser', label: 'Navegador', icon: 'Web' },
   { id: 'recordings', label: 'Gravações', icon: 'PlayO' },
 ];
 
