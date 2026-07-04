@@ -2,8 +2,10 @@ import type { CSSProperties, KeyboardEvent } from 'react';
 import { useCallback, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
+import { isElectron } from '@/client/lilka/lib/electron';
 
 interface AppModeNavItem {
   id: AppMode;
@@ -109,6 +111,38 @@ export function AppModeRail() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [goTo]);
+
+  if (isElectron()) {
+    return (
+      <div className="lk-electron-titlebar">
+        <nav className="lk-electron-titlebar__nav" aria-label="Navegação principal">
+          {APP_MODE_NAV_ITEMS.map((item, index) => {
+            const active = item.id === activeMode;
+            return (
+              <Tooltip key={item.id} label={`${item.label} · Alt+${index + 1}`}>
+                <button
+                  className="lk-electron-titlebar__item"
+                  type="button"
+                  aria-label={`${item.label}. Atalho Alt+${index + 1}`}
+                  aria-pressed={active}
+                  aria-current={active ? 'page' : undefined}
+                  aria-keyshortcuts={`Alt+${index + 1}`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => goTo(item.id)}
+                  onKeyDown={(event) => handleKeyDown(event, index)}
+                >
+                  <span className="lk-electron-titlebar__icon-wrap">
+                    <Icon name={item.icon} size="sm" style={{ width: 14, height: 14 }} />
+                    {item.id === 'inbox' && <InboxBadge />}
+                  </span>
+                </button>
+              </Tooltip>
+            );
+          })}
+        </nav>
+      </div>
+    );
+  }
 
   return (
     <div className="lk-app-mode-dock-shell" data-auto-hide="true">

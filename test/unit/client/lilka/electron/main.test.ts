@@ -193,7 +193,7 @@ describe('Electron Main Process', () => {
     it('uses an integrated macOS titlebar', async () => {
       const win = await loadMainAndReady();
       expect(win.options.titleBarStyle).toBe('hiddenInset');
-      expect(win.options.trafficLightPosition).toEqual({ x: 16, y: 16 });
+      expect(win.options.trafficLightPosition).toEqual({ x: 16, y: 13 });
       expect(win.options.backgroundColor).toBe('#fbf9fb');
     });
 
