@@ -408,26 +408,91 @@
   padding: 24px 20px;
 }
 
+body[data-electron="true"] .lk-shell {
+  padding-top: 40px;
+  box-sizing: border-box;
+}
+
 body[data-electron="true"] .lk-topbar {
   -webkit-app-region: drag;
 }
 
 body[data-electron="true"] .lk-workspace-sidebar {
   position: relative;
-  padding-top: 30px;
 }
 
-body[data-electron="true"] .lk-workspace-sidebar::before {
-  content: "";
-  position: absolute;
+body[data-electron="true"] .lk-electron-titlebar {
+  position: fixed;
   top: 0;
-  left: 76px;
+  left: 0;
   right: 0;
-  height: 30px;
+  height: 40px;
+  z-index: 130;
+  pointer-events: none;
   -webkit-app-region: drag;
 }
 
+body[data-electron="true"] .lk-electron-titlebar__nav {
+  position: absolute;
+  top: 9px;
+  left: 78px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  max-width: calc(100vw - 96px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+  scrollbar-width: none;
+}
 
+body[data-electron="true"] .lk-electron-titlebar__nav::-webkit-scrollbar {
+  display: none;
+}
+
+body[data-electron="true"] .lk-electron-titlebar__item {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+  font-family: inherit;
+  padding: 0;
+}
+
+body[data-electron="true"] .lk-electron-titlebar__item:hover {
+  background: color-mix(in oklab, var(--lk-bg-2) 88%, transparent);
+  color: var(--lk-fg);
+}
+
+body[data-electron="true"] .lk-electron-titlebar__item[aria-pressed="true"] {
+  background: var(--lk-accent-soft);
+  color: var(--lk-accent);
+}
+
+body[data-electron="true"] .lk-electron-titlebar__item:focus {
+  outline: none;
+}
+
+body[data-electron="true"] .lk-electron-titlebar__item:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--lk-accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
+body[data-electron="true"] .lk-electron-titlebar__icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 
 body[data-electron="true"] button,
 body[data-electron="true"] input,

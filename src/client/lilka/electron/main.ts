@@ -79,7 +79,7 @@ function createWindow(): BrowserWindow {
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: {
       x: 16,
-      y: 16,
+      y: 13,
     },
     webPreferences: {
       nodeIntegration: false,
