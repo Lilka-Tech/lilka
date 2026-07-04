@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
 import type { BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
+import type { WebContents } from 'electron';
 
 export interface DesktopSourceInfo {
   id: string;
@@ -44,6 +45,30 @@ function normalizeBrowserPartition(partition: unknown): string {
   return partition;
 }
 
+function configureWebviewContents(contents: WebContents): void {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      void shell.openExternal(url);
+      return { action: 'deny' };
+    }
+    if (url === 'about:blank' || url.startsWith('data:')) {
+      return { action: 'allow' };
+    }
+    return { action: 'deny' };
+  });
+
+  contents.on('will-navigate', (event, url) => {
+    if (
+      !url.startsWith('http://') &&
+      !url.startsWith('https://') &&
+      url !== 'about:blank' &&
+      !url.startsWith('data:')
+    ) {
+      event.preventDefault();
+    }
+  });
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -71,6 +96,14 @@ function createWindow(): BrowserWindow {
   } else {
     win.loadFile(path.join(__dirname, '../../../../dist/index.html'));
   }
+
+  if (process.env.LILKA_ELECTRON_DEVTOOLS === '1') {
+    win.webContents.openDevTools({ mode: 'detach' });
+  }
+
+  win.webContents.on('did-attach-webview', (_event, webContents) => {
+    configureWebviewContents(webContents);
+  });
 
   return win;
 }

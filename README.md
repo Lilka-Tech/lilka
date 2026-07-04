@@ -1,6 +1,6 @@
 # Lilka
 
-Desktop-class AI development workspace. A React client (web + Electron) paired with NestJS backends that orchestrate LLM providers, agents, skills, tools, and a marketplace — built for developers who want to chat with AI, edit code with terminal/LSP integration, organize files with an AI co-pilot, and compose multi-agent workflows.
+Desktop-class AI development workspace. A React + Electron desktop app paired with NestJS backends that orchestrate LLM providers, agents, skills, tools, and a marketplace — built for developers who want to chat with AI, edit code with terminal/LSP integration, organize files with an AI co-pilot, and compose multi-agent workflows.
 
 ## Features
 
@@ -80,21 +80,19 @@ cd lilka
 # Install dependencies
 bun install
 
-# Start everything (server + client + remote API)
+# Start everything (server + remote API + Electron desktop app)
 bun run start:dev
 ```
 
-This starts three processes concurrently:
+This starts three processes concurrently and opens the Lilka desktop window automatically:
 
 | Process | URL | Description |
 |---|---|---|
 | Lilka Server | `http://localhost:3000` | Core API |
 | Remote API | `http://localhost:3001` | Catalog, marketplace, identity, projects, and sharing API |
+| Electron + Vite | `http://localhost:5173` (internal) | Vite dev server used by the Electron shell |
 
-The marketplace client talks to the remote API through `/api/trpc` (proxied by Vite in dev). Start the full stack with `bun run start:dev` so the API on port 3001 is available.
-| Lilka Client | `http://localhost:5173` | React workspace |
-
-Open `http://localhost:5173` in your browser.
+The marketplace client talks to the remote API through `/api/trpc` (proxied by Vite in dev). Port `5173` is the internal Vite dev server for Electron — you do not need to open it in a browser for normal use.
 
 ### Starting individual services
 
@@ -102,8 +100,11 @@ Open `http://localhost:5173` in your browser.
 # Server only (with remote API URL configured)
 bun run start:server:dev
 
-# Client only
-bun run start:client:dev
+# Electron desktop app (waits for server, then launches)
+bun run start:electron:dev
+
+# Optional: open DevTools in a detached window
+LILKA_ELECTRON_DEVTOOLS=1 bun run start:electron:dev
 
 # Remote API only
 bun run start:api:dev
@@ -118,13 +119,14 @@ bun run start:all:dev
 
 | Script | Description |
 |---|---|
-| `bun run start:dev` | Start server + client + remote API concurrently |
+| `bun run start:dev` | Start server + remote API + Electron desktop app concurrently |
 | `bun run start:server:dev` | Start lilka server with hot reload |
-| `bun run start:client:dev` | Start Vite dev server for the client |
+| `bun run start:electron:dev` | Start Electron desktop app with hot reload (waits for server) |
+| `bun run start:client:dev` | Deprecated alias for `start:electron:dev` (browser-only dev is no longer the primary flow) |
 | `bun run start:api:dev` | Start remote API on port 3001 |
 | `bun run start:marketplace:dev` | Compatibility alias for `start:api:dev` |
 | `bun run start:website:dev` | Start marketing website dev server |
-| `bun run start:all:dev` | Start all services including the website |
+| `bun run start:all:dev` | Start server, remote API, Electron, and website concurrently |
 
 ### Build
 
@@ -132,7 +134,7 @@ bun run start:all:dev
 |---|---|
 | `bun run build:client` | Build the client for production |
 | `bun run build:website` | Build the marketing website |
-| `bun run electron:dev` | Start Electron dev mode |
+| `bun run electron:dev` | Alias for `start:electron:dev` |
 | `bun run electron:build` | Build Electron app for distribution |
 
 ### Code Quality

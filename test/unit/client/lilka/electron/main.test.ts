@@ -14,6 +14,10 @@ let browserWindowInstances: Array<{
   options: Record<string, unknown>;
   loadURL: Mock<(url: string) => Promise<void>>;
   loadFile: Mock<(filePath: string) => Promise<void>>;
+  webContents: {
+    openDevTools: Mock<(opts?: { mode?: string }) => void>;
+    on: Mock<(event: string, handler: (...args: unknown[]) => void) => void>;
+  };
 }> = [];
 
 let allWindowsReturnValue: unknown[] = [];
@@ -42,6 +46,10 @@ function MockBrowserWindow(options: Record<string, unknown>) {
     options,
     loadURL: mock(async (_url: string) => {}),
     loadFile: mock(async (_filePath: string) => {}),
+    webContents: {
+      openDevTools: mock((_opts?: { mode?: string }) => {}),
+      on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
+    },
   };
   browserWindowInstances.push(instance);
   return instance;
@@ -61,6 +69,7 @@ const mockIpcRenderer = {
 
 const mockShell = {
   openPath: mock(async (_path: string) => ''),
+  openExternal: mock(async (_url: string) => {}),
 };
 
 const mockBrowserSession = {
@@ -133,6 +142,7 @@ function resetState() {
   mockIpcMain.handle.mockClear();
   mockSession.fromPartition.mockClear();
   mockBrowserSession.cookies.set.mockClear();
+  mockShell.openExternal.mockClear();
 
   // Clear module cache so next import re-executes module-level code
   for (const key of Object.keys(require.cache)) {
@@ -205,6 +215,76 @@ describe('Electron Main Process', () => {
       expect(prefs.preload).toBeDefined();
       expect(typeof prefs.preload).toBe('string');
       expect((prefs.preload as string).endsWith('preload.js')).toBe(true);
+    });
+
+    it('does not open DevTools by default', async () => {
+      delete process.env.LILKA_ELECTRON_DEVTOOLS;
+
+      const win = await loadMainAndReady();
+      expect(win.webContents.openDevTools).not.toHaveBeenCalled();
+    });
+
+    it('opens DevTools in detached mode when LILKA_ELECTRON_DEVTOOLS=1', async () => {
+      process.env.LILKA_ELECTRON_DEVTOOLS = '1';
+
+      try {
+        const win = await loadMainAndReady();
+        expect(win.webContents.openDevTools).toHaveBeenCalledWith({ mode: 'detach' });
+      } finally {
+        delete process.env.LILKA_ELECTRON_DEVTOOLS;
+      }
+    });
+
+    it('registers did-attach-webview handler on main webContents', async () => {
+      const win = await loadMainAndReady();
+      expect(win.webContents.on).toHaveBeenCalledWith('did-attach-webview', expect.any(Function));
+    });
+  });
+
+  describe('Webview popup handling', () => {
+    function getDidAttachWebviewHandler(win: (typeof browserWindowInstances)[number]) {
+      const call = win.webContents.on.mock.calls.find(([event]) => event === 'did-attach-webview');
+      expect(call).toBeDefined();
+      return call?.[1] as (event: unknown, webContents: {
+        setWindowOpenHandler: Mock<(handler: (details: { url: string }) => { action: string }) => void>;
+        on: Mock<(event: string, handler: (...args: unknown[]) => void) => void>;
+      }) => void;
+    }
+
+    it('opens external http(s) URLs in the system browser and denies new windows', async () => {
+      const win = await loadMainAndReady();
+      const attachHandler = getDidAttachWebviewHandler(win);
+
+      const webviewContents = {
+        setWindowOpenHandler: mock((_handler: (details: { url: string }) => { action: string }) => {}),
+        on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
+      };
+
+      attachHandler?.({}, webviewContents);
+
+      expect(webviewContents.setWindowOpenHandler).toHaveBeenCalled();
+      const windowOpenHandler = webviewContents.setWindowOpenHandler.mock.calls[0][0];
+
+      const result = windowOpenHandler({ url: 'https://example.com/popup' });
+      expect(result).toEqual({ action: 'deny' });
+      expect(mockShell.openExternal).toHaveBeenCalledWith('https://example.com/popup');
+    });
+
+    it('allows about:blank and data: URLs for in-webview flows', async () => {
+      const win = await loadMainAndReady();
+      const attachHandler = getDidAttachWebviewHandler(win);
+
+      const webviewContents = {
+        setWindowOpenHandler: mock((_handler: (details: { url: string }) => { action: string }) => {}),
+        on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
+      };
+
+      attachHandler?.({}, webviewContents);
+      const windowOpenHandler = webviewContents.setWindowOpenHandler.mock.calls[0][0];
+
+      expect(windowOpenHandler({ url: 'about:blank' })).toEqual({ action: 'allow' });
+      expect(windowOpenHandler({ url: 'data:text/html,hello' })).toEqual({ action: 'allow' });
+      expect(mockShell.openExternal).not.toHaveBeenCalled();
     });
   });
 

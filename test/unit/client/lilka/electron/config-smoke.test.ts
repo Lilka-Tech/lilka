@@ -29,9 +29,20 @@ describe('package.json Electron scripts', () => {
   const pkg = readPackageJson();
   const scripts = pkg.scripts as Record<string, string>;
 
-  it('contains an electron:dev script', () => {
+  it('contains a start:electron:dev script with ELECTRON=true and wait-for-dev-server', () => {
+    expect(scripts['start:electron:dev']).toBeDefined();
+    expect(scripts['start:electron:dev']).toContain('ELECTRON=true');
+    expect(scripts['start:electron:dev']).toContain('wait-for-dev-server');
+  });
+
+  it('start:dev uses the Electron dev path', () => {
+    expect(scripts['start:dev']).toContain('start:electron:dev');
+    expect(scripts['start:dev']).not.toContain('start:client:dev');
+  });
+
+  it('electron:dev is an alias for start:electron:dev', () => {
     expect(scripts['electron:dev']).toBeDefined();
-    expect(typeof scripts['electron:dev']).toBe('string');
+    expect(scripts['electron:dev']).toBe('bun run start:electron:dev');
   });
 
   it('contains an electron:build script', () => {

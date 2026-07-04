@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
+import { isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
@@ -15,7 +16,7 @@ declare global {
         src?: string;
         preload?: string;
         partition?: string;
-        allowpopups?: string;
+        allowpopups?: string | boolean;
         disablewebsecurity?: string;
       };
     }
@@ -226,6 +227,204 @@ const modalStyle: CSSProperties = {
   gap: 16,
 };
 
+function BrowserChatPanel({ conversationId }: { conversationId: string }) {
+  const [chatInput, setChatInput] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const {
+    messages,
+    streaming,
+    send,
+    isLoading: isStreamLoading,
+  } = useConversationStream({
+    conversationId,
+  });
+
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column' }}>
+        {isStreamLoading && messages.length === 0 ? (
+          <div style={{ color: 'var(--lk-fg-3)', textAlign: 'center', padding: '40px 0', fontSize: '11px' }}>Carregando chat...</div>
+        ) : messages.length === 0 ? (
+          <div style={{ color: 'var(--lk-fg-3)', textAlign: 'center', padding: '40px 20px', fontSize: '11px', lineHeight: '1.5' }}>
+            Digite uma instrução para o Assistente Geral (ex: "abra o site da Google e pesquise por clima"). Ele controlará o navegador ao vivo!
+          </div>
+        ) : (
+          (messages as BrowserChatMessage[]).map((msg) => {
+            const isUser = msg.role === 'user';
+            const text = typeof msg.content === 'string' ? msg.content : msg.content?.[0]?.text || '';
+            if (!text.trim()) return null;
+            return (
+              <div
+                key={msg.id}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: isUser ? 'flex-end' : 'flex-start',
+                  marginBottom: 12,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: '10px',
+                    color: 'var(--lk-fg-3)',
+                    marginBottom: 2,
+                    fontWeight: 600,
+                    paddingLeft: isUser ? 0 : 4,
+                    paddingRight: isUser ? 4 : 0,
+                  }}
+                >
+                  {isUser ? 'Você' : 'Assistente'}
+                </span>
+                <div
+                  style={{
+                    background: isUser ? 'var(--lk-bg-3)' : 'var(--lk-panel)',
+                    border: '1px solid var(--lk-border)',
+                    borderRadius: 'var(--lk-r-sm)',
+                    padding: '6px 10px',
+                    color: 'var(--lk-fg)',
+                    fontSize: '11px',
+                    maxWidth: '90%',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                    boxShadow: 'var(--lk-sh-1)',
+                  }}
+                >
+                  {text}
+                </div>
+              </div>
+            );
+          })
+        )}
+
+        {streaming && (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              marginBottom: 12,
+            }}
+          >
+            <span style={{ fontSize: '10px', color: 'var(--lk-fg-3)', marginBottom: 2, fontWeight: 600, paddingLeft: 4 }}>Assistente</span>
+            <div
+              style={{
+                background: 'var(--lk-panel)',
+                border: '1px solid var(--lk-border)',
+                borderRadius: 'var(--lk-r-sm)',
+                padding: '6px 10px',
+                color: 'var(--lk-fg)',
+                fontSize: '11px',
+                maxWidth: '90%',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+                boxShadow: 'var(--lk-sh-1)',
+              }}
+            >
+              {streaming.text || <span style={{ opacity: 0.5 }}>Pensando...</span>}
+
+              {streaming.toolCalls && streaming.toolCalls.length > 0 && (
+                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {(streaming.toolCalls as BrowserToolCall[]).map((tc) => (
+                    <div
+                      key={tc.id}
+                      style={{
+                        fontSize: '9px',
+                        color: 'var(--lk-accent)',
+                        fontFamily: 'monospace',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        background: 'var(--lk-bg-3)',
+                        padding: '2px 6px',
+                        borderRadius: 'var(--lk-r-sm)',
+                        border: '1px dashed var(--lk-accent-soft)',
+                      }}
+                    >
+                      <Icon name="Tool" size="sm" style={{ width: 10, height: 10 }} />
+                      <span>
+                        {tc.name.replace('browser_', '').toUpperCase()}: {tc.status === 'running' ? 'Executando...' : tc.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      <div
+        style={{
+          padding: '8px 10px',
+          borderTop: '1px solid var(--lk-border)',
+          background: 'var(--lk-bg-2)',
+          display: 'flex',
+          gap: 6,
+          alignItems: 'center',
+        }}
+      >
+        <input
+          type="text"
+          value={chatInput}
+          onChange={(e) => setChatInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              const text = chatInput.trim();
+              if (text) {
+                send(text);
+                setChatInput('');
+              }
+            }
+          }}
+          placeholder="Peça para o agente..."
+          style={{
+            flex: 1,
+            height: 28,
+            borderRadius: 'var(--lk-r-sm)',
+            border: '1px solid var(--lk-border)',
+            background: 'var(--lk-bg-3)',
+            padding: '0 8px',
+            fontSize: '11px',
+            color: 'var(--lk-fg)',
+            outline: 'none',
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            const text = chatInput.trim();
+            if (text) {
+              send(text);
+              setChatInput('');
+            }
+          }}
+          style={{
+            height: 28,
+            width: 28,
+            borderRadius: 'var(--lk-r-sm)',
+            background: 'var(--lk-accent)',
+            border: 'none',
+            color: '#ffffff',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="Send" size="sm" style={{ width: 12, height: 12 }} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function BrowserPage({ projectScope = null }: BrowserPageProps) {
   const navigate = useNavigate();
   const browserPartition = useMemo(() => browserPartitionForProject(projectScope?.projectId), [projectScope?.projectId]);
@@ -247,11 +446,7 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
 
   // Agential Chat states
   const [sidebarTab, setSidebarTab] = useState<'chat' | 'logs'>('chat');
-  const [chatInput, setChatInput] = useState('');
   const [browserConversationId, setBrowserConversationId] = useState<string | null>(null);
-
-  // References
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   // tRPC Hooks
   const queryConversations = trpc.conversationRouter.queryConversations.useQuery({});
@@ -284,23 +479,6 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
     }
   }, [queryConversations.data, queryAgents.data, browserConversationId, createConversationMutation.isPending, createConversationMutation.mutateAsync]);
 
-  const activeConversationId = browserConversationId || '00000000-0000-0000-0000-000000000000';
-  const {
-    messages,
-    streaming,
-    send,
-    isLoading: isStreamLoading,
-  } = useConversationStream({
-    conversationId: activeConversationId,
-  });
-
-  // Auto-scroll messages list
-  useEffect(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  });
-
   const activeTab = tabs.find((t) => t.id === activeTabId);
 
   // References for Webview elements
@@ -324,7 +502,6 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
   const setupWebviewListeners = useCallback(
     (tabId: string, webview: HTMLWebViewElement | null) => {
       if (!webview) return;
-      webviewRefs.current[tabId] = webview as BrowserWebview;
 
       const onStartLoading = () => {
         setTabs((current) => current.map((t) => (t.id === tabId ? { ...t, loading: true } : t)));
@@ -373,6 +550,22 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
     },
     [activeTabId],
   );
+
+  useEffect(() => {
+    const cleanups: Array<() => void> = [];
+    for (const tab of tabs) {
+      const webview = webviewRefs.current[tab.id];
+      if (webview) {
+        const cleanup = setupWebviewListeners(tab.id, webview);
+        if (cleanup) cleanups.push(cleanup);
+      }
+    }
+    return () => {
+      for (const cleanup of cleanups) {
+        cleanup();
+      }
+    };
+  }, [tabs, setupWebviewListeners]);
 
   // Execute an agent command on the active webview
   const executeAgentCommand = useCallback(
@@ -933,31 +1126,53 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
 
         {/* WebView Viewports */}
         <div style={{ flex: 1, position: 'relative', background: '#ffffff' }}>
-          {tabs.map((tab) => {
-            const active = tab.id === activeTabId;
-            return (
-              <div
-                key={tab.id}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  visibility: active ? 'visible' : 'hidden',
-                  pointerEvents: active ? 'auto' : 'none',
-                }}
-              >
-                <webview
-                  ref={(el) => setupWebviewListeners(tab.id, el)}
-                  src={tab.url}
-                  partition={browserPartition}
-                  allowpopups={true}
-                  style={{ width: '100%', height: '100%', border: 'none' }}
-                />
-              </div>
-            );
-          })}
+          {!isElectron() ? (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 24,
+                background: 'var(--lk-bg-2)',
+                color: 'var(--lk-fg-2)',
+                fontSize: 13,
+                lineHeight: 1.6,
+                textAlign: 'center',
+              }}
+            >
+              O navegador agêntico requer o app desktop Lilka (Electron). Execute <code style={{ fontSize: 12 }}>bun run start:dev</code>.
+            </div>
+          ) : (
+            tabs.map((tab) => {
+              const active = tab.id === activeTabId;
+              return (
+                <div
+                  key={tab.id}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    visibility: active ? 'visible' : 'hidden',
+                    pointerEvents: active ? 'auto' : 'none',
+                  }}
+                >
+                  <webview
+                    ref={(el) => {
+                      webviewRefs.current[tab.id] = el as BrowserWebview | null;
+                    }}
+                    src={tab.url}
+                    partition={browserPartition}
+                    {...({ allowpopups: '' } as Record<string, string>)}
+                    style={{ width: '100%', height: '100%', border: 'none' }}
+                  />
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 
@@ -1012,188 +1227,14 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
         </div>
 
         {/* Tab Content: Chat */}
-        {sidebarTab === 'chat' && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            {/* Messages Area */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column' }}>
-              {isStreamLoading && messages.length === 0 ? (
-                <div style={{ color: 'var(--lk-fg-3)', textAlign: 'center', padding: '40px 0', fontSize: '11px' }}>Carregando chat...</div>
-              ) : messages.length === 0 ? (
-                <div style={{ color: 'var(--lk-fg-3)', textAlign: 'center', padding: '40px 20px', fontSize: '11px', lineHeight: '1.5' }}>
-                  Digite uma instrução para o Assistente Geral (ex: "abra o site da Google e pesquise por clima"). Ele controlará o navegador ao vivo!
-                </div>
-              ) : (
-                (messages as BrowserChatMessage[]).map((msg) => {
-                  const isUser = msg.role === 'user';
-                  const text = typeof msg.content === 'string' ? msg.content : msg.content?.[0]?.text || '';
-                  if (!text.trim()) return null;
-                  return (
-                    <div
-                      key={msg.id}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: isUser ? 'flex-end' : 'flex-start',
-                        marginBottom: 12,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          color: 'var(--lk-fg-3)',
-                          marginBottom: 2,
-                          fontWeight: 600,
-                          paddingLeft: isUser ? 0 : 4,
-                          paddingRight: isUser ? 4 : 0,
-                        }}
-                      >
-                        {isUser ? 'Você' : 'Assistente'}
-                      </span>
-                      <div
-                        style={{
-                          background: isUser ? 'var(--lk-bg-3)' : 'var(--lk-panel)',
-                          border: '1px solid var(--lk-border)',
-                          borderRadius: 'var(--lk-r-sm)',
-                          padding: '6px 10px',
-                          color: 'var(--lk-fg)',
-                          fontSize: '11px',
-                          maxWidth: '90%',
-                          whiteSpace: 'pre-wrap',
-                          wordBreak: 'break-word',
-                          boxShadow: 'var(--lk-sh-1)',
-                        }}
-                      >
-                        {text}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-
-              {/* Live assistant streaming output */}
-              {streaming && (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'flex-start',
-                    marginBottom: 12,
-                  }}
-                >
-                  <span style={{ fontSize: '10px', color: 'var(--lk-fg-3)', marginBottom: 2, fontWeight: 600, paddingLeft: 4 }}>Assistente</span>
-                  <div
-                    style={{
-                      background: 'var(--lk-panel)',
-                      border: '1px solid var(--lk-border)',
-                      borderRadius: 'var(--lk-r-sm)',
-                      padding: '6px 10px',
-                      color: 'var(--lk-fg)',
-                      fontSize: '11px',
-                      maxWidth: '90%',
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      boxShadow: 'var(--lk-sh-1)',
-                    }}
-                  >
-                    {streaming.text || <span style={{ opacity: 0.5 }}>Pensando...</span>}
-
-                    {/* Tool Calls inside streaming */}
-                    {streaming.toolCalls && streaming.toolCalls.length > 0 && (
-                      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        {(streaming.toolCalls as BrowserToolCall[]).map((tc) => (
-                          <div
-                            key={tc.id}
-                            style={{
-                              fontSize: '9px',
-                              color: 'var(--lk-accent)',
-                              fontFamily: 'monospace',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 4,
-                              background: 'var(--lk-bg-3)',
-                              padding: '2px 6px',
-                              borderRadius: 'var(--lk-r-sm)',
-                              border: '1px dashed var(--lk-accent-soft)',
-                            }}
-                          >
-                            <Icon name="Tool" size="sm" style={{ width: 10, height: 10 }} />
-                            <span>
-                              {tc.name.replace('browser_', '').toUpperCase()}: {tc.status === 'running' ? 'Executando...' : tc.status}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-              <div ref={messagesEndRef} />
+        {sidebarTab === 'chat' &&
+          (browserConversationId ? (
+            <BrowserChatPanel conversationId={browserConversationId} />
+          ) : (
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+              <div style={{ color: 'var(--lk-fg-3)', textAlign: 'center', fontSize: '11px' }}>Preparando chat do navegador...</div>
             </div>
-
-            {/* Composer/Input Box */}
-            <div
-              style={{
-                padding: '8px 10px',
-                borderTop: '1px solid var(--lk-border)',
-                background: 'var(--lk-bg-2)',
-                display: 'flex',
-                gap: 6,
-                alignItems: 'center',
-              }}
-            >
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const text = chatInput.trim();
-                    if (text) {
-                      send(text);
-                      setChatInput('');
-                    }
-                  }
-                }}
-                placeholder="Peça para o agente..."
-                style={{
-                  flex: 1,
-                  height: 28,
-                  borderRadius: 'var(--lk-r-sm)',
-                  border: '1px solid var(--lk-border)',
-                  background: 'var(--lk-bg-3)',
-                  padding: '0 8px',
-                  fontSize: '11px',
-                  color: 'var(--lk-fg)',
-                  outline: 'none',
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  const text = chatInput.trim();
-                  if (text) {
-                    send(text);
-                    setChatInput('');
-                  }
-                }}
-                style={{
-                  height: 28,
-                  width: 28,
-                  borderRadius: 'var(--lk-r-sm)',
-                  background: 'var(--lk-accent)',
-                  border: 'none',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="Send" size="sm" style={{ width: 12, height: 12 }} />
-              </button>
-            </div>
-          </div>
-        )}
+          ))}
 
         {/* Tab Content: Logs */}
         {sidebarTab === 'logs' && (

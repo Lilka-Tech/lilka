@@ -3,7 +3,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
 import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
-import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
@@ -29,7 +28,7 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
 
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule, FilesystemWatcherModule, SchedulerModule, NotificationsModule, MessagesModule, ConversationsModule],
+  imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule, FilesystemWatcherModule, SchedulerModule, NotificationsModule, ConversationsModule],
   providers: [
     TriggerRouter,
     TriggerRepository,
