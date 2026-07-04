@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { BrowseSessionsModule } from '../browse-sessions/browse-sessions.module';
+import { DapModule } from '../dap/dap.module';
 import { FilesystemModule } from '../filesystem/filesystem.module';
 import { LspModule } from '../lsp/lsp.module';
 import { McpsModule } from '../mcps/mcps.module';
@@ -32,10 +34,13 @@ import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { McpToolClientAdapter } from './outbound/adapters/mcp-tool-client.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
+import { TranscriptionToolsProvider } from './outbound/tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from './outbound/tools/system/bash/shell.tools';
-import { CodeToolsProvider } from './outbound/tools/system/code/code.tools';
+import { BrowseCliToolsProvider } from './outbound/tools/system/browser/browse-cli.tools';
 import { AstGrepToolsProvider } from './outbound/tools/system/code/ast-grep.tools';
+import { CodeToolsProvider } from './outbound/tools/system/code/code.tools';
 import { ComputerUseToolsProvider } from './outbound/tools/system/computer-use/computer-use.tools';
+import { DapToolsProvider } from './outbound/tools/system/dap/dap.tools';
 import { DirToolsProvider } from './outbound/tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from './outbound/tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from './outbound/tools/system/filesystem/file-read.tools';
@@ -48,14 +53,18 @@ import { GitRemoteToolsProvider } from './outbound/tools/system/git/git-remote.t
 import { GitStashToolsProvider } from './outbound/tools/system/git/git-stash.tools';
 import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
 import { LspToolsProvider } from './outbound/tools/system/lsp/lsp.tools';
-import { DapToolsProvider } from './outbound/tools/system/dap/dap.tools';
-import { DapModule } from '../dap/dap.module';
-import { BrowserModule } from '../browser/browser.module';
-import { BrowserToolsProvider } from './outbound/tools/system/browser/browser.tools';
-import { TranscriptionToolsProvider } from './outbound/tools/system/ai/transcription.tools';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), GlobalModule, McpsModule, TerminalModule, LspModule, FilesystemModule, DapModule, BrowserModule],
+  imports: [
+    TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]),
+    GlobalModule,
+    McpsModule,
+    TerminalModule,
+    LspModule,
+    FilesystemModule,
+    DapModule,
+    BrowseSessionsModule,
+  ],
   providers: [
     ToolRepository,
     ToolRouter,
@@ -103,9 +112,9 @@ import { TranscriptionToolsProvider } from './outbound/tools/system/ai/transcrip
     AstGrepToolsProvider,
     LspToolsProvider,
     DapToolsProvider,
-    BrowserToolsProvider,
     TranscriptionService,
     TranscriptionToolsProvider,
+    BrowseCliToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     DiscoveryToolSetBuilder,

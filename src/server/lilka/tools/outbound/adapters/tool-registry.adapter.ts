@@ -6,9 +6,11 @@ import { BackgroundProcessTools } from '../tools/system/ai/background-process.to
 import { SubagentTools } from '../tools/system/ai/subagent.tools';
 import { TranscriptionToolsProvider } from '../tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from '../tools/system/bash/shell.tools';
-import { CodeToolsProvider } from '../tools/system/code/code.tools';
+import { BrowseCliToolsProvider } from '../tools/system/browser/browse-cli.tools';
 import { AstGrepToolsProvider } from '../tools/system/code/ast-grep.tools';
+import { CodeToolsProvider } from '../tools/system/code/code.tools';
 import { ComputerUseToolsProvider } from '../tools/system/computer-use/computer-use.tools';
+import { DapToolsProvider } from '../tools/system/dap/dap.tools';
 import { DirToolsProvider } from '../tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from '../tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from '../tools/system/filesystem/file-read.tools';
@@ -18,8 +20,6 @@ import { JsonTools } from '../tools/system/general/json.tools';
 import { MathTools } from '../tools/system/general/math.tools';
 import { GitToolsProvider } from '../tools/system/git/git.tools';
 import { LspToolsProvider } from '../tools/system/lsp/lsp.tools';
-import { DapToolsProvider } from '../tools/system/dap/dap.tools';
-import { BrowserToolsProvider } from '../tools/system/browser/browser.tools';
 
 function withExecuteIn(tools: Record<string, ToolDefinition>, executeIn: ToolExecuteIn): Record<string, ToolDefinition> {
   return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, { ...tool, executeIn }]));
@@ -42,8 +42,8 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly astGrepToolsProvider: AstGrepToolsProvider,
     private readonly lspToolsProvider: LspToolsProvider,
     private readonly dapToolsProvider: DapToolsProvider,
-    private readonly browserToolsProvider: BrowserToolsProvider,
     private readonly transcriptionToolsProvider: TranscriptionToolsProvider,
+    private readonly browseCliToolsProvider: BrowseCliToolsProvider,
   ) {
     this.tools = {
       ...this.httpToolsProvider.build(),
@@ -61,7 +61,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...this.astGrepToolsProvider.build(),
       ...this.lspToolsProvider.build(),
       ...this.dapToolsProvider.build(),
-      ...this.browserToolsProvider.build(),
+      ...this.browseCliToolsProvider.build(),
       ...InstructionTools,
       ...MetaDiscoveryTools,
       ...withExecuteIn(SubagentTools, 'subagent'),

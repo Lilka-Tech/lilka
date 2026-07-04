@@ -121,6 +121,8 @@ const CONSOLE_ITEM_SEARCH: Partial<Record<ConsoleNavId, string>> = {
   skills: 'skills comandos slash agentes instrucoes',
   mcp: 'mcp model context protocol servidores tools',
   commands: 'commands comandos reutilizaveis slash prompts',
+  goals: 'metas objetivos loops iteracoes persistentes',
+  browserSessions: 'browser navegador browse cli sessoes login headless screenshot',
   triggers: 'triggers gatilhos pastas watcher automacao',
   memories: 'memories memorias contexto persistente',
   appearance: 'aparencia temas icones cores vscode symbols dracula',

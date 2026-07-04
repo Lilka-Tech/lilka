@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
@@ -11,14 +12,13 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
   constructor(
     @InjectPinoLogger(TaskExecutionAdapter.name)
     private readonly logger: PinoLogger,
-    private readonly createTaskUseCase: CreateTaskUseCase,
-    private readonly executeTaskUseCase: ExecuteTaskUseCase,
+    private readonly moduleRef: ModuleRef,
   ) {}
 
   async createAgencyTask(agencyId: string, input: string): Promise<Result<{ id: string }>> {
     this.logger.info({ agencyId, input }, 'Creating agency task');
     try {
-      const task = await this.createTaskUseCase.execute({
+      const task = await this.createTaskUseCase().execute({
         type: TaskType.AGENCY,
         agencyId,
         input,
@@ -40,7 +40,7 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
   async createAgentTask(agentId: string, input: string): Promise<Result<{ id: string }>> {
     this.logger.info({ agentId, input }, 'Creating agent task');
     try {
-      const task = await this.createTaskUseCase.execute({
+      const task = await this.createTaskUseCase().execute({
         type: TaskType.AGENT,
         agentId,
         input,
@@ -61,9 +61,19 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
 
   executeSafely(taskId: string): void {
     this.logger.info({ taskId }, 'Executing task safely');
-    this.executeTaskUseCase.execute(taskId).catch((err) => {
-      const stack = err instanceof Error ? err.stack || err.message : String(err);
-      this.logger.error(`Execution error for task ${taskId}: ${stack}`, err);
-    });
+    this.executeTaskUseCase()
+      .execute(taskId)
+      .catch((err) => {
+        const stack = err instanceof Error ? err.stack || err.message : String(err);
+        this.logger.error(`Execution error for task ${taskId}: ${stack}`, err);
+      });
+  }
+
+  private createTaskUseCase(): CreateTaskUseCase {
+    return this.moduleRef.get(CreateTaskUseCase, { strict: false });
+  }
+
+  private executeTaskUseCase(): ExecuteTaskUseCase {
+    return this.moduleRef.get(ExecuteTaskUseCase, { strict: false });
   }
 }

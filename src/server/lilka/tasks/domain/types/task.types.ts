@@ -52,6 +52,7 @@ export type CreateTaskInput = {
   targetStepId?: string;
   startStepId?: string;
   dependsOnTaskId?: string;
+  attachments?: Array<{ path: string; mimeType?: string }>;
   context?: { currentPath?: string };
   autoStart?: boolean;
 };
@@ -113,7 +114,7 @@ export type TaskStepMessageInput = {
   input: string;
   inputSource?: 'user-input' | 'previous-step-output';
   content?: TaskStepMessageContentPart[];
-  attachments?: Array<{ path: string }>;
+  attachments?: Array<{ path: string; mimeType?: string }>;
   context?: { currentPath?: string };
   abortSignal?: AbortSignal;
   onChunk?: (chunk: MessageStreamChunk) => void;

@@ -17,8 +17,10 @@ import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { AiView } from './views/AiView';
 import { AnalyticsView } from './views/AnalyticsView';
 import { AppearanceView } from './views/AppearanceView';
+import { BrowserSessionsView } from './views/BrowserSessionsView';
 import { CommandPalette } from './views/CommandPalette';
 import { CommandsView } from './views/CommandsView';
+import { GoalsView } from './views/GoalsView';
 import { ImprovementsView } from './views/ImprovementsView';
 import { McpView } from './views/McpView/McpView';
 import { MemoriesView } from './views/MemoriesView';
@@ -269,6 +271,14 @@ const CONSOLE_NAV_META: Record<ConsoleNavId, { label: string; description: strin
     label: 'Comandos',
     description: 'Revise ações rápidas disponíveis no Console.',
   },
+  goals: {
+    label: 'Metas',
+    description: 'Acompanhe objetivos persistentes com execução em loop limitado.',
+  },
+  browserSessions: {
+    label: 'Sessões Browser',
+    description: 'Gerencie sessões persistidas para automação via browse CLI.',
+  },
   triggers: {
     label: 'Triggers',
     description: 'Gerencie automações que disparam fluxos e agentes.',
@@ -303,6 +313,10 @@ function renderConsoleView(nav: ConsoleNavId, initialProposalId: string | null, 
       return <McpView />;
     case 'commands':
       return <CommandsView />;
+    case 'goals':
+      return <GoalsView />;
+    case 'browserSessions':
+      return <BrowserSessionsView />;
     case 'triggers':
       return <TriggersView initialTriggerId={initialTriggerId} />;
     case 'memories':

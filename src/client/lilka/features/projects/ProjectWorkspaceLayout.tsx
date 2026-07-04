@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { BrowserPage } from '@/client/lilka/features/browser/BrowserPage';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
 import { readProjectLastTab } from './projectWorkspaceStorage';
@@ -41,7 +40,6 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
     segment === 'code' ||
     segment === 'cowork' ||
     segment === 'harness' ||
-    segment === 'browser' ||
     segment === 'memories' ||
     segment === 'providers' ||
     segment === 'recordings' ||
@@ -117,11 +115,6 @@ function ProjectWorkspaceRedirect() {
   return <Navigate to={tab} replace />;
 }
 
-function ProjectBrowserPage() {
-  const { scope } = useActiveProject();
-  return <BrowserPage projectScope={scope} />;
-}
-
 export function ProjectWorkspaceLayout() {
   return (
     <ActiveProjectProvider>
@@ -132,8 +125,8 @@ export function ProjectWorkspaceLayout() {
           <Route path="code" element={<ProjectCodePage />} />
           <Route path="cowork" element={<ProjectCoworkPage />} />
           <Route path="harness" element={<ProjectHarnessView />} />
-          <Route path="browser" element={<ProjectBrowserPage />} />
           <Route path="memories" element={<ProjectMemoriesView />} />
+          <Route path="browser" element={<Navigate to="../providers" replace />} />
           <Route path="providers/*" element={<ProjectProvidersView />} />
           <Route path="recordings" element={<ProjectRecordingsView />} />
           <Route path="settings" element={<ProjectSettingsView />} />

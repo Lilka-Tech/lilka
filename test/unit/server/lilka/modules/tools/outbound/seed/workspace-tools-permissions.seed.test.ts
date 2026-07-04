@@ -26,7 +26,7 @@ describe('WorkspaceToolsPermissionsSeed', () => {
         { name: 'skill_tool', group: 'skills' },
         { name: 'spawn_subagent', group: 'ai' },
         { name: 'git_status', group: 'git' },
-        { name: 'browser_navigate', group: 'system_browser' },
+        { name: 'browse_open', group: 'browser_cli' },
       ]),
     };
     const seed = new WorkspaceToolsPermissionsSeed(

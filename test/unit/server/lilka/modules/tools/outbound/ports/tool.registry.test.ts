@@ -2,11 +2,17 @@ import { describe, expect, it } from 'bun:test';
 import type { HttpFetchContract } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
 import { GitValidationService } from '@/server/lilka/tools/domain/services/git-validation.service';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
+import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
 import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/types/tool.types';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 import { ToolRegistryAdapter as ToolRegistry } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
+import { TranscriptionToolsProvider } from '@/server/lilka/tools/outbound/tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from '@/server/lilka/tools/outbound/tools/system/bash/shell.tools';
+import { BrowseCliToolsProvider } from '@/server/lilka/tools/outbound/tools/system/browser/browse-cli.tools';
+import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
+import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/code.tools';
 import { ComputerUseToolsProvider } from '@/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools';
+import { DapToolsProvider } from '@/server/lilka/tools/outbound/tools/system/dap/dap.tools';
 import { DirToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-read.tools';
@@ -18,13 +24,7 @@ import { GitCoreToolsProvider } from '@/server/lilka/tools/outbound/tools/system
 import { GitRemoteToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-remote.tools';
 import { GitStashToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-stash.tools';
 import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-tag.tools';
-import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/code.tools';
-import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
 import { LspToolsProvider } from '@/server/lilka/tools/outbound/tools/system/lsp/lsp.tools';
-import { DapToolsProvider } from '@/server/lilka/tools/outbound/tools/system/dap/dap.tools';
-import { BrowserToolsProvider } from '@/server/lilka/tools/outbound/tools/system/browser/browser.tools';
-import { TranscriptionToolsProvider } from '@/server/lilka/tools/outbound/tools/system/ai/transcription.tools';
-import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -64,24 +64,24 @@ const buildRegistry = () => {
   const astGrepTools = new AstGrepToolsProvider();
   const lspTools = new LspToolsProvider();
   const dapTools = new DapToolsProvider();
-  const browserTools = new BrowserToolsProvider({} as any);
   const transcriptionTools = new TranscriptionToolsProvider({ transcribeAudio: async () => ({}), transcribeVideo: async () => ({}) } as TranscriptionService);
+  const browseCliTools = new BrowseCliToolsProvider({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
 
   return new ToolRegistry(
-    httpTools, 
-    fileOpsTools, 
-    fileReadTools, 
-    fileWriteTools, 
-    dirTools, 
-    gitTools, 
-    shellTools, 
+    httpTools,
+    fileOpsTools,
+    fileReadTools,
+    fileWriteTools,
+    dirTools,
+    gitTools,
+    shellTools,
     computerUseTools,
     codeTools,
     astGrepTools,
     lspTools,
     dapTools,
-    browserTools,
     transcriptionTools,
+    browseCliTools,
   );
 };
 
@@ -98,6 +98,7 @@ describe('ToolRegistry', () => {
     expect(all.run_shell).toBeDefined();
     expect(all.transcribe_audio).toBeDefined();
     expect(all.transcribe_video).toBeDefined();
+    expect(all.browse_open).toBeDefined();
   });
 
   it('registers and unregisters tools', () => {

@@ -186,7 +186,7 @@ export function TriggersView({ initialTriggerId = null }: TriggersViewProps) {
 
   const triggers = triggersQuery.data ?? [];
   const agencies = agenciesQuery.data ?? [];
-  const agencyNameById = useMemo(() => new Map(agencies.map((agency) => [agency.id, agency.name])), [agencies]);
+  const agencyNameById = useMemo(() => new Map<string, string>(agencies.map((agency) => [agency.id, agency.name])), [agencies]);
   const selected = useMemo(() => triggers.find((trigger) => trigger.id === selectedId) ?? null, [selectedId, triggers]);
   const selectedName = selected ? triggerDisplayName(selected) : '';
   const cronValidation = trpc.triggerRouter.validateCronExpression.useQuery(
