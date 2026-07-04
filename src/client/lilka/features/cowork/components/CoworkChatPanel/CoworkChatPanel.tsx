@@ -13,7 +13,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type PickerKind } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
-import { AgentMsg, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
+import { AgentMsg, type AgentMsgPart, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
@@ -22,6 +22,7 @@ import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLaunch
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { resolveAgentMsgParts } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
 import { getFileContextDropResult, useAttachments } from '@/client/lilka/hooks/useAttachments';
@@ -598,7 +599,10 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, curren
           return <UserMsg key={`u-${i}`} text={msg.content} />;
         }
         if (msg.role === 'assistant') {
-          const tools: AgentMsgToolCall[] = (msg.toolCalls ?? []).map((t) => ({ name: t.name, input: t.input, out: t.output }));
+          const parts = resolveAgentMsgParts(msg);
+          const tools: AgentMsgToolCall[] =
+            parts?.filter((part): part is AgentMsgPart & { type: 'tool-call' } => part.type === 'tool-call').map((part) => part.toolCall) ??
+            (msg.toolCalls ?? []).map((t) => ({ name: t.name, input: t.input, out: t.output }));
           return (
             <AgentMsg
               // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only
@@ -608,6 +612,7 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, curren
               agentAvatar={assistantEntry.avatar}
               body={msg.content}
               tools={tools}
+              parts={parts}
               handoff={msg.handoff}
               usage={msg.usage}
               duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
