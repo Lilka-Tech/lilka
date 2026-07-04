@@ -1,7 +1,7 @@
 import { type CSSProperties, useMemo } from 'react';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
-import { AgentMsg, type AgentMsgPart, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
+import { AgentMsg, type AgentMsgPart, type AgentMsgProps, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
@@ -173,7 +173,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
                 tools={tools}
                 parts={parts}
                 handoff={msg.handoff}
-                usage={msg.usage as any}
+                usage={msg.usage as AgentMsgProps['usage']}
                 duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
                 groupByAgent={conversation.kind === 'agency'}
                 hideIdentity={conversation.kind !== 'agency'}
@@ -209,7 +209,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
   );
 }
 
-function resolveAgentMsgParts(msg: ConversationResponse['messages'][number]): AgentMsgPart[] | undefined {
+export function resolveAgentMsgParts(msg: ConversationResponse['messages'][number]): AgentMsgPart[] | undefined {
   if (msg.parts?.length) return msg.parts.map(toAgentMsgPart);
   if (!msg.streamParts?.length) return undefined;
 

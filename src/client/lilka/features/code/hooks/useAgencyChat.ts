@@ -21,7 +21,7 @@ type AgencyStepsSource = {
 
 interface StoredCodeChatState {
   selection: EntitySelection | null;
-  messages: Array<Omit<ChatMessageWithChunks, 'timestamp' | 'subagents' | 'parts'> & { timestamp?: string }>;
+  messages: Array<Omit<ChatMessageWithChunks, 'timestamp' | 'subagents' | 'parts'> & { timestamp?: string; parts?: ChatMessageWithChunks['parts'] }>;
 }
 
 function readStoredCodeChatState(projectId?: string): StoredCodeChatState {
@@ -49,8 +49,9 @@ function writeStoredCodeChatState(selection: EntitySelection | null, messages: C
   try {
     const payload: StoredCodeChatState = {
       selection,
-      messages: messages.slice(-60).map(({ timestamp, subagents: _subagents, parts: _parts, ...message }) => ({
+      messages: messages.slice(-60).map(({ timestamp, subagents: _subagents, parts, ...message }) => ({
         ...message,
+        parts: parts?.filter((part) => part.type !== 'subagents'),
         timestamp: timestamp?.toISOString(),
       })),
     };

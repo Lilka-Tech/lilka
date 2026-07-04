@@ -4,6 +4,7 @@ import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter'
 import { AiStreamMapper } from '@/server/lilka/messages/outbound/mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '@/server/lilka/messages/outbound/services/ai-stream-log-redactor.service';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AiAdapter', () => {
@@ -275,6 +276,55 @@ describe('AiAdapter', () => {
     expect(infoLogs).not.toContain('sk-live-secret');
     expect(infoLogs).not.toContain('raw file output');
     expect(infoLogs).not.toContain('raw command stderr');
+  });
+
+  it('includes persisted reasoning from assistant stream parts in continuation history', async () => {
+    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = (input) => {
+      buildInput = input;
+      return {
+        fullStream: (async function* () {
+          yield { type: 'text-delta', text: 'next answer' };
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
+        })(),
+        text: Promise.resolve(''),
+      } as any;
+    };
+    const adapter = createAdapter({ mapper });
+
+    const stream = adapter.generateStream({
+      agent: { id: 'agent-1', name: 'Agent', systemPrompt: '' },
+      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
+      parsedPrompt: [{ type: 'text', text: 'continue' }],
+      history: [
+        {
+          id: 'm-1',
+          role: MessageRole.ASSISTANT,
+          content: 'final answer',
+          output: 'final answer',
+          streamParts: [
+            { type: 'reasoning-delta', text: 'first thought. ' },
+            { type: 'tool-call', toolCallId: 'tool-1', toolName: 'read_file', input: { path: 'a.ts' } },
+            { type: 'tool-result', toolCallId: 'tool-1', toolName: 'read_file', output: 'file content' },
+            { type: 'reasoning-delta', text: 'second thought.' },
+            { type: 'text-delta', text: 'final answer' },
+          ],
+        },
+      ],
+      model: { id: 'model-1', name: 'test-model' },
+      taskId: 'task-1',
+    } as any);
+
+    let next = await stream.next();
+    while (!next.done) next = await stream.next();
+
+    expect(buildInput?.messages[0]).toEqual({
+      role: 'assistant',
+      content: '[thinking anterior]\nfirst thought. second thought.\n\n[resposta anterior]\nfinal answer',
+    });
+    expect(JSON.stringify(buildInput?.messages)).not.toContain('file content');
+    expect(JSON.stringify(buildInput?.messages)).not.toContain('read_file');
   });
 
   it('falls back to the next model when the primary model hits a rate limit before output', async () => {
