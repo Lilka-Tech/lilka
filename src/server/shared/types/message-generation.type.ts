@@ -59,6 +59,7 @@ export type ToolSetBuildOptions = {
   };
   conversationId?: string;
   agentId?: string;
+  projectId?: string;
 };
 
 export type SubagentStreamEvent =

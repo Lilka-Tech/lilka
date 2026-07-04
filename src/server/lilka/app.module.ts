@@ -12,12 +12,16 @@ import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
+import { BrowseSessionsModule } from './browse-sessions/browse-sessions.module';
 import { CommandsModule } from './commands/commands.module';
+import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
+import { DapModule } from './dap/dap.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
+import { GoalsModule } from './goals/goals.module';
 import { ImprovementsModule } from './improvements/improvements.module';
 import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
@@ -41,9 +45,6 @@ import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
-import { DapModule } from './dap/dap.module';
-import { BrowserModule } from './browser/browser.module';
-import { ConnectorsModule } from './connectors/connectors.module';
 
 const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
@@ -71,12 +72,14 @@ const DomainModules = [
   AgentsModule,
   AppearanceIconsModule,
   AppearanceThemesModule,
+  BrowseSessionsModule,
   CommandsModule,
   ConversationsModule,
   ConversationTemplatesModule,
   FilesystemModule,
   FilesystemWatcherModule,
   GitStatusModule,
+  GoalsModule,
   ImprovementsModule,
   LspModule,
   McpsModule,
@@ -100,7 +103,6 @@ const DomainModules = [
   TriggersModule,
   UserSettingsModule,
   DapModule,
-  BrowserModule,
   ConnectorsModule,
 ];
 

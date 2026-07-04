@@ -1,8 +1,8 @@
 import { type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { trpc } from '@/client/lilka/service';
-import { ConnectorCard, type ConnectorStatus } from './ConnectorCard';
 import { AddConnectorModal, type ProviderInfo } from './AddConnectorModal';
+import { ConnectorCard, type ConnectorStatus } from './ConnectorCard';
 
 const TOOL_COUNTS: Record<string, number> = {
   notion: 6,
@@ -104,21 +104,37 @@ const DEFAULT_PROVIDERS: ProviderInfo[] = [
   { slug: 'discord', category: 'Comunicação', authMethod: 'OAuth' },
 ];
 
+type ProviderMeta = {
+  slug: string;
+  category?: string;
+  authMethod?: string;
+  authMethods?: string[];
+};
+
+function formatAuthMethod(provider: ProviderMeta): string {
+  const methods = provider.authMethods ?? (provider.authMethod ? [provider.authMethod] : []);
+  if (methods.includes('browser_session')) return 'Browser';
+  if (methods.includes('api_key')) return 'API Key';
+  if (methods.includes('oauth')) return 'OAuth';
+  return provider.authMethod ?? 'OAuth';
+}
+
 export function ConnectorsPage() {
   const [modalOpen, setModalOpen] = useState(false);
 
   const { data: providers } = trpc.connectorRouter.listProviders.useQuery();
   const { data: connections, refetch } = trpc.connectorRouter.listConnections.useQuery();
+  const { data: browseSessions = [] } = trpc.browseSessionRouter.queryBrowseSessions.useQuery();
   const testMutation = trpc.connectorRouter.testConnection.useMutation();
   const deleteMutation = trpc.connectorRouter.deleteConnection.useMutation();
   const createMutation = trpc.connectorRouter.createConnection.useMutation();
 
   const providerList: ProviderInfo[] = useMemo(() => {
     if (providers && Array.isArray(providers)) {
-      return providers.map((p: { slug: string; category?: string; authMethod?: string }) => ({
+      return providers.map((p: ProviderMeta) => ({
         slug: p.slug,
         category: p.category ?? '',
-        authMethod: p.authMethod ?? 'OAuth',
+        authMethod: formatAuthMethod(p),
       }));
     }
     return DEFAULT_PROVIDERS;
@@ -151,15 +167,13 @@ export function ConnectorsPage() {
   );
 
   const handleConnect = useCallback(
-    (slug: string) => {
+    (slug: string, browseSessionId?: string) => {
       setModalOpen(false);
-      const authMethod = 
-        slug === 'whatsapp' ? 'browser_session' : 
-        slug === 'trello' ? 'api_key' : 'oauth';
+      const authMethod = slug === 'whatsapp' ? 'browser_session' : slug === 'trello' ? 'api_key' : 'oauth';
       const capitalized = slug.charAt(0).toUpperCase() + slug.slice(1);
       const displayName = `Conexão ${capitalized}`;
       createMutation.mutate(
-        { providerSlug: slug, displayName, authMethod },
+        { providerSlug: slug, displayName, authMethod, providerConfig: browseSessionId ? { browseSessionId } : undefined },
         { onSuccess: () => void refetch() },
       );
     },
@@ -172,12 +186,7 @@ export function ConnectorsPage() {
     <div style={rootStyle}>
       <header style={headerStyle}>
         <span style={titleStyle}>Conectores de Serviço</span>
-        <button
-          type="button"
-          style={addBtnStyle}
-          onClick={() => setModalOpen(true)}
-          aria-label="Adicionar conector"
-        >
+        <button type="button" style={addBtnStyle} onClick={() => setModalOpen(true)} aria-label="Adicionar conector">
           <Icon name="Plus" size="sm" />
         </button>
       </header>
@@ -212,6 +221,7 @@ export function ConnectorsPage() {
         onClose={() => setModalOpen(false)}
         onConnect={handleConnect}
         providers={providerList}
+        browseSessions={browseSessions}
       />
     </div>
   );

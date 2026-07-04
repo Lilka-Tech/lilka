@@ -6,7 +6,11 @@ import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/d
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 import { ToolRegistryAdapter as ToolRegistry } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { ShellToolsProvider } from '@/server/lilka/tools/outbound/tools/system/bash/shell.tools';
+import { BrowseCliToolsProvider } from '@/server/lilka/tools/outbound/tools/system/browser/browse-cli.tools';
+import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
+import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/code.tools';
 import { ComputerUseToolsProvider } from '@/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools';
+import { DapToolsProvider } from '@/server/lilka/tools/outbound/tools/system/dap/dap.tools';
 import { DirToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-read.tools';
@@ -18,11 +22,7 @@ import { GitCoreToolsProvider } from '@/server/lilka/tools/outbound/tools/system
 import { GitRemoteToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-remote.tools';
 import { GitStashToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-stash.tools';
 import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-tag.tools';
-import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/code.tools';
-import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
 import { LspToolsProvider } from '@/server/lilka/tools/outbound/tools/system/lsp/lsp.tools';
-import { DapToolsProvider } from '@/server/lilka/tools/outbound/tools/system/dap/dap.tools';
-import { BrowserToolsProvider } from '@/server/lilka/tools/outbound/tools/system/browser/browser.tools';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -62,22 +62,22 @@ const buildRegistry = () => {
   const astGrepTools = new AstGrepToolsProvider();
   const lspTools = new LspToolsProvider();
   const dapTools = new DapToolsProvider();
-  const browserTools = new BrowserToolsProvider({} as any);
+  const browseCliTools = new BrowseCliToolsProvider({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
 
   return new ToolRegistry(
-    httpTools, 
-    fileOpsTools, 
-    fileReadTools, 
-    fileWriteTools, 
-    dirTools, 
-    gitTools, 
-    shellTools, 
+    httpTools,
+    fileOpsTools,
+    fileReadTools,
+    fileWriteTools,
+    dirTools,
+    gitTools,
+    shellTools,
     computerUseTools,
     codeTools,
     astGrepTools,
     lspTools,
     dapTools,
-    browserTools
+    browseCliTools,
   );
 };
 
@@ -92,6 +92,7 @@ describe('ToolRegistry', () => {
     expect(all.calculate).toBeDefined();
     expect(all.http_request).toBeDefined();
     expect(all.run_shell).toBeDefined();
+    expect(all.browse_open).toBeDefined();
   });
 
   it('registers and unregisters tools', () => {

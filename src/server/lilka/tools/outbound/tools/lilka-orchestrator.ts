@@ -3,8 +3,9 @@ import { AgencyTools } from './lilka/agency.tools';
 import { AgentTools } from './lilka/agent.tools';
 import { CommandTools } from './lilka/command.tools';
 import { ConversationTools } from './lilka/conversation.tools';
-import { McpTools } from './lilka/mcp.tools';
+import { GoalTools } from './lilka/goal.tools';
 import { ImprovementTools } from './lilka/improvement.tools';
+import { McpTools } from './lilka/mcp.tools';
 import { MemoryTools } from './lilka/memory.tools';
 import { ModelTools } from './lilka/model.tools';
 import { NotificationTools } from './lilka/notification.tools';
@@ -33,6 +34,7 @@ export class LilkaToolsOrchestrator {
     private readonly scheduleTools: ScheduleTools,
     private readonly taskTools: TaskTools,
     private readonly conversationTools: ConversationTools,
+    private readonly goalTools: GoalTools,
     private readonly improvementTools: ImprovementTools,
     private readonly validationTools: ValidationTools,
   ) {}
@@ -52,6 +54,7 @@ export class LilkaToolsOrchestrator {
     this.scheduleTools.registerAll();
     this.taskTools.registerAll();
     this.conversationTools.registerAll();
+    this.goalTools.registerAll();
     this.improvementTools.registerAll();
     this.validationTools.registerAll();
   }

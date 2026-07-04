@@ -1,6 +1,17 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 
-export type ConsoleNavId = 'skills' | 'mcp' | 'triggers' | 'commands' | 'memories' | 'improvements' | 'appearance' | 'ai' | 'analytics';
+export type ConsoleNavId =
+  | 'skills'
+  | 'mcp'
+  | 'triggers'
+  | 'commands'
+  | 'goals'
+  | 'browserSessions'
+  | 'memories'
+  | 'improvements'
+  | 'appearance'
+  | 'ai'
+  | 'analytics';
 
 export interface ConsoleNavItem {
   id: ConsoleNavId;
@@ -12,6 +23,8 @@ export const CONSOLE_NAV_ITEMS: readonly ConsoleNavItem[] = [
   { id: 'skills', label: 'Habilidades', icon: 'Sparkles' },
   { id: 'mcp', label: 'MCP', icon: 'Web' },
   { id: 'commands', label: 'Comandos', icon: 'Terminal' },
+  { id: 'goals', label: 'Metas', icon: 'Flag' },
+  { id: 'browserSessions', label: 'Browser', icon: 'Web' },
   { id: 'triggers', label: 'Gatilhos', icon: 'Bolt' },
   { id: 'memories', label: 'Memórias', icon: 'Prompt' },
   { id: 'improvements', label: 'Melhorias', icon: 'Sparkles' },
@@ -29,6 +42,8 @@ const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
   value === 'mcp' ||
   value === 'triggers' ||
   value === 'commands' ||
+  value === 'goals' ||
+  value === 'browserSessions' ||
   value === 'memories' ||
   value === 'improvements' ||
   value === 'appearance' ||
@@ -38,8 +53,7 @@ const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
 export const readStoredConsoleNav = (): ConsoleNavId => {
   try {
     const raw = localStorage.getItem(CONSOLE_NAV_STORAGE_KEY);
-    if (raw === 'agencies' || raw === 'agents' || raw === 'remoteAccess' || raw === 'gitStatus' || raw === 'market')
-      return DEFAULT_CONSOLE_NAV;
+    if (raw === 'agencies' || raw === 'agents' || raw === 'remoteAccess' || raw === 'gitStatus' || raw === 'market') return DEFAULT_CONSOLE_NAV;
     if (raw === 'settings') return 'appearance';
     return isConsoleNavId(raw) ? raw : DEFAULT_CONSOLE_NAV;
   } catch {

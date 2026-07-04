@@ -110,6 +110,7 @@ export class AiAdapter implements AiContract {
         taskContext: params.taskContext,
         conversationId: params.conversationId,
         agentId: params.agentId,
+        projectId: params.projectId,
       }) as Promise<ToolSet>,
     ]);
     let lastError: unknown;
