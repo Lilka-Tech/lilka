@@ -31,6 +31,8 @@ const config = defineConfig({
       '/trpc': {
         target: 'http://localhost:3000',
         changeOrigin: true,
+        timeout: 0,
+        proxyTimeout: 0,
         configure: (proxy) => {
           proxy.on('proxyRes', (proxyRes) => {
             if (proxyRes.headers['content-type']?.includes('text/event-stream')) {

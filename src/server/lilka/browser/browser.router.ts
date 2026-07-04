@@ -96,6 +96,17 @@ export class BrowserRouter {
     return { success: true };
   }
 
+  @Query({
+    output: z.object({
+      hasSubscriber: z.boolean(),
+      queuedCommandCount: z.number(),
+      pendingCommandCount: z.number(),
+    }),
+  })
+  getExecutorStatus() {
+    return this.browserService.getExecutorStatus();
+  }
+
   @Subscription({
     output: commandOutputSchema,
   })

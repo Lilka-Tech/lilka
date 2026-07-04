@@ -211,20 +211,17 @@ const appRouter = t.router({
 }))
       .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getExecutorStatus: publicProcedure
+      .output(
+        z.object({
+          hasSubscriber: z.boolean(),
+          queuedCommandCount: z.number(),
+          pendingCommandCount: z.number(),
+        }),
+      )
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeCommands: publicProcedure
-      .output(z.object({
-  id: z.string(),
-  type: z.string(),
-  payload: z.object({
-    url: z.string().optional(),
-    selector: z.string().optional(),
-    text: z.string().optional(),
-    direction: z.string().optional(),
-    tabId: z.string().optional(),
-    html: z.string().optional(),
-    title: z.string().optional(),
-  }),
-}))
+      .input(z.void())
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({

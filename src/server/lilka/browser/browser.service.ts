@@ -4,10 +4,9 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { execSync } from 'node:child_process';
 import * as crypto from 'node:crypto';
-import { EventEmitter } from 'node:events';
-import { on } from 'node:events';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import Database from 'bun:sqlite';
+import { BROWSER_HEARTBEAT_INTERVAL_MS, BROWSER_HEARTBEAT_TYPE } from './browser.constants';
 
 export interface BrowserProfile {
   browser: string;
@@ -39,16 +38,37 @@ export interface ImportedHistory {
   lastVisitTime: number;
 }
 
+export interface BrowserCommandEvent {
+  id: string;
+  type: string;
+  payload: Record<string, unknown>;
+}
+
+export interface BrowserExecutorStatus {
+  hasSubscriber: boolean;
+  queuedCommandCount: number;
+  pendingCommandCount: number;
+}
+
 interface PendingCommand {
-  resolve: (value: any) => void;
-  reject: (reason: any) => void;
+  resolve: (value: unknown) => void;
+  reject: (reason: unknown) => void;
   timer: NodeJS.Timeout;
 }
 
+interface CommandSubscriber {
+  id: string;
+  push: (command: BrowserCommandEvent) => void;
+  wake: () => void;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 @Injectable()
 export class BrowserService {
-  private readonly browserEmitter = new EventEmitter();
   private readonly pendingCommands = new Map<string, PendingCommand>();
+  private readonly undeliveredCommands = new Map<string, BrowserCommandEvent>();
+  private readonly subscribers = new Map<string, CommandSubscriber>();
   private commandCounter = 0;
 
   constructor(
@@ -99,7 +119,6 @@ export class BrowserService {
 
       if (!fs.existsSync(basePath)) continue;
 
-      // Scanning for Profile Folders (e.g. Default, Profile 1, Profile 2)
       try {
         const files = fs.readdirSync(basePath);
         for (const file of files) {
@@ -107,12 +126,10 @@ export class BrowserService {
           const state = fs.statSync(profilePath);
           if (!state.isDirectory()) continue;
 
-          // Standard Chromium profile indicators
           const hasPreferences = fs.existsSync(path.join(profilePath, 'Preferences'));
           const hasWebData = fs.existsSync(path.join(profilePath, 'Web Data'));
-          
+
           if (hasPreferences || hasWebData || file === 'Default' || file.startsWith('Profile ')) {
-            // Get profile actual name from Preferences if available
             let profileName = file;
             try {
               const prefPath = path.join(profilePath, 'Preferences');
@@ -150,7 +167,7 @@ export class BrowserService {
     options: { cookies: boolean; bookmarks: boolean; history: boolean },
   ): Promise<{ cookies: ImportedCookie[]; bookmarks: ImportedBookmark[]; history: ImportedHistory[] }> {
     this.logger.info(`Starting import from browser=${browserName} path=${profilePath}`);
-    
+
     let cookies: ImportedCookie[] = [];
     let bookmarks: ImportedBookmark[] = [];
     let history: ImportedHistory[] = [];
@@ -212,7 +229,6 @@ export class BrowserService {
     const historyPath = path.join(profilePath, 'History');
     if (!fs.existsSync(historyPath)) return list;
 
-    // SQLite may lock if browser is running. Copy to a temp file.
     const tempPath = path.join(os.tmpdir(), `lilka-browser-history-${Date.now()}`);
     try {
       fs.copyFileSync(historyPath, tempPath);
@@ -224,7 +240,6 @@ export class BrowserService {
           title: row.title || '',
           url: row.url || '',
           visitCount: row.visit_count || 0,
-          // Chromium timestamps are microseconds since Jan 1, 1601
           lastVisitTime: Math.floor((row.last_visit_time - 11644473600000000) / 1000),
         });
       }
@@ -235,7 +250,9 @@ export class BrowserService {
       if (fs.existsSync(tempPath)) {
         try {
           fs.unlinkSync(tempPath);
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
     }
 
@@ -249,8 +266,8 @@ export class BrowserService {
     const actualCookiesPath = fs.existsSync(cookiesPath)
       ? cookiesPath
       : fs.existsSync(legacyCookiesPath)
-      ? legacyCookiesPath
-      : null;
+        ? legacyCookiesPath
+        : null;
 
     if (!actualCookiesPath) {
       this.logger.warn(`No cookies file found for profile: ${profilePath}`);
@@ -261,7 +278,6 @@ export class BrowserService {
     try {
       fs.copyFileSync(actualCookiesPath, tempPath);
 
-      // Decryption key setup (MacOS only logic for now since local run is Mac)
       const key = this.getEncryptionKey(browserName);
       if (!key) {
         this.logger.warn('Could not derive encryption key for cookies. Skipping cookie decryption.');
@@ -301,7 +317,9 @@ export class BrowserService {
       if (fs.existsSync(tempPath)) {
         try {
           fs.unlinkSync(tempPath);
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
     }
 
@@ -310,7 +328,6 @@ export class BrowserService {
 
   private getEncryptionKey(browserName: string): Buffer | null {
     if (os.platform() !== 'darwin') {
-      // Stub for non-MacOS platforms
       return null;
     }
 
@@ -332,15 +349,10 @@ export class BrowserService {
         account = 'Chrome';
       }
 
-      // Query Keychain for Safe Storage password
-      const password = execSync(
-        `security find-generic-password -w -s "${service}" -a "${account}"`,
-        { encoding: 'utf-8' }
-      ).trim();
+      const password = execSync(`security find-generic-password -w -s "${service}" -a "${account}"`, { encoding: 'utf-8' }).trim();
 
       if (!password) return null;
 
-      // Key derivation PBKDF2: 16 bytes key length, 1003 iterations, salt = 'saltysalt'
       return crypto.pbkdf2Sync(password, 'saltysalt', 1003, 16, 'sha1');
     } catch (err) {
       this.logger.error(`Failed to get encryption key from Keychain: ${err}`);
@@ -349,12 +361,8 @@ export class BrowserService {
   }
 
   private decryptCookieValue(encrypted: Buffer, key: Buffer): string {
-    // macOS cookies are encrypted using AES-CBC-128.
-    // The encrypted buffer format is:
-    // Prefix 'v10' (3 bytes) + IV (16 bytes) + Encrypted Payload
     const prefix = encrypted.subarray(0, 3).toString('utf-8');
     if (prefix !== 'v10' && prefix !== 'v11') {
-      // Unrecognized prefix
       return '';
     }
 
@@ -369,35 +377,39 @@ export class BrowserService {
     return decrypted;
   }
 
+  getExecutorStatus(): BrowserExecutorStatus {
+    return {
+      hasSubscriber: this.subscribers.size > 0,
+      queuedCommandCount: this.undeliveredCommands.size,
+      pendingCommandCount: this.pendingCommands.size,
+    };
+  }
+
   /**
    * Triggers an automation command and returns a promise that resolves
    * when the client frontend reports the result.
    */
-  async executeCommand(type: string, payload: any = {}, timeoutMs = 30000): Promise<any> {
+  async executeCommand(type: string, payload: Record<string, unknown> = {}, timeoutMs = 30000): Promise<unknown> {
     const commandId = `browser_cmd_${++this.commandCounter}_${Date.now()}`;
+    const command: BrowserCommandEvent = { id: commandId, type, payload };
     this.logger.info(`Queueing browser commandId=${commandId} type=${type}`);
 
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pendingCommands.delete(commandId);
+        this.undeliveredCommands.delete(commandId);
         reject(new Error(`Browser command ${type} timed out after ${timeoutMs}ms`));
       }, timeoutMs);
 
       this.pendingCommands.set(commandId, { resolve, reject, timer });
-
-      // Emit to subscription
-      this.browserEmitter.emit('browser.command', {
-        id: commandId,
-        type,
-        payload,
-      });
+      this.enqueueCommand(command);
     });
   }
 
   /**
    * Reports the result of a frontend-executed automation command.
    */
-  reportCommandResult(commandId: string, success: boolean, data: any, error?: string) {
+  reportCommandResult(commandId: string, success: boolean, data: unknown, error?: string) {
     const pending = this.pendingCommands.get(commandId);
     if (!pending) {
       this.logger.warn(`No pending automation command found for id=${commandId}`);
@@ -406,32 +418,108 @@ export class BrowserService {
 
     clearTimeout(pending.timer);
     this.pendingCommands.delete(commandId);
+    this.undeliveredCommands.delete(commandId);
 
     if (success) {
       pending.resolve(data);
     } else {
-      pending.reject(new Error(error || `Command execution failed on browser`));
+      pending.reject(new Error(error || 'Command execution failed on browser'));
     }
+  }
+
+  private enqueueCommand(command: BrowserCommandEvent) {
+    if (!this.pendingCommands.has(command.id)) {
+      return;
+    }
+
+    this.undeliveredCommands.set(command.id, command);
+    this.deliverToPrimarySubscriber(command);
+  }
+
+  private deliverToPrimarySubscriber(command: BrowserCommandEvent) {
+    const subscribers = [...this.subscribers.values()];
+    const primary = subscribers.at(-1);
+    if (!primary) {
+      this.logger.warn(`No browser command subscriber connected; commandId=${command.id} queued`);
+      return;
+    }
+
+    primary.push(command);
+    primary.wake();
+  }
+
+  private registerSubscriber(subscriber: CommandSubscriber) {
+    this.subscribers.set(subscriber.id, subscriber);
+
+    for (const command of this.undeliveredCommands.values()) {
+      if (!this.pendingCommands.has(command.id)) continue;
+      subscriber.push(command);
+    }
+
+    if (this.undeliveredCommands.size > 0) {
+      subscriber.wake();
+    }
+  }
+
+  private unregisterSubscriber(subscriberId: string) {
+    this.subscribers.delete(subscriberId);
+  }
+
+  private createHeartbeat(): BrowserCommandEvent {
+    return {
+      id: `heartbeat_${Date.now()}`,
+      type: BROWSER_HEARTBEAT_TYPE,
+      payload: {},
+    };
   }
 
   /**
    * Subscription generator for live browser command streams.
+   * Buffers undelivered commands and emits heartbeats to keep SSE connections alive.
    */
-  async *subscribeCommands(signal?: AbortSignal): AsyncGenerator<any> {
-    const iterator = on(this.browserEmitter, 'browser.command') as AsyncIterableIterator<[any]>;
-    const cleanup = () => {
-      iterator.return?.();
+  async *subscribeCommands(signal?: AbortSignal): AsyncGenerator<BrowserCommandEvent> {
+    const inbox: BrowserCommandEvent[] = [];
+    let wake: (() => void) | null = null;
+    const subscriberId = `sub_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const subscriber: CommandSubscriber = {
+      id: subscriberId,
+      push: (command) => {
+        inbox.push(command);
+      },
+      wake: () => {
+        wake?.();
+      },
     };
 
-    signal?.addEventListener('abort', cleanup);
+    this.registerSubscriber(subscriber);
 
     try {
-      for await (const [command] of iterator) {
-        yield command;
+      while (!signal?.aborted) {
+        if (inbox.length > 0) {
+          const command = inbox.shift();
+          if (command) {
+            yield command;
+          }
+          continue;
+        }
+
+        await Promise.race([
+          new Promise<void>((resolve) => {
+            wake = resolve;
+            signal?.addEventListener('abort', () => resolve(), { once: true });
+          }),
+          sleep(BROWSER_HEARTBEAT_INTERVAL_MS),
+        ]);
+
+        if (signal?.aborted) break;
+
+        if (inbox.length === 0) {
+          yield this.createHeartbeat();
+        }
       }
     } finally {
-      signal?.removeEventListener('abort', cleanup);
-      await iterator.return?.(undefined);
+      this.unregisterSubscriber(subscriberId);
     }
   }
 }

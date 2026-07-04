@@ -1,6 +1,17 @@
 import React, { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { onBrowserAutomationLogAdd, onBrowserAutomationLogUpdate } from '@/client/lilka/features/browser/browser-command-events';
+import {
+  getBridgeConnectionState,
+  onBridgeConnectionStateChange,
+  type BridgeConnectionState,
+} from '@/client/lilka/features/browser/bridge-connection-state';
+import {
+  registerBrowserRuntime,
+  unregisterBrowserRuntime,
+  type BrowserWebview,
+} from '@/client/lilka/features/browser/browser-runtime';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { isElectron } from '@/client/lilka/lib/electron';
@@ -42,36 +53,6 @@ interface AutomationLog {
   error?: string;
 }
 
-interface BrowserCommandPayload {
-  url?: string;
-  selector?: string;
-  text?: string;
-  direction?: string;
-  tabId?: string;
-  html?: string;
-  title?: string;
-  chatName?: string;
-  message?: string;
-  query?: string;
-}
-
-interface BrowserCommand {
-  id: string;
-  type: string;
-  payload?: BrowserCommandPayload;
-}
-
-type BrowserWebview = HTMLWebViewElement & {
-  src: string;
-  executeJavaScript: (script: string) => Promise<unknown>;
-  getWebContentsId: () => number;
-  canGoBack: () => boolean;
-  canGoForward: () => boolean;
-  goBack: () => void;
-  goForward: () => void;
-  reload: () => void;
-};
-
 type BrowserNavigationEvent = Event & { url: string };
 type BrowserTitleEvent = Event & { title: string };
 type BrowserFaviconEvent = Event & { favicons?: string[] };
@@ -98,8 +79,20 @@ function browserPartitionForProject(projectId?: string | null): string {
   return projectId ? `persist:lilka-project-browser:${projectId}` : GLOBAL_BROWSER_PARTITION;
 }
 
-function jsValue(value: unknown): string {
-  return JSON.stringify(value ?? '');
+function executorStatusLabel(state: BridgeConnectionState, runtimeReady: boolean, serverHasSubscriber: boolean): string {
+  if (!isElectron()) return 'Disponível apenas no Lilka Desktop';
+  if (state === 'connecting') return 'Conectando executor…';
+  if (state !== 'connected') return 'Executor desconectado';
+  if (!runtimeReady) return 'Abra esta página para executar comandos';
+  if (!serverHasSubscriber) return 'Aguardando assinatura SSE';
+  return 'Executor pronto';
+}
+
+function executorStatusColor(state: BridgeConnectionState, runtimeReady: boolean, serverHasSubscriber: boolean): string {
+  if (!isElectron() || state !== 'connected' || !runtimeReady || !serverHasSubscriber) {
+    return 'var(--lk-warning, #d97706)';
+  }
+  return 'var(--lk-success, #16a34a)';
 }
 
 const pageContainerStyle: CSSProperties = {
@@ -443,6 +436,7 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
   const [importHistory, setImportHistory] = useState(true);
 
   const [importStatus, setImportStatus] = useState<string>('');
+  const [bridgeState, setBridgeState] = useState<BridgeConnectionState>(() => getBridgeConnectionState().state);
 
   // Agential Chat states
   const [sidebarTab, setSidebarTab] = useState<'chat' | 'logs'>('chat');
@@ -481,15 +475,83 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
 
-  // References for Webview elements
+  const tabsRef = useRef(tabs);
+  const activeTabIdRef = useRef(activeTabId);
+  const agentControlActiveRef = useRef(agentControlActive);
   const webviewRefs = useRef<Record<string, BrowserWebview | null>>({});
+  const webviewReadyRef = useRef<Record<string, boolean>>({});
+
+  useEffect(() => {
+    tabsRef.current = tabs;
+  }, [tabs]);
+
+  useEffect(() => {
+    activeTabIdRef.current = activeTabId;
+  }, [activeTabId]);
+
+  useEffect(() => {
+    agentControlActiveRef.current = agentControlActive;
+  }, [agentControlActive]);
+
+  const waitForWebviewReady = useCallback(async (tabId: string, timeoutMs = 8000) => {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      if (webviewRefs.current[tabId] && webviewReadyRef.current[tabId]) {
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return false;
+  }, []);
+
+  useEffect(() => {
+    if (!isElectron()) return;
+
+    registerBrowserRuntime({
+      getActiveTabId: () => activeTabIdRef.current,
+      getTabs: () => tabsRef.current,
+      getWebview: (tabId) => webviewRefs.current[tabId] ?? null,
+      isWebviewReady: (tabId) => Boolean(webviewReadyRef.current[tabId]),
+      waitForWebviewReady,
+      setTabs,
+      setActiveTabId,
+      isAgentControlActive: () => agentControlActiveRef.current,
+    });
+
+    return () => unregisterBrowserRuntime();
+  }, [waitForWebviewReady]);
+
+  useEffect(() => {
+    const unsubscribe = onBridgeConnectionStateChange((state) => {
+      setBridgeState(state);
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    const offAdd = onBrowserAutomationLogAdd((entry) => {
+      setAutomationLogs((current) => [entry, ...current]);
+    });
+    const offUpdate = onBrowserAutomationLogUpdate((id, patch) => {
+      setAutomationLogs((current) => current.map((log) => (log.id === id ? { ...log, ...patch } : log)));
+    });
+    return () => {
+      offAdd();
+      offUpdate();
+    };
+  }, []);
 
   // tRPC Hooks
   const detectProfilesQuery = trpc.browserRouter.detectProfiles.useQuery(undefined, {
     enabled: isImportModalOpen,
   });
   const importProfileMutation = trpc.browserRouter.importProfile.useMutation();
-  const reportCommandResultMutation = trpc.browserRouter.reportCommandResult.useMutation();
+  const executorStatusQuery = trpc.browserRouter.getExecutorStatus.useQuery(undefined, {
+    enabled: isElectron(),
+    refetchInterval: 5000,
+  });
 
   // Sync address input when active tab changes
   useEffect(() => {
@@ -504,7 +566,12 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
       if (!webview) return;
 
       const onStartLoading = () => {
+        webviewReadyRef.current[tabId] = false;
         setTabs((current) => current.map((t) => (t.id === tabId ? { ...t, loading: true } : t)));
+      };
+
+      const onDomReady = () => {
+        webviewReadyRef.current[tabId] = true;
       };
 
       const onStopLoading = () => {
@@ -533,6 +600,7 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
       };
 
       webview.addEventListener('did-start-loading', onStartLoading);
+      webview.addEventListener('dom-ready', onDomReady);
       webview.addEventListener('did-stop-loading', onStopLoading);
       webview.addEventListener('did-navigate', onNavigate);
       webview.addEventListener('did-navigate-in-page', onNavigate);
@@ -541,6 +609,7 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
 
       return () => {
         webview.removeEventListener('did-start-loading', onStartLoading);
+        webview.removeEventListener('dom-ready', onDomReady);
         webview.removeEventListener('did-stop-loading', onStopLoading);
         webview.removeEventListener('did-navigate', onNavigate);
         webview.removeEventListener('did-navigate-in-page', onNavigate);
@@ -566,294 +635,6 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
       }
     };
   }, [tabs, setupWebviewListeners]);
-
-  // Execute an agent command on the active webview
-  const executeAgentCommand = useCallback(
-    async (command: BrowserCommand) => {
-      const payload = command.payload ?? {};
-      const webview = webviewRefs.current[activeTabId];
-      if (!webview) {
-        await reportCommandResultMutation.mutateAsync({
-          commandId: command.id,
-          success: false,
-          error: 'Active webview not found',
-        });
-        return;
-      }
-
-      const logId = `${command.id}_${Date.now()}`;
-      const newLog: AutomationLog = {
-        id: logId,
-        type: command.type,
-        selector: payload.selector,
-        url: payload.url,
-        text: payload.text,
-        timestamp: new Date().toLocaleTimeString(),
-        status: 'pending',
-      };
-      setAutomationLogs((current) => [newLog, ...current]);
-
-      try {
-        let resultData: unknown = null;
-
-        if (command.type === 'browser_navigate') {
-          const url = payload.url ?? 'https://google.com';
-          webview.src = url;
-          resultData = { url };
-        } else if (command.type === 'browser_list_tabs') {
-          resultData = tabs.map((t) => ({ id: t.id, title: t.title, url: t.url }));
-        } else if (command.type === 'browser_new_tab') {
-          const newId = `tab-${Date.now()}`;
-          setTabs((current) => [...current, { id: newId, title: 'Nova Guia', url: payload.url || 'https://google.com', loading: false }]);
-          setActiveTabId(newId);
-          resultData = { tabId: newId };
-        } else if (command.type === 'browser_close_tab') {
-          const idToClose = payload.tabId;
-          setTabs((current) => current.filter((t) => t.id !== idToClose));
-          resultData = { success: true };
-        } else if (command.type === 'browser_click') {
-          const selector = payload.selector;
-          const script = `
-          (() => {
-            const selector = ${jsValue(selector)};
-            const el = document.querySelector(selector);
-            if (!el) throw new Error("Element not found: " + selector);
-            el.click();
-            return { clicked: true };
-          })()
-        `;
-          resultData = await webview.executeJavaScript(script);
-        } else if (command.type === 'browser_type') {
-          const selector = payload.selector;
-          const text = payload.text;
-          const script = `
-          (() => {
-            const selector = ${jsValue(selector)};
-            const text = ${jsValue(text)};
-            const el = document.querySelector(selector);
-            if (!el) throw new Error("Element not found: " + selector);
-            el.focus();
-            el.value = text;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-            return { typed: true };
-          })()
-        `;
-          resultData = await webview.executeJavaScript(script);
-        } else if (command.type === 'browser_scroll') {
-          const selector = payload.selector;
-          const script = payload.selector
-            ? `
-            (() => {
-              const selector = ${jsValue(selector)};
-              const el = document.querySelector(selector);
-              if (!el) throw new Error("Element not found: " + selector);
-              el.scrollIntoView({ behavior: 'smooth' });
-              return { scrolled: true };
-            })()
-          `
-            : `
-            (() => {
-              const distance = ${payload.direction === 'down' ? 'window.innerHeight / 2' : '-window.innerHeight / 2'};
-              window.scrollBy({ top: distance, behavior: 'smooth' });
-              return { scrolled: true };
-            })()
-          `;
-          resultData = await webview.executeJavaScript(script);
-        } else if (command.type === 'browser_get_html') {
-          const script = `document.documentElement.outerHTML`;
-          resultData = await webview.executeJavaScript(script);
-        } else if (command.type === 'browser_screenshot') {
-          const wcId = webview.getWebContentsId();
-          if (window.electronAPI?.captureWebview) {
-            resultData = await window.electronAPI.captureWebview(wcId);
-          } else {
-            throw new Error('Electron API captureWebview is not available');
-          }
-        } else if (command.type === 'browser_render_html') {
-          const rawHtml = payload.html ?? '';
-          const pageTitle = payload.title || 'Apresentação IA';
-          const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(rawHtml)}`;
-
-          const newId = `tab-${Date.now()}`;
-          setTabs((current) => [...current, { id: newId, title: pageTitle, url: dataUrl, loading: false }]);
-          setActiveTabId(newId);
-          resultData = { tabId: newId, success: true };
-        } else if (command.type === 'whatsapp_list_chats') {
-          const script = `
-          (() => {
-            const chats = [];
-            const seen = new Set();
-            const spans = document.querySelectorAll('span[dir="auto"]');
-            spans.forEach(span => {
-              const title = span.getAttribute('title') || span.textContent;
-              if (title && span.closest('#pane-side') && !seen.has(title)) {
-                seen.add(title);
-                chats.push({ name: title });
-              }
-            });
-            if (chats.length === 0) {
-              document.querySelectorAll('[role="row"]').forEach(row => {
-                const titleEl = row.querySelector('span[title]');
-                if (titleEl) {
-                  const name = titleEl.getAttribute('title');
-                  if (name && !seen.has(name)) {
-                    seen.add(name);
-                    chats.push({ name });
-                  }
-                }
-              });
-            }
-            return { chats: chats.slice(0, 15) };
-          })()
-        `;
-          resultData = await webview.executeJavaScript(script);
-        } else if (command.type === 'whatsapp_read_chat') {
-          const chatName = payload.chatName;
-          const script = `
-          (async () => {
-            const chatName = ${jsValue(chatName)};
-            let chatEl = null;
-            const spans = document.querySelectorAll('span[dir="auto"]');
-            for (const span of spans) {
-              if ((span.getAttribute('title') || span.textContent) === chatName && span.closest('#pane-side')) {
-                chatEl = span.closest('[role="row"]') || span.closest('div[role="listitem"]') || span;
-                break;
-              }
-            }
-            if (!chatEl) {
-              const els = document.querySelectorAll('span[title]');
-              for (const el of els) {
-                if (el.getAttribute('title') === chatName) {
-                  chatEl = el;
-                  break;
-                }
-              }
-            }
-            if (!chatEl) throw new Error("Chat não encontrado: " + chatName);
-            chatEl.click();
-            await new Promise(r => setTimeout(r, 1500));
-            
-            const messages = [];
-            const msgElements = document.querySelectorAll('.message-in, .message-out');
-            msgElements.forEach(el => {
-              const isOut = el.classList.contains('message-out');
-              const textEl = el.querySelector('.copyable-text span');
-              const text = textEl ? textEl.textContent : el.textContent;
-              const timeEl = el.querySelector('div[data-pre-plain-text]');
-              const timeInfo = timeEl ? timeEl.getAttribute('data-pre-plain-text') : '';
-              messages.push({
-                sender: isOut ? 'me' : 'them',
-                text: text ? text.trim() : '',
-                time: timeInfo || ''
-              });
-            });
-            return { chatName, messages: messages.slice(-15) };
-          })()
-        `;
-          resultData = await webview.executeJavaScript(script);
-        } else if (command.type === 'whatsapp_send_message') {
-          const chatName = payload.chatName;
-          const msgStr = JSON.stringify(payload.message ?? '');
-          const script = `
-          (async () => {
-            const chatName = ${jsValue(chatName)};
-            let activeHeader = document.querySelector('header span[dir="auto"]');
-            let isCurrent = activeHeader && (activeHeader.getAttribute('title') || activeHeader.textContent) === chatName;
-            if (!isCurrent) {
-              let chatEl = null;
-              const spans = document.querySelectorAll('span[dir="auto"]');
-              for (const span of spans) {
-                if ((span.getAttribute('title') || span.textContent) === chatName && span.closest('#pane-side')) {
-                  chatEl = span.closest('[role="row"]') || span.closest('div[role="listitem"]') || span;
-                  break;
-                }
-              }
-              if (!chatEl) {
-                const els = document.querySelectorAll('span[title]');
-                for (const el of els) {
-                  if (el.getAttribute('title') === chatName) {
-                    chatEl = el;
-                    break;
-                  }
-                }
-              }
-              if (!chatEl) throw new Error("Chat não encontrado para enviar mensagem: " + chatName);
-              chatEl.click();
-              await new Promise(r => setTimeout(r, 1500));
-            }
-            const inputEl = document.querySelector('div[contenteditable="true"][data-tab="10"]') || 
-                            document.querySelector('footer div[contenteditable="true"]') ||
-                            document.querySelector('div[role="textbox"]');
-            if (!inputEl) throw new Error("Campo de digitação do WhatsApp Web não encontrado.");
-            inputEl.focus();
-            document.execCommand('insertText', false, ${msgStr});
-            await new Promise(r => setTimeout(r, 200));
-            const sendBtn = document.querySelector('span[data-icon="send"]') || 
-                            document.querySelector('button span[data-icon="send"]')?.parentElement;
-            if (sendBtn) {
-              sendBtn.click();
-            } else {
-              const enterEvent = new KeyboardEvent('keydown', {
-                key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
-              });
-              inputEl.dispatchEvent(enterEvent);
-            }
-            return { success: true };
-          })()
-        `;
-          resultData = await webview.executeJavaScript(script);
-        } else if (command.type === 'whatsapp_search') {
-          const query = payload.query;
-          const script = `
-          (async () => {
-            const query = ${jsValue(query)};
-            const searchInput = document.querySelector('div[contenteditable="true"][data-tab="3"]') ||
-                                document.querySelector('div.lexical-rich-text-input div[contenteditable="true"]') ||
-                                document.querySelector('input[type="text"][placeholder*="pesquisar"]');
-            if (!searchInput) throw new Error("Caixa de pesquisa do WhatsApp Web não encontrada.");
-            searchInput.focus();
-            document.execCommand('selectAll', false, null);
-            document.execCommand('delete', false, null);
-            document.execCommand('insertText', false, query);
-            return { success: true };
-          })()
-        `;
-          resultData = await webview.executeJavaScript(script);
-        } else {
-          throw new Error(`Unknown command type: ${command.type}`);
-        }
-
-        // Report success
-        await reportCommandResultMutation.mutateAsync({
-          commandId: command.id,
-          success: true,
-          data: resultData,
-        });
-
-        setAutomationLogs((current) => current.map((l) => (l.id === logId ? { ...l, status: 'success' } : l)));
-      } catch (err: unknown) {
-        const errorMsg = err instanceof Error ? err.message : String(err);
-
-        await reportCommandResultMutation.mutateAsync({
-          commandId: command.id,
-          success: false,
-          error: errorMsg,
-        });
-
-        setAutomationLogs((current) => current.map((l) => (l.id === logId ? { ...l, status: 'error', error: errorMsg } : l)));
-      }
-    },
-    [activeTabId, reportCommandResultMutation, tabs],
-  );
-
-  // Subscribe to agent command stream via tRPC
-  trpc.browserRouter.subscribeCommands.useSubscription(undefined, {
-    enabled: agentControlActive,
-    onData(command) {
-      executeAgentCommand(command as unknown as BrowserCommand);
-    },
-  });
 
   const navigateAddress = () => {
     let url = addressInput.trim();
@@ -917,6 +698,7 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
     if (webviewRefs.current[idToClose]) {
       delete webviewRefs.current[idToClose];
     }
+    delete webviewReadyRef.current[idToClose];
   };
 
   const runProfileImport = async () => {
@@ -957,6 +739,10 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
     }
   };
 
+  const serverHasSubscriber = executorStatusQuery.data?.hasSubscriber ?? false;
+  const executorLabel = executorStatusLabel(bridgeState, isElectron(), serverHasSubscriber);
+  const executorColor = executorStatusColor(bridgeState, isElectron(), serverHasSubscriber);
+
   return (
     <div style={pageContainerStyle}>
       <div style={browserMainStyle}>
@@ -977,6 +763,28 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
             <Icon name="Web" size="sm" style={{ width: 13, height: 13 }} />
             <span>{browserProfileLabel}</span>
             <code style={{ fontSize: 10, color: 'var(--lk-fg-4)' }}>{browserPartition}</code>
+            <span
+              data-testid="browser-executor-status"
+              style={{
+                marginLeft: 'auto',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 11,
+                color: executorColor,
+              }}
+            >
+              <span
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: '50%',
+                  background: executorColor,
+                  display: 'inline-block',
+                }}
+              />
+              {executorLabel}
+            </span>
           </div>
           {/* Tab bar */}
           <div style={tabsContainerStyle}>
@@ -1163,6 +971,9 @@ export function BrowserPage({ projectScope = null }: BrowserPageProps) {
                   <webview
                     ref={(el) => {
                       webviewRefs.current[tab.id] = el as BrowserWebview | null;
+                      if (!el) {
+                        webviewReadyRef.current[tab.id] = false;
+                      }
                     }}
                     src={tab.url}
                     partition={browserPartition}
