@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -40,7 +41,7 @@ export class GenerateConversationStreamUseCase {
     private readonly prepareConversationContext: PrepareConversationContextUseCase,
     private readonly conversationTitleService: ConversationTitleService,
     private readonly memoryContext: MemoryContextContract,
-    private readonly fireEventTrigger: FireEventTriggerUseCase,
+    private readonly moduleRef: ModuleRef,
     @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -209,7 +210,8 @@ export class GenerateConversationStreamUseCase {
       await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
       assistantPersisted = true;
 
-      this.fireEventTrigger.execute(TriggerType.CONVERSATION_END, `Conversation ${conversationId} completed.`).catch(() => {});
+      const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, { strict: false });
+      fireEventTrigger.execute(TriggerType.CONVERSATION_END, `Conversation ${conversationId} completed.`).catch(() => {});
 
       await this.conversationService.touch(conversationId);
 

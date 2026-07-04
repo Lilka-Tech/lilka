@@ -1,32 +1,68 @@
+import { connect } from 'node:net';
+
 const host = process.env.LILKA_DEV_SERVER_HOST ?? '127.0.0.1';
-const port = Number(process.env.LILKA_DEV_SERVER_PORT ?? process.env.PORT ?? 3000);
+const port = Number(process.env.LILKA_DEV_SERVER_PORT ?? 3000);
 const timeoutMs = Number(process.env.LILKA_DEV_SERVER_TIMEOUT_MS ?? 120_000);
 const pollIntervalMs = 250;
+const connectTimeoutMs = 1_000;
+const httpTimeoutMs = 2_000;
 
-async function isServerReady(): Promise<boolean> {
+export async function isPortOpen(targetHost: string, targetPort: number, timeout = connectTimeoutMs): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host: targetHost, port: targetPort }, () => {
+      socket.destroy();
+      resolve(true);
+    });
+
+    socket.on('error', () => {
+      socket.destroy();
+      resolve(false);
+    });
+
+    socket.setTimeout(timeout, () => {
+      socket.destroy();
+      resolve(false);
+    });
+  });
+}
+
+export async function isServerReady(): Promise<boolean> {
+  if (!(await isPortOpen(host, port))) {
+    return false;
+  }
+
   try {
     const response = await fetch(`http://${host}:${port}/trpc`, {
       method: 'GET',
-      signal: AbortSignal.timeout(1_000),
+      signal: AbortSignal.timeout(httpTimeoutMs),
     });
-    return response.status > 0;
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      return false;
-    }
+    return response.status >= 100;
+  } catch {
     return false;
   }
 }
 
 async function waitForDevServer(): Promise<void> {
   const deadline = Date.now() + timeoutMs;
+  const startedAt = Date.now();
+  let lastProgressAt = startedAt;
+
   process.stdout.write(`[wait-for-dev-server] waiting for http://${host}:${port}\n`);
 
   while (Date.now() < deadline) {
     if (await isServerReady()) {
-      process.stdout.write(`[wait-for-dev-server] ready at http://${host}:${port}\n`);
+      const elapsedMs = Date.now() - startedAt;
+      process.stdout.write(`[wait-for-dev-server] ready at http://${host}:${port} (${elapsedMs}ms)\n`);
       return;
     }
+
+    const now = Date.now();
+    if (now - lastProgressAt >= 10_000) {
+      const elapsedSec = Math.round((now - startedAt) / 1000);
+      process.stdout.write(`[wait-for-dev-server] still waiting for http://${host}:${port} (${elapsedSec}s)\n`);
+      lastProgressAt = now;
+    }
+
     await Bun.sleep(pollIntervalMs);
   }
 
@@ -34,4 +70,6 @@ async function waitForDevServer(): Promise<void> {
   process.exit(1);
 }
 
-await waitForDevServer();
+if (import.meta.main) {
+  await waitForDevServer();
+}

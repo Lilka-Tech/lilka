@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
@@ -28,7 +29,7 @@ export class FireCronTriggerUseCase {
     private readonly taskExecution: TaskExecutionContract,
     private readonly conversationResume: ConversationResumeContract,
     private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,
-    private readonly changeTriggerStatusUseCase: ChangeTriggerStatusUseCase,
+    private readonly moduleRef: ModuleRef,
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
   ) {}
 
@@ -140,7 +141,8 @@ export class FireCronTriggerUseCase {
     this.logger.info({ triggerId: trigger.id, conversationId, runId: result?.runId }, 'Scheduled conversation resume from cron trigger');
 
     if (trigger.runOnce) {
-      await this.changeTriggerStatusUseCase.execute(trigger.id, false);
+      const changeTriggerStatusUseCase = this.moduleRef.get(ChangeTriggerStatusUseCase, { strict: false });
+      await changeTriggerStatusUseCase.execute(trigger.id, false);
     }
   }
 
