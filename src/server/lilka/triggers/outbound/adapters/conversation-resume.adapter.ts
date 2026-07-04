@@ -20,8 +20,7 @@ export class ConversationResumeAdapter implements ConversationResumeContract {
       'Resuming conversation from cron trigger',
     );
     try {
-      const conversationGenerationRunService = this.moduleRef.get(ConversationGenerationRunService, { strict: false });
-      const snapshot = await conversationGenerationRunService.start({
+      const snapshot = await this.conversationGenerationRunService().start({
         conversationId: input.conversationId as UUID,
         agentId: input.agentId as UUID,
         userPrompt: input.userPrompt,
@@ -32,5 +31,9 @@ export class ConversationResumeAdapter implements ConversationResumeContract {
       this.logger.error({ conversationId: input.conversationId, error: resumeError.message }, 'Failed to resume conversation');
       return [null, resumeError];
     }
+  }
+
+  private conversationGenerationRunService(): ConversationGenerationRunService {
+    return this.moduleRef.get(ConversationGenerationRunService, { strict: false });
   }
 }

@@ -1,4 +1,5 @@
-import { Injectable, type OnApplicationShutdown, Optional } from '@nestjs/common';
+import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type CronJobConfig, CronJobRegistryContract } from '../contracts/cron-job-registry.contract';
 import { CronScheduleContract } from '../contracts/cron-schedule.contract';
@@ -12,7 +13,7 @@ export class CronJobManagerService extends CronJobRegistryContract implements On
     @InjectPinoLogger(CronJobManagerService.name)
     private readonly logger: PinoLogger,
     private readonly schedule: CronScheduleContract,
-    @Optional() private readonly tickHandler?: CronTickHandlerContract,
+    private readonly moduleRef: ModuleRef,
   ) {
     super();
   }
@@ -59,13 +60,22 @@ export class CronJobManagerService extends CronJobRegistryContract implements On
       cronExpression: config.cronExpression,
     };
 
-    if (!this.tickHandler) {
+    const tickHandler = this.resolveTickHandler();
+    if (!tickHandler) {
       this.logger.debug(event, 'Cron tick fired with no handler registered');
       return;
     }
 
-    void Promise.resolve(this.tickHandler.handle(event)).catch((error) => {
+    void Promise.resolve(tickHandler.handle(event)).catch((error) => {
       this.logger.error({ ...event, error: error instanceof Error ? error.message : String(error) }, 'Cron tick handler failed');
     });
+  }
+
+  private resolveTickHandler(): CronTickHandlerContract | null {
+    try {
+      return this.moduleRef.get(CronTickHandlerContract, { strict: false });
+    } catch {
+      return null;
+    }
   }
 }

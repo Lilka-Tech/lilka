@@ -12,6 +12,6 @@ export type ConnectorProviderMeta = {
 
 export abstract class ConnectorProviderContract {
   abstract readonly meta: ConnectorProviderMeta;
-  abstract getToolDefinitions(context: { connectorId: string; accessToken?: string }): ToolDefinition[];
+  abstract getToolDefinitions(context: { connectorId: string; accessToken?: string; providerConfig?: Record<string, unknown> | null }): ToolDefinition[];
   abstract testConnection(accessToken: string, config?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }>;
 }

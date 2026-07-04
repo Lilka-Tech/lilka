@@ -109,7 +109,7 @@ export class GenerateConversationStreamUseCase {
       })}`,
     );
 
-    let systemPrompt = agent.systemPrompt ?? undefined;
+    const systemPrompt = agent.systemPrompt ?? undefined;
 
     const [loadedConversationHistory, activeContextHistory] = await Promise.all([
       this.messagesRepository.findHistoryByConversationId(conversationId),
@@ -210,8 +210,7 @@ export class GenerateConversationStreamUseCase {
       await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
       assistantPersisted = true;
 
-      const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, { strict: false });
-      fireEventTrigger.execute(TriggerType.CONVERSATION_END, `Conversation ${conversationId} completed.`).catch(() => {});
+      this.fireConversationEndTrigger(conversationId);
 
       await this.conversationService.touch(conversationId);
 
@@ -250,6 +249,15 @@ export class GenerateConversationStreamUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private fireConversationEndTrigger(conversationId: UUID): void {
+    try {
+      const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, { strict: false });
+      fireEventTrigger.execute(TriggerType.CONVERSATION_END, `Conversation ${conversationId} completed.`).catch(() => {});
+    } catch (error) {
+      this.logger.warn(`Conversation end trigger unavailable: ${this.errorMessage(error)}`);
+    }
   }
 
   private async resolveConversationId(input: {

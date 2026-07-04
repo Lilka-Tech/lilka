@@ -1,4 +1,5 @@
-import { Injectable, type OnApplicationShutdown, type OnModuleInit, Optional } from '@nestjs/common';
+import { Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FileChangeEvent, FileChangeHandlerContract } from '../contracts/file-change-handler.contract';
 import { PersistentFolderWatchContract } from '../contracts/persistent-folder-watch.contract';
@@ -18,7 +19,7 @@ export class PersistentWatchManagerService implements PersistentWatchRegistryCon
     @InjectPinoLogger(PersistentWatchManagerService.name)
     private readonly logger: PinoLogger,
     private readonly folderWatch: PersistentFolderWatchContract,
-    @Optional() private readonly fileChangeHandler?: FileChangeHandlerContract,
+    private readonly moduleRef: ModuleRef,
   ) {}
 
   onModuleInit(): void {
@@ -99,12 +100,21 @@ export class PersistentWatchManagerService implements PersistentWatchRegistryCon
   }
 
   private async notifyHandler(event: FileChangeEvent): Promise<void> {
-    if (!this.fileChangeHandler) return;
+    const fileChangeHandler = this.resolveFileChangeHandler();
+    if (!fileChangeHandler) return;
 
     try {
-      await this.fileChangeHandler.handle(event);
+      await fileChangeHandler.handle(event);
     } catch (error) {
       this.logger.error({ subscriberId: event.subscriberId, filePath: event.filePath, event: event.event, error }, 'File change handler failed');
+    }
+  }
+
+  private resolveFileChangeHandler(): FileChangeHandlerContract | null {
+    try {
+      return this.moduleRef.get(FileChangeHandlerContract, { strict: false });
+    } catch {
+      return null;
     }
   }
 }

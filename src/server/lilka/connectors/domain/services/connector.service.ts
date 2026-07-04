@@ -1,21 +1,21 @@
-import { Injectable, type OnModuleInit, Inject, forwardRef } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { ConnectorsRepository } from '../repositories/connectors.repository';
-import { ConnectorRegistryService } from './connector-registry.service';
-import { NotionConnector } from '../providers/notion.connector';
+import { ToolRegistryContract } from '@server/lilka/tools/domain/contracts/tool-registry.contract';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
+import { ConnectorEntity } from '../entities/connector.entity';
+import { AsanaConnector } from '../providers/asana.connector';
 import { GmailConnector } from '../providers/gmail.connector';
-import { SlackConnector } from '../providers/slack.connector';
-import { WhatsAppConnector } from '../providers/whatsapp.connector';
+import { JiraConnector } from '../providers/jira.connector';
+import { NotionConnector } from '../providers/notion.connector';
 import { OutlookConnector } from '../providers/outlook.connector';
+import { SlackConnector } from '../providers/slack.connector';
 import { TeamsConnector } from '../providers/teams.connector';
 import { TrelloConnector } from '../providers/trello.connector';
-import { JiraConnector } from '../providers/jira.connector';
-import { AsanaConnector } from '../providers/asana.connector';
-import { ConnectorEntity } from '../entities/connector.entity';
-import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
+import { WhatsAppConnector } from '../providers/whatsapp.connector';
+import { ConnectorsRepository } from '../repositories/connectors.repository';
 import type { ConnectorStatus } from '../types/connector.types';
-import { ToolRegistryContract } from '@server/lilka/tools/domain/contracts/tool-registry.contract';
+import { ConnectorRegistryService } from './connector-registry.service';
 
 @Injectable()
 export class ConnectorService implements OnModuleInit {
@@ -42,7 +42,7 @@ export class ConnectorService implements OnModuleInit {
 
   async onModuleInit() {
     this.logger.info('Initializing ConnectorService and registering providers');
-    
+
     // Register the providers
     this.registry.register(this.notionConnector);
     this.registry.register(this.gmailConnector);
@@ -91,7 +91,7 @@ export class ConnectorService implements OnModuleInit {
     accountLabel?: string;
   }): Promise<ConnectorEntity> {
     this.logger.info(`Creating connector for provider=${data.providerSlug} name=${data.displayName}`);
-    
+
     const connector = await this.repo.create({
       providerSlug: data.providerSlug,
       displayName: data.displayName,
@@ -152,17 +152,18 @@ export class ConnectorService implements OnModuleInit {
     try {
       const accessToken = await this.getAccessToken(connector);
       const result = await provider.testConnection(accessToken || '', connector.providerConfig);
-      
+
       const newStatus: ConnectorStatus = result.ok ? 'connected' : 'error';
       if (connector.status !== newStatus) {
         await this.repo.updateStatus(connector.id, newStatus);
       }
 
       return result;
-    } catch (err: any) {
-      this.logger.error(`Error testing connection for connector ${id}: ${err}`);
+    } catch (err) {
+      const message = err instanceof Error && err.message.trim() ? err.message : String(err);
+      this.logger.error(`Error testing connection for connector ${id}: ${message}`);
       await this.repo.updateStatus(connector.id, 'error');
-      return { ok: false, error: err.message || 'Erro desconhecido ao testar conexão.' };
+      return { ok: false, error: message || 'Erro desconhecido ao testar conexão.' };
     }
   }
 
@@ -176,6 +177,7 @@ export class ConnectorService implements OnModuleInit {
     const tools = provider.getToolDefinitions({
       connectorId: connector.id,
       accessToken,
+      providerConfig: connector.providerConfig,
     });
 
     for (const tool of tools) {

@@ -28,7 +28,6 @@ const ProjectWorkspaceLayout = lazy(() =>
 const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').then((m) => ({ default: m.LogsPage })));
 const InboxPage = lazy(() => import('@/client/lilka/features/inbox/InboxPage.js').then((m) => ({ default: m.InboxPage })));
 const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
-const BrowserPage = lazy(() => import('@/client/lilka/features/browser/BrowserPage.js').then((m) => ({ default: m.BrowserPage })));
 const ConnectorsPage = lazy(() => import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage })));
 const LoginPage = lazy(() => import('@/client/lilka/features/account/LoginPage.js').then((m) => ({ default: m.LoginPage })));
 
@@ -250,16 +249,6 @@ function AppShellRoutes() {
               }
             />
             <Route
-              path="/browser/*"
-              element={
-                <FeatureErrorBoundary feature="Browser">
-                  <Suspense fallback={<RouteFallback title="Abrindo Navegador" />}>
-                    <BrowserPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
               path="/connectors/*"
               element={
                 <FeatureErrorBoundary feature="Connectors">
@@ -299,6 +288,7 @@ function AppShellRoutes() {
             <Route path="/foundation" element={<Navigate to="/console" replace />} />
             <Route path="/molecules" element={<Navigate to="/console" replace />} />
             <Route path="/prompts/*" element={<Navigate to="/console" replace />} />
+            <Route path="/browser/*" element={<Navigate to="/console" replace />} />
             <Route path="/" element={<Navigate to="/chat" replace />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>

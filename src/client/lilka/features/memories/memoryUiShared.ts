@@ -54,6 +54,8 @@ export const scopeTypeLabels: Record<MemoryScopeType, string> = {
   [MemoryScopeType.PROJECT]: 'Projeto',
   [MemoryScopeType.AGENCY]: 'Agência',
   [MemoryScopeType.AGENT]: 'Agente',
+  [MemoryScopeType.SKILL]: 'Skill',
+  [MemoryScopeType.CONVERSATION]: 'Conversa',
 };
 
 export const scopeInjectionHints: Record<MemoryScopeType, string> = {
@@ -61,6 +63,8 @@ export const scopeInjectionHints: Record<MemoryScopeType, string> = {
   [MemoryScopeType.PROJECT]: 'Injetada quando você trabalha dentro deste projeto.',
   [MemoryScopeType.AGENCY]: 'Injetada quando a agência participa da execução.',
   [MemoryScopeType.AGENT]: 'Injetada quando este agente responde ou executa um passo.',
+  [MemoryScopeType.SKILL]: 'Injetada quando a skill participa da execução.',
+  [MemoryScopeType.CONVERSATION]: 'Injetada apenas nesta conversa.',
 };
 
 export function scopeKey(scopeType: MemoryScopeType, scopeId?: string | null): string {
@@ -78,5 +82,7 @@ export function formatScopeLabel(
   if (scopeType === MemoryScopeType.AGENT) return scopeId ? `Agente ${scopeId.slice(0, 8)}…` : 'Agente';
   if (scopeType === MemoryScopeType.AGENCY) return scopeId ? `Agência ${scopeId.slice(0, 8)}…` : 'Agência';
   if (scopeType === MemoryScopeType.PROJECT) return scopeId ? `Projeto ${scopeId.slice(0, 8)}…` : 'Projeto';
+  if (scopeType === MemoryScopeType.SKILL) return scopeId ? `Skill ${scopeId.slice(0, 8)}…` : 'Skill';
+  if (scopeType === MemoryScopeType.CONVERSATION) return scopeId ? `Conversa ${scopeId.slice(0, 8)}…` : 'Conversa';
   return `${scopeType}${scopeId ? ` ${scopeId}` : ''}`;
 }

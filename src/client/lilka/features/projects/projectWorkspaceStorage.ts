@@ -3,11 +3,12 @@ import type { ProjectWorkspaceTab } from './types';
 const LAST_TAB_PREFIX = 'lilka:project:';
 const LAST_TAB_SUFFIX = ':lastTab';
 
-const VALID_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'cowork', 'harness', 'browser', 'memories', 'providers', 'recordings', 'settings']);
+const VALID_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'cowork', 'harness', 'memories', 'providers', 'recordings', 'settings']);
 
 export function readProjectLastTab(projectId: string): ProjectWorkspaceTab {
   try {
     const stored = localStorage.getItem(`${LAST_TAB_PREFIX}${projectId}${LAST_TAB_SUFFIX}`);
+    if (stored === 'browser') return 'providers';
     if (stored && VALID_TABS.has(stored as ProjectWorkspaceTab)) return stored as ProjectWorkspaceTab;
   } catch {
     /* ignore */
