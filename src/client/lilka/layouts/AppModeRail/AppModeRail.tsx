@@ -1,31 +1,18 @@
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { useCallback, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
-import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { isElectron } from '@/client/lilka/lib/electron';
+import {
+  appModeFromPathSegment,
+  appModePath,
+  WEB_APP_MODE_NAV_ITEMS,
+} from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { ElectronTitlebarContainer } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 
-interface AppModeNavItem {
-  id: AppMode;
-  label: string;
-  icon: IconName;
-  path: string;
-}
-
-export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
-  { id: 'scout', label: 'Chat', icon: 'Chat', path: '/chat' },
-  { id: 'forge', label: 'Código', icon: 'Code', path: '/code' },
-  { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
-  { id: 'agents', label: 'Agentes', icon: 'Agents', path: '/agents' },
-  { id: 'agencies', label: 'Agências', icon: 'Agency', path: '/agencies' },
-  { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
-  { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
-  { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
-  { id: 'cowork', label: 'Arquivos', icon: 'Cowork', path: '/cowork' },
-  { id: 'browser', label: 'Navegador', icon: 'Web', path: '/browser' },
-];
+export { appModeFromPathSegment, appModePath, APP_MODE_NAV_ITEMS, WEB_APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 
 const itemStyle: CSSProperties = {
   minWidth: 52,
@@ -52,23 +39,6 @@ const activeItemStyle: CSSProperties = {
   border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
 };
 
-export function appModePath(mode: AppMode): string {
-  return APP_MODE_NAV_ITEMS.find((item) => item.id === mode)?.path ?? '/chat';
-}
-
-export function appModeFromPathSegment(segment: string | undefined): AppMode | null {
-  if (!segment) return null;
-  if (segment === 'chat' || segment === 'scout' || segment === 'studio') return 'scout';
-  if (segment === 'code' || segment === 'forge') return 'forge';
-  if (segment === 'agents') return 'agents';
-  if (segment === 'agencies') return 'agencies';
-  if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs') return 'console';
-  if (segment === 'marketplace' || segment === 'market') return 'marketplace';
-  if (segment === 'inbox') return 'inbox';
-  const item = APP_MODE_NAV_ITEMS.find((candidate) => candidate.id === segment);
-  return item?.id ?? null;
-}
-
 export function AppModeRail() {
   const { mode, setMode } = useAppMode();
   const location = useLocation();
@@ -89,8 +59,8 @@ export function AppModeRail() {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       event.preventDefault();
       const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-      const total = APP_MODE_NAV_ITEMS.length;
-      const nextMode = APP_MODE_NAV_ITEMS[(currentIndex + delta + total) % total]?.id;
+      const total = WEB_APP_MODE_NAV_ITEMS.length;
+      const nextMode = WEB_APP_MODE_NAV_ITEMS[(currentIndex + delta + total) % total]?.id;
       if (nextMode) goTo(nextMode);
     },
     [goTo],
@@ -103,7 +73,7 @@ export function AppModeRail() {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
-      const nextMode = APP_MODE_NAV_ITEMS[Number(match[1]) - 1]?.id;
+      const nextMode = WEB_APP_MODE_NAV_ITEMS[Number(match[1]) - 1]?.id;
       if (!nextMode) return;
       event.preventDefault();
       goTo(nextMode);
@@ -113,42 +83,14 @@ export function AppModeRail() {
   }, [goTo]);
 
   if (isElectron()) {
-    return (
-      <div className="lk-electron-titlebar">
-        <nav className="lk-electron-titlebar__nav" aria-label="Navegação principal">
-          {APP_MODE_NAV_ITEMS.map((item, index) => {
-            const active = item.id === activeMode;
-            return (
-              <Tooltip key={item.id} label={`${item.label} · Alt+${index + 1}`}>
-                <button
-                  className="lk-electron-titlebar__item"
-                  type="button"
-                  aria-label={`${item.label}. Atalho Alt+${index + 1}`}
-                  aria-pressed={active}
-                  aria-current={active ? 'page' : undefined}
-                  aria-keyshortcuts={`Alt+${index + 1}`}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => goTo(item.id)}
-                  onKeyDown={(event) => handleKeyDown(event, index)}
-                >
-                  <span className="lk-electron-titlebar__icon-wrap">
-                    <Icon name={item.icon} size="sm" style={{ width: 14, height: 14 }} />
-                    {item.id === 'inbox' && <InboxBadge />}
-                  </span>
-                </button>
-              </Tooltip>
-            );
-          })}
-        </nav>
-      </div>
-    );
+    return <ElectronTitlebarContainer />;
   }
 
   return (
     <div className="lk-app-mode-dock-shell" data-auto-hide="true">
       <aside className="lk-app-mode-dock" aria-label="Navegação principal">
         <nav className="lk-app-mode-dock__nav">
-          {APP_MODE_NAV_ITEMS.map((item, index) => {
+          {WEB_APP_MODE_NAV_ITEMS.map((item, index) => {
             const active = item.id === activeMode;
             return (
               <button
