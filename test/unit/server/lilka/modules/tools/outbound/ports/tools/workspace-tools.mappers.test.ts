@@ -57,5 +57,38 @@ describe('workspace-tools mappers', () => {
       allowedNextStepIds: [],
       maxRetries: undefined,
     });
+
+    expect(
+      mapper.mapTriggerSummary({
+        id: 'trigger-1',
+        type: 'cron',
+        name: 'Daily',
+        agencyId: null,
+        agentId: 'agent-1',
+        cronExpression: '0 9 * * *',
+        timezone: 'UTC',
+        isActive: true,
+        watchForAdditions: true,
+        watchForModifications: false,
+        filePattern: null,
+        folderPath: null,
+      } as any),
+    ).toEqual({
+      id: 'trigger-1',
+      type: 'cron',
+      name: 'Daily',
+      folderPath: null,
+      agencyId: null,
+      agentId: 'agent-1',
+      conversationId: null,
+      resumePrompt: null,
+      runOnce: undefined,
+      isActive: true,
+      watchForAdditions: true,
+      watchForModifications: false,
+      filePattern: null,
+      cronExpression: '0 9 * * *',
+      timezone: 'UTC',
+    });
   });
 });

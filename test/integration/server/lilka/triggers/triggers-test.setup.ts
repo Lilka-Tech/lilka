@@ -20,6 +20,8 @@ import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/u
 import { TriggerRouter } from '@/server/lilka/triggers/inbound/routers/trigger.router';
 import { TriggerRuntimeRegistrationAdapter } from '@/server/lilka/triggers/outbound/adapters/trigger-runtime-registration.adapter';
 
+import { GlobalModule } from '@/server/shared/modules/global.module';
+
 export const taskExecutionMock = {
   createAgencyTask: async () => [{ id: 'task-1' }, null] as const,
   executeSafely: () => {},
@@ -39,6 +41,7 @@ export async function createTriggersTestApp() {
       LoggerModule.forRoot({
         pinoHttp: { level: 'silent' },
       }),
+      GlobalModule,
       FilesystemWatcherModule,
       SchedulerModule,
     ],

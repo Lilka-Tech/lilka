@@ -1,5 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -97,7 +99,16 @@ export function AgentsPage() {
 
   return (
     <div style={rootStyle}>
-      <WorkspaceSidebar title="Agents" icon="Agents" ariaLabel="Navegação Agents">
+      <WorkspaceSidebar
+        title="Agents"
+        icon="Agents"
+        ariaLabel="Navegação Agents"
+        headerAccessory={
+          <Button variant="ghost" size="sm" iconOnly onClick={() => setNewAgentOpen(true)} aria-label="Novo agente" style={{ height: 28, width: 28 }}>
+            <Icon name="Plus" size="sm" />
+          </Button>
+        }
+      >
         <AgentsSidebar
           agents={agents}
           activeAgentId={activeAgentId}

@@ -59,8 +59,7 @@ export class AgentEntity {
 
   fallbackModels?: Relation<ModelEntity>[];
 
-  @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
-  knowledgeBaseIds!: UUID[];
+
 
   @ZodColumn({ type: 'varchar', default: AgentScopeType.GLOBAL }, z.enum(AgentScopeType).default(AgentScopeType.GLOBAL))
   scopeType!: AgentScopeType;

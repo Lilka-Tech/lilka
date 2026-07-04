@@ -5,7 +5,6 @@ import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
-import { KnowledgeModule } from '@/server/lilka/knowledge/knowledge.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
@@ -67,8 +66,6 @@ import { StepContextAdapter } from './outbound/adapters/step-context.adapter';
 import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
-import { KnowledgeContract } from './domain/contracts/knowledge.contract';
-import { KnowledgeAdapter } from './outbound/adapters/knowledge.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-redactor.service';
 
@@ -92,7 +89,6 @@ import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/
     MemoriesModule,
     OAuthConnectionsModule,
     SchedulerModule,
-    KnowledgeModule,
   ],
   providers: [
     AiPort,
@@ -137,8 +133,7 @@ import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/
     { provide: UserSettingsContract, useClass: UserSettingsAdapter },
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
-    { provide: KnowledgeContract, useClass: KnowledgeAdapter },
   ],
-  exports: [GenerateTaskStepMessageUseCase, MessageQueryService],
+  exports: [GenerateTaskStepMessageUseCase, MessageQueryService, ConversationGenerationRunService],
 })
 export class MessagesModule {}

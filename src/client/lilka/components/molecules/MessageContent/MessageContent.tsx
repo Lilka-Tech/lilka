@@ -3,7 +3,7 @@ import { Icon } from '../../atoms/Icon';
 
 export type RenderableMessageContent = string | ConversationMessageContentPart[];
 
-type MediaPart = Exclude<ConversationMessageContentPart, { type: 'text' } | { type: 'knowledge' }>;
+type MediaPart = Exclude<ConversationMessageContentPart, { type: 'text' }>;
 
 function mediaName(part: MediaPart): string {
   if (part.name) return part.name;
@@ -27,7 +27,6 @@ export function messageContentToText(content: RenderableMessageContent | null | 
   return content
     .map((part) => {
       if (part.type === 'text') return part.text;
-      if (part.type === 'knowledge') return `[Conhecimento: ${part.source}]`;
       return `[arquivo: ${mediaName(part as MediaPart)}]`;
     })
     .filter(Boolean)
@@ -54,30 +53,7 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
             </span>
           );
         }
-        if (part.type === 'knowledge') {
-          return (
-            <span
-              key={`knowledge-${part.source}`}
-              title={`Contexto injetado da base de conhecimento: ${part.source}`}
-              style={{
-                display: 'inline-flex',
-                width: 'fit-content',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 8px',
-                background: 'var(--lk-accent-soft)',
-                border: '1px solid var(--lk-accent)',
-                borderRadius: 6,
-                fontSize: 11,
-                color: 'var(--lk-accent)',
-                fontWeight: 600,
-              }}
-            >
-              <Icon name="DB" size="sm" />
-              <span>Conhecimento: {part.source}</span>
-            </span>
-          );
-        }
+
         const media = part as MediaPart;
         const key = `${media.type}-${media.url ?? media.attachmentId ?? media.path ?? mediaName(media)}`;
         if (isImagePart(media) && media.dataUrl) {

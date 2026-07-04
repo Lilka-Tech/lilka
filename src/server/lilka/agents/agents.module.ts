@@ -11,6 +11,7 @@ import { QueryAgentsUseCase } from './domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentSeed } from './outbound/seed/agents.seed';
+import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
 
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
@@ -27,6 +28,7 @@ import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.ada
     DeleteAgentUseCase,
     AgentSeed,
     MemoryManagerAgentSeed,
+    ImprovementManagerAgentSeed,
   ],
   exports: [AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase],
 })

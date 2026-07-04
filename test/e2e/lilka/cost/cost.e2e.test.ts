@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Cost Estimation UI', () => {
   test.beforeEach(async ({ page }) => {
-    // Navigating to playground as cost estimation is often visible there or in chat
-    await page.goto('/playground');
+    // Navigating to chat as cost estimation is often visible there
+    await page.goto('/chat');
   });
 
   test('displays cost estimation in metrics', async ({ page }) => {

@@ -4,10 +4,12 @@ import { AgencyModule } from '../agencies/agencies.module';
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
+import { ImprovementsModule } from '../improvements/improvements.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { SkillsModule } from '../skills/skills.module';
 import { StepsModule } from '../steps/steps.module';
@@ -23,13 +25,17 @@ import { AgentTools } from './outbound/tools/lilka/agent.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
 import { ConversationTools } from './outbound/tools/lilka/conversation.tools';
 import { McpTools } from './outbound/tools/lilka/mcp.tools';
+import { ImprovementTools } from './outbound/tools/lilka/improvement.tools';
 import { MemoryTools } from './outbound/tools/lilka/memory.tools';
 import { ModelTools } from './outbound/tools/lilka/model.tools';
+import { NotificationTools } from './outbound/tools/lilka/notification.tools';
 import { ProjectTools } from './outbound/tools/lilka/project.tools';
+import { ScheduleTools } from './outbound/tools/lilka/schedule.tools';
 import { SkillTools } from './outbound/tools/lilka/skill.tools';
 import { StepTools } from './outbound/tools/lilka/step.tools';
 import { TaskTools } from './outbound/tools/lilka/task.tools';
 import { TriggerTools } from './outbound/tools/lilka/trigger.tools';
+import { ValidationTools } from './outbound/tools/lilka/validation.tools';
 import { LilkaToolsOrchestrator } from './outbound/tools/lilka-orchestrator';
 import { WorkspaceToolsMappers } from './outbound/tools/workspace-mappers';
 import { ToolsModule } from './tools.module';
@@ -46,6 +52,8 @@ import { ToolsModule } from './tools.module';
     SkillsModule,
     McpsModule,
     MemoriesModule,
+    ImprovementsModule,
+    NotificationsModule,
     TriggersModule,
     TasksModule,
     ProjectsModule,
@@ -62,9 +70,13 @@ import { ToolsModule } from './tools.module';
     SkillTools,
     McpTools,
     MemoryTools,
+    NotificationTools,
     TriggerTools,
+    ScheduleTools,
     TaskTools,
     ConversationTools,
+    ImprovementTools,
+    ValidationTools,
     WorkspaceToolsMappers,
     ToolGroupsSeed,
     ToolMetadataSyncSeed,

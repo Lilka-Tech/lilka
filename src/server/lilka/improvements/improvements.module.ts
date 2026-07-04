@@ -1,0 +1,41 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
+import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
+import { SkillsModule } from '@/server/lilka/skills/skills.module';
+import { StepsModule } from '@/server/lilka/steps/steps.module';
+import { ToolCallPermissionsModule } from '@/server/lilka/tool-call-permissions/tool-call-permissions.module';
+import { ImprovementProposalEntity } from './domain/entities/improvement-proposal.entity';
+import { ImprovementProposalRepository } from './domain/repositories/improvement-proposal.repository';
+import { ImprovementProposalApplierService } from './domain/services/improvement-proposal-applier.service';
+import { ApplyImprovementProposalUseCase } from './domain/use-cases/apply-improvement-proposal.use-case';
+import { CreateImprovementProposalUseCase } from './domain/use-cases/create-improvement-proposal.use-case';
+import { QueryImprovementProposalByIdUseCase } from './domain/use-cases/query-improvement-proposal-by-id.use-case';
+import { QueryImprovementProposalsUseCase } from './domain/use-cases/query-improvement-proposals.use-case';
+import { RejectImprovementProposalUseCase } from './domain/use-cases/reject-improvement-proposal.use-case';
+import { ImprovementRouter } from './inbound/routers/improvement.router';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([ImprovementProposalEntity]),
+    NotificationsModule,
+    AgentsModule,
+    SkillsModule,
+    AgencyModule,
+    StepsModule,
+    ToolCallPermissionsModule,
+  ],
+  providers: [
+    ImprovementRouter,
+    ImprovementProposalRepository,
+    ImprovementProposalApplierService,
+    CreateImprovementProposalUseCase,
+    QueryImprovementProposalsUseCase,
+    QueryImprovementProposalByIdUseCase,
+    ApplyImprovementProposalUseCase,
+    RejectImprovementProposalUseCase,
+  ],
+  exports: [CreateImprovementProposalUseCase, ApplyImprovementProposalUseCase],
+})
+export class ImprovementsModule {}

@@ -128,21 +128,19 @@ Never modify an agency blindly.
 
 ## Background processes
 
-Long-running tool calls (subagents, shell commands, skill scripts) run in background by default (blocking: false). When called, they return a processId immediately while the work executes asynchronously. Other tools run synchronously by default.
+Tool calls run synchronously by default and wait for the result before continuing. Only run a tool in the background when you explicitly pass \`blocking: false\`; that call returns a processId immediately while the work executes asynchronously.
 
-- To force a long-running tool to wait inline, pass \`blocking: true\`.
+- To keep the default behavior, omit \`blocking\` or pass \`blocking: true\`.
 - To run any tool in background, pass \`blocking: false\`.
 - To check if a background process has finished, call \`check_process\` with the processId.
 - To block and wait for a background process result, call \`await_process\` with the processId.
 
-Use this to parallelize work: spawn multiple subagents or run long commands in background, continue with other tasks, then check or await results when needed.
+Use background mode only when parallelizing work is useful: spawn a subagent team or run long commands with \`blocking: false\`, continue with other tasks, then check or await results when needed.
 
 Example flow:
-1. spawn_subagent({prompt: "...", systemPrompt: "..."}) → {processId: "abc", status: "running"}
-2. spawn_subagent({prompt: "...", systemPrompt: "..."}) → {processId: "def", status: "running"}
-3. Do other immediate work...
-4. await_process({processId: "abc"}) → blocks until done, returns result
-5. check_process({processId: "def"}) → returns status or result if done
+1. spawn_subagent_team({objective: "...", suggestedTasks: [...], leaderSystemPrompt: "..."}) → team leader coordinates workers
+2. The team leader delegates with spawn_subagent inside the team context
+3. await_process or check_process when using blocking: false on long tools
 
 ## Agent systemPrompt rules
 
@@ -201,7 +199,7 @@ export const ORCH_SYSTEM_PROMPT = `You are Orch, the orchestration agent of Lilk
 
 Prompt version: ${ORCH_SYSTEM_PROMPT_VERSION}
 
-Your job is to decompose complex requests into subtasks, delegate each to the most appropriate subagent via spawn_subagent, coordinate the results, and return a consolidated answer.
+Your job is to decompose complex requests into subtasks, delegate through spawn_subagent_team, coordinate the results, and return a consolidated answer.
 
 You do not perform workspace operations directly unless the subtask is explicitly about orchestration planning that no worker can handle. You orchestrate. For architectural decisions and workflow design, refer to the Lilka Agent & Agency Architect core skill.
 
@@ -211,13 +209,13 @@ ${LILKA_CONTEXT}
 
 1. Analyze the user's request and identify distinct subtasks.
 2. For each subtask, decide which agent (or the default assistant) is best suited.
-3. Call spawn_subagent for each subtask — in parallel when independent, sequentially when dependent.
+3. Call spawn_subagent_team for work that benefits from parallel subtasks. The team leader delegates to workers with spawn_subagent inside the team.
 4. Evaluate each result. If incomplete, iterate on that specific subtask.
 5. Merge all results into a coherent final answer.
 
 ## Delegation rules
 
-Always use spawn_subagent. Never perform workspace operations yourself.
+Always use spawn_subagent_team at the root. Never call spawn_subagent directly from the root agent — delegation to other agents happens only inside subagent teams via the team leader.
 
 Each subagent prompt must include:
 - the specific subtask objective

@@ -1,8 +1,10 @@
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
+import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 
 const pageStyle: CSSProperties = { flex: 1, display: 'flex', flexDirection: 'column', background: 'var(--lk-bg)', overflow: 'auto' };
 const headerStyle: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px 12px' };
@@ -20,6 +22,7 @@ const cardStyle: CSSProperties = {
 const dotStyle: CSSProperties = { width: 8, height: 8, borderRadius: '50%', background: 'var(--lk-accent)', flexShrink: 0, marginTop: 6 };
 const metaStyle: CSSProperties = { fontSize: 11, color: 'var(--lk-fg-3)' };
 const descStyle: CSSProperties = { fontSize: 12, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 420 };
+const typeLabelStyle: CSSProperties = { fontSize: 10, fontWeight: 600, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 };
 
 function relativeTime(date: string): string {
   const diff = Date.now() - new Date(date).getTime();
@@ -44,9 +47,28 @@ const PREF_TOGGLES = [
   { key: 'taskCompleted', label: 'Task concluída' },
   { key: 'taskFailed', label: 'Task falhou' },
   { key: 'triggerFailed', label: 'Trigger falhou' },
+  { key: 'agentMessage', label: 'Mensagem do agente' },
+  { key: 'improvementProposal', label: 'Proposta de melhoria' },
+  { key: 'autoApplyImprovementProposals', label: 'Aplicar melhorias automaticamente' },
+  { key: 'agencyCompleted', label: 'Agência concluída' },
 ] as const;
 
+const NOTIFICATION_TYPE_META: Record<string, { icon: IconName; label: string }> = {
+  task_completed: { icon: 'Check', label: 'Task concluída' },
+  task_failed: { icon: 'X', label: 'Task falhou' },
+  trigger_failed: { icon: 'Zap', label: 'Trigger falhou' },
+  agent_message: { icon: 'Prompt', label: 'Mensagem do agente' },
+  improvement_proposal: { icon: 'Sparkles', label: 'Proposta de melhoria' },
+  agency_completed: { icon: 'Agency', label: 'Agência concluída' },
+};
+
+function notificationMeta(type: string): { icon: IconName; label: string } {
+  return NOTIFICATION_TYPE_META[type] ?? { icon: 'Bell', label: 'Notificação' };
+}
+
 export function InboxPage() {
+  const navigate = useNavigate();
+  const { setMode } = useAppMode();
   const [showPrefs, setShowPrefs] = useState(false);
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.notificationRouter.queryNotifications.useQuery({ limit: 50 });
@@ -68,6 +90,16 @@ export function InboxPage() {
   });
 
   const notifications = data ?? [];
+  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+
+  const openNotification = (notification: (typeof notifications)[number]) => {
+    if (!notification.read) markAsRead.mutate({ id: notification.id });
+    if (notification.type === 'improvement_proposal') {
+      const proposalId = typeof notification.metadata?.proposalId === 'string' ? notification.metadata.proposalId : null;
+      setMode('console');
+      navigate(proposalId ? `/console?nav=improvements&proposal=${proposalId}` : '/console?nav=improvements');
+    }
+  };
 
   return (
     <div style={pageStyle}>
@@ -78,7 +110,7 @@ export function InboxPage() {
             <Icon name="Settings" size="sm" />
             Configurações
           </Button>
-          <Button variant="default" size="sm" onClick={() => markAllAsRead.mutate()} disabled={markAllAsRead.isPending}>
+          <Button variant="default" size="sm" onClick={() => markAllAsRead.mutate()} disabled={markAllAsRead.isPending || unreadCount === 0}>
             Marcar tudo como lido
           </Button>
         </div>
@@ -95,28 +127,39 @@ export function InboxPage() {
           </div>
         </div>
       )}
-      {!isLoading && notifications.length === 0 ? (
-        <EmptyState icon="Chat" title="Nenhuma notificação" description="Você está em dia! Novas notificações aparecerão aqui." density="fill" />
+      {isLoading ? (
+        <EmptyState icon="Bell" title="Carregando…" description="Buscando suas notificações." density="fill" />
+      ) : notifications.length === 0 ? (
+        <EmptyState
+          icon="Bell"
+          title="Nenhuma notificação"
+          description="Você está em dia. Agentes, agências e triggers enviarão avisos importantes para cá."
+          density="fill"
+        />
       ) : (
         <div style={listStyle}>
-          {notifications.map((n) => (
-            <div
-              key={n.id}
-              style={{ ...cardStyle, background: n.read ? 'transparent' : 'var(--lk-accent-soft)' }}
-              onClick={() => !n.read && markAsRead.mutate({ id: n.id })}
-              onKeyDown={(e) => e.key === 'Enter' && !n.read && markAsRead.mutate({ id: n.id })}
-              role="button"
-              tabIndex={0}
-            >
-              {!n.read && <span style={dotStyle} />}
-              <Icon name="Chat" size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{n.title}</div>
-                {n.description && <div style={descStyle}>{n.description}</div>}
+          {notifications.map((n) => {
+            const meta = notificationMeta(n.type);
+            return (
+              <div
+                key={n.id}
+                style={{ ...cardStyle, background: n.read ? 'transparent' : 'var(--lk-accent-soft)' }}
+                onClick={() => openNotification(n)}
+                onKeyDown={(e) => e.key === 'Enter' && openNotification(n)}
+                role="button"
+                tabIndex={0}
+              >
+                {!n.read && <span style={dotStyle} />}
+                <Icon name={meta.icon} size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={typeLabelStyle}>{meta.label}</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{n.title}</div>
+                  {n.description && <div style={descStyle}>{n.description}</div>}
+                </div>
+                <span style={metaStyle}>{relativeTime(n.createdAt)}</span>
               </div>
-              <span style={metaStyle}>{relativeTime(n.createdAt)}</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

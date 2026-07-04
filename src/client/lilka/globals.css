@@ -28,25 +28,25 @@
        ----------------------------------------------------------------- */
 
     /* Neutrals */
-    --lk-bg: oklch(0.99 0.003 300);
-    --lk-bg-2: oklch(0.975 0.004 300);
-    --lk-bg-3: oklch(0.96 0.005 300);
+    --lk-bg: oklch(0.99 0.002 240);
+    --lk-bg-2: oklch(0.985 0.002 240);
+    --lk-bg-3: oklch(0.97 0.003 240);
     --lk-panel: #ffffff;
-    --lk-border: oklch(0.92 0.005 300);
-    --lk-border-strong: oklch(0.86 0.008 300);
-    --lk-divider: oklch(0.94 0.004 300);
+    --lk-border: oklch(0.95 0.002 240);
+    --lk-border-strong: oklch(0.90 0.004 240);
+    --lk-divider: oklch(0.96 0.002 240);
 
     /* Foreground ramp */
-    --lk-fg: oklch(0.22 0.01 300);
-    --lk-fg-2: oklch(0.40 0.01 300);
-    --lk-fg-3: oklch(0.55 0.01 300);
-    --lk-fg-4: oklch(0.70 0.008 300);
+    --lk-fg: oklch(0.22 0.008 240);
+    --lk-fg-2: oklch(0.35 0.008 240);
+    --lk-fg-3: oklch(0.50 0.006 240);
+    --lk-fg-4: oklch(0.70 0.005 240);
 
     /* Accent */
-    --lk-accent: oklch(0.58 0.16 300);
-    --lk-accent-2: oklch(0.52 0.18 300);
-    --lk-accent-soft: oklch(0.95 0.03 300);
-    --lk-accent-ring: oklch(0.58 0.16 300 / 0.25);
+    --lk-accent: oklch(0.18 0.005 240);
+    --lk-accent-2: oklch(0.35 0.005 240);
+    --lk-accent-soft: oklch(0.96 0.003 240);
+    --lk-accent-ring: oklch(0.18 0.005 240 / 0.15);
 
     /* Status */
     --lk-ok: oklch(0.62 0.13 150);
@@ -66,68 +66,68 @@
     --lk-r-xl: 16px;
 
     /* Shadows */
-    --lk-sh-1: 0 1px 0 oklch(0.9 0.005 300 / 0.6);
-    --lk-sh-2: 0 1px 2px oklch(0.3 0.02 300 / 0.06), 0 0 0 1px oklch(0.9 0.005 300);
-    --lk-sh-3: 0 4px 14px oklch(0.3 0.02 300 / 0.08), 0 1px 3px oklch(0.3 0.02 300 / 0.04);
-    --lk-sh-pop: 0 12px 32px oklch(0.2 0.02 300 / 0.12), 0 2px 6px oklch(0.2 0.02 300 / 0.06);
+    --lk-sh-1: 0 1px 0 oklch(0.9 0.002 240 / 0.6);
+    --lk-sh-2: 0 1px 2px oklch(0.3 0.005 240 / 0.06), 0 0 0 1px oklch(0.9 0.002 240);
+    --lk-sh-3: 0 4px 14px oklch(0.3 0.005 240 / 0.08), 0 1px 3px oklch(0.3 0.005 240 / 0.04);
+    --lk-sh-pop: 0 12px 32px oklch(0.2 0.005 240 / 0.12), 0 2px 6px oklch(0.2 0.005 240 / 0.06);
 
     /* Typography */
     --lk-ff: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
     --lk-ff-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
     /* -----------------------------------------------------------------
-       shadcn compat — HSL triplets repointed onto warm-lilac.
-       hue ≈ 300, sat tuned to match our OKLCH chroma.
+       shadcn compat — HSL triplets repointed onto slate/monochrome.
+       hue = 240, extremely low saturation.
        ----------------------------------------------------------------- */
-    --background: 300 25% 99%;
-    --foreground: 300 10% 18%;
+    --background: 240 4% 99%;
+    --foreground: 240 8% 22%;
 
     --card: 0 0% 100%;
-    --card-foreground: 300 10% 18%;
+    --card-foreground: 240 8% 22%;
     --popover: 0 0% 100%;
-    --popover-foreground: 300 10% 18%;
+    --popover-foreground: 240 8% 22%;
 
-    --primary: 300 55% 50%;
+    --primary: 240 8% 18%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 300 20% 95%;
-    --secondary-foreground: 300 10% 18%;
+    --secondary: 240 4% 97%;
+    --secondary-foreground: 240 8% 22%;
 
-    --muted: 300 20% 95%;
-    --muted-foreground: 300 8% 45%;
+    --muted: 240 4% 97%;
+    --muted-foreground: 240 6% 50%;
 
-    --accent: 300 55% 50%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 240 4% 97%;
+    --accent-foreground: 240 8% 22%;
 
     --destructive: 15 80% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 300 15% 90%;
-    --input: 300 15% 90%;
-    --ring: 300 55% 50%;
+    --border: 240 4% 95%;
+    --input: 240 4% 95%;
+    --ring: 240 8% 18%;
 
     --radius: 8px;
   }
 
   .dark {
-    /* Dark variant for warm-lilac */
-    --lk-bg: oklch(0.17 0.008 300);
-    --lk-bg-2: oklch(0.20 0.009 300);
-    --lk-bg-3: oklch(0.23 0.010 300);
-    --lk-panel: oklch(0.21 0.009 300);
-    --lk-border: oklch(0.28 0.010 300);
-    --lk-border-strong: oklch(0.34 0.012 300);
-    --lk-divider: oklch(0.26 0.010 300);
+    /* Dark variant for slate/monochrome */
+    --lk-bg: oklch(0.12 0.002 240);
+    --lk-bg-2: oklch(0.14 0.002 240);
+    --lk-bg-3: oklch(0.16 0.003 240);
+    --lk-panel: oklch(0.14 0.002 240);
+    --lk-border: oklch(0.20 0.002 240);
+    --lk-border-strong: oklch(0.26 0.004 240);
+    --lk-divider: oklch(0.18 0.002 240);
 
-    --lk-fg: oklch(0.97 0.005 300);
-    --lk-fg-2: oklch(0.82 0.008 300);
-    --lk-fg-3: oklch(0.65 0.010 300);
-    --lk-fg-4: oklch(0.50 0.010 300);
+    --lk-fg: oklch(0.96 0.002 240);
+    --lk-fg-2: oklch(0.85 0.002 240);
+    --lk-fg-3: oklch(0.68 0.002 240);
+    --lk-fg-4: oklch(0.50 0.002 240);
 
-    --lk-accent: oklch(0.75 0.16 300);
-    --lk-accent-2: oklch(0.70 0.18 300);
-    --lk-accent-soft: oklch(0.28 0.06 300);
-    --lk-accent-ring: oklch(0.75 0.16 300 / 0.35);
+    --lk-accent: oklch(0.96 0.002 240);
+    --lk-accent-2: oklch(0.85 0.002 240);
+    --lk-accent-soft: oklch(0.20 0.002 240);
+    --lk-accent-ring: oklch(0.96 0.002 240 / 0.25);
 
     --lk-ok: oklch(0.75 0.14 150);
     --lk-ok-soft: oklch(0.28 0.05 150);
@@ -138,31 +138,31 @@
     --lk-info: oklch(0.75 0.13 230);
     --lk-info-soft: oklch(0.28 0.05 230);
 
-    --lk-sh-1: 0 1px 0 oklch(0.12 0.008 300 / 0.8);
-    --lk-sh-2: 0 1px 2px oklch(0.05 0.01 300 / 0.5), 0 0 0 1px oklch(0.28 0.010 300);
-    --lk-sh-3: 0 4px 14px oklch(0.05 0.01 300 / 0.5), 0 1px 3px oklch(0.05 0.01 300 / 0.35);
-    --lk-sh-pop: 0 12px 32px oklch(0.05 0.01 300 / 0.6), 0 2px 6px oklch(0.05 0.01 300 / 0.35);
+    --lk-sh-1: 0 1px 0 oklch(0.08 0.002 240 / 0.8);
+    --lk-sh-2: 0 1px 2px oklch(0.04 0.002 240 / 0.5), 0 0 0 1px oklch(0.20 0.002 240);
+    --lk-sh-3: 0 4px 14px oklch(0.04 0.002 240 / 0.5), 0 1px 3px oklch(0.04 0.002 240 / 0.35);
+    --lk-sh-pop: 0 12px 32px oklch(0.04 0.002 240 / 0.6), 0 2px 6px oklch(0.04 0.002 240 / 0.35);
 
     /* shadcn dark */
-    --background: 300 10% 15%;
-    --foreground: 300 5% 95%;
-    --card: 300 10% 18%;
-    --card-foreground: 300 5% 95%;
-    --popover: 300 10% 18%;
-    --popover-foreground: 300 5% 95%;
-    --primary: 300 60% 70%;
-    --primary-foreground: 300 10% 15%;
-    --secondary: 300 8% 22%;
-    --secondary-foreground: 300 5% 95%;
-    --muted: 300 8% 22%;
-    --muted-foreground: 300 6% 60%;
-    --accent: 300 60% 70%;
-    --accent-foreground: 300 10% 15%;
+    --background: 240 4% 12%;
+    --foreground: 240 4% 96%;
+    --card: 240 4% 14%;
+    --card-foreground: 240 4% 96%;
+    --popover: 240 4% 14%;
+    --popover-foreground: 240 4% 96%;
+    --primary: 240 4% 96%;
+    --primary-foreground: 240 4% 12%;
+    --secondary: 240 4% 20%;
+    --secondary-foreground: 240 4% 96%;
+    --muted: 240 4% 20%;
+    --muted-foreground: 240 2% 65%;
+    --accent: 240 4% 20%;
+    --accent-foreground: 240 4% 96%;
     --destructive: 15 75% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 300 8% 25%;
-    --input: 300 8% 25%;
-    --ring: 300 60% 70%;
+    --border: 240 4% 22%;
+    --input: 240 4% 22%;
+    --ring: 240 4% 96%;
   }
 
   * {

@@ -28,8 +28,6 @@ const ProjectWorkspaceLayout = lazy(() =>
 const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').then((m) => ({ default: m.LogsPage })));
 const InboxPage = lazy(() => import('@/client/lilka/features/inbox/InboxPage.js').then((m) => ({ default: m.InboxPage })));
 const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
-const PlaygroundPage = lazy(() => import('@/client/lilka/features/playground/index.js').then((m) => ({ default: m.PlaygroundPage })));
-const KnowledgePage = lazy(() => import('@/client/lilka/features/knowledge/KnowledgePage.js').then((m) => ({ default: m.KnowledgePage })));
 const BrowserPage = lazy(() => import('@/client/lilka/features/browser/BrowserPage.js').then((m) => ({ default: m.BrowserPage })));
 const ConnectorsPage = lazy(() => import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage })));
 
@@ -246,26 +244,6 @@ function AppShellRoutes() {
                 <FeatureErrorBoundary feature="Project Workspace">
                   <Suspense fallback={<RouteFallback title="Abrindo workspace do projeto" />}>
                     <ProjectWorkspaceLayout />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/playground/*"
-              element={
-                <FeatureErrorBoundary feature="Playground">
-                  <Suspense fallback={<RouteFallback title="Abrindo Playground" />}>
-                    <PlaygroundPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/knowledge/*"
-              element={
-                <FeatureErrorBoundary feature="Knowledge">
-                  <Suspense fallback={<RouteFallback title="Abrindo Conhecimento" />}>
-                    <KnowledgePage />
                   </Suspense>
                 </FeatureErrorBoundary>
               }

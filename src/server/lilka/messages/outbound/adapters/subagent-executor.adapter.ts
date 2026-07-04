@@ -55,10 +55,11 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     prompt: string;
     systemPrompt: string;
     depth: number;
+    role?: 'team-leader' | 'worker';
     userSettings: UserSettingsEntity;
     abortSignal?: AbortSignal;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
-    const { parentAgent, model, prompt, systemPrompt, depth, userSettings } = params;
+    const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings } = params;
     const subagentId = randomUUID();
 
     if (depth >= SubagentExecutorAdapter.MAX_DEPTH) {
@@ -70,7 +71,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
     yield { type: 'subagent-start', subagentId, depth, role: systemPrompt };
 
-    const result = await this.startStream(model, systemPrompt, prompt, parentAgent, userSettings, depth, params.abortSignal);
+    const result = await this.startStream(model, systemPrompt, prompt, parentAgent, userSettings, depth, role, params.abortSignal);
     const generation = yield* this.processStream(result, subagentId, depth, parentAgent, model, userSettings, params.abortSignal);
 
     if (generation.usage && model) {
@@ -107,6 +108,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       prompt,
       systemPrompt: leaderSystemPrompt,
       depth,
+      role: 'team-leader',
       userSettings,
       abortSignal,
     });
@@ -117,6 +119,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     model: ModelEntity,
     userSettings: UserSettingsEntity,
     depth: number,
+    role: 'team-leader' | 'worker',
     resolvedCapabilities: ResolvedAgentCapabilities,
     abortSignal?: AbortSignal,
   ): Promise<ToolSet> {
@@ -130,6 +133,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       currentDepth: depth,
       maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
       subagentToolNames: [...SUBAGENT_TOOL_NAMES],
+      subagentRole: role,
       abortSignal,
     })) as ToolSet;
   }
@@ -177,10 +181,11 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     parentAgent: AgentEntity,
     userSettings: UserSettingsEntity,
     depth: number,
+    role: 'team-leader' | 'worker',
     abortSignal?: AbortSignal,
   ) {
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(parentAgent.id);
-    const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, resolvedCapabilities, abortSignal);
+    const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, role, resolvedCapabilities, abortSignal);
 
     return streamText({
       temperature: parentAgent?.temperature ?? userSettings?.defaultTemperature,
@@ -310,6 +315,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         prompt: typedArgs.prompt,
         systemPrompt: typedArgs.systemPrompt,
         depth: currentDepth + 1,
+        role: 'worker',
         userSettings,
         abortSignal,
       });

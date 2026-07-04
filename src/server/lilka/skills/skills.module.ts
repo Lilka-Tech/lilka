@@ -132,6 +132,7 @@ import { SkillRepositoryAdapter } from './outbound/adapters/skill.repository.ada
     UpdateSkillFileUseCase,
     SkillRepository,
     SkillFileRepository,
+    SkillFileSyncService,
   ],
 })
 export class SkillsModule {}

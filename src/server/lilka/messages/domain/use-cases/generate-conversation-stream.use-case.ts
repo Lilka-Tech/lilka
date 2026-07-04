@@ -187,6 +187,8 @@ export class GenerateConversationStreamUseCase {
           conversationContext,
           projectId: conversation.projectId ?? input.projectId,
           abortSignal: input.abortSignal,
+          conversationId,
+          agentId: input.agentId,
         });
       }
 

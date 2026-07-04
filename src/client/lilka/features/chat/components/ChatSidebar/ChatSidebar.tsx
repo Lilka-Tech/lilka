@@ -38,8 +38,7 @@ const sectionHeaderStyle: CSSProperties = {
 
 const sidebarControlStyle: CSSProperties = {
   ...inputStyle,
-  minHeight: 44,
-  fontSize: 12.5,
+  fontSize: 12,
 };
 
 const emptyStateStyle: CSSProperties = {
@@ -112,6 +111,7 @@ function getTargetFilterKey(conversation: ConversationListItemResponse): string 
   return conversation.targetId ? `${conversation.kind}:${conversation.targetId}` : '';
 }
 
+// biome-ignore lint/suspicious/noShadowRestructuringInBinding: Matches existing function signature
 function matchesConversationQuery(conversation: ConversationListItemResponse, targetIdentity: TargetIdentityMap, query: string): boolean {
   if (!query) return true;
   const target = getTargetLabel(conversation, targetIdentity);
@@ -180,14 +180,17 @@ export function ChatSidebar({ conversations, activeId, onSelect, onNewChat, targ
   const targetOptions = useMemo(() => buildTargetOptions(conversations, targetIdentity), [conversations, targetIdentity]);
 
   return (
-    <WorkspaceSidebar title="Chat" icon="Chat" ariaLabel="Lista de conversas">
-      <div style={{ padding: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
-        <Button variant="primary" size="sm" onClick={onNewChat} style={{ flex: 1, justifyContent: 'center', minWidth: 0, minHeight: 44 }}>
-          <Icon name="Plus" size="sm" /> Nova conversa
+    <WorkspaceSidebar
+      title="Chat"
+      icon="Chat"
+      ariaLabel="Lista de conversas"
+      headerAccessory={
+        <Button variant="ghost" size="sm" iconOnly onClick={onNewChat} aria-label="Nova conversa" style={{ height: 28, width: 28 }}>
+          <Icon name="Plus" size="sm" />
         </Button>
-      </div>
-
-      <div style={{ padding: '0 10px', marginBottom: 6 }}>
+      }
+    >
+      <div style={{ padding: '10px 10px 6px' }}>
         <div style={{ position: 'relative' }}>
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
           <input

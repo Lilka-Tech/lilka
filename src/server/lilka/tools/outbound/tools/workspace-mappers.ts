@@ -70,12 +70,16 @@ export interface WorkspaceTriggerSummary {
   name: string | null;
   folderPath: string | null;
   agencyId: string | null;
+  agentId: string | null;
   isActive: boolean;
   watchForAdditions: boolean;
   watchForModifications: boolean;
   filePattern: string | null;
   cronExpression: string | null;
   timezone: string | null;
+  conversationId: string | null;
+  resumePrompt: string | null;
+  runOnce: boolean;
 }
 
 export interface WorkspaceTaskSummary {
@@ -184,12 +188,16 @@ export class WorkspaceToolsMappers {
       name: trigger.name ?? null,
       folderPath: trigger.folderPath ?? null,
       agencyId: trigger.agencyId ?? null,
+      agentId: trigger.agentId ?? null,
       isActive: trigger.isActive,
       watchForAdditions: trigger.watchForAdditions,
       watchForModifications: trigger.watchForModifications,
       filePattern: trigger.filePattern ?? null,
       cronExpression: trigger.cronExpression ?? null,
       timezone: trigger.timezone ?? null,
+      conversationId: trigger.conversationId ?? null,
+      resumePrompt: trigger.resumePrompt ?? null,
+      runOnce: trigger.runOnce,
     };
   }
 

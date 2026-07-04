@@ -5,11 +5,16 @@ import { SkillGroupService } from '@/server/lilka/skills/domain/services/skill-g
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
 import { DeleteSkillWithFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-with-file.use-case';
 import { ExecuteSkillCatalogScriptUseCase } from '@/server/lilka/skills/domain/use-cases/execute-skill-catalog-script.use-case';
+import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
 import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
 import { ReadSkillCatalogFileUseCase } from '@/server/lilka/skills/domain/use-cases/read-skill-catalog-file.use-case';
 import { SearchSkillCatalogUseCase } from '@/server/lilka/skills/domain/use-cases/search-skill-catalog.use-case';
 import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
+import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/give-tool-call-permission.use-case';
+import { RemoveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/remove-tool-call-permission.use-case';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';
@@ -27,6 +32,8 @@ export const SKILL_WORKSPACE_TOOL_NAMES = [
   'create_skill',
   'update_skill',
   'delete_skill',
+  'attach_skill_to_agent',
+  'detach_skill_from_agent',
   'search_skills',
   'read_skill',
   'execute_skill_script',
@@ -46,6 +53,9 @@ export class SkillTools {
     private readonly executeSkillCatalogScriptUseCase: ExecuteSkillCatalogScriptUseCase,
     private readonly skillGroupService: SkillGroupService,
     private readonly workspaceMappers: WorkspaceToolsMappers,
+    private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
+    private readonly giveToolCallPermissionUseCase: GiveToolCallPermissionUseCase,
+    private readonly removeToolCallPermissionUseCase: RemoveToolCallPermissionUseCase,
   ) {}
 
   registerAll(): void {
@@ -170,6 +180,78 @@ export class SkillTools {
           if (queryError) throw queryError;
           await this.deleteSkillWithFileUseCase.execute(id);
           return WorkspaceToolResultHelper.build('skill', 'deleted', { id, name: skill?.name ?? undefined });
+        },
+      },
+      {
+        name: 'attach_skill_to_agent',
+        group: WORKSPACE_TOOL_GROUP,
+        description:
+          'Grant an installed skill to an agent so its instructions become available during that agent sessions. ' +
+          'Use after creating or updating a skill when the target agent should adopt the procedure.',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            agentId: { type: 'string', description: 'UUID of the agent that should receive the skill.' },
+            skillId: { type: 'string', description: 'UUID of the installed skill to attach.' },
+          },
+          required: ['agentId', 'skillId'],
+        },
+        execute: async ({ agentId, skillId }: { agentId: string; skillId: string }) => {
+          let agent: Awaited<ReturnType<QueryAgentByIdUseCase['execute']>> | null = null;
+          try {
+            agent = await this.queryAgentByIdUseCase.execute(agentId as ToolCallPermissionEntity['agentId']);
+          } catch {
+            return WorkspaceToolResultHelper.fail({
+              error: `Agent ${agentId} not found`,
+              code: 'ATTACH_SKILL_AGENT_NOT_FOUND',
+            });
+          }
+
+          const [skill, skillError] = await this.querySkillByIdUseCase.execute(skillId);
+          if (skillError || !skill) {
+            return WorkspaceToolResultHelper.fail({
+              error: `Skill ${skillId} not found`,
+              code: 'ATTACH_SKILL_SKILL_NOT_FOUND',
+            });
+          }
+
+          const permission = await this.giveToolCallPermissionUseCase.execute({
+            agentId: agentId as ToolCallPermissionEntity['agentId'],
+            kind: ToolCallPermissionKind.SKILL,
+            skillId: skillId as ToolCallPermissionEntity['skillId'],
+          } as ToolCallPermissionEntity);
+
+          return WorkspaceToolResultHelper.build('skill_permission', 'attached', {
+            id: permission.id,
+            name: skill.name,
+            extra: { agentId, skillId, agentName: agent.name },
+          });
+        },
+      },
+      {
+        name: 'detach_skill_from_agent',
+        group: WORKSPACE_TOOL_GROUP,
+        description:
+          'Remove a skill attachment from an agent. ' +
+          'The skill package remains installed; only the agent permission is revoked.',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            agentId: { type: 'string', description: 'UUID of the agent to update.' },
+            skillId: { type: 'string', description: 'UUID of the skill to detach.' },
+          },
+          required: ['agentId', 'skillId'],
+        },
+        execute: async ({ agentId, skillId }: { agentId: string; skillId: string }) => {
+          await this.removeToolCallPermissionUseCase.execute({
+            agentId: agentId as ToolCallPermissionEntity['agentId'],
+            kind: ToolCallPermissionKind.SKILL,
+            skillId: skillId as ToolCallPermissionEntity['skillId'],
+          } as ToolCallPermissionEntity);
+
+          return WorkspaceToolResultHelper.build('skill_permission', 'detached', {
+            extra: { agentId, skillId },
+          });
         },
       },
       {

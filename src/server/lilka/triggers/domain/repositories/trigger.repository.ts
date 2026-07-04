@@ -17,6 +17,9 @@ export type TriggerCreateData = {
   filePattern?: string;
   cronExpression?: string;
   timezone?: string;
+  conversationId?: string;
+  resumePrompt?: string;
+  runOnce?: boolean;
 };
 
 export type TriggerUpdateData = {
@@ -32,6 +35,9 @@ export type TriggerUpdateData = {
   filePattern?: string | null;
   cronExpression?: string | null;
   timezone?: string | null;
+  conversationId?: string | null;
+  resumePrompt?: string | null;
+  runOnce?: boolean;
 };
 
 const UPDATABLE_FIELDS = [
@@ -46,6 +52,9 @@ const UPDATABLE_FIELDS = [
   'filePattern',
   'cronExpression',
   'timezone',
+  'conversationId',
+  'resumePrompt',
+  'runOnce',
 ] as const satisfies ReadonlyArray<keyof Omit<TriggerUpdateData, 'id'>>;
 
 @Injectable()

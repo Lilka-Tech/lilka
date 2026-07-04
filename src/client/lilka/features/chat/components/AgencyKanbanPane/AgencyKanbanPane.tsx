@@ -128,11 +128,11 @@ const codeBlockStyle: CSSProperties = {
 const paneTabsBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  padding: '8px clamp(10px, 3vw, 18px)',
+  padding: '0 clamp(10px, 3vw, 18px)',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
-  gap: 8,
-  minHeight: 52,
+  gap: 4,
+  minHeight: 48,
   minWidth: 0,
   overflowX: 'auto',
   flexWrap: 'wrap',
@@ -140,11 +140,12 @@ const paneTabsBarStyle: CSSProperties = {
 };
 
 const paneTabBtnBase: CSSProperties = {
-  minHeight: 44,
-  padding: '0 14px',
+  height: 38,
+  minHeight: 38,
+  padding: '0 12px',
   background: 'transparent',
-  border: '1px solid transparent',
-  borderRadius: 8,
+  border: 0,
+  borderRadius: 0,
   cursor: 'pointer',
   display: 'flex',
   alignItems: 'center',
@@ -152,17 +153,18 @@ const paneTabBtnBase: CSSProperties = {
   gap: 6,
   whiteSpace: 'nowrap',
   fontFamily: 'var(--lk-ff)',
+  fontSize: 12,
   flexShrink: 0,
 };
 
 const settingsTabBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
-  padding: '12px 16px',
+  gap: 4,
+  padding: '0 16px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
-  minHeight: 56,
+  minHeight: 48,
   boxSizing: 'border-box',
   overflowX: 'auto',
   minWidth: 0,
@@ -170,7 +172,6 @@ const settingsTabBarStyle: CSSProperties = {
 
 const settingsTabButtonStyle: CSSProperties = {
   ...paneTabBtnBase,
-  height: 44,
 };
 
 /* ------------------------------------------------------------------ */
@@ -377,10 +378,8 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
               onClick={() => handlePaneTabChange(t.id)}
               style={{
                 ...paneTabBtnBase,
-                borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',
-                background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
+                borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
                 color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                fontSize: 12.5,
                 fontWeight: active ? 600 : 500,
               }}
             >
@@ -525,10 +524,8 @@ function AgencySettingsPane({ agencyId, onClose }: { agencyId: string; onClose: 
               onClick={() => setTab(item.id)}
               style={{
                 ...settingsTabButtonStyle,
-                borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',
-                background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
+                borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
                 color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                fontSize: 12.5,
                 fontWeight: active ? 600 : 500,
               }}
             >
