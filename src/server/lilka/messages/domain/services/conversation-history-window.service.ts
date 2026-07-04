@@ -4,6 +4,7 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
+import { formatMessageForHistoryBudget } from './message-history-context.formatter';
 
 type BoundHistoryInput = {
   history: MessageEntity[];
@@ -88,16 +89,6 @@ export class ConversationHistoryWindowService {
   }
 
   private estimateMessageTokens(message: MessageEntity): number {
-    return this.estimateTextTokens(
-      [
-        message.role,
-        message.input,
-        message.output,
-        typeof message.content === 'string' ? message.content : JSON.stringify(message.content),
-        message.providerOptions ? JSON.stringify(message.providerOptions) : '',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    );
+    return this.estimateTextTokens(formatMessageForHistoryBudget(message));
   }
 }

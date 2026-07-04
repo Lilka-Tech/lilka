@@ -16,6 +16,16 @@ function message(id: string, content: string, role = MessageRole.USER) {
   return { id, role, content } as any;
 }
 
+function assistantMessage(id: string, output: string, reasoning: string) {
+  return {
+    id,
+    role: MessageRole.ASSISTANT,
+    content: output,
+    output,
+    streamParts: [{ type: 'reasoning-delta', text: reasoning }],
+  } as any;
+}
+
 describe('ConversationHistoryWindowService', () => {
   it('keeps short conversation history unchanged', () => {
     const service = createService(5);
@@ -70,6 +80,23 @@ describe('ConversationHistoryWindowService', () => {
       currentPrompt: [{ type: 'text', text: 'current prompt' }],
       contextOverhead: ['system prompt '.repeat(22)],
       model: { name: 'small-model', contextWindow: 87 },
+    } as any);
+
+    expect(bounded.map((item) => String(item.id))).toEqual(['m-3']);
+  });
+
+  it('counts persisted assistant reasoning when applying model context limits', () => {
+    const service = createService(10);
+    const history = [
+      message('m-1', 'small user message'),
+      assistantMessage('m-2', 'short answer', 'long hidden thinking '.repeat(60)),
+      message('m-3', 'newest user message'),
+    ];
+
+    const bounded = service.bound({
+      history,
+      currentPrompt: [{ type: 'text', text: 'current prompt' }],
+      model: { name: 'small-model', contextWindow: 125 },
     } as any);
 
     expect(bounded.map((item) => String(item.id))).toEqual(['m-3']);

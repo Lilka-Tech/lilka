@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { deriveAvatar, deriveColor } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
-import { AgentMsg } from '@/client/lilka/components/molecules/AgentMsg';
+import { AgentMsg, type AgentMsgPart, type AgentMsgToolCall, toAgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
@@ -24,6 +24,7 @@ import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
 import { getFileContextDropResult, useAttachments } from '@/client/lilka/hooks/useAttachments';
+import type { MessagePart, ToolCallState } from '@/client/lilka/types';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
@@ -34,6 +35,26 @@ const CODE_CHAT_BOTTOM_MAX_HEIGHT = 520;
 
 function responseText(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+function toCodeAgentMsgToolCall(toolCall: ToolCallState): AgentMsgToolCall {
+  const normalized = toAgentMsgToolCall(toolCall);
+  return {
+    ...normalized,
+    status: toolCall.status === 'calling' ? 'running' : 'done',
+  };
+}
+
+function toCodeAgentMsgParts(parts: MessagePart[] | undefined): AgentMsgPart[] | undefined {
+  const mapped = parts
+    ?.flatMap((part): AgentMsgPart[] => {
+      if (part.type === 'text') return part.text.trim().length > 0 ? [{ type: 'text', text: part.text }] : [];
+      if (part.type === 'reasoning') return part.text.trim().length > 0 ? [{ type: 'reasoning', text: part.text, isActive: part.isActive }] : [];
+      if (part.type === 'tool-call') return [{ type: 'tool-call', toolCall: toCodeAgentMsgToolCall(part.toolCall) }];
+      return [];
+    })
+    .filter(Boolean);
+  return mapped && mapped.length > 0 ? mapped : undefined;
 }
 
 const asideStyle: CSSProperties = {
@@ -449,6 +470,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right', p
 
               const agentName = msg.agentName ?? selection?.name ?? 'Assistant';
               const agentId = selection?.id ?? agentName;
+              const parts = toCodeAgentMsgParts(msg.parts);
               return (
                 <AgentMsg
                   key={key}
@@ -456,11 +478,8 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right', p
                   agentColor={msg.isError ? 'var(--lk-err)' : deriveColor(agentId, 'agent')}
                   agentAvatar={msg.isError ? '⚠' : deriveAvatar(agentId, 'agent')}
                   body={msg.content || (msg.isError ? 'Não conseguimos concluir a resposta. Tente enviar a mensagem novamente.' : 'Pensando...')}
-                  tools={msg.toolCalls?.map((tc) => ({
-                    name: tc.toolName,
-                    input: JSON.stringify(tc.args ?? {}),
-                    out: tc.result ? String(tc.result).slice(0, 120) : undefined,
-                  }))}
+                  tools={msg.toolCalls?.map(toCodeAgentMsgToolCall)}
+                  parts={parts}
                 />
               );
             })}

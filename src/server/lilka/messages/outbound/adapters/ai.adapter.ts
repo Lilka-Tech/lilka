@@ -27,6 +27,7 @@ import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capa
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { formatDirectMcpMetadata, formatDirectSkillMetadata, formatDirectToolMetadata } from '../../domain/services/capability-context.formatter';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
+import { formatAssistantHistoryContent } from '../../domain/services/message-history-context.formatter';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { AiStreamMapper, type AiStreamState } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
@@ -456,8 +457,12 @@ export class AiAdapter implements AiContract {
       if (msg.input && msg.output) {
         return [
           { role: 'user', content: msg.input },
-          { role: 'assistant', content: msg.output },
+          { role: 'assistant', content: formatAssistantHistoryContent(msg) },
         ] as ModelMessage[];
+      }
+
+      if (msg.output) {
+        return [{ role: 'assistant', content: formatAssistantHistoryContent(msg) }] as ModelMessage[];
       }
 
       const content = Array.isArray(msg.content)
