@@ -53,6 +53,9 @@ const CronCreateSchema = z.object({
   timezone: z.string().optional(),
   agencyId: z.uuid().optional(),
   agentId: z.uuid().optional(),
+  conversationId: z.uuid().optional(),
+  resumePrompt: z.string().optional(),
+  runOnce: z.boolean().default(false),
   isActive: z.boolean().default(true),
 });
 
@@ -80,6 +83,9 @@ export const UpdateTriggerSchema = z
     filePattern: NullableFilePatternSchema,
     cronExpression: z.string().nullable().optional(),
     timezone: z.string().nullable().optional(),
+    conversationId: z.uuid().nullable().optional(),
+    resumePrompt: z.string().nullable().optional(),
+    runOnce: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.type === TriggerType.CRON && data.cronExpression === undefined) {
@@ -117,6 +123,9 @@ export const TriggerResponseSchema = z.object({
   filePattern: z.string().nullable().optional(),
   cronExpression: z.string().nullable().optional(),
   timezone: z.string().nullable().optional(),
+  conversationId: z.string().nullable().optional(),
+  resumePrompt: z.string().nullable().optional(),
+  runOnce: z.boolean(),
 });
 
 export const TriggerListResponseSchema = TriggerResponseSchema.array();
@@ -141,6 +150,9 @@ export function toTriggerResponse(entity: TriggerEntity): TriggerResponse {
     filePattern: entity.filePattern ?? null,
     cronExpression: entity.cronExpression ?? null,
     timezone: entity.timezone ?? null,
+    conversationId: entity.conversationId ?? null,
+    resumePrompt: entity.resumePrompt ?? null,
+    runOnce: entity.runOnce,
   };
 }
 

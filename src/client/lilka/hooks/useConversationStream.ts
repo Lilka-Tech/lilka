@@ -131,6 +131,85 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
   }, [conversationId]);
 
   useEffect(() => {
+    let disposed = false;
+
+    const attachActiveRun = async () => {
+      if (subscriptionRef.current) return;
+      const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+      if (
+        disposed ||
+        subscriptionRef.current ||
+        visibleConversationIdRef.current !== conversationId ||
+        activeRun?.conversationId !== conversationId ||
+        (activeRun.status !== 'pending' && activeRun.status !== 'running')
+      ) {
+        return;
+      }
+
+      const streamState = createStreamUiState();
+      const agencySteps: ConversationAgencyStep[] = [];
+      const eventIndexRef = { current: 0 };
+      setError(null);
+      setPendingUserMessage(null);
+      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [] });
+      void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
+
+      let settled = false;
+      const settle = () => {
+        if (settled) return;
+        settled = true;
+        if (subscriptionRef.current?.conversationId === conversationId) {
+          subscriptionRef.current = null;
+        }
+        if (!disposed && visibleConversationIdRef.current === conversationId) {
+          setStreaming(null);
+        }
+        setTimeout(() => {
+          void Promise.all([
+            utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
+            utils.conversationRouter.queryConversations.invalidate(),
+          ]).finally(() => {
+            const projectId = projectIdRef.current;
+            if (projectId) {
+              projectSyncOrchestrator.markDirtyAndSchedule(projectId);
+            }
+          });
+        }, 150);
+      };
+
+      const replaceSubscription = (sub: { unsubscribe: () => void }) => {
+        subscriptionRef.current = {
+          runId: activeRun.runId,
+          conversationId,
+          unsubscribe: () => sub.unsubscribe(),
+          resolve: settle,
+          eventIndexRef,
+        };
+      };
+      const sub = subscribeConversationGeneration({
+        runId: activeRun.runId,
+        conversationId,
+        streamState,
+        agencySteps,
+        eventIndexRef,
+        settle,
+        isCurrentConversation: () => visibleConversationIdRef.current === conversationId,
+        replaceSubscription,
+        setError,
+        setStreaming: throttledSetStreaming,
+        utils,
+      });
+      replaceSubscription(sub);
+    };
+
+    void attachActiveRun();
+
+    return () => {
+      disposed = true;
+    };
+  }, [conversationId, throttledSetStreaming, utils]);
+
+  useEffect(() => {
     return () => {
       subscriptionRef.current?.unsubscribe();
       subscriptionRef.current?.resolve();
@@ -379,8 +458,8 @@ function messageText(message: ConversationMessage): string {
   return message.content
     .map((part) => {
       if (part.type === 'text') return part.text;
-      if (part.type === 'knowledge') return part.source;
-      return (part as any).name ?? (part as any).url ?? '';
+      const metadata = part as { name?: string; url?: string };
+      return metadata.name ?? metadata.url ?? '';
     })
     .join(' ')
     .trim();

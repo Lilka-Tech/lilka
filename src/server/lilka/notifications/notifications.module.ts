@@ -25,6 +25,6 @@ import { NotificationRouter } from './inbound/routers/notification.router';
     GetNotificationPreferencesUseCase,
     UpdateNotificationPreferencesUseCase,
   ],
-  exports: [CreateNotificationUseCase, CountUnreadNotificationsUseCase, GetNotificationPreferencesUseCase],
+  exports: [CreateNotificationUseCase, CountUnreadNotificationsUseCase, GetNotificationPreferencesUseCase, QueryNotificationsUseCase],
 })
 export class NotificationsModule {}

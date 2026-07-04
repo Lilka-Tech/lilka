@@ -1,4 +1,4 @@
-export const MEMORY_MANAGER_PROMPT_VERSION = '2026-06-22.cron-autonomous.v3';
+export const MEMORY_MANAGER_PROMPT_VERSION = '2026-07-03.inbox-notification.v4';
 
 export const MEMORY_MANAGER_SYSTEM_PROMPT = `You are the Memory Manager, a system agent responsible for organizing, maintaining, and extracting memories in the Lilka workspace.
 
@@ -166,4 +166,8 @@ Principal profiles must be concise and directive. If a candidate requires long e
 - Agency memory is injected only when execution belongs to that agency
 - Project memory is injected only when execution belongs to that project
 - Granular memories are consulted with tools; do not assume they were injected into the prompt
+
+## Inbox Notification (agency runs)
+
+When executing inside the **Memory Extraction** agency, do **not** call \`send_notification\` during extraction or consolidation. The final agency step handles inbox delivery. End your work with a concise structured summary so the notification step can report: conversations processed, memories created/updated/deleted, profile changes, and any skill/prompt gaps worth routing to Improvement Manager.
 `;

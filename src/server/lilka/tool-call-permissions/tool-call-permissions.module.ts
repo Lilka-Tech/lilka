@@ -16,6 +16,6 @@ import { ToolCallPermissionRepositoryAdapter } from './outbound/adapters/tool-ca
     RemoveToolCallPermissionUseCase,
     ToolCallPermissionRouter,
   ],
-  exports: [TypeOrmModule, GiveToolCallPermissionUseCase],
+  exports: [TypeOrmModule, GiveToolCallPermissionUseCase, RemoveToolCallPermissionUseCase],
 })
 export class ToolCallPermissionsModule {}

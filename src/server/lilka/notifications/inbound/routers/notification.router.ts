@@ -32,12 +32,20 @@ const PreferencesSchema = z.object({
   taskCompleted: z.boolean(),
   taskFailed: z.boolean(),
   triggerFailed: z.boolean(),
+  agentMessage: z.boolean(),
+  improvementProposal: z.boolean(),
+  autoApplyImprovementProposals: z.boolean(),
+  agencyCompleted: z.boolean(),
 });
 
 const UpdatePreferencesInput = z.object({
   taskCompleted: z.boolean().optional(),
   taskFailed: z.boolean().optional(),
   triggerFailed: z.boolean().optional(),
+  agentMessage: z.boolean().optional(),
+  improvementProposal: z.boolean().optional(),
+  autoApplyImprovementProposals: z.boolean().optional(),
+  agencyCompleted: z.boolean().optional(),
 });
 
 @Router()

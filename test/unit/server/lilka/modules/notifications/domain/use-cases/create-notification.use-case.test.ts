@@ -2,12 +2,22 @@ import { describe, expect, it, mock } from 'bun:test';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 
+const defaultPrefs = {
+  taskCompleted: true,
+  taskFailed: true,
+  triggerFailed: true,
+  agentMessage: true,
+  improvementProposal: true,
+  autoApplyImprovementProposals: false,
+  agencyCompleted: true,
+};
+
 describe('CreateNotificationUseCase', () => {
   it('creates a notification when the type is enabled in preferences', async () => {
     const created = { id: 'n-1', title: 'Done', type: NotificationType.TASK_COMPLETED };
     const repository = { create: mock(() => Promise.resolve(created)) } as any;
     const getPreferences = {
-      execute: mock(() => Promise.resolve({ taskCompleted: true, taskFailed: true, triggerFailed: true })),
+      execute: mock(() => Promise.resolve(defaultPrefs)),
     } as any;
     const useCase = new CreateNotificationUseCase(repository, getPreferences);
 
@@ -20,11 +30,60 @@ describe('CreateNotificationUseCase', () => {
   it('returns null when the notification type is disabled', async () => {
     const repository = { create: mock(() => Promise.resolve(null)) } as any;
     const getPreferences = {
-      execute: mock(() => Promise.resolve({ taskCompleted: false, taskFailed: true, triggerFailed: true })),
+      execute: mock(() => Promise.resolve({ ...defaultPrefs, taskCompleted: false })),
     } as any;
     const useCase = new CreateNotificationUseCase(repository, getPreferences);
 
     const result = await useCase.execute({ type: NotificationType.TASK_COMPLETED, title: 'Done' });
+
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it('respects agentMessage preference', async () => {
+    const repository = { create: mock(() => Promise.resolve(null)) } as any;
+    const getPreferences = {
+      execute: mock(() => Promise.resolve({ ...defaultPrefs, agentMessage: false })),
+    } as any;
+    const useCase = new CreateNotificationUseCase(repository, getPreferences);
+
+    const result = await useCase.execute({ type: NotificationType.AGENT_MESSAGE, title: 'Hi' });
+
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it('respects improvementProposal preference', async () => {
+    const created = { id: 'n-2', title: 'Improve', type: NotificationType.IMPROVEMENT_PROPOSAL };
+    const repository = { create: mock(() => Promise.resolve(created)) } as any;
+    const getPreferences = {
+      execute: mock(() => Promise.resolve(defaultPrefs)),
+    } as any;
+    const useCase = new CreateNotificationUseCase(repository, getPreferences);
+
+    const result = await useCase.execute({
+      type: NotificationType.IMPROVEMENT_PROPOSAL,
+      title: 'Improve',
+      description: 'Add a lint skill',
+    });
+
+    expect(repository.create).toHaveBeenCalledWith({
+      type: NotificationType.IMPROVEMENT_PROPOSAL,
+      title: 'Improve',
+      description: 'Add a lint skill',
+    });
+    expect(result).toEqual(created);
+  });
+
+  it('respects agencyCompleted preference', async () => {
+    const created = { id: 'n-3', title: 'Agency done', type: NotificationType.AGENCY_COMPLETED };
+    const repository = { create: mock(() => Promise.resolve(created)) } as any;
+    const getPreferences = {
+      execute: mock(() => Promise.resolve({ ...defaultPrefs, agencyCompleted: false })),
+    } as any;
+    const useCase = new CreateNotificationUseCase(repository, getPreferences);
+
+    const result = await useCase.execute({ type: NotificationType.AGENCY_COMPLETED, title: 'Agency done' });
 
     expect(repository.create).not.toHaveBeenCalled();
     expect(result).toBeNull();

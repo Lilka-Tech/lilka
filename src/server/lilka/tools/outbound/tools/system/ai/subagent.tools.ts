@@ -4,7 +4,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
   spawn_subagent: {
     name: 'spawn_subagent',
     description:
-      'Spawn one autonomous subagent for a bounded, well-described subtask. The subagent runs as an independent LLM conversation and returns its final result when it calls `submit_result`. Use this for parallel research, focused code review, alternate analysis, or specialist work that can be judged from a written result. Provide a concrete task prompt and a full systemPrompt that defines the temporary agent role, boundaries, tools expectations, and output format. Instruct the subagent that it MUST call the `submit_result` tool to finish.',
+      'Spawn one autonomous subagent for a bounded, well-described subtask. Available only inside subagent teams: the team leader uses this to delegate to workers. The subagent runs as an independent LLM conversation and returns its final result when it calls `submit_result`. Provide a concrete task prompt and a full systemPrompt that defines the temporary agent role, boundaries, tools expectations, and output format. Instruct the subagent that it MUST call the `submit_result` tool to finish.',
     group: 'ai',
     parametersSchema: {
       type: 'object',
@@ -25,7 +25,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
   spawn_subagent_team: {
     name: 'spawn_subagent_team',
     description:
-      'Spawn a coordinated temporary team of subagents led by a planning leader. Use for broad work that benefits from multiple independent perspectives or parallel subtasks. The leader may refine the suggested task split, delegate to workers (by using `spawn_subagent`), compare results, and return one synthesized answer by calling `submit_result`. Provide a clear objective, suggested tasks, and a leader system prompt that defines coordination and quality standards.',
+      'Spawn a coordinated temporary team of subagents led by a planning leader. This is the only root-level way to involve other agents. Use for broad work that benefits from multiple independent perspectives or parallel subtasks. The leader may refine the suggested task split, delegate to workers via spawn_subagent, compare results, and return one synthesized answer by calling `submit_result`. Provide a clear objective, suggested tasks, and a leader system prompt that defines coordination and quality standards.',
     group: 'ai',
     parametersSchema: {
       type: 'object',

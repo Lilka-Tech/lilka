@@ -32,7 +32,8 @@ const rootStyle: CSSProperties = {
 };
 
 const headerStyle: CSSProperties = {
-  padding: '18px 22px 14px',
+  padding: '8px 22px',
+  minHeight: 52,
   borderBottom: '1px solid var(--lk-border)',
   display: 'flex',
   alignItems: 'center',
@@ -41,14 +42,15 @@ const headerStyle: CSSProperties = {
 };
 
 const tabButtonStyle: CSSProperties = {
-  minHeight: 44,
+  height: 38,
+  minHeight: 38,
   display: 'inline-flex',
   alignItems: 'center',
   gap: 8,
   padding: '0 12px',
   border: 0,
-  borderRadius: 8,
-  fontSize: 12.5,
+  borderRadius: 0,
+  fontSize: 12,
   fontWeight: 500,
   fontFamily: 'var(--lk-ff)',
   cursor: 'pointer',
@@ -57,7 +59,7 @@ const tabButtonStyle: CSSProperties = {
 };
 
 const tabListStyle: CSSProperties = {
-  padding: '12px 22px 0',
+  padding: '0 22px',
   display: 'flex',
   gap: 4,
   borderBottom: '1px solid var(--lk-border)',
@@ -93,7 +95,8 @@ const fieldLabelStyle: CSSProperties = {
 const inputStyle: CSSProperties = {
   width: '100%',
   minWidth: 0,
-  minHeight: 44,
+  height: 32,
+  minHeight: 32,
   borderRadius: 6,
   border: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
@@ -202,10 +205,10 @@ export function AppearanceView() {
               tabIndex={active ? 0 : -1}
               style={{
                 ...tabButtonStyle,
-                background: active ? 'var(--lk-panel)' : 'transparent',
-                color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                marginBottom: 10,
+                background: 'transparent',
+                borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
+                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                fontWeight: active ? 600 : 500,
               }}
             >
               <Icon name={item.icon} size="sm" />

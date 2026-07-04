@@ -1,6 +1,7 @@
 /** biome-ignore-all lint/style/useNamingConvention: PascalCase keys mirror the mock identifiers (e.g. `I.Chev`) intentionally */
 import {
   ArrowRight,
+  Bell,
   Bolt,
   Bot,
   Box,
@@ -137,6 +138,7 @@ export const iconMap = {
   Film,
   Music,
   Mail,
+  Bell,
   User,
   Prompt: MessageSquareText,
 

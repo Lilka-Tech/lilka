@@ -102,8 +102,9 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
           display: 'flex',
           alignItems: 'center',
           gap: 12,
-          padding: '18px 22px 14px',
-          borderBottom: '1px solid var(--lk-border)',
+          padding: '8px 22px',
+          minHeight: 52,
+          borderBottom: tabs && tabs.length > 0 ? 'none' : '1px solid var(--lk-border)',
           minWidth: 0,
           flexWrap: 'wrap',
         }}
@@ -123,7 +124,7 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
             display: 'flex',
             alignItems: 'center',
             gap: 4,
-            padding: '6px 22px',
+            padding: '0 22px',
             borderBottom: '1px solid var(--lk-border)',
             minWidth: 0,
             overflowX: 'auto',
@@ -147,15 +148,17 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
                 onClick={() => onTabChange?.(t.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, i)}
                 style={{
-                  minHeight: 44,
+                  height: 38,
+                  minHeight: 38,
                   minWidth: 44,
                   maxWidth: 'min(240px, calc(100vw - 44px))',
                   padding: '0 12px',
-                  background: active ? 'var(--lk-panel)' : 'transparent',
+                  background: 'transparent',
                   border: 0,
-                  borderRadius: 8,
-                  color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                  fontSize: 12.5,
+                  borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
+                  borderRadius: 0,
+                  color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                  fontSize: 12,
                   fontWeight: active ? 600 : 500,
                   fontFamily: 'var(--lk-ff)',
                   cursor: 'pointer',
@@ -164,7 +167,8 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
                   gap: 6,
                   whiteSpace: 'nowrap',
                   flexShrink: 0,
-                  boxShadow: active ? 'var(--lk-sh-1)' : 'none',
+                  boxShadow: 'none',
+                  transition: 'color 100ms ease, border-color 100ms ease',
                 }}
               >
                 {t.icon && <Icon name={t.icon} size="sm" aria-hidden="true" />}

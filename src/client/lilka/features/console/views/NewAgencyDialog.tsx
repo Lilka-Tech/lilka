@@ -12,7 +12,7 @@ export interface NewAgencyDialogProps {
 const backdropStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  background: 'oklch(0.2 0.01 300 / 0.45)',
+  background: 'oklch(0.2 0.002 240 / 0.45)',
   display: 'grid',
   placeItems: 'center',
   padding: 16,
@@ -62,25 +62,23 @@ const fieldLabelStyle: CSSProperties = {
 
 const dialogInputStyle: CSSProperties = {
   ...inputStyle,
-  minHeight: 44,
-  height: 44,
-  fontSize: 13,
+  fontSize: 12,
   overflowWrap: 'anywhere',
 };
 
 const dialogTextareaStyle: CSSProperties = {
   ...inputStyle,
-  minHeight: 88,
+  minHeight: 60,
   height: 'auto',
-  padding: '10px 12px',
+  padding: '8px 10px',
   resize: 'vertical',
-  fontSize: 13,
+  fontSize: 12,
   lineHeight: 1.45,
   overflowWrap: 'anywhere',
 };
 
 const dialogButtonStyle: CSSProperties = {
-  minHeight: 44,
+  minHeight: 32,
 };
 
 const modalBodyStyle: CSSProperties = {

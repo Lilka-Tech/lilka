@@ -36,7 +36,7 @@ describe('ToolSetBuilderService', () => {
       expect(result).toContain('file_read');
     });
 
-    it('includes subagent tools in permitted names when depth allows', () => {
+    it('includes only spawn_subagent_team at root depth', () => {
       const service = createService();
       const permissions = [{ tool: { name: 'spawn_subagent_team' } }, { tool: { name: 'spawn_subagent' } }, { tool: { name: 'file_read' } }];
 
@@ -46,20 +46,39 @@ describe('ToolSetBuilderService', () => {
         subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
       });
 
-      expect(result).toEqual(['spawn_subagent_team', 'spawn_subagent', 'file_read']);
+      expect(result).toEqual(['spawn_subagent_team', 'file_read']);
     });
 
-    it('filters spawn_subagent_team below the root depth', () => {
+    it('includes spawn_subagent for team leaders but not workers', () => {
       const service = createService();
       const permissions = [{ tool: { name: 'spawn_subagent_team' } }, { tool: { name: 'spawn_subagent' } }];
 
-      const result = service.extractPermittedNames(permissions as any, {
+      const leaderResult = service.extractPermittedNames(permissions as any, {
         currentDepth: 1,
         maxDepth: 3,
+        subagentRole: 'team-leader',
         subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
       });
+      expect(leaderResult).toEqual(['spawn_subagent']);
 
-      expect(result).toEqual(['spawn_subagent']);
+      const workerResult = service.extractPermittedNames(permissions as any, {
+        currentDepth: 2,
+        maxDepth: 3,
+        subagentRole: 'worker',
+        subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
+      });
+      expect(workerResult).toEqual([]);
+    });
+
+    it('filters subagent-only tools at root depth', () => {
+      const service = createService();
+      const permissions = [{ tool: { name: 'send_notification' } }, { tool: { name: 'file_read' } }];
+
+      const rootResult = service.extractPermittedNames(permissions as any, { currentDepth: 0 });
+      expect(rootResult).toEqual(['file_read']);
+
+      const subagentResult = service.subagentOnlyToolNames({ currentDepth: 1 });
+      expect(subagentResult).toEqual(['send_notification']);
     });
 
     it('filters skill access tools from permitted names', () => {

@@ -587,15 +587,35 @@ function ActiveChatPane({
   };
 
   return (
-    <div className={paneChromeClassName}>
-      {isSidebarCollapsed && (
-        <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" className={`${floatingControlClassName} left-[10px]`}>
-          <Icon name="Menu" size="sm" />
-        </Button>
-      )}
-      <div className={`${floatingControlClassName} right-[12px] flex items-center gap-2`}>
-        <MemoriesBadge conversationId={conversation.id} kind={conversation.kind} targetId={conversationTargetId} />
-        <ChatActionsMenu onAction={handleMenuAction} canManageAgent={canManageAgent} />
+    <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          minHeight: 52,
+          height: 52,
+          padding: '0 16px',
+          borderBottom: '1px solid var(--lk-border)',
+          background: 'var(--lk-panel)',
+          zIndex: 30,
+          flexShrink: 0,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+          {isSidebarCollapsed && (
+            <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista">
+              <Icon name="Menu" size="sm" />
+            </Button>
+          )}
+          <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {conversation.title}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <MemoriesBadge conversationId={conversation.id} kind={conversation.kind} targetId={conversationTargetId} />
+          <ChatActionsMenu onAction={handleMenuAction} canManageAgent={canManageAgent} />
+        </div>
       </div>
 
       <MessagesList
@@ -746,14 +766,30 @@ function EmptyState({
   );
 
   return (
-    <div className={paneChromeClassName}>
-      {isSidebarCollapsed && (
-        <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" className={`${floatingControlClassName} left-[10px]`}>
-          <Icon name="Menu" size="sm" />
-        </Button>
-      )}
-      <div className={emptyStateClassName}>
-        <h2 className="m-0 text-lg font-semibold text-fg">Nova conversa</h2>
+    <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          minHeight: 52,
+          height: 52,
+          padding: '0 16px',
+          borderBottom: '1px solid var(--lk-border)',
+          background: 'var(--lk-panel)',
+          zIndex: 30,
+          flexShrink: 0,
+        }}
+      >
+        {isSidebarCollapsed && (
+          <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" style={{ marginRight: 10 }}>
+            <Icon name="Menu" size="sm" />
+          </Button>
+        )}
+        <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)' }}>
+          Nova conversa
+        </span>
+      </div>
+      <div className={emptyStateClassName} style={{ flex: 1, overflowY: 'auto' }}>
         <div className="grid grid-cols-2 gap-2 max-w-[440px] w-full">
           {[
             { icon: '📎', title: 'Multimodal', desc: 'Envie imagens, áudio e documentos junto com suas mensagens' },

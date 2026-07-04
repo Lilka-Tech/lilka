@@ -30,6 +30,9 @@ export class CreateNotificationUseCase {
       [NotificationType.TASK_COMPLETED]: prefs.taskCompleted,
       [NotificationType.TASK_FAILED]: prefs.taskFailed,
       [NotificationType.TRIGGER_FAILED]: prefs.triggerFailed,
+      [NotificationType.AGENT_MESSAGE]: prefs.agentMessage,
+      [NotificationType.IMPROVEMENT_PROPOSAL]: prefs.improvementProposal,
+      [NotificationType.AGENCY_COMPLETED]: prefs.agencyCompleted,
     };
     return map[type] ?? true;
   }

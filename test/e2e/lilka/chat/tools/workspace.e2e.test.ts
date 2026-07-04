@@ -400,7 +400,11 @@ test.describe('Workspace Tools - Triggers', () => {
   test('create_trigger', async ({ page, mockApi }) => {
     await mockApi.registerFixture(
       AGENT_NAME,
-      toolCallFixture('create_trigger', { name: 'New Trigger', type: 'cron', schedule: '0 * * * *' }, { id: '2', name: 'New Trigger' }),
+      toolCallFixture(
+        'create_trigger',
+        { name: 'New Trigger', type: 'cron', cronExpression: '0 * * * *', agentId: '550e8400-e29b-41d4-a716-446655440000' },
+        { id: '2', name: 'New Trigger' },
+      ),
     );
     await page.fill('textarea', 'Create trigger');
     await page.press('textarea', 'Enter');

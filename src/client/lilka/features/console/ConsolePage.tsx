@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
@@ -13,6 +13,7 @@ import { AnalyticsView } from './views/AnalyticsView';
 import { AppearanceView } from './views/AppearanceView';
 import { CommandPalette } from './views/CommandPalette';
 import { CommandsView } from './views/CommandsView';
+import { ImprovementsView } from './views/ImprovementsView';
 import { McpView } from './views/McpView/McpView';
 import { MemoriesView } from './views/MemoriesView';
 import { SkillsView } from './views/SkillsView';
@@ -52,14 +53,14 @@ const subNavItemStyle: CSSProperties = {
   alignItems: 'center',
   gap: 10,
   width: '100%',
-  minHeight: 44,
+  minHeight: 32,
   padding: '0 8px',
   border: 'none',
   borderRadius: 8,
   background: 'transparent',
   color: 'var(--lk-fg-2)',
   fontFamily: 'var(--lk-ff)',
-  fontSize: 12.5,
+  fontSize: 12,
   fontWeight: 500,
   cursor: 'pointer',
   textAlign: 'left' as const,
@@ -68,12 +69,13 @@ const subNavItemStyle: CSSProperties = {
 
 const subNavItemActiveStyle: CSSProperties = {
   background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
+  color: 'var(--lk-fg)',
+  fontWeight: 600,
 };
 
 const headerStyle: CSSProperties = {
-  minHeight: 56,
-  padding: '10px 20px',
+  minHeight: 52,
+  padding: '8px 20px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
   display: 'flex',
@@ -98,8 +100,8 @@ const headerIconStyle: CSSProperties = {
   display: 'grid',
   placeItems: 'center',
   background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-  border: '1px solid color-mix(in oklab, var(--lk-accent) 22%, var(--lk-border))',
+  color: 'var(--lk-fg)',
+  border: '1px solid var(--lk-border)',
   flexShrink: 0,
 };
 
@@ -112,12 +114,13 @@ const titleStyle: CSSProperties = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
+  minWidth: 0,
 };
 
 const descriptionStyle: CSSProperties = {
   margin: '2px 0 0',
   color: 'var(--lk-fg-2)',
-  fontSize: 12,
+  fontSize: 11.5,
   lineHeight: 1.4,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -143,7 +146,7 @@ const mobileNavStyle: CSSProperties = {
 };
 
 const mobileNavButtonStyle: CSSProperties = {
-  minHeight: 44,
+  minHeight: 32,
   padding: '0 10px',
   borderWidth: 1,
   borderStyle: 'solid',
@@ -268,6 +271,10 @@ const CONSOLE_NAV_META: Record<ConsoleNavId, { label: string; description: strin
     label: 'Memórias',
     description: 'Inspecione contexto persistido e fontes usadas pelo workspace.',
   },
+  improvements: {
+    label: 'Melhorias',
+    description: 'Revise, aplique ou rejeite propostas do Improvement Manager.',
+  },
   appearance: {
     label: 'Aparência',
     description: 'Ajuste tema, densidade visual e preferências de leitura.',
@@ -282,7 +289,7 @@ const CONSOLE_NAV_META: Record<ConsoleNavId, { label: string; description: strin
   },
 };
 
-function renderConsoleView(nav: ConsoleNavId): ReactNode {
+function renderConsoleView(nav: ConsoleNavId, initialProposalId: string | null): ReactNode {
   switch (nav) {
     case 'skills':
       return <SkillsView />;
@@ -294,6 +301,8 @@ function renderConsoleView(nav: ConsoleNavId): ReactNode {
       return <TriggersView />;
     case 'memories':
       return <MemoriesView />;
+    case 'improvements':
+      return <ImprovementsView initialProposalId={initialProposalId} />;
     case 'appearance':
       return <AppearanceView />;
     case 'ai':
@@ -311,11 +320,17 @@ function renderConsoleView(nav: ConsoleNavId): ReactNode {
 
 export function ConsolePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { setMode } = useAppMode();
-  const [consoleNav, setConsoleNav] = useState<ConsoleNavId>(readStoredConsoleNav);
+  const [consoleNav, setConsoleNav] = useState<ConsoleNavId>(() => {
+    const nav = searchParams.get('nav');
+    if (nav === 'improvements') return 'improvements';
+    return readStoredConsoleNav();
+  });
+  const initialProposalId = searchParams.get('proposal');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const activeMeta = CONSOLE_NAV_META[consoleNav];
-  const activeView = useMemo(() => renderConsoleView(consoleNav), [consoleNav]);
+  const activeView = useMemo(() => renderConsoleView(consoleNav, initialProposalId), [consoleNav, initialProposalId]);
 
   const handleNavChange = useCallback((next: ConsoleNavId) => {
     setConsoleNav(next);

@@ -14,6 +14,7 @@ import { WorkspaceToolResultHelper } from '../tool-result';
 
 export const MEMORY_WORKSPACE_TOOL_NAMES = [
   'query_memories',
+  'search_memories',
   'create_memory',
   'update_memory',
   'delete_memory',
@@ -73,6 +74,40 @@ export class MemoryTools {
             active: active ?? true,
           });
           return WorkspaceToolResultHelper.build('memories', 'listed', { extra: { count: memories.length, memories } });
+        },
+      },
+      {
+        name: 'search_memories',
+        group: WORKSPACE_TOOL_GROUP,
+        description:
+          'Alias for query_memories — search granular MemPalace memory entries by scope and keyword. ' +
+          'Use when you need background facts, past decisions, or documentation not already in the prompt.',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            scopeType: {
+              type: 'string',
+              enum: Object.values(MemoryScopeType),
+              description: 'Constraint search to a specific context (e.g., "project", "agent").',
+            },
+            scopeId: { type: 'string', description: 'The unique ID of the target scope (e.g., specific project ID).' },
+            search: { type: 'string', description: 'Semantic or keyword search query to match against memory titles or content.' },
+            active: { type: 'boolean', description: 'Filter by activation status. Defaults to true.' },
+          },
+        },
+        execute: async (input: {
+          scopeType?: MemoryScopeType;
+          scopeId?: string | null;
+          search?: string;
+          active?: boolean;
+        }) => {
+          const memories = await this.queryMemoriesUseCase.execute({
+            scopeType: input.scopeType ?? MemoryScopeType.USER,
+            scopeId: input.scopeId ?? null,
+            search: input.search,
+            active: input.active ?? true,
+          });
+          return WorkspaceToolResultHelper.build('memories', 'searched', { extra: { count: memories.length, memories } });
         },
       },
       {

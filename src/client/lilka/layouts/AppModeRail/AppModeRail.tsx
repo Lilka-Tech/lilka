@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 
 interface AppModeNavItem {
   id: AppMode;
@@ -18,10 +19,9 @@ export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'agents', label: 'Agentes', icon: 'Agents', path: '/agents' },
   { id: 'agencies', label: 'Agências', icon: 'Agency', path: '/agencies' },
   { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
+  { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
   { id: 'cowork', label: 'Arquivos', icon: 'Cowork', path: '/cowork' },
-  { id: 'playground', label: 'Playground', icon: 'Box', path: '/playground' },
-  { id: 'knowledge', label: 'Conhecimento', icon: 'DB', path: '/knowledge' },
   { id: 'browser', label: 'Navegador', icon: 'Web', path: '/browser' },
 ];
 
@@ -62,8 +62,7 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'agencies') return 'agencies';
   if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs') return 'console';
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';
-  if (segment === 'playground') return 'playground';
-  if (segment === 'inbox') return 'scout';
+  if (segment === 'inbox') return 'inbox';
   const item = APP_MODE_NAV_ITEMS.find((candidate) => candidate.id === segment);
   return item?.id ?? null;
 }
@@ -129,9 +128,12 @@ export function AppModeRail() {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => goTo(item.id)}
                 onKeyDown={(event) => handleKeyDown(event, index)}
-                style={{ ...itemStyle, ...(active ? activeItemStyle : {}) }}
+                style={{ ...itemStyle, ...(active ? activeItemStyle : {}), position: 'relative' }}
               >
-                <Icon name={item.icon} size="lg" style={{ width: 18, height: 18 }} />
+                <span style={{ position: 'relative', display: 'inline-flex' }}>
+                  <Icon name={item.icon} size="lg" style={{ width: 18, height: 18 }} />
+                  {item.id === 'inbox' && <InboxBadge />}
+                </span>
                 <span className="lk-app-mode-dock-item__label">{item.label}</span>
               </button>
             );

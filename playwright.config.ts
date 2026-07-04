@@ -5,8 +5,6 @@ export default defineConfig({
   testMatch: [
     'chat/**/*.e2e.test.ts',
     'code/**/*.e2e.test.ts',
-    'knowledge/**/*.e2e.test.ts',
-    'playground/**/*.e2e.test.ts',
     'cost/**/*.e2e.test.ts',
   ],
   timeout: 60_000,

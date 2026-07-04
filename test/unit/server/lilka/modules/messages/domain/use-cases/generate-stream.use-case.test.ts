@@ -75,7 +75,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createStreamCollector(),
       { publishTaskChunk: () => {} } as any,
       createMemoryContext('Use focused tests.'),
-      { retrieveKnowledge: async () => [] } as any,
       { execute: async () => ({}) } as any,
       logger,
     );
@@ -162,7 +161,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createStreamCollector(),
       { publishTaskChunk: () => {} } as any,
       createMemoryContext(),
-      { retrieveKnowledge: async () => [] } as any,
       { execute: async () => ({}) } as any,
       logger,
     );
@@ -231,7 +229,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createStreamCollector(),
       { publishTaskChunk: (taskId: string, stepId: string, chunk: any) => published.push({ taskId, stepId, ...chunk }) } as any,
       createMemoryContext(),
-      { retrieveKnowledge: async () => [] } as any,
       { execute: async () => ({}) } as any,
       createLogger(),
     );
@@ -268,7 +265,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
       createStreamCollector(),
       { publishTaskChunk: () => {} } as any,
       createMemoryContext(),
-      { retrieveKnowledge: async () => [] } as any,
       { execute: async () => ({}) } as any,
       logger,
     );

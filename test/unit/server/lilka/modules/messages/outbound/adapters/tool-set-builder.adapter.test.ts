@@ -22,12 +22,22 @@ describe('ToolSetBuilderAdapter', () => {
       description: `${name} description`,
       parametersSchema: { type: 'object', properties: {} },
     });
+    const workspaceToolNames = ['list_skills'];
     const workspaceDispatcher: any = {
       getSchema: (name: string) =>
-        name.startsWith('file_') || name.startsWith('spawn_') || name.startsWith('read_skill') || name.startsWith('execute_skill')
+        name.startsWith('file_') ||
+        name.startsWith('spawn_') ||
+        name.startsWith('read_skill') ||
+        name.startsWith('execute_skill') ||
+        workspaceToolNames.includes(name)
           ? definition(name)
           : undefined,
-      has: (name: string) => name.startsWith('file_') || name.startsWith('spawn_') || name.startsWith('read_skill') || name.startsWith('execute_skill'),
+      has: (name: string) =>
+        name.startsWith('file_') ||
+        name.startsWith('spawn_') ||
+        name.startsWith('read_skill') ||
+        name.startsWith('execute_skill') ||
+        workspaceToolNames.includes(name),
       execute: async () => ({}),
     };
     const toolRegistry: any = {
@@ -69,6 +79,23 @@ describe('ToolSetBuilderAdapter', () => {
       const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys).toEqual(['file_read', 'file_write']);
+    });
+
+    it('limits direct list_skills to skills attached to the agent', async () => {
+      const adapter = createAdapter();
+      const tools = (await adapter.buildToolSet([{ tool: { name: 'list_skills' } }] as any, {
+        attachedSkills: [
+          { id: 'skill-1', name: 'Allowed Skill', description: 'Visible to this agent' },
+          { id: 'skill-2', name: 'Second Skill', description: 'Also attached' },
+        ],
+      })) as Record<string, any>;
+
+      const result = await tools.list_skills.execute({});
+
+      expect(result).toEqual([
+        { id: 'skill-1', name: 'Allowed Skill', description: 'Visible to this agent', groupId: null, groupName: null },
+        { id: 'skill-2', name: 'Second Skill', description: 'Also attached', groupId: null, groupName: null },
+      ]);
     });
 
     it('returns discovery tools in discovery tool mode', async () => {
@@ -223,12 +250,12 @@ describe('ToolSetBuilderAdapter', () => {
         new BackgroundProcessRegistry(createPinoLoggerMock() as any),
       );
 
-      await adapter.buildToolSet([{ tool: { name: 'spawn_subagent' } }, { tool: { name: 'file_read' } }] as any, {
+      await adapter.buildToolSet([{ tool: { name: 'spawn_subagent_team' } }, { tool: { name: 'file_read' } }] as any, {
         toolUseMode: AgentCapabilityMode.DISCOVERY,
         subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
       });
 
-      expect(discoveryPermittedNames).toEqual(['spawn_subagent', 'file_read']);
+      expect(discoveryPermittedNames).toEqual(['spawn_subagent_team', 'file_read']);
     });
 
     it('exposes read_skill and execute_skill_script directly when skill mode is direct, excluding search_skills', async () => {

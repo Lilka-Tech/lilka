@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { APP_MODES, normalizeStoredMode } from '@/client/lilka/contexts/AppModeContext';
 
 describe('AppMode navigation modes', () => {
-  it('exposes all 13 navigation modes', () => {
-    expect(APP_MODES).toEqual(['cowork', 'scout', 'forge', 'console', 'marketplace', 'inbox', 'logs', 'agents', 'agencies', 'projects', 'playground', 'knowledge', 'browser']);
+  it('exposes all 11 navigation modes', () => {
+    expect(APP_MODES).toEqual(['cowork', 'scout', 'forge', 'console', 'marketplace', 'inbox', 'logs', 'agents', 'agencies', 'projects', 'browser']);
   });
 
   it('does not contain legacy mode names', () => {
@@ -38,6 +38,7 @@ describe('AppMode navigation modes', () => {
     expect(normalizeStoredMode('projects')).toBe('projects');
     expect(normalizeStoredMode('cowork')).toBe('cowork');
     expect(normalizeStoredMode('logs')).toBe('logs');
+    expect(normalizeStoredMode('browser')).toBe('browser');
   });
 
   it('falls back to "scout" for unknown/empty values', () => {

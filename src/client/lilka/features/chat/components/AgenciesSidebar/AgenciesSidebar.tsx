@@ -46,13 +46,6 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, onNe
         </div>
       </div>
 
-      {/* New agency button */}
-      <div style={{ padding: '0 10px', marginBottom: 6 }}>
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={onNewAgency} style={{ width: '100%', justifyContent: 'center' }}>
-          Nova agência
-        </Button>
-      </div>
-
       {/* Agency list */}
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
         {filtered.map((agency) => (

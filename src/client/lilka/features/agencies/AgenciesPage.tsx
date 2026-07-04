@@ -62,7 +62,16 @@ export function AgenciesPage() {
 
   return (
     <div style={rootStyle}>
-      <WorkspaceSidebar title="Agencies" icon="Agency" ariaLabel="Navegação Agencies">
+      <WorkspaceSidebar
+        title="Agencies"
+        icon="Agency"
+        ariaLabel="Navegação Agencies"
+        headerAccessory={
+          <Button variant="ghost" size="sm" iconOnly onClick={() => setNewAgencyOpen(true)} aria-label="Nova agência" style={{ height: 28, width: 28 }}>
+            <Icon name="Plus" size="sm" />
+          </Button>
+        }
+      >
         <AgenciesSidebar
           agencies={agencies}
           activeAgencyId={activeAgencyId}

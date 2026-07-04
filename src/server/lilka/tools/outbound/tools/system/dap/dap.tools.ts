@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { DapSessionManager } from '@/server/lilka/dap/domain/services/dap-session.manager';
+import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 
-function formatOutput(data: any): string {
+const DEBUG_TOOL_GROUP = 'debug';
+
+function formatOutput(data: unknown): string {
   if (data === undefined || data === null) return 'Success';
   const str = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
-  return str.length > 500 ? str.substring(0, 500) + '... (truncated)' : str;
+  return str.length > 500 ? `${str.substring(0, 500)}... (truncated)` : str;
 }
 
 @Injectable()
@@ -17,7 +19,7 @@ export class DapToolsProvider {
       debug_launch: {
         name: 'debug_launch',
         description: 'Launch a debug session using node or python.',
-        group: 'dap',
+        group: DEBUG_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
           properties: {
@@ -36,7 +38,7 @@ export class DapToolsProvider {
       debug_set_breakpoint: {
         name: 'debug_set_breakpoint',
         description: 'Set breakpoints in a file.',
-        group: 'dap',
+        group: DEBUG_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
           properties: {
@@ -56,7 +58,7 @@ export class DapToolsProvider {
       debug_continue: {
         name: 'debug_continue',
         description: 'Continue execution.',
-        group: 'dap',
+        group: DEBUG_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
           properties: {
@@ -74,7 +76,7 @@ export class DapToolsProvider {
       debug_step: {
         name: 'debug_step',
         description: 'Step over the next line of code.',
-        group: 'dap',
+        group: DEBUG_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
           properties: {
@@ -92,7 +94,7 @@ export class DapToolsProvider {
       debug_evaluate: {
         name: 'debug_evaluate',
         description: 'Evaluate an expression in the current context.',
-        group: 'dap',
+        group: DEBUG_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
           properties: {
@@ -111,7 +113,7 @@ export class DapToolsProvider {
       debug_stack_trace: {
         name: 'debug_stack_trace',
         description: 'Get the current stack trace.',
-        group: 'dap',
+        group: DEBUG_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
           properties: {
@@ -129,7 +131,7 @@ export class DapToolsProvider {
       debug_scopes: {
         name: 'debug_scopes',
         description: 'Get scopes for a frame.',
-        group: 'dap',
+        group: DEBUG_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
           properties: {
@@ -148,7 +150,7 @@ export class DapToolsProvider {
       debug_disconnect: {
         name: 'debug_disconnect',
         description: 'Disconnect and close the debug session.',
-        group: 'dap',
+        group: DEBUG_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
           properties: {

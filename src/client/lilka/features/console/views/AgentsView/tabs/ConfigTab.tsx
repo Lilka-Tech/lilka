@@ -17,7 +17,6 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentUsageCard } from './AgentUsageCard';
 import { AgentUsedByCard } from './AgentUsedByCard';
 import { SaveStatusLabel } from './SaveStatusLabel';
-import { KnowledgeBaseSelector } from '@/client/lilka/features/knowledge/KnowledgeBaseSelector';
 
 export interface ConfigTabProps {
   agent: AgentResponse;
@@ -118,7 +117,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [topP, setTopP] = useState(agent.topP ?? 0.95);
   const [frequencyPenalty, setFrequencyPenalty] = useState(agent.frequencyPenalty ?? 0);
   const [contextStrategy, setContextStrategy] = useState(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
-  const [knowledgeBaseIds, setKnowledgeBaseIds] = useState<string[]>(agent.knowledgeBaseIds ?? []);
 
   // Resync local state if the agent id changes (swapping agents in the panel)
   useEffect(() => {
@@ -139,7 +137,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setTopP(agent.topP ?? 0.95);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
-    setKnowledgeBaseIds(agent.knowledgeBaseIds ?? []);
   }, [
     agent.name,
     agent.emoji,
@@ -154,7 +151,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     agent.topP,
     agent.frequencyPenalty,
     agent.contextStrategy,
-    agent.knowledgeBaseIds,
   ]);
 
   const modelProviderFilters = useMemo(() => {
@@ -815,15 +811,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                 })}
               </div>
             </Card>
-            <Card title="Conhecimento" subtitle="Bases de conhecimento conectadas a este agente">
-              <KnowledgeBaseSelector 
-                value={knowledgeBaseIds} 
-                onChange={(v) => {
-                  setKnowledgeBaseIds(v);
-                  updateField('knowledgeBaseIds', v);
-                }} 
-              />
-            </Card>
+
           </>
         )}
       </div>

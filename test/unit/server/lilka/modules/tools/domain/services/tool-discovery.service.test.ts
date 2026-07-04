@@ -313,6 +313,33 @@ describe('ToolDiscoveryService', () => {
       expect(result).toEqual({ name: 'Browser', path: 'SKILL.md', content: 'installed:skill-1', scripts: [] });
     });
 
+    it('limits list_skills execution to skills attached to the agent', async () => {
+      const listSkillsTool = {
+        name: 'list_skills',
+        description: 'List installed skills',
+        group: 'workspace',
+        parametersSchema: { type: 'object', properties: {} },
+        execute: async () => [{ id: 'global-skill', name: 'Global Skill', description: 'Should not be returned' }],
+      };
+      const service = new ToolDiscoveryService(
+        createPinoLoggerMock() as any,
+        mockRegistry,
+        {
+          has: (name: string) => name === 'list_skills',
+          getSchema: (name: string) => (name === 'list_skills' ? listSkillsTool : null),
+          execute: async () => listSkillsTool.execute(),
+          listAll: () => [listSkillsTool],
+        } as any,
+        mockMcpToolClient,
+      );
+
+      const result = await service.execute('list_skills', {}, ['list_skills'], undefined, [], {
+        attachedSkills: [{ id: 'skill-1', name: 'Allowed Skill', description: 'Visible to this agent' }],
+      });
+
+      expect(result).toEqual([{ id: 'skill-1', name: 'Allowed Skill', description: 'Visible to this agent', groupId: null, groupName: null }]);
+    });
+
     it('returns error for unknown tool', async () => {
       const service = createService();
       const result = (await service.execute('nonexistent', {}, allPermissions)) as { error: string };

@@ -1,0 +1,55 @@
+import { Injectable, Optional } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
+import { GetNotificationPreferencesUseCase } from '@/server/lilka/notifications/domain/use-cases/get-notification-preferences.use-case';
+import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
+import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
+import { type ImprovementProposalCreateData, ImprovementProposalRepository } from '../repositories/improvement-proposal.repository';
+import { ApplyImprovementProposalUseCase } from './apply-improvement-proposal.use-case';
+
+@Injectable()
+export class CreateImprovementProposalUseCase {
+  constructor(
+    private readonly repository: ImprovementProposalRepository,
+    @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
+    @Optional() private readonly getNotificationPreferencesUseCase?: GetNotificationPreferencesUseCase,
+    @Optional() private readonly applyImprovementProposalUseCase?: ApplyImprovementProposalUseCase,
+    @InjectPinoLogger(CreateImprovementProposalUseCase.name)
+    @Optional()
+    private readonly logger?: PinoLogger,
+  ) {}
+
+  async execute(data: ImprovementProposalCreateData): Promise<ImprovementProposalEntity> {
+    const proposal = await this.repository.create(data);
+
+    if (this.createNotificationUseCase) {
+      void this.createNotificationUseCase.execute({
+        type: NotificationType.IMPROVEMENT_PROPOSAL,
+        title: proposal.title,
+        description: proposal.rationale,
+        metadata: {
+          proposalId: proposal.id,
+          targetType: proposal.targetType,
+          targetId: proposal.targetId,
+          targetName: proposal.targetName,
+          status: proposal.status,
+          ...(proposal.metadata ?? {}),
+        },
+      });
+    }
+
+    const prefs = this.getNotificationPreferencesUseCase ? await this.getNotificationPreferencesUseCase.execute() : null;
+    if (prefs?.autoApplyImprovementProposals && this.applyImprovementProposalUseCase) {
+      try {
+        const { proposal: applied } = await this.applyImprovementProposalUseCase.execute(proposal.id);
+        return applied;
+      } catch (error) {
+        this.logger?.warn(
+          `Auto-apply failed for improvement proposal ${proposal.id}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
+    return proposal;
+  }
+}

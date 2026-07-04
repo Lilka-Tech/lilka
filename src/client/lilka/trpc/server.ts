@@ -24,7 +24,8 @@ import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversa
 import { ListDirectorySchema, FilesystemListResponseSchema, ReadFileSchema, FilesystemResponseSchema, GetFileStatSchema, SearchFilesSchema, DiffFilesSchema, WriteFileSchema, DeleteFileSchema, CreateDirectorySchema, DeleteDirectorySchema, MovePathSchema, CopyPathSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, StageFileInputSchema, StageResponseSchema, UnstageFileInputSchema, UnstageResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
-import { KnowledgeBaseResponseSchema, QueryKnowledgeBaseByIdInput, CreateKnowledgeBaseInput, QueryDocumentsInput, KnowledgeDocumentResponseSchema, AddDocumentInput, SearchKnowledgeInput, SearchKnowledgeResponseSchema } from "../../../server/lilka/knowledge/inbound/routers/../dtos/knowledge.dto";
+import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
+import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, QueryMemoryProfilesSchema, MemoryProfileListResponseSchema, UpsertMemoryProfileSchema, MemoryProfileResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
@@ -475,30 +476,90 @@ const appRouter = t.router({
       .output(UnstageResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
-  knowledgeRouter: t.router({
-    queryKnowledgeBases: publicProcedure
-      .output(z.array(KnowledgeBaseResponseSchema))
+  improvementRouter: t.router({
+    queryProposals: publicProcedure
+      .input(z.object({
+  status: z.nativeEnum(ImprovementProposalStatus).optional(),
+  limit: z.number().optional(),
+}))
+      .output(z.array(z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(ImprovementTargetType),
+  targetId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(ImprovementProposalStatus),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+})))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryKnowledgeBaseById: publicProcedure
-      .input(QueryKnowledgeBaseByIdInput)
-      .output(KnowledgeBaseResponseSchema.nullable())
+    getProposal: publicProcedure
+      .input(z.object({ id: z.string() }))
+      .output(z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(ImprovementTargetType),
+  targetId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(ImprovementProposalStatus),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createKnowledgeBase: publicProcedure
-      .input(CreateKnowledgeBaseInput)
-      .output(KnowledgeBaseResponseSchema)
+    applyProposal: publicProcedure
+      .input(z.object({ id: z.string() }))
+      .output(z.object({
+  proposal: z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(ImprovementTargetType),
+  targetId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(ImprovementProposalStatus),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}),
+  applyResult: z.object({
+    targetType: z.nativeEnum(ImprovementTargetType),
+    targetId: z.string().nullable(),
+    summary: z.string(),
+    details: z.record(z.string(), z.unknown()),
+  }),
+}))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryDocuments: publicProcedure
-      .input(QueryDocumentsInput)
-      .output(z.array(KnowledgeDocumentResponseSchema))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    addDocument: publicProcedure
-      .input(AddDocumentInput)
-      .output(KnowledgeDocumentResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    searchKnowledge: publicProcedure
-      .input(SearchKnowledgeInput)
-      .output(z.array(SearchKnowledgeResponseSchema))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    rejectProposal: publicProcedure
+      .input(z.object({ id: z.string() }))
+      .output(z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(ImprovementTargetType),
+  targetId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(ImprovementProposalStatus),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   lspRouter: t.router({
     subscribeLsp: publicProcedure
@@ -657,6 +718,10 @@ const appRouter = t.router({
   taskCompleted: z.boolean(),
   taskFailed: z.boolean(),
   triggerFailed: z.boolean(),
+  agentMessage: z.boolean(),
+  improvementProposal: z.boolean(),
+  autoApplyImprovementProposals: z.boolean(),
+  agencyCompleted: z.boolean(),
 }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updatePreferences: publicProcedure
@@ -664,12 +729,20 @@ const appRouter = t.router({
   taskCompleted: z.boolean().optional(),
   taskFailed: z.boolean().optional(),
   triggerFailed: z.boolean().optional(),
+  agentMessage: z.boolean().optional(),
+  improvementProposal: z.boolean().optional(),
+  autoApplyImprovementProposals: z.boolean().optional(),
+  agencyCompleted: z.boolean().optional(),
 }))
       .output(z.object({
   id: z.string(),
   taskCompleted: z.boolean(),
   taskFailed: z.boolean(),
   triggerFailed: z.boolean(),
+  agentMessage: z.boolean(),
+  improvementProposal: z.boolean(),
+  autoApplyImprovementProposals: z.boolean(),
+  agencyCompleted: z.boolean(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
@@ -690,17 +763,6 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     disconnectOAuth: publicProcedure
       .input(DisconnectOAuthSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  playgroundRouter: t.router({
-    execute: publicProcedure
-      .input(z.object({
-  modelIds: z.array(z.string()),
-  prompt: z.string(),
-  systemPrompt: z.string().optional(),
-  temperature: z.number().optional().default(0.7),
-  maxTokens: z.number().optional().default(1000),
-}))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   projectRouter: t.router({

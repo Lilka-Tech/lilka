@@ -45,6 +45,12 @@ const GROUPS = [
     description: 'Language Server Protocol tools',
     icon: 'code',
   },
+  {
+    name: 'Debug',
+    slug: 'debug',
+    description: 'Debug Adapter Protocol tools for launching sessions, breakpoints, stepping, stack traces, scopes, and evaluation.',
+    icon: 'bug',
+  },
   { name: 'AI', slug: 'ai', description: 'Ferramentas de inteligência artificial', icon: 'brain' },
   {
     name: 'Navegador Agêntico',
@@ -58,6 +64,7 @@ const GROUPS = [
     description: 'Ferramentas de serviços externos conectados via browser (Slack, Gmail, Notion, WhatsApp, etc.)',
     icon: 'plug',
   },
+  { name: 'Subagent', slug: 'subagent', description: 'Tools injected only for subagent execution contexts', icon: 'users' },
 ];
 
 @Injectable()

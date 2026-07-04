@@ -18,7 +18,7 @@ import { ConversationsModule } from './conversations/conversations.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
-import { KnowledgeModule } from './knowledge/knowledge.module';
+import { ImprovementsModule } from './improvements/improvements.module';
 import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
 import { MemoriesModule } from './memories/memories.module';
@@ -27,7 +27,6 @@ import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
-import { PlaygroundModule } from './playground/playground.module';
 import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
@@ -78,7 +77,7 @@ const DomainModules = [
   FilesystemModule,
   FilesystemWatcherModule,
   GitStatusModule,
-  KnowledgeModule,
+  ImprovementsModule,
   LspModule,
   McpsModule,
   MemoriesModule,
@@ -100,7 +99,6 @@ const DomainModules = [
   WorkspaceToolsModule,
   TriggersModule,
   UserSettingsModule,
-  PlaygroundModule,
   DapModule,
   BrowserModule,
   ConnectorsModule,

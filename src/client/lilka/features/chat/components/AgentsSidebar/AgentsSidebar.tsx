@@ -81,13 +81,6 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, onNewAgent
         </div>
       </div>
 
-      {/* New agent button */}
-      <div style={{ padding: '0 10px', marginBottom: 6 }}>
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={onNewAgent} style={{ width: '100%', justifyContent: 'center' }}>
-          Novo agente
-        </Button>
-      </div>
-
       {/* Agent list */}
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
         {grouped.map((group) => (

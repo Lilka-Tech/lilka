@@ -38,4 +38,13 @@ export class TriggerEntity {
 
   @Column({ nullable: true })
   timezone!: string | null;
+
+  @Column({ nullable: true })
+  conversationId!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  resumePrompt!: string | null;
+
+  @Column({ default: false })
+  runOnce!: boolean;
 }

@@ -37,6 +37,8 @@ export type SubagentDiscoveryContext = {
   executeSubagent: (toolName: string, args: Record<string, unknown>) => Promise<unknown>;
 };
 
+export type SubagentRole = 'team-leader' | 'worker';
+
 export type ToolSetBuildOptions = {
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;
@@ -48,12 +50,15 @@ export type ToolSetBuildOptions = {
   currentDepth?: number;
   maxDepth?: number;
   subagentToolNames?: string[];
+  subagentRole?: SubagentRole;
   abortSignal?: AbortSignal;
   taskContext?: {
     taskId: string;
     stepId: string | null;
     agencyId: string | null;
   };
+  conversationId?: string;
+  agentId?: string;
 };
 
 export type SubagentStreamEvent =
@@ -127,4 +132,5 @@ export type DomainToolSet = Record<
 >;
 
 export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] as const;
+export const SUBAGENT_ONLY_TOOL_NAMES = ['send_notification'] as const;
 export const SKILL_ACCESS_TOOL_NAMES = ['search_skills', 'read_skill', 'execute_skill_script'] as const;

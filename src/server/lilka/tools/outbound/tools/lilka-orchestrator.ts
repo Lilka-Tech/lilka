@@ -4,13 +4,17 @@ import { AgentTools } from './lilka/agent.tools';
 import { CommandTools } from './lilka/command.tools';
 import { ConversationTools } from './lilka/conversation.tools';
 import { McpTools } from './lilka/mcp.tools';
+import { ImprovementTools } from './lilka/improvement.tools';
 import { MemoryTools } from './lilka/memory.tools';
 import { ModelTools } from './lilka/model.tools';
+import { NotificationTools } from './lilka/notification.tools';
 import { ProjectTools } from './lilka/project.tools';
+import { ScheduleTools } from './lilka/schedule.tools';
 import { SkillTools } from './lilka/skill.tools';
 import { StepTools } from './lilka/step.tools';
 import { TaskTools } from './lilka/task.tools';
 import { TriggerTools } from './lilka/trigger.tools';
+import { ValidationTools } from './lilka/validation.tools';
 
 @Injectable()
 export class LilkaToolsOrchestrator {
@@ -24,9 +28,13 @@ export class LilkaToolsOrchestrator {
     private readonly skillTools: SkillTools,
     private readonly mcpTools: McpTools,
     private readonly memoryTools: MemoryTools,
+    private readonly notificationTools: NotificationTools,
     private readonly triggerTools: TriggerTools,
+    private readonly scheduleTools: ScheduleTools,
     private readonly taskTools: TaskTools,
     private readonly conversationTools: ConversationTools,
+    private readonly improvementTools: ImprovementTools,
+    private readonly validationTools: ValidationTools,
   ) {}
 
   registerAll(): void {
@@ -39,8 +47,12 @@ export class LilkaToolsOrchestrator {
     this.skillTools.registerAll();
     this.mcpTools.registerAll();
     this.memoryTools.registerAll();
+    this.notificationTools.registerAll();
     this.triggerTools.registerAll();
+    this.scheduleTools.registerAll();
     this.taskTools.registerAll();
     this.conversationTools.registerAll();
+    this.improvementTools.registerAll();
+    this.validationTools.registerAll();
   }
 }

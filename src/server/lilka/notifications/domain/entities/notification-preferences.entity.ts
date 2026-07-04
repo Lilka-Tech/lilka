@@ -13,4 +13,16 @@ export class NotificationPreferencesEntity {
 
   @Column({ default: true })
   triggerFailed!: boolean;
+
+  @Column({ default: true })
+  agentMessage!: boolean;
+
+  @Column({ default: true })
+  improvementProposal!: boolean;
+
+  @Column({ default: false })
+  autoApplyImprovementProposals!: boolean;
+
+  @Column({ default: true })
+  agencyCompleted!: boolean;
 }

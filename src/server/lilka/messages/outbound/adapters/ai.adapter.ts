@@ -47,6 +47,8 @@ interface GenerateStreamParams {
     stepId: string | null;
     agencyId: string | null;
   };
+  conversationId?: string;
+  agentId?: string;
   abortSignal?: AbortSignal;
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
 }
@@ -106,6 +108,8 @@ export class AiAdapter implements AiContract {
         subagentToolNames: [...SUBAGENT_TOOL_NAMES],
         abortSignal: params.abortSignal,
         taskContext: params.taskContext,
+        conversationId: params.conversationId,
+        agentId: params.agentId,
       }) as Promise<ToolSet>,
     ]);
     let lastError: unknown;

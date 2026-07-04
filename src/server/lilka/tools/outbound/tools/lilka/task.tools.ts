@@ -10,7 +10,7 @@ import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';
 
-export const TASK_WORKSPACE_TOOL_NAMES = ['list_tasks', 'get_task', 'create_task', 'execute_task', 'list_tasks_by_agency', 'list_tasks_by_status'] as const;
+export const TASK_WORKSPACE_TOOL_NAMES = ['list_tasks', 'get_task', 'create_task', 'execute_task', 'list_tasks_by_agency', 'list_tasks_by_status', 'wait_for_task'] as const;
 
 @Injectable()
 export class TaskTools {
@@ -156,6 +156,80 @@ export class TaskTools {
         execute: async ({ status }: { status: string }) => {
           const tasks = await this.taskRepository.findByStatus(status as TaskEntity['status']);
           return tasks.map((task) => this.workspaceMappers.mapTaskSummary(task));
+        },
+      },
+      {
+        name: 'wait_for_task',
+        group: WORKSPACE_TOOL_GROUP,
+        description:
+          'Poll a task until it reaches a terminal status (completed or failed) or a timeout elapses. ' +
+          'Use after execute_task when you need the final output before continuing. ' +
+          'Returns the same detail shape as get_task once the task finishes or times out.',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            taskId: { type: 'string', description: 'The unique identifier of the task to wait on.' },
+            timeoutSeconds: { type: 'number', description: 'Max wait time in seconds. Defaults to 120, capped at 600.' },
+            pollIntervalSeconds: { type: 'number', description: 'Seconds between status checks. Defaults to 2, minimum 1.' },
+          },
+          required: ['taskId'],
+        },
+        execute: async ({
+          taskId,
+          timeoutSeconds = 120,
+          pollIntervalSeconds = 2,
+        }: {
+          taskId: string;
+          timeoutSeconds?: number;
+          pollIntervalSeconds?: number;
+        }) => {
+          const timeoutMs = Math.max(1, Math.min(Math.floor(timeoutSeconds), 600)) * 1000;
+          const pollMs = Math.max(1, Math.floor(pollIntervalSeconds)) * 1000;
+          const deadline = Date.now() + timeoutMs;
+
+          const mapTaskDetail = (task: TaskEntity) => ({
+            id: task.id,
+            type: task.type,
+            status: task.status,
+            agencyId: task.agencyId ?? null,
+            input: task.input ?? null,
+            output: task.output ?? null,
+            createdAt: task.createdAt,
+            updatedAt: task.updatedAt,
+          });
+
+          while (Date.now() <= deadline) {
+            const task = await this.taskRepository.findById(taskId);
+            if (!task) {
+              return WorkspaceToolResultHelper.fail({
+                error: `Task ${taskId} not found`,
+                code: 'WAIT_FOR_TASK_NOT_FOUND',
+              });
+            }
+
+            if (task.status === 'completed' || task.status === 'failed') {
+              return WorkspaceToolResultHelper.build('task', 'finished', {
+                id: task.id,
+                extra: { ...mapTaskDetail(task), timedOut: false },
+              });
+            }
+
+            if (Date.now() + pollMs > deadline) break;
+            await new Promise((resolve) => setTimeout(resolve, pollMs));
+          }
+
+          const task = await this.taskRepository.findById(taskId);
+          if (!task) {
+            return WorkspaceToolResultHelper.fail({
+              error: `Task ${taskId} not found`,
+              code: 'WAIT_FOR_TASK_NOT_FOUND',
+            });
+          }
+
+          return WorkspaceToolResultHelper.build('task', 'timed_out', {
+            id: task.id,
+            extra: { ...mapTaskDetail(task), timedOut: true },
+          });
         },
       },
     ]);

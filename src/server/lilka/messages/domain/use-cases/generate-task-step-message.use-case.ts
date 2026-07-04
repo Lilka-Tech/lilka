@@ -15,7 +15,6 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
-import { KnowledgeContract } from '../contracts/knowledge.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
@@ -67,7 +66,6 @@ export class GenerateTaskStepMessageUseCase {
     private readonly streamCollector: AssistantStreamCollectorService,
     private readonly messageStream: MessageStreamService,
     private readonly memoryContext: MemoryContextContract,
-    private readonly knowledgeService: KnowledgeContract,
     private readonly updateStepUseCase: UpdateStepUseCase,
     @InjectPinoLogger(GenerateTaskStepMessageUseCase.name)
     private readonly logger: PinoLogger,
@@ -133,23 +131,11 @@ export class GenerateTaskStepMessageUseCase {
 
     const userSettings = await this.userSettingsService.getOrCreateDefault();
 
-    let knowledgeChunks: ParsedUserPrompt[] = [];
-    if (agent.knowledgeBaseIds && agent.knowledgeBaseIds.length > 0) {
-      try {
-        const chunks = await this.knowledgeService.retrieveKnowledge(agent.knowledgeBaseIds, input.input);
-        if (chunks.length > 0) {
-          const chunkTexts = chunks.map((c, i) => `--- Knowledge Document ${i + 1} ---\n${c.content}`).join('\n\n');
-          knowledgeChunks = [{ type: 'text', text: `\n\n[RELEVANT CONTEXT FROM KNOWLEDGE BASE]\n${chunkTexts}\n[/RELEVANT CONTEXT FROM KNOWLEDGE BASE]\n\n` }];
-        }
-      } catch (err) {
-        this.logger.error(`Failed to retrieve knowledge chunks: ${err}`);
-      }
-    }
+
 
     const parsedPrompt = [
       ...(input.content ? this.parseContentParts(input.content, taskPrompt) : this.userPromptParser.parse(taskPrompt)),
       ...resolvedPrompt.parts,
-      ...knowledgeChunks,
       ...attachmentParts,
     ];
 

@@ -28,8 +28,6 @@ import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.modul
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
-import { KnowledgeModule } from '@/server/lilka/knowledge/knowledge.module';
-import { PlaygroundModule } from '@/server/lilka/playground/playground.module';
 import { MockAiAdapter } from '../chat/mocks/mock-ai.adapter';
 
 const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
@@ -76,8 +74,7 @@ export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
       OAuthConnectionsModule,
       AgencyModule,
       TasksModule,
-      KnowledgeModule,
-      PlaygroundModule,
+
     ],
   });
 

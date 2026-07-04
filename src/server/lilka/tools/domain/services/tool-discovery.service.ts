@@ -106,6 +106,16 @@ export class ToolDiscoveryService {
       return result;
     }
 
+    if (name === 'list_skills' && Array.isArray(context?.attachedSkills)) {
+      if (!permissions.includes(name)) {
+        this.logger.info(`completed`);
+        return { error: `Permission denied for tool "${name}"` };
+      }
+      const result = this.formatAttachedSkills(context.attachedSkills);
+      this.logger.info(`completed`);
+      return result;
+    }
+
     const tool = this.resolve(name);
     if (!tool) {
       this.logger.info(`completed`);
@@ -317,6 +327,16 @@ export class ToolDiscoveryService {
       name: skill.name,
       description: skill.description,
       files: (skill.files ?? []).map((file) => file.path),
+    }));
+  }
+
+  private formatAttachedSkills(attachedSkills: AttachedSkillMetadata[]): Array<Record<string, unknown>> {
+    return attachedSkills.map((skill) => ({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      groupId: null,
+      groupName: null,
     }));
   }
 

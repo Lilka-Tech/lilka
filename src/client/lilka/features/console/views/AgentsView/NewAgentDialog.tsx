@@ -7,7 +7,7 @@ import { trpc } from '@/client/lilka/service';
 const dialogBackdropStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  background: 'oklch(0.2 0.01 300 / 0.45)',
+  background: 'oklch(0.2 0.002 240 / 0.45)',
   display: 'grid',
   placeItems: 'center',
   padding: 16,
@@ -99,14 +99,13 @@ const fieldLabelStyle: CSSProperties = {
 
 const controlStyle: CSSProperties = {
   ...inputStyle,
-  minHeight: 44,
   overflowWrap: 'anywhere',
 };
 
 const textAreaStyle: CSSProperties = {
   ...controlStyle,
-  padding: '10px 12px',
-  minHeight: 86,
+  padding: '8px 10px',
+  minHeight: 60,
   height: 'auto',
   resize: 'vertical',
   fontSize: 12,
@@ -115,12 +114,12 @@ const textAreaStyle: CSSProperties = {
 
 const systemPromptStyle: CSSProperties = {
   ...textAreaStyle,
-  minHeight: 150,
+  minHeight: 120,
 };
 
 const dialogButtonStyle: CSSProperties = {
-  minHeight: 44,
-  minWidth: 44,
+  minHeight: 32,
+  minWidth: 80,
   maxWidth: '100%',
 };
 

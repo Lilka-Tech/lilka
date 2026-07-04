@@ -8,7 +8,7 @@ import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/wo
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
-import type { DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
+import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
@@ -43,6 +43,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     const tools: DomainToolSet = {};
     Object.assign(tools, this.buildDirectTools(directNames, options));
+    Object.assign(tools, this.buildDirectTools(this.domainService.subagentOnlyToolNames(options), options));
 
     if (options?.taskContext?.agencyId) {
       tools.send_task = tool({
@@ -100,17 +101,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);
       const rawExecute: ((input: unknown, signal?: AbortSignal) => Promise<unknown>) | undefined = isSubagentTool
         ? undefined // Subagent tools are intercepted in processStream for streaming events
-        : isWorkspaceTool
-          ? async (input: unknown, signal?: AbortSignal) => {
-              const args = this.toToolInput(input);
-
-              if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
-                return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
-              }
-
-              return this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal);
-            }
-          : definition.execute
+        : definition.name === 'list_skills' && Array.isArray(options?.attachedSkills)
+          ? async () => this.formatAttachedSkills(options.attachedSkills ?? [])
+          : isWorkspaceTool
             ? async (input: unknown, signal?: AbortSignal) => {
                 const args = this.toToolInput(input);
 
@@ -121,13 +114,41 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                 if (definition.name === 'run_shell' && workspaceCwd && !args.cwd) {
                   args.cwd = workspaceCwd;
                 }
-                try {
-                  return await definition.execute?.(args, signal ?? abortSignal);
-                } catch (error) {
-                  return this.toToolFailure(definition.name, error);
+                if (definition.name === 'run_validation' && workspaceCwd && !args.cwd) {
+                  args.workspaceCwd = workspaceCwd;
                 }
+                if (definition.name === 'schedule_sleep') {
+                  if (options?.conversationId && !args.conversationId) args.conversationId = options.conversationId;
+                  if (options?.agentId && !args.agentId) args.agentId = options.agentId;
+                }
+
+                return this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal);
               }
-            : undefined;
+            : definition.execute
+              ? async (input: unknown, signal?: AbortSignal) => {
+                  const args = this.toToolInput(input);
+
+                  if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
+                    return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
+                  }
+
+                  if (definition.name === 'run_shell' && workspaceCwd && !args.cwd) {
+                    args.cwd = workspaceCwd;
+                  }
+                  if (definition.name === 'run_validation' && workspaceCwd && !args.cwd) {
+                    args.workspaceCwd = workspaceCwd;
+                  }
+                  if (definition.name === 'schedule_sleep') {
+                    if (options?.conversationId && !args.conversationId) args.conversationId = options.conversationId;
+                    if (options?.agentId && !args.agentId) args.agentId = options.agentId;
+                  }
+                  try {
+                    return await definition.execute?.(args, signal ?? abortSignal);
+                  } catch (error) {
+                    return this.toToolFailure(definition.name, error);
+                  }
+                }
+              : undefined;
 
       const execute = rawExecute ? this.wrapWithBlocking(definition.name, rawExecute, abortSignal) : undefined;
 
@@ -139,6 +160,16 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       } as never) as unknown as DomainToolSet[string];
     }
     return tools;
+  }
+
+  private formatAttachedSkills(skills: AttachedSkillMetadata[]): Array<Record<string, unknown>> {
+    return skills.map((skill) => ({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      groupId: null,
+      groupName: null,
+    }));
   }
 
   private requiresSkillRef(name: string): boolean {

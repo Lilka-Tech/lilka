@@ -1,0 +1,71 @@
+import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
+import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
+import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
+import { IMPROVEMENT_MANAGER_PROMPT_VERSION, IMPROVEMENT_MANAGER_SYSTEM_PROMPT } from './improvement-manager-agent.prompt';
+
+export const IMPROVEMENT_MANAGER_AGENT_NAME = 'Improvement Manager';
+export const IMPROVEMENT_MANAGER_AGENT_DESCRIPTION =
+  'System agent that turns conversation evidence into durable skill, agent prompt, and agency flow improvements while keeping memory ownership separate.';
+
+const LEGACY_PROMPT_MARKERS = [
+  'You are the Improvement Manager, Lilka',
+  '## Core Philosophy: The Skill-First Architecture',
+  '## The Evidence Standard: Zero-Speculation',
+];
+
+@Injectable()
+export class ImprovementManagerAgentSeed implements OnApplicationBootstrap {
+  constructor(
+    @InjectPinoLogger(ImprovementManagerAgentSeed.name)
+    private readonly logger: PinoLogger,
+    private readonly queryAgentsUseCase: QueryAgentsUseCase,
+    private readonly createAgentUseCase: CreateAgentUseCase,
+    private readonly updateAgentUseCase: UpdateAgentUseCase,
+  ) {}
+
+  async onApplicationBootstrap() {
+    const agents = await this.queryAgentsUseCase.execute();
+    const existing = agents.find((a) => a.name === IMPROVEMENT_MANAGER_AGENT_NAME);
+    if (existing) {
+      const patch = {
+        ...(existing.type !== AgentType.SYSTEM ? { type: AgentType.SYSTEM } : {}),
+        ...(existing.description !== this.description ? { description: this.description } : {}),
+        ...(shouldMigrateImprovementManagerPrompt(existing.systemPrompt) ? { systemPrompt: IMPROVEMENT_MANAGER_SYSTEM_PROMPT } : {}),
+      };
+
+      if (Object.keys(patch).length > 0) {
+        await this.updateAgentUseCase.execute(existing.id, patch);
+        this.logger.info('Improvement Manager agent migrated');
+      }
+      return;
+    }
+
+    this.logger.info('Creating Improvement Manager agent');
+    await this.createAgentUseCase.execute({
+      name: IMPROVEMENT_MANAGER_AGENT_NAME,
+      description: this.description,
+      systemPrompt: IMPROVEMENT_MANAGER_SYSTEM_PROMPT,
+      temperature: 0.3,
+      type: AgentType.SYSTEM,
+      toolUseMode: AgentCapabilityMode.DIRECT,
+      skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DIRECT,
+    });
+    this.logger.info('Improvement Manager agent created');
+  }
+
+  private get description(): string {
+    return IMPROVEMENT_MANAGER_AGENT_DESCRIPTION;
+  }
+}
+
+export function shouldMigrateImprovementManagerPrompt(systemPrompt?: string | null): boolean {
+  const prompt = systemPrompt?.trim() ?? '';
+  if (!prompt) return true;
+  if (prompt.includes(IMPROVEMENT_MANAGER_PROMPT_VERSION)) return false;
+  return LEGACY_PROMPT_MARKERS.every((marker) => prompt.includes(marker));
+}
