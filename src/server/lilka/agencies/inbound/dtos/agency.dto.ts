@@ -49,6 +49,18 @@ export const AgencyResponseSchema = AgencyBaseSchema.extend({
 
 export const AgencyListResponseSchema = z.array(AgencyResponseSchema);
 
+export const ImportMarketplacePackageInputSchema = z.object({
+  packageJson: z.record(z.string(), z.unknown()),
+});
+
+export const ImportMarketplacePackageOutputSchema = z.object({
+  success: z.boolean(),
+  type: z.enum(['agent', 'agency']),
+  agentId: UuidSchema.optional(),
+  agencyId: UuidSchema.optional(),
+  agentIds: z.array(UuidSchema),
+});
+
 export type CreateAgencyInput = z.infer<typeof CreateAgencySchema>;
 
 export type UpdateAgencyInput = z.infer<typeof UpdateAgencySchema> &
@@ -63,3 +75,5 @@ export type AgencyResponse = z.infer<typeof AgencyResponseSchema>;
 export type AgencyListResponse = z.infer<typeof AgencyListResponseSchema>;
 export type DeleteAgencyResponse = z.infer<typeof DeleteAgencyResponseSchema>;
 export type FullAgency = z.infer<typeof FullAgencySchema>;
+export type ImportMarketplacePackageInput = z.infer<typeof ImportMarketplacePackageInputSchema>;
+export type ImportMarketplacePackageOutput = z.infer<typeof ImportMarketplacePackageOutputSchema>;

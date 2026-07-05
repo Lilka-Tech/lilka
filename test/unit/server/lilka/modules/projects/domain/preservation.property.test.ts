@@ -148,7 +148,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
         fc.asyncProperty(fc.array(projectNameArb, { minLength: 1, maxLength: 5 }), async (names) => {
           const repo = createInMemoryProjectRepository();
           const createUseCase = new CreateProjectUseCase(makeLogger(), repo);
-          const queryUseCase = new QueryProjectsUseCase(makeLogger(), repo);
+          const queryUseCase = new QueryProjectsUseCase(makeLogger(), repo, { execute: async () => null } as any);
 
           for (const name of names) {
             await createUseCase.execute({ name });

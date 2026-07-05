@@ -4,9 +4,10 @@ import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { ActionMenu } from '@/client/lilka/features/chat/components/ActionMenu/ActionMenu';
+import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { appModePath } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 
-type ProfileMenuAction = 'login' | 'management' | 'logout';
+type ProfileMenuAction = 'login' | 'management' | 'notifications' | 'logout';
 
 function userInitials(name: string | undefined, email: string | undefined): string {
   const source = name?.trim() || email?.trim() || '?';
@@ -26,6 +27,16 @@ export function ElectronProfileMenu() {
   const displayEmail = user && 'email' in user ? user.email : undefined;
 
   const items = [
+    {
+      action: 'notifications' as const,
+      label: 'Notificações',
+      icon: (
+        <span className="lk-electron-titlebar__icon-wrap">
+          <Icon name="Bell" size="sm" style={{ width: 14, height: 14 }} />
+          <InboxBadge />
+        </span>
+      ),
+    },
     {
       action: 'management' as const,
       label: 'Gerenciamento',
@@ -59,6 +70,11 @@ export function ElectronProfileMenu() {
     if (action === 'management') {
       setMode('console');
       navigate(appModePath('console'));
+      return;
+    }
+    if (action === 'notifications') {
+      setMode('inbox');
+      navigate(appModePath('inbox'));
       return;
     }
     await logout();

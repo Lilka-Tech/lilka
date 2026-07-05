@@ -7,13 +7,17 @@ interface WorkspaceChromeContextValue {
   sidebarCollapsed: boolean;
   sidebarWidths: Partial<Record<AppMode, number>>;
   panelSizes: Partial<Record<WorkspacePanelSizeKey, number>>;
+  codeSidebarHidden: boolean;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setSidebarWidth: (mode: AppMode, width: number) => void;
   setPanelSize: (key: WorkspacePanelSizeKey, size: number) => void;
   toggleSidebarCollapsed: () => void;
+  setCodeSidebarHidden: (hidden: boolean) => void;
+  toggleCodeSidebarHidden: () => void;
 }
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'lilka:workspaceSidebarCollapsed';
+const CODE_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:codeSidebarHidden';
 const SIDEBAR_WIDTHS_STORAGE_KEY = 'lilka:workspaceSidebarWidths';
 const PANEL_SIZES_STORAGE_KEY = 'lilka:workspacePanelSizes';
 const WorkspaceChromeContext = createContext<WorkspaceChromeContextValue | null>(null);
@@ -21,6 +25,14 @@ const WorkspaceChromeContext = createContext<WorkspaceChromeContextValue | null>
 function readStoredSidebarCollapsed(): boolean {
   try {
     return localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function readStoredCodeSidebarHidden(): boolean {
+  try {
+    return localStorage.getItem(CODE_SIDEBAR_HIDDEN_STORAGE_KEY) === 'true';
   } catch {
     return false;
   }
@@ -64,6 +76,7 @@ function readStoredPanelSizes(): Partial<Record<WorkspacePanelSizeKey, number>> 
 
 export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(readStoredSidebarCollapsed);
+  const [codeSidebarHidden, setCodeSidebarHiddenState] = useState(readStoredCodeSidebarHidden);
   const [sidebarWidths, setSidebarWidths] = useState(readStoredSidebarWidths);
   const [panelSizes, setPanelSizes] = useState(readStoredPanelSizes);
 
@@ -83,6 +96,14 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       /* localStorage may be unavailable; ignore */
     }
   }, [sidebarWidths]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CODE_SIDEBAR_HIDDEN_STORAGE_KEY, String(codeSidebarHidden));
+    } catch {
+      /* localStorage may be unavailable; ignore */
+    }
+  }, [codeSidebarHidden]);
 
   useEffect(() => {
     try {
@@ -108,9 +129,39 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
     setSidebarCollapsedState((current) => !current);
   }, []);
 
+  const setCodeSidebarHidden = useCallback((hidden: boolean) => {
+    setCodeSidebarHiddenState(hidden);
+  }, []);
+
+  const toggleCodeSidebarHidden = useCallback(() => {
+    setCodeSidebarHiddenState((current) => !current);
+  }, []);
+
   const value = useMemo<WorkspaceChromeContextValue>(
-    () => ({ sidebarCollapsed, sidebarWidths, panelSizes, setSidebarCollapsed, setSidebarWidth, setPanelSize, toggleSidebarCollapsed }),
-    [sidebarCollapsed, sidebarWidths, panelSizes, setSidebarCollapsed, setSidebarWidth, setPanelSize, toggleSidebarCollapsed],
+    () => ({
+      sidebarCollapsed,
+      sidebarWidths,
+      panelSizes,
+      codeSidebarHidden,
+      setSidebarCollapsed,
+      setSidebarWidth,
+      setPanelSize,
+      toggleSidebarCollapsed,
+      setCodeSidebarHidden,
+      toggleCodeSidebarHidden,
+    }),
+    [
+      codeSidebarHidden,
+      panelSizes,
+      setCodeSidebarHidden,
+      setPanelSize,
+      setSidebarCollapsed,
+      setSidebarWidth,
+      sidebarCollapsed,
+      sidebarWidths,
+      toggleCodeSidebarHidden,
+      toggleSidebarCollapsed,
+    ],
   );
 
   return <WorkspaceChromeContext.Provider value={value}>{children}</WorkspaceChromeContext.Provider>;

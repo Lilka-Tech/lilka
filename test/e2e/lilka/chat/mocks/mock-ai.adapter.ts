@@ -48,6 +48,10 @@ export class MockAiAdapter extends AiContract {
     const agentQueue = this.fixtures.get(data.agent.name);
     if (agentQueue?.length) return agentQueue.shift()!;
 
+    for (const queue of this.fixtures.values()) {
+      if (queue.length) return queue.shift()!;
+    }
+
     // Priority 3: sequential (order of registration)
     if (this.sequentialFixtures.length) return this.sequentialFixtures.shift()!;
 

@@ -4,15 +4,24 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
+import { DataSource } from 'typeorm';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { ConversationCompactionEntity } from '@/server/lilka/messages/domain/entities/conversation-compaction.entity';
+import { ConversationGenerationRunEntity } from '@/server/lilka/messages/domain/entities/conversation-generation-run.entity';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
+import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -68,7 +77,6 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
       MemoriesModule,
       FilesystemModule,
       OAuthConnectionsModule,
-
     ],
   });
 
@@ -95,14 +103,48 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   });
   httpAdapter.post('/__e2e/fixtures/clear', (_req: any, res: any) => {
     mockAi.clearFixtures();
-    res.statusCode = 200;
-    res.end('ok');
+    clearConversationState(app)
+      .then(() => {
+        res.statusCode = 200;
+        res.end('ok');
+      })
+      .catch((error) => {
+        res.statusCode = 500;
+        res.end(error instanceof Error ? error.message : String(error));
+      });
   });
 
   await app.init();
+  await configureDefaultAgentModel(app);
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address() as { port: number };
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   return { app, baseUrl, mockAi };
+}
+
+async function clearConversationState(app: INestApplication): Promise<void> {
+  const dataSource = app.get(DataSource);
+  await dataSource.createQueryBuilder().delete().from(ConversationGenerationRunEntity).execute();
+  await dataSource.createQueryBuilder().delete().from(ConversationCompactionEntity).execute();
+  await dataSource.createQueryBuilder().delete().from(MessageEntity).execute();
+  await dataSource.createQueryBuilder().delete().from(ConversationEntity).execute();
+}
+
+async function configureDefaultAgentModel(app: INestApplication): Promise<void> {
+  const provider = await app.get(CreateProviderUseCase).execute({
+    name: 'e2e-mock-provider',
+    baseUrl: 'http://mock.local',
+  });
+  const model = await app.get(CreateModelUseCase).execute({
+    providerId: provider.id,
+    name: 'e2e-mock-model',
+    supportsStreaming: true,
+    supportsTools: true,
+  });
+  const agents = await app.get(QueryAgentsUseCase).execute();
+  const defaultAgent = agents.find((agent) => agent.name === 'Assistente Geral') ?? agents[0];
+  if (defaultAgent) {
+    await app.get(UpdateAgentUseCase).execute(defaultAgent.id, { modelId: model.id });
+  }
 }

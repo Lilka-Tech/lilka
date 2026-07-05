@@ -33,7 +33,9 @@ function createDispatch(overrides: Partial<MarketInstallDispatch> = {}) {
       calls.push(`icon:${input.marketplaceId}:${input.activate ? 'activate' : 'save'}`);
       return { id: 'local-icon-1' };
     },
-    saveRemoteSkill: ({ name, files }) => calls.push(`save:${name}:${files.length}`),
+    saveRemoteSkill: async ({ name, files }) => {
+      calls.push(`save:${name}:${files.length}`);
+    },
     importPackage: async () => {
       calls.push('import');
       return { success: true };

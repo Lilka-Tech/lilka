@@ -8,9 +8,7 @@ import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toa
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
-import { ProjectsSidebar } from '@/client/lilka/features/chat/components/ProjectsSidebar';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
-import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { ProjectActionsMenu } from './components/ProjectActionsMenu';
@@ -21,18 +19,20 @@ const rootStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
   display: 'flex',
-  flexDirection: 'row',
+  flexDirection: 'column',
   height: '100%',
   background: 'var(--lk-bg)',
+  overflow: 'auto',
 };
 
-const mainStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
+const contentStyle: CSSProperties = {
+  width: '100%',
+  maxWidth: 960,
+  margin: '0 auto',
+  padding: '32px 24px',
   display: 'flex',
   flexDirection: 'column',
-  overflow: 'auto',
+  gap: 20,
 };
 
 const stateShellStyle: CSSProperties = {
@@ -42,14 +42,6 @@ const stateShellStyle: CSSProperties = {
   justifyContent: 'center',
   padding: 24,
   minWidth: 0,
-};
-
-const overviewStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 16,
 };
 
 const headerStyle: CSSProperties = {
@@ -122,7 +114,7 @@ const createPanelStyle: CSSProperties = {
 
 const listStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
   gap: 10,
 };
 
@@ -131,11 +123,18 @@ const cardStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 12,
   background: 'var(--lk-panel)',
-  padding: 12,
+  padding: 14,
   display: 'flex',
   flexDirection: 'column',
   gap: 10,
   boxShadow: 'var(--lk-sh-1)',
+  cursor: 'pointer',
+  transition: 'border-color 120ms ease, box-shadow 120ms ease, transform 80ms ease',
+};
+
+const cardHoverStyle: CSSProperties = {
+  borderColor: 'var(--lk-accent)',
+  boxShadow: '0 0 0 1px var(--lk-accent), var(--lk-sh-1)',
 };
 
 const cardHeaderStyle: CSSProperties = {
@@ -177,13 +176,6 @@ const chipRowStyle: CSSProperties = {
   flexWrap: 'wrap',
 };
 
-const actionRowStyle: CSSProperties = {
-  display: 'flex',
-  gap: 6,
-  flexWrap: 'wrap',
-  marginTop: 2,
-};
-
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: 'short',
@@ -197,49 +189,47 @@ function formatUpdatedAt(value: string): string {
   return `Atualizado em ${dateFormatter.format(date)}`;
 }
 
-function ProjectOverviewCard({
-  project,
-  onOpen,
-}: {
-  project: ProjectListItemResponse;
-  onOpen: (projectId: string, tab?: 'chat' | 'code' | 'cowork' | 'recordings' | 'settings') => void;
-}) {
+function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResponse; onOpen: (projectId: string) => void }) {
+  const [hovered, setHovered] = useState(false);
   const agentCount = project.linkedAgentIds.length;
   const agencyCount = project.linkedAgencyIds.length;
-  const ttlLabel = project.recordingsTtlDays ? `${project.recordingsTtlDays} dia(s) de gravações` : 'Gravações sem TTL';
 
   return (
-    <article style={cardStyle} aria-label={`Projeto ${project.name}`}>
+    <div
+      style={{ ...cardStyle, ...(hovered ? cardHoverStyle : {}) }}
+      aria-label={`Projeto ${project.name}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={() => onOpen(project.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(project.id);
+        }
+      }}
+      tabIndex={0}
+      role="button"
+    >
       <div style={cardHeaderStyle}>
-        <button
-          type="button"
-          onClick={() => onOpen(project.id)}
-          style={{
-            ...projectNameStyle,
-            flex: '1 1 auto',
-            border: 0,
-            background: 'transparent',
-            padding: 0,
-            cursor: 'pointer',
-            textAlign: 'left',
-          }}
-        >
+        <div style={{ ...projectNameStyle, flex: '1 1 auto' }}>
           <span aria-hidden style={{ fontSize: 17, lineHeight: 1 }}>
             {project.emoji || '📁'}
           </span>
           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</span>
-        </button>
-        <ProjectActionsMenu
-          project={{
-            id: project.id,
-            name: project.name,
-            emoji: project.emoji,
-            description: project.description,
-            localFolderPath: project.localFolderPath,
-            recordingsTtlDays: project.recordingsTtlDays,
-          }}
-          size="md"
-        />
+        </div>
+        <div role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <ProjectActionsMenu
+            project={{
+              id: project.id,
+              name: project.name,
+              emoji: project.emoji,
+              description: project.description,
+              localFolderPath: project.localFolderPath,
+              recordingsTtlDays: project.recordingsTtlDays,
+            }}
+            size="md"
+          />
+        </div>
       </div>
 
       <div style={metaGridStyle}>
@@ -251,10 +241,6 @@ function ProjectOverviewCard({
           </span>
         </div>
         <div style={metaLineStyle}>
-          <Icon name="PlayO" size="sm" />
-          <span>{ttlLabel}</span>
-        </div>
-        <div style={metaLineStyle}>
           <Icon name="Refresh" size="sm" />
           <span>{formatUpdatedAt(project.updatedAt)}</span>
         </div>
@@ -264,22 +250,7 @@ function ProjectOverviewCard({
         <span className="lk-chip">{agentCount} agente(s)</span>
         <span className="lk-chip">{agencyCount} agência(s)</span>
       </div>
-
-      <div style={actionRowStyle}>
-        <Button size="sm" variant="accent" leftIcon={<Icon name="Chat" size="sm" />} onClick={() => onOpen(project.id, 'chat')}>
-          Chat
-        </Button>
-        <Button size="sm" leftIcon={<Icon name="Code" size="sm" />} onClick={() => onOpen(project.id, 'code')}>
-          Código
-        </Button>
-        <Button size="sm" leftIcon={<Icon name="Cowork" size="sm" />} onClick={() => onOpen(project.id, 'cowork')}>
-          Arquivos
-        </Button>
-        <Button size="sm" leftIcon={<Icon name="PlayO" size="sm" />} onClick={() => onOpen(project.id, 'recordings')}>
-          Gravações
-        </Button>
-      </div>
-    </article>
+    </div>
   );
 }
 
@@ -289,6 +260,7 @@ export function ProjectsPage() {
   const { isAuthenticated, isLoading: authLoading, isAuthEnabled } = useAuth();
   const utils = trpc.useUtils();
   const importStartedRef = useRef(false);
+  const autoOpenAttemptedRef = useRef(false);
   const { projects, isLoading, isError, error, refetch, create } = useProjects();
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
@@ -302,6 +274,27 @@ export function ProjectsPage() {
       return haystack.includes(normalized);
     });
   }, [query, sortedProjects]);
+
+  // Auto-open the home project on first session visit
+  useEffect(() => {
+    if (isLoading || isError || autoOpenAttemptedRef.current) return;
+    autoOpenAttemptedRef.current = true;
+
+    // Only auto-open if this is the first visit in the session (not a "back" navigation)
+    const sessionKey = 'lilka:projects:visited';
+    if (sessionStorage.getItem(sessionKey)) return;
+    sessionStorage.setItem(sessionKey, '1');
+
+    // Find the home project: prefer one with 🏠 emoji, then one whose path looks like a home dir, then first
+    const homeProject =
+      projects.find((p) => p.emoji === '🏠') ??
+      projects.find((p) => p.localFolderPath && /^(\/Users\/[^/]+|\/home\/[^/]+)$/.test(p.localFolderPath)) ??
+      projects[0];
+
+    if (homeProject) {
+      navigate(projectWorkspacePath(homeProject.id, 'chat'), { replace: true });
+    }
+  }, [isLoading, isError, projects, navigate]);
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
@@ -329,19 +322,16 @@ export function ProjectsPage() {
     [create, navigate, showError, showSuccess],
   );
 
-  const handleSelectProject = useCallback(
-    (projectId: string, tab: 'chat' | 'code' | 'cowork' | 'recordings' | 'settings' = 'chat') => {
-      navigate(projectWorkspacePath(projectId, tab));
+  const handleOpenProject = useCallback(
+    (projectId: string) => {
+      navigate(projectWorkspacePath(projectId, 'chat'));
     },
     [navigate],
   );
 
   return (
     <div style={rootStyle}>
-      <WorkspaceSidebar title="Projects" icon="FolderOpen" ariaLabel="Navegação Projects">
-        <ProjectsSidebar projects={projects} activeProjectId={null} onSelectProject={handleSelectProject} onNewProject={handleNewProject} />
-      </WorkspaceSidebar>
-      <main style={mainStyle} aria-label="Lista de projetos">
+      <main style={contentStyle} aria-label="Lista de projetos">
         <h1 className="lk-sr-only">Projetos</h1>
         {isLoading ? (
           <div style={stateShellStyle}>
@@ -378,7 +368,7 @@ export function ProjectsPage() {
             </EmptyState>
           </div>
         ) : (
-          <section className="lk-projects-overview" style={overviewStyle} aria-label="Projetos disponíveis">
+          <section aria-label="Projetos disponíveis">
             <div style={headerStyle}>
               <div style={{ minWidth: 0 }}>
                 <div style={eyebrowStyle}>
@@ -386,9 +376,7 @@ export function ProjectsPage() {
                   {projects.length} projeto(s)
                 </div>
                 <h2 style={titleStyle}>Projetos</h2>
-                <p style={descriptionStyle}>
-                  Abra um workspace, configure a pasta local, edite retenção de gravações e acompanhe os recursos vinculados sem depender da barra lateral.
-                </p>
+                <p style={descriptionStyle}>Selecione um projeto para abrir o workspace com Chat, Código, Arquivos e mais.</p>
               </div>
               <Button variant="accent" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen((value) => !value)}>
                 {createOpen ? 'Fechar criação' : 'Novo projeto'}
@@ -396,13 +384,13 @@ export function ProjectsPage() {
             </div>
 
             {createOpen && (
-              <div style={createPanelStyle}>
+              <div style={{ ...createPanelStyle, marginTop: 16 }}>
                 <div style={{ marginBottom: 12, color: 'var(--lk-fg)', fontSize: 14, fontWeight: 700 }}>Novo projeto</div>
                 <ProjectForm onSubmit={handleNewProject} onCancel={() => setCreateOpen(false)} />
               </div>
             )}
 
-            <div style={toolbarStyle}>
+            <div style={{ ...toolbarStyle, marginTop: 16 }}>
               <div style={searchWrapStyle}>
                 <Icon name="Search" size="sm" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
                 <input
@@ -417,9 +405,9 @@ export function ProjectsPage() {
             </div>
 
             {filteredProjects.length > 0 ? (
-              <div style={listStyle}>
+              <div style={{ ...listStyle, marginTop: 16 }}>
                 {filteredProjects.map((project) => (
-                  <ProjectOverviewCard key={project.id} project={project} onOpen={handleSelectProject} />
+                  <ProjectOverviewCard key={project.id} project={project} onOpen={handleOpenProject} />
                 ))}
               </div>
             ) : (

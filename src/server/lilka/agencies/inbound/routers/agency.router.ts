@@ -4,15 +4,24 @@ import { CreateAgencySchema } from '../../domain/dtos/agency.dto';
 import { AgencyEntity } from '../../domain/entities/agency.entity';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from '../../domain/use-cases/delete-agency.use-case';
+import { ImportMarketplacePackageUseCase } from '../../domain/use-cases/import-marketplace-package.use-case';
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
 import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from '../../domain/use-cases/update-agency.use-case';
-import type { CreateAgencyInput, DeleteAgencyInput, QueryAgencyByIdInput, UpdateAgencyInput } from '../dtos/agency.dto';
+import type {
+  CreateAgencyInput,
+  DeleteAgencyInput,
+  ImportMarketplacePackageInput,
+  QueryAgencyByIdInput,
+  UpdateAgencyInput,
+} from '../dtos/agency.dto';
 import {
   AgencyListResponseSchema,
   AgencyResponseSchema,
   DeleteAgencyResponseSchema,
   DeleteAgencySchema,
+  ImportMarketplacePackageInputSchema,
+  ImportMarketplacePackageOutputSchema,
   QueryAgencyByIdSchema,
   UpdateAgencySchema,
 } from '../dtos/agency.dto';
@@ -27,6 +36,7 @@ export class AgencyRouter {
     private readonly createAgencyUseCase: CreateAgencyUseCase,
     private readonly updateAgencyUseCase: UpdateAgencyUseCase,
     private readonly deleteAgencyUseCase: DeleteAgencyUseCase,
+    private readonly importMarketplacePackageUseCase: ImportMarketplacePackageUseCase,
   ) {}
 
   @Query({
@@ -76,5 +86,14 @@ export class AgencyRouter {
     this.logger.info(`Deleting agency with id ${data.id}`);
 
     return await this.deleteAgencyUseCase.execute(data.id);
+  }
+
+  @Mutation({
+    input: ImportMarketplacePackageInputSchema,
+    output: ImportMarketplacePackageOutputSchema,
+  })
+  async importMarketplacePackage(@Input() data: ImportMarketplacePackageInput) {
+    this.logger.info('Importing marketplace package');
+    return this.importMarketplacePackageUseCase.execute(data);
   }
 }

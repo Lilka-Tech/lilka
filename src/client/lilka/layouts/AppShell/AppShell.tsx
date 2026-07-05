@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { FeatureErrorBoundary } from '@/client/lilka/components/molecules/FeatureErrorBoundary';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
@@ -13,14 +13,10 @@ import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSideba
 import { isElectron } from '@/client/lilka/lib/electron';
 
 const ConsolePage = lazy(() => import('@/client/lilka/features/console/ConsolePage.js').then((m) => ({ default: m.ConsolePage })));
-const ChatPage = lazy(() => import('@/client/lilka/features/chat/index.js').then((m) => ({ default: m.ChatPage })));
 const SharedConversationPage = lazy(() =>
   import('@/client/lilka/features/chat/SharedConversationPage.js').then((m) => ({ default: m.SharedConversationPage })),
 );
-const CoworkPage = lazy(() => import('@/client/lilka/features/cowork/index.js').then((m) => ({ default: m.CoworkPage })));
-const CodePage = lazy(() => import('@/client/lilka/features/code/index.js').then((m) => ({ default: m.CodePage })));
-const AgentsPage = lazy(() => import('@/client/lilka/features/agents/AgentsPage.js').then((m) => ({ default: m.AgentsPage })));
-const AgenciesPage = lazy(() => import('@/client/lilka/features/agencies/AgenciesPage.js').then((m) => ({ default: m.AgenciesPage })));
+const WorkshopPage = lazy(() => import('@/client/lilka/features/workshop/WorkshopPage.js').then((m) => ({ default: m.WorkshopPage })));
 const ProjectsPage = lazy(() => import('@/client/lilka/features/projects/ProjectsPage.js').then((m) => ({ default: m.ProjectsPage })));
 const ProjectWorkspaceLayout = lazy(() =>
   import('@/client/lilka/features/projects/ProjectWorkspaceLayout.js').then((m) => ({ default: m.ProjectWorkspaceLayout })),
@@ -46,8 +42,6 @@ const routeContainerStyle: CSSProperties = {
   flexDirection: 'row',
   boxSizing: 'border-box',
 };
-const persistentSurfaceStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex' };
-const hiddenPersistentSurfaceStyle: CSSProperties = { ...persistentSurfaceStyle, display: 'none' };
 
 const fallbackStyle: CSSProperties = {
   flex: 1,
@@ -104,11 +98,6 @@ export function AppShell() {
 }
 
 function AppShellRoutes() {
-  const location = useLocation();
-  const isCoworkRoute = appModeFromPathSegment(pathnameMode(location.pathname)) === 'cowork';
-  const [hasVisitedCowork, setHasVisitedCowork] = useState(isCoworkRoute);
-  const coworkSurfaceRef = useRef<HTMLDivElement | null>(null);
-
   useEffect(() => {
     if (!isElectron()) return;
     document.body.dataset.electron = 'true';
@@ -127,18 +116,6 @@ function AppShellRoutes() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  useEffect(() => {
-    if (isCoworkRoute) setHasVisitedCowork(true);
-  }, [isCoworkRoute]);
-
-  useEffect(() => {
-    if (isCoworkRoute) return;
-    const activeElement = document.activeElement;
-    if (activeElement instanceof HTMLElement && coworkSurfaceRef.current?.contains(activeElement)) {
-      activeElement.blur();
-    }
-  }, [isCoworkRoute]);
-
   return (
     <>
       <ModeRouteSync />
@@ -147,27 +124,29 @@ function AppShellRoutes() {
         <AppModeRail />
         <div style={routeContainerStyle}>
           <Routes>
-            {/* New primary routes */}
+            {/* Projects — the central hub */}
             <Route
-              path="/chat/*"
+              path="/projects"
               element={
-                <FeatureErrorBoundary feature="Chat">
-                  <Suspense fallback={<RouteFallback title="Abrindo Chat" />}>
-                    <ChatPage />
+                <FeatureErrorBoundary feature="Projects">
+                  <Suspense fallback={<RouteFallback title="Abrindo Projects" />}>
+                    <ProjectsPage />
                   </Suspense>
                 </FeatureErrorBoundary>
               }
             />
             <Route
-              path="/code/*"
+              path="/projects/:projectId/*"
               element={
-                <FeatureErrorBoundary feature="Code">
-                  <Suspense fallback={<RouteFallback title="Abrindo Code" />}>
-                    <CodePage />
+                <FeatureErrorBoundary feature="Project Workspace">
+                  <Suspense fallback={<RouteFallback title="Abrindo workspace do projeto" />}>
+                    <ProjectWorkspaceLayout />
                   </Suspense>
                 </FeatureErrorBoundary>
               }
             />
+
+            {/* Console */}
             <Route
               path="/console/*"
               element={
@@ -209,41 +188,11 @@ function AppShellRoutes() {
               }
             />
             <Route
-              path="/agents/*"
+              path="/workshop/*"
               element={
-                <FeatureErrorBoundary feature="Agents">
-                  <Suspense fallback={<RouteFallback title="Abrindo Agents" />}>
-                    <AgentsPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/agencies/*"
-              element={
-                <FeatureErrorBoundary feature="Agencies">
-                  <Suspense fallback={<RouteFallback title="Abrindo Agencies" />}>
-                    <AgenciesPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/projects"
-              element={
-                <FeatureErrorBoundary feature="Projects">
-                  <Suspense fallback={<RouteFallback title="Abrindo Projects" />}>
-                    <ProjectsPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/projects/:projectId/*"
-              element={
-                <FeatureErrorBoundary feature="Project Workspace">
-                  <Suspense fallback={<RouteFallback title="Abrindo workspace do projeto" />}>
-                    <ProjectWorkspaceLayout />
+                <FeatureErrorBoundary feature="Workshop">
+                  <Suspense fallback={<RouteFallback title="Abrindo Workshop" />}>
+                    <WorkshopPage />
                   </Suspense>
                 </FeatureErrorBoundary>
               }
@@ -266,7 +215,6 @@ function AppShellRoutes() {
                 </Suspense>
               }
             />
-            <Route path="/cowork/*" element={null} />
 
             {/* Shared conversation */}
             <Route
@@ -278,29 +226,25 @@ function AppShellRoutes() {
               }
             />
 
-            {/* Legacy redirects */}
+            {/* Legacy redirects — all work routes redirect to projects */}
+            <Route path="/chat/*" element={<Navigate to="/projects" replace />} />
+            <Route path="/code/*" element={<Navigate to="/projects" replace />} />
+            <Route path="/cowork/*" element={<Navigate to="/projects" replace />} />
+            <Route path="/agents/*" element={<Navigate to="/workshop/agents" replace />} />
+            <Route path="/agencies/*" element={<Navigate to="/workshop/agencies" replace />} />
             <Route path="/agent-stack/*" element={<Navigate to="/console" replace />} />
             <Route path="/vault/*" element={<Navigate to="/console" replace />} />
             <Route path="/market/*" element={<Navigate to="/marketplace" replace />} />
-            <Route path="/studio/*" element={<Navigate to="/chat" replace />} />
-            <Route path="/scout/*" element={<Navigate to="/chat" replace />} />
-            <Route path="/forge/*" element={<Navigate to="/code" replace />} />
+            <Route path="/studio/*" element={<Navigate to="/projects" replace />} />
+            <Route path="/scout/*" element={<Navigate to="/projects" replace />} />
+            <Route path="/forge/*" element={<Navigate to="/projects" replace />} />
             <Route path="/foundation" element={<Navigate to="/console" replace />} />
             <Route path="/molecules" element={<Navigate to="/console" replace />} />
             <Route path="/prompts/*" element={<Navigate to="/console" replace />} />
             <Route path="/browser/*" element={<Navigate to="/console" replace />} />
-            <Route path="/" element={<Navigate to="/chat" replace />} />
-            <Route path="*" element={<Navigate to="/chat" replace />} />
+            <Route path="/" element={<Navigate to="/projects" replace />} />
+            <Route path="*" element={<Navigate to="/projects" replace />} />
           </Routes>
-          {hasVisitedCowork && (
-            <div ref={coworkSurfaceRef} style={isCoworkRoute ? persistentSurfaceStyle : hiddenPersistentSurfaceStyle}>
-              <FeatureErrorBoundary feature="Cowork">
-                <Suspense fallback={<RouteFallback title="Abrindo Cowork" />}>
-                  <CoworkPage />
-                </Suspense>
-              </FeatureErrorBoundary>
-            </div>
-          )}
         </div>
       </div>
     </>

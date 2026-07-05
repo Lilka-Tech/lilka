@@ -1,8 +1,20 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-export type AppMode = 'cowork' | 'scout' | 'forge' | 'console' | 'marketplace' | 'inbox' | 'logs' | 'agents' | 'agencies' | 'projects';
+export type AppMode = 'cowork' | 'scout' | 'forge' | 'console' | 'marketplace' | 'inbox' | 'logs' | 'agents' | 'agencies' | 'projects' | 'workshop';
 
-export const APP_MODES: readonly AppMode[] = ['cowork', 'scout', 'forge', 'console', 'marketplace', 'inbox', 'logs', 'agents', 'agencies', 'projects'];
+export const APP_MODES: readonly AppMode[] = [
+  'cowork',
+  'scout',
+  'forge',
+  'console',
+  'marketplace',
+  'inbox',
+  'logs',
+  'agents',
+  'agencies',
+  'projects',
+  'workshop',
+];
 
 interface AppModeContextValue {
   mode: AppMode;
@@ -10,7 +22,7 @@ interface AppModeContextValue {
 }
 
 const STORAGE_KEY = 'lilka:mode';
-const DEFAULT_MODE: AppMode = 'scout';
+const DEFAULT_MODE: AppMode = 'projects';
 
 const AppModeContext = createContext<AppModeContextValue | null>(null);
 
@@ -18,10 +30,12 @@ const isAppMode = (value: unknown): value is AppMode => typeof value === 'string
 
 /** Normalizes a persisted mode value, migrating legacy surfaces. */
 export const normalizeStoredMode = (raw: string | null): AppMode => {
-  if (raw === 'chat' || raw === 'studio') return 'scout';
+  if (raw === 'chat' || raw === 'studio' || raw === 'scout') return 'projects';
   if (raw === 'vault' || raw === 'agent-stack') return 'console';
-  if (raw === 'code') return 'forge';
+  if (raw === 'code' || raw === 'forge') return 'projects';
+  if (raw === 'cowork') return 'projects';
   if (raw === 'browser') return 'console';
+  if (raw === 'agents' || raw === 'agencies') return 'workshop';
   return isAppMode(raw) ? raw : DEFAULT_MODE;
 };
 

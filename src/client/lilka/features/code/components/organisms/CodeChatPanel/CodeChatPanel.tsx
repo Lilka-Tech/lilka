@@ -138,8 +138,14 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right', p
     context: workspaceContext,
     projectId: projectScope?.projectId,
   });
-  const allowedAgentIds = useMemo(() => projectScope?.linkedAgents.map((agent) => agent.id), [projectScope]);
-  const allowedAgencyIds = useMemo(() => projectScope?.linkedAgencies.map((agency) => agency.id), [projectScope]);
+  const allowedAgentIds = useMemo(
+    () => (projectScope?.linkedAgents.length ? projectScope.linkedAgents.map((agent) => agent.id) : undefined),
+    [projectScope],
+  );
+  const allowedAgencyIds = useMemo(
+    () => (projectScope?.linkedAgencies.length ? projectScope.linkedAgencies.map((agency) => agency.id) : undefined),
+    [projectScope],
+  );
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
   const { attachments, attachmentFeedback, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
   const [input, setInput] = useState('');

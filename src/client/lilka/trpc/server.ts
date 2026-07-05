@@ -13,7 +13,7 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-import { AgencyListResponseSchema, QueryAgencyByIdSchema, AgencyResponseSchema, UpdateAgencySchema, DeleteAgencySchema, DeleteAgencyResponseSchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
+import { AgencyListResponseSchema, QueryAgencyByIdSchema, AgencyResponseSchema, UpdateAgencySchema, DeleteAgencySchema, DeleteAgencyResponseSchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { QueryAgencyVersionsByAgencyIdSchema, AgencyVersionListResponseSchema, QueryAgencyVersionByIdSchema, AgencyVersionResponseSchema, SetCurrentAgencyVersionSchema, SaveAsNewAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
 import { AgentListResponseSchema, QueryAgentByIdSchema, AgentResponseSchema, CreateAgentSchema, UpdateAgentSchema, DeleteAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
@@ -70,6 +70,10 @@ const appRouter = t.router({
     deleteAgency: publicProcedure
       .input(DeleteAgencySchema)
       .output(DeleteAgencyResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    importMarketplacePackage: publicProcedure
+      .input(ImportMarketplacePackageInputSchema)
+      .output(ImportMarketplacePackageOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   agencyVersionRouter: t.router({
@@ -422,6 +426,10 @@ const appRouter = t.router({
       .output(CurrentBranchResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryGitStatus: publicProcedure
+      .input(StatusInputSchema)
+      .output(StatusResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryWorkspaceGitStatus: publicProcedure
       .input(StatusInputSchema)
       .output(StatusResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),

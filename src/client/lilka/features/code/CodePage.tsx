@@ -10,15 +10,13 @@ import { EmptyState } from '../../components/ui/empty-state';
 import { InlineStatus } from '../../components/ui/inline-status';
 import { useWorkspaceChrome } from '../../contexts/WorkspaceChromeContext';
 import { useWorkspacePreferences } from '../../contexts/WorkspacePreferencesContext';
-import { WorkspaceSidebar } from '../../layouts/WorkspaceSidebar';
 import { trpc, trpcClient } from '../../service';
 import type { ProjectScopedPageProps } from '../projects/types';
-import { CodeActivityBar, type CodeActivityPanel } from './components/organisms/CodeActivityBar';
+import { CodeSidebarFooter } from './components/molecules/CodeSidebarFooter';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from './components/organisms/CodeExplorerPanel';
-import { CodeSearchPanel } from './components/organisms/CodeSearchPanel';
 import { CodeTerminalPanel } from './components/organisms/CodeTerminalPanel';
 
 const CodeEditorArea = lazy(() => import('./components/organisms/CodeEditorArea/CodeEditorArea.js').then((module) => ({ default: module.CodeEditorArea })));
@@ -83,20 +81,20 @@ const editorFallbackStyle: CSSProperties = {
   padding: 12,
 };
 
-const CODE_ACTIVE_PANEL_KEY = 'lilka:code:activePanel';
 const CODE_TERMINAL_OPEN_KEY = 'lilka:code:terminalOpen';
-const CODE_LEFT_SIDEBAR_OPEN_KEY = 'lilka:code:leftSidebarOpen';
 const CODE_CHAT_SIDEBAR_OPEN_KEY = 'lilka:code:chatSidebarOpen';
 
-function readStoredPanel(): CodeActivityPanel {
-  try {
-    const stored = localStorage.getItem(CODE_ACTIVE_PANEL_KEY);
-    if (stored === 'files' || stored === 'search') return stored;
-  } catch {
-    /* ignore */
-  }
-  return 'files';
-}
+const codeSidebarShellStyle: CSSProperties = {
+  flexShrink: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: 0,
+  height: '100%',
+  background: 'var(--lk-bg-2)',
+  borderRight: '1px solid var(--lk-border)',
+  overflow: 'hidden',
+  transition: 'width 0.2s ease, opacity 0.2s ease',
+};
 
 function readStoredTerminalOpen(): boolean {
   try {
@@ -126,11 +124,9 @@ function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 }
 
-function writeCodeWorkspaceState(activePanel: CodeActivityPanel, terminalOpen: boolean, leftSidebarOpen: boolean, chatSidebarOpen: boolean): void {
+function writeCodeWorkspaceState(terminalOpen: boolean, chatSidebarOpen: boolean): void {
   try {
-    localStorage.setItem(CODE_ACTIVE_PANEL_KEY, activePanel);
     localStorage.setItem(CODE_TERMINAL_OPEN_KEY, String(terminalOpen));
-    localStorage.setItem(CODE_LEFT_SIDEBAR_OPEN_KEY, String(leftSidebarOpen));
     localStorage.setItem(CODE_CHAT_SIDEBAR_OPEN_KEY, String(chatSidebarOpen));
   } catch {
     /* ignore */
@@ -268,18 +264,20 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   // folder for the first time. Once bound, the workspace stays confined to it.
   const canBrowseFolder = !projectScope || !projectRoot;
   const { activeFilePath } = useEditor();
-  const { sidebarCollapsed } = useWorkspaceChrome();
+  const { codeSidebarHidden, setCodeSidebarHidden } = useWorkspaceChrome();
   const { preferences } = useWorkspacePreferences();
-  const [activePanel, setActivePanel] = useState<CodeActivityPanel>(readStoredPanel);
   const [terminalOpen, setTerminalOpen] = useState(readStoredTerminalOpen);
   const [terminalPanelMounted, setTerminalPanelMounted] = useState(readStoredTerminalOpen);
   const [terminalFocusSignal, setTerminalFocusSignal] = useState(0);
-  const [leftSidebarOpen, setLeftSidebarOpen] = useState(() => readStoredOpenState(CODE_LEFT_SIDEBAR_OPEN_KEY, true));
   const [chatSidebarOpen, setChatSidebarOpen] = useState(() => readStoredOpenState(CODE_CHAT_SIDEBAR_OPEN_KEY, true));
   const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
   const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [pageVisible, setPageVisible] = useState(() => (typeof document === 'undefined' ? true : document.visibilityState === 'visible'));
+
+  useEffect(() => {
+    if (!projectRoot && codeSidebarHidden) setCodeSidebarHidden(false);
+  }, [codeSidebarHidden, projectRoot, setCodeSidebarHidden]);
 
   useEffect(() => {
     const conversationId = searchParams.get('conversation');
@@ -305,11 +303,6 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
     setTerminalFocusSignal((value) => value + 1);
   }, []);
 
-  const handlePanelChange = useCallback((panel: CodeActivityPanel) => {
-    setActivePanel(panel);
-    setLeftSidebarOpen(true);
-  }, []);
-
   const handleSelectProject = useCallback(
     (absolutePath: string) => {
       if (projectScope) {
@@ -321,22 +314,15 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
         setProjectRoot(absolutePath);
       }
       setFolderBrowserOpen(false);
-      setActivePanel('files');
-      setLeftSidebarOpen(true);
+      setCodeSidebarHidden(false);
       setExplorerRefreshToken((value) => value + 1);
     },
-    [setProjectRoot, projectScope, utils.projectRouter.queryProjects],
+    [projectScope, setCodeSidebarHidden, setProjectRoot, utils.projectRouter.queryProjects, utils.projectRouter.queryProjectById],
   );
 
-  const handleRefreshExplorer = useCallback(() => {
-    setActivePanel('files');
-    setLeftSidebarOpen(true);
-    setExplorerRefreshToken((value) => value + 1);
-  }, []);
-
   useEffect(() => {
-    writeCodeWorkspaceState(activePanel, terminalOpen, leftSidebarOpen, chatSidebarOpen);
-  }, [activePanel, terminalOpen, leftSidebarOpen, chatSidebarOpen]);
+    writeCodeWorkspaceState(terminalOpen, chatSidebarOpen);
+  }, [terminalOpen, chatSidebarOpen]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -351,7 +337,7 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
     () => ({ path: projectRoot ?? '', recursive: true, projectRoot: workspaceBoundaryRoot }),
     [projectRoot, workspaceBoundaryRoot],
   );
-  const workspaceWatcherEnabled = !!projectRoot && pageVisible && !sidebarCollapsed && leftSidebarOpen && activePanel === 'files';
+  const workspaceWatcherEnabled = !!projectRoot && pageVisible && !codeSidebarHidden;
 
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(workspaceWatcherInput, {
     enabled: workspaceWatcherEnabled,
@@ -383,62 +369,18 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   }, [openOrFocusTerminal]);
 
   if (!projectRoot) {
-    const codeToolbar = (
-      <CodeActivityBar
-        activePanel={activePanel}
-        onPanelChange={handlePanelChange}
-        onSelectFolder={() => setFolderBrowserOpen(true)}
-        onRefresh={handleRefreshExplorer}
-      />
-    );
-
     return (
       <div className="lk-code-root" style={shellStyle}>
         {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
-        <WorkspaceSidebar title="Code" icon="CodeM" ariaLabel="Arquivos do Code" width={260} minWidth={220} maxWidth={560} headerAccessory={codeToolbar}>
-          <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
-            <EmptyState
-              icon="Folder"
-              title="Nenhum projeto aberto"
-              description="Escolha uma pasta para ativar arquivos, busca, terminal e chat de código."
-              density="inline"
-              role="note"
-              actions={[{ label: 'Escolher pasta', onClick: () => setFolderBrowserOpen(true) }]}
-            />
-          </CodeExplorerPanel>
-        </WorkspaceSidebar>
         <Landing onSelect={handleSelectProject} />
       </div>
     );
   }
 
   const chatBottom = preferences.codeChatPlacement === 'bottom';
-  const explorerWidth = activePanel === 'search' ? 320 : 260;
+  const explorerWidth = 260;
   const terminalCwd = activeFilePath?.startsWith(`${projectRoot.replace(/\/+$/, '')}/`) ? parentDirectory(activeFilePath) : projectRoot;
-  const codeToolbar = (
-    <CodeActivityBar
-      activePanel={activePanel}
-      onPanelChange={handlePanelChange}
-      onSelectFolder={canBrowseFolder ? () => setFolderBrowserOpen(true) : undefined}
-      onRefresh={handleRefreshExplorer}
-      onToggleTerminal={toggleTerminal}
-      terminalOpen={terminalOpen}
-    />
-  );
-  const sidebarPanel =
-    leftSidebarOpen && activePanel === 'files' ? (
-      <CodeExplorer refreshToken={explorerRefreshToken} />
-    ) : leftSidebarOpen && activePanel === 'search' ? (
-      <CodeSearchPanel />
-    ) : (
-      <EmptyState
-        icon="PanelLeftOpen"
-        title="Painel lateral recolhido"
-        description="Selecione Arquivos ou Busca na barra superior do Code para reabrir a navegação do projeto."
-        density="inline"
-        role="note"
-      />
-    );
+  const showCodeSidebar = !codeSidebarHidden;
   const chatPanel = chatSidebarOpen ? (
     <CodeChatPanel
       dock={preferences.codeChatPlacement}
@@ -489,69 +431,46 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
         }
       `}</style>
       {folderBrowserOpen && canBrowseFolder && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
-      <WorkspaceSidebar
-        title="Code"
-        icon="CodeM"
-        ariaLabel="Arquivos do Code"
-        width={explorerWidth}
-        minWidth={220}
-        maxWidth={560}
-        headerAccessory={codeToolbar}
-      >
-        <CodeExplorerPanel ariaLabel={activePanel === 'files' ? 'Arquivos do Code' : 'Busca do Code'} embedded>
-          {sidebarPanel}
-        </CodeExplorerPanel>
-      </WorkspaceSidebar>
+      {showCodeSidebar && (
+        <div className="lk-code-sidebar" style={{ ...codeSidebarShellStyle, width: explorerWidth }}>
+          {!projectScope && (
+            <div style={{ display: 'flex', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
+              <button
+                type="button"
+                className="lk-btn lk-ghost lk-sm lk-icon"
+                aria-label="Ocultar explorador de arquivos"
+                onClick={() => setCodeSidebarHidden(true)}
+                style={{ width: 32, height: 32 }}
+              >
+                <Icon name="Menu" size="sm" />
+              </button>
+            </div>
+          )}
+          <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              <CodeExplorer refreshToken={explorerRefreshToken} workspaceVersion={workspaceChange?.version ?? 0} />
+              <CodeSidebarFooter terminalOpen={terminalOpen} onToggleTerminal={toggleTerminal} />
+            </div>
+          </CodeExplorerPanel>
+        </div>
+      )}
       <main className="lk-code-main" style={codeMainStyle} aria-label={projectScope ? `Code do projeto ${projectScope.project.name}` : 'Workspace do Code'}>
         {!projectScope && <GlobalWorkspaceNotice surface="code" />}
-        {projectScope && (
-          <InlineStatus compact role="note" style={{ flexShrink: 0, borderBottom: '1px solid var(--lk-border)' }}>
-            Pasta local neste dispositivo; conversas e memórias pertencem ao projeto {projectScope.project.name}.
-          </InlineStatus>
-        )}
         <h1 className="lk-sr-only">{projectScope ? `Code · ${projectScope.project.name}` : 'Lilka Code'}</h1>
         <div className="lk-code-mobile-toolbar" style={mobileToolbarStyle} role="toolbar" aria-label="Ferramentas rápidas do Code">
           <button
             type="button"
-            aria-label="Mostrar arquivos"
-            title="Mostrar arquivos"
-            aria-pressed={activePanel === 'files' && leftSidebarOpen}
-            onClick={() => handlePanelChange('files')}
+            aria-label={codeSidebarHidden ? 'Mostrar arquivos' : 'Ocultar arquivos'}
+            title={codeSidebarHidden ? 'Mostrar arquivos' : 'Ocultar arquivos'}
+            aria-pressed={!codeSidebarHidden}
+            onClick={() => setCodeSidebarHidden(!codeSidebarHidden)}
             style={{
               ...mobileToolbarButtonStyle,
-              background: activePanel === 'files' && leftSidebarOpen ? 'var(--lk-bg-2)' : mobileToolbarButtonStyle.background,
-              color: activePanel === 'files' && leftSidebarOpen ? 'var(--lk-fg)' : mobileToolbarButtonStyle.color,
+              background: !codeSidebarHidden ? 'var(--lk-bg-2)' : mobileToolbarButtonStyle.background,
+              color: !codeSidebarHidden ? 'var(--lk-fg)' : mobileToolbarButtonStyle.color,
             }}
           >
-            <Icon name="Folder" size="md" />
-          </button>
-          <button
-            type="button"
-            aria-label="Mostrar busca"
-            title="Mostrar busca"
-            aria-pressed={activePanel === 'search' && leftSidebarOpen}
-            onClick={() => handlePanelChange('search')}
-            style={{
-              ...mobileToolbarButtonStyle,
-              background: activePanel === 'search' && leftSidebarOpen ? 'var(--lk-bg-2)' : mobileToolbarButtonStyle.background,
-              color: activePanel === 'search' && leftSidebarOpen ? 'var(--lk-fg)' : mobileToolbarButtonStyle.color,
-            }}
-          >
-            <Icon name="Search" size="md" />
-          </button>
-          {canBrowseFolder && (
-            <button
-              type="button"
-              aria-label="Selecionar pasta"
-              title="Selecionar pasta"
-              onClick={() => setFolderBrowserOpen(true)}
-              style={mobileToolbarButtonStyle}
-            >
-              <Icon name="FolderOpen" size="md" />
-            </button>
-          )}
-          <button type="button" aria-label="Recarregar arquivos" title="Recarregar arquivos" onClick={handleRefreshExplorer} style={mobileToolbarButtonStyle}>
-            <Icon name="Refresh" size="md" />
+            <Icon name="Menu" size="md" />
           </button>
           <button
             type="button"

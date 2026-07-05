@@ -1,15 +1,18 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 const loggerStub = { info: () => {}, error: () => {}, debug: () => {} } as any;
 
-function buildUseCase(overrides: {
-  trigger?: Record<string, unknown> | null;
-  conversation?: Record<string, unknown> | null;
-  resumeResult?: [Record<string, unknown> | null, Error | null];
-} = {}) {
+function buildUseCase(
+  overrides: {
+    trigger?: Record<string, unknown> | null;
+    conversation?: Record<string, unknown> | null;
+    resumeResult?: [Record<string, unknown> | null, Error | null];
+  } = {},
+) {
   const changeTriggerStatus = mock(async () => {});
   const conversationResume = {
     start: mock(async () => overrides.resumeResult ?? [{ runId: 'run-1' }, null]),
@@ -42,7 +45,12 @@ function buildUseCase(overrides: {
     {
       execute: async () => overrides.conversation ?? null,
     } as any,
-    { execute: changeTriggerStatus } as any,
+    {
+      get: mock((token) => {
+        if (token === ChangeTriggerStatusUseCase) return { execute: changeTriggerStatus };
+        throw new Error(`Unexpected moduleRef token: ${String(token)}`);
+      }),
+    } as any,
   );
 
   return { useCase, createAgencyTask, executeSafely, conversationResume, changeTriggerStatus };

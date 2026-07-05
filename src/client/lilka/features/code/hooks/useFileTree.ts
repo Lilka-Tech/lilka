@@ -20,6 +20,7 @@ export interface CodeExplorerVisibilityOptions {
 type DirectoryEntry = {
   name: string;
   isDirectory: boolean;
+  path?: string;
 };
 
 export const DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS = [
@@ -127,7 +128,7 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
       return entries
         .map((entry) => ({
           name: entry.name,
-          path: joinExplorerPath(dirPath, entry.name),
+          path: entry.path ?? joinExplorerPath(dirPath, entry.name),
           isDirectory: entry.isDirectory,
           isExpanded: false,
         }))

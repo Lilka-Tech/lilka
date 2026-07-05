@@ -142,18 +142,20 @@ export function matchesGitIgnorePatterns(path: string, patterns: string[]): bool
 
 export function isPathIgnoredByGitPaths(relativePath: string, ignoredPaths: Iterable<string>): boolean {
   const normalizedPath = normalizeGitIgnorePath(relativePath);
+  const ignoredPathSet = ignoredPaths instanceof Set ? ignoredPaths : new Set(Array.from(ignoredPaths, normalizeGitIgnorePath));
+
   if (!normalizedPath) {
-    for (const ignoredPath of ignoredPaths) {
-      if (!normalizeGitIgnorePath(ignoredPath)) return true;
-    }
-    return false;
+    return ignoredPathSet.has('');
   }
 
-  for (const ignoredPath of ignoredPaths) {
-    const normalizedIgnoredPath = normalizeGitIgnorePath(ignoredPath);
-    if (!normalizedIgnoredPath) return true;
-    if (normalizedPath === normalizedIgnoredPath || normalizedPath.startsWith(`${normalizedIgnoredPath}/`)) return true;
+  let current = normalizedPath;
+  while (true) {
+    if (ignoredPathSet.has(current) || ignoredPathSet.has(`${current}/`)) return true;
+    const slash = current.lastIndexOf('/');
+    if (slash === -1) break;
+    current = current.slice(0, slash);
   }
+
   return false;
 }
 

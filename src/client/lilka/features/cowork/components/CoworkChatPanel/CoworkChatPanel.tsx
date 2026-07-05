@@ -169,8 +169,14 @@ export function CoworkChatPanel({
   const [isDraftOpen, setIsDraftOpen] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: !projectScope });
-  const allowedAgentIds = useMemo(() => projectScope?.linkedAgents.map((agent) => agent.id), [projectScope]);
-  const allowedAgencyIds = useMemo(() => projectScope?.linkedAgencies.map((agency) => agency.id), [projectScope]);
+  const allowedAgentIds = useMemo(
+    () => (projectScope?.linkedAgents.length ? projectScope.linkedAgents.map((agent) => agent.id) : undefined),
+    [projectScope],
+  );
+  const allowedAgencyIds = useMemo(
+    () => (projectScope?.linkedAgencies.length ? projectScope.linkedAgencies.map((agency) => agency.id) : undefined),
+    [projectScope],
+  );
 
   // 1. Default agent: first available agent, else null.
   const defaultAgent = useMemo(() => {

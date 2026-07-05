@@ -30,7 +30,9 @@ const railStyle: CSSProperties = {
 const railListStyle: CSSProperties = { flex: 1, overflowY: 'auto', padding: 10, display: 'flex', flexDirection: 'column', gap: 8 };
 const itemStyle: CSSProperties = {
   width: '100%',
-  border: '1px solid transparent',
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'transparent',
   borderRadius: 8,
   padding: '10px 12px',
   background: 'transparent',

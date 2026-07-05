@@ -1,0 +1,206 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
+import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import { CreateAgencyUseCase } from './create-agency.use-case';
+
+type MarketplacePackageAgent = {
+  name: string;
+  description?: string;
+  systemPrompt?: string | null;
+  temperature?: number | null;
+  topP?: number | null;
+  presencePenalty?: number | null;
+  frequencyPenalty?: number | null;
+};
+
+type MarketplacePackageStep = {
+  name: string;
+  description?: string | null;
+  order?: number;
+  maxRetries?: number;
+  numberOfReexecutions?: number | null;
+  returnToStepRef?: string | null;
+  parentRef?: string | null;
+  agentRef?: string | null;
+  subAgency?: unknown;
+  parallelChildren?: MarketplacePackageStep[];
+};
+
+type MarketplacePackageAgency = {
+  name: string;
+  description?: string;
+  outputFormat?: string;
+  steps?: MarketplacePackageStep[];
+};
+
+type MarketplacePackage = {
+  manifestVersion?: string;
+  semver?: string;
+  type?: string;
+  entrypoint?: { kind?: string; name?: string };
+  agent?: MarketplacePackageAgent;
+  agency?: MarketplacePackageAgency;
+  agents?: MarketplacePackageAgent[];
+};
+
+export type ImportMarketplacePackageInput = {
+  packageJson: Record<string, unknown>;
+};
+
+export type ImportMarketplacePackageOutput = {
+  success: boolean;
+  type: 'agent' | 'agency';
+  agentId?: string;
+  agencyId?: string;
+  agentIds: string[];
+};
+
+@Injectable()
+export class ImportMarketplacePackageUseCase {
+  constructor(
+    @InjectPinoLogger(ImportMarketplacePackageUseCase.name)
+    private readonly logger: PinoLogger,
+    private readonly queryAgentsUseCase: QueryAgentsUseCase,
+    private readonly createAgentUseCase: CreateAgentUseCase,
+    private readonly createAgencyUseCase: CreateAgencyUseCase,
+    private readonly createStepUseCase: CreateStepUseCase,
+    private readonly updateStepUseCase: UpdateStepUseCase,
+  ) {}
+
+  async execute(input: ImportMarketplacePackageInput): Promise<ImportMarketplacePackageOutput> {
+    const pkg = parseMarketplacePackage(input.packageJson);
+    const agentIdsByName = new Map<string, string>();
+
+    const agentDefs = collectAgentDefinitions(pkg);
+    for (const agentDef of agentDefs) {
+      const agentId = await this.ensureAgent(agentDef);
+      agentIdsByName.set(agentDef.name, agentId);
+    }
+
+    if (pkg.type === 'agent') {
+      const entryName = pkg.entrypoint?.name ?? pkg.agent?.name ?? agentDefs[0]?.name;
+      const agentId = entryName ? agentIdsByName.get(entryName) : undefined;
+      if (!agentId) throw new BadRequestException('Pacote de agente inválido: entrypoint não encontrado.');
+      this.logger.info(`Imported marketplace agent id=${agentId}`);
+      return { success: true, type: 'agent', agentId, agentIds: [...agentIdsByName.values()] };
+    }
+
+    if (pkg.type === 'agency') {
+      const agencyDef = pkg.agency;
+      if (!agencyDef?.name?.trim()) throw new BadRequestException('Pacote de agência inválido: nome ausente.');
+
+      const agency = await this.createAgencyUseCase.execute({
+        name: agencyDef.name.trim(),
+        description: agencyDef.description?.trim() || `Agência importada do marketplace: ${agencyDef.name.trim()}`,
+        outputFormat: normalizeOutputFormat(agencyDef.outputFormat),
+      });
+
+      const stepIdsByName = new Map<string, string>();
+      const steps = [...(agencyDef.steps ?? [])].sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
+
+      for (const stepDef of steps) {
+        const agentId = stepDef.agentRef ? agentIdsByName.get(stepDef.agentRef) : undefined;
+        const step = await this.createStepUseCase.execute({
+          agencyId: agency.id,
+          name: stepDef.name,
+          description: stepDef.description ?? undefined,
+          order: stepDef.order,
+          agentId,
+          maxRetries: stepDef.maxRetries ?? 3,
+          numberOfReexecutions: stepDef.numberOfReexecutions ?? undefined,
+        });
+        stepIdsByName.set(stepDef.name, step.id);
+
+        for (const child of stepDef.parallelChildren ?? []) {
+          const childAgentId = child.agentRef ? agentIdsByName.get(child.agentRef) : undefined;
+          const childStep = await this.createStepUseCase.execute({
+            agencyId: agency.id,
+            name: child.name,
+            description: child.description ?? undefined,
+            order: child.order,
+            agentId: childAgentId,
+            parentId: step.id,
+            maxRetries: child.maxRetries ?? 3,
+            numberOfReexecutions: child.numberOfReexecutions ?? undefined,
+          });
+          stepIdsByName.set(child.name, childStep.id);
+        }
+      }
+
+      for (const stepDef of steps) {
+        const stepId = stepIdsByName.get(stepDef.name);
+        if (!stepId) continue;
+
+        const updates: { id: string; parentId?: string | null; allowedNextStepIds?: string[] } = { id: stepId };
+        if (stepDef.parentRef && stepIdsByName.has(stepDef.parentRef)) {
+          updates.parentId = stepIdsByName.get(stepDef.parentRef)!;
+        }
+        if (stepDef.returnToStepRef && stepIdsByName.has(stepDef.returnToStepRef)) {
+          updates.allowedNextStepIds = [stepIdsByName.get(stepDef.returnToStepRef)!];
+        }
+        if (updates.parentId !== undefined || updates.allowedNextStepIds !== undefined) {
+          await this.updateStepUseCase.execute(updates);
+        }
+      }
+
+      this.logger.info(`Imported marketplace agency id=${agency.id}`);
+      return { success: true, type: 'agency', agencyId: agency.id, agentIds: [...agentIdsByName.values()] };
+    }
+
+    throw new BadRequestException(`Tipo de pacote não suportado: ${pkg.type ?? 'desconhecido'}`);
+  }
+
+  private async ensureAgent(agentDef: MarketplacePackageAgent): Promise<string> {
+    const name = agentDef.name.trim();
+    if (!name) throw new BadRequestException('Pacote inválido: agente sem nome.');
+
+    const existingAgents = await this.queryAgentsUseCase.execute();
+    const matched = existingAgents.find((agent) => agent.name === name);
+    if (matched) return matched.id;
+
+    const created = await this.createAgentUseCase.execute({
+      type: AgentType.INTERNAL,
+      name,
+      description: agentDef.description?.trim() || `Agente importado do marketplace: ${name}`,
+      systemPrompt: agentDef.systemPrompt ?? null,
+      temperature: agentDef.temperature ?? null,
+      topP: agentDef.topP ?? null,
+      presencePenalty: agentDef.presencePenalty ?? null,
+      frequencyPenalty: agentDef.frequencyPenalty ?? 0,
+    });
+    return created.id;
+  }
+}
+
+function parseMarketplacePackage(value: Record<string, unknown>): MarketplacePackage {
+  if (!value || typeof value !== 'object') throw new BadRequestException('Pacote inválido.');
+  const type = typeof value.type === 'string' ? value.type : undefined;
+  if (type !== 'agent' && type !== 'agency') {
+    throw new BadRequestException('Somente pacotes de agente ou agência podem ser importados por este endpoint.');
+  }
+  return value as MarketplacePackage;
+}
+
+function collectAgentDefinitions(pkg: MarketplacePackage): MarketplacePackageAgent[] {
+  const agents = Array.isArray(pkg.agents) ? pkg.agents.filter(isPackageAgent) : [];
+  if (pkg.agent && isPackageAgent(pkg.agent)) {
+    const byName = new Map(agents.map((agent) => [agent.name, agent]));
+    byName.set(pkg.agent.name, pkg.agent);
+    return [...byName.values()];
+  }
+  return agents;
+}
+
+function isPackageAgent(value: unknown): value is MarketplacePackageAgent {
+  return Boolean(value && typeof value === 'object' && typeof (value as MarketplacePackageAgent).name === 'string');
+}
+
+function normalizeOutputFormat(value: string | undefined): OutputFormat {
+  if (value === OutputFormat.TXT || value === OutputFormat.JSON) return value;
+  return OutputFormat.MD;
+}

@@ -90,6 +90,7 @@ export interface WorkspaceSidebarProps {
   maxWidth?: number;
   headerAccessory?: ReactNode;
   ariaLabel?: string;
+  hideHeader?: boolean;
 }
 
 function clampWidth(width: number, minWidth: number, maxWidth: number): number {
@@ -105,6 +106,7 @@ export function WorkspaceSidebar({
   maxWidth = 520,
   headerAccessory,
   ariaLabel = 'Menu principal',
+  hideHeader = false,
 }: WorkspaceSidebarProps) {
   const { mode } = useAppMode();
   const { sidebarCollapsed, sidebarWidths, setSidebarWidth, toggleSidebarCollapsed } = useWorkspaceChrome();
@@ -172,27 +174,29 @@ export function WorkspaceSidebar({
 
   return (
     <aside className="lk-workspace-sidebar" style={{ ...sidebarStyle, width }} aria-label={ariaLabel}>
-      <div style={sidebarCollapsed ? collapsedHeaderStyle : headerStyle}>
-        <Tooltip label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
-            aria-expanded={!sidebarCollapsed}
-            onClick={toggleSidebarCollapsed}
-          >
-            <Icon name="Menu" size="sm" />
-          </Button>
-        </Tooltip>
-        {!sidebarCollapsed && (
-          <div style={titleStyle}>
-            <Icon name={icon} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
-            <span style={titleTextStyle}>{title}</span>
-          </div>
-        )}
-        {!sidebarCollapsed && headerAccessory && <div style={headerAccessoryStyle}>{headerAccessory}</div>}
-      </div>
+      {!hideHeader && (
+        <div style={sidebarCollapsed ? collapsedHeaderStyle : headerStyle}>
+          <Tooltip label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+              aria-expanded={!sidebarCollapsed}
+              onClick={toggleSidebarCollapsed}
+            >
+              <Icon name="Menu" size="sm" />
+            </Button>
+          </Tooltip>
+          {!sidebarCollapsed && (
+            <div style={titleStyle}>
+              <Icon name={icon} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
+              <span style={titleTextStyle}>{title}</span>
+            </div>
+          )}
+          {!sidebarCollapsed && headerAccessory && <div style={headerAccessoryStyle}>{headerAccessory}</div>}
+        </div>
+      )}
 
       {!sidebarCollapsed && children && <div style={contentStyle}>{children}</div>}
 

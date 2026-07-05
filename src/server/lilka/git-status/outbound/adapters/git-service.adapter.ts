@@ -38,7 +38,8 @@ export class GitServiceAdapter implements GitServiceContract {
     return result;
   }
 
-  async getGitStatus(cwd: string): Promise<GitStatusEntity> {
+  async getGitStatus(cwd: string, options?: { includeIgnoredPaths?: boolean }): Promise<GitStatusEntity> {
+    const includeIgnoredPaths = options?.includeIgnoredPaths ?? true;
     const [result, error] = await ResultHelper.execute(async () => {
       const gitCwd = await PathHelper.resolveCwd(cwd);
       const [statusResult, branchResult, rootResult, ignoredResult] = await Promise.all([
@@ -57,11 +58,13 @@ export class GitServiceAdapter implements GitServiceContract {
         ),
         GitStatusPorcelainParser.execGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: gitCwd, timeout: 5000 }).catch(() => ({ stdout: '' })),
         GitStatusPorcelainParser.execGit(['rev-parse', '--show-toplevel'], { cwd: gitCwd, timeout: 5000 }).catch(() => ({ stdout: '' })),
-        GitStatusPorcelainParser.execGit(['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--full-name', '-z'], {
-          cwd: gitCwd,
-          maxBuffer: GitStatusPorcelainParser.GIT_STATUS_MAX_BUFFER,
-          timeout: 8000,
-        }).catch(() => ({ stdout: '' })),
+        includeIgnoredPaths
+          ? GitStatusPorcelainParser.execGit(['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--full-name', '-z'], {
+              cwd: gitCwd,
+              maxBuffer: GitStatusPorcelainParser.GIT_STATUS_MAX_BUFFER,
+              timeout: 8000,
+            }).catch(() => ({ stdout: '' }))
+          : Promise.resolve({ stdout: '' }),
       ]);
 
       const entries = GitStatusPorcelainParser.parse(statusResult.stdout);

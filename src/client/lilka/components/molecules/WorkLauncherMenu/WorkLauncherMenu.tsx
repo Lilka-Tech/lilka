@@ -58,8 +58,8 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false, a
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 
   const normalizedQuery = query.trim().toLowerCase();
-  const agentAllowlist = useMemo(() => (allowedAgentIds ? new Set(allowedAgentIds) : null), [allowedAgentIds]);
-  const agencyAllowlist = useMemo(() => (allowedAgencyIds ? new Set(allowedAgencyIds) : null), [allowedAgencyIds]);
+  const agentAllowlist = useMemo(() => (allowedAgentIds?.length ? new Set(allowedAgentIds) : null), [allowedAgentIds]);
+  const agencyAllowlist = useMemo(() => (allowedAgencyIds?.length ? new Set(allowedAgencyIds) : null), [allowedAgencyIds]);
 
   const agents = useMemo<LauncherEntry[]>(() => {
     return ((agentsQuery.data ?? []) as AgentResponse[])
