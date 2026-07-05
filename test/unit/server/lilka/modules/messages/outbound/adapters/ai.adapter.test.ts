@@ -321,7 +321,7 @@ describe('AiAdapter', () => {
 
     expect(buildInput?.messages[0]).toEqual({
       role: 'assistant',
-      content: '[thinking anterior]\nfirst thought. second thought.\n\n[resposta anterior]\nfinal answer',
+      content: '[thinking anterior]\n\nfirst thought. second thought.\n\n[resposta anterior]\n\nfinal answer',
     });
     expect(JSON.stringify(buildInput?.messages)).not.toContain('file content');
     expect(JSON.stringify(buildInput?.messages)).not.toContain('read_file');

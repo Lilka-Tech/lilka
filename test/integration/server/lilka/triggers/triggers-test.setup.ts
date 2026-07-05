@@ -1,10 +1,12 @@
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
+import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
 import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
 import { CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
+import { ConversationResumeContract } from '@/server/lilka/triggers/domain/contracts/conversation-resume.contract';
 import { TaskExecutionContract } from '@/server/lilka/triggers/domain/contracts/task-execution.contract';
 import { TriggerRuntimeNotifierContract } from '@/server/lilka/triggers/domain/contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
@@ -25,6 +27,14 @@ import { GlobalModule } from '@/server/shared/modules/global.module';
 export const taskExecutionMock = {
   createAgencyTask: async () => [{ id: 'task-1' }, null] as const,
   executeSafely: () => {},
+};
+
+const conversationResumeMock = {
+  start: async () => [{ runId: 'run-1' }, null] as const,
+};
+
+const queryConversationByIdMock = {
+  execute: async () => null,
 };
 
 export async function createTriggersTestApp() {
@@ -64,6 +74,14 @@ export async function createTriggersTestApp() {
       {
         provide: TaskExecutionContract,
         useValue: taskExecutionMock,
+      },
+      {
+        provide: ConversationResumeContract,
+        useValue: conversationResumeMock,
+      },
+      {
+        provide: QueryConversationByIdUseCase,
+        useValue: queryConversationByIdMock,
       },
       {
         provide: FileChangeHandlerContract,

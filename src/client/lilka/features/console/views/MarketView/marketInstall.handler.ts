@@ -57,7 +57,7 @@ export type MarketInstallDispatch = {
     fallback?: Record<string, unknown> | null;
     activate?: boolean;
   }) => Promise<{ id: string }>;
-  saveRemoteSkill: (input: SaveRemoteSkillInput) => void;
+  saveRemoteSkill: (input: SaveRemoteSkillInput) => Promise<unknown>;
   importPackage: (input: Record<string, unknown>) => Promise<unknown>;
   downloadSkill: (input: { ref: string }) => Promise<DownloadedSkill>;
   downloadTheme: (input: { marketplaceId: string }) => Promise<DownloadedTheme>;
@@ -66,6 +66,8 @@ export type MarketInstallDispatch = {
 };
 
 export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketInstallDispatch): Promise<void> {
+  if (item.skillCatalogRef && item.installed) return;
+
   if (item.appearanceMarketplaceId && item.type === 'theme') {
     if (item.active) return;
     const theme = await dispatch.downloadTheme({ marketplaceId: item.appearanceMarketplaceId });
@@ -107,12 +109,15 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
   if (item.skillCatalogRef && !item.installed) {
     const skill = await dispatch.downloadSkill({ ref: item.skillCatalogRef });
     if (!skill.artifact.files?.length) throw new Error('Skill download returned no files.');
-    dispatch.saveRemoteSkill({ name: skill.name, description: skill.description, files: skill.artifact.files });
+    await dispatch.saveRemoteSkill({ name: skill.name, description: skill.description, files: skill.artifact.files });
     return;
   }
 
   if (item.agencyCatalogId && (item.type === 'agent' || item.type === 'agency')) {
     const entry = await dispatch.downloadAgency({ id: item.agencyCatalogId });
     await dispatch.importPackage(entry.artifact.packageJson);
+    return;
   }
+
+  throw new Error('Este item do marketplace não pode ser instalado.');
 }

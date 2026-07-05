@@ -75,10 +75,22 @@ function sellerLabel(sellerName: string | null): string {
  * verified / agents mock fields are *not* on the server schema —
  * we derive what we can (downloadCount → installs) and omit the rest.
  */
+function isAppearanceItem(type: ListingSummary['type']): boolean {
+  return type === 'theme' || type === 'iconTheme';
+}
+
 export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps) {
   const isSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
-  const installDisabled = item.active === true || (!isSelection && item.installed === true) || item.installable === false;
-  const installLabel = item.active ? 'Ativo' : isSelection ? 'Aplicar' : item.installed ? 'Instalado' : 'Instalar';
+  const appearanceItem = isAppearanceItem(item.type);
+  const installDisabled =
+    item.active === true || (!isSelection && item.installed === true && !appearanceItem) || item.installable === false;
+  const installLabel = item.active
+    ? 'Ativo'
+    : isSelection || (appearanceItem && item.installed)
+      ? 'Aplicar'
+      : item.installed
+        ? 'Instalado'
+        : 'Instalar';
   const seller = sellerLabel(item.sellerName);
   const previewLabel = `Abrir preview de ${item.title}`;
   const installActionLabel = `${installLabel} ${item.title}`;

@@ -4,9 +4,26 @@ import type { GitTreeStatus } from '../../hooks/useGitStatusDecorations';
 export interface WorkspaceGitStatusBadgeProps {
   status: GitTreeStatus;
   compact?: boolean;
+  variant?: 'label' | 'dot';
 }
 
-export function WorkspaceGitStatusBadge({ status, compact = false }: WorkspaceGitStatusBadgeProps) {
+export function WorkspaceGitStatusBadge({ status, compact = false, variant = 'label' }: WorkspaceGitStatusBadgeProps) {
+  if (variant === 'dot') {
+    return (
+      <span
+        title={status.title}
+        aria-label={status.title}
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: '50%',
+          background: status.color,
+          flexShrink: 0,
+        }}
+      />
+    );
+  }
+
   const style: CSSProperties = {
     width: compact ? 14 : 16,
     flexShrink: 0,

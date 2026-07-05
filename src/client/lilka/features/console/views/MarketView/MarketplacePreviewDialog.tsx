@@ -127,17 +127,19 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
   }, [isInstalling, onClose]);
 
   const isAppearanceSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
+  const appearanceItem = item.type === 'theme' || item.type === 'iconTheme';
   const unavailableMessage = installError ?? item.installUnavailableReason;
   const actionLabel = item.active
     ? 'Ativo'
-    : isAppearanceSelection
+    : isAppearanceSelection || (appearanceItem && item.installed)
       ? 'Aplicar aparência'
       : item.installed
         ? 'Instalado'
         : item.type === 'theme' || item.type === 'iconTheme'
           ? 'Instalar e aplicar aparência'
           : `Instalar ${kindLabel(item.type)}`;
-  const installDisabled = isInstalling || item.active === true || (!isAppearanceSelection && item.installed === true) || item.installable === false;
+  const installDisabled =
+    isInstalling || item.active === true || (!isAppearanceSelection && item.installed === true && !appearanceItem) || item.installable === false;
   const descriptionId = unavailableMessage || isInstalling ? 'marketplace-preview-status' : undefined;
   const sellerLabel = item.sellerName?.trim() || 'autor não informado';
 

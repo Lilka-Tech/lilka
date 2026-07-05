@@ -22,6 +22,7 @@ import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-sn
 import { BuildProjectSnapshotUseCase } from './domain/use-cases/build-project-snapshot.use-case';
 import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
+import { EnsureDefaultProjectUseCase } from './domain/use-cases/ensure-default-project.use-case';
 import { ImportRemoteProjectsUseCase } from './domain/use-cases/import-remote-projects.use-case';
 import { LinkAgencyToProjectUseCase } from './domain/use-cases/link-agency-to-project.use-case';
 import { LinkAgentToProjectUseCase } from './domain/use-cases/link-agent-to-project.use-case';
@@ -59,6 +60,7 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
     { provide: ProjectSyncMappingRepository, useClass: TypeOrmProjectSyncMappingRepository },
     HarnessRefResolverService,
     CreateProjectUseCase,
+    EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
     QueryProjectByIdUseCase,
     UpdateProjectUseCase,

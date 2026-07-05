@@ -2,6 +2,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { GetCurrentBranchUseCase } from '../../domain/use-cases/get-current-branch.use-case';
 import { GetGitStatusUseCase } from '../../domain/use-cases/get-git-status.use-case';
+import { GetWorkspaceGitStatusUseCase } from '../../domain/use-cases/get-workspace-git-status.use-case';
 import { StageFileUseCase } from '../../domain/use-cases/stage-file.use-case';
 import { UnstageFileUseCase } from '../../domain/use-cases/unstage-file.use-case';
 import {
@@ -26,6 +27,7 @@ export class GitStatusRouter {
     private readonly logger: PinoLogger,
     private readonly getCurrentBranchUseCase: GetCurrentBranchUseCase,
     private readonly getGitStatusUseCase: GetGitStatusUseCase,
+    private readonly getWorkspaceGitStatusUseCase: GetWorkspaceGitStatusUseCase,
     private readonly stageFileUseCase: StageFileUseCase,
     private readonly unstageFileUseCase: UnstageFileUseCase,
   ) {}
@@ -48,6 +50,16 @@ export class GitStatusRouter {
     this.logger.info('Querying git status');
 
     return await this.getGitStatusUseCase.execute(data);
+  }
+
+  @Query({
+    input: StatusInputSchema,
+    output: StatusResponseSchema,
+  })
+  async queryWorkspaceGitStatus(@Input() data: StatusInput) {
+    this.logger.info('Querying workspace git status');
+
+    return await this.getWorkspaceGitStatusUseCase.execute(data);
   }
 
   @Mutation({

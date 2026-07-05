@@ -183,7 +183,7 @@ export function MarketView() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<MarketItem | null>(null);
   const [installError, setInstallError] = useState<string | null>(null);
-  const [isRemoteSkillDownloadPending, setIsRemoteSkillDownloadPending] = useState(false);
+  const [installingItemId, setInstallingItemId] = useState<string | null>(null);
 
   const utils = trpc.useUtils();
 
@@ -259,10 +259,17 @@ export function MarketView() {
     },
   });
 
-  const importPackage = {
-    mutateAsync: async (_input: unknown) => {},
-    isPending: false,
-  };
+  const importPackage = trpc.agencyRouter.importMarketplacePackage.useMutation({
+    onSuccess: () => {
+      void utils.agentRouter.queryAgents.invalidate();
+      void utils.agencyRouter.queryAgencies.invalidate();
+      setInstallError(null);
+      setPreviewItem(null);
+    },
+    onError: (error) => {
+      setInstallError(error.message ?? 'Erro ao importar pacote do marketplace.');
+    },
+  });
 
   const localInstallState = useMemo(() => {
     const installedThemeMarketplaceIds = collectMarketplaceIds(localThemesQuery.data);
@@ -353,17 +360,15 @@ export function MarketView() {
   const handleInstall = (item: ListingSummary) => {
     setInstallError(null);
     const marketItem = item as MarketItem;
-    if (marketItem.skillCatalogRef && !marketItem.installed) {
-      if (isRemoteSkillDownloadPending || saveRemoteSkill.isPending) return;
-      setIsRemoteSkillDownloadPending(true);
-    }
-    if (isInstalling && !marketItem.skillCatalogRef) return;
+    if (installingItemId && installingItemId !== marketItem.id) return;
+
+    setInstallingItemId(marketItem.id);
 
     void dispatchMarketInstall(marketItem, {
       saveAppearanceTheme: (input) => saveAppearanceTheme.mutateAsync(input) as Promise<{ id: string }>,
       saveAppearanceIcon: (input) => saveAppearanceIcon.mutateAsync(input) as Promise<{ id: string }>,
-      saveRemoteSkill: saveRemoteSkill.mutate,
-      importPackage: importPackage.mutateAsync,
+      saveRemoteSkill: (input) => saveRemoteSkill.mutateAsync(input),
+      importPackage: (input) => importPackage.mutateAsync({ packageJson: input }),
       downloadSkill: ({ ref }) => apiTrpcClient.skillCatalogRouter.downloadSkill.query({ ref }),
       downloadTheme,
       downloadIcon,
@@ -371,19 +376,26 @@ export function MarketView() {
     })
       .then(() => {
         if (marketItem.type === 'theme' || marketItem.type === 'iconTheme') invalidateLocalAppearance();
+        if (marketItem.type === 'skill') void utils.skillRouter.querySkills.invalidate();
+        if (marketItem.type === 'agent' || marketItem.type === 'agency') {
+          void utils.agentRouter.queryAgents.invalidate();
+          void utils.agencyRouter.queryAgencies.invalidate();
+        }
       })
       .catch((error) => {
         setInstallError(error instanceof Error ? error.message : 'Erro ao instalar item do marketplace.');
       })
       .finally(() => {
-        if (marketItem.skillCatalogRef && !marketItem.installed) {
-          setIsRemoteSkillDownloadPending(false);
-        }
+        setInstallingItemId(null);
       });
   };
 
   const isInstalling =
-    isRemoteSkillDownloadPending || saveAppearanceTheme.isPending || saveAppearanceIcon.isPending || saveRemoteSkill.isPending || importPackage.isPending;
+    installingItemId !== null ||
+    saveAppearanceTheme.isPending ||
+    saveAppearanceIcon.isPending ||
+    saveRemoteSkill.isPending ||
+    importPackage.isPending;
 
   return (
     <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }} aria-label="Marketplace do Agent Stack">
@@ -516,6 +528,16 @@ export function MarketView() {
         {hasPartialLoadError && (
           <InlineStatus tone="warning" compact style={{ marginBottom: 16 }}>
             Parte do catálogo está indisponível{loadErrorMessage ? `: ${loadErrorMessage}` : ''}. Os itens carregados continuam disponíveis.
+          </InlineStatus>
+        )}
+        {installError && (
+          <InlineStatus tone="error" compact style={{ marginBottom: 16 }} role="alert">
+            {installError}
+          </InlineStatus>
+        )}
+        {isInstalling && (
+          <InlineStatus icon="Download" compact style={{ marginBottom: 16 }}>
+            Instalando pacote do marketplace…
           </InlineStatus>
         )}
 

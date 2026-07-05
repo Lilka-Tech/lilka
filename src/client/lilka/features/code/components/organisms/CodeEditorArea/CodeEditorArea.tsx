@@ -191,11 +191,13 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       markDirty(activeFile.path, false);
       markChangedOnDisk(activeFile.path, false);
       void utils.gitStatusRouter.queryGitStatus.invalidate();
+      void utils.gitStatusRouter.queryWorkspaceGitStatus.invalidate();
+      window.dispatchEvent(new Event('lilka:code:refresh-git'));
     } catch (error) {
       console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
       window.alert(`Não foi possível salvar ${basename(activeFile.path)}.`);
     }
-  }, [activeFilePath, getContent, markChangedOnDisk, markDirty, openFiles, utils.gitStatusRouter.queryGitStatus, workspaceBoundaryRoot]);
+  }, [activeFilePath, getContent, markChangedOnDisk, markDirty, openFiles, utils.gitStatusRouter.queryGitStatus, utils.gitStatusRouter.queryWorkspaceGitStatus, workspaceBoundaryRoot]);
 
   const handleClosePaths = useCallback(
     (paths: string[]) => {

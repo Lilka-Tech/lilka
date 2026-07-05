@@ -8,14 +8,10 @@ export interface AppModeNavItem {
   path: string;
 }
 
-/** Electron titlebar primary navigation (Console lives in the profile menu). */
+/** Electron titlebar primary navigation — Projects + Workshop. */
 export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
-  { id: 'scout', label: 'Chat', icon: 'Chat', path: '/chat' },
-  { id: 'forge', label: 'Código', icon: 'Code', path: '/code' },
   { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
-  { id: 'agents', label: 'Agentes', icon: 'Agents', path: '/agents' },
-  { id: 'agencies', label: 'Agências', icon: 'Agency', path: '/agencies' },
-  { id: 'cowork', label: 'Arquivos', icon: 'Cowork', path: '/cowork' },
+  { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
 ];
 
 export const CONSOLE_NAV_ITEM: AppModeNavItem = {
@@ -33,11 +29,10 @@ export const ELECTRON_TITLEBAR_ACTION_ITEMS: readonly AppModeNavItem[] = [
 
 /** Full list for the floating web dock. */
 export const WEB_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
-  ...APP_MODE_NAV_ITEMS.slice(0, 5),
+  ...APP_MODE_NAV_ITEMS,
   CONSOLE_NAV_ITEM,
   { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
-  ...APP_MODE_NAV_ITEMS.slice(5),
 ];
 
 function allNavItems(): readonly AppModeNavItem[] {
@@ -45,15 +40,21 @@ function allNavItems(): readonly AppModeNavItem[] {
 }
 
 export function appModePath(mode: AppMode): string {
-  return allNavItems().find((item) => item.id === mode)?.path ?? '/chat';
+  return allNavItems().find((item) => item.id === mode)?.path ?? '/projects';
 }
 
 export function appModeFromPathSegment(segment: string | undefined): AppMode | null {
   if (!segment) return null;
-  if (segment === 'chat' || segment === 'scout' || segment === 'studio') return 'scout';
-  if (segment === 'code' || segment === 'forge') return 'forge';
-  if (segment === 'agents') return 'agents';
-  if (segment === 'agencies') return 'agencies';
+  // Legacy top-level routes now resolve to 'projects' since all work lives inside projects
+  if (segment === 'chat' || segment === 'scout' || segment === 'studio') return 'projects';
+  if (segment === 'code' || segment === 'forge') return 'projects';
+  if (segment === 'cowork') return 'projects';
+  if (segment === 'projects') return 'projects';
+  // Workshop (agents + agencies unified)
+  if (segment === 'workshop') return 'workshop';
+  if (segment === 'agents') return 'workshop';
+  if (segment === 'agencies') return 'workshop';
+  // Console & other surfaces
   if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs') return 'console';
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';
   if (segment === 'inbox') return 'inbox';

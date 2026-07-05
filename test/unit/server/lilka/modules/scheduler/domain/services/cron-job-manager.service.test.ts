@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import type { CronTickEvent } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
+import { type CronTickEvent, CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import { CronJobManagerService } from '@/server/lilka/scheduler/domain/services/cron-job-manager.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -25,7 +25,11 @@ describe('CronJobManagerService', () => {
     };
     tickHandler = { handle: mock(async () => {}) };
 
-    service = new CronJobManagerService(createPinoLoggerMock() as any, schedule as any, tickHandler as any);
+    service = new CronJobManagerService(
+      createPinoLoggerMock() as any,
+      schedule as any,
+      { get: mock((token) => (token === CronTickHandlerContract ? tickHandler : null)) } as any,
+    );
   });
 
   it('registers a cron job with the scheduler', () => {

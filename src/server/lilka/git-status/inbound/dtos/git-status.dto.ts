@@ -8,7 +8,10 @@ export const GitStatusSchemas = createEntitySchemas(GitStatusEntity, {
 });
 
 export const CurrentBranchInputSchema = z.object({ cwd: z.string() });
-export const StatusInputSchema = z.object({ cwd: z.string() });
+export const StatusInputSchema = z.object({
+  cwd: z.string(),
+  includeIgnoredPaths: z.boolean().optional(),
+});
 export const StageFileInputSchema = z.object({ cwd: z.string(), path: z.string() });
 export const UnstageFileInputSchema = z.object({ cwd: z.string(), path: z.string() });
 

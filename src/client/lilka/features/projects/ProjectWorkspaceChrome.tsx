@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ProjectActionsMenu, type ProjectActionsMenuProject } from './components/ProjectActionsMenu';
 import { ProjectSyncIndicator } from './components/ProjectSyncIndicator';
 import { projectWorkspacePath, writeProjectLastTab } from './projectWorkspaceStorage';
@@ -11,7 +12,7 @@ const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 10,
-  padding: '10px 16px',
+  padding: '8px 12px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-panel)',
   flexWrap: 'wrap',
@@ -74,24 +75,29 @@ export interface ProjectWorkspaceChromeProps {
 
 export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, activeTab, isShared = false, project }: ProjectWorkspaceChromeProps) {
   const navigate = useNavigate();
+  const { codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
   const tabs = isShared ? [...BASE_TABS, ...SHARED_TABS] : BASE_TABS;
   const actionsProject: ProjectActionsMenuProject = project ?? { id: projectId, name: projectName, emoji: projectEmoji };
 
   return (
     <header style={headerStyle}>
-      <Button variant="ghost" size="sm" onClick={() => navigate('/projects')} aria-label="Voltar para lista de projetos">
-        <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
-        Projetos
-      </Button>
-      <span style={{ fontSize: 16, lineHeight: 1 }} aria-hidden>
-        {projectEmoji || '📁'}
-      </span>
-      <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {projectName}
-        </div>
-        <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{isShared ? 'Projeto compartilhado' : 'Workspace do projeto'}</div>
-      </div>
+      {activeTab === 'code' ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label={codeSidebarHidden ? 'Mostrar explorador de arquivos' : 'Ocultar explorador de arquivos'}
+          aria-expanded={!codeSidebarHidden}
+          onClick={toggleCodeSidebarHidden}
+        >
+          <Icon name="Menu" size="sm" />
+        </Button>
+      ) : (
+        <Button variant="ghost" size="sm" onClick={() => navigate('/projects')} aria-label="Voltar para lista de projetos">
+          <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
+        </Button>
+      )}
+      <span style={{ flex: 1, minWidth: 0 }} />
       <ProjectSyncIndicator projectId={projectId} />
       <ProjectActionsMenu project={actionsProject} size="md" onDeleted={() => navigate('/projects')} />
       <nav style={tabsStyle} aria-label="Superfícies do projeto">

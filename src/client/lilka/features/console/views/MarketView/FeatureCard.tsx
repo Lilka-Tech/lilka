@@ -71,8 +71,16 @@ function sellerLabel(sellerName: string | null): string {
  */
 export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
   const isSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
-  const installDisabled = item.active === true || (!isSelection && item.installed === true) || item.installable === false;
-  const installLabel = item.active ? 'Ativo' : isSelection ? 'Aplicar' : item.installed ? 'Instalado' : 'Instalar';
+  const appearanceItem = item.type === 'theme' || item.type === 'iconTheme';
+  const installDisabled =
+    item.active === true || (!isSelection && item.installed === true && !appearanceItem) || item.installable === false;
+  const installLabel = item.active
+    ? 'Ativo'
+    : isSelection || (appearanceItem && item.installed)
+      ? 'Aplicar'
+      : item.installed
+        ? 'Instalado'
+        : 'Instalar';
   const seller = sellerLabel(item.sellerName);
   const previewLabel = `Abrir preview de ${item.title}`;
   const installActionLabel = `${installLabel} ${item.title}`;

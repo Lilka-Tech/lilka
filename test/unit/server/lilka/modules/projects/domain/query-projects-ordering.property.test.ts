@@ -96,7 +96,7 @@ describe('Feature: chat-projects-agency-view, Property 3: Invariante de ordenaç
       fc.asyncProperty(projectNamesArb, async (names) => {
         const repo = createInMemoryProjectRepository();
         const createUseCase = new CreateProjectUseCase(makeLogger(), repo);
-        const queryUseCase = new QueryProjectsUseCase(makeLogger(), repo);
+        const queryUseCase = new QueryProjectsUseCase(makeLogger(), repo, { execute: async () => null } as any);
 
         // Create projects with distinct timestamps by adding a small delay
         for (let i = 0; i < names.length; i++) {

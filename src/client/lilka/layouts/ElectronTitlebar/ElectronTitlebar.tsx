@@ -7,10 +7,10 @@ import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import {
   APP_MODE_NAV_ITEMS,
+  type AppModeNavItem,
   appModeFromPathSegment,
   appModePath,
   ELECTRON_TITLEBAR_ACTION_ITEMS,
-  type AppModeNavItem,
 } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
 
@@ -84,12 +84,12 @@ export function ElectronTitlebar({ activeMode, onNavigate }: ElectronTitlebarPro
         ))}
       </nav>
 
-      <div className="lk-electron-titlebar__actions" aria-label="Ações da conta">
+      <nav className="lk-electron-titlebar__actions" aria-label="Ações da conta">
         {ELECTRON_TITLEBAR_ACTION_ITEMS.map((item) => (
           <TitlebarNavButton key={item.id} item={item} active={item.id === activeMode} onNavigate={onNavigate} onKeyDown={handleKeyDown} />
         ))}
         <ElectronProfileMenu />
-      </div>
+      </nav>
     </div>
   );
 }
