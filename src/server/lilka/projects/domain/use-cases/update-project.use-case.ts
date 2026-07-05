@@ -7,7 +7,8 @@ import { ProjectRepository } from '../repositories/project.repository';
 export type UpdateProjectInput = {
   id: string;
   name?: string;
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
   description?: string | null;
   localFolderPath?: string | null;
   recordingsTtlDays?: number | null;
@@ -37,8 +38,11 @@ export class UpdateProjectUseCase {
       if (fields.name !== undefined) {
         updateData.name = fields.name;
       }
-      if (fields.emoji !== undefined) {
-        updateData.emoji = fields.emoji;
+      if (fields.icon !== undefined) {
+        updateData.icon = fields.icon;
+      }
+      if (fields.image !== undefined) {
+        updateData.image = fields.image;
       }
       if (fields.description !== undefined) {
         updateData.description = fields.description;

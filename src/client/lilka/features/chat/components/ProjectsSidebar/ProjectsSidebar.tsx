@@ -95,8 +95,9 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
           <div key={project.id} style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <EntityListItem
-                emoji={project.emoji}
-                fallbackEmoji="📁"
+                icon={project.icon}
+                image={project.image}
+                fallbackIcon="📁"
                 fallbackIcon="FolderOpen"
                 showAvatar={false}
                 name={project.name}
@@ -109,7 +110,8 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
                 project={{
                   id: project.id,
                   name: project.name,
-                  emoji: project.emoji,
+                  icon: project.icon,
+                  image: project.image,
                   description: project.description,
                   localFolderPath: project.localFolderPath,
                   recordingsTtlDays: project.recordingsTtlDays,

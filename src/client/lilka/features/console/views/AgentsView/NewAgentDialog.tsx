@@ -167,7 +167,7 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   const nameInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [name, setName] = useState('');
-  const [emoji, setEmoji] = useState('');
+  const [icon, setIcon] = useState('');
   const [description, setDescription] = useState('');
   const [agentType, setAgentType] = useState<'internal' | 'acp'>('internal');
   const [systemPrompt, setSystemPrompt] = useState('Você é um agente especializado. Responda de forma objetiva e útil.');
@@ -229,7 +229,8 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
 
     createAgent.mutate({
       name: trimmedName,
-      emoji: emoji.trim() || undefined,
+      icon: icon.trim() || undefined,
+      image: null,
       description: trimmedDescription,
       type: agentType,
       ...(isAcpType
@@ -313,8 +314,8 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
             />
           </label>
           <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Emoji</span>
-            <input value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="Opcional" maxLength={16} disabled={busy} style={controlStyle} />
+            <span style={fieldLabelStyle}>Icon</span>
+            <input value={icon} onChange={(e) => setIcon(e.target.value)} placeholder="Opcional" maxLength={16} disabled={busy} style={controlStyle} />
           </label>
           <label style={fieldStyle}>
             <span style={fieldLabelStyle}>Descrição</span>

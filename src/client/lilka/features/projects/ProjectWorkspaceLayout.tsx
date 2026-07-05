@@ -90,13 +90,15 @@ function ProjectWorkspaceShell() {
       <ProjectWorkspaceChrome
         projectId={projectId}
         projectName={project.name}
-        projectEmoji={project.emoji}
+        projectIcon={project.icon}
+        projectImage={project.image}
         activeTab={activeTab}
         isShared={isShared}
         project={{
           id: projectId,
           name: project.name,
-          emoji: project.emoji,
+          icon: project.icon,
+          image: project.image,
           description: project.description,
           localFolderPath: project.localFolderPath,
           recordingsTtlDays: project.recordingsTtlDays,

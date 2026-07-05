@@ -143,7 +143,8 @@ export class BuildProjectSnapshotUseCase {
           ref,
           name: agent.name,
           description: agent.description,
-          emoji: agent.emoji ?? null,
+          icon: agent.icon ?? null,
+          image: agent.image ?? null,
           type: agent.type,
           systemPrompt: agent.systemPrompt ?? null,
           acpCommand: agent.acpCommand ?? null,
@@ -170,7 +171,7 @@ export class BuildProjectSnapshotUseCase {
     const agencies = await Promise.all(
       agencyEntities.map(async (agency) => {
         const ref = await this.harnessRefResolver.getOrCreateHarnessRef(projectId, 'agency', agency.id);
-        return { ref, name: agency.name, description: agency.description, emoji: agency.emoji ?? null };
+        return { ref, name: agency.name, description: agency.description, icon: agency.icon ?? null, image: agency.image ?? null };
       }),
     );
 
@@ -226,7 +227,8 @@ export class BuildProjectSnapshotUseCase {
       schemaVersion: PROJECT_SNAPSHOT_VERSION,
       meta: {
         name: project.name,
-        emoji: project.emoji ?? null,
+        icon: project.icon ?? null,
+        image: project.image ?? null,
         description: project.description ?? null,
         visibility: project.visibility,
         linkedAgentRefs: agents.map((a) => a.ref),

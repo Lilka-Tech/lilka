@@ -4,7 +4,8 @@ import type { CreateProjectInput, SyncProjectInput } from '../dtos/project.dto';
 export function toCreateProjectCommand(input: CreateProjectInput): CreateProjectCommand {
   return {
     name: input.name,
-    emoji: input.emoji,
+    icon: input.icon,
+      image: input.image,
     description: input.description,
     visibility: input.visibility,
     snapshot: input.snapshot,

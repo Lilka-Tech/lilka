@@ -15,7 +15,7 @@ export interface ChatSidebarProps {
   targetIdentity: TargetIdentityMap;
 }
 
-type TargetIdentityMap = Map<string, { name: string; emoji?: string | null }>;
+type TargetIdentityMap = Map<string, { name: string; icon?: string | null; image?: string | null; }>;
 
 type ConversationSection = {
   key: string;
@@ -152,7 +152,8 @@ function renderConversationRow(
           id={conversation.id}
           title={conversation.title.trim() || 'Sem título'}
           agentOrAgencyName={target}
-          emoji={targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.emoji}
+          icon={targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.icon}
+          image={targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.image}
           when={formatWhen(conversation.updatedAt)}
           kind={conversation.kind}
           active={conversation.id === activeId}

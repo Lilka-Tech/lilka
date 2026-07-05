@@ -8,7 +8,8 @@ import { ProjectRepository } from '../repositories/project.repository';
 
 export type CreateProjectInput = {
   name: string;
-  emoji?: string;
+  icon?: string;
+  image?: string;
   description?: string;
   localFolderPath?: string | null;
   recordingsTtlDays?: number | null;
@@ -28,16 +29,15 @@ export class CreateProjectUseCase {
       if (!data.name || data.name.length > 100) {
         throw new BadRequestException('Project name must be between 1 and 100 characters');
       }
-      if (data.emoji && data.emoji.length > 10) {
-        throw new BadRequestException('Project emoji must be at most 10 characters');
-      }
+
       if (data.description && data.description.length > 500) {
         throw new BadRequestException('Project description must be at most 500 characters');
       }
 
       return this.projectRepository.create({
         name: data.name,
-        emoji: data.emoji ?? null,
+        icon: data.icon ?? null,
+        image: data.image ?? null,
         description: data.description ?? null,
         localFolderPath: data.localFolderPath ?? null,
         recordingsTtlDays: data.recordingsTtlDays ?? null,

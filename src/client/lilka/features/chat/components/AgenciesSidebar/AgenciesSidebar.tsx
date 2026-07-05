@@ -8,7 +8,8 @@ type AgencySidebarItem = {
   id: string;
   name: string;
   description?: string | null;
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
 };
 
 export interface AgenciesSidebarProps {
@@ -51,8 +52,9 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, onNe
         {filtered.map((agency) => (
           <EntityListItem
             key={agency.id}
-            emoji={agency.emoji}
-            fallbackEmoji="🏢"
+            icon={agency.icon}
+            image={agency.image}
+            fallbackIcon="🏢"
             fallbackIcon="Agency"
             showAvatar={false}
             name={agency.name}

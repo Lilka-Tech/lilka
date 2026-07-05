@@ -5,7 +5,8 @@ export function toProjectListItemResponse(entity: ProjectEntity): ProjectListIte
   return {
     id: entity.id,
     name: entity.name,
-    emoji: entity.emoji ?? null,
+    icon: entity.icon ?? null,
+      image: entity.image ?? null,
     description: entity.description ?? null,
     localFolderPath: entity.localFolderPath ?? null,
     recordingsTtlDays: entity.recordingsTtlDays ?? null,

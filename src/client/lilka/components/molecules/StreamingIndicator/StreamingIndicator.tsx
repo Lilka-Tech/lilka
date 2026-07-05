@@ -5,11 +5,11 @@ export interface StreamingIndicatorProps {
   toolName?: string;
 }
 
-const phaseConfig: Record<StreamingPhase, { emoji: string; label: string }> = {
-  connecting: { emoji: '⏳', label: 'Conectando...' },
-  reasoning: { emoji: '🧠', label: 'Raciocinando...' },
-  'tool-calling': { emoji: '🔧', label: 'Executando' },
-  generating: { emoji: '✍️', label: 'Escrevendo resposta...' },
+const phaseConfig: Record<StreamingPhase, { icon: string; label: string }> = {
+  connecting: { icon: '⏳', label: 'Conectando...' },
+  reasoning: { icon: '🧠', label: 'Raciocinando...' },
+  'tool-calling': { icon: '🔧', label: 'Executando' },
+  generating: { icon: '✍️', label: 'Escrevendo resposta...' },
 };
 
 export function StreamingIndicator({ phase = 'generating', toolName }: StreamingIndicatorProps) {
@@ -66,7 +66,7 @@ export function StreamingIndicator({ phase = 'generating', toolName }: Streaming
         aria-hidden="true"
       />
       <span style={{ marginLeft: 4 }}>
-        {config.emoji} {label}
+        {config.icon} {label}
       </span>
     </div>
   );

@@ -7,7 +7,8 @@ import { ProjectRepository } from '../repositories/project.repository';
 export type SaveRemoteProjectInput = {
   id: string;
   name: string;
-  emoji: string | null;
+  icon: string | null;
+  image: string | null;
   description: string | null;
   visibility: ProjectVisibility;
   inviteCode?: string | null;
@@ -31,7 +32,8 @@ export class SaveRemoteProjectsUseCase {
     for (const remote of remotes) {
       const payload = {
         name: remote.name,
-        emoji: remote.emoji,
+        icon: remote.icon,
+        image: remote.image,
         description: remote.description,
         visibility: remote.visibility,
         remoteVersion: remote.version,

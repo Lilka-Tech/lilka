@@ -10,7 +10,8 @@ export class ProjectEntity {
   name!: string;
 
   @Column({ nullable: true })
-  emoji!: string | null;
+  icon!: string | null;
+  image!: string | null;
 
   @Column({ type: 'text', nullable: true })
   description!: string | null;

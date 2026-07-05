@@ -159,7 +159,7 @@ const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTML
 export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
   const utils = trpc.useUtils();
   const [name, setName] = useState('');
-  const [emoji, setEmoji] = useState('');
+  const [icon, setIcon] = useState('');
   const [description, setDescription] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const dialogRef = useRef<HTMLFormElement>(null);
@@ -206,7 +206,8 @@ export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
     }
     createAgency.mutate({
       name: trimmedName,
-      emoji: emoji.trim() || undefined,
+      icon: icon.trim() || undefined,
+      image: null,
       description: trimmedDescription,
     });
   };
@@ -282,10 +283,10 @@ export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
             />
           </label>
           <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Emoji</span>
+            <span style={fieldLabelStyle}>Icon</span>
             <input
-              value={emoji}
-              onChange={(e) => setEmoji(e.target.value)}
+              value={icon}
+              onChange={(e) => setIcon(e.target.value)}
               placeholder="Opcional"
               maxLength={16}
               aria-describedby="new-agency-dialog-description"

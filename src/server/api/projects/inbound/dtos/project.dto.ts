@@ -3,7 +3,8 @@ import { EMPTY_PROJECT_SNAPSHOT, ProjectSnapshotSchema } from '@/server/shared/s
 
 export const CreateProjectInputSchema = z.object({
   name: z.string().min(1).max(100),
-  emoji: z.string().nullable().optional(),
+  icon: z.string().nullable().optional(),
+  image: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   visibility: z.enum(['private', 'shared']).default('private'),
   snapshot: ProjectSnapshotSchema.default(EMPTY_PROJECT_SNAPSHOT),
@@ -30,7 +31,8 @@ export type QueryProjectByIdInput = z.infer<typeof QueryProjectByIdInputSchema>;
 export const ProjectOutputSchema = z.object({
   id: z.string(),
   name: z.string(),
-  emoji: z.string().nullable(),
+  icon: z.string().nullable(),
+  image: z.string().nullable(),
   description: z.string().nullable(),
   visibility: z.string(),
   ownerId: z.string(),

@@ -30,7 +30,8 @@ function toHarnessAgent(agent: AgentResponse): ProjectHarnessAgent {
     id: agent.id,
     name: agent.name,
     description: agent.description ?? null,
-    emoji: agent.emoji ?? null,
+    icon: agent.icon ?? null,
+    image: agent.image ?? null,
   };
 }
 
@@ -39,7 +40,8 @@ function toHarnessAgency(agency: AgencyResponse): ProjectHarnessAgency {
     id: agency.id,
     name: agency.name,
     description: agency.description ?? null,
-    emoji: agency.emoji ?? null,
+    icon: agency.icon ?? null,
+    image: agency.image ?? null,
     steps: Array.isArray(agency.steps) ? agency.steps : [],
   };
 }

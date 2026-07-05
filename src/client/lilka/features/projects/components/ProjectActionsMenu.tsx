@@ -8,7 +8,8 @@ import { useProjects } from '@/client/lilka/hooks/useProjects';
 export interface ProjectActionsMenuProject {
   id: string;
   name: string;
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
   description?: string | null;
   localFolderPath?: string | null;
   recordingsTtlDays?: number | null;
@@ -106,7 +107,7 @@ const editBodyStyle: CSSProperties = {
 };
 
 /**
- * ProjectActionsMenu — kebab dropdown exposing edit (name, emoji, description,
+ * ProjectActionsMenu — kebab dropdown exposing edit (name, icon, description,
  * local folder) and delete actions for a project. Self-contained: owns the
  * dropdown, the edit dialog (reusing `ProjectForm`) and the delete confirmation.
  */
@@ -141,7 +142,8 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
         {
           id: project.id,
           name: values.name,
-          emoji: values.emoji ?? null,
+          icon: values.icon ?? null,
+          image: values.image ?? null,
           description: values.description ?? null,
           localFolderPath: values.localFolderPath ?? null,
           recordingsTtlDays: values.recordingsTtlDays ?? null,
@@ -269,7 +271,8 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
               <ProjectForm
                 initialValues={{
                   name: project.name,
-                  emoji: project.emoji ?? '',
+                  icon: project.icon ?? '',
+                  image: project.image ?? '',
                   description: project.description ?? '',
                   localFolderPath: project.localFolderPath ?? '',
                   recordingsTtlDays: project.recordingsTtlDays ?? null,

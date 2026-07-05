@@ -10,7 +10,8 @@ import { LinkProjectToRemoteUseCase } from './link-project-to-remote.use-case';
 export type ImportRemoteProjectInput = {
   id: string;
   name: string;
-  emoji: string | null;
+  icon: string | null;
+  image: string | null;
   description: string | null;
   visibility: ProjectVisibility;
   inviteCode?: string | null;
@@ -41,7 +42,8 @@ export class ImportRemoteProjectsUseCase {
       if (existing) {
         await this.projectRepository.update(existing.id, {
           name: remote.name,
-          emoji: remote.emoji,
+          icon: remote.icon,
+          image: remote.image,
           description: remote.description,
           visibility: remote.visibility,
           remoteVersion: remote.version,
@@ -49,7 +51,8 @@ export class ImportRemoteProjectsUseCase {
       } else {
         const created = await this.projectRepository.create({
           name: remote.name,
-          emoji: remote.emoji,
+          icon: remote.icon,
+          image: remote.image,
           description: remote.description,
           visibility: remote.visibility,
           inviteCode: remote.inviteCode ?? null,

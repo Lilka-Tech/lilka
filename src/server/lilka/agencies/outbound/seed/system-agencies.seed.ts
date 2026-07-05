@@ -49,7 +49,7 @@ Do not re-run full improvement analysis in this step.`;
 type SystemAgencyDefinition = {
   name: string;
   description: string;
-  emoji: string;
+  icon: string;
   agentName: string;
   cronExpression: string;
   workStepName: string;
@@ -61,7 +61,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
   {
     name: MEMORY_EXTRACTION_AGENCY_NAME,
     description: 'Daily memory extraction from recent conversations.',
-    emoji: '🧠',
+    icon: '🧠',
     agentName: MEMORY_MANAGER_AGENT_NAME,
     cronExpression: '0 12 * * *',
     workStepName: 'Extract & consolidate',
@@ -71,7 +71,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
   {
     name: SELF_IMPROVEMENT_AGENCY_NAME,
     description: 'Daily self-improvement review of recent conversations for skill, prompt, and agency upgrades.',
-    emoji: '✨',
+    icon: '✨',
     agentName: IMPROVEMENT_MANAGER_AGENT_NAME,
     cronExpression: '0 13 * * *',
     workStepName: 'Analyze & improve',
@@ -119,7 +119,8 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
     const agency = await this.createAgencyUseCase.execute({
       name: definition.name,
       description: definition.description,
-      emoji: definition.emoji,
+      icon: definition.icon,
+      image: null,
     });
 
     await this.stepRepository.create({

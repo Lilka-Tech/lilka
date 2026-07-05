@@ -27,7 +27,8 @@ export interface WorkspaceAgentSummary {
 export interface WorkspaceProjectSummary {
   id: string;
   name: string;
-  emoji: string | null;
+  icon: string | null;
+  image: string | null;
   description: string | null;
   linkedAgencyId: string | null;
   linkedAgentId: string | null;
@@ -137,7 +138,8 @@ export class WorkspaceToolsMappers {
     return {
       id: project.id,
       name: project.name,
-      emoji: project.emoji ?? null,
+      icon: project.icon ?? null,
+      image: project.image ?? null,
       description: project.description ?? null,
       linkedAgencyId: project.linkedAgencyId ?? null,
       linkedAgentId: project.linkedAgentIds?.[0] ?? null,

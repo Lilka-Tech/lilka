@@ -65,17 +65,17 @@ const SHARED_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconNam
 export interface ProjectWorkspaceChromeProps {
   projectId: string;
   projectName: string;
-  projectEmoji?: string | null;
+  projectIcon?: string | null;
   activeTab: ProjectWorkspaceTab;
   isShared?: boolean;
   /** Full project used by the actions menu (edit / delete). */
   project?: ProjectActionsMenuProject;
 }
 
-export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, activeTab, isShared = false, project }: ProjectWorkspaceChromeProps) {
+export function ProjectWorkspaceChrome({ projectId, projectName, projectIcon, activeTab, isShared = false, project }: ProjectWorkspaceChromeProps) {
   const navigate = useNavigate();
   const tabs = isShared ? [...BASE_TABS, ...SHARED_TABS] : BASE_TABS;
-  const actionsProject: ProjectActionsMenuProject = project ?? { id: projectId, name: projectName, emoji: projectEmoji };
+  const actionsProject: ProjectActionsMenuProject = project ?? { id: projectId, name: projectName, icon: projectIcon, image: project?.image ?? null };
 
   return (
     <header style={headerStyle}>
@@ -84,7 +84,7 @@ export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, a
         Projetos
       </Button>
       <span style={{ fontSize: 16, lineHeight: 1 }} aria-hidden>
-        {projectEmoji || '📁'}
+        {projectIcon || '📁'}
       </span>
       <div style={{ flex: '1 1 180px', minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

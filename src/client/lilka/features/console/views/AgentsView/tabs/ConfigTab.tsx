@@ -99,7 +99,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const isAcpType = agent.type === 'acp' || Boolean(agent.acpCommand);
 
   const [name, setName] = useState(agent.name ?? '');
-  const [emoji, setEmoji] = useState(agent.emoji ?? '');
+  const [icon, setIcon] = useState(agent.icon ?? '');
   const [description, setDescription] = useState(agent.description ?? '');
   const [acpCommand, setAcpCommand] = useState(agent.acpCommand ?? '');
   const [acpArgs, setAcpArgs] = useState(agent.acpArgs ?? '');
@@ -121,7 +121,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   // Resync local state if the agent id changes (swapping agents in the panel)
   useEffect(() => {
     setName(agent.name ?? '');
-    setEmoji(agent.emoji ?? '');
+    setIcon(agent.icon ?? '');
     setDescription(agent.description ?? '');
     setAcpCommand(agent.acpCommand ?? '');
     setAcpArgs(agent.acpArgs ?? '');
@@ -139,7 +139,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
   }, [
     agent.name,
-    agent.emoji,
+    agent.icon,
     agent.description,
     agent.acpCommand,
     agent.acpArgs,
@@ -311,15 +311,16 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
           </Row>
           <Row label="Avatar">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <EntityIdentityBadge kind="agent" name={name} emoji={emoji} size="md" />
+              <EntityIdentityBadge kind="agent" name={name} icon={icon}
+              image={agent.image} size="md" />
               <input
-                aria-label="Emoji do agente"
-                value={emoji}
+                aria-label="Icon do agente"
+                value={icon}
                 onChange={(e) => {
-                  setEmoji(e.target.value);
-                  updateField('emoji', e.target.value.trim() || null);
+                  setIcon(e.target.value);
+                  updateField('icon', e.target.value.trim() || null);
                 }}
-                placeholder="Emoji opcional"
+                placeholder="Icon opcional"
                 maxLength={16}
                 style={{ ...inputStyle, maxWidth: 180 }}
               />

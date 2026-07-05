@@ -19,8 +19,8 @@ export interface WorkLauncherMenuProps {
 }
 
 type LauncherEntry =
-  | { kind: 'agent'; id: string; name: string; emoji?: string | null; description?: string | null; raw: AgentResponse }
-  | { kind: 'agency'; id: string; name: string; emoji?: string | null; description?: string | null; steps: unknown[]; raw: AgencyResponse };
+  | { kind: 'agent'; id: string; name: string; icon?: string | null; description?: string | null; raw: AgentResponse }
+  | { kind: 'agency'; id: string; name: string; icon?: string | null; description?: string | null; steps: unknown[]; raw: AgencyResponse };
 
 const panelStyle: CSSProperties = {
   position: 'fixed',
@@ -67,7 +67,7 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false, a
         kind: 'agent' as const,
         id: readString(agent.id),
         name: readString(agent.name),
-        emoji: readNullableString(agent.emoji),
+        icon: readNullableString(agent.icon),
         description: readNullableString(agent.description),
         raw: agent,
       }))
@@ -80,7 +80,7 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false, a
         kind: 'agency' as const,
         id: readString(agency.id),
         name: readString(agency.name),
-        emoji: readNullableString(agency.emoji),
+        icon: readNullableString(agency.icon),
         description: readNullableString(agency.description),
         steps: Array.isArray(agency.steps) ? agency.steps : [],
         raw: agency,
@@ -219,7 +219,7 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false, a
                     }}
                     style={entryStyle}
                   >
-                    <EntityIdentityBadge kind={mode === 'chat' ? 'agent' : 'agency'} name={entry.name} emoji={entry.emoji} size="sm" />
+                    <EntityIdentityBadge kind={mode === 'chat' ? 'agent' : 'agency'} name={entry.name} icon={entry.icon} size="sm" />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div
                         style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}

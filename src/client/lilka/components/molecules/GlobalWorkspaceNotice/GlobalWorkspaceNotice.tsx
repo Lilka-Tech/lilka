@@ -57,7 +57,7 @@ export function GlobalWorkspaceNotice({ surface }: GlobalWorkspaceNoticeProps) {
             <option value="">Selecionar…</option>
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
-                {project.emoji ? `${project.emoji} ` : ''}
+                {project.icon ? `${project.icon} ` : ''}
                 {project.name}
               </option>
             ))}

@@ -144,7 +144,7 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
         ariaLabel="Configuração do agente"
         title={
           <div style={titleStyle}>
-            <EntityIdentityBadge kind="agent" name={agent.name} emoji={agent.emoji} size="lg" />
+            <EntityIdentityBadge kind="agent" name={agent.name} icon={agent.icon} size="lg" />
             <div style={titleTextStyle}>
               <div style={titleNameRowStyle}>
                 <div style={titleNameStyle}>{agent.name}</div>

@@ -9,7 +9,8 @@ type AgentSidebarItem = {
   id: string;
   name: string;
   description?: string | null;
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
   type?: string;
 };
 
@@ -102,8 +103,9 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, onNewAgent
             {group.agents.map((agent) => (
               <EntityListItem
                 key={agent.id}
-                emoji={agent.emoji}
-                fallbackEmoji="🤖"
+                icon={agent.icon}
+                image={agent.image}
+                fallbackIcon="🤖"
                 fallbackIcon={group.id === 'acp' ? 'Terminal' : group.id === 'system' ? 'Settings' : 'Agents'}
                 showAvatar={false}
                 name={agent.name}

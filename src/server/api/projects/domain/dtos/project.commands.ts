@@ -2,7 +2,8 @@ import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.s
 
 export interface CreateProjectCommand {
   name: string;
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
   description?: string | null;
   visibility: 'private' | 'shared';
   snapshot: ProjectSnapshot;

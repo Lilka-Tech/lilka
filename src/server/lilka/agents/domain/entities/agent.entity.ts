@@ -28,7 +28,9 @@ export class AgentEntity {
   description!: string;
 
   @ZodColumn({ nullable: true }, NullableStringSchema)
-  emoji?: string | null;
+  icon?: string | null;
+  @ZodColumn({ nullable: true }, NullableStringSchema)
+  image?: string | null;
 
   @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
   systemPrompt?: string | null;

@@ -18,7 +18,7 @@ export interface AgencyConfigDrawerProps {
 
 /**
  * AgencyConfigDrawer — right-side drawer with the agency config form
- * (name, emoji, description). Reuses the same form logic as
+ * (name, icon, description). Reuses the same form logic as
  * `AgencyConfigTab` from `AgenciesView.tsx`.
  *
  * Requirements: 2.3, 2.4
@@ -36,7 +36,7 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
   const agency = (agencyQuery.data ?? null) as AgencyResponse | null;
 
   const [name, setName] = useState('');
-  const [emoji, setEmoji] = useState('');
+  const [icon, setIcon] = useState('');
   const [description, setDescription] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
   useEffect(() => {
     if (!agency) return;
     setName(agency.name);
-    setEmoji(agency.emoji ?? '');
+    setIcon(agency.icon ?? '');
     setDescription(agency.description);
     setErrorMessage(null);
     setSavedMessage(null);
@@ -62,7 +62,7 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
   const handleDiscard = () => {
     if (!agency) return;
     setName(agency.name);
-    setEmoji(agency.emoji ?? '');
+    setIcon(agency.icon ?? '');
     setDescription(agency.description);
     setErrorMessage(null);
     setSavedMessage(null);
@@ -84,7 +84,8 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
     updateAgency.mutate({
       id: agencyId,
       name: trimmedName,
-      emoji: emoji.trim() || null,
+      icon: icon.trim() || null,
+      image: agency.image ?? null,
       description: trimmedDescription,
     });
   };
@@ -108,7 +109,7 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
 
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Ícone opcional</span>
-              <input value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={16} style={inputStyle} placeholder="Emoji ou símbolo curto" />
+              <input value={icon} onChange={(e) => setIcon(e.target.value)} maxLength={16} style={inputStyle} placeholder="Icon ou símbolo curto" />
             </label>
 
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

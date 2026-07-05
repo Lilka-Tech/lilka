@@ -107,13 +107,14 @@ function surfaceTab(surface?: string | null): ProjectWorkspaceTab {
 }
 
 function EntityRow({
-  emoji,
+  icon,
   name,
   description,
   onChat,
   onRemove,
 }: {
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
   name: string;
   description?: string | null;
   onChat: () => void;
@@ -121,7 +122,7 @@ function EntityRow({
 }) {
   return (
     <div style={itemStyle}>
-      <span style={{ width: 22, flexShrink: 0, textAlign: 'center' }}>{emoji || '•'}</span>
+      <span style={{ width: 22, flexShrink: 0, textAlign: 'center' }}>{icon || '•'}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -278,7 +279,8 @@ export function ProjectHarnessView() {
             {linkedAgents.map((agent) => (
               <EntityRow
                 key={agent.id}
-                emoji={agent.emoji}
+                icon={agent.icon}
+                image={agent.image}
                 name={agent.name}
                 description={agent.description}
                 onChat={() => void handleStartConversation(agent.id, agent.name)}
@@ -337,7 +339,8 @@ export function ProjectHarnessView() {
             {linkedAgencies.map((agency) => (
               <EntityRow
                 key={agency.id}
-                emoji={agency.emoji}
+                icon={agency.icon}
+                image={agency.image}
                 name={agency.name}
                 description={agency.description}
                 onChat={() => navigate(`${projectWorkspacePath(scope.projectId, 'chat')}?agency=${agency.id}`)}

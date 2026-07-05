@@ -12,7 +12,8 @@ export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 export const ProjectSnapshotMetaSchema = z.object({
   name: z.string().min(1).max(100),
-  emoji: z.string().max(10).nullable().optional(),
+  icon: z.string().max(10).nullable().optional(),
+  image: z.string().nullable().optional(),
   description: z.string().max(500).nullable().optional(),
   visibility: z.enum(ProjectVisibility),
   linkedAgentRefs: z.array(z.string()),
@@ -24,14 +25,16 @@ export const HarnessAgentSnapshotSchema = z.object({
   ref: z.string(),
   name: z.string(),
   description: z.string(),
-  emoji: z.string().nullable().optional(),
+  icon: z.string().nullable().optional(),
+  image: z.string().nullable().optional(),
 });
 
 export const HarnessAgencySnapshotSchema = z.object({
   ref: z.string(),
   name: z.string(),
   description: z.string(),
-  emoji: z.string().nullable().optional(),
+  icon: z.string().nullable().optional(),
+  image: z.string().nullable().optional(),
 });
 
 export const ProjectSnapshotHarnessSchema = z.object({
@@ -147,7 +150,8 @@ export const AgentSnapshotV2Schema = z.object({
   ref: z.string(),
   name: z.string(),
   description: z.string(),
-  emoji: z.string().nullable().optional(),
+  icon: z.string().nullable().optional(),
+  image: z.string().nullable().optional(),
   type: z.enum(AgentType).default(AgentType.INTERNAL),
   systemPrompt: z.string().nullable().optional(),
   acpCommand: z.string().nullable().optional(),
@@ -197,7 +201,9 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshotV2 = {
   schemaVersion: PROJECT_SNAPSHOT_VERSION,
   meta: {
     name: 'Untitled',
-    emoji: null,
+    icon: null,
+    image: null,
+  image: null,
     description: null,
     visibility: ProjectVisibility.PRIVATE,
     linkedAgentRefs: [],

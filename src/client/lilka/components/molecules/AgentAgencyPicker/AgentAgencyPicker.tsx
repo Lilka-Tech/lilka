@@ -8,8 +8,8 @@ import { buildEntry, type PickerEntry, type PickerKind } from './AgentAgencyPick
 
 export type { PickerKind } from './AgentAgencyPicker.helpers';
 
-type PickerAgent = { id: string; name: string; description?: string | null; emoji?: string | null };
-type PickerAgency = { id: string; name: string; emoji?: string | null; steps?: unknown[] | null };
+type PickerAgent = { id: string; name: string; description?: string | null; icon?: string | null };
+type PickerAgency = { id: string; name: string; icon?: string | null; steps?: unknown[] | null };
 
 const PICKER_BACKDROP_Z_INDEX = 129;
 const PICKER_PANEL_Z_INDEX = 130;
@@ -53,7 +53,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
   const entries = useMemo<PickerEntry[]>(() => {
     const agents = ((agentsQuery.data ?? []) as PickerAgent[])
       .filter((agent) => (agentAllowlist ? agentAllowlist.has(agent.id) : true))
-      .map((a) => buildEntry({ id: a.id, name: a.name, role: a.description || 'Agente', kind: 'agent', emoji: a.emoji }));
+      .map((a) => buildEntry({ id: a.id, name: a.name, role: a.description || 'Agente', kind: 'agent', icon: a.icon }));
     const agencies = ((agenciesQuery.data ?? []) as PickerAgency[])
       .filter((agency) => (agencyAllowlist ? agencyAllowlist.has(agency.id) : true))
       .map((a) =>
@@ -62,7 +62,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
           name: a.name,
           role: `${a.steps?.length ?? 0} steps`,
           kind: 'agency',
-          emoji: a.emoji,
+          icon: a.icon,
         }),
       );
     return [...agents, ...agencies];
@@ -143,7 +143,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
       >
         {selected ? (
           <>
-            <EntityIdentityBadge kind={selected.kind} name={selected.name} emoji={selected.emoji} size="sm" style={{ width: 24, height: 24, fontSize: 10 }} />
+            <EntityIdentityBadge kind={selected.kind} name={selected.name} icon={selected.icon} size="sm" style={{ width: 24, height: 24, fontSize: 10 }} />
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1, lineHeight: 1.15 }}>
               <span style={{ fontWeight: 650, minWidth: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {selected.name}
@@ -220,7 +220,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
                       }}
                       style={pickerRowStyle(active)}
                     >
-                      <EntityIdentityBadge kind={x.kind} name={x.name} emoji={x.emoji} size="sm" />
+                      <EntityIdentityBadge kind={x.kind} name={x.name} icon={x.icon} size="sm" />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                           style={{

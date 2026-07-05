@@ -6,14 +6,16 @@ export type ProjectHarnessAgent = {
   id: string;
   name: string;
   description?: string | null;
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
 };
 
 export type ProjectHarnessAgency = {
   id: string;
   name: string;
   description?: string | null;
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
   steps?: unknown[];
 };
 

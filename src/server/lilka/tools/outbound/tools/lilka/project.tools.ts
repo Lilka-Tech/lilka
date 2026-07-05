@@ -46,7 +46,7 @@ export class ProjectTools {
         group: WORKSPACE_TOOL_GROUP,
         description:
           'Retrieve a list of all projects in the workspace. ' +
-          'Returns IDs, names, icons (emojis), and summaries of linked agencies and agents. ' +
+          'Returns IDs, names, icons (icons), and summaries of linked agencies and agents. ' +
           'Use this to navigate the workspace organizational structure.',
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
@@ -65,13 +65,13 @@ export class ProjectTools {
           type: 'object',
           properties: {
             name: { type: 'string', description: 'Descriptive name for the project (e.g., "CustomerSupport", "AlphaRelease").' },
-            emoji: { type: 'string', description: 'Optional visual icon (emoji) for the project.' },
+            icon: { type: 'string', description: 'Optional visual icon (icon) for the project.' },
             description: { type: 'string', description: 'Detailed summary of the projects goal.' },
           },
           required: ['name'],
         },
-        execute: async ({ name, emoji, description }: { name: string; emoji?: string; description?: string }) => {
-          const [project, err] = await this.createProjectUseCase.execute({ name, emoji, description });
+        execute: async ({ name, icon, image, description }: { name: string; icon?: string; image?: string; description?: string }) => {
+          const [project, err] = await this.createProjectUseCase.execute({ name, icon, image, description });
           if (err || !project) throw err || new Error('Failed to create project');
           return WorkspaceToolResultHelper.build('project', 'created', {
             id: project.id,
@@ -92,13 +92,13 @@ export class ProjectTools {
           properties: {
             id: { type: 'string', description: 'The unique identifier (UUID) of the project to update.' },
             name: { type: 'string', description: 'Updated display name.' },
-            emoji: { type: 'string', description: 'Updated emoji icon.' },
+            icon: { type: 'string', description: 'Updated icon icon.' },
             description: { type: 'string', description: 'Updated description.' },
           },
           required: ['id'],
         },
-        execute: async ({ id, name, emoji, description }: { id: string; name?: string; emoji?: string; description?: string }) => {
-          const project = await this.updateProjectUseCase.execute({ id, name, emoji, description });
+        execute: async ({ id, name, icon, image, description }: { id: string; name?: string; icon?: string; image?: string; description?: string }) => {
+          const project = await this.updateProjectUseCase.execute({ id, name, icon, image, description });
           return WorkspaceToolResultHelper.build('project', 'updated', {
             id: project.id,
             name: project.name,

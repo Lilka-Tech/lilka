@@ -52,7 +52,7 @@ function mergeHarnessEntities(localItems: HarnessEntity[], remoteItems: HarnessE
     }
 
     const sameContent =
-      localItem.name === remoteItem.name && localItem.description === remoteItem.description && (localItem.emoji ?? null) === (remoteItem.emoji ?? null);
+      localItem.name === remoteItem.name && localItem.description === remoteItem.description && (localItem.icon ?? null) === (remoteItem.icon ?? null) && (localItem.image ?? null) === (remoteItem.image ?? null);
 
     if (!sameContent) {
       conflicts.push({
@@ -73,7 +73,8 @@ function mergeHarnessEntities(localItems: HarnessEntity[], remoteItems: HarnessE
 function mergeMeta(local: ProjectSnapshot, remote: ProjectSnapshot, conflicts: SnapshotSectionConflict[]): ProjectSnapshot['meta'] {
   const fields: Array<{ key: keyof ProjectSnapshot['meta']; label: string }> = [
     { key: 'name', label: 'Nome' },
-    { key: 'emoji', label: 'Emoji' },
+    { key: 'icon', label: 'Icon' },
+    { key: 'image', label: 'Image' },
     { key: 'description', label: 'Descrição' },
     { key: 'visibility', label: 'Visibilidade' },
   ];

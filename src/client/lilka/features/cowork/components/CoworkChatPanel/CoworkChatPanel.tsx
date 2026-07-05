@@ -51,7 +51,8 @@ type CoworkTarget = {
 type CoworkPickerItem = {
   id: string;
   name: string;
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
 };
 
 const COWORK_CONVERSATION_TITLE = 'Organizar pasta';
@@ -442,7 +443,7 @@ export function CoworkChatPanel({
       />
       <div style={headerStyle}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <TargetSummary kind={effectiveKind} name={selectedTarget?.name ?? null} emoji={selectedTarget?.emoji ?? null} />
+          <TargetSummary kind={effectiveKind} name={selectedTarget?.name ?? null} icon={selectedTarget?.icon ?? null} image={selectedTarget?.image ?? null} />
         </div>
         <WorkLauncherMenu onStartChat={startChat} onStartTask={startTask} allowedAgentIds={allowedAgentIds} allowedAgencyIds={allowedAgencyIds} />
         <Button variant="ghost" size="sm" iconOnly onClick={onClose} aria-label="Ocultar chat lateral" title="Ocultar chat">
@@ -654,7 +655,7 @@ function EmptyStream() {
   );
 }
 
-function TargetSummary({ kind, name, emoji }: { kind: PickerKind | null; name: string | null; emoji?: string | null }) {
+function TargetSummary({ kind, name, icon }: { kind: PickerKind | null; name: string | null; icon?: string | null; image?: string | null; }) {
   if (!kind || !name) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
@@ -665,7 +666,7 @@ function TargetSummary({ kind, name, emoji }: { kind: PickerKind | null; name: s
   }
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-      <EntityIdentityBadge kind={kind} name={name} emoji={emoji} size="sm" />
+      <EntityIdentityBadge kind={kind} name={name} icon={icon} image={image} size="sm" />
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
         <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

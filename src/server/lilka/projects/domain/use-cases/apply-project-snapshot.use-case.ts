@@ -90,7 +90,8 @@ export class ApplyProjectSnapshotUseCase {
 
       await this.projectRepository.update(projectId, {
         name: snapshot.meta.name,
-        emoji: snapshot.meta.emoji ?? null,
+        icon: snapshot.meta.icon ?? null,
+        image: snapshot.meta.image ?? null,
         description: snapshot.meta.description ?? null,
         visibility: snapshot.meta.visibility,
         linkedAgentIds,

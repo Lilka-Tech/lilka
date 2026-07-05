@@ -19,7 +19,8 @@ export class CreateProjectUseCase {
     const project = await this.repository.createWithOwnerMember(
       {
         name: input.name,
-        emoji: input.emoji ?? null,
+        icon: input.icon ?? null,
+        image: input.image ?? null,
         description: input.description ?? null,
         visibility: input.visibility,
         ownerId,

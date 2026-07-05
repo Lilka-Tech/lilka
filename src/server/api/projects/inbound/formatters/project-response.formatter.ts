@@ -4,7 +4,8 @@ export function toProjectOutput(project: ProjectEntity) {
   return {
     id: project.id,
     name: project.name,
-    emoji: project.emoji,
+    icon: project.icon,
+      image: project.image,
     description: project.description,
     visibility: project.visibility,
     ownerId: project.ownerId,

@@ -13,7 +13,7 @@ export interface ConvItemProps {
   when: string;
   /** Determines which leading icon (Agency vs Agents) and tint to render. */
   kind: ConvItemKind;
-  emoji?: string | null;
+  icon?: string | null;
   /** Highlights the row as the currently open conversation. */
   active?: boolean;
   onClick?: () => void;
@@ -23,7 +23,7 @@ export interface ConvItemProps {
  * ConvItem — sidebar row for a single conversation.
  * Mirrors mock `ConvItem` (chat-mode.jsx:124-144).
  */
-export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, active = false, onClick }: ConvItemProps) {
+export function ConvItem({ id, title, agentOrAgencyName, when, kind, icon, active = false, onClick }: ConvItemProps) {
   const safeTitle = title.trim() || 'Conversa sem título';
   const safeName = agentOrAgencyName.trim() || (kind === 'agency' ? 'Agência sem nome' : 'Agente sem nome');
   const safeWhen = when.trim() || 'sem atualização';
@@ -57,7 +57,7 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
         font: 'inherit',
       }}
     >
-      <EntityIdentityBadge kind={kind} name={badgeName} emoji={kind === 'agency' ? emoji : null} size="xs" style={{ marginTop: 2 }} />
+      <EntityIdentityBadge kind={kind} name={badgeName} icon={kind === 'agency' ? icon : null} size="xs" style={{ marginTop: 2 }} />
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div

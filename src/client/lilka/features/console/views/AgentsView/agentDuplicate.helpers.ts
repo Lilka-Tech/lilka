@@ -5,7 +5,8 @@ type AgentToolPermission = { toolId: string };
 export function buildAgentDuplicateInput(agent: AgentResponse): CreateAgentInput {
   return {
     name: `${agent.name} (cópia)`,
-    emoji: agent.emoji ?? undefined,
+    icon: agent.icon ?? undefined,
+    image: agent.image ?? undefined,
     description: agent.description,
     systemPrompt: agent.systemPrompt,
     modelId: agent.model?.id,

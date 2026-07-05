@@ -35,12 +35,12 @@ const paneChromeClassName = 'flex-1 flex flex-col min-h-0 min-w-0 relative';
 const floatingControlClassName = 'absolute top-[10px] z-20';
 const emptyStateClassName = 'flex-1 flex flex-col items-center justify-center gap-3.5 p-8';
 
-type ChatAgent = { id: string; name: string; description?: string | null; emoji?: string | null };
+type ChatAgent = { id: string; name: string; description?: string | null; icon?: string | null; image?: string | null };
 type ChatAgency = {
   id: string;
   name: string;
   description?: string | null;
-  emoji?: string | null;
+  icon?: string | null; image?: string | null;
   steps?: { name: string; agent?: { name?: string | null } | null }[];
 };
 
@@ -176,9 +176,9 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     projectScope ? scopedChatConversations : (globalConversations as unknown as ClientConversationListItem[])
   ) as ClientConversationListItem[];
   const targetIdentity = useMemo(() => {
-    const map = new Map<string, { name: string; emoji?: string | null }>();
-    for (const agent of agents) map.set(`agent:${agent.id}`, { name: agent.name, emoji: agent.emoji });
-    for (const agency of agencies) map.set(`agency:${agency.id}`, { name: agency.name, emoji: agency.emoji });
+    const map = new Map<string, { name: string; icon?: string | null; image?: string | null }>();
+    for (const agent of agents) map.set(`agent:${agent.id}`, { name: agent.name, icon: agent.icon, image: agent.image });
+    for (const agency of agencies) map.set(`agency:${agency.id}`, { name: agency.name, icon: agency.icon, image: agency.image });
     return map;
   }, [agencies, agents]);
 

@@ -5,7 +5,8 @@ import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.
 
 export const CreateProjectSchema = z.object({
   name: z.string().min(1).max(100),
-  emoji: z.string().max(10).optional(),
+  icon: z.string().max(10).optional(),
+  image: z.string().optional(),
   description: z.string().max(500).optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
@@ -14,7 +15,8 @@ export const CreateProjectSchema = z.object({
 export const UpdateProjectSchema = z.object({
   id: z.uuid(),
   name: z.string().min(1).max(100).optional(),
-  emoji: z.string().max(10).nullable().optional(),
+  icon: z.string().max(10).nullable().optional(),
+  image: z.string().nullable().optional(),
   description: z.string().max(500).nullable().optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
@@ -51,7 +53,8 @@ export const MutationRemoveConversationInput = RemoveConversationSchema;
 export const ProjectListItemResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
-  emoji: z.string().nullable().optional(),
+  icon: z.string().nullable().optional(),
+  image: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().nullable().optional(),
@@ -71,7 +74,7 @@ export const DeleteProjectResponseSchema = z.object({ success: z.boolean() });
 export const SaveRemoteProjectSchema = z.object({
   id: z.string(),
   name: z.string(),
-  emoji: z.string().nullable(),
+  icon: z.string().nullable(),
   description: z.string().nullable(),
   visibility: z.enum(ProjectVisibility),
   inviteCode: z.string().nullable().optional(),

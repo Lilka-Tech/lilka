@@ -331,7 +331,8 @@ class ProjectSyncOrchestrator {
 
     const remote = await apiTrpcClient.projectRouter.createProject.mutate({
       name: project.name,
-      emoji: project.emoji ?? null,
+      icon: project.icon ?? null,
+      image: project.image ?? null,
       description: project.description ?? null,
       visibility: 'shared',
       snapshot,
@@ -368,7 +369,8 @@ class ProjectSyncOrchestrator {
     remotes: Array<{
       id: string;
       name: string;
-      emoji: string | null;
+      icon: string | null;
+      image: string | null;
       description: string | null;
       visibility: string;
       inviteCode?: string | null;
@@ -382,7 +384,8 @@ class ProjectSyncOrchestrator {
       remotes.map((remote) => ({
         id: remote.id,
         name: remote.name,
-        emoji: remote.emoji,
+        icon: remote.icon,
+        image: remote.image,
         description: remote.description,
         visibility: remote.visibility as ProjectVisibility,
         inviteCode: remote.inviteCode ?? null,

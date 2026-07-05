@@ -6,7 +6,8 @@ export type EntityIdentityBadgeSize = 'xs' | 'sm' | 'md' | 'lg';
 export interface EntityIdentityBadgeProps {
   kind: EntityIdentityKind;
   name: string;
-  emoji?: string | null;
+  icon?: string | null;
+  image?: string | null;
   size?: EntityIdentityBadgeSize;
   title?: string;
   style?: CSSProperties;
@@ -55,9 +56,9 @@ function normalizeEntityName(name: string): string {
   return name.trim().replace(/\s+/gu, ' ');
 }
 
-export function entityIdentityLabel(name: string, emoji?: string | null): string {
-  const trimmedEmoji = emoji?.trim();
-  if (trimmedEmoji) return firstGrapheme(trimmedEmoji) || trimmedEmoji;
+export function entityIdentityLabel(name: string, icon?: string | null): string {
+  const trimmedIcon = icon?.trim();
+  if (trimmedIcon) return firstGrapheme(trimmedIcon) || trimmedIcon;
   const words = normalizeEntityName(name).split(/\s+/u).filter(Boolean);
   if (words.length === 0) return 'L';
   const first = firstGrapheme(words[0] ?? '');
@@ -66,11 +67,11 @@ export function entityIdentityLabel(name: string, emoji?: string | null): string
   return `${first}${second || fallbackSecond}`.toLocaleUpperCase('pt-BR');
 }
 
-export function EntityIdentityBadge({ kind, name, emoji, size = 'sm', title, style }: EntityIdentityBadgeProps) {
+export function EntityIdentityBadge({ kind, name, icon, image, size = 'sm', title, style }: EntityIdentityBadgeProps) {
   const dimensions = SIZE_MAP[size];
   const color = entityIdentityColor(kind);
-  const label = entityIdentityLabel(name, emoji);
-  const isEmoji = Boolean(emoji?.trim());
+  const label = entityIdentityLabel(name, icon);
+  const isIcon = Boolean(icon?.trim());
   const displayName = normalizeEntityName(name) || EMPTY_ENTITY_NAME;
   const accessibleLabel = title ?? `${ENTITY_KIND_LABEL[kind]} ${displayName}`;
 
@@ -92,11 +93,11 @@ export function EntityIdentityBadge({ kind, name, emoji, size = 'sm', title, sty
         placeItems: 'center',
         flexShrink: 0,
         overflow: 'hidden',
-        fontSize: isEmoji ? Math.round(dimensions.font * 1.15) : dimensions.font,
+        fontSize: isIcon ? Math.round(dimensions.font * 1.15) : dimensions.font,
         fontWeight: 800,
         lineHeight: 1,
-        fontFamily: isEmoji ? 'var(--lk-ff)' : 'var(--lk-ff-mono)',
-        textTransform: isEmoji ? 'none' : 'uppercase',
+        fontFamily: isIcon ? 'var(--lk-ff)' : 'var(--lk-ff-mono)',
+        textTransform: isIcon ? 'none' : 'uppercase',
         userSelect: 'none',
         ...style,
       }}

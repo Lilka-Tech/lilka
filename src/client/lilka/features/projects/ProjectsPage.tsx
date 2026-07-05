@@ -225,7 +225,7 @@ function ProjectOverviewCard({
           }}
         >
           <span aria-hidden style={{ fontSize: 17, lineHeight: 1 }}>
-            {project.emoji || '📁'}
+            {project.icon || '📁'}
           </span>
           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</span>
         </button>
@@ -233,7 +233,8 @@ function ProjectOverviewCard({
           project={{
             id: project.id,
             name: project.name,
-            emoji: project.emoji,
+            icon: project.icon,
+            image: project.image,
             description: project.description,
             localFolderPath: project.localFolderPath,
             recordingsTtlDays: project.recordingsTtlDays,

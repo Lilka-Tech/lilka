@@ -74,7 +74,7 @@ const modeButtonStyle: CSSProperties = {
 export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = false, onCreated, onError }: AgencyTaskCreateFormProps) {
   const formId = useId();
   const utils = trpc.useUtils();
-  const { agencyName, agencyEmoji, currentVersionLabel, tasks, steps, running, done, errored, refetch } = useAgencyKanban(agencyId, {
+  const { agencyName, agencyIcon, currentVersionLabel, tasks, steps, running, done, errored, refetch } = useAgencyKanban(agencyId, {
     subscribeToVisibleTasks: false,
   });
   const [input, setInput] = useState('');
@@ -150,7 +150,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   return (
     <div style={{ ...shellStyle, minWidth: 0, padding: compact ? 10 : 14, opacity: disabled ? 0.65 : 1 }} aria-busy={createTask.isPending}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <EntityIdentityBadge kind="agency" name={agencyName || 'Agência'} emoji={agencyEmoji} size="sm" />
+        <EntityIdentityBadge kind="agency" name={agencyName || 'Agência'} icon={agencyIcon} size="sm" />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {agencyName || 'Agência'}

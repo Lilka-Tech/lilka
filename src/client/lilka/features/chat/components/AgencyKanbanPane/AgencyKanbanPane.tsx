@@ -254,7 +254,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
     isActionPending,
     currentVersionLabel,
     agencyName,
-    agencyEmoji,
+    agencyIcon,
   } = useAgencyKanban(agencyId, { subscribeToVisibleTasks: true });
 
   const [open, setOpen] = useState<OpenExecutionContext | null>(null);
@@ -346,7 +346,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
             <Icon name="Menu" size="sm" />
           </Button>
         )}
-        {agencyEmoji && <span style={{ fontSize: 18 }}>{agencyEmoji}</span>}
+        {agencyIcon && <span style={{ fontSize: 18 }}>{agencyIcon}</span>}
         <span
           style={{
             fontSize: 13,

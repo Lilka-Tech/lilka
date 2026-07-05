@@ -26,7 +26,7 @@ export interface UseAgencyKanbanReturn {
   isActionPending: boolean;
   currentVersionLabel: string;
   agencyName: string;
-  agencyEmoji: string | null;
+  agencyIcon: string | null;
 }
 
 export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOptions = {}): UseAgencyKanbanReturn {
@@ -69,9 +69,9 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
 
   const steps = useMemo(() => [...((stepsQuery.data ?? []) as StepResponse[])].sort((a, b) => a.order - b.order), [stepsQuery.data]);
 
-  const agency = (agencyQuery.data ?? null) as { name?: string; emoji?: string | null } | null;
+  const agency = (agencyQuery.data ?? null) as { name?: string; icon?: string | null; image?: string | null } | null;
   const agencyName = agency?.name ?? '';
-  const agencyEmoji = agency?.emoji ?? null;
+  const agencyIcon = agency?.icon ?? null;
 
   const versions = (versionsQuery.data ?? []) as Array<{ isCurrent?: boolean; versionLabel?: string }>;
   const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
@@ -97,6 +97,6 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     isActionPending: retryMutation.isPending || cancelMutation.isPending,
     currentVersionLabel,
     agencyName,
-    agencyEmoji,
+    agencyIcon,
   };
 }

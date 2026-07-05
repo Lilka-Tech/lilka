@@ -206,7 +206,8 @@ export class ProjectRouter {
     @Input() remotes: Array<{
       id: string;
       name: string;
-      emoji: string | null;
+      icon: string | null;
+      image: string | null;
       description: string | null;
       visibility: string;
       inviteCode?: string | null;
@@ -224,7 +225,8 @@ export class ProjectRouter {
     @Input() remotes: Array<{
       id: string;
       name: string;
-      emoji: string | null;
+      icon: string | null;
+      image: string | null;
       description: string | null;
       visibility: string;
       inviteCode?: string | null;

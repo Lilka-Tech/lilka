@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 
 export interface EntityListItemProps {
-  emoji?: string | null;
-  fallbackEmoji: string;
+  icon?: string | null;
+  fallbackIcon: string;
   fallbackIcon?: IconName;
   showAvatar?: boolean;
   name: string;
@@ -83,7 +83,7 @@ function normalizeEntityText(value: string | undefined, fallback: string): strin
  * avatar plus an explicit uppercase type tag so entity lists are not mistaken
  * for conversation history (which renders via `ConvItem`).
  */
-export function EntityListItem({ emoji, fallbackEmoji, fallbackIcon, showAvatar = true, name, typeLabel, meta, active = false, onClick }: EntityListItemProps) {
+export function EntityListItem({ icon, fallbackIcon, fallbackIcon, showAvatar = true, name, typeLabel, meta, active = false, onClick }: EntityListItemProps) {
   const safeName = normalizeEntityText(name, 'Item sem nome');
   const safeTypeLabel = typeLabel ? normalizeEntityText(typeLabel, '') : '';
   const safeMeta = meta ? normalizeEntityText(meta, '') : '';
@@ -105,7 +105,7 @@ export function EntityListItem({ emoji, fallbackEmoji, fallbackIcon, showAvatar 
     >
       {showAvatar && (
         <span style={avatarStyle} aria-hidden="true">
-          {emoji || (fallbackIcon ? <Icon name={fallbackIcon} size="sm" /> : fallbackEmoji)}
+          {icon || (fallbackIcon ? <Icon name={fallbackIcon} size="sm" /> : fallbackIcon)}
         </span>
       )}
       <div style={{ flex: 1, minWidth: 0 }}>

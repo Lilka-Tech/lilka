@@ -9,7 +9,7 @@ export type AgentPickerItem = {
   id: string;
   name: string;
   description?: string | null;
-  emoji?: string | null;
+  icon?: string | null;
 };
 
 export interface AgentPickerProps {
@@ -30,7 +30,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
   const [floatingStyle, setFloatingStyle] = useState<CSSProperties | null>(null);
 
   const entries = useMemo<PickerEntry[]>(() => {
-    return agents.map((agent) => buildEntry({ id: agent.id, name: agent.name, role: agent.description || 'Agente', kind: 'agent', emoji: agent.emoji }));
+    return agents.map((agent) => buildEntry({ id: agent.id, name: agent.name, role: agent.description || 'Agente', kind: 'agent', icon: agent.icon }));
   }, [agents]);
 
   const filtered = useMemo(() => {
@@ -105,7 +105,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
       >
         {selected ? (
           <>
-            <EntityIdentityBadge kind="agent" name={selected.name} emoji={selected.emoji} size="sm" style={{ width: 22, height: 22, fontSize: 10 }} />
+            <EntityIdentityBadge kind="agent" name={selected.name} icon={selected.icon} size="sm" style={{ width: 22, height: 22, fontSize: 10 }} />
             <span style={{ fontWeight: 600, fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {selected.name}
             </span>
@@ -175,7 +175,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
                       }}
                       style={pickerRowStyle(active)}
                     >
-                      <EntityIdentityBadge kind="agent" name={entry.name} emoji={entry.emoji} size="sm" />
+                      <EntityIdentityBadge kind="agent" name={entry.name} icon={entry.icon} size="sm" />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                           style={{

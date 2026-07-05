@@ -6,7 +6,7 @@ import { FormField } from '../FormField/FormField';
 
 export interface ProjectFormValues {
   name: string;
-  emoji?: string;
+  icon?: string;
   description?: string;
   localFolderPath?: string;
   recordingsTtlDays?: number | null;
@@ -19,7 +19,7 @@ export interface ProjectFormProps {
 }
 
 const NAME_MAX = 100;
-const EMOJI_MAX = 10;
+const ICON_MAX = 10;
 const DESCRIPTION_MAX = 500;
 type ProjectFormErrors = Partial<Record<keyof ProjectFormValues, string>>;
 
@@ -36,7 +36,7 @@ const compactButtonStyle = { minHeight: 32, height: 32 };
  *
  * Fields:
  *  - name (required, max 100 chars)
- *  - emoji (optional, max 10 chars)
+ *  - icon (optional, max 10 chars)
  *  - description (optional, max 500 chars)
  *
  * Performs client-side validation before calling `onSubmit`.
@@ -45,12 +45,13 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const generatedId = useId().replace(/:/g, '');
   const fieldPrefix = `project-form-${generatedId}`;
   const nameId = `${fieldPrefix}-name`;
-  const emojiId = `${fieldPrefix}-emoji`;
+  const iconId = `${fieldPrefix}-icon`;
   const descriptionId = `${fieldPrefix}-description`;
   const descriptionHelperId = `${descriptionId}-helper`;
   const descriptionErrorId = `${descriptionId}-error`;
   const [name, setName] = useState(initialValues?.name ?? '');
-  const [emoji, setEmoji] = useState(initialValues?.emoji ?? '');
+  const [icon, setIcon] = useState(initialValues?.icon ?? '');
+  const [image, setImage] = useState(initialValues?.image ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
   const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
   const [recordingsTtlDays, setRecordingsTtlDays] = useState(initialValues?.recordingsTtlDays ? String(initialValues.recordingsTtlDays) : '');
@@ -69,7 +70,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const validate = useCallback((): boolean => {
     const next: ProjectFormErrors = {};
     const trimmed = name.trim();
-    const trimmedEmoji = emoji.trim();
+    const trimmedIcon = icon.trim();
     const trimmedDescription = description.trim();
 
     if (!trimmed) {
@@ -78,8 +79,8 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
       next.name = `Use no máximo ${NAME_MAX} caracteres no nome do projeto.`;
     }
 
-    if (trimmedEmoji.length > EMOJI_MAX) {
-      next.emoji = `Use no máximo ${EMOJI_MAX} caracteres no emoji.`;
+    if (trimmedIcon.length > ICON_MAX) {
+      next.icon = `Use no máximo ${ICON_MAX} caracteres no icon.`;
     }
 
     if (trimmedDescription.length > DESCRIPTION_MAX) {
@@ -96,7 +97,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
     setErrors(next);
     return Object.keys(next).length === 0;
-  }, [name, emoji, description, recordingsTtlDays]);
+  }, [name, icon, image, description, recordingsTtlDays]);
 
   const handleSubmit = useCallback(
     (e: FormEvent) => {
@@ -107,9 +108,9 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         name: name.trim(),
       };
 
-      const trimmedEmoji = emoji.trim();
-      if (trimmedEmoji) {
-        values.emoji = trimmedEmoji;
+      const trimmedIcon = icon.trim();
+      if (trimmedIcon) {
+        values.icon = trimmedIcon;
       }
 
       const trimmedDescription = description.trim();
@@ -131,7 +132,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
       onSubmit(values);
     },
-    [name, emoji, description, localFolderPath, recordingsTtlDays, validate, onSubmit],
+    [name, icon, image, description, localFolderPath, recordingsTtlDays, validate, onSubmit],
   );
 
   return (
@@ -151,17 +152,17 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
       />
 
       <FormField
-        id={emojiId}
-        label="Emoji"
+        id={iconId}
+        label="Icon"
         placeholder="Ex: 🚀"
-        value={emoji}
+        value={icon}
         onChange={(e) => {
-          setEmoji(e.target.value);
-          clearError('emoji');
+          setIcon(e.target.value);
+          clearError('icon');
         }}
-        maxLength={EMOJI_MAX}
-        helperText={`Opcional. Use um emoji ou texto curto, até ${EMOJI_MAX} caracteres.`}
-        errorText={errors.emoji}
+        maxLength={ICON_MAX}
+        helperText={`Opcional. Use um icon ou texto curto, até ${ICON_MAX} caracteres.`}
+        errorText={errors.icon}
       />
 
       <div className={fieldGroupClassName}>
