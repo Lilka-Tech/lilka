@@ -23,7 +23,6 @@ export const CONSOLE_NAV_ITEM: AppModeNavItem = {
 
 /** Shown on the right side of the Electron titlebar. */
 export const ELECTRON_TITLEBAR_ACTION_ITEMS: readonly AppModeNavItem[] = [
-  { id: 'inbox', label: 'Notificações', icon: 'Bell', path: '/inbox' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
 

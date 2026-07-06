@@ -162,7 +162,7 @@ app.whenReady().then(() => {
       const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
       const selected = pendingDesktopCaptureSourceId ? sources.find((source) => source.id === pendingDesktopCaptureSourceId) : sources[0];
       pendingDesktopCaptureSourceId = null;
-      callback(selected ? { video: selected } : {});
+      callback(selected ? { video: selected, audio: 'loopback' } : {});
     } catch {
       pendingDesktopCaptureSourceId = null;
       callback({});
