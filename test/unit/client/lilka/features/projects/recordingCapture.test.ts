@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import {
   captureDisplayStream,
+  captureDisplayStreams,
   composeRecordingStream,
   displaySourceFromTrack,
   emptyRecordingError,
@@ -126,14 +127,14 @@ describe('recordingCapture', () => {
       globalThis.MediaRecorder = originalMediaRecorder;
     });
 
-    it('prefers vp8 in Electron', () => {
+    it('prefers vp8 with opus in Electron', () => {
       globalThis.MediaRecorder = class {
         static isTypeSupported(type: string) {
           return type.startsWith('video/webm;codecs=vp8');
         }
       } as typeof MediaRecorder;
 
-      expect(pickRecordingMimeType(true)).toBe('video/webm;codecs=vp8');
+      expect(pickRecordingMimeType(true)).toBe('video/webm;codecs=vp8,opus');
     });
 
     it('prefers vp9 in the browser when supported', () => {
@@ -154,7 +155,7 @@ describe('recordingCapture', () => {
         new MockMediaStreamTrack('audio', 'audio-1', 'Aba'),
       ]) as unknown as MediaStream;
 
-      const composed = await composeRecordingStream(displayStream, []);
+      const composed = await composeRecordingStream([displayStream], []);
 
       expect(composed.output.getVideoTracks()).toHaveLength(1);
       expect(composed.output.getAudioTracks()).toHaveLength(1);
@@ -164,7 +165,7 @@ describe('recordingCapture', () => {
     it('mixes microphone input with the captured display stream', async () => {
       const displayStream = new MockMediaStream([new MockMediaStreamTrack('video', 'video-1', 'Tela')]) as unknown as MediaStream;
 
-      const composed = await composeRecordingStream(displayStream, [{ deviceId: 'mic-1', label: 'Microfone' }]);
+      const composed = await composeRecordingStream([displayStream], [{ deviceId: 'mic-1', label: 'Microfone' }]);
 
       expect(composed.output.getVideoTracks()).toHaveLength(1);
       expect(composed.output.getAudioTracks()).toHaveLength(1);
@@ -172,6 +173,17 @@ describe('recordingCapture', () => {
       expect(mediaDevices.getUserMedia).toHaveBeenCalledWith({
         audio: { deviceId: { exact: 'mic-1' } },
       });
+    });
+  });
+
+  describe('captureDisplayStreams', () => {
+    it('captures a single browser display when no sources are provided', async () => {
+      mediaDevices.getDisplayMedia = mock(async () => new MockMediaStream([new MockMediaStreamTrack('video', 'shared-tab', 'Aba compartilhada')]) as unknown as MediaStream);
+
+      const streams = await captureDisplayStreams(false, []);
+
+      expect(streams).toHaveLength(1);
+      expect(streams[0]?.getVideoTracks()[0]?.label).toBe('Aba compartilhada');
     });
   });
 

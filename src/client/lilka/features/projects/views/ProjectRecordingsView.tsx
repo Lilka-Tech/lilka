@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Button } from '@/client/lilka/components/ui/button';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -8,6 +8,7 @@ import { RecordingPanel } from '../components/RecordingPanel';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useSendRecordingToChat } from '../hooks/useSendRecordingToChat';
 import { getRecordingPlaybackUrl } from '../recordingUrls';
+import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
 
 const bodyStyle: CSSProperties = { flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16, padding: 16 };
 const headerStyle: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' };
@@ -60,10 +61,27 @@ export function ProjectRecordingsView() {
   const sendToChat = useSendRecordingToChat();
   const [sessions, setSessions] = useState<string[]>([]);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const managerVersion = useSyncExternalStore(
+    (listener) => globalRecordingSessionManager.subscribe(listener),
+    () => globalRecordingSessionManager.getVersion(),
+    () => 0,
+  );
 
   const recordings = recordingsQuery.data ?? [];
 
-  const addSession = () => setSessions((s) => [...s, crypto.randomUUID()]);
+  useEffect(() => {
+    const activeIds = globalRecordingSessionManager
+      .getActiveSnapshots()
+      .filter((snapshot) => snapshot.projectId === projectId)
+      .map((snapshot) => snapshot.id);
+    if (activeIds.length === 0) return;
+    setSessions((current) => {
+      const merged = new Set([...current, ...activeIds]);
+      return [...merged];
+    });
+  }, [managerVersion, projectId]);
+
+  const addSession = () => setSessions((s) => [...s, globalRecordingSessionManager.createSession(projectId)]);
   const removeSession = (id: string) => setSessions((s) => s.filter((sid) => sid !== id));
 
   const handleSaved = (sessionKey: string) => (recordingId: string) => {
@@ -88,7 +106,7 @@ export function ProjectRecordingsView() {
       </div>
 
       {sessions.map((id) => (
-        <RecordingPanel key={id} projectId={projectId} onRemove={() => removeSession(id)} onSaved={handleSaved(id)} />
+        <RecordingPanel key={id} sessionId={id} projectId={projectId} onRemove={() => removeSession(id)} onSaved={handleSaved(id)} />
       ))}
 
       {recordings.length > 0 ? (

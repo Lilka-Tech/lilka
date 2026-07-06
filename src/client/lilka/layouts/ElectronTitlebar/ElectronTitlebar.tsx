@@ -1,10 +1,11 @@
 import type { KeyboardEvent } from 'react';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
-import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
+import { trpc } from '@/client/lilka/service';
+import { ActiveRecordingsMenu } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import {
   APP_MODE_NAV_ITEMS,
   type AppModeNavItem,
@@ -17,6 +18,13 @@ import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/Ele
 interface ElectronTitlebarProps {
   activeMode: AppMode;
   onNavigate: (mode: AppMode) => void;
+  projectTitle?: string | null;
+  projectEmoji?: string | null;
+}
+
+function projectIdFromPath(pathname: string): string | null {
+  const parts = pathname.split('/').filter(Boolean);
+  return parts[0] === 'projects' && parts[1] ? parts[1] : null;
 }
 
 function TitlebarNavButton({
@@ -49,14 +57,13 @@ function TitlebarNavButton({
       >
         <span className="lk-electron-titlebar__icon-wrap">
           <Icon name={item.icon} size="sm" style={{ width: 14, height: 14 }} />
-          {item.id === 'inbox' && <InboxBadge />}
         </span>
       </button>
     </Tooltip>
   );
 }
 
-export function ElectronTitlebar({ activeMode, onNavigate }: ElectronTitlebarProps) {
+export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectEmoji }: ElectronTitlebarProps) {
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -84,7 +91,15 @@ export function ElectronTitlebar({ activeMode, onNavigate }: ElectronTitlebarPro
         ))}
       </nav>
 
+      {projectTitle ? (
+        <div className="lk-electron-titlebar__project-title" title={projectTitle}>
+          {projectEmoji ? <span aria-hidden="true">{projectEmoji}</span> : null}
+          <span>{projectTitle}</span>
+        </div>
+      ) : null}
+
       <nav className="lk-electron-titlebar__actions" aria-label="Ações da conta">
+        <ActiveRecordingsMenu />
         {ELECTRON_TITLEBAR_ACTION_ITEMS.map((item) => (
           <TitlebarNavButton key={item.id} item={item} active={item.id === activeMode} onNavigate={onNavigate} onKeyDown={handleKeyDown} />
         ))}
@@ -100,6 +115,11 @@ export function ElectronTitlebarContainer() {
   const navigate = useNavigate();
   const routeMode = appModeFromPathSegment(location.pathname.split('/').filter(Boolean)[0]);
   const activeMode = routeMode ?? mode;
+  const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
+  const projectQuery = trpc.projectRouter.queryProjectById.useQuery(
+    { id: activeProjectId ?? '' },
+    { enabled: Boolean(activeProjectId), staleTime: 30_000 },
+  );
 
   const goTo = useCallback(
     (next: AppMode) => {
@@ -125,5 +145,12 @@ export function ElectronTitlebarContainer() {
     return () => window.removeEventListener('keydown', handler);
   }, [goTo]);
 
-  return <ElectronTitlebar activeMode={activeMode} onNavigate={goTo} />;
+  return (
+    <ElectronTitlebar
+      activeMode={activeMode}
+      onNavigate={goTo}
+      projectTitle={projectQuery.data?.name ?? null}
+      projectEmoji={projectQuery.data?.emoji ?? null}
+    />
+  );
 }

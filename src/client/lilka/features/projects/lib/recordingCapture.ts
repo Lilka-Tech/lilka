@@ -14,7 +14,7 @@ type DisplayMediaAudioConstraints = MediaTrackConstraints & {
   suppressLocalAudioPlayback?: boolean;
 };
 
-const MIME_CANDIDATES_ELECTRON = ['video/webm;codecs=vp8', 'video/webm;codecs=vp8,opus', 'video/webm'];
+const MIME_CANDIDATES_ELECTRON = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm'];
 const MIME_CANDIDATES_BROWSER = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm'];
 
 export const MIN_RECORDING_BYTES = 1024;
@@ -83,7 +83,11 @@ export async function captureDisplayStream(
     }
 
     const constraints = {
-      audio: false,
+      audio: {
+        mandatory: {
+          chromeMediaSource: 'desktop',
+        },
+      },
       video: {
         mandatory: {
           chromeMediaSource: 'desktop',
@@ -110,24 +114,165 @@ export interface ComposedRecordingStream {
   output: MediaStream;
   rawStreams: MediaStream[];
   audioContext: AudioContext | null;
+  videoCleanup?: () => void;
 }
 
-export async function composeRecordingStream(displayStream: MediaStream, audioInputs: AudioInput[]): Promise<ComposedRecordingStream> {
-  const rawStreams: MediaStream[] = [displayStream];
+function computeGridLayout(count: number): { cols: number; rows: number } {
+  if (count <= 1) return { cols: 1, rows: 1 };
+  if (count === 2) return { cols: 2, rows: 1 };
+  if (count <= 4) return { cols: 2, rows: 2 };
+  const cols = Math.ceil(Math.sqrt(count));
+  const rows = Math.ceil(count / cols);
+  return { cols, rows };
+}
+
+async function waitForVideoReady(video: HTMLVideoElement): Promise<void> {
+  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return;
+  await new Promise<void>((resolve, reject) => {
+    const onReady = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error('Não foi possível preparar uma das janelas selecionadas.'));
+    };
+    const cleanup = () => {
+      video.removeEventListener('loadeddata', onReady);
+      video.removeEventListener('error', onError);
+    };
+    video.addEventListener('loadeddata', onReady);
+    video.addEventListener('error', onError);
+  });
+}
+
+export function compositeDisplayVideoStreams(
+  streams: MediaStream[],
+  fps = 15,
+): { stream: MediaStream; cleanup: () => void } {
+  if (streams.length === 0) {
+    throw new Error('Nenhuma fonte de vídeo selecionada.');
+  }
+
+  const videos = streams.map((stream) => {
+    const video = document.createElement('video');
+    video.srcObject = stream;
+    video.muted = true;
+    video.playsInline = true;
+    return video;
+  });
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Não foi possível compor as janelas selecionadas.');
+  }
+
+  const { cols, rows } = computeGridLayout(streams.length);
+  const cellWidth = 960;
+  const cellHeight = 540;
+  canvas.width = cellWidth * cols;
+  canvas.height = cellHeight * rows;
+
+  let rafId = 0;
+  const draw = () => {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let index = 0; index < videos.length; index += 1) {
+      const video = videos[index];
+      if (!video) continue;
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      const x = col * cellWidth;
+      const y = row * cellHeight;
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        ctx.drawImage(video, x, y, cellWidth, cellHeight);
+      }
+    }
+    rafId = requestAnimationFrame(draw);
+  };
+
+  const outputStream = canvas.captureStream(fps);
+  let started = false;
+
+  const start = async () => {
+    await Promise.all(
+      videos.map(async (video) => {
+        await video.play();
+        await waitForVideoReady(video);
+      }),
+    );
+    if (started) return;
+    started = true;
+    draw();
+  };
+
+  void start();
+
+  return {
+    stream: outputStream,
+    cleanup: () => {
+      started = false;
+      cancelAnimationFrame(rafId);
+      for (const video of videos) {
+        video.pause();
+        video.srcObject = null;
+      }
+    },
+  };
+}
+
+export async function captureDisplayStreams(
+  isElectronEnv: boolean,
+  sources: DesktopSource[],
+  audioPreference: DisplayAudioCapturePreference = 'include',
+): Promise<MediaStream[]> {
+  if (sources.length === 0) {
+    if (isElectronEnv) return [];
+    return [await captureDisplayStream(false, null, audioPreference)];
+  }
+
+  const streams: MediaStream[] = [];
+  for (const source of sources) {
+    streams.push(await captureDisplayStream(isElectronEnv, source, audioPreference));
+  }
+  return streams;
+}
+
+export async function composeRecordingStream(displayStreams: MediaStream[], audioInputs: AudioInput[]): Promise<ComposedRecordingStream> {
+  const rawStreams: MediaStream[] = [...displayStreams];
   const output = new MediaStream();
 
-  const videoTrack = displayStream.getVideoTracks()[0];
+  if (displayStreams.length === 0) {
+    throw new Error('A fonte selecionada não retornou vídeo.');
+  }
+
+  let videoTrack: MediaStreamTrack;
+  let videoCleanup: (() => void) | undefined;
+
+  if (displayStreams.length === 1) {
+    videoTrack = displayStreams[0]!.getVideoTracks()[0]!;
+  } else {
+    const composite = compositeDisplayVideoStreams(displayStreams);
+    videoCleanup = composite.cleanup;
+    videoTrack = composite.stream.getVideoTracks()[0]!;
+    rawStreams.push(composite.stream);
+  }
+
   if (!videoTrack) {
     throw new Error('A fonte selecionada não retornou vídeo.');
   }
   output.addTrack(videoTrack);
 
-  const displayAudioTracks = displayStream.getAudioTracks();
+  const displayAudioTracks =
+    displayStreams.length <= 1
+      ? displayStreams.flatMap((stream) => stream.getAudioTracks())
+      : (displayStreams[0]?.getAudioTracks() ?? []);
   if (audioInputs.length === 0) {
     for (const track of displayAudioTracks) {
       output.addTrack(track);
     }
-    return { output, rawStreams, audioContext: null };
+    return { output, rawStreams, audioContext: null, videoCleanup };
   }
 
   const audioContext = new AudioContext();
@@ -148,7 +293,7 @@ export async function composeRecordingStream(displayStream: MediaStream, audioIn
     output.addTrack(mixedTrack);
   }
 
-  return { output, rawStreams, audioContext };
+  return { output, rawStreams, audioContext, videoCleanup };
 }
 
 export function stopMediaRecorder(recorder: MediaRecorder, chunks: Blob[]): Promise<Blob> {

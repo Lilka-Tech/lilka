@@ -1,8 +1,7 @@
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Button } from '@/client/lilka/components/ui/button';
 import { isElectron } from '@/client/lilka/lib/electron';
-import type { DesktopSource } from '@/client/lilka/types/electron';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { useRecordingSession } from '../hooks/useRecordingSession';
 import { DesktopSourcePicker } from './DesktopSourcePicker';
@@ -26,6 +25,7 @@ const micItemStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap
 const chipsStyle: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 12, color: 'var(--lk-fg-2)' };
 const chipStyle: CSSProperties = { padding: '2px 8px', background: 'var(--lk-bg-3)', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 4 };
 const errorStyle: CSSProperties = { fontSize: 12, color: 'var(--lk-err, #ef4444)' };
+const hintStyle: CSSProperties = { fontSize: 11.5, color: 'var(--lk-fg-3)' };
 
 function formatDuration(ms: number) {
   const s = Math.floor(ms / 1000);
@@ -34,39 +34,56 @@ function formatDuration(ms: number) {
   return `${h > 0 ? `${h}:` : ''}${(m % 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
-export function RecordingPanel({ projectId, onRemove, onSaved }: { projectId: string; onRemove: () => void; onSaved?: (recordingId: string) => void }) {
-  const { state, elapsedMs, error, displaySource, audioInputs, selectDisplay, toggleAudioInput, startRecording, stopRecording } = useRecordingSession(
-    projectId,
-    { onSaved },
-  );
+export function RecordingPanel({
+  sessionId,
+  projectId,
+  onRemove,
+  onSaved,
+}: {
+  sessionId: string;
+  projectId: string;
+  onRemove: () => void;
+  onSaved?: (recordingId: string) => void;
+}) {
+  const {
+    state,
+    elapsedMs,
+    error,
+    displaySources,
+    audioInputs,
+    toggleDisplaySource,
+    removeDisplaySource,
+    toggleAudioInput,
+    startRecording,
+    pauseRecording,
+    resumeRecording,
+    stopRecording,
+  } = useRecordingSession(sessionId, { onSaved });
   const { audioDevices, permission, requestPermission } = useMediaDevices();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const electron = isElectron();
   const isRecording = state === 'recording';
+  const isPaused = state === 'paused';
   const isSaving = state === 'saving';
-  const isBusy = isRecording || isSaving;
-  const canRecord = electron ? displaySource !== null : true;
-  const selectedAudioIds = new Set(audioInputs.map((input) => input.deviceId));
-
-  const handleSelectSource = (source: DesktopSource) => {
-    selectDisplay(source);
-    setPickerOpen(false);
-  };
+  const isBusy = isRecording || isPaused || isSaving;
+  const canRecord = electron ? displaySources.length > 0 : true;
+  const selectedAudioIds = useMemo(() => new Set(audioInputs.map((input) => input.deviceId)), [audioInputs]);
+  const selectedDisplayIds = useMemo(() => new Set(displaySources.map((source) => source.id)), [displaySources]);
 
   return (
-    <div style={isRecording ? recordingPanelStyle : panelStyle}>
+    <div style={isRecording || isPaused ? recordingPanelStyle : panelStyle}>
       <div style={panelHeaderStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {isRecording && <span style={pulseStyle} />}
-          <span style={{ fontSize: 13, fontWeight: 600, color: isRecording ? '#ef4444' : 'var(--lk-fg)' }}>
-            {isRecording ? 'Gravando' : isSaving ? 'Salvando…' : 'Nova sessão'}
+          {(isRecording || isPaused) && <span style={pulseStyle} />}
+          <span style={{ fontSize: 13, fontWeight: 600, color: isRecording || isPaused ? '#ef4444' : 'var(--lk-fg)' }}>
+            {isRecording ? 'Gravando' : isPaused ? 'Pausada' : isSaving ? 'Salvando…' : 'Nova sessão'}
           </span>
-          {isRecording && <span style={timerStyle}>{formatDuration(elapsedMs)}</span>}
+          {(isRecording || isPaused) && <span style={timerStyle}>{formatDuration(elapsedMs)}</span>}
         </div>
         <button
           type="button"
-          onClick={isRecording ? undefined : onRemove}
+          onClick={isRecording || isPaused ? undefined : onRemove}
           disabled={isBusy}
           title={isBusy ? 'Pare a gravação antes de fechar' : 'Fechar'}
           style={{ background: 'none', border: 'none', cursor: isBusy ? 'not-allowed' : 'pointer', color: 'var(--lk-fg-3)', opacity: isBusy ? 0.4 : 1 }}
@@ -78,28 +95,48 @@ export function RecordingPanel({ projectId, onRemove, onSaved }: { projectId: st
       {!isBusy && (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={sectionLabelStyle}>Tela / Janela</span>
-            <div style={rowStyle}>
+            <span style={sectionLabelStyle}>Telas / Janelas</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {electron ? (
-                <Button variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
-                  <Icon name="Film" size="sm" /> {displaySource ? 'Trocar fonte' : 'Selecionar tela/janela'}
-                </Button>
+                <>
+                  <div style={rowStyle}>
+                    <Button variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
+                      <Icon name="Plus" size="sm" /> {displaySources.length > 0 ? 'Adicionar janela' : 'Selecionar tela/janela'}
+                    </Button>
+                    {displaySources.length > 1 ? <span style={hintStyle}>As janelas serão compostas lado a lado no vídeo final.</span> : null}
+                  </div>
+                  {displaySources.length > 0 ? (
+                    <div style={chipsStyle}>
+                      {displaySources.map((source) => (
+                        <span key={source.id} style={chipStyle}>
+                          <Icon name={source.isScreen ? 'Film' : 'Box'} size="sm" /> {source.name}
+                          <button
+                            type="button"
+                            onClick={() => removeDisplaySource(source.id)}
+                            aria-label={`Remover ${source.name}`}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-fg-3)', padding: 0, display: 'inline-flex' }}
+                          >
+                            <Icon name="X" size="sm" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span style={hintStyle}>Selecione uma ou mais janelas para incluir na gravação.</span>
+                  )}
+                </>
               ) : (
-                <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>A tela será escolhida ao iniciar. Microfone é opcional.</span>
-              )}
-              {displaySource && (
-                <span style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
-                  <Icon name={displaySource.isScreen ? 'Film' : 'Box'} size="sm" /> {displaySource.name}
-                </span>
+                <span style={hintStyle}>A tela será escolhida ao iniciar. Você pode adicionar microfones abaixo.</span>
               )}
             </div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={sectionLabelStyle}>Microfones</span>
+            <span style={hintStyle}>Selecione uma ou mais entradas de áudio.</span>
             {permission !== 'granted' ? (
               <Button variant="outline" size="sm" onClick={() => void requestPermission()}>
-                <Icon name="Music" size="sm" /> Adicionar microfone
+                <Icon name="Music" size="sm" /> Permitir microfones
               </Button>
             ) : audioDevices.length === 0 ? (
               <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Nenhum microfone encontrado.</span>
@@ -121,13 +158,13 @@ export function RecordingPanel({ projectId, onRemove, onSaved }: { projectId: st
         </>
       )}
 
-      {(isRecording || isSaving) && (
+      {(isRecording || isPaused || isSaving) && (
         <div style={chipsStyle}>
-          {displaySource && (
-            <span style={chipStyle}>
-              <Icon name={displaySource.isScreen ? 'Film' : 'Box'} size="sm" /> {displaySource.name}
+          {displaySources.map((source) => (
+            <span key={source.id} style={chipStyle}>
+              <Icon name={source.isScreen ? 'Film' : 'Box'} size="sm" /> {source.name}
             </span>
-          )}
+          ))}
           {audioInputs.map((input) => (
             <span key={input.deviceId} style={chipStyle}>
               <Icon name="Music" size="sm" /> {input.label}
@@ -143,16 +180,35 @@ export function RecordingPanel({ projectId, onRemove, onSaved }: { projectId: st
           <Button variant="destructive" size="sm" onClick={() => void startRecording()} disabled={!canRecord}>
             <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'currentColor', marginRight: 6 }} /> Gravar
           </Button>
-        ) : isRecording ? (
-          <Button variant="outline" size="sm" onClick={() => void stopRecording()}>
-            <span style={{ width: 10, height: 10, background: 'currentColor', marginRight: 6 }} /> Parar
-          </Button>
+        ) : isRecording || isPaused ? (
+          <>
+            <Button variant="outline" size="sm" onClick={() => (isPaused ? void resumeRecording() : pauseRecording())}>
+              {isPaused ? (
+                <>
+                  <Icon name="PlayO" size="sm" /> Retomar
+                </>
+              ) : (
+                <>
+                  <span style={{ display: 'inline-flex', gap: 2, alignItems: 'center', marginRight: 6 }}>
+                    <span style={{ width: 2, height: 10, background: 'currentColor', borderRadius: 1 }} />
+                    <span style={{ width: 2, height: 10, background: 'currentColor', borderRadius: 1 }} />
+                  </span>
+                  Pausar
+                </>
+              )}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void stopRecording()}>
+              <Icon name="Square" size="sm" /> Finalizar
+            </Button>
+          </>
         ) : (
           <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Processando o vídeo…</span>
         )}
       </div>
 
-      {pickerOpen && <DesktopSourcePicker onSelect={handleSelectSource} onClose={() => setPickerOpen(false)} />}
+      {pickerOpen ? (
+        <DesktopSourcePicker selectedSourceIds={selectedDisplayIds} onToggle={toggleDisplaySource} onClose={() => setPickerOpen(false)} />
+      ) : null}
     </div>
   );
 }

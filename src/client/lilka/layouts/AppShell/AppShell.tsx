@@ -7,7 +7,9 @@ import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
-import { RecordingIndicator } from '@/client/lilka/features/projects/components/RecordingIndicator';
+import { ActiveRecordingsMenu } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
+import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
+import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
 import { isElectron } from '@/client/lilka/lib/electron';
@@ -88,7 +90,9 @@ export function AppShell() {
         <WorkspaceChromeProvider>
           <AppModeProvider>
             <ChatShellProvider>
-              <AppShellRoutes />
+              <GlobalRecordingProvider>
+                <AppShellRoutes />
+              </GlobalRecordingProvider>
             </ChatShellProvider>
           </AppModeProvider>
         </WorkspaceChromeProvider>
@@ -119,7 +123,8 @@ function AppShellRoutes() {
   return (
     <>
       <ModeRouteSync />
-      <RecordingIndicator />
+      <RecordingNavigationGuard />
+      {!isElectron() ? <ActiveRecordingsMenu variant="floating" /> : null}
       <div className="lk-shell" style={shellStyle}>
         <AppModeRail />
         <div style={routeContainerStyle}>
