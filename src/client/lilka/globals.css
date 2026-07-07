@@ -723,6 +723,10 @@ body[data-electron="true"] [contenteditable="true"] {
   border-radius: 4px;
 }
 
+.lk-project-card:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

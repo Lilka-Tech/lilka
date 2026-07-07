@@ -130,7 +130,8 @@ const cardStyle: CSSProperties = {
   boxShadow: 'var(--lk-sh-1)',
   cursor: 'pointer',
   transition: 'border-color 120ms ease, box-shadow 120ms ease, transform 80ms ease',
-  outline: 'none',
+  outline: '0 none',
+  WebkitTapHighlightColor: 'transparent',
 };
 
 const cardHoverStyle: CSSProperties = {
@@ -201,6 +202,8 @@ function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResp
       aria-label={`Projeto ${project.name}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onFocus={() => {}}
+      onBlur={() => setHovered(false)}
       onClick={() => onOpen(project.id)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -210,6 +213,7 @@ function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResp
       }}
       tabIndex={0}
       role="button"
+      className="lk-project-card"
     >
       <div style={cardHeaderStyle}>
         <div style={{ ...projectNameStyle, flex: '1 1 auto' }}>
