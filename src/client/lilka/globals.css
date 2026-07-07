@@ -727,6 +727,12 @@ body[data-electron="true"] [contenteditable="true"] {
   outline: none;
 }
 
+.lk-project-card:focus {
+  outline: none;
+  box-shadow: var(--lk-sh-1);
+  border-color: var(--lk-border);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
