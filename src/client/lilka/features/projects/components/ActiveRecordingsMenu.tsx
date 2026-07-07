@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo, useSyncExternalStore } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
@@ -248,16 +248,60 @@ export function ActiveRecordingsMenu({ variant = 'titlebar' }: ActiveRecordingsM
     );
   }
 
+  return <TitlebarRecordingsDropdown activeSnapshots={activeSnapshots} projectNames={projectNames} />;
+}
+
+function TitlebarRecordingsDropdown({
+  activeSnapshots,
+  projectNames,
+}: {
+  activeSnapshots: ReturnType<typeof globalRecordingSessionManager.getActiveSnapshots>;
+  projectNames: Map<string, string>;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
   return (
-    <details className="lk-electron-titlebar__recordings-menu">
-      <summary className="lk-electron-titlebar__item" aria-label="Gravações em andamento">
-        <span className="lk-electron-titlebar__icon-wrap">
-          <Icon name="Film" size="sm" style={{ width: 14, height: 14 }} />
-          <span style={badgeStyle}>{activeSnapshots.length}</span>
-        </span>
-      </summary>
-      <RecordingsPanel activeSnapshots={activeSnapshots} projectNames={projectNames} panelPositionStyle={{}} />
-    </details>
+    <div ref={containerRef} style={{ position: 'relative', display: 'inline-flex' }}>
+      <Tooltip label="Gravações em andamento">
+        <button
+          className="lk-electron-titlebar__item"
+          type="button"
+          aria-label="Gravações em andamento"
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <span className="lk-electron-titlebar__icon-wrap">
+            <Icon name="Film" size="sm" style={{ width: 14, height: 14 }} />
+            <span style={badgeStyle}>{activeSnapshots.length}</span>
+          </span>
+        </button>
+      </Tooltip>
+      {open ? (
+        <RecordingsPanel
+          activeSnapshots={activeSnapshots}
+          projectNames={projectNames}
+          panelPositionStyle={{ position: 'absolute', top: 'calc(100% + 6px)', right: 0 }}
+        />
+      ) : null}
+    </div>
   );
 }
 
