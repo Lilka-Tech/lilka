@@ -87,8 +87,12 @@ describe('recordingCapture', () => {
       });
     });
 
-    it('disables display audio in Electron', () => {
-      expect(getDisplayMediaOptions(true)).toEqual({ video: true, audio: false });
+    it('requests desktop loopback audio in Electron', () => {
+      expect(getDisplayMediaOptions(true)).toEqual({ video: true, audio: true });
+    });
+
+    it('can disable display audio in Electron', () => {
+      expect(getDisplayMediaOptions(true, 'exclude')).toEqual({ video: true, audio: false });
     });
   });
 

@@ -82,7 +82,10 @@ export function ProjectRecordingsView() {
   }, [managerVersion, projectId]);
 
   const addSession = () => setSessions((s) => [...s, globalRecordingSessionManager.createSession(projectId)]);
-  const removeSession = (id: string) => setSessions((s) => s.filter((sid) => sid !== id));
+  const removeSession = (id: string) => {
+    globalRecordingSessionManager.removeSession(id);
+    setSessions((s) => s.filter((sid) => sid !== id));
+  };
 
   const handleSaved = (sessionKey: string) => (recordingId: string) => {
     removeSession(sessionKey);

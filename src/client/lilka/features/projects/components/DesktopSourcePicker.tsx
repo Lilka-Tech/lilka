@@ -99,7 +99,7 @@ export function DesktopSourcePicker({ selectedSourceIds, onToggle, onClose }: De
       style={overlayStyle}
       role="dialog"
       aria-modal="true"
-      onClick={(event) => event.target === event.currentTarget && onClose()}
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
       onKeyDown={(event) => event.key === 'Escape' && onClose()}
     >
       <div style={dialogStyle}>
@@ -134,13 +134,7 @@ export function DesktopSourcePicker({ selectedSourceIds, onToggle, onClose }: De
             {[...screens, ...windows].map((source) => {
               const selected = selectedSourceIds.has(source.id);
               return (
-                <button
-                  key={source.id}
-                  type="button"
-                  style={selected ? selectedCardStyle : cardStyle}
-                  aria-pressed={selected}
-                  onClick={() => onToggle(source)}
-                >
+                <button key={source.id} type="button" style={selected ? selectedCardStyle : cardStyle} aria-pressed={selected} onClick={() => onToggle(source)}>
                   {source.thumbnail ? <img src={source.thumbnail} style={thumbStyle} alt="" /> : <div style={thumbStyle} />}
                   <span style={labelRowStyle}>
                     <Icon name={selected ? 'Check' : source.isScreen ? 'Film' : 'Box'} size="sm" />
@@ -154,7 +148,9 @@ export function DesktopSourcePicker({ selectedSourceIds, onToggle, onClose }: De
 
         <div style={footerStyle}>
           <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
-            {selectedCount === 0 ? 'Nenhuma fonte selecionada' : `${selectedCount} fonte${selectedCount === 1 ? '' : 's'} selecionada${selectedCount === 1 ? '' : 's'}`}
+            {selectedCount === 0
+              ? 'Nenhuma fonte selecionada'
+              : `${selectedCount} fonte${selectedCount === 1 ? '' : 's'} selecionada${selectedCount === 1 ? '' : 's'}`}
           </span>
           <Button variant="default" size="sm" onClick={onClose}>
             Concluir

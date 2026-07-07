@@ -3,9 +3,9 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { ProjectActionsMenu, type ProjectActionsMenuProject } from './components/ProjectActionsMenu';
-import { ProjectSyncIndicator } from './components/ProjectSyncIndicator';
+import { isElectron } from '@/client/lilka/lib/electron';
 import { projectWorkspacePath, writeProjectLastTab } from './projectWorkspaceStorage';
+import { globalRecordingSessionManager } from './state/globalRecordingSessionManager';
 import type { ProjectWorkspaceTab } from './types';
 
 const headerStyle: CSSProperties = {
@@ -28,9 +28,6 @@ const headerSideStyle: CSSProperties = {
 
 const projectTitleStyle: CSSProperties = {
   justifySelf: 'center',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 6,
   maxWidth: 'min(420px, 42vw)',
   minWidth: 0,
   fontSize: 13,
@@ -46,7 +43,6 @@ const tabsStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 4,
-  flexWrap: 'wrap',
   minWidth: 0,
 };
 
@@ -72,35 +68,22 @@ const activeTabStyle: CSSProperties = {
   border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
 };
 
-const BASE_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
+const PRIMARY_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
   { id: 'chat', label: 'Chat', icon: 'Chat' },
   { id: 'code', label: 'Código', icon: 'Code' },
-  { id: 'cowork', label: 'Arquivos', icon: 'Cowork' },
-  { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
-  { id: 'memories', label: 'Memórias', icon: 'DB' },
-  { id: 'recordings', label: 'Gravações', icon: 'PlayO' },
-];
-
-const SHARED_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
-  { id: 'providers', label: 'Recursos', icon: 'Sparkles' },
   { id: 'settings', label: 'Configurações', icon: 'Settings' },
 ];
 
 export interface ProjectWorkspaceChromeProps {
   projectId: string;
   projectName: string;
-  projectEmoji?: string | null;
   activeTab: ProjectWorkspaceTab;
-  isShared?: boolean;
-  /** Full project used by the actions menu (edit / delete). */
-  project?: ProjectActionsMenuProject;
 }
 
-export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, activeTab, isShared = false, project }: ProjectWorkspaceChromeProps) {
+export function ProjectWorkspaceChrome({ projectId, projectName, activeTab }: ProjectWorkspaceChromeProps) {
   const navigate = useNavigate();
   const { codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
-  const tabs = isShared ? [...BASE_TABS, ...SHARED_TABS] : BASE_TABS;
-  const actionsProject: ProjectActionsMenuProject = project ?? { id: projectId, name: projectName, emoji: projectEmoji };
+  const electron = isElectron();
 
   return (
     <header style={headerStyle}>
@@ -116,13 +99,9 @@ export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, a
           >
             <Icon name="Menu" size="sm" />
           </Button>
-        ) : (
-          <Button variant="ghost" size="sm" onClick={() => navigate('/projects')} aria-label="Voltar para lista de projetos">
-            <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
-          </Button>
-        )}
+        ) : null}
         <nav style={tabsStyle} aria-label="Superfícies do projeto">
-          {tabs.map((tab) => (
+          {PRIMARY_TABS.map((tab) => (
             <NavLink
               key={tab.id}
               to={projectWorkspacePath(projectId, tab.id)}
@@ -137,14 +116,27 @@ export function ProjectWorkspaceChrome({ projectId, projectName, projectEmoji, a
         </nav>
       </div>
 
-      <h1 style={projectTitleStyle} title={projectName}>
-        {projectEmoji ? <span aria-hidden="true">{projectEmoji}</span> : null}
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{projectName}</span>
-      </h1>
+      {!electron ? (
+        <h1 style={projectTitleStyle} title={projectName}>
+          {projectName}
+        </h1>
+      ) : (
+        <span aria-hidden="true" />
+      )}
 
       <div style={{ ...headerSideStyle, justifyContent: 'flex-end' }}>
-        <ProjectSyncIndicator projectId={projectId} />
-        <ProjectActionsMenu project={actionsProject} size="md" onDeleted={() => navigate('/projects')} />
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          onClick={() => {
+            globalRecordingSessionManager.createSession(projectId);
+            navigate(projectWorkspacePath(projectId, 'settings'));
+          }}
+          aria-label="Iniciar gravação"
+        >
+          <Icon name="Record" size="sm" style={{ color: 'var(--lk-err, #ef4444)' }} />
+        </Button>
       </div>
     </header>
   );

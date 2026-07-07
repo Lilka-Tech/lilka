@@ -1,18 +1,14 @@
 import type { CSSProperties, KeyboardEvent } from 'react';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
-import { isElectron } from '@/client/lilka/lib/electron';
-import {
-  appModeFromPathSegment,
-  appModePath,
-  WEB_APP_MODE_NAV_ITEMS,
-} from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { appModeFromPathSegment, appModePath, WEB_APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { ElectronTitlebarContainer } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
+import { isElectron } from '@/client/lilka/lib/electron';
 
-export { appModeFromPathSegment, appModePath, APP_MODE_NAV_ITEMS, WEB_APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+export { APP_MODE_NAV_ITEMS, appModeFromPathSegment, appModePath, WEB_APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 
 const itemStyle: CSSProperties = {
   minWidth: 52,
@@ -46,6 +42,17 @@ export function AppModeRail() {
   const routeMode = appModeFromPathSegment(location.pathname.split('/').filter(Boolean)[0]);
   const activeMode = routeMode ?? mode;
 
+  const isInsideProject = useMemo(() => {
+    const parts = location.pathname.split('/').filter(Boolean);
+    return parts[0] === 'projects' && Boolean(parts[1]);
+  }, [location.pathname]);
+
+  // When inside a project, show X (exit) icon instead of FolderOpen for the projects button
+  const navItems = useMemo(() => {
+    if (!isInsideProject) return WEB_APP_MODE_NAV_ITEMS;
+    return WEB_APP_MODE_NAV_ITEMS.map((item) => (item.id === 'projects' ? { ...item, icon: 'X' as const, label: 'Sair do projeto' } : item));
+  }, [isInsideProject]);
+
   const goTo = useCallback(
     (next: AppMode) => {
       setMode(next);
@@ -59,11 +66,11 @@ export function AppModeRail() {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       event.preventDefault();
       const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-      const total = WEB_APP_MODE_NAV_ITEMS.length;
-      const nextMode = WEB_APP_MODE_NAV_ITEMS[(currentIndex + delta + total) % total]?.id;
+      const total = navItems.length;
+      const nextMode = navItems[(currentIndex + delta + total) % total]?.id;
       if (nextMode) goTo(nextMode);
     },
-    [goTo],
+    [goTo, navItems],
   );
 
   useEffect(() => {
@@ -73,14 +80,14 @@ export function AppModeRail() {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
-      const nextMode = WEB_APP_MODE_NAV_ITEMS[Number(match[1]) - 1]?.id;
+      const nextMode = navItems[Number(match[1]) - 1]?.id;
       if (!nextMode) return;
       event.preventDefault();
       goTo(nextMode);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [goTo]);
+  }, [goTo, navItems]);
 
   if (isElectron()) {
     return <ElectronTitlebarContainer />;
@@ -90,8 +97,8 @@ export function AppModeRail() {
     <div className="lk-app-mode-dock-shell" data-auto-hide="true">
       <aside className="lk-app-mode-dock" aria-label="Navegação principal">
         <nav className="lk-app-mode-dock__nav">
-          {WEB_APP_MODE_NAV_ITEMS.map((item, index) => {
-            const active = item.id === activeMode;
+          {navItems.map((item, index) => {
+            const active = item.id === activeMode && !(isInsideProject && item.id === 'projects');
             return (
               <button
                 key={item.id}

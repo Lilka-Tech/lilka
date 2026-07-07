@@ -6,7 +6,6 @@ import { FormField } from '../FormField/FormField';
 
 export interface ProjectFormValues {
   name: string;
-  emoji?: string;
   description?: string;
   localFolderPath?: string;
   recordingsTtlDays?: number | null;
@@ -19,7 +18,6 @@ export interface ProjectFormProps {
 }
 
 const NAME_MAX = 100;
-const EMOJI_MAX = 10;
 const DESCRIPTION_MAX = 500;
 type ProjectFormErrors = Partial<Record<keyof ProjectFormValues, string>>;
 
@@ -36,7 +34,6 @@ const compactButtonStyle = { minHeight: 32, height: 32 };
  *
  * Fields:
  *  - name (required, max 100 chars)
- *  - emoji (optional, max 10 chars)
  *  - description (optional, max 500 chars)
  *
  * Performs client-side validation before calling `onSubmit`.
@@ -45,12 +42,10 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const generatedId = useId().replace(/:/g, '');
   const fieldPrefix = `project-form-${generatedId}`;
   const nameId = `${fieldPrefix}-name`;
-  const emojiId = `${fieldPrefix}-emoji`;
   const descriptionId = `${fieldPrefix}-description`;
   const descriptionHelperId = `${descriptionId}-helper`;
   const descriptionErrorId = `${descriptionId}-error`;
   const [name, setName] = useState(initialValues?.name ?? '');
-  const [emoji, setEmoji] = useState(initialValues?.emoji ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
   const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
   const [recordingsTtlDays, setRecordingsTtlDays] = useState(initialValues?.recordingsTtlDays ? String(initialValues.recordingsTtlDays) : '');
@@ -69,17 +64,12 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const validate = useCallback((): boolean => {
     const next: ProjectFormErrors = {};
     const trimmed = name.trim();
-    const trimmedEmoji = emoji.trim();
     const trimmedDescription = description.trim();
 
     if (!trimmed) {
       next.name = 'Informe um nome para salvar o projeto.';
     } else if (trimmed.length > NAME_MAX) {
       next.name = `Use no máximo ${NAME_MAX} caracteres no nome do projeto.`;
-    }
-
-    if (trimmedEmoji.length > EMOJI_MAX) {
-      next.emoji = `Use no máximo ${EMOJI_MAX} caracteres no emoji.`;
     }
 
     if (trimmedDescription.length > DESCRIPTION_MAX) {
@@ -96,7 +86,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
     setErrors(next);
     return Object.keys(next).length === 0;
-  }, [name, emoji, description, recordingsTtlDays]);
+  }, [name, description, recordingsTtlDays]);
 
   const handleSubmit = useCallback(
     (e: FormEvent) => {
@@ -106,11 +96,6 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
       const values: ProjectFormValues = {
         name: name.trim(),
       };
-
-      const trimmedEmoji = emoji.trim();
-      if (trimmedEmoji) {
-        values.emoji = trimmedEmoji;
-      }
 
       const trimmedDescription = description.trim();
       if (trimmedDescription) {
@@ -131,7 +116,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
       onSubmit(values);
     },
-    [name, emoji, description, localFolderPath, recordingsTtlDays, validate, onSubmit],
+    [name, description, localFolderPath, recordingsTtlDays, validate, onSubmit],
   );
 
   return (
@@ -148,20 +133,6 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         maxLength={NAME_MAX}
         errorText={errors.name}
         autoFocus
-      />
-
-      <FormField
-        id={emojiId}
-        label="Emoji"
-        placeholder="Ex: 🚀"
-        value={emoji}
-        onChange={(e) => {
-          setEmoji(e.target.value);
-          clearError('emoji');
-        }}
-        maxLength={EMOJI_MAX}
-        helperText={`Opcional. Use um emoji ou texto curto, até ${EMOJI_MAX} caracteres.`}
-        errorText={errors.emoji}
       />
 
       <div className={fieldGroupClassName}>

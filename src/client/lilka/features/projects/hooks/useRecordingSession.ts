@@ -4,6 +4,7 @@ import { globalRecordingSessionManager } from '../state/globalRecordingSessionMa
 export type { AudioInput } from '../lib/recordingCapture';
 
 interface UseRecordingSessionOptions {
+  projectId: string;
   onSaved?: (recordingId: string) => void;
 }
 
@@ -15,19 +16,17 @@ function useRecordingManagerVersion() {
   );
 }
 
-export function useRecordingSession(sessionId: string, options: UseRecordingSessionOptions = {}) {
-  const { onSaved } = options;
+export function useRecordingSession(sessionId: string, options: UseRecordingSessionOptions) {
+  const { projectId, onSaved } = options;
   useRecordingManagerVersion();
+
+  useEffect(() => {
+    globalRecordingSessionManager.ensureSession(sessionId, projectId);
+  }, [sessionId, projectId]);
 
   useEffect(() => {
     globalRecordingSessionManager.setOnSaved(sessionId, onSaved);
   }, [sessionId, onSaved]);
-
-  useEffect(() => {
-    return () => {
-      globalRecordingSessionManager.removeSession(sessionId);
-    };
-  }, [sessionId]);
 
   const snapshot = globalRecordingSessionManager.getSnapshot(sessionId);
 

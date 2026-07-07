@@ -28,7 +28,12 @@ export function pickRecordingMimeType(isElectronEnv: boolean): string | undefine
 }
 
 export function getDisplayMediaOptions(isElectronEnv: boolean, audioPreference: DisplayAudioCapturePreference = 'include'): DisplayMediaStreamOptions {
-  if (isElectronEnv || audioPreference === 'exclude') return { video: true, audio: false };
+  if (audioPreference === 'exclude') return { video: true, audio: false };
+
+  if (isElectronEnv) {
+    // Electron's setDisplayMediaRequestHandler supplies desktop loopback when audio is requested.
+    return { video: true, audio: true };
+  }
 
   const audio: DisplayMediaAudioConstraints = {
     systemAudio: 'include',

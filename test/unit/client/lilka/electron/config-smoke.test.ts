@@ -79,4 +79,9 @@ describe('electron-builder.yml configuration', () => {
   it('contains the correct productName', () => {
     expect(yml).toMatch(/^productName:\s*Lilka$/m);
   });
+
+  it('contains macOS audio capture usage descriptions', () => {
+    expect(yml).toMatch(/NSAudioCaptureUsageDescription:/);
+    expect(yml).toMatch(/NSMicrophoneUsageDescription:/);
+  });
 });

@@ -147,7 +147,7 @@ function RecordingsPanel({
             <div style={metaStyle}>
               <button
                 type="button"
-                onClick={() => navigate(projectWorkspacePath(snapshot.projectId, 'recordings'))}
+                onClick={() => navigate(projectWorkspacePath(snapshot.projectId, 'settings'))}
                 style={{ ...projectStyle, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
                 title={`Abrir gravações de ${projectName}`}
               >

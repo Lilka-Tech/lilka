@@ -4,7 +4,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
-import { trpc } from '@/client/lilka/service';
 import { ActiveRecordingsMenu } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import {
   APP_MODE_NAV_ITEMS,
@@ -14,12 +13,13 @@ import {
   ELECTRON_TITLEBAR_ACTION_ITEMS,
 } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
+import { trpc } from '@/client/lilka/service';
 
 interface ElectronTitlebarProps {
   activeMode: AppMode;
   onNavigate: (mode: AppMode) => void;
   projectTitle?: string | null;
-  projectEmoji?: string | null;
+  isInsideProject?: boolean;
 }
 
 function projectIdFromPath(pathname: string): string | null {
@@ -63,7 +63,7 @@ function TitlebarNavButton({
   );
 }
 
-export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectEmoji }: ElectronTitlebarProps) {
+export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, isInsideProject }: ElectronTitlebarProps) {
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -76,14 +76,20 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, project
     [onNavigate],
   );
 
+  // When inside a project, show X (exit) icon instead of FolderOpen for the projects button
+  const navItems = useMemo(() => {
+    if (!isInsideProject) return APP_MODE_NAV_ITEMS;
+    return APP_MODE_NAV_ITEMS.map((item) => (item.id === 'projects' ? { ...item, icon: 'X' as const, label: 'Sair do projeto' } : item));
+  }, [isInsideProject]);
+
   return (
     <div className="lk-electron-titlebar">
       <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label="Navegação principal">
-        {APP_MODE_NAV_ITEMS.map((item, index) => (
+        {navItems.map((item, index) => (
           <TitlebarNavButton
             key={item.id}
             item={item}
-            active={item.id === activeMode}
+            active={item.id === activeMode && !isInsideProject}
             shortcutIndex={index}
             onNavigate={onNavigate}
             onKeyDown={handleKeyDown}
@@ -93,7 +99,6 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, project
 
       {projectTitle ? (
         <div className="lk-electron-titlebar__project-title" title={projectTitle}>
-          {projectEmoji ? <span aria-hidden="true">{projectEmoji}</span> : null}
           <span>{projectTitle}</span>
         </div>
       ) : null}
@@ -116,10 +121,7 @@ export function ElectronTitlebarContainer() {
   const routeMode = appModeFromPathSegment(location.pathname.split('/').filter(Boolean)[0]);
   const activeMode = routeMode ?? mode;
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
-  const projectQuery = trpc.projectRouter.queryProjectById.useQuery(
-    { id: activeProjectId ?? '' },
-    { enabled: Boolean(activeProjectId), staleTime: 30_000 },
-  );
+  const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
 
   const goTo = useCallback(
     (next: AppMode) => {
@@ -146,11 +148,6 @@ export function ElectronTitlebarContainer() {
   }, [goTo]);
 
   return (
-    <ElectronTitlebar
-      activeMode={activeMode}
-      onNavigate={goTo}
-      projectTitle={projectQuery.data?.name ?? null}
-      projectEmoji={projectQuery.data?.emoji ?? null}
-    />
+    <ElectronTitlebar activeMode={activeMode} onNavigate={goTo} projectTitle={projectQuery.data?.name ?? null} isInsideProject={Boolean(activeProjectId)} />
   );
 }

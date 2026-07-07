@@ -8,4 +8,5 @@ export abstract class ProjectRepository {
   abstract markPendingSyncPush(id: string): Promise<void>;
   abstract clearPendingSyncPush(id: string): Promise<void>;
   abstract delete(id: string): Promise<void>;
+  abstract clearAllEmojis(): Promise<void>;
 }

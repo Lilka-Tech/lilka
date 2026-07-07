@@ -31,13 +31,19 @@ export class GoalRepositoryAdapter implements GoalRepository {
     return result;
   }
 
+  async findByConversationId(_conversationId: string): Promise<GoalEntity | null> {
+    // TODO: implement once GoalEntity has a conversationId column
+    return null;
+  }
+
   async findRunnable(): Promise<GoalEntity[]> {
-    this.logger.info('input={}');
     const result = await this.repo.find({
       where: { status: 'active' },
       order: { updatedAt: 'ASC' },
     });
-    this.logger.info(`completed count=${result.length}`);
+    if (result.length > 0) {
+      this.logger.info(`findRunnable completed count=${result.length}`);
+    }
     return result;
   }
 

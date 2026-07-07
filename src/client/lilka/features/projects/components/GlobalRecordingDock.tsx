@@ -142,7 +142,7 @@ export function GlobalRecordingDock() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate(projectWorkspacePath(snapshot.projectId, 'recordings'))}
+                onClick={() => navigate(projectWorkspacePath(snapshot.projectId, 'settings'))}
                 aria-label={`Abrir gravações de ${projectName}`}
               >
                 Abrir

@@ -6,31 +6,41 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { GoalEntity, GoalIterationRecord } from '../entities/goal.entity';
 import { GoalRepository } from '../repositories/goal.repository';
+import { GoalEventService } from './goal-event.service';
 import { GoalOutputEvaluator } from './goal-output-evaluator.service';
 
 @Injectable()
 export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly advancing = new Set<string>();
-  private interval: NodeJS.Timeout | null = null;
+  private abortController: AbortController | null = null;
+  private watchdogTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly goalRepository: GoalRepository,
     private readonly createTaskUseCase: CreateTaskUseCase,
     private readonly taskRepository: TaskRepository,
     private readonly evaluator: GoalOutputEvaluator,
+    private readonly goalEvents: GoalEventService,
     @InjectPinoLogger(GoalRunnerService.name)
     private readonly logger: PinoLogger,
   ) {}
 
   onApplicationBootstrap(): void {
-    this.interval = setInterval(() => {
-      this.tick().catch((error) => this.logger.error(`Goal runner tick failed: ${error instanceof Error ? error.stack || error.message : String(error)}`));
-    }, 5000);
-    this.interval.unref?.();
+    this.abortController = new AbortController();
+    void this.runEventLoop(this.abortController.signal);
+    void this.bootstrapActiveGoals();
+    // Watchdog: periodically check if active goals' tasks have completed (fallback for missed events)
+    this.watchdogTimer = setInterval(() => {
+      this.checkPendingTasks().catch((err) => this.logger.error(`Watchdog error: ${err instanceof Error ? err.message : String(err)}`));
+    }, 30_000);
+    this.watchdogTimer.unref?.();
   }
 
   onApplicationShutdown(): void {
-    if (this.interval) clearInterval(this.interval);
+    this.abortController?.abort();
+    this.abortController = null;
+    if (this.watchdogTimer) clearInterval(this.watchdogTimer);
+    this.watchdogTimer = null;
   }
 
   async start(goalId: string): Promise<GoalEntity | null> {
@@ -39,13 +49,43 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
     if (goal.status === 'paused') {
       await this.goalRepository.update({ id: goal.id, status: 'active' });
     }
-    return this.advance(goal.id);
+    this.goalEvents.notifyAdvanceNeeded(goalId);
+    return this.goalRepository.findById(goalId);
   }
 
-  async tick(): Promise<void> {
-    const goals = await this.goalRepository.findRunnable();
-    for (const goal of goals) {
-      await this.advance(goal.id);
+  private async bootstrapActiveGoals(): Promise<void> {
+    try {
+      const active = await this.goalRepository.findRunnable();
+      for (const goal of active) {
+        this.goalEvents.notifyAdvanceNeeded(goal.id);
+      }
+      if (active.length > 0) {
+        this.logger.info(`Bootstrap: ${active.length} active goals queued for advance`);
+      }
+    } catch (error) {
+      this.logger.error(`Bootstrap failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private async runEventLoop(signal: AbortSignal): Promise<void> {
+    try {
+      for await (const event of this.goalEvents.subscribe(signal)) {
+        if (event.type === 'goal.advance-needed') {
+          await this.advance(event.goalId);
+        }
+      }
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') {
+        this.logger.error(`Event loop error: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  }
+
+  private async checkPendingTasks(): Promise<void> {
+    const active = await this.goalRepository.findRunnable();
+    const withTasks = active.filter((goal) => goal.currentTaskId);
+    for (const goal of withTasks) {
+      this.goalEvents.notifyAdvanceNeeded(goal.id);
     }
   }
 
@@ -58,29 +98,33 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
 
       if (!goal.currentTaskId) {
         if (goal.iterationCount >= goal.maxIterations) {
-          return this.goalRepository.update({
+          const updated = await this.goalRepository.update({
             id: goal.id,
             status: 'failed',
             lastDecisionReason: `Loop limit reached before creating a new iteration (${goal.iterationCount}/${goal.maxIterations}).`,
           });
+          if (updated) this.goalEvents.notifyUpdated(updated);
+          return updated;
         }
         return this.createNextIteration(goal, this.buildInitialInput(goal));
       }
 
       const task = await this.taskRepository.findById(goal.currentTaskId);
       if (!task) {
-        return this.goalRepository.update({
+        const updated = await this.goalRepository.update({
           id: goal.id,
           status: 'blocked',
           lastDecisionReason: `Current task ${goal.currentTaskId} was not found.`,
         });
+        if (updated) this.goalEvents.notifyUpdated(updated);
+        return updated;
       }
 
       if (task.status === TaskStatus.PENDING || task.status === TaskStatus.RUNNING) return goal;
 
       const iterations = this.markCurrentIteration(goal, task.status, task.output ?? null);
       if (task.status === TaskStatus.CANCELLED) {
-        return this.goalRepository.update({
+        const updated = await this.goalRepository.update({
           id: goal.id,
           status: 'cancelled',
           currentTaskId: null,
@@ -88,10 +132,12 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
           iterations,
           lastDecisionReason: `Task ${task.id} was cancelled.`,
         });
+        if (updated) this.goalEvents.notifyUpdated(updated);
+        return updated;
       }
 
       if (task.status === TaskStatus.FAILED) {
-        return this.goalRepository.update({
+        const updated = await this.goalRepository.update({
           id: goal.id,
           status: 'blocked',
           currentTaskId: null,
@@ -100,12 +146,14 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
           lastDecisionReason: `Task ${task.id} failed.`,
           summary: task.output ?? goal.summary,
         });
+        if (updated) this.goalEvents.notifyUpdated(updated);
+        return updated;
       }
 
       const decision = this.evaluator.evaluate(task.output);
       const decidedIterations = this.markCurrentIteration(goal, task.status, task.output ?? null, decision.decision);
       if (decision.decision === 'complete') {
-        return this.goalRepository.update({
+        const updated = await this.goalRepository.update({
           id: goal.id,
           status: 'completed',
           currentTaskId: null,
@@ -114,9 +162,11 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
           summary: decision.summary ?? task.output ?? goal.summary,
           lastDecisionReason: decision.reason,
         });
+        if (updated) this.goalEvents.notifyUpdated(updated);
+        return updated;
       }
       if (decision.decision === 'blocked' || decision.decision === 'failed') {
-        return this.goalRepository.update({
+        const updated = await this.goalRepository.update({
           id: goal.id,
           status: decision.decision === 'failed' ? 'failed' : 'blocked',
           currentTaskId: null,
@@ -125,6 +175,8 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
           summary: decision.summary ?? task.output ?? goal.summary,
           lastDecisionReason: decision.reason,
         });
+        if (updated) this.goalEvents.notifyUpdated(updated);
+        return updated;
       }
 
       const updatedGoal = {
@@ -137,7 +189,7 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
       };
 
       if (goal.iterationCount >= goal.maxIterations) {
-        return this.goalRepository.update({
+        const updated = await this.goalRepository.update({
           id: goal.id,
           status: 'failed',
           currentTaskId: null,
@@ -146,6 +198,8 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
           summary: updatedGoal.summary,
           lastDecisionReason: `Loop limit reached (${goal.iterationCount}/${goal.maxIterations}) without completion.`,
         });
+        if (updated) this.goalEvents.notifyUpdated(updated);
+        return updated;
       }
 
       return this.createNextIteration(updatedGoal, this.buildFollowUpInput(updatedGoal, task.output ?? ''));
@@ -164,7 +218,9 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
       context: goal.context ?? undefined,
     });
     if (!task) {
-      return this.goalRepository.update({ id: goal.id, status: 'blocked', lastDecisionReason: 'Failed to create the next goal task.' });
+      const updated = await this.goalRepository.update({ id: goal.id, status: 'blocked', lastDecisionReason: 'Failed to create the next goal task.' });
+      if (updated) this.goalEvents.notifyUpdated(updated);
+      return updated;
     }
 
     const iterations = [
@@ -177,7 +233,7 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
       } satisfies GoalIterationRecord,
     ];
 
-    return this.goalRepository.update({
+    const updated = await this.goalRepository.update({
       id: goal.id,
       status: 'active',
       currentTaskId: task.id,
@@ -187,6 +243,8 @@ export class GoalRunnerService implements OnApplicationBootstrap, OnApplicationS
       summary: goal.summary ?? null,
       lastDecisionReason: `Created iteration ${nextIteration}/${goal.maxIterations}.`,
     });
+    if (updated) this.goalEvents.notifyUpdated(updated);
+    return updated;
   }
 
   private markCurrentIteration(goal: GoalEntity, taskStatus: string, output: string | null, decision?: GoalIterationRecord['decision']): GoalIterationRecord[] {

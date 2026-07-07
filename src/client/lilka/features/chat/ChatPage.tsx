@@ -31,7 +31,6 @@ import { uploadAttachments } from './uploadAttachments';
 const rootClassName = 'flex-1 flex min-h-0 min-w-0 bg-bg';
 const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0 bg-bg';
 const paneChromeClassName = 'flex-1 flex flex-col min-h-0 min-w-0 relative';
-const floatingControlClassName = 'absolute top-[10px] z-20';
 const emptyStateClassName = 'flex-1 flex flex-col items-center justify-center gap-3.5 p-8';
 
 type ChatAgent = { id: string; name: string; description?: string | null; emoji?: string | null };
@@ -742,7 +741,7 @@ function EmptyState({
   isSidebarCollapsed,
   onExpandSidebar,
   agents,
-  agencies,
+  agencies: _agencies,
   selectedAgentId,
   onSelectedAgentChange,
   initialTarget = null,
@@ -754,7 +753,6 @@ function EmptyState({
   onDraftAttachmentsChange,
 }: EmptyStateProps) {
   const [target, setTarget] = useState<AgentAgencyPickerValue | null>(initialTarget);
-  const hasAvailableTarget = agents.length > 0 || agencies.length > 0;
 
   useEffect(() => {
     if (initialTarget) setTarget(initialTarget);
@@ -790,30 +788,12 @@ function EmptyState({
             <Icon name="Menu" size="sm" />
           </Button>
         )}
-        <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)' }}>
-          Nova conversa
-        </span>
+        <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)' }}>Nova conversa</span>
       </div>
-      <div className={emptyStateClassName} style={{ flex: 1, overflowY: 'auto' }}>
-        <div className="grid grid-cols-2 gap-2 max-w-[440px] w-full">
-          {[
-            { icon: '📎', title: 'Multimodal', desc: 'Envie imagens, áudio e documentos junto com suas mensagens' },
-            { icon: '🔧', title: 'Ferramentas', desc: 'Agentes executam código, acessam arquivos e navegam na web' },
-            { icon: '🧠', title: 'Memória', desc: 'Preferências e decisões são lembradas entre conversas' },
-            { icon: '🤝', title: 'Multi-agentes', desc: 'Agências orquestram equipes de agentes em pipelines' },
-          ].map((cap) => (
-            <div key={cap.title} className="bg-panel border border-border rounded-md p-3 flex flex-col gap-1">
-              <span className="text-[20px] leading-none">{cap.icon}</span>
-              <span className="text-[13px] font-bold text-fg">{cap.title}</span>
-              <span className="text-xs text-fg-muted leading-tight">{cap.desc}</span>
-            </div>
-          ))}
-        </div>
-        <div className="text-[12.5px] text-fg-muted text-center max-w-[360px]">
-          {hasAvailableTarget
-            ? 'Escolha um agente ou agência no composer, descreva o trabalho e mantenha o histórico aqui.'
-            : 'Nenhum assistente está disponível. Crie ou vincule um agente ou agência antes de iniciar.'}
-        </div>
+      <div
+        className={emptyStateClassName}
+        style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}
+      >
         <div className="w-[300px] max-w-[90vw]">
           <AgentAgencyPicker
             value={target}

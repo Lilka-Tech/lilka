@@ -10,11 +10,7 @@ import type { ProjectWorkspaceTab } from './types';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
 import { ProjectCoworkPage } from './views/ProjectCoworkPage';
-import { ProjectHarnessView } from './views/ProjectHarnessView';
-import { ProjectMemoriesView } from './views/ProjectMemoriesView';
-import { ProjectProvidersView } from './views/ProjectProvidersView';
-import { ProjectRecordingsView } from './views/ProjectRecordingsView';
-import { ProjectSettingsView } from './views/ProjectSettingsView';
+import { ProjectSettingsPage } from './views/ProjectSettingsPage';
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -42,17 +38,9 @@ const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'cowork'])
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
-  if (
-    segment === 'chat' ||
-    segment === 'code' ||
-    segment === 'cowork' ||
-    segment === 'harness' ||
-    segment === 'memories' ||
-    segment === 'providers' ||
-    segment === 'recordings' ||
-    segment === 'settings'
-  )
-    return segment;
+  if (segment === 'chat' || segment === 'code' || segment === 'cowork' || segment === 'settings') return segment;
+  // Legacy routes map to settings
+  if (segment === 'harness' || segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'settings';
   return 'chat';
 }
 
@@ -119,19 +107,19 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
 function TransientRoutes() {
   return (
     <Routes>
-      <Route path="harness" element={<ProjectHarnessView />} />
-      <Route path="memories" element={<ProjectMemoriesView />} />
-      <Route path="browser" element={<Navigate to="../providers" replace />} />
-      <Route path="providers/*" element={<ProjectProvidersView />} />
-      <Route path="recordings" element={<ProjectRecordingsView />} />
-      <Route path="settings" element={<ProjectSettingsView />} />
+      <Route path="settings" element={<ProjectSettingsPage />} />
+      <Route path="harness" element={<Navigate to="../settings" replace />} />
+      <Route path="memories" element={<Navigate to="../settings" replace />} />
+      <Route path="recordings" element={<Navigate to="../settings" replace />} />
+      <Route path="providers/*" element={<Navigate to="../settings" replace />} />
+      <Route path="browser" element={<Navigate to="../settings" replace />} />
     </Routes>
   );
 }
 
 function ProjectWorkspaceShell() {
   const location = useLocation();
-  const { projectId, project, scope, isShared, isLoading, isError, error } = useActiveProject();
+  const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
   const activeTab = activeTabFromPath(location.pathname);
   const isPersistentTab = PERSISTENT_TABS.has(activeTab);
 
@@ -173,21 +161,7 @@ function ProjectWorkspaceShell() {
 
   return (
     <div style={shellStyle}>
-      <ProjectWorkspaceChrome
-        projectId={projectId}
-        projectName={project.name}
-        projectEmoji={project.emoji}
-        activeTab={activeTab}
-        isShared={isShared}
-        project={{
-          id: projectId,
-          name: project.name,
-          emoji: project.emoji,
-          description: project.description,
-          localFolderPath: project.localFolderPath,
-          recordingsTtlDays: project.recordingsTtlDays,
-        }}
-      />
+      <ProjectWorkspaceChrome projectId={projectId} projectName={project.name} activeTab={activeTab} />
       <div style={bodyStyle}>
         {/* Persistent surfaces for Chat/Code/Cowork */}
         <PersistentProjectSurfaces activeTab={activeTab} />

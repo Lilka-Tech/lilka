@@ -141,7 +141,7 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
         {
           id: project.id,
           name: values.name,
-          emoji: values.emoji ?? null,
+          emoji: null,
           description: values.description ?? null,
           localFolderPath: values.localFolderPath ?? null,
           recordingsTtlDays: values.recordingsTtlDays ?? null,
@@ -269,7 +269,6 @@ export function ProjectActionsMenu({ project, onDeleted, align = 'right', size =
               <ProjectForm
                 initialValues={{
                   name: project.name,
-                  emoji: project.emoji ?? '',
                   description: project.description ?? '',
                   localFolderPath: project.localFolderPath ?? '',
                   recordingsTtlDays: project.recordingsTtlDays ?? null,
