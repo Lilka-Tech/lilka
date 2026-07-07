@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { isElectron } from '@/client/lilka/lib/electron';
+import { trpc } from '@/client/lilka/service';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { useDesktopSources } from '../hooks/useDesktopSources';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
@@ -152,17 +153,33 @@ const recordButtonStyle: CSSProperties = {
 };
 
 interface RecordingSetupModalProps {
-  projectId: string;
+  projectId?: string;
   onClose: () => void;
 }
 
-export function RecordingSetupModal({ projectId, onClose }: RecordingSetupModalProps) {
+const selectStyle: CSSProperties = {
+  width: '100%',
+  height: 36,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg)',
+  padding: '0 10px',
+  fontSize: 12.5,
+  outline: 'none',
+};
+
+export function RecordingSetupModal({ projectId: initialProjectId, onClose }: RecordingSetupModalProps) {
   const electron = isElectron();
   const { audioDevices, permission, requestPermission } = useMediaDevices();
   const desktopSources = useDesktopSources();
   const sources = electron ? desktopSources : { sources: [] as never[], loading: false };
   const [selectedSourceIds, setSelectedSourceIds] = useState<Set<string>>(new Set());
   const [selectedMicIds, setSelectedMicIds] = useState<Set<string>>(new Set());
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(initialProjectId ?? '');
+
+  const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
+  const projects = projectsQuery.data ?? [];
 
   const toggleSource = useCallback((id: string) => {
     setSelectedSourceIds((prev) => {
@@ -182,10 +199,11 @@ export function RecordingSetupModal({ projectId, onClose }: RecordingSetupModalP
     });
   }, []);
 
-  const canStart = electron ? selectedSourceIds.size > 0 : true;
+  const canStart = (electron ? selectedSourceIds.size > 0 : true) && Boolean(selectedProjectId);
 
   const handleStart = useCallback(() => {
-    const sessionId = globalRecordingSessionManager.createSession(projectId);
+    if (!selectedProjectId) return;
+    const sessionId = globalRecordingSessionManager.createSession(selectedProjectId);
     // Configure sources on the session using the manager's API
     for (const id of selectedSourceIds) {
       const source = sources.sources.find((s) => s.id === id);
@@ -198,7 +216,7 @@ export function RecordingSetupModal({ projectId, onClose }: RecordingSetupModalP
     // Start the actual recording
     void globalRecordingSessionManager.startRecording(sessionId);
     onClose();
-  }, [projectId, selectedSourceIds, selectedMicIds, sources.sources, audioDevices, onClose]);
+  }, [selectedProjectId, selectedSourceIds, selectedMicIds, sources.sources, audioDevices, onClose]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -228,6 +246,22 @@ export function RecordingSetupModal({ projectId, onClose }: RecordingSetupModalP
         </div>
 
         <div style={bodyStyle}>
+          {/* Project selector */}
+          <section>
+            <div style={sectionLabelStyle}>Projeto</div>
+            <select
+              value={selectedProjectId}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
+              style={selectStyle}
+              aria-label="Selecionar projeto"
+            >
+              <option value="">Selecione um projeto</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </section>
+
           {/* Desktop Sources */}
           {electron ? (
             <section>

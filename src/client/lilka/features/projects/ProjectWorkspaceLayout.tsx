@@ -4,9 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
-import { RecordingSetupModal } from './components/RecordingSetupModal';
 import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
-import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 import { writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
 import { ProjectChatPage } from './views/ProjectChatPage';
@@ -125,14 +123,6 @@ function ProjectWorkspaceShell() {
   const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
   const activeTab = activeTabFromPath(location.pathname);
   const isPersistentTab = PERSISTENT_TABS.has(activeTab);
-  const [recordingModalOpen, setRecordingModalOpen] = useState(false);
-
-  // Listen for global recording modal event from titlebar/dock
-  useEffect(() => {
-    const handler = () => setRecordingModalOpen(true);
-    window.addEventListener(OPEN_RECORDING_MODAL_EVENT, handler);
-    return () => window.removeEventListener(OPEN_RECORDING_MODAL_EVENT, handler);
-  }, []);
 
   // Persist last visited tab
   useEffect(() => {
@@ -179,9 +169,6 @@ function ProjectWorkspaceShell() {
         {/* Transient routes for other tabs (only render when a non-persistent tab is active) */}
         {!isPersistentTab && <TransientRoutes />}
       </div>
-      {recordingModalOpen && (
-        <RecordingSetupModal projectId={projectId} onClose={() => setRecordingModalOpen(false)} />
-      )}
     </div>
   );
 }
