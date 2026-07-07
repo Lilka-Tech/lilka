@@ -4,25 +4,14 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { getElectronAPI, isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
+import { HarnessSection } from '../../components/HarnessSection';
 import { RecordingPanel } from '../../components/RecordingPanel';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import { harnessEntityGridStyle, harnessRecordingCardStyle } from '../../harnessUiShared';
 import { useSendRecordingToChat } from '../../hooks/useSendRecordingToChat';
 import { getRecordingPlaybackUrl } from '../../recordingUrls';
 import { globalRecordingSessionManager } from '../../state/globalRecordingSessionManager';
 
-const sectionStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
-const headerStyle: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', minWidth: 0 };
-const hintStyle: CSSProperties = { fontSize: 11.5, color: 'var(--lk-fg-3)' };
-const gridStyle: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 8 };
-const cardStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-sm)',
-  padding: 12,
-  background: 'var(--lk-bg-2)',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-};
 const cardTitleStyle: CSSProperties = {
   fontSize: 13,
   fontWeight: 600,
@@ -35,7 +24,6 @@ const metaRowStyle: CSSProperties = { display: 'flex', gap: 12, fontSize: 12, co
 const sourcesRowStyle: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap' };
 const sourceChipStyle: CSSProperties = { fontSize: 11, padding: '2px 8px', borderRadius: 999, background: 'var(--lk-bg-3)', color: 'var(--lk-fg-2)' };
 const actionsRowStyle: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto' };
-const sectionTitleStyle: CSSProperties = { margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', minWidth: 0 };
 
 function formatDuration(ms: number) {
   const s = Math.floor(ms / 1000);
@@ -98,27 +86,27 @@ export function ProjectRecordingsSection() {
   };
 
   return (
-    <div style={sectionStyle}>
-      <div style={headerStyle}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <h2 style={sectionTitleStyle}>Gravações</h2>
-          <span style={hintStyle}>Cada sessão gera um vídeo. Inicie várias sessões para gravar telas diferentes em paralelo.</span>
-        </div>
+    <HarnessSection
+      id="harness-recordings"
+      icon="PlayO"
+      title="Gravações"
+      description="Cada sessão gera um vídeo. Inicie várias sessões para gravar telas diferentes em paralelo."
+      actions={
         <Button variant="outline" size="sm" onClick={addSession}>
           <Icon name="Plus" size="sm" /> Nova gravação
         </Button>
-      </div>
-
+      }
+    >
       {sessions.map((id) => (
         <RecordingPanel key={id} sessionId={id} projectId={projectId} onRemove={() => removeSession(id)} onSaved={handleSaved(id)} />
       ))}
 
       {recordings.length > 0 ? (
-        <div style={gridStyle}>
+        <div style={harnessEntityGridStyle}>
           {recordings.map((rec) => {
             const playbackUrl = getRecordingPlaybackUrl(projectId, rec.filename);
             return (
-              <div key={rec.id} style={cardStyle}>
+              <div key={rec.id} style={harnessRecordingCardStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <span style={cardTitleStyle} title={rec.name}>
                     {rec.name}
@@ -196,9 +184,9 @@ export function ProjectRecordingsSection() {
           title="Nenhuma gravação"
           description="Inicie uma nova sessão para capturar sua tela e microfones."
           actions={[{ label: 'Nova gravação', variant: 'primary', onClick: addSession }]}
-          density="fill"
+          density="inline"
         />
       ) : null}
-    </div>
+    </HarnessSection>
   );
 }

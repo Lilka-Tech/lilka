@@ -75,30 +75,37 @@ const STATUS_LABELS: Record<ImprovementProposalStatus, string> = {
 };
 
 type FilterStatus = 'all' | ImprovementProposalStatus;
-type Tab = 'proposals' | 'automation';
+export type ImprovementViewTab = 'proposals' | 'automation';
 
 const tabs: TopBarTabDef[] = [
   { id: 'proposals', label: 'Propostas' },
   { id: 'automation', label: 'Automação' },
 ];
 
+export const improvementViewTabs = tabs;
+
 export interface ImprovementsViewProps {
   initialProposalId?: string | null;
+  embedded?: boolean;
+  activeTab?: ImprovementViewTab;
 }
 
-export function ImprovementsView({ initialProposalId = null }: ImprovementsViewProps) {
-  const [tab, setTab] = useState<Tab>(initialProposalId ? 'proposals' : 'proposals');
+export function ImprovementsView({ initialProposalId = null, embedded = false, activeTab: controlledTab }: ImprovementsViewProps) {
+  const [internalTab, setInternalTab] = useState<ImprovementViewTab>(initialProposalId ? 'proposals' : 'proposals');
+  const tab = controlledTab ?? internalTab;
 
   return (
     <section style={improvementPanelStyle} aria-label="Melhorias">
-      <TopBar
-        icon="Sparkles"
-        title="Melhorias"
-        subtitle="Propostas evidence-based do Improvement Manager para prompts, skills e agências."
-        tabs={tabs}
-        activeTab={tab}
-        onTabChange={(id) => setTab(id as Tab)}
-      />
+      {!embedded ? (
+        <TopBar
+          icon="Sparkles"
+          title="Melhorias"
+          subtitle="Propostas evidence-based do Improvement Manager para prompts, skills e agências."
+          tabs={tabs}
+          activeTab={tab}
+          onTabChange={(id) => setInternalTab(id as ImprovementViewTab)}
+        />
+      ) : null}
       {tab === 'proposals' ? <ImprovementProposalsTab initialProposalId={initialProposalId} /> : null}
       {tab === 'automation' ? <ImprovementAutomationTab /> : null}
     </section>

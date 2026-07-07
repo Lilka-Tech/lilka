@@ -8,6 +8,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 
 const rootStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
+const embeddedRootStyle: CSSProperties = { ...rootStyle, width: '100%' };
 const bodyStyle: CSSProperties = { flex: 1, minHeight: 0, overflowY: 'auto', padding: 16, display: 'grid', gap: 12 };
 const formStyle: CSSProperties = {
   display: 'grid',
@@ -96,7 +97,11 @@ function formatDate(value: Date | string | null | undefined) {
   return new Date(value).toLocaleString();
 }
 
-export function BrowserSessionsView() {
+export interface BrowserSessionsViewProps {
+  embedded?: boolean;
+}
+
+export function BrowserSessionsView({ embedded = false }: BrowserSessionsViewProps) {
   const utils = trpc.useUtils();
   const sessionsQuery = trpc.browseSessionRouter.queryBrowseSessions.useQuery();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
@@ -194,8 +199,8 @@ export function BrowserSessionsView() {
   };
 
   return (
-    <section style={rootStyle} aria-label="Sessões Browser">
-      <TopBar icon="Web" title="Sessões Browser" subtitle="Sessões persistidas para automação via browse CLI." />
+    <section style={embedded ? embeddedRootStyle : rootStyle} aria-label="Sessões Browser">
+      {!embedded ? <TopBar icon="Web" title="Sessões Browser" subtitle="Sessões persistidas para automação via browse CLI." /> : null}
       <div style={bodyStyle}>
         <div style={formStyle}>
           <label style={fieldStyle}>

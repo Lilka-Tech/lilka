@@ -1,17 +1,10 @@
-import type { CSSProperties } from 'react';
 import { BrowserSessionsView } from '@/client/lilka/features/console/views/BrowserSessionsView';
-
-const sectionStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  minWidth: 0,
-};
+import { HarnessSection } from '../../components/HarnessSection';
 
 export function ProjectBrowserSessionsSection() {
   return (
-    <div style={sectionStyle}>
-      <BrowserSessionsView />
-    </div>
+    <HarnessSection id="harness-browser" variant="panel" icon="Web" title="Sessões Browser" description="Sessões persistidas para automação via browse CLI.">
+      <BrowserSessionsView embedded />
+    </HarnessSection>
   );
 }

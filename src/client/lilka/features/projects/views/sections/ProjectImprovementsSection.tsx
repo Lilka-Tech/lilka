@@ -1,17 +1,22 @@
-import type { CSSProperties } from 'react';
-import { ImprovementsView } from '@/client/lilka/features/console/views/ImprovementsView';
-
-const sectionStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  minWidth: 0,
-};
+import { useState } from 'react';
+import { ImprovementsView, type ImprovementViewTab, improvementViewTabs } from '@/client/lilka/features/console/views/ImprovementsView';
+import { HarnessSection } from '../../components/HarnessSection';
 
 export function ProjectImprovementsSection() {
+  const [tab, setTab] = useState<ImprovementViewTab>('proposals');
+
   return (
-    <div style={sectionStyle}>
-      <ImprovementsView />
-    </div>
+    <HarnessSection
+      id="harness-improvements"
+      variant="panel"
+      icon="Sparkles"
+      title="Melhorias"
+      description="Propostas evidence-based do Improvement Manager para prompts, skills e agências."
+      tabs={improvementViewTabs}
+      activeTab={tab}
+      onTabChange={(id) => setTab(id as ImprovementViewTab)}
+    >
+      <ImprovementsView embedded activeTab={tab} />
+    </HarnessSection>
   );
 }

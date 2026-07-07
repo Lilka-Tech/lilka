@@ -5,6 +5,7 @@ import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { trpc } from '@/client/lilka/service';
 import { projectWorkspacePath } from '../projectWorkspaceStorage';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
+import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 
 function useRecordingManagerVersion() {
   return useSyncExternalStore(
@@ -25,11 +26,11 @@ const panelStyle: CSSProperties = {
   position: 'absolute',
   top: 'calc(100% + 6px)',
   right: 0,
-  width: 'min(340px, calc(100vw - 24px))',
+  width: 'min(360px, calc(100vw - 24px))',
   border: '1px solid var(--lk-border-strong)',
   borderRadius: 10,
   background: 'var(--lk-panel)',
-  boxShadow: 'var(--lk-sh-3)',
+  boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
   overflow: 'hidden',
   zIndex: 140,
 };
@@ -42,8 +43,14 @@ const floatingWrapStyle: CSSProperties = {
 };
 
 const headerStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
   padding: '10px 12px',
   borderBottom: '1px solid var(--lk-border)',
+};
+
+const headerTitleStyle: CSSProperties = {
   fontSize: 12.5,
   fontWeight: 700,
   color: 'var(--lk-fg)',
@@ -119,84 +126,127 @@ const badgeStyle: CSSProperties = {
   justifyContent: 'center',
 };
 
+const newRecordingButtonStyle: CSSProperties = {
+  width: '100%',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: '10px 12px',
+  border: 'none',
+  background: 'transparent',
+  color: 'var(--lk-accent)',
+  fontSize: 12.5,
+  fontWeight: 650,
+  cursor: 'pointer',
+  textAlign: 'left',
+  transition: 'background 100ms ease',
+};
+
+const emptyStyle: CSSProperties = {
+  padding: '16px 12px',
+  fontSize: 12,
+  color: 'var(--lk-fg-3)',
+  textAlign: 'center',
+};
+
 interface ActiveRecordingsMenuProps {
   variant?: 'titlebar' | 'floating';
 }
 
-function RecordingsPanel({
+function RecordingsDropdownContent({
   activeSnapshots,
   projectNames,
-  panelPositionStyle,
+  onNewRecording,
 }: {
   activeSnapshots: ReturnType<typeof globalRecordingSessionManager.getActiveSnapshots>;
   projectNames: Map<string, string>;
-  panelPositionStyle: CSSProperties;
+  onNewRecording: () => void;
 }) {
   const navigate = useNavigate();
 
   return (
-    <div style={{ ...panelStyle, ...panelPositionStyle }} role="menu" aria-label="Gravações em andamento">
-      <div style={headerStyle}>Gravações em andamento</div>
-      {activeSnapshots.map((snapshot) => {
-        const projectName = projectNames.get(snapshot.projectId) ?? 'Projeto';
-        const isSaving = snapshot.state === 'saving';
-        const isPaused = snapshot.state === 'paused';
+    <div style={panelStyle} role="menu" aria-label="Gravações">
+      <div style={headerStyle}>
+        <span style={headerTitleStyle}>Gravações</span>
+        {activeSnapshots.length > 0 ? (
+          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{activeSnapshots.length} ativa(s)</span>
+        ) : null}
+      </div>
 
-        return (
-          <div key={snapshot.id} style={rowStyle}>
-            <div style={metaStyle}>
-              <button
-                type="button"
-                onClick={() => navigate(projectWorkspacePath(snapshot.projectId, 'settings'))}
-                style={{ ...projectStyle, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
-                title={`Abrir gravações de ${projectName}`}
-              >
-                {projectName}
-              </button>
-              <div style={detailStyle}>
-                <span>{isSaving ? 'Salvando…' : isPaused ? 'Pausada' : 'Gravando'}</span>
-                {!isSaving ? <span style={{ fontFamily: 'monospace' }}>{formatDuration(snapshot.elapsedMs)}</span> : null}
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{snapshot.label}</span>
+      {activeSnapshots.length === 0 ? (
+        <div style={emptyStyle}>Nenhuma gravação em andamento.</div>
+      ) : (
+        activeSnapshots.map((snapshot) => {
+          const projectName = projectNames.get(snapshot.projectId) ?? 'Projeto';
+          const isSaving = snapshot.state === 'saving';
+          const isPaused = snapshot.state === 'paused';
+
+          return (
+            <div key={snapshot.id} style={rowStyle}>
+              <div style={metaStyle}>
+                <button
+                  type="button"
+                  onClick={() => navigate(projectWorkspacePath(snapshot.projectId, 'harness'))}
+                  style={{ ...projectStyle, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+                  title={`Abrir ${projectName}`}
+                >
+                  {projectName}
+                </button>
+                <div style={detailStyle}>
+                  <span>{isSaving ? 'Salvando…' : isPaused ? 'Pausada' : 'Gravando'}</span>
+                  {!isSaving ? <span style={{ fontFamily: 'monospace' }}>{formatDuration(snapshot.elapsedMs)}</span> : null}
+                </div>
               </div>
+              {!isSaving ? (
+                <>
+                  <Tooltip label={isPaused ? 'Retomar' : 'Pausar'}>
+                    <button
+                      type="button"
+                      style={iconButtonStyle}
+                      aria-label={isPaused ? `Retomar gravação de ${projectName}` : `Pausar gravação de ${projectName}`}
+                      onClick={() =>
+                        isPaused
+                          ? globalRecordingSessionManager.resumeRecording(snapshot.id)
+                          : globalRecordingSessionManager.pauseRecording(snapshot.id)
+                      }
+                    >
+                      {isPaused ? (
+                        <Icon name="PlayO" size="sm" style={{ width: 12, height: 12 }} />
+                      ) : (
+                        <span style={{ display: 'inline-flex', gap: 2, alignItems: 'center' }}>
+                          <span style={{ width: 2, height: 10, background: 'currentColor', borderRadius: 1 }} />
+                          <span style={{ width: 2, height: 10, background: 'currentColor', borderRadius: 1 }} />
+                        </span>
+                      )}
+                    </button>
+                  </Tooltip>
+                  <Tooltip label="Finalizar">
+                    <button
+                      type="button"
+                      style={stopButtonStyle}
+                      aria-label={`Finalizar gravação de ${projectName}`}
+                      onClick={() => void globalRecordingSessionManager.stopRecording(snapshot.id)}
+                    >
+                      <Icon name="Square" size="sm" style={{ width: 11, height: 11 }} />
+                    </button>
+                  </Tooltip>
+                </>
+              ) : null}
             </div>
-            {!isSaving ? (
-              <>
-                <Tooltip label={isPaused ? 'Retomar' : 'Pausar'}>
-                  <button
-                    type="button"
-                    style={iconButtonStyle}
-                    aria-label={isPaused ? `Retomar gravação de ${projectName}` : `Pausar gravação de ${projectName}`}
-                    onClick={() =>
-                      isPaused
-                        ? globalRecordingSessionManager.resumeRecording(snapshot.id)
-                        : globalRecordingSessionManager.pauseRecording(snapshot.id)
-                    }
-                  >
-                    {isPaused ? (
-                      <Icon name="PlayO" size="sm" style={{ width: 12, height: 12 }} />
-                    ) : (
-                      <span style={{ display: 'inline-flex', gap: 2, alignItems: 'center' }}>
-                        <span style={{ width: 2, height: 10, background: 'currentColor', borderRadius: 1 }} />
-                        <span style={{ width: 2, height: 10, background: 'currentColor', borderRadius: 1 }} />
-                      </span>
-                    )}
-                  </button>
-                </Tooltip>
-                <Tooltip label="Finalizar">
-                  <button
-                    type="button"
-                    style={stopButtonStyle}
-                    aria-label={`Finalizar gravação de ${projectName}`}
-                    onClick={() => void globalRecordingSessionManager.stopRecording(snapshot.id)}
-                  >
-                    <Icon name="Square" size="sm" style={{ width: 11, height: 11 }} />
-                  </button>
-                </Tooltip>
-              </>
-            ) : null}
-          </div>
-        );
-      })}
+          );
+        })
+      )}
+
+      <button
+        type="button"
+        style={newRecordingButtonStyle}
+        onClick={onNewRecording}
+        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--lk-bg-2)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+      >
+        <Icon name="Plus" size="sm" />
+        Nova gravação
+      </button>
     </div>
   );
 }
@@ -204,10 +254,9 @@ function RecordingsPanel({
 export function ActiveRecordingsMenu({ variant = 'titlebar' }: ActiveRecordingsMenuProps) {
   useRecordingManagerVersion();
   const activeSnapshots = globalRecordingSessionManager.getActiveSnapshots();
-  const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, {
-    enabled: activeSnapshots.length > 0,
-    staleTime: 60_000,
-  });
+  const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 60_000 });
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const projectNames = useMemo(() => {
     const map = new Map<string, string>();
@@ -216,50 +265,6 @@ export function ActiveRecordingsMenu({ variant = 'titlebar' }: ActiveRecordingsM
     }
     return map;
   }, [projectsQuery.data]);
-
-  if (activeSnapshots.length === 0) return null;
-
-  if (variant === 'floating') {
-    return (
-      <div style={floatingWrapStyle}>
-        <details style={{ position: 'relative' }}>
-          <summary
-            style={{
-              listStyle: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '8px 12px',
-              borderRadius: 999,
-              border: '1px solid rgba(239, 68, 68, 0.45)',
-              background: 'rgba(239, 68, 68, 0.1)',
-              color: '#ef4444',
-              fontSize: 12,
-              fontWeight: 650,
-              cursor: 'pointer',
-            }}
-          >
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444' }} />
-            {activeSnapshots.length} gravação(ões)
-          </summary>
-          <RecordingsPanel activeSnapshots={activeSnapshots} projectNames={projectNames} panelPositionStyle={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0 }} />
-        </details>
-      </div>
-    );
-  }
-
-  return <TitlebarRecordingsDropdown activeSnapshots={activeSnapshots} projectNames={projectNames} />;
-}
-
-function TitlebarRecordingsDropdown({
-  activeSnapshots,
-  projectNames,
-}: {
-  activeSnapshots: ReturnType<typeof globalRecordingSessionManager.getActiveSnapshots>;
-  projectNames: Map<string, string>;
-}) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -277,29 +282,64 @@ function TitlebarRecordingsDropdown({
     };
   }, [open]);
 
+  const handleNewRecording = () => {
+    setOpen(false);
+    window.dispatchEvent(new CustomEvent(OPEN_RECORDING_MODAL_EVENT));
+  };
+
+  if (variant === 'floating') {
+    return (
+      <div ref={containerRef} style={floatingWrapStyle}>
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          style={{
+            listStyle: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 12px',
+            borderRadius: 999,
+            border: activeSnapshots.length > 0 ? '1px solid rgba(239, 68, 68, 0.45)' : '1px solid var(--lk-border)',
+            background: activeSnapshots.length > 0 ? 'rgba(239, 68, 68, 0.1)' : 'var(--lk-panel)',
+            color: activeSnapshots.length > 0 ? '#ef4444' : 'var(--lk-fg-2)',
+            fontSize: 12,
+            fontWeight: 650,
+            cursor: 'pointer',
+          }}
+          aria-label="Gravações"
+          aria-expanded={open}
+        >
+          <Icon name="Film" size="sm" style={{ width: 14, height: 14 }} />
+          {activeSnapshots.length > 0 ? <span>{activeSnapshots.length}</span> : null}
+        </button>
+        {open ? (
+          <RecordingsDropdownContent activeSnapshots={activeSnapshots} projectNames={projectNames} onNewRecording={handleNewRecording} />
+        ) : null}
+      </div>
+    );
+  }
+
+  // Titlebar variant
   return (
     <div ref={containerRef} style={{ position: 'relative', display: 'inline-flex' }}>
-      <Tooltip label="Gravações em andamento">
+      <Tooltip label="Gravações">
         <button
           className="lk-electron-titlebar__item"
           type="button"
-          aria-label="Gravações em andamento"
+          aria-label="Gravações"
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
           onMouseDown={(event) => event.preventDefault()}
         >
           <span className="lk-electron-titlebar__icon-wrap">
             <Icon name="Film" size="sm" style={{ width: 14, height: 14 }} />
-            <span style={badgeStyle}>{activeSnapshots.length}</span>
+            {activeSnapshots.length > 0 ? <span style={badgeStyle}>{activeSnapshots.length}</span> : null}
           </span>
         </button>
       </Tooltip>
       {open ? (
-        <RecordingsPanel
-          activeSnapshots={activeSnapshots}
-          projectNames={projectNames}
-          panelPositionStyle={{ position: 'absolute', top: 'calc(100% + 6px)', right: 0 }}
-        />
+        <RecordingsDropdownContent activeSnapshots={activeSnapshots} projectNames={projectNames} onNewRecording={handleNewRecording} />
       ) : null}
     </div>
   );
