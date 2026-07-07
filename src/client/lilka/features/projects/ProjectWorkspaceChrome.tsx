@@ -1,11 +1,10 @@
 import type { CSSProperties } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { projectWorkspacePath, writeProjectLastTab } from './projectWorkspaceStorage';
-import { globalRecordingSessionManager } from './state/globalRecordingSessionManager';
 import type { ProjectWorkspaceTab } from './types';
 
 const headerStyle: CSSProperties = {
@@ -71,17 +70,18 @@ const activeTabStyle: CSSProperties = {
 const PRIMARY_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
   { id: 'chat', label: 'Chat', icon: 'Chat' },
   { id: 'code', label: 'Código', icon: 'Code' },
-  { id: 'settings', label: 'Configurações', icon: 'Settings' },
+  { id: 'settings', label: 'Gerenciar', icon: 'Settings' },
+  { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
 ];
 
 export interface ProjectWorkspaceChromeProps {
   projectId: string;
   projectName: string;
   activeTab: ProjectWorkspaceTab;
+  onRecordClick?: () => void;
 }
 
-export function ProjectWorkspaceChrome({ projectId, projectName, activeTab }: ProjectWorkspaceChromeProps) {
-  const navigate = useNavigate();
+export function ProjectWorkspaceChrome({ projectId, projectName, activeTab, onRecordClick }: ProjectWorkspaceChromeProps) {
   const { codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
   const electron = isElectron();
 
@@ -100,6 +100,15 @@ export function ProjectWorkspaceChrome({ projectId, projectName, activeTab }: Pr
             <Icon name="Menu" size="sm" />
           </Button>
         ) : null}
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          onClick={onRecordClick}
+          aria-label="Iniciar gravação"
+        >
+          <Icon name="Record" size="sm" style={{ color: 'var(--lk-err, #ef4444)' }} />
+        </Button>
         <nav style={tabsStyle} aria-label="Superfícies do projeto">
           {PRIMARY_TABS.map((tab) => (
             <NavLink
@@ -124,20 +133,7 @@ export function ProjectWorkspaceChrome({ projectId, projectName, activeTab }: Pr
         <span aria-hidden="true" />
       )}
 
-      <div style={{ ...headerSideStyle, justifyContent: 'flex-end' }}>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          onClick={() => {
-            globalRecordingSessionManager.createSession(projectId);
-            navigate(projectWorkspacePath(projectId, 'settings'));
-          }}
-          aria-label="Iniciar gravação"
-        >
-          <Icon name="Record" size="sm" style={{ color: 'var(--lk-err, #ef4444)' }} />
-        </Button>
-      </div>
+      <div style={{ ...headerSideStyle, justifyContent: 'flex-end' }} />
     </header>
   );
 }

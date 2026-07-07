@@ -130,6 +130,7 @@ const cardStyle: CSSProperties = {
   boxShadow: 'var(--lk-sh-1)',
   cursor: 'pointer',
   transition: 'border-color 120ms ease, box-shadow 120ms ease, transform 80ms ease',
+  outline: 'none',
 };
 
 const cardHoverStyle: CSSProperties = {
