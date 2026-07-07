@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -12,7 +12,17 @@ import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { HarnessSection } from '../../components/HarnessSection';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import {
+  harnessEntityGridStyle,
+  harnessEntityItemStyle,
+  harnessMetricGridStyle,
+  harnessMetricStyle,
+  harnessPageStackStyle,
+  harnessRelationSelectStyle,
+  harnessSectionActionsStyle,
+} from '../../harnessUiShared';
 import { projectWorkspacePath } from '../../projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '../../types';
 import { ProjectBrowserSessionsSection } from './ProjectBrowserSessionsSection';
@@ -20,66 +30,6 @@ import { ProjectImprovementsSection } from './ProjectImprovementsSection';
 import { ProjectMemoriesSection } from './ProjectMemoriesSection';
 import { ProjectRecordingsSection } from './ProjectRecordingsSection';
 import { ProjectTriggersSection } from './ProjectTriggersSection';
-
-const sectionStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  minWidth: 0,
-};
-
-const listStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-  gap: 8,
-};
-
-const itemStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-panel)',
-  padding: 12,
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  minWidth: 0,
-};
-
-const metricStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  padding: '10px 12px',
-  minWidth: 120,
-};
-
-const sectionHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  flexWrap: 'wrap',
-  minWidth: 0,
-};
-
-const sectionTitleStyle: CSSProperties = {
-  fontSize: 13,
-  fontWeight: 700,
-  color: 'var(--lk-fg)',
-  minWidth: 0,
-};
-
-const relationSelectStyle: CSSProperties = {
-  minWidth: 0,
-  flex: '1 1 220px',
-  maxWidth: 320,
-  height: 32,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-panel)',
-  color: 'var(--lk-fg)',
-  padding: '0 8px',
-  fontSize: 12.5,
-};
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -113,7 +63,7 @@ function EntityRow({
   onRemove: () => void;
 }) {
   return (
-    <div style={itemStyle}>
+    <div style={harnessEntityItemStyle}>
       <span style={{ width: 22, flexShrink: 0, textAlign: 'center' }}>{emoji || '•'}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
@@ -205,8 +155,8 @@ export function ProjectHarnessSection() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <section style={sectionStyle}>
+    <div style={harnessPageStackStyle}>
+      <HarnessSection id="harness-overview" icon="FolderOpen" title="Visão geral" description="Resumo do harness compartilhado deste projeto.">
         {project.description ? (
           <div style={{ maxWidth: 780, color: 'var(--lk-fg-2)', fontSize: 13, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{project.description}</div>
         ) : (
@@ -214,52 +164,62 @@ export function ProjectHarnessSection() {
             Adicione uma descrição para deixar claro o objetivo deste projeto.
           </InlineStatus>
         )}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <div style={metricStyle}>
+        <div style={harnessMetricGridStyle}>
+          <div style={harnessMetricStyle}>
             <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Conversas</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--lk-fg)' }}>{conversations.length}</div>
           </div>
-          <div style={metricStyle}>
+          <div style={harnessMetricStyle}>
             <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Agentes</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--lk-fg)' }}>{linkedAgents.length}</div>
           </div>
-          <div style={metricStyle}>
+          <div style={harnessMetricStyle}>
             <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Agências</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--lk-fg)' }}>{linkedAgencies.length}</div>
           </div>
         </div>
-      </section>
+      </HarnessSection>
 
-      <section style={sectionStyle}>
-        <div style={sectionHeaderStyle}>
-          <div style={sectionTitleStyle}>Agentes do projeto</div>
-          <div style={{ flex: 1 }} />
-          <select
-            value={agentToAdd}
-            onChange={(event) => setAgentToAdd(event.target.value)}
-            style={relationSelectStyle}
-            aria-label="Agente para adicionar"
-            disabled={availableAgents.length === 0}
-          >
-            <option value="">{availableAgents.length === 0 ? 'Nenhum agente disponível' : 'Selecionar agente'}</option>
-            {availableAgents.map((agent) => (
-              <option key={agent.id} value={agent.id}>
-                {agent.name}
-              </option>
-            ))}
-          </select>
-          <Button
-            size="sm"
-            disabled={!agentToAdd}
-            onClick={() => {
-              mutateProjectRelation(linkAgent, { projectId: scope.projectId, agentId: agentToAdd }, 'Agente adicionado ao projeto', 'Erro ao adicionar agente');
-              setAgentToAdd('');
-            }}
-          >
-            <Icon name="Plus" size="sm" /> Adicionar agente
-          </Button>
-        </div>
-        <div style={listStyle}>
+      <HarnessSection
+        id="harness-agents"
+        icon="Agents"
+        title="Agentes do projeto"
+        description="Vincule agentes para compartilhar skills, MCPs e memórias via harness."
+        actions={
+          <div style={harnessSectionActionsStyle}>
+            <select
+              value={agentToAdd}
+              onChange={(event) => setAgentToAdd(event.target.value)}
+              style={harnessRelationSelectStyle}
+              aria-label="Agente para adicionar"
+              disabled={availableAgents.length === 0}
+            >
+              <option value="">{availableAgents.length === 0 ? 'Nenhum agente disponível' : 'Selecionar agente'}</option>
+              {availableAgents.map((agent) => (
+                <option key={agent.id} value={agent.id}>
+                  {agent.name}
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              disabled={!agentToAdd}
+              onClick={() => {
+                mutateProjectRelation(
+                  linkAgent,
+                  { projectId: scope.projectId, agentId: agentToAdd },
+                  'Agente adicionado ao projeto',
+                  'Erro ao adicionar agente',
+                );
+                setAgentToAdd('');
+              }}
+            >
+              <Icon name="Plus" size="sm" /> Adicionar agente
+            </Button>
+          </div>
+        }
+      >
+        <div style={harnessEntityGridStyle}>
           {linkedAgents.map((agent) => (
             <EntityRow
               key={agent.id}
@@ -282,43 +242,48 @@ export function ProjectHarnessSection() {
             role="note"
           />
         )}
-      </section>
+      </HarnessSection>
 
-      <section style={sectionStyle}>
-        <div style={sectionHeaderStyle}>
-          <div style={sectionTitleStyle}>Agências do projeto</div>
-          <div style={{ flex: 1 }} />
-          <select
-            value={agencyToAdd}
-            onChange={(event) => setAgencyToAdd(event.target.value)}
-            style={relationSelectStyle}
-            aria-label="Agência para adicionar"
-            disabled={availableAgencies.length === 0}
-          >
-            <option value="">{availableAgencies.length === 0 ? 'Nenhuma agência disponível' : 'Selecionar agência'}</option>
-            {availableAgencies.map((agency) => (
-              <option key={agency.id} value={agency.id}>
-                {agency.name}
-              </option>
-            ))}
-          </select>
-          <Button
-            size="sm"
-            disabled={!agencyToAdd}
-            onClick={() => {
-              mutateProjectRelation(
-                linkAgency,
-                { projectId: scope.projectId, agencyId: agencyToAdd },
-                'Agência adicionada ao projeto',
-                'Erro ao adicionar agência',
-              );
-              setAgencyToAdd('');
-            }}
-          >
-            <Icon name="Plus" size="sm" /> Adicionar agência
-          </Button>
-        </div>
-        <div style={listStyle}>
+      <HarnessSection
+        id="harness-agencies"
+        icon="Agency"
+        title="Agências do projeto"
+        description="Vincule agências para executar workflows dentro deste projeto."
+        actions={
+          <div style={harnessSectionActionsStyle}>
+            <select
+              value={agencyToAdd}
+              onChange={(event) => setAgencyToAdd(event.target.value)}
+              style={harnessRelationSelectStyle}
+              aria-label="Agência para adicionar"
+              disabled={availableAgencies.length === 0}
+            >
+              <option value="">{availableAgencies.length === 0 ? 'Nenhuma agência disponível' : 'Selecionar agência'}</option>
+              {availableAgencies.map((agency) => (
+                <option key={agency.id} value={agency.id}>
+                  {agency.name}
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              disabled={!agencyToAdd}
+              onClick={() => {
+                mutateProjectRelation(
+                  linkAgency,
+                  { projectId: scope.projectId, agencyId: agencyToAdd },
+                  'Agência adicionada ao projeto',
+                  'Erro ao adicionar agência',
+                );
+                setAgencyToAdd('');
+              }}
+            >
+              <Icon name="Plus" size="sm" /> Adicionar agência
+            </Button>
+          </div>
+        }
+      >
+        <div style={harnessEntityGridStyle}>
           {linkedAgencies.map((agency) => (
             <EntityRow
               key={agency.id}
@@ -346,17 +311,21 @@ export function ProjectHarnessSection() {
             role="note"
           />
         )}
-      </section>
+      </HarnessSection>
 
-      <section style={sectionStyle}>
-        <div style={sectionTitleStyle}>Conversas do projeto</div>
-        <div style={listStyle}>
+      <HarnessSection
+        id="harness-conversations"
+        icon="Chat"
+        title="Conversas do projeto"
+        description="Conversas em Chat, Code ou Cowork que usam o harness compartilhado."
+      >
+        <div style={harnessEntityGridStyle}>
           {conversations.map((conversation) => (
             <button
               key={conversation.id}
               type="button"
               onClick={() => openConversation(conversation)}
-              style={{ ...itemStyle, cursor: 'pointer', textAlign: 'left', width: '100%' }}
+              style={{ ...harnessEntityItemStyle, cursor: 'pointer', textAlign: 'left', width: '100%' }}
             >
               <Icon name={conversation.kind === ConversationKind.AGENCY ? 'Agency' : 'Agents'} size="sm" />
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -379,7 +348,7 @@ export function ProjectHarnessSection() {
             role="note"
           />
         )}
-      </section>
+      </HarnessSection>
 
       <ProjectMemoriesSection />
       <ProjectRecordingsSection />

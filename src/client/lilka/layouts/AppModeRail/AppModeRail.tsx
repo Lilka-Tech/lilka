@@ -5,7 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { appModeFromPathSegment, appModePath, WEB_APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
-import { ElectronTitlebarContainer, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
+import { ElectronTitlebarContainer } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 import { isElectron } from '@/client/lilka/lib/electron';
 
 export { APP_MODE_NAV_ITEMS, appModeFromPathSegment, appModePath, WEB_APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
@@ -121,21 +121,6 @@ export function AppModeRail() {
               </button>
             );
           })}
-          {isInsideProject ? (
-            <button
-              className="lk-app-mode-dock-item"
-              type="button"
-              aria-label="Iniciar gravação"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => window.dispatchEvent(new CustomEvent(OPEN_RECORDING_MODAL_EVENT))}
-              style={itemStyle}
-            >
-              <span style={{ position: 'relative', display: 'inline-flex' }}>
-                <Icon name="Record" size="lg" style={{ width: 18, height: 18, color: '#ef4444' }} />
-              </span>
-              <span className="lk-app-mode-dock-item__label">Gravar</span>
-            </button>
-          ) : null}
         </nav>
       </aside>
     </div>

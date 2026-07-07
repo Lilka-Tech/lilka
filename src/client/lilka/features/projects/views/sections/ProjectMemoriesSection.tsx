@@ -4,29 +4,12 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { MemoryExplainerCard } from '@/client/lilka/features/memories/components/MemoryExplainerCard';
 import { MemoryInjectionPreview } from '@/client/lilka/features/memories/components/MemoryInjectionPreview';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
-import { memoryScrollStyle } from '@/client/lilka/features/memories/memoryUiShared';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { HarnessSection } from '../../components/HarnessSection';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import { harnessSyncBarStyle } from '../../harnessUiShared';
 import { projectSyncOrchestrator } from '../../sync/ProjectSyncOrchestrator';
 import { useProjectSync } from '../../sync/useProjectSync';
-
-const sectionStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  minWidth: 0,
-};
-
-const syncBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '10px 12px',
-  borderRadius: 8,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  minHeight: 40,
-};
 
 const syncIconStyle: CSSProperties = {
   display: 'flex',
@@ -83,8 +66,13 @@ export function ProjectMemoriesSection() {
   const showSyncButton = isDirty && phase !== 'pushing' && phase !== 'pulling';
 
   return (
-    <div style={sectionStyle}>
-      <div style={{ ...syncBarStyle, borderColor: `color-mix(in oklab, ${visual.color} 30%, var(--lk-border))` }}>
+    <HarnessSection
+      id="harness-memories"
+      icon="DB"
+      title="Memórias"
+      description="Memórias de escopo de projeto injetadas quando agentes trabalham neste workspace."
+    >
+      <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${visual.color} 30%, var(--lk-border))` }}>
         <div style={{ ...syncIconStyle, background: visual.bgColor }}>
           <Icon name="Refresh" size="sm" style={{ color: visual.color }} />
         </div>
@@ -96,11 +84,9 @@ export function ProjectMemoriesSection() {
         )}
       </div>
 
-      <div style={memoryScrollStyle}>
-        <MemoryExplainerCard compact focus="project" />
-        <MemoryInjectionPreview projectId={projectId} title="O que os agentes recebem neste projeto" />
-        <MemoryScopeDetail scopeType={MemoryScopeType.PROJECT} scopeId={projectId} ready showInjectionPreview={false} />
-      </div>
-    </div>
+      <MemoryExplainerCard compact focus="project" />
+      <MemoryInjectionPreview projectId={projectId} title="O que os agentes recebem neste projeto" />
+      <MemoryScopeDetail scopeType={MemoryScopeType.PROJECT} scopeId={projectId} ready showInjectionPreview={false} />
+    </HarnessSection>
   );
 }

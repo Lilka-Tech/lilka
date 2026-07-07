@@ -1,7 +1,7 @@
 import { Bolt } from 'lucide-react';
 import type React from 'react';
 import type { CSSProperties } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
@@ -36,6 +36,11 @@ const rootStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   background: 'var(--lk-bg)',
+};
+
+const embeddedRootStyle: CSSProperties = {
+  ...rootStyle,
+  width: '100%',
 };
 
 const splitStyle: CSSProperties = {
@@ -135,9 +140,11 @@ const spacerStyle: CSSProperties = {
 
 export interface TriggersViewProps {
   initialTriggerId?: string | null;
+  embedded?: boolean;
+  onRegisterActions?: (actions: React.ReactNode | null) => void;
 }
 
-export function TriggersView({ initialTriggerId = null }: TriggersViewProps) {
+export function TriggersView({ initialTriggerId = null, embedded = false, onRegisterActions }: TriggersViewProps) {
   const utils = trpc.useUtils();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -214,13 +221,17 @@ export function TriggersView({ initialTriggerId = null }: TriggersViewProps) {
     setForm(emptyForm(agencies[0]?.id));
   }, [agencies, isCreating]);
 
-  const startCreate = () => {
+  const startCreate = useCallback(() => {
     setIsCreating(true);
     setSelectedId(null);
     setForm(emptyForm(agencies[0]?.id));
     setFormError(null);
     setStatusMessage(null);
-  };
+  }, [agencies]);
+
+  const refreshTriggers = useCallback(() => {
+    void utils.triggerRouter.queryTriggers.invalidate();
+  }, [utils.triggerRouter.queryTriggers]);
 
   const handleSubmit = () => {
     const payload = buildPayload(form);
@@ -242,8 +253,28 @@ export function TriggersView({ initialTriggerId = null }: TriggersViewProps) {
     updateTrigger.mutate({ id: selected.id, ...payload } as never);
   };
 
+  const headerActions = useMemo(
+    () => (
+      <>
+        <Button size="sm" leftIcon={<Icon name="Refresh" size="sm" />} style={actionButtonStyle} onClick={refreshTriggers}>
+          Atualizar
+        </Button>
+        <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} style={actionButtonStyle} onClick={startCreate}>
+          Novo trigger
+        </Button>
+      </>
+    ),
+    [refreshTriggers, startCreate],
+  );
+
+  useEffect(() => {
+    if (!embedded || !onRegisterActions) return;
+    onRegisterActions(headerActions);
+    return () => onRegisterActions(null);
+  }, [embedded, headerActions, onRegisterActions]);
+
   return (
-    <section style={rootStyle} aria-label="Triggers do Agent Stack">
+    <section style={embedded ? embeddedRootStyle : rootStyle} aria-label="Triggers do Agent Stack">
       <style>{`
         @media (max-width: 760px) {
           .lk-triggers-split {
@@ -268,26 +299,7 @@ export function TriggersView({ initialTriggerId = null }: TriggersViewProps) {
           }
         }
       `}</style>
-      <TopBar
-        icon="Bolt"
-        title="Triggers"
-        subtitle="Disparos por arquivo e cron."
-        right={
-          <>
-            <Button
-              size="sm"
-              leftIcon={<Icon name="Refresh" size="sm" />}
-              style={actionButtonStyle}
-              onClick={() => void utils.triggerRouter.queryTriggers.invalidate()}
-            >
-              Atualizar
-            </Button>
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} style={actionButtonStyle} onClick={startCreate}>
-              Novo trigger
-            </Button>
-          </>
-        }
-      />
+      {!embedded ? <TopBar icon="Bolt" title="Triggers" subtitle="Disparos por arquivo e cron." right={headerActions} /> : null}
 
       <div className="lk-triggers-split" style={splitStyle}>
         <aside className="lk-triggers-rail" style={railStyle} aria-label="Lista de triggers">
