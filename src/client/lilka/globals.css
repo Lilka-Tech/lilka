@@ -736,8 +736,8 @@ body[data-electron="true"] [contenteditable="true"] {
 }
 
 .lk-project-card:hover {
-  border-color: var(--lk-accent);
-  box-shadow: 0 0 0 1px var(--lk-accent), var(--lk-sh-1);
+  border-color: var(--lk-accent) !important;
+  box-shadow: 0 0 0 1px var(--lk-accent), var(--lk-sh-1) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
