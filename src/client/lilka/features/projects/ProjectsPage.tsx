@@ -134,11 +134,6 @@ const cardStyle: CSSProperties = {
   WebkitTapHighlightColor: 'transparent',
 };
 
-const cardHoverStyle: CSSProperties = {
-  borderColor: 'var(--lk-accent)',
-  boxShadow: '0 0 0 1px var(--lk-accent), var(--lk-sh-1)',
-};
-
 const cardHeaderStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'flex-start',
@@ -192,18 +187,13 @@ function formatUpdatedAt(value: string): string {
 }
 
 function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResponse; onOpen: (projectId: string) => void }) {
-  const [hovered, setHovered] = useState(false);
   const agentCount = project.linkedAgentIds.length;
   const agencyCount = project.linkedAgencyIds.length;
 
   return (
     <div
-      style={{ ...cardStyle, ...(hovered ? cardHoverStyle : {}) }}
+      style={cardStyle}
       aria-label={`Projeto ${project.name}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => {}}
-      onBlur={() => setHovered(false)}
       onClick={() => onOpen(project.id)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
