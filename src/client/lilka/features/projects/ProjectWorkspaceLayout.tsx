@@ -6,6 +6,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { RecordingSetupModal } from './components/RecordingSetupModal';
 import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
+import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 import { writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
 import { ProjectChatPage } from './views/ProjectChatPage';
@@ -126,6 +127,13 @@ function ProjectWorkspaceShell() {
   const isPersistentTab = PERSISTENT_TABS.has(activeTab);
   const [recordingModalOpen, setRecordingModalOpen] = useState(false);
 
+  // Listen for global recording modal event from titlebar/dock
+  useEffect(() => {
+    const handler = () => setRecordingModalOpen(true);
+    window.addEventListener(OPEN_RECORDING_MODAL_EVENT, handler);
+    return () => window.removeEventListener(OPEN_RECORDING_MODAL_EVENT, handler);
+  }, []);
+
   // Persist last visited tab
   useEffect(() => {
     writeProjectLastTab(projectId, activeTab);
@@ -164,7 +172,7 @@ function ProjectWorkspaceShell() {
 
   return (
     <div style={shellStyle}>
-      <ProjectWorkspaceChrome projectId={projectId} projectName={project.name} activeTab={activeTab} onRecordClick={() => setRecordingModalOpen(true)} />
+      <ProjectWorkspaceChrome projectId={projectId} projectName={project.name} activeTab={activeTab} />
       <div style={bodyStyle}>
         {/* Persistent surfaces for Chat/Code/Cowork */}
         <PersistentProjectSurfaces activeTab={activeTab} />
