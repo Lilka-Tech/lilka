@@ -67,6 +67,7 @@
     "@ai-sdk/togetherai": "^2.0.41",
     "@ai-sdk/xai": "^3.0.82",
     "@auth0/auth0-spa-js": "^2.18.3",
+    "@aws-sdk/lib-dynamodb": "^3.1080.0",
     "@fastify/static": "^9.0.0",
     "@jitsi/robotjs": "^0.6.22",
     "@modelcontextprotocol/sdk": "^1.27.1",

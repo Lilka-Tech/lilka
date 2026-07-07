@@ -316,7 +316,6 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
         conversations={conversations as unknown as ConversationListItemResponse[]}
         activeId={isDraftOpen ? null : activeConversationId}
         onSelect={handleSelectConversation}
-        onNewChat={handleStartDraft}
         targetIdentity={targetIdentity}
       />
     );

@@ -468,8 +468,8 @@ body[data-electron="true"] .lk-electron-titlebar__project-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  pointer-events: none;
-  -webkit-app-region: drag;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
 }
 
 body[data-electron="true"] .lk-electron-titlebar__recordings-menu {

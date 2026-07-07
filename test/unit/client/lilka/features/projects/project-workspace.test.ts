@@ -27,8 +27,8 @@ describe('project workspace storage', () => {
     try {
       writeProjectLastTab('project-a', 'code');
       expect(readProjectLastTab('project-a')).toBe('code');
-      writeProjectLastTab('project-b', 'cowork');
-      expect(readProjectLastTab('project-b')).toBe('cowork');
+      writeProjectLastTab('project-b', 'code');
+      expect(readProjectLastTab('project-b')).toBe('code');
     } finally {
       Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original });
     }

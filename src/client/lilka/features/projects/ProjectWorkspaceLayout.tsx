@@ -1,15 +1,15 @@
-import type { CSSProperties } from 'react';
+import { useCallback, type CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
 import { writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
-import { ProjectCoworkPage } from './views/ProjectCoworkPage';
 import { ProjectSettingsPage } from './views/ProjectSettingsPage';
 import { ProjectHarnessPage } from './views/ProjectHarnessPage';
 
@@ -35,33 +35,31 @@ const bodyStyle: CSSProperties = {
 const surfaceVisibleStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' };
 const surfaceHiddenStyle: CSSProperties = { ...surfaceVisibleStyle, display: 'none' };
 
-const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'cowork']);
+const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code']);
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
-  if (segment === 'chat' || segment === 'code' || segment === 'cowork' || segment === 'settings' || segment === 'harness') return segment;
+  if (segment === 'chat' || segment === 'code' || segment === 'settings' || segment === 'harness') return segment;
+  if (segment === 'cowork') return 'code';
   // Legacy routes map to harness
   if (segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
   return 'chat';
 }
 
 /**
- * Renders Chat, Code, and Cowork as persistent surfaces (mount once, then toggle visibility).
+ * Renders Chat and Code as persistent surfaces (mount once, then toggle visibility).
  * This preserves state (scroll position, typed input, terminal sessions, etc.) when switching tabs.
  */
 function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceTab }) {
   const [visitedChat, setVisitedChat] = useState(activeTab === 'chat');
   const [visitedCode, setVisitedCode] = useState(activeTab === 'code');
-  const [visitedCowork, setVisitedCowork] = useState(activeTab === 'cowork');
 
   const chatRef = useRef<HTMLDivElement | null>(null);
   const codeRef = useRef<HTMLDivElement | null>(null);
-  const coworkRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (activeTab === 'chat') setVisitedChat(true);
     if (activeTab === 'code') setVisitedCode(true);
-    if (activeTab === 'cowork') setVisitedCowork(true);
   }, [activeTab]);
 
   // Blur elements inside hidden surfaces to avoid capturing keyboard events
@@ -77,12 +75,6 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
     if (el instanceof HTMLElement && codeRef.current?.contains(el)) el.blur();
   }, [activeTab]);
 
-  useEffect(() => {
-    if (activeTab === 'cowork') return;
-    const el = document.activeElement;
-    if (el instanceof HTMLElement && coworkRef.current?.contains(el)) el.blur();
-  }, [activeTab]);
-
   return (
     <>
       {visitedChat && (
@@ -93,11 +85,6 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
       {visitedCode && (
         <div ref={codeRef} style={activeTab === 'code' ? surfaceVisibleStyle : surfaceHiddenStyle}>
           <ProjectCodePage />
-        </div>
-      )}
-      {visitedCowork && (
-        <div ref={coworkRef} style={activeTab === 'cowork' ? surfaceVisibleStyle : surfaceHiddenStyle}>
-          <ProjectCoworkPage />
         </div>
       )}
     </>
@@ -121,6 +108,7 @@ function TransientRoutes() {
 function ProjectWorkspaceShell() {
   const location = useLocation();
   const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
+  const { sidebarCollapsed, toggleSidebarCollapsed } = useWorkspaceChrome();
   const activeTab = activeTabFromPath(location.pathname);
   const isPersistentTab = PERSISTENT_TABS.has(activeTab);
 
@@ -162,9 +150,14 @@ function ProjectWorkspaceShell() {
 
   return (
     <div style={shellStyle}>
-      <ProjectWorkspaceChrome projectId={projectId} projectName={project.name} activeTab={activeTab} />
+      <ProjectWorkspaceChrome
+        projectId={projectId}
+        activeTab={activeTab}
+        chatSidebarOpen={!sidebarCollapsed}
+        onToggleChatSidebar={toggleSidebarCollapsed}
+      />
       <div style={bodyStyle}>
-        {/* Persistent surfaces for Chat/Code/Cowork */}
+        {/* Persistent surfaces for Chat/Code */}
         <PersistentProjectSurfaces activeTab={activeTab} />
         {/* Transient routes for other tabs (only render when a non-persistent tab is active) */}
         {!isPersistentTab && <TransientRoutes />}
