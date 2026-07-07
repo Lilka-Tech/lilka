@@ -152,11 +152,10 @@ class GlobalRecordingSessionManager {
       .filter((snapshot) => snapshot.state === 'recording' || snapshot.state === 'paused' || snapshot.state === 'saving');
   }
 
-  createSession(projectId: string, onSaved?: (recordingId: string) => void): string {
-    const id = crypto.randomUUID();
-    this.sessions.set(id, {
+  private createRuntime(sessionId: string, projectId: string, onSaved?: (recordingId: string) => void): SessionRuntime {
+    return {
       snapshot: {
-        id,
+        id: sessionId,
         projectId,
         state: 'idle',
         elapsedMs: 0,
@@ -177,9 +176,21 @@ class GlobalRecordingSessionManager {
       pausedAt: null,
       captureSources: [],
       onSaved,
-    });
+    };
+  }
+
+  createSession(projectId: string, onSaved?: (recordingId: string) => void): string {
+    const id = crypto.randomUUID();
+    this.sessions.set(id, this.createRuntime(id, projectId, onSaved));
     this.emit();
     return id;
+  }
+
+  /** Restores an idle session when React remounts with an existing id (e.g. Strict Mode). */
+  ensureSession(sessionId: string, projectId: string) {
+    if (this.sessions.has(sessionId)) return;
+    this.sessions.set(sessionId, this.createRuntime(sessionId, projectId));
+    this.emit();
   }
 
   setOnSaved(sessionId: string, onSaved?: (recordingId: string) => void) {

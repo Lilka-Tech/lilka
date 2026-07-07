@@ -61,6 +61,12 @@ export class ProjectRepositoryAdapter implements ProjectRepository {
     this.logger.info('completed');
   }
 
+  async clearAllEmojis(): Promise<void> {
+    this.logger.info('input={}');
+    await this.repo.createQueryBuilder().update(ProjectEntity).set({ emoji: null }).execute();
+    this.logger.info('completed');
+  }
+
   private normalize(entity: ProjectEntity): ProjectEntity {
     entity.linkedAgentIds = entity.linkedAgentIds ?? [];
     entity.linkedAgencyIds = entity.linkedAgencyIds ?? (entity.linkedAgencyId ? [entity.linkedAgencyId] : []);

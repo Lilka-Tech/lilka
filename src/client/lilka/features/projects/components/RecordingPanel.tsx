@@ -1,4 +1,5 @@
 import { type CSSProperties, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Button } from '@/client/lilka/components/ui/button';
 import { isElectron } from '@/client/lilka/lib/electron';
@@ -58,7 +59,7 @@ export function RecordingPanel({
     pauseRecording,
     resumeRecording,
     stopRecording,
-  } = useRecordingSession(sessionId, { onSaved });
+  } = useRecordingSession(sessionId, { projectId, onSaved });
   const { audioDevices, permission, requestPermission } = useMediaDevices();
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -206,9 +207,12 @@ export function RecordingPanel({
         )}
       </div>
 
-      {pickerOpen ? (
-        <DesktopSourcePicker selectedSourceIds={selectedDisplayIds} onToggle={toggleDisplaySource} onClose={() => setPickerOpen(false)} />
-      ) : null}
+      {pickerOpen
+        ? createPortal(
+            <DesktopSourcePicker selectedSourceIds={selectedDisplayIds} onToggle={toggleDisplaySource} onClose={() => setPickerOpen(false)} />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

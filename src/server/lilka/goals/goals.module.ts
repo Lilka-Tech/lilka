@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { TasksModule } from '../tasks/tasks.module';
 import { GoalEntity } from './domain/entities/goal.entity';
 import { GoalRepository } from './domain/repositories/goal.repository';
+import { GoalEventService } from './domain/services/goal-event.service';
 import { GoalOutputEvaluator } from './domain/services/goal-output-evaluator.service';
 import { GoalRunnerService } from './domain/services/goal-runner.service';
 import { ChangeGoalStatusUseCase } from './domain/use-cases/change-goal-status.use-case';
@@ -17,6 +18,7 @@ import { GoalRepositoryAdapter } from './outbound/adapters/goal.repository.adapt
   imports: [TypeOrmModule.forFeature([GoalEntity]), TasksModule],
   providers: [
     GoalRouter,
+    GoalEventService,
     GoalRunnerService,
     GoalOutputEvaluator,
     CreateGoalUseCase,
@@ -26,6 +28,6 @@ import { GoalRepositoryAdapter } from './outbound/adapters/goal.repository.adapt
     ChangeGoalStatusUseCase,
     { provide: GoalRepository, useClass: GoalRepositoryAdapter },
   ],
-  exports: [GoalRepository, GoalRunnerService, CreateGoalUseCase, QueryGoalsUseCase, QueryGoalByIdUseCase, UpdateGoalUseCase, ChangeGoalStatusUseCase],
+  exports: [GoalRepository, GoalEventService, GoalRunnerService, CreateGoalUseCase, QueryGoalsUseCase, QueryGoalByIdUseCase, UpdateGoalUseCase, ChangeGoalStatusUseCase],
 })
 export class GoalsModule {}

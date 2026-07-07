@@ -35,9 +35,9 @@ export async function discoverGitRepositories(workspaceRoot: string): Promise<st
 
     if (depth >= MAX_DEPTH) continue;
 
-    let entries: Awaited<ReturnType<typeof readdir>>;
+    let entries: import('node:fs').Dirent<string>[];
     try {
-      entries = await readdir(dir, { withFileTypes: true });
+      entries = await readdir(dir, { withFileTypes: true, encoding: 'utf-8' });
     } catch {
       continue;
     }

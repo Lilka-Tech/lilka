@@ -212,9 +212,6 @@ function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResp
     >
       <div style={cardHeaderStyle}>
         <div style={{ ...projectNameStyle, flex: '1 1 auto' }}>
-          <span aria-hidden style={{ fontSize: 17, lineHeight: 1 }}>
-            {project.emoji || '📁'}
-          </span>
           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</span>
         </div>
         <div role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
@@ -222,7 +219,6 @@ function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResp
             project={{
               id: project.id,
               name: project.name,
-              emoji: project.emoji,
               description: project.description,
               localFolderPath: project.localFolderPath,
               recordingsTtlDays: project.recordingsTtlDays,
@@ -285,9 +281,8 @@ export function ProjectsPage() {
     if (sessionStorage.getItem(sessionKey)) return;
     sessionStorage.setItem(sessionKey, '1');
 
-    // Find the home project: prefer one with 🏠 emoji, then one whose path looks like a home dir, then first
+    // Find the home project: prefer one whose path looks like a home dir, then first
     const homeProject =
-      projects.find((p) => p.emoji === '🏠') ??
       projects.find((p) => p.localFolderPath && /^(\/Users\/[^/]+|\/home\/[^/]+)$/.test(p.localFolderPath)) ??
       projects[0];
 

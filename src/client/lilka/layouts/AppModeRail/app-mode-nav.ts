@@ -8,11 +8,8 @@ export interface AppModeNavItem {
   path: string;
 }
 
-/** Electron titlebar primary navigation — Projects + Workshop. */
-export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
-  { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
-  { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
-];
+/** Electron titlebar primary navigation — Projects only (Workshop moved to actions). */
+export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [{ id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' }];
 
 export const CONSOLE_NAV_ITEM: AppModeNavItem = {
   id: 'console',
@@ -21,21 +18,23 @@ export const CONSOLE_NAV_ITEM: AppModeNavItem = {
   path: '/console',
 };
 
-/** Shown on the right side of the Electron titlebar. */
+/** Shown on the right side of the Electron titlebar — Workshop + Marketplace. */
 export const ELECTRON_TITLEBAR_ACTION_ITEMS: readonly AppModeNavItem[] = [
+  { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
 
 /** Full list for the floating web dock. */
 export const WEB_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
-  ...APP_MODE_NAV_ITEMS,
+  { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
+  { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
   CONSOLE_NAV_ITEM,
   { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
 
 function allNavItems(): readonly AppModeNavItem[] {
-  return [...APP_MODE_NAV_ITEMS, CONSOLE_NAV_ITEM, ...ELECTRON_TITLEBAR_ACTION_ITEMS];
+  return [...APP_MODE_NAV_ITEMS, { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' }, CONSOLE_NAV_ITEM, ...ELECTRON_TITLEBAR_ACTION_ITEMS];
 }
 
 export function appModePath(mode: AppMode): string {

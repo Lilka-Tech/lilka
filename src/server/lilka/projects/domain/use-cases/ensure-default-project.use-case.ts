@@ -20,6 +20,7 @@ export class EnsureDefaultProjectUseCase {
 
   async execute(): Promise<ProjectEntity> {
     const homePath = os.homedir();
+    await this.projectRepository.clearAllEmojis();
     const projects = await this.projectRepository.findAll();
     const homeProject = projects.find((p) => p.localFolderPath === homePath);
 
@@ -30,7 +31,6 @@ export class EnsureDefaultProjectUseCase {
 
     const created = await this.projectRepository.create({
       name: username,
-      emoji: '🏠',
       description: `Projeto padrão — ${homePath}`,
       localFolderPath: homePath,
     });

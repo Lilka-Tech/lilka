@@ -4,6 +4,13 @@ import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPre
 import type { BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 import type { WebContents } from 'electron';
 
+// Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
+// an immediately-ended "System audio" track and silent WebM output. Force the legacy
+// Screen & System Audio Recording path so loopback stays live and MediaRecorder muxes opus.
+if (process.platform === 'darwin') {
+  app.commandLine.appendSwitch('disable-features', 'MacCatapLoopbackAudioForScreenShare');
+}
+
 export interface DesktopSourceInfo {
   id: string;
   name: string;
@@ -157,17 +164,29 @@ app.whenReady().then(() => {
 
   // Electron 17+ requires a display-media handler. The renderer sets
   // `pendingDesktopCaptureSourceId` via IPC, then calls getDisplayMedia().
-  session.defaultSession?.setDisplayMediaRequestHandler?.(async (_request, callback) => {
-    try {
-      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
-      const selected = pendingDesktopCaptureSourceId ? sources.find((source) => source.id === pendingDesktopCaptureSourceId) : sources[0];
-      pendingDesktopCaptureSourceId = null;
-      callback(selected ? { video: selected, audio: 'loopback' } : {});
-    } catch {
-      pendingDesktopCaptureSourceId = null;
-      callback({});
-    }
-  });
+  session.defaultSession?.setDisplayMediaRequestHandler?.(
+    async (request, callback) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
+        const selected = pendingDesktopCaptureSourceId
+          ? sources.find((source) => source.id === pendingDesktopCaptureSourceId)
+          : sources[0];
+        pendingDesktopCaptureSourceId = null;
+        if (!selected) {
+          callback({});
+          return;
+        }
+        callback({
+          video: selected,
+          audio: request.audioRequested ? 'loopback' : undefined,
+        });
+      } catch {
+        pendingDesktopCaptureSourceId = null;
+        callback({});
+      }
+    },
+    { useSystemPicker: false },
+  );
 
   createWindow();
 

@@ -15,6 +15,9 @@ files:
   - "!.kiro/**/*"
 mac:
   category: public.app-category.developer-tools
+  extendInfo:
+    NSAudioCaptureUsageDescription: Lilka precisa capturar o áudio do sistema para incluir som nas gravações de tela.
+    NSMicrophoneUsageDescription: Lilka precisa acessar o microfone para incluir sua voz nas gravações.
   target:
     - dmg
     - zip

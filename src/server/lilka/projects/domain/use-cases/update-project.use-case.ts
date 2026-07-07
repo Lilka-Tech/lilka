@@ -38,7 +38,7 @@ export class UpdateProjectUseCase {
         updateData.name = fields.name;
       }
       if (fields.emoji !== undefined) {
-        updateData.emoji = fields.emoji;
+        updateData.emoji = null;
       }
       if (fields.description !== undefined) {
         updateData.description = fields.description;

@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Circle,
   CirclePlay,
   CircleStop,
   Clock,
@@ -39,7 +40,6 @@ import {
   LayoutGrid,
   List,
   Lock,
-  Pencil,
   LogIn,
   Mail,
   Menu,
@@ -55,6 +55,7 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -154,6 +155,7 @@ export const iconMap = {
   Play,
   PlayO: CirclePlay,
   Stop: CircleStop,
+  Record: Circle,
 
   // Layout / structure
   Code,
