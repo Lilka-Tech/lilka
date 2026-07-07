@@ -76,10 +76,10 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, isInsid
     [onNavigate],
   );
 
-  // When inside a project, show X (exit) icon instead of FolderOpen for the projects button
+  // When inside a project, show back arrow instead of FolderOpen for the projects button
   const navItems = useMemo(() => {
     if (!isInsideProject) return APP_MODE_NAV_ITEMS;
-    return APP_MODE_NAV_ITEMS.map((item) => (item.id === 'projects' ? { ...item, icon: 'X' as const, label: 'Sair do projeto' } : item));
+    return APP_MODE_NAV_ITEMS.map((item) => (item.id === 'projects' ? { ...item, icon: 'ChevL' as const, label: 'Voltar para projetos' } : item));
   }, [isInsideProject]);
 
   return (

@@ -47,10 +47,10 @@ export function AppModeRail() {
     return parts[0] === 'projects' && Boolean(parts[1]);
   }, [location.pathname]);
 
-  // When inside a project, show X (exit) icon instead of FolderOpen for the projects button
+  // When inside a project, show back arrow instead of FolderOpen for the projects button
   const navItems = useMemo(() => {
     if (!isInsideProject) return WEB_APP_MODE_NAV_ITEMS;
-    return WEB_APP_MODE_NAV_ITEMS.map((item) => (item.id === 'projects' ? { ...item, icon: 'X' as const, label: 'Sair do projeto' } : item));
+    return WEB_APP_MODE_NAV_ITEMS.map((item) => (item.id === 'projects' ? { ...item, icon: 'ChevL' as const, label: 'Voltar para projetos' } : item));
   }, [isInsideProject]);
 
   const goTo = useCallback(

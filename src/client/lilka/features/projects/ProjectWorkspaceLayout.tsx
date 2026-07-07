@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
+import { RecordingSetupModal } from './components/RecordingSetupModal';
 import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
 import { writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
@@ -11,6 +12,7 @@ import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
 import { ProjectCoworkPage } from './views/ProjectCoworkPage';
 import { ProjectSettingsPage } from './views/ProjectSettingsPage';
+import { ProjectHarnessPage } from './views/ProjectHarnessPage';
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -38,9 +40,9 @@ const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'cowork'])
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
-  if (segment === 'chat' || segment === 'code' || segment === 'cowork' || segment === 'settings') return segment;
-  // Legacy routes map to settings
-  if (segment === 'harness' || segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'settings';
+  if (segment === 'chat' || segment === 'code' || segment === 'cowork' || segment === 'settings' || segment === 'harness') return segment;
+  // Legacy routes map to harness
+  if (segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
   return 'chat';
 }
 
@@ -108,11 +110,11 @@ function TransientRoutes() {
   return (
     <Routes>
       <Route path="settings" element={<ProjectSettingsPage />} />
-      <Route path="harness" element={<Navigate to="../settings" replace />} />
-      <Route path="memories" element={<Navigate to="../settings" replace />} />
-      <Route path="recordings" element={<Navigate to="../settings" replace />} />
-      <Route path="providers/*" element={<Navigate to="../settings" replace />} />
-      <Route path="browser" element={<Navigate to="../settings" replace />} />
+      <Route path="harness" element={<ProjectHarnessPage />} />
+      <Route path="memories" element={<Navigate to="../harness" replace />} />
+      <Route path="recordings" element={<Navigate to="../harness" replace />} />
+      <Route path="providers/*" element={<Navigate to="../harness" replace />} />
+      <Route path="browser" element={<Navigate to="../harness" replace />} />
     </Routes>
   );
 }
@@ -122,6 +124,7 @@ function ProjectWorkspaceShell() {
   const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
   const activeTab = activeTabFromPath(location.pathname);
   const isPersistentTab = PERSISTENT_TABS.has(activeTab);
+  const [recordingModalOpen, setRecordingModalOpen] = useState(false);
 
   // Persist last visited tab
   useEffect(() => {
@@ -161,13 +164,16 @@ function ProjectWorkspaceShell() {
 
   return (
     <div style={shellStyle}>
-      <ProjectWorkspaceChrome projectId={projectId} projectName={project.name} activeTab={activeTab} />
+      <ProjectWorkspaceChrome projectId={projectId} projectName={project.name} activeTab={activeTab} onRecordClick={() => setRecordingModalOpen(true)} />
       <div style={bodyStyle}>
         {/* Persistent surfaces for Chat/Code/Cowork */}
         <PersistentProjectSurfaces activeTab={activeTab} />
         {/* Transient routes for other tabs (only render when a non-persistent tab is active) */}
         {!isPersistentTab && <TransientRoutes />}
       </div>
+      {recordingModalOpen && (
+        <RecordingSetupModal projectId={projectId} onClose={() => setRecordingModalOpen(false)} />
+      )}
     </div>
   );
 }
