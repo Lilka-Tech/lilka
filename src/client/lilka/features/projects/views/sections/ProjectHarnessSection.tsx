@@ -45,7 +45,7 @@ function surfaceLabel(surface?: string | null): string {
 
 function surfaceTab(surface?: string | null): ProjectWorkspaceTab {
   if (surface === ConversationSurface.CODE) return 'code';
-  if (surface === ConversationSurface.COWORK) return 'cowork';
+  if (surface === ConversationSurface.COWORK) return 'code';
   return 'chat';
 }
 

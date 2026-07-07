@@ -1,5 +1,4 @@
 import { type CSSProperties, useMemo, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConversationKindBadge } from '@/client/lilka/components/atoms/ConversationKindBadge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
@@ -11,7 +10,6 @@ export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];
   activeId: string | null;
   onSelect: (id: string) => void;
-  onNewChat: () => void;
   targetIdentity: TargetIdentityMap;
 }
 
@@ -164,7 +162,7 @@ function renderConversationRow(
   );
 }
 
-export function ChatSidebar({ conversations, activeId, onSelect, onNewChat, targetIdentity }: ChatSidebarProps) {
+export function ChatSidebar({ conversations, activeId, onSelect, targetIdentity }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
   const [targetFilter, setTargetFilter] = useState('all');
 
@@ -184,11 +182,6 @@ export function ChatSidebar({ conversations, activeId, onSelect, onNewChat, targ
       title="Chat"
       icon="Chat"
       ariaLabel="Lista de conversas"
-      headerAccessory={
-        <Button variant="ghost" size="sm" iconOnly onClick={onNewChat} aria-label="Nova conversa" style={{ height: 28, width: 28 }}>
-          <Icon name="Plus" size="sm" />
-        </Button>
-      }
     >
       <div style={{ padding: '10px 10px 6px' }}>
         <div style={{ position: 'relative' }}>

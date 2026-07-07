@@ -3,7 +3,6 @@ import { NavLink } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { isElectron } from '@/client/lilka/lib/electron';
 import { projectWorkspacePath, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
 
@@ -25,22 +24,10 @@ const headerSideStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const projectTitleStyle: CSSProperties = {
-  justifySelf: 'center',
-  maxWidth: 'min(420px, 42vw)',
-  minWidth: 0,
-  fontSize: 13,
-  fontWeight: 650,
-  color: 'var(--lk-fg)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  pointerEvents: 'none',
-};
-
 const tabsStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
+  justifyContent: 'center',
   gap: 4,
   minWidth: 0,
 };
@@ -69,25 +56,26 @@ const activeTabStyle: CSSProperties = {
 
 const PRIMARY_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
   { id: 'chat', label: 'Chat', icon: 'Chat' },
-  { id: 'code', label: 'Código', icon: 'Code' },
+  { id: 'code', label: 'Cowork', icon: 'Code' },
   { id: 'settings', label: 'Gerenciar', icon: 'Settings' },
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
 ];
 
 export interface ProjectWorkspaceChromeProps {
   projectId: string;
-  projectName: string;
   activeTab: ProjectWorkspaceTab;
+  chatSidebarOpen?: boolean;
+  onToggleChatSidebar?: () => void;
 }
 
-export function ProjectWorkspaceChrome({ projectId, projectName, activeTab }: ProjectWorkspaceChromeProps) {
-  const { codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
-  const electron = isElectron();
+export function ProjectWorkspaceChrome({ projectId, activeTab, chatSidebarOpen, onToggleChatSidebar }: ProjectWorkspaceChromeProps) {
+  const { codeSidebarHidden, toggleCodeSidebarHidden, sidebarCollapsed, toggleSidebarCollapsed } = useWorkspaceChrome();
 
   return (
     <header style={headerStyle}>
+      {/* Left column — contextual toggle buttons */}
       <div style={headerSideStyle}>
-        {activeTab === 'code' ? (
+        {activeTab === 'code' && (
           <Button
             variant="ghost"
             size="sm"
@@ -96,34 +84,42 @@ export function ProjectWorkspaceChrome({ projectId, projectName, activeTab }: Pr
             aria-expanded={!codeSidebarHidden}
             onClick={toggleCodeSidebarHidden}
           >
-            <Icon name="Menu" size="sm" />
+            <Icon name="PanelLeftOpen" size="sm" />
           </Button>
-        ) : null}
-        <nav style={tabsStyle} aria-label="Superfícies do projeto">
-          {PRIMARY_TABS.map((tab) => (
-            <NavLink
-              key={tab.id}
-              to={projectWorkspacePath(projectId, tab.id)}
-              style={({ isActive }) => ({ ...tabStyle, ...(isActive || activeTab === tab.id ? activeTabStyle : {}) })}
-              onClick={() => writeProjectLastTab(projectId, tab.id)}
-              aria-current={activeTab === tab.id ? 'page' : undefined}
-            >
-              <Icon name={tab.icon} size="sm" />
-              {tab.label}
-            </NavLink>
-          ))}
-        </nav>
+        )}
       </div>
 
-      {!electron ? (
-        <h1 style={projectTitleStyle} title={projectName}>
-          {projectName}
-        </h1>
-      ) : (
-        <span aria-hidden="true" />
-      )}
+      {/* Center column — navigation tabs */}
+      <nav style={tabsStyle} aria-label="Superfícies do projeto">
+        {PRIMARY_TABS.map((tab) => (
+          <NavLink
+            key={tab.id}
+            to={projectWorkspacePath(projectId, tab.id)}
+            style={({ isActive }) => ({ ...tabStyle, ...(isActive || activeTab === tab.id ? activeTabStyle : {}) })}
+            onClick={() => writeProjectLastTab(projectId, tab.id)}
+            aria-current={activeTab === tab.id ? 'page' : undefined}
+          >
+            <Icon name={tab.icon} size="sm" />
+            {tab.label}
+          </NavLink>
+        ))}
+      </nav>
 
-      <div style={{ ...headerSideStyle, justifyContent: 'flex-end' }} />
+      {/* Right column — chat sidebar toggle */}
+      <div style={{ ...headerSideStyle, justifyContent: 'flex-end' }}>
+        {activeTab === 'chat' && onToggleChatSidebar && (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={chatSidebarOpen ? 'Ocultar conversas' : 'Mostrar conversas'}
+            aria-expanded={chatSidebarOpen}
+            onClick={onToggleChatSidebar}
+          >
+            <Icon name="PanelLeftOpen" size="sm" />
+          </Button>
+        )}
+      </div>
     </header>
   );
 }

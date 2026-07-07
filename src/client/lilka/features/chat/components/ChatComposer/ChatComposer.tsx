@@ -7,6 +7,7 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
+import { ChatModeSelector, type ChatMode } from './ChatModeSelector';
 
 export interface ChatComposerAttachment {
   id: string;
@@ -30,6 +31,11 @@ export interface ChatComposerProps {
   onValueChange?: (value: string) => void;
   attachments?: ChatComposerAttachment[];
   onAttachmentsChange?: (attachments: ChatComposerAttachment[]) => void;
+  chatMode?: ChatMode;
+  onChatModeChange?: (mode: ChatMode) => void;
+  modeEntities?: Array<{ id: string; name: string; emoji?: string | null }>;
+  selectedModeEntityId?: string | null;
+  onModeEntityChange?: (id: string) => void;
 }
 
 function extractExtension(name: string): string {
@@ -50,6 +56,11 @@ export function ChatComposer({
   onValueChange,
   attachments: controlledAttachments,
   onAttachmentsChange,
+  chatMode,
+  onChatModeChange,
+  modeEntities = [],
+  selectedModeEntityId = null,
+  onModeEntityChange,
 }: ChatComposerProps) {
   const [internalText, setInternalText] = useState('');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
@@ -185,6 +196,15 @@ export function ChatComposer({
             aria-label="Mensagem"
           />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
+            {onChatModeChange && chatMode && (
+              <ChatModeSelector
+                mode={chatMode}
+                onModeChange={onChatModeChange}
+                entities={modeEntities}
+                selectedEntityId={selectedModeEntityId}
+                onEntityChange={(id) => onModeEntityChange?.(id)}
+              />
+            )}
             <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} />
             <div style={{ flex: 1 }} />
             {showAgentPicker && (

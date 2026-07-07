@@ -380,7 +380,6 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   const chatBottom = preferences.codeChatPlacement === 'bottom';
   const explorerWidth = 260;
   const terminalCwd = activeFilePath?.startsWith(`${projectRoot.replace(/\/+$/, '')}/`) ? parentDirectory(activeFilePath) : projectRoot;
-  const showCodeSidebar = !codeSidebarHidden;
   const chatPanel = chatSidebarOpen ? (
     <CodeChatPanel
       dock={preferences.codeChatPlacement}
@@ -431,29 +430,27 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
         }
       `}</style>
       {folderBrowserOpen && canBrowseFolder && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
-      {showCodeSidebar && (
-        <div className="lk-code-sidebar" style={{ ...codeSidebarShellStyle, width: explorerWidth }}>
-          {!projectScope && (
-            <div style={{ display: 'flex', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
-              <button
-                type="button"
-                className="lk-btn lk-ghost lk-sm lk-icon"
-                aria-label="Ocultar explorador de arquivos"
-                onClick={() => setCodeSidebarHidden(true)}
-                style={{ width: 32, height: 32 }}
-              >
-                <Icon name="Menu" size="sm" />
-              </button>
-            </div>
-          )}
-          <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
-            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-              <CodeExplorer refreshToken={explorerRefreshToken} workspaceVersion={workspaceChange?.version ?? 0} />
-              <CodeSidebarFooter terminalOpen={terminalOpen} onToggleTerminal={toggleTerminal} />
-            </div>
-          </CodeExplorerPanel>
-        </div>
-      )}
+      <div className="lk-code-sidebar" style={{ ...codeSidebarShellStyle, width: explorerWidth, display: codeSidebarHidden ? 'none' : 'flex' }}>
+        {!projectScope && (
+          <div style={{ display: 'flex', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
+            <button
+              type="button"
+              className="lk-btn lk-ghost lk-sm lk-icon"
+              aria-label="Ocultar explorador de arquivos"
+              onClick={() => setCodeSidebarHidden(true)}
+              style={{ width: 32, height: 32 }}
+            >
+              <Icon name="Menu" size="sm" />
+            </button>
+          </div>
+        )}
+        <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <CodeExplorer refreshToken={explorerRefreshToken} workspaceVersion={workspaceChange?.version ?? 0} />
+            <CodeSidebarFooter terminalOpen={terminalOpen} onToggleTerminal={toggleTerminal} />
+          </div>
+        </CodeExplorerPanel>
+      </div>
       <main className="lk-code-main" style={codeMainStyle} aria-label={projectScope ? `Code do projeto ${projectScope.project.name}` : 'Workspace do Code'}>
         {!projectScope && <GlobalWorkspaceNotice surface="code" />}
         <h1 className="lk-sr-only">{projectScope ? `Code · ${projectScope.project.name}` : 'Lilka Code'}</h1>

@@ -29,7 +29,7 @@ const selectStyle: CSSProperties = {
 };
 
 export interface GlobalWorkspaceNoticeProps {
-  surface: 'chat' | 'code' | 'cowork';
+  surface: 'chat' | 'code';
 }
 
 export function GlobalWorkspaceNotice({ surface }: GlobalWorkspaceNoticeProps) {

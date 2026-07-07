@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ActiveRecordingsMenu } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
+import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import {
   APP_MODE_NAV_ITEMS,
   type AppModeNavItem,
@@ -21,7 +22,7 @@ interface ElectronTitlebarProps {
   activeMode: AppMode;
   onNavigate: (mode: AppMode) => void;
   projectTitle?: string | null;
-  isInsideProject?: boolean;
+  projectId?: string | null;
 }
 
 function projectIdFromPath(pathname: string): string | null {
@@ -65,7 +66,7 @@ function TitlebarNavButton({
   );
 }
 
-export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, isInsideProject }: ElectronTitlebarProps) {
+export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectId }: ElectronTitlebarProps) {
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -78,20 +79,14 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, isInsid
     [onNavigate],
   );
 
-  // When inside a project, show back arrow instead of FolderOpen for the projects button
-  const navItems = useMemo(() => {
-    if (!isInsideProject) return APP_MODE_NAV_ITEMS;
-    return APP_MODE_NAV_ITEMS.map((item) => (item.id === 'projects' ? { ...item, icon: 'ChevL' as const, label: 'Voltar para projetos' } : item));
-  }, [isInsideProject]);
-
   return (
     <div className="lk-electron-titlebar">
       <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label="Navegação principal">
-        {navItems.map((item, index) => (
+        {APP_MODE_NAV_ITEMS.map((item, index) => (
           <TitlebarNavButton
             key={item.id}
             item={item}
-            active={item.id === activeMode && !isInsideProject}
+            active={item.id === activeMode}
             shortcutIndex={index}
             onNavigate={onNavigate}
             onKeyDown={handleKeyDown}
@@ -100,9 +95,9 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, isInsid
         <ActiveRecordingsMenu />
       </nav>
 
-      {projectTitle ? (
-        <div className="lk-electron-titlebar__project-title" title={projectTitle}>
-          <span>{projectTitle}</span>
+      {projectId && projectTitle ? (
+        <div className="lk-electron-titlebar__project-title">
+          <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
         </div>
       ) : null}
 
@@ -150,6 +145,6 @@ export function ElectronTitlebarContainer() {
   }, [goTo]);
 
   return (
-    <ElectronTitlebar activeMode={activeMode} onNavigate={goTo} projectTitle={projectQuery.data?.name ?? null} isInsideProject={Boolean(activeProjectId)} />
+    <ElectronTitlebar activeMode={activeMode} onNavigate={goTo} projectTitle={projectQuery.data?.name ?? null} projectId={activeProjectId} />
   );
 }
