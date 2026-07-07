@@ -13,6 +13,8 @@ import {
   ELECTRON_TITLEBAR_ACTION_ITEMS,
 } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
+
+export const OPEN_RECORDING_MODAL_EVENT = 'lilka:open-recording-modal';
 import { trpc } from '@/client/lilka/service';
 
 interface ElectronTitlebarProps {
@@ -95,6 +97,21 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, isInsid
             onKeyDown={handleKeyDown}
           />
         ))}
+        {isInsideProject ? (
+          <Tooltip label="Iniciar gravação">
+            <button
+              className="lk-electron-titlebar__item"
+              type="button"
+              aria-label="Iniciar gravação"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => window.dispatchEvent(new CustomEvent(OPEN_RECORDING_MODAL_EVENT))}
+            >
+              <span className="lk-electron-titlebar__icon-wrap">
+                <Icon name="Record" size="sm" style={{ width: 14, height: 14, color: '#ef4444' }} />
+              </span>
+            </button>
+          </Tooltip>
+        ) : null}
       </nav>
 
       {projectTitle ? (

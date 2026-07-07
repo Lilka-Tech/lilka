@@ -78,10 +78,9 @@ export interface ProjectWorkspaceChromeProps {
   projectId: string;
   projectName: string;
   activeTab: ProjectWorkspaceTab;
-  onRecordClick?: () => void;
 }
 
-export function ProjectWorkspaceChrome({ projectId, projectName, activeTab, onRecordClick }: ProjectWorkspaceChromeProps) {
+export function ProjectWorkspaceChrome({ projectId, projectName, activeTab }: ProjectWorkspaceChromeProps) {
   const { codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
   const electron = isElectron();
 
@@ -100,15 +99,6 @@ export function ProjectWorkspaceChrome({ projectId, projectName, activeTab, onRe
             <Icon name="Menu" size="sm" />
           </Button>
         ) : null}
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          onClick={onRecordClick}
-          aria-label="Iniciar gravação"
-        >
-          <Icon name="Record" size="sm" style={{ color: 'var(--lk-err, #ef4444)' }} />
-        </Button>
         <nav style={tabsStyle} aria-label="Superfícies do projeto">
           {PRIMARY_TABS.map((tab) => (
             <NavLink
