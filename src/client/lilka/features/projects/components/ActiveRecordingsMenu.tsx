@@ -24,9 +24,6 @@ function formatDuration(ms: number) {
 }
 
 const panelStyle: CSSProperties = {
-  position: 'absolute',
-  top: 'calc(100% + 6px)',
-  right: 0,
   width: 'min(360px, calc(100vw - 24px))',
   border: '1px solid var(--lk-border-strong)',
   borderRadius: 10,
@@ -335,7 +332,9 @@ export function ActiveRecordingsMenu({ variant = 'titlebar' }: ActiveRecordingsM
       const next = !prev;
       if (next && triggerRef.current) {
         const rect = triggerRef.current.getBoundingClientRect();
-        setDropdownPos({ top: rect.bottom + 6, left: rect.left });
+        // Ensure dropdown doesn't overflow the left edge of the viewport
+        const left = Math.max(8, rect.left);
+        setDropdownPos({ top: rect.bottom + 6, left });
       }
       return next;
     });
