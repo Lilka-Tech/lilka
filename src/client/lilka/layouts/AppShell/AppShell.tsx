@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { FeatureErrorBoundary } from '@/client/lilka/components/molecules/FeatureErrorBoundary';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
@@ -8,10 +8,12 @@ import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChrome
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { ActiveRecordingsMenu } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
+import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
+import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 import { isElectron } from '@/client/lilka/lib/electron';
 
 const ConsolePage = lazy(() => import('@/client/lilka/features/console/ConsolePage.js').then((m) => ({ default: m.ConsolePage })));
@@ -102,6 +104,8 @@ export function AppShell() {
 }
 
 function AppShellRoutes() {
+  const [recordingModalOpen, setRecordingModalOpen] = useState(false);
+
   useEffect(() => {
     if (!isElectron()) return;
     document.body.dataset.electron = 'true';
@@ -120,11 +124,19 @@ function AppShellRoutes() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Listen for recording modal open event from anywhere (titlebar, dock, etc.)
+  useEffect(() => {
+    const handler = () => setRecordingModalOpen(true);
+    window.addEventListener(OPEN_RECORDING_MODAL_EVENT, handler);
+    return () => window.removeEventListener(OPEN_RECORDING_MODAL_EVENT, handler);
+  }, []);
+
   return (
     <>
       <ModeRouteSync />
       <RecordingNavigationGuard />
       {!isElectron() ? <ActiveRecordingsMenu variant="floating" /> : null}
+      {recordingModalOpen ? <RecordingSetupModal onClose={() => setRecordingModalOpen(false)} /> : null}
       <div className="lk-shell" style={shellStyle}>
         <AppModeRail />
         <div style={routeContainerStyle}>
