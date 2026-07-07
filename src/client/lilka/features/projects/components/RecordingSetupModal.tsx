@@ -195,6 +195,8 @@ export function RecordingSetupModal({ projectId, onClose }: RecordingSetupModalP
       const device = audioDevices.find((d) => d.deviceId === deviceId);
       if (device) globalRecordingSessionManager.toggleAudioInput(sessionId, { deviceId, label: device.label || `Mic ${deviceId.slice(0, 6)}` });
     }
+    // Start the actual recording
+    void globalRecordingSessionManager.startRecording(sessionId);
     onClose();
   }, [projectId, selectedSourceIds, selectedMicIds, sources.sources, audioDevices, onClose]);
 

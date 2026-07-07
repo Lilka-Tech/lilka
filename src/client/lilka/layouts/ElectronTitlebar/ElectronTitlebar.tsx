@@ -112,6 +112,7 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, isInsid
             </button>
           </Tooltip>
         ) : null}
+        {isInsideProject ? <ActiveRecordingsMenu /> : null}
       </nav>
 
       {projectTitle ? (
@@ -121,7 +122,6 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, isInsid
       ) : null}
 
       <nav className="lk-electron-titlebar__actions" aria-label="Ações da conta">
-        <ActiveRecordingsMenu />
         {ELECTRON_TITLEBAR_ACTION_ITEMS.map((item) => (
           <TitlebarNavButton key={item.id} item={item} active={item.id === activeMode} onNavigate={onNavigate} onKeyDown={handleKeyDown} />
         ))}
