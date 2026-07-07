@@ -1,4 +1,5 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
@@ -266,10 +267,15 @@ export function ActiveRecordingsMenu({ variant = 'titlebar' }: ActiveRecordingsM
     return map;
   }, [projectsQuery.data]);
 
+  const portalRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (containerRef.current?.contains(target)) return;
+      if (portalRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
@@ -321,15 +327,30 @@ export function ActiveRecordingsMenu({ variant = 'titlebar' }: ActiveRecordingsM
   }
 
   // Titlebar variant
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number } | null>(null);
+
+  const openDropdown = useCallback(() => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (next && triggerRef.current) {
+        const rect = triggerRef.current.getBoundingClientRect();
+        setDropdownPos({ top: rect.bottom + 6, left: rect.left });
+      }
+      return next;
+    });
+  }, []);
+
   return (
     <div ref={containerRef} style={{ position: 'relative', display: 'inline-flex' }}>
       <Tooltip label="Gravações">
         <button
+          ref={triggerRef}
           className="lk-electron-titlebar__item"
           type="button"
           aria-label="Gravações"
           aria-expanded={open}
-          onClick={() => setOpen((prev) => !prev)}
+          onClick={openDropdown}
           onMouseDown={(event) => event.preventDefault()}
         >
           <span className="lk-electron-titlebar__icon-wrap">
@@ -338,9 +359,14 @@ export function ActiveRecordingsMenu({ variant = 'titlebar' }: ActiveRecordingsM
           </span>
         </button>
       </Tooltip>
-      {open ? (
-        <RecordingsDropdownContent activeSnapshots={activeSnapshots} projectNames={projectNames} onNewRecording={handleNewRecording} />
-      ) : null}
+      {open && dropdownPos
+        ? createPortal(
+            <div ref={portalRef} style={{ position: 'fixed', top: dropdownPos.top, left: dropdownPos.left, zIndex: 9999 }}>
+              <RecordingsDropdownContent activeSnapshots={activeSnapshots} projectNames={projectNames} onNewRecording={handleNewRecording} />
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
