@@ -6,7 +6,7 @@ export interface StepTimelineProps {
   step: StepResponse;
 }
 
-export const StepTimeline: React.FC<StepTimelineProps> = ({ step }) => {
+export const StepTimeline: React.FC<StepTimelineProps> = () => {
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', flex: 1, overflowY: 'auto' }}>
       <EmptyState icon="List" title="Timeline" description="Esta funcionalidade será implementada em breve." />

@@ -89,7 +89,9 @@ describe('ScheduleTools.schedule_sleep', () => {
 describe('ScheduleTools.list_pending_sleeps', () => {
   it('filters one-shot conversation sleep triggers', async () => {
     const registeredTools = new Map<string, { execute: (args: Record<string, unknown>) => Promise<unknown> }>();
-    const registry = { register: mock((name: string, definition: { execute: (args: Record<string, unknown>) => Promise<unknown> }) => registeredTools.set(name, definition)) };
+    const registry = {
+      register: mock((name: string, definition: { execute: (args: Record<string, unknown>) => Promise<unknown> }) => registeredTools.set(name, definition)),
+    };
     const queryTriggersUseCase = {
       execute: mock(async () => [
         {
@@ -115,7 +117,12 @@ describe('ScheduleTools.list_pending_sleeps', () => {
       ]),
     };
 
-    const tools = new ScheduleTools(registry as any, { execute: mock(async () => ({})) } as any, queryTriggersUseCase as any, { execute: mock(async () => undefined) } as any);
+    const tools = new ScheduleTools(
+      registry as any,
+      { execute: mock(async () => ({})) } as any,
+      queryTriggersUseCase as any,
+      { execute: mock(async () => undefined) } as any,
+    );
     tools.registerAll();
 
     const result = await registeredTools.get('list_pending_sleeps')!.execute({ conversationId: CONVERSATION_ID });
@@ -132,10 +139,17 @@ describe('ScheduleTools.list_pending_sleeps', () => {
 describe('ScheduleTools.cancel_scheduled_sleep', () => {
   it('cancels by trigger id', async () => {
     const registeredTools = new Map<string, { execute: (args: Record<string, unknown>) => Promise<unknown> }>();
-    const registry = { register: mock((name: string, definition: { execute: (args: Record<string, unknown>) => Promise<unknown> }) => registeredTools.set(name, definition)) };
+    const registry = {
+      register: mock((name: string, definition: { execute: (args: Record<string, unknown>) => Promise<unknown> }) => registeredTools.set(name, definition)),
+    };
     const changeTriggerStatusUseCase = { execute: mock(async () => undefined) };
 
-    const tools = new ScheduleTools(registry as any, { execute: mock(async () => ({})) } as any, { execute: mock(async () => []) } as any, changeTriggerStatusUseCase as any);
+    const tools = new ScheduleTools(
+      registry as any,
+      { execute: mock(async () => ({})) } as any,
+      { execute: mock(async () => []) } as any,
+      changeTriggerStatusUseCase as any,
+    );
     tools.registerAll();
 
     const result = await registeredTools.get('cancel_scheduled_sleep')!.execute({ triggerId: TRIGGER_ID });

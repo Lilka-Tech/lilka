@@ -15,7 +15,7 @@ export class SearchFilesUseCase {
     this.logger.info(`Searching files in ${dirPath}`);
 
     if (!query.trim()) {
-       throw new BadRequestException('Search query cannot be empty');
+      throw new BadRequestException('Search query cannot be empty');
     }
 
     const results = await this.fileSearch.searchFiles(dirPath, query, projectRoot);

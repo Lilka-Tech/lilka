@@ -6,7 +6,7 @@ export interface RerunTabProps {
   step: StepResponse;
 }
 
-export const RerunTab: React.FC<RerunTabProps> = ({ step }) => {
+export const RerunTab: React.FC<RerunTabProps> = () => {
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', flex: 1, overflowY: 'auto' }}>
       <EmptyState icon="Refresh" title="Rerun" description="Esta funcionalidade será implementada em breve." />

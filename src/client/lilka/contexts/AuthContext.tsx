@@ -1,12 +1,6 @@
 import { type Auth0Client, createAuth0Client, type User } from '@auth0/auth0-spa-js';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  mockUserForProvider,
-  readMockUser,
-  saveMockUser,
-  type MockAuthProvider,
-  type MockUser,
-} from '../features/account/account-session';
+import { type MockAuthProvider, type MockUser, mockUserForProvider, readMockUser, saveMockUser } from '../features/account/account-session';
 import { env } from '../lib/env';
 import { setApiTokenGetter } from '../service';
 

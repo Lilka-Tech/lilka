@@ -46,13 +46,13 @@ import { LinkAgencyToProjectUseCase } from '../../domain/use-cases/link-agency-t
 import { LinkAgentToProjectUseCase } from '../../domain/use-cases/link-agent-to-project.use-case';
 import { LinkProjectToRemoteUseCase } from '../../domain/use-cases/link-project-to-remote.use-case';
 import { QueryProjectByIdUseCase } from '../../domain/use-cases/query-project-by-id.use-case';
+import { QueryProjectMcpsUseCase } from '../../domain/use-cases/query-project-mcps.use-case';
+import { QueryProjectProvidersUseCase } from '../../domain/use-cases/query-project-providers.use-case';
 import { QueryProjectsUseCase } from '../../domain/use-cases/query-projects.use-case';
 import { RemoveConversationFromProjectUseCase } from '../../domain/use-cases/remove-conversation-from-project.use-case';
 import { UnlinkAgencyFromProjectUseCase } from '../../domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from '../../domain/use-cases/unlink-agent-from-project.use-case';
 import { UpdateProjectUseCase } from '../../domain/use-cases/update-project.use-case';
-import { QueryProjectProvidersUseCase } from '../../domain/use-cases/query-project-providers.use-case';
-import { QueryProjectMcpsUseCase } from '../../domain/use-cases/query-project-mcps.use-case';
 
 @Router()
 export class ProjectRouter {

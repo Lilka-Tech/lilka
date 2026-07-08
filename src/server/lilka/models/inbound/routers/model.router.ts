@@ -4,24 +4,24 @@ import { z } from 'zod';
 import { ModelEntity } from '../../domain/entities/model.entity';
 import { CreateModelUseCase } from '../../domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '../../domain/use-cases/delete-model.use-case';
+import { EstimateCostUseCase } from '../../domain/use-cases/estimate-cost.use-case';
 import { QueryModelByIdUseCase } from '../../domain/use-cases/query-model-by-id.use-case';
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
 import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-models-by-provider.use-case';
 import { UpdateModelUseCase } from '../../domain/use-cases/update-model.use-case';
-import { EstimateCostUseCase } from '../../domain/use-cases/estimate-cost.use-case';
 import {
   type CreateModelInput,
   CreateModelSchema,
   type DeleteModelInput,
   DeleteModelSchema,
+  type EstimateCostInput,
+  EstimateCostSchema,
   ModelListResponseSchema,
   ModelResponseSchema,
   type QueryModelByIdInput,
   QueryModelByIdSchema,
   type QueryModelsByProviderInput,
   QueryModelsByProviderSchema,
-  type EstimateCostInput,
-  EstimateCostSchema,
   type UpdateModelInput,
   UpdateModelSchema,
 } from '../dtos/model.dto';
@@ -99,7 +99,6 @@ export class ModelRouter {
 
     return model;
   }
-
 
   @Query({
     input: EstimateCostSchema,

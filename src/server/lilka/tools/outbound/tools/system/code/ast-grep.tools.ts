@@ -1,7 +1,7 @@
+import { exec, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
-import { execFile, exec } from 'node:child_process';
-import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 const execAsync = promisify(exec);
@@ -25,7 +25,7 @@ export class AstGrepToolsProvider {
         execute: async ({ pattern, path }: { pattern: string; path: string }) => {
           try {
             await execAsync('which sg');
-          } catch (error) {
+          } catch (_error) {
             return 'Error: ast-grep (sg) is not installed. Please instruct the user to run "brew install ast-grep".';
           }
 
@@ -57,20 +57,10 @@ export class AstGrepToolsProvider {
           },
           required: ['pattern', 'replacement', 'path'],
         },
-        execute: async ({
-          pattern,
-          replacement,
-          path,
-          dryRun,
-        }: {
-          pattern: string;
-          replacement: string;
-          path: string;
-          dryRun?: boolean;
-        }) => {
+        execute: async ({ pattern, replacement, path, dryRun }: { pattern: string; replacement: string; path: string; dryRun?: boolean }) => {
           try {
             await execAsync('which sg');
-          } catch (error) {
+          } catch (_error) {
             return 'Error: ast-grep (sg) is not installed. Please instruct the user to run "brew install ast-grep".';
           }
 
@@ -95,17 +85,17 @@ export class AstGrepToolsProvider {
               const { stdout } = await execFileAsync('sg', ['run', '--pattern', pattern, '--rewrite', replacement, '--update-all', path], {
                 maxBuffer: 10 * 1024 * 1024,
               });
-              
+
               // Try to generate a diff using git to show what actually changed
               try {
                 const { stdout: diffOutput } = await execAsync(`git diff ${path}`);
                 if (diffOutput.trim()) {
                   return diffOutput;
                 }
-              } catch (e) {
+              } catch (_e) {
                 // Ignore git diff errors
               }
-              
+
               return stdout || 'Changes applied successfully.';
             } catch (error: any) {
               return `Error applying ast-edit changes: ${error.message}`;
@@ -133,7 +123,7 @@ export class AstGrepToolsProvider {
           return `File: ${filePath}:${startLine}\nMatch:\n${text}\n---`;
         })
         .join('\n');
-    } catch (e) {
+    } catch (_e) {
       return `Failed to parse ast-grep JSON output. Raw output: ${stdout.substring(0, 500)}`;
     }
   }
@@ -156,7 +146,7 @@ export class AstGrepToolsProvider {
           return `File: ${filePath}:${startLine}\n- ${text}\n+ ${replacement}\n---`;
         })
         .join('\n');
-    } catch (e) {
+    } catch (_e) {
       return `Failed to parse ast-grep JSON output. Raw output: ${stdout.substring(0, 500)}`;
     }
   }

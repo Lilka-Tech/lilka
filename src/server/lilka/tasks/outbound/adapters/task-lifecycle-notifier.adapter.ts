@@ -2,9 +2,9 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
-import { TaskRepository } from '../../domain/repositories/task.repository';
 import { TaskLifecycleNotifierContract } from '../../domain/contracts/task-lifecycle-notifier.contract';
 import type { TaskEntity } from '../../domain/entities/task.entity';
+import { TaskRepository } from '../../domain/repositories/task.repository';
 
 const OUTPUT_SUMMARY_MAX_LEN = 280;
 

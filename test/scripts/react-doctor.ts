@@ -98,7 +98,7 @@ if (existsSync(join(root, '.env.local'))) pass('.env.local present');
 else warn('.env.local not found (optional for dev)');
 
 // Summary
-console.log('\n' + '─'.repeat(45));
+console.log(`\n${'─'.repeat(45)}`);
 console.log(`\n📊 Results: ${passed} passed, ${failed} failed, ${warned} warnings\n`);
 
 if (failed > 0) {

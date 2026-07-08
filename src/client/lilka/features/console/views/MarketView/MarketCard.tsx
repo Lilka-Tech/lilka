@@ -82,15 +82,8 @@ function isAppearanceItem(type: ListingSummary['type']): boolean {
 export function MarketCard({ item, compact, onOpen, onInstall }: MarketCardProps) {
   const isSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
   const appearanceItem = isAppearanceItem(item.type);
-  const installDisabled =
-    item.active === true || (!isSelection && item.installed === true && !appearanceItem) || item.installable === false;
-  const installLabel = item.active
-    ? 'Ativo'
-    : isSelection || (appearanceItem && item.installed)
-      ? 'Aplicar'
-      : item.installed
-        ? 'Instalado'
-        : 'Instalar';
+  const installDisabled = item.active === true || (!isSelection && item.installed === true && !appearanceItem) || item.installable === false;
+  const installLabel = item.active ? 'Ativo' : isSelection || (appearanceItem && item.installed) ? 'Aplicar' : item.installed ? 'Instalado' : 'Instalar';
   const seller = sellerLabel(item.sellerName);
   const previewLabel = `Abrir preview de ${item.title}`;
   const installActionLabel = `${installLabel} ${item.title}`;

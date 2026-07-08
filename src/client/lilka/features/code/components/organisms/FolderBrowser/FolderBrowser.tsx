@@ -1,9 +1,5 @@
 import { useFolderBrowserData } from '@client/lilka/features/code/hooks/useFolderBrowserData';
-import {
-  isPathWithinWorkspaceRoot,
-  joinWorkspaceChildPath,
-  parentWorkspacePath,
-} from '@client/lilka/features/projects/resolveWorkspacePath';
+import { isPathWithinWorkspaceRoot, joinWorkspaceChildPath, parentWorkspacePath } from '@client/lilka/features/projects/resolveWorkspacePath';
 import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
@@ -161,8 +157,7 @@ export function FolderBrowser({
   const locked = Boolean(restrictToRoot?.trim());
   const rootPath = restrictToRoot?.trim() || '';
   const defaultPath = initialPath?.trim() || rootPath || '~';
-  const safeInitialPath =
-    locked && rootPath && !isPathWithinWorkspaceRoot(rootPath, defaultPath) ? rootPath : defaultPath;
+  const safeInitialPath = locked && rootPath && !isPathWithinWorkspaceRoot(rootPath, defaultPath) ? rootPath : defaultPath;
 
   const [currentPath, setCurrentPath] = useState(safeInitialPath);
   const [pathInput, setPathInput] = useState(safeInitialPath);

@@ -38,7 +38,7 @@ export class DapSessionManager {
     this.logger.info(`Cleaning up DAP session ${id} due to timeout`);
     const session = this.sessions.get(id);
     if (session) {
-      session.adapter.disconnect().catch(e => this.logger.error(`Error disconnecting DAP adapter ${id}: ${e}`));
+      session.adapter.disconnect().catch((e) => this.logger.error(`Error disconnecting DAP adapter ${id}: ${e}`));
       this.sessions.delete(id);
     }
   }

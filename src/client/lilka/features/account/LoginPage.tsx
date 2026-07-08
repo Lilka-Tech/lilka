@@ -97,7 +97,10 @@ function GoogleMark() {
 function FacebookMark() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#1877F2" d="M24 12.07C24 5.41 18.63 0 12 0S0 5.41 0 12.07c0 6.02 4.39 11.02 10.13 11.93v-8.44H7.08v-3.5h3.05V9.41c0-3.01 1.79-4.67 4.54-4.67 1.31 0 2.68.23 2.68.23v2.95h-1.51c-1.49 0-1.95.92-1.95 1.87v2.25h3.32l-.53 3.5h-2.79v8.44C19.61 23.09 24 18.09 24 12.07z" />
+      <path
+        fill="#1877F2"
+        d="M24 12.07C24 5.41 18.63 0 12 0S0 5.41 0 12.07c0 6.02 4.39 11.02 10.13 11.93v-8.44H7.08v-3.5h3.05V9.41c0-3.01 1.79-4.67 4.54-4.67 1.31 0 2.68.23 2.68.23v2.95h-1.51c-1.49 0-1.95.92-1.95 1.87v2.25h3.32l-.53 3.5h-2.79v8.44C19.61 23.09 24 18.09 24 12.07z"
+      />
     </svg>
   );
 }
@@ -150,9 +153,7 @@ export function LoginPage() {
             <h1 id="login-title" style={{ margin: 0, fontSize: 18, fontWeight: 650, color: 'var(--lk-fg)' }}>
               Entrar no Lilka
             </h1>
-            <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--lk-fg-3)' }}>
-              Autenticação mock local — OAuth real será conectado depois.
-            </p>
+            <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--lk-fg-3)' }}>Autenticação mock local — OAuth real será conectado depois.</p>
           </div>
         </div>
 
@@ -184,14 +185,7 @@ export function LoginPage() {
           <label htmlFor="login-email" style={labelStyle}>
             E-mail
           </label>
-          <input
-            id="login-email"
-            style={inputStyle}
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            autoComplete="email"
-          />
+          <input id="login-email" style={inputStyle} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />
         </div>
 
         <div style={fieldStyle}>

@@ -12,6 +12,12 @@ export const WriteFileSchema = z.object({
   projectRoot: z.string().optional(),
 });
 
+export const WriteFileBinarySchema = z.object({
+  path: z.string(),
+  base64: z.string(),
+  projectRoot: z.string().optional(),
+});
+
 export const DeleteFileSchema = z.object({
   path: z.string(),
   projectRoot: z.string().optional(),
@@ -86,6 +92,7 @@ export type GetFileStatInput = z.infer<typeof GetFileStatSchema>;
 export type SearchFilesInput = z.infer<typeof SearchFilesSchema>;
 export type DiffFilesInput = z.infer<typeof DiffFilesSchema>;
 export type WriteFileInput = z.infer<typeof WriteFileSchema>;
+export type WriteFileBinaryInput = z.infer<typeof WriteFileBinarySchema>;
 export type DeleteFileInput = z.infer<typeof DeleteFileSchema>;
 export type DeleteDirectoryInput = z.infer<typeof DeleteDirectorySchema>;
 export type CreateDirectoryInput = z.infer<typeof CreateDirectorySchema>;

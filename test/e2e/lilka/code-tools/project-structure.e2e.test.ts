@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
-import { setupCodeToolsE2E, teardownCodeToolsE2E, createFixture, getTool, FIXTURES_DIR } from './setup';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { createFixture, FIXTURES_DIR, getTool, setupCodeToolsE2E, teardownCodeToolsE2E } from './setup';
 
 describe('project-structure', () => {
   beforeAll(async () => {
@@ -16,7 +16,7 @@ describe('project-structure', () => {
   it('should return tree structure', async () => {
     const tool = getTool('project_structure');
     const result = await tool.execute({ path: FIXTURES_DIR });
-    
+
     expect(typeof result).toBe('string');
     expect(result).toContain('src');
     expect(result).toContain('main.ts');

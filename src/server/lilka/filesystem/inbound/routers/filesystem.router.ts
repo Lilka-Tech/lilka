@@ -11,6 +11,7 @@ import { ReadFileUseCase } from '../../domain/use-cases/read-file.use-case';
 import { ReadFileBinaryUseCase } from '../../domain/use-cases/read-file-binary.use-case';
 import { SearchFilesUseCase } from '../../domain/use-cases/search-files.use-case';
 import { WriteFileUseCase } from '../../domain/use-cases/write-file.use-case';
+import { WriteFileBinaryUseCase } from '../../domain/use-cases/write-file-binary.use-case';
 import type {
   CopyPathInput,
   CreateDirectoryInput,
@@ -22,6 +23,7 @@ import type {
   MovePathInput,
   ReadFileInput,
   SearchFilesInput,
+  WriteFileBinaryInput,
   WriteFileInput,
 } from '../dtos/filesystem.dto';
 import {
@@ -37,6 +39,7 @@ import {
   MovePathSchema,
   ReadFileSchema,
   SearchFilesSchema,
+  WriteFileBinarySchema,
   WriteFileSchema,
 } from '../dtos/filesystem.dto';
 
@@ -50,6 +53,7 @@ export class FilesystemRouter {
     private readonly searchFilesUseCase: SearchFilesUseCase,
     private readonly diffFilesUseCase: DiffFilesUseCase,
     private readonly writeFileUseCase: WriteFileUseCase,
+    private readonly writeFileBinaryUseCase: WriteFileBinaryUseCase,
     private readonly deleteFileUseCase: DeleteFileUseCase,
     private readonly createDirectoryUseCase: CreateDirectoryUseCase,
     private readonly deleteDirectoryUseCase: DeleteDirectoryUseCase,
@@ -90,6 +94,11 @@ export class FilesystemRouter {
   @Mutation({ input: WriteFileSchema })
   async writeFile(@Input() data: WriteFileInput) {
     return this.writeFileUseCase.execute(data.path, data.content, data.projectRoot);
+  }
+
+  @Mutation({ input: WriteFileBinarySchema })
+  async writeFileBinary(@Input() data: WriteFileBinaryInput) {
+    return this.writeFileBinaryUseCase.execute(data.path, data.base64, data.projectRoot);
   }
 
   @Mutation({ input: DeleteFileSchema })

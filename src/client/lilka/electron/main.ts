@@ -1,8 +1,8 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
+import type { WebContents } from 'electron';
 import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
 import type { BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
-import type { WebContents } from 'electron';
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
 // an immediately-ended "System audio" track and silent WebM output. Force the legacy
@@ -65,12 +65,7 @@ function configureWebviewContents(contents: WebContents): void {
   });
 
   contents.on('will-navigate', (event, url) => {
-    if (
-      !url.startsWith('http://') &&
-      !url.startsWith('https://') &&
-      url !== 'about:blank' &&
-      !url.startsWith('data:')
-    ) {
+    if (!url.startsWith('http://') && !url.startsWith('https://') && url !== 'about:blank' && !url.startsWith('data:')) {
       event.preventDefault();
     }
   });
@@ -168,9 +163,7 @@ app.whenReady().then(() => {
     async (request, callback) => {
       try {
         const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
-        const selected = pendingDesktopCaptureSourceId
-          ? sources.find((source) => source.id === pendingDesktopCaptureSourceId)
-          : sources[0];
+        const selected = pendingDesktopCaptureSourceId ? sources.find((source) => source.id === pendingDesktopCaptureSourceId) : sources[0];
         pendingDesktopCaptureSourceId = null;
         if (!selected) {
           callback({});

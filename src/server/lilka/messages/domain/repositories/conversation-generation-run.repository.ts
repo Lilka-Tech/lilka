@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
 import type { ConversationGenerationStatus } from '../services/conversation-generation-run.service';

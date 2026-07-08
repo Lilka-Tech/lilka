@@ -125,7 +125,6 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     setSelectedAgentId,
     pendingInitialSend,
     setPendingInitialSend,
-    handleStartDraft,
     handleInitialSendConsumed,
     handleSelectConversation,
     handleManageAgent,

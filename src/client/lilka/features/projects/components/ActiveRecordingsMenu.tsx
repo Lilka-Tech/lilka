@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
+import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 import { trpc } from '@/client/lilka/service';
 import { projectWorkspacePath } from '../projectWorkspaceStorage';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
-import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 
 function useRecordingManagerVersion() {
   return useSyncExternalStore(
@@ -166,9 +166,7 @@ function RecordingsDropdownContent({
     <div style={panelStyle} role="menu" aria-label="Gravações">
       <div style={headerStyle}>
         <span style={headerTitleStyle}>Gravações</span>
-        {activeSnapshots.length > 0 ? (
-          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{activeSnapshots.length} ativa(s)</span>
-        ) : null}
+        {activeSnapshots.length > 0 ? <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{activeSnapshots.length} ativa(s)</span> : null}
       </div>
 
       {activeSnapshots.length === 0 ? (
@@ -203,9 +201,7 @@ function RecordingsDropdownContent({
                       style={iconButtonStyle}
                       aria-label={isPaused ? `Retomar gravação de ${projectName}` : `Pausar gravação de ${projectName}`}
                       onClick={() =>
-                        isPaused
-                          ? globalRecordingSessionManager.resumeRecording(snapshot.id)
-                          : globalRecordingSessionManager.pauseRecording(snapshot.id)
+                        isPaused ? globalRecordingSessionManager.resumeRecording(snapshot.id) : globalRecordingSessionManager.pauseRecording(snapshot.id)
                       }
                     >
                       {isPaused ? (
@@ -239,8 +235,12 @@ function RecordingsDropdownContent({
         type="button"
         style={newRecordingButtonStyle}
         onClick={onNewRecording}
-        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--lk-bg-2)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = 'var(--lk-bg-2)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = 'transparent';
+        }}
       >
         <Icon name="Plus" size="sm" />
         Nova gravação
@@ -290,6 +290,23 @@ export function ActiveRecordingsMenu({ variant = 'titlebar' }: ActiveRecordingsM
     window.dispatchEvent(new CustomEvent(OPEN_RECORDING_MODAL_EVENT));
   };
 
+  // Titlebar variant positioning — declared before any early return so hooks
+  // always run in a stable order (Rules of Hooks).
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number } | null>(null);
+  const openDropdown = useCallback(() => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (next && triggerRef.current) {
+        const rect = triggerRef.current.getBoundingClientRect();
+        // Ensure dropdown doesn't overflow the left edge of the viewport
+        const left = Math.max(8, rect.left);
+        setDropdownPos({ top: rect.bottom + 6, left });
+      }
+      return next;
+    });
+  }, []);
+
   if (variant === 'floating') {
     return (
       <div ref={containerRef} style={floatingWrapStyle}>
@@ -316,30 +333,12 @@ export function ActiveRecordingsMenu({ variant = 'titlebar' }: ActiveRecordingsM
           <Icon name="Film" size="sm" style={{ width: 14, height: 14 }} />
           {activeSnapshots.length > 0 ? <span>{activeSnapshots.length}</span> : null}
         </button>
-        {open ? (
-          <RecordingsDropdownContent activeSnapshots={activeSnapshots} projectNames={projectNames} onNewRecording={handleNewRecording} />
-        ) : null}
+        {open ? <RecordingsDropdownContent activeSnapshots={activeSnapshots} projectNames={projectNames} onNewRecording={handleNewRecording} /> : null}
       </div>
     );
   }
 
   // Titlebar variant
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number } | null>(null);
-
-  const openDropdown = useCallback(() => {
-    setOpen((prev) => {
-      const next = !prev;
-      if (next && triggerRef.current) {
-        const rect = triggerRef.current.getBoundingClientRect();
-        // Ensure dropdown doesn't overflow the left edge of the viewport
-        const left = Math.max(8, rect.left);
-        setDropdownPos({ top: rect.bottom + 6, left });
-      }
-      return next;
-    });
-  }, []);
-
   return (
     <div ref={containerRef} style={{ position: 'relative', display: 'inline-flex' }}>
       <Tooltip label="Gravações">

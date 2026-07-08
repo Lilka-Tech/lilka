@@ -49,7 +49,7 @@ export class CreateRecordingUseCase {
     projectId: string,
     name: string,
     durationMs: number,
-    sources: any[] | null,
+    sources: { type: string; label: string }[] | null,
     stream: Readable,
   ): Promise<RecordingEntity> {
     const dir = path.join(os.homedir(), '.lilka', 'recordings', projectId);

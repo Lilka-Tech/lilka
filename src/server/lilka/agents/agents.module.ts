@@ -10,11 +10,10 @@ import { QueryAgentByIdUseCase } from './domain/use-cases/query-agent-by-id.use-
 import { QueryAgentsUseCase } from './domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
+import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { AgentSeed } from './outbound/seed/agents.seed';
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
-
-import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity])],

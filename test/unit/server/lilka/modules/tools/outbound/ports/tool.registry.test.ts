@@ -25,6 +25,7 @@ import { GitRemoteToolsProvider } from '@/server/lilka/tools/outbound/tools/syst
 import { GitStashToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-stash.tools';
 import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-tag.tools';
 import { LspToolsProvider } from '@/server/lilka/tools/outbound/tools/system/lsp/lsp.tools';
+import { OfficeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/office/office.tools';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -66,6 +67,7 @@ const buildRegistry = () => {
   const dapTools = new DapToolsProvider();
   const transcriptionTools = new TranscriptionToolsProvider({ transcribeAudio: async () => ({}), transcribeVideo: async () => ({}) } as TranscriptionService);
   const browseCliTools = new BrowseCliToolsProvider({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+  const officeTools = new OfficeToolsProvider(fileValidator, {} as any);
 
   return new ToolRegistry(
     httpTools,
@@ -82,6 +84,7 @@ const buildRegistry = () => {
     dapTools,
     transcriptionTools,
     browseCliTools,
+    officeTools,
   );
 };
 

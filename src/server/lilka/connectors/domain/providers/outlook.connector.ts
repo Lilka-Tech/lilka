@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
 const GRAPH_API_BASE = 'https://graph.microsoft.com/v1.0';
 
@@ -23,12 +23,7 @@ export class OutlookConnector extends ConnectorProviderContract {
     super();
   }
 
-  private async graphRequest(
-    method: string,
-    endpoint: string,
-    accessToken: string,
-    body?: Record<string, unknown>,
-  ): Promise<any> {
+  private async graphRequest(method: string, endpoint: string, accessToken: string, body?: Record<string, unknown>): Promise<any> {
     const url = `${GRAPH_API_BASE}${endpoint}`;
     this.logger.info(`Microsoft Graph API request ${method} ${endpoint}`);
 
@@ -142,11 +137,7 @@ export class OutlookConnector extends ConnectorProviderContract {
           assertToken();
           const start = args.startDateTime || new Date().toISOString();
           const end = args.endDateTime || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(); // 7 dias
-          return this.graphRequest(
-            'GET',
-            `/me/calendarView?startDateTime=${encodeURIComponent(start)}&endDateTime=${encodeURIComponent(end)}`,
-            accessToken!,
-          );
+          return this.graphRequest('GET', `/me/calendarView?startDateTime=${encodeURIComponent(start)}&endDateTime=${encodeURIComponent(end)}`, accessToken!);
         },
       },
       {
@@ -160,10 +151,10 @@ export class OutlookConnector extends ConnectorProviderContract {
             body: { type: 'string', description: 'Descrição ou detalhes do evento.' },
             startDateTime: { type: 'string', description: 'Data/hora de início (ISO 8601).' },
             endDateTime: { type: 'string', description: 'Data/hora de término (ISO 8601).' },
-            attendees: { 
-              type: 'array', 
-              items: { type: 'string' }, 
-              description: 'Lista de e-mails dos participantes.' 
+            attendees: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Lista de e-mails dos participantes.',
             },
           },
           required: ['subject', 'startDateTime', 'endDateTime'],
@@ -184,12 +175,13 @@ export class OutlookConnector extends ConnectorProviderContract {
               dateTime: args.endDateTime,
               timeZone: 'UTC',
             },
-            attendees: args.attendees?.map((email) => ({
-              emailAddress: {
-                address: email,
-              },
-              type: 'required',
-            })) || [],
+            attendees:
+              args.attendees?.map((email) => ({
+                emailAddress: {
+                  address: email,
+                },
+                type: 'required',
+              })) || [],
           };
           return this.graphRequest('POST', '/me/events', accessToken!, eventBody);
         },

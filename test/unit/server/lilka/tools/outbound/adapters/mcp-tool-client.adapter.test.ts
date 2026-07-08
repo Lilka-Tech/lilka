@@ -1,4 +1,4 @@
-import { McpToolClientAdapter } from '../../../../../../../src/server/lilka/tools/outbound/adapters/mcp-tool-client.adapter';
+export {};
 
 describe('McpToolClientAdapter', () => {
   let adapter: any;

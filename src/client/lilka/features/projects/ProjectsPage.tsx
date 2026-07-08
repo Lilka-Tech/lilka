@@ -131,6 +131,7 @@ const cardStyle: CSSProperties = {
   cursor: 'pointer',
   transition: 'border-color 120ms ease, box-shadow 120ms ease, transform 80ms ease',
   outline: '0 none',
+  // biome-ignore lint/style/useNamingConvention: vendor-prefixed CSS property required by React inline styles
   WebkitTapHighlightColor: 'transparent',
 };
 
@@ -191,6 +192,7 @@ function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResp
   const agencyCount = project.linkedAgencyIds.length;
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: composite card with nested interactive controls cannot be a <button>
     <div
       style={cardStyle}
       aria-label={`Projeto ${project.name}`}
@@ -209,6 +211,7 @@ function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResp
         <div style={{ ...projectNameStyle, flex: '1 1 auto' }}>
           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</span>
         </div>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: wrapper only stops row-click propagation for the actions menu */}
         <div role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <ProjectActionsMenu
             project={{
@@ -277,9 +280,7 @@ export function ProjectsPage() {
     sessionStorage.setItem(sessionKey, '1');
 
     // Find the home project: prefer one whose path looks like a home dir, then first
-    const homeProject =
-      projects.find((p) => p.localFolderPath && /^(\/Users\/[^/]+|\/home\/[^/]+)$/.test(p.localFolderPath)) ??
-      projects[0];
+    const homeProject = projects.find((p) => p.localFolderPath && /^(\/Users\/[^/]+|\/home\/[^/]+)$/.test(p.localFolderPath)) ?? projects[0];
 
     if (homeProject) {
       navigate(projectWorkspacePath(homeProject.id, 'chat'), { replace: true });

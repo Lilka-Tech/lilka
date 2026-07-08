@@ -47,9 +47,7 @@ export function ProjectProvider({
   };
   const projectRoot = overrideProjectRoot !== undefined ? overrideProjectRoot : projectRootState;
   const projectName = projectRoot ? projectRoot.split('/').pop() || '' : '';
-  return (
-    <ProjectContext.Provider value={{ projectRoot, workspaceBoundaryRoot, setProjectRoot, projectName }}>{children}</ProjectContext.Provider>
-  );
+  return <ProjectContext.Provider value={{ projectRoot, workspaceBoundaryRoot, setProjectRoot, projectName }}>{children}</ProjectContext.Provider>;
 }
 
 export function useProject() {

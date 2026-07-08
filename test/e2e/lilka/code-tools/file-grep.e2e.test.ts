@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
-import { setupCodeToolsE2E, teardownCodeToolsE2E, createFixture, getTool, FIXTURES_DIR } from './setup';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { createFixture, FIXTURES_DIR, getTool, setupCodeToolsE2E, teardownCodeToolsE2E } from './setup';
 
 describe('file-grep (grep_search)', () => {
   beforeAll(async () => {
@@ -15,17 +15,17 @@ describe('file-grep (grep_search)', () => {
   it('should find text in files', async () => {
     const tool = getTool('grep_search');
     const result = await tool.execute({ query: 'findme', dirPath: FIXTURES_DIR });
-    
+
     expect(typeof result).toBe('string');
     expect(result).toContain('test1.txt');
     expect(result).toContain('test2.ts');
     expect(result).toContain('findme');
   });
-  
+
   it('should return no results when query does not match', async () => {
     const tool = getTool('grep_search');
     const result = await tool.execute({ query: 'nonexistentstring123', dirPath: FIXTURES_DIR });
-    
+
     expect(result).toBe('No results found.');
   });
 });

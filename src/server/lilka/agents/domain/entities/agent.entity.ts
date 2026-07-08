@@ -59,8 +59,6 @@ export class AgentEntity {
 
   fallbackModels?: Relation<ModelEntity>[];
 
-
-
   @ZodColumn({ type: 'varchar', default: AgentScopeType.GLOBAL }, z.enum(AgentScopeType).default(AgentScopeType.GLOBAL))
   scopeType!: AgentScopeType;
 

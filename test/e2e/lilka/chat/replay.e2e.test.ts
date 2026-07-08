@@ -24,7 +24,7 @@ test.describe('Chat Execution Replay UI', () => {
     await expect(messages(page).getByText('First response').first()).toBeVisible({ timeout: 15000 });
 
     // Look for a retry or replay button
-    const replayButton = page.locator('button[aria-label="Tentar novamente"], button[title="Refazer"], button:has(svg.lucide-rotate-cw)');
+    const _replayButton = page.locator('button[aria-label="Tentar novamente"], button[title="Refazer"], button:has(svg.lucide-rotate-cw)');
     // If the button exists, simulate click (placeholder logic)
     // await replayButton.click();
 

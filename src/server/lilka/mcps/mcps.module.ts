@@ -15,8 +15,8 @@ import { QueryMcpToolsUseCase } from './domain/use-cases/query-mcp-tools.use-cas
 import { QueryMcpsUseCase } from './domain/use-cases/query-mcps.use-case';
 import { UpdateMcpUseCase } from './domain/use-cases/update-mcp.use-case';
 import { McpRouter } from './inbound/routers/mcp.router';
-import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter';
 import { McpRepositoryAdapter } from './outbound/adapters/mcp.repository.adapter';
+import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([McpEntity])],

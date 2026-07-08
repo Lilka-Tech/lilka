@@ -283,9 +283,7 @@ class GlobalRecordingSessionManager {
       ];
 
       const label =
-        nextDisplaySources.length === 1
-          ? (nextDisplaySources[0]?.name ?? outputVideoTrack.label ?? 'Tela')
-          : `${nextDisplaySources.length} janelas`;
+        nextDisplaySources.length === 1 ? (nextDisplaySources[0]?.name ?? outputVideoTrack.label ?? 'Tela') : `${nextDisplaySources.length} janelas`;
 
       outputVideoTrack.onended = () => {
         void this.stopRecording(sessionId);

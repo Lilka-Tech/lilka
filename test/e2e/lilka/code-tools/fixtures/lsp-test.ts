@@ -1,1 +1,1 @@
-const x: number = "string";
+const _x: number = 'string';

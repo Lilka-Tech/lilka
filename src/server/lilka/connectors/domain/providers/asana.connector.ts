@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
 const ASANA_API_BASE = 'https://app.asana.com/api/1.0';
 
@@ -23,12 +23,7 @@ export class AsanaConnector extends ConnectorProviderContract {
     super();
   }
 
-  private async asanaRequest(
-    method: string,
-    path: string,
-    accessToken: string,
-    body?: Record<string, unknown>,
-  ): Promise<any> {
+  private async asanaRequest(method: string, path: string, accessToken: string, body?: Record<string, unknown>): Promise<any> {
     const url = `${ASANA_API_BASE}${path}`;
     this.logger.info(`Asana API Request: ${method} ${path}`);
 

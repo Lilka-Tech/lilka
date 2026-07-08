@@ -1,20 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
+import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { SkillGroupService } from '@/server/lilka/skills/domain/services/skill-group.service';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
 import { DeleteSkillWithFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-with-file.use-case';
 import { ExecuteSkillCatalogScriptUseCase } from '@/server/lilka/skills/domain/use-cases/execute-skill-catalog-script.use-case';
-import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
 import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
 import { ReadSkillCatalogFileUseCase } from '@/server/lilka/skills/domain/use-cases/read-skill-catalog-file.use-case';
 import { SearchSkillCatalogUseCase } from '@/server/lilka/skills/domain/use-cases/search-skill-catalog.use-case';
 import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/give-tool-call-permission.use-case';
 import { RemoveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/remove-tool-call-permission.use-case';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';
@@ -231,9 +231,7 @@ export class SkillTools {
       {
         name: 'detach_skill_from_agent',
         group: WORKSPACE_TOOL_GROUP,
-        description:
-          'Remove a skill attachment from an agent. ' +
-          'The skill package remains installed; only the agent permission is revoked.',
+        description: 'Remove a skill attachment from an agent. ' + 'The skill package remains installed; only the agent permission is revoked.',
         parametersSchema: {
           type: 'object',
           properties: {

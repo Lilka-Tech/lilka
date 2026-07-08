@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { CreateToolUseCase } from '@/server/lilka/tools/domain/use-cases/create-tool.use-case';
+import { CreateToolGroupUseCase } from '@/server/lilka/tools/domain/use-cases/create-tool-group.use-case';
 import { DeleteToolUseCase } from '@/server/lilka/tools/domain/use-cases/delete-tool.use-case';
+import { FindToolGroupBySlugUseCase } from '@/server/lilka/tools/domain/use-cases/find-tool-group-by-slug.use-case';
 import { QueryToolByIdUseCase } from '@/server/lilka/tools/domain/use-cases/query-tool-by-id.use-case';
+import { QueryToolGroupsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tool-groups.use-case';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
 import { UpdateToolUseCase } from '@/server/lilka/tools/domain/use-cases/update-tool.use-case';
-import { CreateToolGroupUseCase } from '@/server/lilka/tools/domain/use-cases/create-tool-group.use-case';
-import { FindToolGroupBySlugUseCase } from '@/server/lilka/tools/domain/use-cases/find-tool-group-by-slug.use-case';
-import { QueryToolGroupsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tool-groups.use-case';
 import { createTestApp, modules } from '../setup';
 
 let app: any;

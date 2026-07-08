@@ -4,9 +4,9 @@
  */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const electronPath = require('electron');
@@ -127,11 +127,7 @@ try {
   meta = { parseError: true, stderr: result.stderr, stdout: result.stdout?.slice(0, 500) };
 }
 
-const ffprobe = spawnSync(
-  'ffprobe',
-  ['-hide_banner', '-show_entries', 'stream=codec_type,codec_name', '-of', 'csv=p=0', outputWebm],
-  { encoding: 'utf8' },
-);
+const ffprobe = spawnSync('ffprobe', ['-hide_banner', '-show_entries', 'stream=codec_type,codec_name', '-of', 'csv=p=0', outputWebm], { encoding: 'utf8' });
 
 const streams = ffprobe.stdout
   .trim()

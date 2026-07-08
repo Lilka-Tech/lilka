@@ -117,12 +117,21 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
 }
 
+export interface CodeComposeRequest {
+  prompt?: string;
+  attachmentPath?: string;
+  nonce: number;
+}
+
 export interface CodeChatPanelProps {
   onActiveTargetChange?: (name: string | null) => void;
   onClose?: () => void;
   dock?: 'left' | 'right' | 'bottom';
   projectScope?: ProjectScope | null;
   harnessConversationId?: string | null;
+  /** Pre-fills the composer / attaches a file, triggered by document viewers. */
+  composeRequest?: CodeComposeRequest | null;
+  onComposeHandled?: () => void;
 }
 
 /**
@@ -131,23 +140,28 @@ export interface CodeChatPanelProps {
  * renders messages with the `UserMsg` / `AgentMsg` molecules. Includes
  * the Spec-Driven flow visualiser and a composer with @file chips.
  */
-export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right', projectScope = null, harnessConversationId = null }: CodeChatPanelProps) {
+export function CodeChatPanel({
+  onActiveTargetChange,
+  onClose,
+  dock = 'right',
+  projectScope = null,
+  harnessConversationId = null,
+  composeRequest = null,
+  onComposeHandled,
+}: CodeChatPanelProps) {
   const { projectRoot } = useProject();
   const workspaceContext = useMemo(() => (projectRoot ? { currentPath: projectRoot } : undefined), [projectRoot]);
   const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages, stopGeneration } = useAgencyChat({
     context: workspaceContext,
     projectId: projectScope?.projectId,
   });
-  const allowedAgentIds = useMemo(
-    () => (projectScope?.linkedAgents.length ? projectScope.linkedAgents.map((agent) => agent.id) : undefined),
-    [projectScope],
-  );
+  const allowedAgentIds = useMemo(() => (projectScope?.linkedAgents.length ? projectScope.linkedAgents.map((agent) => agent.id) : undefined), [projectScope]);
   const allowedAgencyIds = useMemo(
     () => (projectScope?.linkedAgencies.length ? projectScope.linkedAgencies.map((agency) => agency.id) : undefined),
     [projectScope],
   );
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
-  const { attachments, attachmentFeedback, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
+  const { attachments, attachmentFeedback, addAttachment, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
   const [input, setInput] = useState('');
   const [assistIndex, setAssistIndex] = useState(0);
   const [dragActive, setDragActive] = useState(false);
@@ -176,6 +190,19 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right', p
     window.addEventListener('lilka:ai:add-to-chat', handleAddToChat);
     return () => window.removeEventListener('lilka:ai:add-to-chat', handleAddToChat);
   }, []);
+
+  useEffect(() => {
+    if (!composeRequest) return;
+    if (composeRequest.attachmentPath) {
+      const name = composeRequest.attachmentPath.split('/').pop() ?? 'arquivo';
+      addAttachment(name, composeRequest.attachmentPath);
+    }
+    const prompt = composeRequest.prompt;
+    if (prompt) {
+      setInput((prev) => (prev ? `${prev}\n\n${prompt}` : prompt));
+    }
+    onComposeHandled?.();
+  }, [addAttachment, composeRequest, onComposeHandled]);
 
   const startChat = useCallback(
     (agent: AgentResponse) => {

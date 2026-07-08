@@ -1,15 +1,12 @@
 import { PinoLogger } from 'nestjs-pino';
-import { DeepPartial } from 'typeorm';
-import { QueryToolsUseCase } from '../../../../../../../src/server/lilka/tools/domain/use-cases/query-tools.use-case';
 import { ToolRepository } from '../../../../../../../src/server/lilka/tools/domain/repositories/tool.repository';
-import { ToolEntity } from '../../../../../../../src/server/lilka/tools/domain/entities/tool.entity';
-import { ToolGroupEntity } from '../../../../../../../src/server/lilka/tools/domain/entities/tool-group.entity';
 import { ToolGroupRepository } from '../../../../../../../src/server/lilka/tools/domain/repositories/tool-group.repository';
+import { QueryToolsUseCase } from '../../../../../../../src/server/lilka/tools/domain/use-cases/query-tools.use-case';
 
 describe('QueryToolsUseCase', () => {
   let useCase: QueryToolsUseCase;
   let toolsRepository: jest.Mocked<ToolRepository>;
-  let toolGroupRepository: jest.Mocked<ToolGroupRepository>;
+  let _toolGroupRepository: jest.Mocked<ToolGroupRepository>;
   let logger: jest.Mocked<PinoLogger>;
 
   beforeEach(() => {
@@ -21,7 +18,7 @@ describe('QueryToolsUseCase', () => {
       updateTool: jest.fn(),
     } as unknown as jest.Mocked<ToolRepository>;
 
-    toolGroupRepository = {
+    _toolGroupRepository = {
       createToolGroup: jest.fn(),
       findToolGroupBySlug: jest.fn(),
       findToolGroups: jest.fn(),
@@ -33,10 +30,7 @@ describe('QueryToolsUseCase', () => {
       warn: jest.fn(),
     } as unknown as jest.Mocked<PinoLogger>;
 
-    useCase = new QueryToolsUseCase(
-      toolsRepository,
-      logger
-    ) as any;
+    useCase = new QueryToolsUseCase(toolsRepository, logger) as any;
   });
 
   it('should be defined', () => {

@@ -74,7 +74,6 @@ export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
       OAuthConnectionsModule,
       AgencyModule,
       TasksModule,
-
     ],
   });
 

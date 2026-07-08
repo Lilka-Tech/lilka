@@ -50,7 +50,8 @@ export const SubagentTools: Record<string, ToolDefinition> = {
   },
   submit_result: {
     name: 'submit_result',
-    description: 'Explicitly conclude your subtask execution and return the final output to your parent agent or leader. Calling this tool immediately terminates your execution. Do NOT output the final answer as regular text, you MUST pass it through this tool.',
+    description:
+      'Explicitly conclude your subtask execution and return the final output to your parent agent or leader. Calling this tool immediately terminates your execution. Do NOT output the final answer as regular text, you MUST pass it through this tool.',
     group: 'ai',
     parametersSchema: {
       type: 'object',

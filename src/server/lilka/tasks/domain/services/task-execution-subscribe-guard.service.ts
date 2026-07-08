@@ -7,12 +7,8 @@ import { TaskRepository } from '../repositories/task.repository';
 import type { StepExecutionRecord } from '../types/task.types';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
 import { TaskAbortRegistryService } from './task-abort-registry.service';
-import {
-  canAutoResumeTaskAfterRestart,
-  delay,
-  TASK_INTERRUPTED_NO_EXECUTOR_MESSAGE,
-} from './task-orphan.helper';
 import { TaskLiveEventService } from './task-live-event.service';
+import { canAutoResumeTaskAfterRestart, delay, TASK_INTERRUPTED_NO_EXECUTOR_MESSAGE } from './task-orphan.helper';
 
 export type TaskExecutionSubscribePrepareResult = {
   continueLive: boolean;
@@ -49,7 +45,8 @@ export class TaskExecutionSubscribeGuardService {
     return { continueLive: true, replay: [] };
   }
 
-  private async resolveOrphanedRunningTask(task: TaskEntity): Promise<TaskExecutionSubscribePrepareResult> {
+  private async resolveOrphanedRunningTask(initialTask: TaskEntity): Promise<TaskExecutionSubscribePrepareResult> {
+    let task = initialTask;
     for (let attempt = 0; attempt < 4; attempt++) {
       if (attempt > 0) {
         await delay(50 * attempt);

@@ -1,15 +1,11 @@
 import { execFile } from 'node:child_process';
-import { access, mkdir, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
-import {
-  buildTranscriptionError,
-  formatTranscriptionPrerequisiteHint,
-  type TranscriptionDependency,
-} from './transcription-prerequisites';
+import { buildTranscriptionError, formatTranscriptionPrerequisiteHint, type TranscriptionDependency } from './transcription-prerequisites';
 
 const execFileAsync = promisify(execFile);
 
@@ -65,7 +61,9 @@ export type VideoTranscriptionResult = {
 };
 
 type ProbeStream = {
+  // biome-ignore lint/style/useNamingConvention: external tool/API field name
   codec_type?: string;
+  // biome-ignore lint/style/useNamingConvention: external tool/API field name
   codec_name?: string;
   width?: number;
   height?: number;
@@ -248,12 +246,9 @@ export class TranscriptionService {
     await this.assertFfmpegAvailable();
 
     const fileStat = await stat(filePath);
-    const { stdout } = await this.runCommand(
-      'ffprobe',
-      'ffprobe',
-      ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', filePath],
-      { timeout: 30_000 },
-    );
+    const { stdout } = await this.runCommand('ffprobe', 'ffprobe', ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', filePath], {
+      timeout: 30_000,
+    });
 
     const parsed = JSON.parse(stdout) as {
       format?: { duration?: string };
@@ -325,17 +320,7 @@ export class TranscriptionService {
     durationSeconds: number | null;
   }> {
     const whisperPath = await this.resolveWhisperPath();
-    const args = [
-      options.audioPath,
-      '--model',
-      options.model,
-      '--output_dir',
-      options.workDir,
-      '--output_format',
-      options.outputFormat,
-      '--verbose',
-      'False',
-    ];
+    const args = [options.audioPath, '--model', options.model, '--output_dir', options.workDir, '--output_format', options.outputFormat, '--verbose', 'False'];
 
     if (options.language?.trim()) {
       args.push('--language', options.language.trim());

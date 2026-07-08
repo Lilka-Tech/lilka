@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
 const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
@@ -30,12 +30,7 @@ export class GmailConnector extends ConnectorProviderContract {
     };
   }
 
-  private async gmailFetch(
-    method: string,
-    path: string,
-    accessToken: string,
-    body?: Record<string, unknown>,
-  ): Promise<unknown> {
+  private async gmailFetch(method: string, path: string, accessToken: string, body?: Record<string, unknown>): Promise<unknown> {
     const url = `${GMAIL_API_BASE}${path}`;
     this.logger.info(`Gmail API ${method} ${path}`);
 
@@ -180,11 +175,7 @@ export class GmailConnector extends ConnectorProviderContract {
         execute: async (args: { message_id: string }) => {
           if (!accessToken) throw new Error('Gmail access token is required');
           try {
-            const message: any = await this.gmailFetch(
-              'GET',
-              `/messages/${args.message_id}?format=full`,
-              accessToken,
-            );
+            const message: any = await this.gmailFetch('GET', `/messages/${args.message_id}?format=full`, accessToken);
 
             const headers = message.payload?.headers || [];
             const body = this.extractPlainTextBody(message.payload);
@@ -364,10 +355,7 @@ export class GmailConnector extends ConnectorProviderContract {
     ];
   }
 
-  async testConnection(
-    accessToken: string,
-    _config?: Record<string, unknown>,
-  ): Promise<{ ok: boolean; error?: string }> {
+  async testConnection(accessToken: string, _config?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
     try {
       this.logger.info('Testing Gmail connection via /gmail/v1/users/me/profile');
       const url = 'https://gmail.googleapis.com/gmail/v1/users/me/profile';

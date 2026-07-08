@@ -16,6 +16,7 @@ import {
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
 
 export const OPEN_RECORDING_MODAL_EVENT = 'lilka:open-recording-modal';
+
 import { trpc } from '@/client/lilka/service';
 
 interface ElectronTitlebarProps {
@@ -144,7 +145,5 @@ export function ElectronTitlebarContainer() {
     return () => window.removeEventListener('keydown', handler);
   }, [goTo]);
 
-  return (
-    <ElectronTitlebar activeMode={activeMode} onNavigate={goTo} projectTitle={projectQuery.data?.name ?? null} projectId={activeProjectId} />
-  );
+  return <ElectronTitlebar activeMode={activeMode} onNavigate={goTo} projectTitle={projectQuery.data?.name ?? null} projectId={activeProjectId} />;
 }

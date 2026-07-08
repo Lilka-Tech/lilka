@@ -148,10 +148,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
   const [manualInput, setManualInput] = useState('');
   const [showInput, setShowInput] = useState(false);
 
-  const { data: rawEntries, isLoading, error } = trpc.filesystemRouter.listDirectory.useQuery(
-    { path: currentPath },
-    { enabled: isOpen },
-  );
+  const { data: rawEntries, isLoading, error } = trpc.filesystemRouter.listDirectory.useQuery({ path: currentPath }, { enabled: isOpen });
 
   const entries: DirectoryEntry[] = (rawEntries ?? [])
     .map((e: Record<string, unknown>) => ({
@@ -198,11 +195,20 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
           'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ),
       ).filter((el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true');
-      if (focusable.length === 0) { e.preventDefault(); dialog.focus(); return; }
+      if (focusable.length === 0) {
+        e.preventDefault();
+        dialog.focus();
+        return;
+      }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -228,7 +234,10 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
 
   const handleManualKeyDown = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') { e.preventDefault(); handleManualGo(); }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleManualGo();
+      }
     },
     [handleManualGo],
   );
@@ -243,12 +252,20 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
 
   return (
     <div style={overlayStyle}>
-      <button type="button" style={{ position: 'absolute', inset: 0, cursor: 'default', border: 'none', background: 'transparent' }} aria-label="Cancelar" tabIndex={-1} onClick={onCancel} />
+      <button
+        type="button"
+        style={{ position: 'absolute', inset: 0, cursor: 'default', border: 'none', background: 'transparent' }}
+        aria-label="Cancelar"
+        tabIndex={-1}
+        onClick={onCancel}
+      />
       <section ref={dialogRef} style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         {/* Header */}
         <div style={headerStyle}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="title" id={titleId}>Escolher pasta</Typography>
+            <Typography variant="title" id={titleId}>
+              Escolher pasta
+            </Typography>
           </div>
           <Button variant="ghost" size="icon" className="min-h-9 min-w-9 shrink-0" aria-label="Fechar" onClick={onCancel}>
             <Icon name="X" size="sm" aria-hidden="true" />
@@ -257,13 +274,22 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
 
         {/* Breadcrumb */}
         <div style={breadcrumbBarStyle}>
-          <button type="button" onClick={handleGoUp} style={{ ...breadcrumbSegmentStyle, display: 'inline-flex', alignItems: 'center', gap: 2 }} aria-label="Voltar">
+          <button
+            type="button"
+            onClick={handleGoUp}
+            style={{ ...breadcrumbSegmentStyle, display: 'inline-flex', alignItems: 'center', gap: 2 }}
+            aria-label="Voltar"
+          >
             <Icon name="ChevL" size="sm" />
           </button>
           {breadcrumbs.map((crumb, i) => (
             <span key={crumb.path} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
               {i > 0 && <Icon name="ChevR" size="sm" style={{ color: 'var(--on-surface-variant)', opacity: 0.5, flexShrink: 0 }} />}
-              <button type="button" onClick={() => navigateTo(crumb.path)} style={{ ...breadcrumbSegmentStyle, fontWeight: i === breadcrumbs.length - 1 ? 600 : 400 }}>
+              <button
+                type="button"
+                onClick={() => navigateTo(crumb.path)}
+                style={{ ...breadcrumbSegmentStyle, fontWeight: i === breadcrumbs.length - 1 ? 600 : 400 }}
+              >
                 {crumb.label}
               </button>
             </span>
@@ -271,18 +297,35 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
         </div>
 
         {/* Entries */}
+        {/* biome-ignore lint/a11y/useSemanticElements: styled scroll container of button rows, not a semantic <ul>/<li> list */}
         <div style={listContainerStyle} role="list" aria-label="Pastas">
           {isLoading ? (
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--on-surface-variant)', fontSize: 13 }}>Carregando…</div>
           ) : error ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--error)', fontSize: 13 }}>
-              {error?.message ?? 'Não foi possível listar a pasta.'}
-            </div>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--error)', fontSize: 13 }}>{error?.message ?? 'Não foi possível listar a pasta.'}</div>
           ) : entries.length === 0 ? (
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--on-surface-variant)', fontSize: 13 }}>Nenhuma sub-pasta encontrada.</div>
           ) : (
             entries.map((entry) => (
-              <button key={entry.path} type="button" role="listitem" style={entryRowStyle} onClick={() => navigateTo(entry.path)} onDoubleClick={() => onSelect(entry.path)} onMouseOver={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-container)'; }} onMouseOut={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}>
+              <button
+                key={entry.path}
+                type="button"
+                style={entryRowStyle}
+                onClick={() => navigateTo(entry.path)}
+                onDoubleClick={() => onSelect(entry.path)}
+                onFocus={(e) => {
+                  (e.currentTarget as HTMLElement).style.background = 'var(--surface-container)';
+                }}
+                onBlur={(e) => {
+                  (e.currentTarget as HTMLElement).style.background = 'transparent';
+                }}
+                onMouseOver={(e) => {
+                  (e.currentTarget as HTMLElement).style.background = 'var(--surface-container)';
+                }}
+                onMouseOut={(e) => {
+                  (e.currentTarget as HTMLElement).style.background = 'transparent';
+                }}
+              >
                 <Icon name="Folder" size="sm" style={{ color: 'var(--primary)', flexShrink: 0 }} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.name}</span>
               </button>
@@ -299,7 +342,6 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
                 onChange={(e) => setManualInput(e.target.value)}
                 onKeyDown={handleManualKeyDown}
                 placeholder="~/projetos/meu-app ou /caminho/absoluto"
-                autoFocus
                 style={{
                   flex: 1,
                   minWidth: 0,
@@ -313,11 +355,32 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
                 }}
                 aria-label="Caminho manual"
               />
-              <Button variant="ghost" size="sm" className="min-h-9 shrink-0" onClick={handleManualGo}>Ir</Button>
-              <Button variant="ghost" size="sm" className="min-h-9 shrink-0" onClick={() => setShowInput(false)}>Cancelar</Button>
+              <Button variant="ghost" size="sm" className="min-h-9 shrink-0" onClick={handleManualGo}>
+                Ir
+              </Button>
+              <Button variant="ghost" size="sm" className="min-h-9 shrink-0" onClick={() => setShowInput(false)}>
+                Cancelar
+              </Button>
             </>
           ) : (
-            <button type="button" onClick={() => { setManualInput(currentPath); setShowInput(true); }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--on-surface-variant)', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 0' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setManualInput(currentPath);
+                setShowInput(true);
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: 12,
+                color: 'var(--on-surface-variant)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '4px 0',
+              }}
+            >
               <Icon name="Pencil" size="sm" />
               Digitar caminho (aceita ~/)
             </button>
@@ -325,12 +388,25 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
         </div>
 
         {/* Footer — current path & actions */}
-        <div style={{ padding: '0 var(--spacing-4) var(--spacing-1)', fontSize: 11, color: 'var(--on-surface-variant)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div
+          style={{
+            padding: '0 var(--spacing-4) var(--spacing-1)',
+            fontSize: 11,
+            color: 'var(--on-surface-variant)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
           Selecionado: {currentPath}
         </div>
         <div style={footerStyle}>
-          <Button variant="ghost" size="sm" className="min-h-11 px-4" onClick={onCancel}>Cancelar</Button>
-          <Button variant="primary" size="sm" className="min-h-11 px-4" onClick={handleSelectCurrent}>Selecionar esta pasta</Button>
+          <Button variant="ghost" size="sm" className="min-h-11 px-4" onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button variant="primary" size="sm" className="min-h-11 px-4" onClick={handleSelectCurrent}>
+            Selecionar esta pasta
+          </Button>
         </div>
       </section>
     </div>

@@ -37,7 +37,14 @@ export class LspAdapter extends LspContract {
     yield* session.stream;
   }
 
-  async createSession(input: LspEntity, signal?: AbortSignal): Promise<any> {
+  async createSession(
+    input: LspEntity,
+    signal?: AbortSignal,
+  ): Promise<{
+    stream: AsyncGenerator<LspEntity, void, unknown>;
+    send: (message: unknown) => void;
+    close: () => void;
+  }> {
     const config = await this.resolveConfig(input);
 
     if (!input.rootPath) throw new BadRequestException('LSP rootPath is required');

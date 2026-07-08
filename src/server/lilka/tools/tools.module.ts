@@ -16,6 +16,7 @@ import { ToolRepository } from './domain/repositories/tool.repository';
 import { BackgroundProcessRegistry } from './domain/services/background-process-registry.service';
 import { GitValidationService } from './domain/services/git-validation.service';
 import { HttpValidationService } from './domain/services/http-validation.service';
+import { OfficeConversionService } from './domain/services/office-conversion.service';
 import { ToolDiscoveryService } from './domain/services/tool-discovery.service';
 import { TranscriptionService } from './domain/services/transcription.service';
 import { WorkspaceToolDispatcher } from './domain/services/workspace-tool-dispatcher.service';
@@ -27,6 +28,7 @@ import { QueryToolByIdUseCase } from './domain/use-cases/query-tool-by-id.use-ca
 import { QueryToolGroupsUseCase } from './domain/use-cases/query-tool-groups.use-case';
 import { QueryToolsUseCase } from './domain/use-cases/query-tools.use-case';
 import { UpdateToolUseCase } from './domain/use-cases/update-tool.use-case';
+import { OfficeRouter } from './inbound/routers/office.router';
 import { ToolRouter } from './inbound/routers/tool.router';
 import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
@@ -53,6 +55,7 @@ import { GitRemoteToolsProvider } from './outbound/tools/system/git/git-remote.t
 import { GitStashToolsProvider } from './outbound/tools/system/git/git-stash.tools';
 import { GitTagToolsProvider } from './outbound/tools/system/git/git-tag.tools';
 import { LspToolsProvider } from './outbound/tools/system/lsp/lsp.tools';
+import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools';
 
 @Module({
   imports: [
@@ -69,6 +72,7 @@ import { LspToolsProvider } from './outbound/tools/system/lsp/lsp.tools';
     ToolRepository,
     ToolRouter,
     ToolGroupRouter,
+    OfficeRouter,
     QueryToolsUseCase,
     QueryToolByIdUseCase,
     CreateToolUseCase,
@@ -114,6 +118,8 @@ import { LspToolsProvider } from './outbound/tools/system/lsp/lsp.tools';
     DapToolsProvider,
     TranscriptionService,
     TranscriptionToolsProvider,
+    OfficeConversionService,
+    OfficeToolsProvider,
     BrowseCliToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,

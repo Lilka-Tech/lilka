@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
-import { setupCodeToolsE2E, teardownCodeToolsE2E, createFixture, getTool, FIXTURES_DIR } from './setup';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
+import { createFixture, FIXTURES_DIR, getTool, setupCodeToolsE2E, teardownCodeToolsE2E } from './setup';
 
 const execAsync = promisify(exec);
 
@@ -24,7 +24,7 @@ describe('ast-grep', () => {
   it('should find AST matches', async () => {
     const tool = getTool('ast_grep');
     const result = await tool.execute({ pattern: 'console.log($A)', path: FIXTURES_DIR });
-    
+
     expect(typeof result).toBe('string');
     if (hasSg) {
       expect(result).toContain('console.log("hello")');

@@ -149,7 +149,7 @@ export function ProvidersTab() {
         name: draft.name.trim(),
         baseUrl: draft.baseUrl.trim(),
         apiKey: draft.apiKey.trim() ? draft.apiKey : undefined,
-        authFields: (authFields.length ? authFields : undefined) as any,
+        authFields: (authFields.length ? authFields : undefined) as Parameters<typeof create.mutateAsync>[0]['authFields'],
       });
       setDraft(emptyDraft());
     } catch {
@@ -165,7 +165,7 @@ export function ProvidersTab() {
         name: editingDraft.name.trim(),
         baseUrl: editingDraft.baseUrl.trim(),
         apiKey: editingDraft.apiKey.trim() ? editingDraft.apiKey : undefined,
-        authFields: normalizeEditedAuthFields(editingDraft.authFields) as any,
+        authFields: normalizeEditedAuthFields(editingDraft.authFields) as Parameters<typeof update.mutateAsync>[0]['authFields'],
       });
       setEditingId(null);
       setEditingDraft(null);

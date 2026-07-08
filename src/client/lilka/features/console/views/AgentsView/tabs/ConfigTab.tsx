@@ -811,7 +811,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
                 })}
               </div>
             </Card>
-
           </>
         )}
       </div>

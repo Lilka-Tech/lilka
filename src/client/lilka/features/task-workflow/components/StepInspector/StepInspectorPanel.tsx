@@ -33,7 +33,7 @@ export function StepInspectorPanel({ step, onClose }: StepInspectorPanelProps) {
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {step.name}
         </div>
-        <button onClick={onClose} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--lk-fg-3)', padding: 4 }}>
+        <button type="button" onClick={onClose} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--lk-fg-3)', padding: 4 }}>
           <Icon name="X" size="sm" />
         </button>
       </div>

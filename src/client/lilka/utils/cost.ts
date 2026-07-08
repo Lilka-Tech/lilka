@@ -21,7 +21,7 @@ export function estimateCost(inputLength: number, model: string = 'gpt-4o'): str
   // Format as currency
   const formatCurrency = (val: number) => {
     if (val < 0.01) return '< $0.01';
-    return '$' + val.toFixed(2);
+    return `$${val.toFixed(2)}`;
   };
 
   if (minCost < 0.01 && maxCost < 0.01) {

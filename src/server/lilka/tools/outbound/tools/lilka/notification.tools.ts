@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
+import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { QueryNotificationsUseCase } from '@/server/lilka/notifications/domain/use-cases/query-notifications.use-case';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
@@ -9,11 +9,7 @@ import { WorkspaceToolResultHelper } from '../tool-result';
 
 export const NOTIFICATION_WORKSPACE_TOOL_NAMES = ['send_notification', 'query_notifications'] as const;
 
-const AGENT_NOTIFICATION_TYPES = [
-  NotificationType.AGENT_MESSAGE,
-  NotificationType.IMPROVEMENT_PROPOSAL,
-  NotificationType.AGENCY_COMPLETED,
-] as const;
+const AGENT_NOTIFICATION_TYPES = [NotificationType.AGENT_MESSAGE, NotificationType.IMPROVEMENT_PROPOSAL, NotificationType.AGENCY_COMPLETED] as const;
 
 @Injectable()
 export class NotificationTools {
@@ -81,9 +77,7 @@ export class NotificationTools {
       {
         name: 'query_notifications',
         group: WORKSPACE_TOOL_GROUP,
-        description:
-          'List notifications from the Lilka inbox. ' +
-          'Use to inspect recent agent messages, improvement proposals, or agency completion alerts.',
+        description: 'List notifications from the Lilka inbox. ' + 'Use to inspect recent agent messages, improvement proposals, or agency completion alerts.',
         parametersSchema: {
           type: 'object',
           properties: {

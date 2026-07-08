@@ -182,7 +182,9 @@ describe('recordingCapture', () => {
 
   describe('captureDisplayStreams', () => {
     it('captures a single browser display when no sources are provided', async () => {
-      mediaDevices.getDisplayMedia = mock(async () => new MockMediaStream([new MockMediaStreamTrack('video', 'shared-tab', 'Aba compartilhada')]) as unknown as MediaStream);
+      mediaDevices.getDisplayMedia = mock(
+        async () => new MockMediaStream([new MockMediaStreamTrack('video', 'shared-tab', 'Aba compartilhada')]) as unknown as MediaStream,
+      );
 
       const streams = await captureDisplayStreams(false, []);
 

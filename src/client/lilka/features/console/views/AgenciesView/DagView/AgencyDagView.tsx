@@ -67,8 +67,10 @@ function layoutNodes(steps: StepResponse[]): { nodes: LayoutNode[]; edges: Edge[
           edges.push({ from: child, to: rootNode });
         }
       } else {
-        const prevRootNode = nodes.find((n) => n.id === prevRoot.id)!;
-        edges.push({ from: prevRootNode, to: rootNode });
+        const prevRootNode = nodes.find((n) => n.id === prevRoot.id);
+        if (prevRootNode) {
+          edges.push({ from: prevRootNode, to: rootNode });
+        }
       }
     }
 
@@ -120,7 +122,7 @@ export function AgencyDagView({ steps, activeStepId, onStepClick }: AgencyDagVie
   return (
     <div style={containerStyle}>
       <div style={{ position: 'relative', width: svgW, height: svgH, margin: '20px auto' }}>
-        <svg style={{ position: 'absolute', inset: 0, width: svgW, height: svgH, pointerEvents: 'none' }}>
+        <svg aria-hidden="true" style={{ position: 'absolute', inset: 0, width: svgW, height: svgH, pointerEvents: 'none' }}>
           {edges.map((e) => {
             const x1 = e.from.x + offsetX + NODE_W / 2;
             const y1 = e.from.y + NODE_H;
@@ -138,14 +140,15 @@ export function AgencyDagView({ steps, activeStepId, onStepClick }: AgencyDagVie
           })}
         </svg>
         {nodes.map((n) => (
-          <div
+          <button
+            type="button"
             key={n.id}
-            style={{ ...nodeStyle(n.id === activeStepId), left: n.x + offsetX, top: n.y }}
+            style={{ ...nodeStyle(n.id === activeStepId), left: n.x + offsetX, top: n.y, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
             onClick={() => onStepClick?.(n.id)}
             title={n.step.name}
           >
             {n.step.name}
-          </div>
+          </button>
         ))}
       </div>
     </div>

@@ -64,7 +64,7 @@ describe('McpConnectionAdapter security', () => {
         args: ['server.js'],
         envData: { API_TOKEN: 'copy-me' },
       } as any);
-    } catch (e) {}
+    } catch (_e) {}
 
     expect(stdioOptions).toHaveLength(1);
     expect(stdioOptions[0].env).toEqual({ API_TOKEN: 'copy-me' });

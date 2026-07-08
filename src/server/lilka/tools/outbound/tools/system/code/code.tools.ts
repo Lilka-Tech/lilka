@@ -5,7 +5,6 @@ import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types
 import ts from 'typescript';
 import { FileSearchContract } from '@/server/lilka/filesystem/domain/contracts/file-search.contract';
 import { LspContract } from '@/server/lilka/lsp/domain/contracts/lsp.contract';
-import { LspEntity } from '@/server/lilka/lsp/domain/entities/lsp.entity';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 
 @Injectable()
@@ -13,7 +12,7 @@ export class CodeToolsProvider {
   constructor(
     private readonly fileValidator: FileValidationService,
     private readonly fileSearch: FileSearchContract,
-    private readonly lsp: LspContract,
+    readonly _lsp: LspContract,
   ) {}
 
   build(): Record<string, ToolDefinition> {
@@ -95,7 +94,7 @@ export class CodeToolsProvider {
                   clause.types.forEach((type) => {
                     if (ts.isIdentifier(type.expression)) {
                       const relation = clause.token === ts.SyntaxKind.ExtendsKeyword ? '<|--' : '..|>';
-                      mermaid += `  ${type.expression.text} ${relation} ${node.name!.text}\n`;
+                      mermaid += `  ${type.expression.text} ${relation} ${node.name?.text}\n`;
                     }
                   });
                 });
@@ -273,7 +272,7 @@ export class CodeToolsProvider {
                   if (exports.length > 0) {
                     result += `${childPrefix}  Exports: ${exports.slice(0, 3).join(', ')}${exports.length > 3 ? '...' : ''}\n`;
                   }
-                } catch (e) {
+                } catch (_e) {
                   // Ignore parsing errors
                 }
               }

@@ -11,6 +11,7 @@ export function WorkspaceGitStatusBadge({ status, compact = false, variant = 'la
   if (variant === 'dot') {
     return (
       <span
+        role="img"
         title={status.title}
         aria-label={status.title}
         style={{

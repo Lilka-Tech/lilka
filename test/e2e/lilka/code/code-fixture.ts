@@ -28,10 +28,11 @@ export interface CodeMockApi {
 export interface CodeTestFixtures {
   mockApi: CodeMockApi;
   projectDir: string;
-  codePage: void;
+  codePage: undefined;
 }
 
 export const test = base.extend<CodeTestFixtures>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright fixture that depends on no other fixtures.
   mockApi: async ({}, use) => {
     const serverUrl = getServerUrl();
     const api: CodeMockApi = {
@@ -82,6 +83,7 @@ export const test = base.extend<CodeTestFixtures>({
     await use(api);
   },
 
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright fixture that depends on no other fixtures.
   projectDir: async ({}, use) => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'lilka-code-e2e-'));
 

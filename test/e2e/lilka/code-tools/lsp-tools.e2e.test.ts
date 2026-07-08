@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
-import { setupCodeToolsE2E, teardownCodeToolsE2E, createFixture, getTool } from './setup';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { createFixture, getTool, setupCodeToolsE2E, teardownCodeToolsE2E } from './setup';
 
 describe('lsp-tools', () => {
   let fixturePath: string;

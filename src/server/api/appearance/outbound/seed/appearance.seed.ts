@@ -39,9 +39,7 @@ export class AppearanceSeed implements OnModuleInit {
     const iconsAlreadySeeded = existingIcons.length >= SEED_ICON_TARGET_COUNT;
 
     if (themesAlreadySeeded && iconsAlreadySeeded) {
-      this.logger.info(
-        `Appearance seed skipped (${existingThemes.length} themes, ${existingIcons.length} icons already available)`,
-      );
+      this.logger.info(`Appearance seed skipped (${existingThemes.length} themes, ${existingIcons.length} icons already available)`);
       return;
     }
 

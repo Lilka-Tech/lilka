@@ -86,17 +86,10 @@ export function GlobalRecordingDock() {
   if (!expanded) {
     return (
       <>
-        <button
-          type="button"
-          style={collapsedStyle}
-          onClick={() => setExpanded(true)}
-          aria-label="Expandir painel de gravações ativas"
-        >
+        <button type="button" style={collapsedStyle} onClick={() => setExpanded(true)} aria-label="Expandir painel de gravações ativas">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px' }}>
             <span style={pulseStyle} />
-            <span style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--lk-fg)' }}>
-              {activeSnapshots.length} gravação(ões) ativa(s)
-            </span>
+            <span style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--lk-fg)' }}>{activeSnapshots.length} gravação(ões) ativa(s)</span>
             <Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)', transform: 'rotate(180deg)' }} />
           </div>
         </button>

@@ -44,9 +44,7 @@ export class CreateImprovementProposalUseCase {
         const { proposal: applied } = await this.applyImprovementProposalUseCase.execute(proposal.id);
         return applied;
       } catch (error) {
-        this.logger?.warn(
-          `Auto-apply failed for improvement proposal ${proposal.id}: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        this.logger?.warn(`Auto-apply failed for improvement proposal ${proposal.id}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
 

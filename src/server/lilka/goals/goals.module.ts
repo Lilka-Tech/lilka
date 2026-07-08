@@ -28,6 +28,15 @@ import { GoalRepositoryAdapter } from './outbound/adapters/goal.repository.adapt
     ChangeGoalStatusUseCase,
     { provide: GoalRepository, useClass: GoalRepositoryAdapter },
   ],
-  exports: [GoalRepository, GoalEventService, GoalRunnerService, CreateGoalUseCase, QueryGoalsUseCase, QueryGoalByIdUseCase, UpdateGoalUseCase, ChangeGoalStatusUseCase],
+  exports: [
+    GoalRepository,
+    GoalEventService,
+    GoalRunnerService,
+    CreateGoalUseCase,
+    QueryGoalsUseCase,
+    QueryGoalByIdUseCase,
+    UpdateGoalUseCase,
+    ChangeGoalStatusUseCase,
+  ],
 })
 export class GoalsModule {}

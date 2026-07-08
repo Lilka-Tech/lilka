@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationTemplateEntity } from '../entities/conversation-template.entity';
 
 @Injectable()
@@ -29,7 +30,7 @@ export class ConversationTemplateRepository {
   }
 
   async findById(id: string): Promise<ConversationTemplateEntity | null> {
-    return this.repository.findOne({ where: { id: id as any } });
+    return this.repository.findOne({ where: { id: id as UUID } });
   }
 
   async update(id: string, data: Partial<Pick<ConversationTemplateEntity, 'name' | 'description' | 'agentId' | 'starterPrompt'>>): Promise<void> {

@@ -1,8 +1,3 @@
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { In, IsNull, type Repository } from 'typeorm';
-import type { UUID } from '@/server/shared/types/uuid';
 import { StepEntity } from '../entities/step.entity';
 
 export type StepCreateData = {
@@ -29,7 +24,7 @@ export type StepUpdateData = {
   numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
   maxRetries?: number;
-  executionContext?: any;
+  executionContext?: Record<string, unknown>;
 };
 
 export abstract class StepRepository {

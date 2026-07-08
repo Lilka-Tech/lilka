@@ -24,8 +24,6 @@ export function prefixGitStatusEntries(workspaceRoot: string, repoRoot: string, 
   return entries.map((entry) => ({
     ...entry,
     path: toWorkspaceRelativePath(normalizedWorkspace, normalizedRepo, entry.path),
-    originalPath: entry.originalPath
-      ? toWorkspaceRelativePath(normalizedWorkspace, normalizedRepo, entry.originalPath)
-      : undefined,
+    originalPath: entry.originalPath ? toWorkspaceRelativePath(normalizedWorkspace, normalizedRepo, entry.originalPath) : undefined,
   }));
 }

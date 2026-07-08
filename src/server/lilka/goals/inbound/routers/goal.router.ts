@@ -14,7 +14,6 @@ import {
   CreateGoalSchema,
   GoalListResponseSchema,
   GoalResponseSchema,
-  GoalStatusSchema,
   QueryGoalByIdSchema,
   QueryGoalsSchema,
   toGoalListResponse,
@@ -23,7 +22,7 @@ import {
   UpdateGoalSchema,
 } from '../dtos/goal.dto';
 
-const GoalEventSchema = z.object({
+const _GoalEventSchema = z.object({
   type: z.enum(['goal.updated', 'goal.created', 'goal.advance-needed']),
   goalId: z.string(),
   goal: GoalResponseSchema.nullable(),
@@ -93,16 +92,11 @@ export class GoalRouter {
   }
 
   @Subscription({ input: SubscribeGoalUpdatesInput })
-  async *subscribeGoalUpdates(
-    @Input() input: { goalId?: string } | undefined,
-    @Options() options: ProcedureOptions,
-  ) {
+  async *subscribeGoalUpdates(@Input() input: { goalId?: string } | undefined, @Options() options: ProcedureOptions) {
     this.logger.info(`subscribeGoalUpdates goalId=${input?.goalId ?? 'all'}`);
     const goalId = input?.goalId;
 
-    const iterator = goalId
-      ? this.goalEvents.subscribeGoal(goalId, options.signal)
-      : this.goalEvents.subscribe(options.signal);
+    const iterator = goalId ? this.goalEvents.subscribeGoal(goalId, options.signal) : this.goalEvents.subscribe(options.signal);
 
     for await (const event of iterator) {
       yield {

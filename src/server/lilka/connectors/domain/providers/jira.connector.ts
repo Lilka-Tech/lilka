@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
 @Injectable()
 export class JiraConnector extends ConnectorProviderContract {
@@ -33,8 +33,8 @@ export class JiraConnector extends ConnectorProviderContract {
       throw new Error(`Failed to list accessible Atlassian resources: ${res.statusText}`);
     }
 
-    const resources = await res.json() as any[];
-    const jiraSite = resources.find(r => r.scopes.includes('read:jira-work'));
+    const resources = (await res.json()) as any[];
+    const jiraSite = resources.find((r) => r.scopes.includes('read:jira-work'));
     if (!jiraSite) {
       throw new Error('Nenhum site do Jira acessível encontrado para as credenciais fornecidas.');
     }
@@ -42,12 +42,7 @@ export class JiraConnector extends ConnectorProviderContract {
     return jiraSite.id;
   }
 
-  private async jiraRequest(
-    method: string,
-    path: string,
-    accessToken: string,
-    body?: Record<string, unknown>,
-  ): Promise<any> {
+  private async jiraRequest(method: string, path: string, accessToken: string, body?: Record<string, unknown>): Promise<any> {
     const cloudId = await this.getCloudId(accessToken);
     const url = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3${path}`;
     this.logger.info(`Jira API Request: ${method} ${path}`);
@@ -136,21 +131,23 @@ export class JiraConnector extends ConnectorProviderContract {
                 key: args.projectKey,
               },
               summary: args.summary,
-              description: args.description ? {
-                type: 'doc',
-                version: 1,
-                content: [
-                  {
-                    type: 'paragraph',
+              description: args.description
+                ? {
+                    type: 'doc',
+                    version: 1,
                     content: [
                       {
-                        type: 'text',
-                        text: args.description,
+                        type: 'paragraph',
+                        content: [
+                          {
+                            type: 'text',
+                            text: args.description,
+                          },
+                        ],
                       },
                     ],
-                  },
-                ],
-              } : undefined,
+                  }
+                : undefined,
               issuetype: {
                 name: args.issueType || 'Task',
               },

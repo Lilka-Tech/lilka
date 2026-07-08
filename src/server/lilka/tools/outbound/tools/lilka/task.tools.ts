@@ -10,7 +10,15 @@ import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';
 
-export const TASK_WORKSPACE_TOOL_NAMES = ['list_tasks', 'get_task', 'create_task', 'execute_task', 'list_tasks_by_agency', 'list_tasks_by_status', 'wait_for_task'] as const;
+export const TASK_WORKSPACE_TOOL_NAMES = [
+  'list_tasks',
+  'get_task',
+  'create_task',
+  'execute_task',
+  'list_tasks_by_agency',
+  'list_tasks_by_status',
+  'wait_for_task',
+] as const;
 
 @Injectable()
 export class TaskTools {

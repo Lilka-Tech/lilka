@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -19,7 +18,7 @@ export interface AgenciesSidebarProps {
   isLoading?: boolean;
 }
 
-export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, onNewAgency, isLoading }: AgenciesSidebarProps) {
+export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLoading }: AgenciesSidebarProps) {
   const [query, setQuery] = useState('');
 
   const sorted = useMemo(() => [...agencies].sort((a, b) => a.name.localeCompare(b.name)), [agencies]);

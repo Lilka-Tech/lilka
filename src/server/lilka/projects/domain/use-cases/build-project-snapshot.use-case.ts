@@ -133,11 +133,8 @@ export class BuildProjectSnapshotUseCase {
       agentEntities.map(async (agent) => {
         const ref = await this.harnessRefResolver.getOrCreateHarnessRef(projectId, 'agent', agent.id);
         const modelRef = agent.model ? (modelRefs.get(agent.model.id) ?? null) : null;
-        const toolPermissionRefs = (agent.toolCallPermissions ?? []).filter((p) => p.toolId).map((p) => buildHarnessRef('tool', p.toolId!));
-        const agentMcpRefs = (agent.toolCallPermissions ?? [])
-          .filter((p) => p.mcpId)
-          .map((p) => mcpRefs.get(p.mcpId!) ?? '')
-          .filter(Boolean);
+        const toolPermissionRefs = (agent.toolCallPermissions ?? []).flatMap((p) => (p.toolId ? [buildHarnessRef('tool', p.toolId)] : []));
+        const agentMcpRefs = (agent.toolCallPermissions ?? []).flatMap((p) => (p.mcpId ? [mcpRefs.get(p.mcpId) ?? ''] : [])).filter(Boolean);
 
         return {
           ref,

@@ -1,11 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { trpc } from '@/client/lilka/service';
-import {
-  type RecordingSessionSnapshot,
-  recordingSessionManager,
-  type SaveRecordingFn,
-} from '../recordingSessionManager';
 import { GlobalRecordingDock } from '../components/GlobalRecordingDock';
+import { type RecordingSessionSnapshot, type RecordingSource, recordingSessionManager, type SaveRecordingFn } from '../recordingSessionManager';
 
 type RecordingSessionsContextValue = {
   getSnapshotsForProject: (projectId: string) => RecordingSessionSnapshot[];
@@ -43,7 +39,7 @@ function getBackendUrl(urlPath: string): string {
   return urlPath;
 }
 
-async function uploadRecording(projectId: string, name: string, durationMs: number, sources: any[], blob: Blob) {
+async function uploadRecording(projectId: string, name: string, durationMs: number, sources: RecordingSource[], blob: Blob) {
   const urlPath = `/api/recordings/upload/${projectId}?name=${encodeURIComponent(name)}&durationMs=${durationMs}&sources=${encodeURIComponent(JSON.stringify(sources))}`;
   const url = getBackendUrl(urlPath);
   const response = await fetch(url, {
@@ -68,13 +64,7 @@ export function RecordingSessionsProvider({ children }: { children: ReactNode })
 
   const saveFn: SaveRecordingFn = useMemo(
     () => async (payload) => {
-      await uploadRecording(
-        payload.projectId,
-        payload.name,
-        payload.durationMs,
-        payload.sources,
-        payload.blob,
-      );
+      await uploadRecording(payload.projectId, payload.name, payload.durationMs, payload.sources, payload.blob);
       await utils.recordingRouter.listByProject.invalidate({ projectId: payload.projectId });
     },
     [utils.recordingRouter.listByProject],

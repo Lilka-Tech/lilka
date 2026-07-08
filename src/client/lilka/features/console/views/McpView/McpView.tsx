@@ -199,7 +199,7 @@ export function McpView() {
   });
 
   const connectMutation = trpc.mcpRouter.connectMcp.useMutation({
-    onSuccess: (data: any) => {
+    onSuccess: (data: unknown) => {
       const mcp = data as McpServer;
       setStatuses((prev) => ({
         ...prev,
@@ -207,16 +207,16 @@ export function McpView() {
       }));
       void utils.mcpRouter.queryMcps.invalidate();
     },
-    onError: (err: any, variables: any) => {
+    onError: (err, variables) => {
       setStatuses((prev) => ({
         ...prev,
-        [variables.id]: { status: 'error', lastError: err.message || 'Falha ao conectar' },
+        [variables.id as string]: { status: 'error', lastError: err.message || 'Falha ao conectar' },
       }));
     },
   });
 
   const disconnectMutation = trpc.mcpRouter.disconnectMcp.useMutation({
-    onSuccess: (data: any) => {
+    onSuccess: (data: unknown) => {
       const mcp = data as McpServer;
       setStatuses((prev) => ({
         ...prev,
@@ -227,7 +227,7 @@ export function McpView() {
   });
 
   const deleteMutation = trpc.mcpRouter.deleteMcp.useMutation({
-    onSuccess: async (_: any, variables: any) => {
+    onSuccess: async (_, variables) => {
       await utils.mcpRouter.queryMcps.invalidate();
       setPendingDelete(null);
       setDeleteError(null);
@@ -237,7 +237,7 @@ export function McpView() {
         setDraft(emptyDraft());
       }
     },
-    onError: (err: any) => setDeleteError(err.message || 'Falha ao excluir servidor MCP.'),
+    onError: (err) => setDeleteError(err.message || 'Falha ao excluir servidor MCP.'),
   });
 
   const filteredServers = useMemo(() => {

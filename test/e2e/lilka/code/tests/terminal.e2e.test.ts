@@ -122,6 +122,7 @@ test.describe('Code: Terminal', () => {
     });
   });
 
+  // biome-ignore lint/correctness/noUnusedFunctionParameters: projectDir fixture is required to provision the test project workspace
   test('terminal cwd matches active file parent directory', async ({ page, projectDir }) => {
     // Open a file in the editor first (src/main.ts)
     await page.locator('text=src').click();

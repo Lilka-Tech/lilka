@@ -7,6 +7,7 @@ import { ModelsRepository } from './domain/repositories/models.repository';
 import { BulkUpdateCapabilitiesUseCase } from './domain/use-cases/bulk-update-capabilities.use-case';
 import { CreateModelUseCase } from './domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from './domain/use-cases/delete-model.use-case';
+import { EstimateCostUseCase } from './domain/use-cases/estimate-cost.use-case';
 import { QueryModelByIdUseCase } from './domain/use-cases/query-model-by-id.use-case';
 import { QueryModelsUseCase } from './domain/use-cases/query-models.use-case';
 import { QueryModelsByIdsUseCase } from './domain/use-cases/query-models-by-ids.use-case';
@@ -14,11 +15,10 @@ import { QueryModelsByProviderUseCase } from './domain/use-cases/query-models-by
 import { SyncProviderModelsUseCase } from './domain/use-cases/sync-provider-models.use-case';
 import { UpdateCapabilitiesUseCase } from './domain/use-cases/update-capabilities.use-case';
 import { UpdateModelUseCase } from './domain/use-cases/update-model.use-case';
-import { EstimateCostUseCase } from './domain/use-cases/estimate-cost.use-case';
 import { ModelRouter } from './inbound/routers/model.router';
+import { ModelsRepositoryAdapter } from './outbound/adapters/models.repository.adapter';
 import { ModelCapabilitySeed } from './outbound/seed/model-capability.seed';
 import { ModelsSeed } from './outbound/seed/models.seed';
-import { ModelsRepositoryAdapter } from './outbound/adapters/models.repository.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ModelEntity, ProviderEntity]), OAuthConnectionsModule],

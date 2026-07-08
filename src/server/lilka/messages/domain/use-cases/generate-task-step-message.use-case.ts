@@ -131,8 +131,6 @@ export class GenerateTaskStepMessageUseCase {
 
     const userSettings = await this.userSettingsService.getOrCreateDefault();
 
-
-
     const parsedPrompt = [
       ...(input.content ? this.parseContentParts(input.content, taskPrompt) : this.userPromptParser.parse(taskPrompt)),
       ...resolvedPrompt.parts,

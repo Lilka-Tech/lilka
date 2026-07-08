@@ -14,6 +14,8 @@ import { ReadFileUseCase } from './domain/use-cases/read-file.use-case';
 import { ReadFileBinaryUseCase } from './domain/use-cases/read-file-binary.use-case';
 import { SearchFilesUseCase } from './domain/use-cases/search-files.use-case';
 import { WriteFileUseCase } from './domain/use-cases/write-file.use-case';
+import { WriteFileBinaryUseCase } from './domain/use-cases/write-file-binary.use-case';
+import { WorkspaceAssetController } from './inbound/controllers/workspace-asset.controller';
 import { FilesystemRouter } from './inbound/routers/filesystem.router';
 import { GrepFileSearchAdapter } from './outbound/adapters/grep-file-search.adapter';
 import { LocalFilesystemAdapter } from './outbound/adapters/local-filesystem.adapter';
@@ -23,6 +25,7 @@ import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mappe
 @Module({
   providers: [
     FilesystemRouter,
+    WorkspaceAssetController,
     FileValidationService,
     LocalFilesystemMapper,
     FileSearchMapper,
@@ -33,6 +36,7 @@ import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mappe
     DiffFilesUseCase,
     SearchFilesUseCase,
     WriteFileUseCase,
+    WriteFileBinaryUseCase,
     DeleteFileUseCase,
     CreateDirectoryUseCase,
     DeleteDirectoryUseCase,
