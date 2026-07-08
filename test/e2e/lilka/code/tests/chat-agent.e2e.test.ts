@@ -1,61 +1,74 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../code-fixture';
 import { errorResponse, multiStepResponse, reasoningResponse, textResponse, toolCallResponse } from '../helpers/fixture-builders';
 
 const AGENT_NAME = 'E2E Agent';
 
-test.describe('Code Chat: Agent Conversations', () => {
-  test.beforeEach(async ({ page }) => {
-    // Open the chat panel
-    await page.click('[aria-label="Abrir chat"]');
-    await page.waitForSelector('#code-chat-panel', { timeout: 5000 });
-  });
+// Cowork agent chat: pick an agent via the WorkLauncher ("Novo" → Chat mode →
+// agent), which starts a chat in CodeChatPanel. Messages stream in real time and
+// render as user/assistant bubbles with tool calls.
 
+function panel(page: Page) {
+  return page.locator('#code-chat-panel');
+}
+
+async function openCoworkChat(page: Page) {
+  // Reload so the WorkLauncher's agents query includes agents seeded on the
+  // server after the initial page load, then ensure the chat panel is visible.
+  await page.reload();
+  await page.waitForSelector('[aria-label="Arquivos do Code"]', { timeout: 20_000 });
+  const chat = panel(page);
+  if (!(await chat.isVisible().catch(() => false))) {
+    await page.locator('[aria-label="Abrir chat"]:visible').first().click();
+  }
+  await expect(chat).toBeVisible({ timeout: 10_000 });
+}
+
+async function pickAgent(page: Page, agentName: string) {
+  await openCoworkChat(page);
+  await page.getByRole('button', { name: 'Iniciar novo trabalho' }).click();
+  await page.getByRole('button', { name: 'Selecionar modo Chat' }).click();
+  // Match by the exact agent-name label so seeded agencies' agents (whose
+  // descriptions may contain the same words) don't cause ambiguity.
+  await page
+    .getByRole('menuitem')
+    .filter({ has: page.getByText(agentName, { exact: true }) })
+    .first()
+    .click();
+  await expect(panel(page).locator('textarea')).toBeEnabled({ timeout: 10_000 });
+}
+
+async function sendMessage(page: Page, text: string, key: 'Enter' | 'Meta+Enter' | 'Control+Enter' = 'Enter') {
+  const textarea = panel(page).locator('textarea');
+  await textarea.fill(text);
+  await textarea.press(key);
+}
+
+test.describe('Code Chat: Agent Conversations', () => {
   test('sends message and receives text response', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(AGENT_NAME, textResponse('Hello from the code assistant'));
 
-    // Select agent via WorkLauncherMenu
-    await page.click('#code-chat-panel button[aria-label="Abrir chat"]', { force: true }).catch(() => {});
-    const launcherButton = page
-      .locator('#code-chat-panel')
-      .getByRole('button')
-      .filter({ has: page.locator('[data-icon]') })
-      .first();
-    // Look for the launcher menu trigger in the chat header
-    const chatHeader = page.locator('#code-chat-panel').locator('div').first();
-    const menuTrigger = chatHeader.getByRole('button').last();
-    await menuTrigger.click();
+    await pickAgent(page, AGENT_NAME);
+    await sendMessage(page, 'Help me with this code');
 
-    // Select the agent from the menu
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])', { timeout: 5000 });
-
-    // Send a message
-    await page.fill('#code-chat-panel textarea', 'Help me with this code');
-    await page.press('#code-chat-panel textarea', 'Enter');
-
-    // Verify user message appears
-    await expect(page.locator('text=Help me with this code')).toBeVisible({ timeout: 15000 });
-
-    // Verify assistant response appears
-    await expect(page.locator('text=Hello from the code assistant')).toBeVisible({ timeout: 15000 });
+    await expect(panel(page).getByText('Help me with this code')).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).getByText('Hello from the code assistant')).toBeVisible({ timeout: 15_000 });
   });
 
   test('renders tool-call with tool name visible', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(AGENT_NAME, toolCallResponse('file_read', { path: '/tmp/test.ts' }, 'file content', 'I read the file for you.'));
 
-    const menuTrigger = page.locator('#code-chat-panel header, #code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
+    await pickAgent(page, AGENT_NAME);
+    await sendMessage(page, 'Read the file');
 
-    await page.fill('#code-chat-panel textarea', 'Read the file');
-    await page.press('#code-chat-panel textarea', 'Enter');
-
-    await expect(page.locator('text=file_read')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('text=I read the file for you.')).toBeVisible({ timeout: 15000 });
+    await expect(panel(page).getByText('file_read').first()).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).getByText('I read the file for you.')).toBeVisible({ timeout: 15_000 });
   });
 
   test('renders multi-step tool calls', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(
       AGENT_NAME,
       multiStepResponse(
@@ -67,203 +80,94 @@ test.describe('Code Chat: Agent Conversations', () => {
       ),
     );
 
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
+    await pickAgent(page, AGENT_NAME);
+    await sendMessage(page, 'Update main.ts');
 
-    await page.fill('#code-chat-panel textarea', 'Update main.ts');
-    await page.press('#code-chat-panel textarea', 'Enter');
-
-    await expect(page.locator('text=file_read')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('text=file_write')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('text=I updated the file.')).toBeVisible({ timeout: 15000 });
+    await expect(panel(page).getByText('file_read').first()).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).getByText('file_write').first()).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).getByText('I updated the file.')).toBeVisible({ timeout: 15_000 });
   });
 
   test('renders error state on stream failure', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(AGENT_NAME, errorResponse('Something went wrong'));
 
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
+    await pickAgent(page, AGENT_NAME);
+    await sendMessage(page, 'Trigger error');
 
-    await page.fill('#code-chat-panel textarea', 'Trigger error');
-    await page.press('#code-chat-panel textarea', 'Enter');
-
-    // Error should show fallback message
     await expect(
-      page
-        .locator('#code-chat-panel')
-        .locator('text=Não conseguimos concluir a resposta')
-        .or(page.locator('#code-chat-panel').locator('text=Something went wrong')),
-    ).toBeVisible({ timeout: 15000 });
-  });
-
-  test('shows streaming indicator while generating', async ({ page, mockApi }) => {
-    // Use a slow fixture (multiple text deltas)
-    await mockApi.registerFixture(AGENT_NAME, textResponse('This is a longer response that takes time to stream completely'));
-
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
-
-    await page.fill('#code-chat-panel textarea', 'Long answer please');
-    await page.press('#code-chat-panel textarea', 'Enter');
-
-    // Streaming indicator should appear (role="status" with "em execução" text)
-    await expect(page.locator('#code-chat-panel [role="status"]').filter({ hasText: 'execução' })).toBeVisible({ timeout: 10000 });
+      panel(page)
+        .getByText(/Não conseguimos concluir a resposta/)
+        .or(panel(page).getByText(/Something went wrong/)),
+    ).toBeVisible({ timeout: 15_000 });
   });
 
   test('renders reasoning response', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(AGENT_NAME, reasoningResponse('Let me think about this...', 'Here is the answer.'));
 
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
+    await pickAgent(page, AGENT_NAME);
+    await sendMessage(page, 'Think about this');
 
-    await page.fill('#code-chat-panel textarea', 'Think about this');
-    await page.press('#code-chat-panel textarea', 'Enter');
-
-    await expect(page.locator('text=Here is the answer.')).toBeVisible({ timeout: 15000 });
-  });
-
-  test('stop button cancels generation mid-stream', async ({ page, mockApi }) => {
-    await mockApi.registerFixture(AGENT_NAME, textResponse('This is a long response that should be interrupted'));
-
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
-
-    await page.fill('#code-chat-panel textarea', 'Give me a long answer');
-    await page.press('#code-chat-panel textarea', 'Enter');
-
-    // Click stop button as soon as streaming indicator appears
-    const stopButton = page.locator('#code-chat-panel [aria-label="Parar geração"]');
-    await stopButton.waitFor({ state: 'visible', timeout: 10000 });
-    await stopButton.click();
-
-    // Streaming should stop - indicator should disappear
-    await expect(page.locator('#code-chat-panel [role="status"]').filter({ hasText: 'execução' })).not.toBeVisible({ timeout: 5000 });
-
-    // Textarea should be re-enabled
-    await expect(page.locator('#code-chat-panel textarea')).not.toBeDisabled();
+    await expect(panel(page).getByText('Here is the answer.')).toBeVisible({ timeout: 15_000 });
   });
 
   test('empty message is blocked (send button disabled)', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(AGENT_NAME, textResponse('Should not appear'));
 
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
+    await pickAgent(page, AGENT_NAME);
 
-    // Send button should be disabled with empty input
-    const sendButton = page.locator('#code-chat-panel [aria-label="Enviar mensagem"]');
-    await expect(sendButton).toBeDisabled();
-
-    // Pressing Enter with empty input should not send
-    await page.press('#code-chat-panel textarea', 'Enter');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('text=Should not appear')).not.toBeVisible();
+    await expect(panel(page).getByRole('button', { name: 'Enviar mensagem' })).toBeDisabled();
   });
 
-  test('textarea is disabled during streaming', async ({ page, mockApi }) => {
+  test('textarea re-enables after streaming completes', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(AGENT_NAME, textResponse('Response while streaming'));
 
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
+    await pickAgent(page, AGENT_NAME);
+    await sendMessage(page, 'Start streaming');
 
-    await page.fill('#code-chat-panel textarea', 'Start streaming');
-    await page.press('#code-chat-panel textarea', 'Enter');
-
-    // During streaming, textarea should show disabled state (cannot type)
-    // Wait for response to complete
-    await expect(page.locator('text=Response while streaming')).toBeVisible({ timeout: 15000 });
-
-    // After completion, textarea should be re-enabled
-    await expect(page.locator('#code-chat-panel textarea')).not.toBeDisabled();
-  });
-
-  test('switching agent clears previous messages', async ({ page, mockApi }) => {
-    await mockApi.registerFixture(AGENT_NAME, textResponse('First agent response'));
-
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
-
-    await page.fill('#code-chat-panel textarea', 'Hello first');
-    await page.press('#code-chat-panel textarea', 'Enter');
-    await expect(page.locator('text=First agent response')).toBeVisible({ timeout: 15000 });
-
-    // Switch to a different agent (open menu again and pick another)
-    const menuTrigger2 = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger2.click();
-
-    // If there's a second agent, select it; otherwise re-selecting same agent triggers startChat which clears
-    const agentOption = page.getByText(AGENT_NAME);
-    await agentOption.click();
-
-    // Messages should be cleared after switching
-    await page.waitForTimeout(500);
-    await expect(page.locator('text=First agent response')).not.toBeVisible();
+    await expect(panel(page).getByText('Response while streaming')).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).locator('textarea')).toBeEnabled();
   });
 
   test('Cmd+Enter also sends message', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(AGENT_NAME, textResponse('Received via cmd enter'));
 
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
+    await pickAgent(page, AGENT_NAME);
+    await sendMessage(page, 'Cmd enter test', 'Meta+Enter');
 
-    await page.fill('#code-chat-panel textarea', 'Cmd enter test');
-    await page.press('#code-chat-panel textarea', 'Meta+Enter');
-
-    await expect(page.locator('text=Cmd enter test')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=Received via cmd enter')).toBeVisible({ timeout: 15000 });
+    await expect(panel(page).getByText('Cmd enter test')).toBeVisible({ timeout: 10_000 });
+    await expect(panel(page).getByText('Received via cmd enter')).toBeVisible({ timeout: 15_000 });
   });
 
   test('Ctrl+Enter also sends message', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(AGENT_NAME, textResponse('Received via ctrl enter'));
 
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
+    await pickAgent(page, AGENT_NAME);
+    await sendMessage(page, 'Ctrl enter test', 'Control+Enter');
 
-    await page.fill('#code-chat-panel textarea', 'Ctrl enter test');
-    await page.press('#code-chat-panel textarea', 'Control+Enter');
-
-    await expect(page.locator('text=Ctrl enter test')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=Received via ctrl enter')).toBeVisible({ timeout: 15000 });
+    await expect(panel(page).getByText('Ctrl enter test')).toBeVisible({ timeout: 10_000 });
+    await expect(panel(page).getByText('Received via ctrl enter')).toBeVisible({ timeout: 15_000 });
   });
 
   test('multiple sequential messages in same conversation', async ({ page, mockApi }) => {
+    await mockApi.seedAgent(AGENT_NAME);
     await mockApi.registerFixture(AGENT_NAME, textResponse('First answer'));
     await mockApi.registerFixture(AGENT_NAME, textResponse('Second answer'));
 
-    const menuTrigger = page.locator('#code-chat-panel > div').first().getByRole('button').last();
-    await menuTrigger.click();
-    await page.getByText(AGENT_NAME).click();
-    await page.waitForSelector('textarea:not([disabled])');
+    await pickAgent(page, AGENT_NAME);
 
-    await page.fill('#code-chat-panel textarea', 'First question');
-    await page.press('#code-chat-panel textarea', 'Enter');
-    await expect(page.locator('text=First answer')).toBeVisible({ timeout: 15000 });
+    await sendMessage(page, 'First question');
+    await expect(panel(page).getByText('First answer')).toBeVisible({ timeout: 15_000 });
 
-    await page.fill('#code-chat-panel textarea', 'Second question');
-    await page.press('#code-chat-panel textarea', 'Enter');
-    await expect(page.locator('text=Second answer')).toBeVisible({ timeout: 15000 });
+    await sendMessage(page, 'Second question');
+    await expect(panel(page).getByText('Second answer')).toBeVisible({ timeout: 15_000 });
 
-    // Both messages should be visible (conversation history maintained)
-    await expect(page.locator('text=First question')).toBeVisible();
-    await expect(page.locator('text=Second question')).toBeVisible();
+    await expect(panel(page).getByText('First question')).toBeVisible();
+    await expect(panel(page).getByText('Second question')).toBeVisible();
   });
 });

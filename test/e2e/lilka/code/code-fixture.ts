@@ -22,6 +22,7 @@ export interface CodeMockApi {
   registerSequentialFixture(fixture: MockFixture): Promise<void>;
   clearFixtures(): Promise<void>;
   seedAgency(payload: SeedPayload): Promise<SeedResult>;
+  seedAgent(name: string): Promise<{ agentId: string }>;
 }
 
 export interface CodeTestFixtures {
@@ -65,6 +66,15 @@ export const test = base.extend<CodeTestFixtures>({
           body: JSON.stringify(payload),
         });
         if (!res.ok) throw new Error(`Seed failed: ${await res.text()}`);
+        return res.json();
+      },
+      async seedAgent(name) {
+        const res = await fetch(`${serverUrl}/__e2e/agent/seed`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name }),
+        });
+        if (!res.ok) throw new Error(`Seed agent failed: ${await res.text()}`);
         return res.json();
       },
     };

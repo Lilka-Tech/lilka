@@ -1,21 +1,29 @@
 import { randomUUID } from 'node:crypto';
+import type { Page } from '@playwright/test';
 import type { MockFixture } from '../chat-fixture';
-import { expect, test } from '../chat-fixture';
+import { expect, openAgentDraft, test } from '../chat-fixture';
 import { toolCallFixture } from '../mocks/fixtures';
 
-const AGENT_NAME = 'E2E Agent';
+const AGENT_NAME = 'Assistente Geral';
+
+function messages(page: Page) {
+  return page.getByRole('region', { name: 'Mensagens da conversa' });
+}
+
+async function send(page: Page, prompt: string) {
+  await page.fill('textarea', prompt);
+  await page.press('textarea', 'Enter');
+}
 
 test.describe('General / Shell / Computer-Use / Subagent Tools', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/chat');
-    await page.waitForSelector('textarea');
+    await openAgentDraft(page, AGENT_NAME);
   });
 
   test('run_shell', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('run_shell', { command: 'echo hello' }, 'hello\n'));
-    await page.fill('textarea', 'Run shell command');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=run_shell')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Please run a shell command');
+    await expect(messages(page).getByText('run_shell').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('http_request', async ({ page, mockApi }) => {
@@ -23,58 +31,50 @@ test.describe('General / Shell / Computer-Use / Subagent Tools', () => {
       AGENT_NAME,
       toolCallFixture('http_request', { url: 'https://api.example.com', method: 'GET' }, { status: 200, body: '{"ok":true}' }),
     );
-    await page.fill('textarea', 'Make HTTP request');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=http_request')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Please make an HTTP request');
+    await expect(messages(page).getByText('http_request').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('calculate', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('calculate', { expression: '(2+3)*4' }, '20'));
-    await page.fill('textarea', 'Calculate expression');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=calculate')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Please evaluate an expression');
+    await expect(messages(page).getByText('calculate').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('json_parse', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('json_parse', { text: '{"key":"value"}' }, { key: 'value' }));
-    await page.fill('textarea', 'Parse JSON');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=json_parse')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Please parse some JSON');
+    await expect(messages(page).getByText('json_parse').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('computer_screenshot', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_screenshot', {}, 'screenshot_captured'));
-    await page.fill('textarea', 'Take screenshot');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=computer_screenshot')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Please take a screenshot');
+    await expect(messages(page).getByText('computer_screenshot').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('computer_click', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_click', { x: 100, y: 200, button: 'left' }, 'clicked'));
-    await page.fill('textarea', 'Click at position');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=computer_click')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Please click at a position');
+    await expect(messages(page).getByText('computer_click').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('computer_move', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_move', { x: 300, y: 400 }, 'moved'));
-    await page.fill('textarea', 'Move cursor');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=computer_move')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Please move the cursor');
+    await expect(messages(page).getByText('computer_move').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('computer_drag', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_drag', { startX: 0, startY: 0, endX: 100, endY: 100 }, 'dragged'));
-    await page.fill('textarea', 'Drag element');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=computer_drag')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Please drag an element');
+    await expect(messages(page).getByText('computer_drag').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('computer_type', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_type', { text: 'Hello World' }, 'typed'));
-    await page.fill('textarea', 'Type text');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=computer_type')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Please type some text');
+    await expect(messages(page).getByText('computer_type').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('spawn_subagent', async ({ page, mockApi }) => {
@@ -87,9 +87,8 @@ test.describe('General / Shell / Computer-Use / Subagent Tools', () => {
       { type: 'finish', finishReason: 'stop' },
     ];
     await mockApi.registerFixture(AGENT_NAME, fixture);
-    await page.fill('textarea', 'Spawn subagent');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=The subagent completed the research.')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Spawn a subagent');
+    await expect(messages(page).getByText('The subagent completed the research.').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('spawn_subagent_team', async ({ page, mockApi }) => {
@@ -106,8 +105,7 @@ test.describe('General / Shell / Computer-Use / Subagent Tools', () => {
       { type: 'finish', finishReason: 'stop' },
     ];
     await mockApi.registerFixture(AGENT_NAME, fixture);
-    await page.fill('textarea', 'Spawn team');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=Team completed the task.')).toBeVisible({ timeout: 15000 });
+    await send(page, 'Spawn a team');
+    await expect(messages(page).getByText('Team completed the task.').first()).toBeVisible({ timeout: 15000 });
   });
 });
