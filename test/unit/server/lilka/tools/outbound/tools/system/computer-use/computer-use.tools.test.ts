@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+
+// computer_click/move/drag/type/key genuinely control the real mouse/keyboard via
+// @jitsi/robotjs. None of that should run for real inside an automated test (it
+// would move the developer's mouse and type into whatever window has focus), so
+// robotjs is mocked here. Note: Bun's mock.module does not intercept node:
+// builtins (like node:child_process) when they're required from a *different*
+// file than the one that registered the mock, so computer_open_app/list_windows/
+// get_accessibility_tree (all read-only or targeting the always-running Finder)
+// are exercised for real below instead, alongside computer_screenshot in
+// computer-use.tools.screenshot.test.ts.
+const robotMock = {
+  moveMouse: mock((_x: number, _y: number) => {}),
+  mouseClick: mock((_button?: string) => {}),
+  mouseToggle: mock((_down: 'down' | 'up') => {}),
+  typeString: mock((_text: string) => {}),
+  keyTap: mock((_key: string, _modifiers?: string[]) => {}),
+};
+mock.module('@jitsi/robotjs', () => robotMock);
+
+const { ComputerUseToolsProvider } = require('@/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools') as {
+  ComputerUseToolsProvider: new () => import('@/server/lilka/tools/outbound/tools/system/computer-use/computer-use.tools').ComputerUseToolsProvider;
+};
+
+beforeEach(() => {
+  for (const fn of Object.values(robotMock)) fn.mockClear();
+});
+
+describe('ComputerUseToolsProvider — mouse/keyboard (mocked robotjs)', () => {
+  it('computer_click moves the mouse then clicks the requested number of times', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = await tools.computer_click.execute!({ x: 10, y: 20, button: 'right', clickCount: 2 }, undefined);
+
+    expect(robotMock.moveMouse).toHaveBeenCalledWith(10, 20);
+    expect(robotMock.mouseClick).toHaveBeenCalledTimes(2);
+    expect(robotMock.mouseClick).toHaveBeenCalledWith('right');
+    expect(result).toEqual({ action: 'click', x: 10, y: 20, button: 'right', clickCount: 2 });
+  });
+
+  it('computer_click defaults to a single left click', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = await tools.computer_click.execute!({ x: 1, y: 2 }, undefined);
+
+    expect(robotMock.mouseClick).toHaveBeenCalledTimes(1);
+    expect(robotMock.mouseClick).toHaveBeenCalledWith('left');
+    expect(result).toEqual({ action: 'click', x: 1, y: 2, button: 'left', clickCount: 1 });
+  });
+
+  it('computer_move only moves the cursor without clicking', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = await tools.computer_move.execute!({ x: 5, y: 6 }, undefined);
+
+    expect(robotMock.moveMouse).toHaveBeenCalledWith(5, 6);
+    expect(robotMock.mouseClick).not.toHaveBeenCalled();
+    expect(result).toEqual({ action: 'move', x: 5, y: 6 });
+  });
+
+  it('computer_drag moves to the start, holds the button, moves to the end, then releases', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = await tools.computer_drag.execute!({ startX: 0, startY: 0, endX: 100, endY: 100 }, undefined);
+
+    expect(robotMock.moveMouse).toHaveBeenNthCalledWith(1, 0, 0);
+    expect(robotMock.mouseToggle).toHaveBeenNthCalledWith(1, 'down');
+    expect(robotMock.moveMouse).toHaveBeenNthCalledWith(2, 100, 100);
+    expect(robotMock.mouseToggle).toHaveBeenNthCalledWith(2, 'up');
+    expect(result).toEqual({ action: 'drag', from: { x: 0, y: 0 }, to: { x: 100, y: 100 } });
+  });
+
+  it('computer_type forwards the exact text to robotjs', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = await tools.computer_type.execute!({ text: 'hello lilka' }, undefined);
+
+    expect(robotMock.typeString).toHaveBeenCalledWith('hello lilka');
+    expect(result).toEqual({ action: 'type', length: 'hello lilka'.length });
+  });
+
+  it('computer_key presses a key with modifiers', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = await tools.computer_key.execute!({ key: 'c', modifiers: ['command'] }, undefined);
+
+    expect(robotMock.keyTap).toHaveBeenCalledWith('c', ['command']);
+    expect(result).toEqual({ action: 'key', key: 'c', modifiers: ['command'] });
+  });
+
+  it('computer_key defaults to no modifiers', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    await tools.computer_key.execute!({ key: 'enter' }, undefined);
+    expect(robotMock.keyTap).toHaveBeenCalledWith('enter', []);
+  });
+});
+
+describe('ComputerUseToolsProvider — shell-backed tools (real, safe targets only)', () => {
+  it('computer_open_app opens/activates Finder (always running, so this is a safe no-op)', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = await tools.computer_open_app.execute!({ name: 'Finder' }, undefined);
+
+    expect(result).toEqual({ action: 'open_app', app: 'Finder' });
+  }, 15_000);
+
+  it('computer_open_app surfaces a real error for a non-existent app', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    await expect(tools.computer_open_app.execute!({ name: 'Definitely Not A Real App 12345' }, undefined)).rejects.toThrow();
+  }, 15_000);
+
+  it('computer_list_windows runs a real AppleScript via osascript and returns raw output', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = (await tools.computer_list_windows.execute!({}, undefined)) as { action: string; raw: string };
+
+    expect(result.action).toBe('list_windows');
+    expect(typeof result.raw).toBe('string');
+  }, 15_000);
+
+  it('computer_get_accessibility_tree returns a real tree for the frontmost app without throwing', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = (await tools.computer_get_accessibility_tree.execute!({ maxDepth: 1 }, undefined)) as {
+      action: string;
+      app: string;
+      tree?: string;
+      error?: string;
+    };
+
+    expect(result.action).toBe('get_accessibility_tree');
+    expect(result.app).toBe('frontmost');
+    // Depending on Accessibility permissions in the environment this either
+    // succeeds with a real tree, or fails gracefully with a structured error —
+    // either way it must never throw (verified by not needing a try/catch here).
+    expect(result.tree !== undefined || result.error !== undefined).toBe(true);
+  }, 15_000);
+
+  it('computer_get_accessibility_tree targets a named app when provided', async () => {
+    const tools = new ComputerUseToolsProvider().build();
+    const result = (await tools.computer_get_accessibility_tree.execute!({ appName: 'Finder', maxDepth: 1 }, undefined)) as {
+      action: string;
+      app: string;
+    };
+
+    expect(result.action).toBe('get_accessibility_tree');
+    expect(result.app).toBe('Finder');
+  }, 15_000);
+});
