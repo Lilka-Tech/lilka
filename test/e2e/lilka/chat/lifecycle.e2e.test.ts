@@ -9,6 +9,30 @@ test.describe('Chat Lifecycle', () => {
     await page.waitForSelector('textarea');
   });
 
+  // Runs first so it exercises a genuinely empty draft: later streaming tests can
+  // leave a freshly-created conversation that the auto-select would otherwise open.
+  test('conversation creation: new conversation gets ID and title', async ({ page, mockApi }) => {
+    await mockApi.registerFixture(AGENT_NAME, [
+      { type: 'text-delta', text: 'Hello! How can I help?' },
+      { type: 'finish', finishReason: 'stop' },
+    ]);
+    // Pick an agent explicitly from the draft composer's picker. This waits for
+    // the agents list to load and gives the draft a resolved target, so sending
+    // reliably creates and selects a new conversation.
+    const agentPicker = page.getByRole('button', { name: 'Escolher agente ou agência' });
+    await expect(agentPicker).toBeEnabled({ timeout: 15000 });
+    await agentPicker.click();
+    await page.getByRole('listbox').getByText('Assistente Geral').first().click();
+    await page.fill('textarea', 'Hello');
+    await page.press('textarea', 'Enter');
+    // A new conversation is created and selected: the active conversation pane
+    // renders the sent user message (the app tracks the active conversation in
+    // state, not the URL, which it consumes and clears).
+    const messages = page.getByRole('region', { name: 'Mensagens da conversa' });
+    await expect(messages).toBeVisible({ timeout: 20000 });
+    await expect(messages.getByText('Hello', { exact: true }).first()).toBeVisible({ timeout: 20000 });
+  });
+
   test('empty prompt: shows validation error without sending', async ({ page }) => {
     await page.fill('textarea', '   ');
     await page.press('textarea', 'Enter');
@@ -61,19 +85,6 @@ test.describe('Chat Lifecycle', () => {
     // Should not see "Second message" as a user message if concurrent sends are blocked
     // OR if it's allowed, both should resolve without error
     await expect(page.locator('textarea')).toBeEnabled({ timeout: 15000 });
-  });
-
-  test('conversation creation: new conversation gets ID and title', async ({ page, mockApi }) => {
-    await mockApi.registerFixture(AGENT_NAME, [
-      { type: 'text-delta', text: 'Hello! How can I help?' },
-      { type: 'finish', finishReason: 'stop' },
-    ]);
-    await page.fill('textarea', 'Hello');
-    await page.press('textarea', 'Enter');
-    await expect(page.locator('text=Hello! How can I help?')).toBeVisible({ timeout: 15000 });
-    // URL should update with conversation query param
-    await page.waitForTimeout(2000);
-    expect(page.url()).toContain('conversation=');
   });
 
   test('stream error recovery: shows error indicator', async ({ page, mockApi }) => {

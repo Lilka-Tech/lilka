@@ -3,6 +3,24 @@ import type { CSSProperties } from 'react';
 export const HARNESS_SECTION_GAP = 20;
 export const HARNESS_PANEL_MIN_HEIGHT = 480;
 
+// Shared frame for sibling project surfaces (Gerenciar, Harness) so their
+// content shares the same padding, max width and centered alignment instead of
+// one hugging the left while another spans full width.
+export const PROJECT_SURFACE_MAX_WIDTH = 1120;
+
+export const projectSurfaceContainerStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflow: 'auto',
+  padding: 20,
+};
+
+export const projectSurfaceContentStyle: CSSProperties = {
+  width: '100%',
+  maxWidth: PROJECT_SURFACE_MAX_WIDTH,
+  marginInline: 'auto',
+};
+
 export const harnessPageStackStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',

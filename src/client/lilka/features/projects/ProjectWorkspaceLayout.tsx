@@ -1,17 +1,15 @@
-import { useCallback, type CSSProperties } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
 import { writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
-import { ProjectSettingsPage } from './views/ProjectSettingsPage';
 import { ProjectHarnessPage } from './views/ProjectHarnessPage';
+import { ProjectSettingsPage } from './views/ProjectSettingsPage';
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -108,7 +106,6 @@ function TransientRoutes() {
 function ProjectWorkspaceShell() {
   const location = useLocation();
   const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
-  const { sidebarCollapsed, toggleSidebarCollapsed } = useWorkspaceChrome();
   const activeTab = activeTabFromPath(location.pathname);
   const isPersistentTab = PERSISTENT_TABS.has(activeTab);
 
@@ -150,12 +147,7 @@ function ProjectWorkspaceShell() {
 
   return (
     <div style={shellStyle}>
-      <ProjectWorkspaceChrome
-        projectId={projectId}
-        activeTab={activeTab}
-        chatSidebarOpen={!sidebarCollapsed}
-        onToggleChatSidebar={toggleSidebarCollapsed}
-      />
+      <ProjectWorkspaceChrome projectId={projectId} activeTab={activeTab} />
       <div style={bodyStyle}>
         {/* Persistent surfaces for Chat/Code */}
         <PersistentProjectSurfaces activeTab={activeTab} />

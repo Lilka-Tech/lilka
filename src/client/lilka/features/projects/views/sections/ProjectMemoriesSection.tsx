@@ -86,7 +86,7 @@ export function ProjectMemoriesSection() {
 
       <MemoryExplainerCard compact focus="project" />
       <MemoryInjectionPreview projectId={projectId} title="O que os agentes recebem neste projeto" />
-      <MemoryScopeDetail scopeType={MemoryScopeType.PROJECT} scopeId={projectId} ready showInjectionPreview={false} />
+      <MemoryScopeDetail scopeType={MemoryScopeType.PROJECT} scopeId={projectId} ready={Boolean(projectId)} showInjectionPreview={false} />
     </HarnessSection>
   );
 }

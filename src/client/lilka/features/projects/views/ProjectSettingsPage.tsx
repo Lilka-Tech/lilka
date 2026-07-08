@@ -1,18 +1,13 @@
-import type { CSSProperties } from 'react';
+import { projectSurfaceContainerStyle, projectSurfaceContentStyle } from '../harnessUiShared';
 import { ProjectGeneralSection } from './sections/ProjectGeneralSection';
-
-const containerStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflow: 'auto',
-  padding: 20,
-};
 
 /** Renders the "Gerenciar" (general settings) view directly. */
 export function ProjectSettingsPage() {
   return (
-    <div style={containerStyle}>
-      <ProjectGeneralSection />
+    <div style={projectSurfaceContainerStyle}>
+      <div style={projectSurfaceContentStyle}>
+        <ProjectGeneralSection />
+      </div>
     </div>
   );
 }

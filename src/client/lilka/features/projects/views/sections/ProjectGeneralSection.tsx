@@ -15,6 +15,8 @@ const sectionStyle: CSSProperties = {
   flexDirection: 'column',
   gap: 20,
   maxWidth: 680,
+  marginInline: 'auto',
+  width: '100%',
 };
 
 const cardStyle: CSSProperties = {

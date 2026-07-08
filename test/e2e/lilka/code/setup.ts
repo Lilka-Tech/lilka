@@ -7,6 +7,7 @@ import { TRPCModule } from 'nestjs-trpc';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
@@ -15,8 +16,10 @@ import { GitStatusModule } from '@/server/lilka/git-status/git-status.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
+import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -165,24 +168,37 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
   const { DataSource } = await import('typeorm');
   const ds = app.get(DataSource);
 
+  // Use domain use-cases so entity defaults/required fields stay in sync with the
+  // schema (raw repo saves drifted as new NOT NULL columns were added).
   const providerRepo = ds.getRepository('ProviderEntity');
   let provider = await providerRepo.findOne({ where: { name: 'e2e-provider' } });
   if (!provider) {
-    provider = await providerRepo.save({ name: 'e2e-provider', type: 'openai', apiKey: 'fake-key', baseUrl: null });
+    provider = (await app.get(CreateProviderUseCase).execute({ name: 'e2e-provider', baseUrl: 'http://mock.local' })) as unknown as { id: string };
   }
 
   const modelRepo = ds.getRepository('ModelEntity');
   let model = await modelRepo.findOne({ where: { name: 'e2e-model' } });
   if (!model) {
-    model = await modelRepo.save({ name: 'e2e-model', modelId: 'gpt-4o', providerId: provider.id });
+    model = (await app.get(CreateModelUseCase).execute({
+      providerId: provider.id,
+      name: 'e2e-model',
+      supportsStreaming: true,
+      supportsTools: true,
+    })) as unknown as { id: string };
   }
 
   const agentRepo = ds.getRepository('AgentEntity');
+  const createAgent = app.get(CreateAgentUseCase);
   const agentIds: Record<string, string> = {};
   for (const agentName of seed.agents) {
     let agent = await agentRepo.findOne({ where: { name: agentName } });
     if (!agent) {
-      agent = await agentRepo.save({ name: agentName, modelId: model.id, systemPrompt: `You are ${agentName}` });
+      agent = (await createAgent.execute({
+        name: agentName,
+        description: `E2E agent ${agentName}`,
+        systemPrompt: `You are ${agentName}`,
+        modelId: model.id,
+      })) as unknown as { id: string };
     }
     agentIds[agentName] = agent.id;
   }

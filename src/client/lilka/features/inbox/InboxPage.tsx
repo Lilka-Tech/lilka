@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { trpc } from '@/client/lilka/service';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { trpc } from '@/client/lilka/service';
 
 const pageStyle: CSSProperties = { flex: 1, display: 'flex', flexDirection: 'column', background: 'var(--lk-bg)', overflow: 'auto' };
 const headerStyle: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px 12px' };
@@ -22,7 +22,14 @@ const cardStyle: CSSProperties = {
 const dotStyle: CSSProperties = { width: 8, height: 8, borderRadius: '50%', background: 'var(--lk-accent)', flexShrink: 0, marginTop: 6 };
 const metaStyle: CSSProperties = { fontSize: 11, color: 'var(--lk-fg-3)' };
 const descStyle: CSSProperties = { fontSize: 12, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 420 };
-const typeLabelStyle: CSSProperties = { fontSize: 10, fontWeight: 600, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 };
+const typeLabelStyle: CSSProperties = {
+  fontSize: 10,
+  fontWeight: 600,
+  color: 'var(--lk-fg-3)',
+  textTransform: 'uppercase',
+  letterSpacing: '0.04em',
+  marginBottom: 2,
+};
 
 function relativeTime(date: string): string {
   const diff = Date.now() - new Date(date).getTime();
@@ -43,13 +50,14 @@ const toggleRowStyle: CSSProperties = {
   borderBottom: '1px solid var(--lk-border)',
 };
 
+// Improvement-specific preferences (improvementProposal, autoApplyImprovementProposals)
+// live in the Improvements > Automação tab, their dedicated home. Keeping them
+// out of here avoids duplicate toggles that write the same preference.
 const PREF_TOGGLES = [
   { key: 'taskCompleted', label: 'Task concluída' },
   { key: 'taskFailed', label: 'Task falhou' },
   { key: 'triggerFailed', label: 'Trigger falhou' },
   { key: 'agentMessage', label: 'Mensagem do agente' },
-  { key: 'improvementProposal', label: 'Proposta de melhoria' },
-  { key: 'autoApplyImprovementProposals', label: 'Aplicar melhorias automaticamente' },
   { key: 'agencyCompleted', label: 'Agência concluída' },
 ] as const;
 

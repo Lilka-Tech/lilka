@@ -51,7 +51,20 @@ function createService(goal: any, task: any | null = null) {
   const taskRepo = {
     findById: async () => task,
   };
-  const service = new GoalRunnerService(goalRepo as any, createTask as any, taskRepo as any, new GoalOutputEvaluator(), createPinoLoggerMock() as any);
+  const goalEvents = {
+    notifyUpdated: () => {},
+    notifyCreated: () => {},
+    notifyAdvanceNeeded: () => {},
+    emit: () => {},
+  };
+  const service = new GoalRunnerService(
+    goalRepo as any,
+    createTask as any,
+    taskRepo as any,
+    new GoalOutputEvaluator(),
+    goalEvents as any,
+    createPinoLoggerMock() as any,
+  );
   return { service, updates, createdTasks, goal };
 }
 

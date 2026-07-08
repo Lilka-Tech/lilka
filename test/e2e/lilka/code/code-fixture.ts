@@ -93,13 +93,23 @@ export const test = base.extend<CodeTestFixtures>({
 
   codePage: [
     async ({ page, projectDir }, use) => {
-      // Set the project root via localStorage before navigating
-      await page.addInitScript((dir) => {
-        localStorage.setItem('lilka:code:projectRoot', dir);
-      }, projectDir);
-      await page.goto('/code');
+      // Code is now project-scoped: create a project rooted at the temp folder and
+      // open its Cowork (code) surface at /projects/{id}/code. The explorer root
+      // comes from the project's localFolderPath (see CodePage), not localStorage.
+      const serverUrl = getServerUrl();
+      const res = await fetch(`${serverUrl}/trpc/projectRouter.createProject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: `Code E2E ${Date.now()}`, localFolderPath: projectDir }),
+      });
+      if (!res.ok) throw new Error(`Failed to create code e2e project: ${await res.text()}`);
+      const body = (await res.json()) as { result?: { data?: { id?: string } } };
+      const projectId = body?.result?.data?.id;
+      if (!projectId) throw new Error(`Code e2e project has no id: ${JSON.stringify(body)}`);
+
+      await page.goto(`/projects/${projectId}/code`);
       // Wait for the explorer to load with the project files
-      await page.waitForSelector('[aria-label="Arquivos do Code"]', { timeout: 15000 });
+      await page.waitForSelector('[aria-label="Arquivos do Code"]', { timeout: 20000 });
       await use();
     },
     { auto: true },
