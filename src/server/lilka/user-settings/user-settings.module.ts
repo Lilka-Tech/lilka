@@ -25,6 +25,6 @@ import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
     RemoveModelPreferenceUseCase,
     QueryModelPreferencesUseCase,
   ],
-  exports: [GetOrCreateDefaultUserSettingsUseCase],
+  exports: [GetOrCreateDefaultUserSettingsUseCase, UserSettingsRepository],
 })
 export class UserSettingsModule {}

@@ -48,6 +48,7 @@ export const DeleteProviderResponseSchema = z.any();
 export const SyncAllModelsResultSchema = z.object({
   synced: z.number(),
   failed: z.array(z.object({ provider: z.string(), error: z.string() })),
+  syncedAt: z.string().nullable().optional(),
 });
 
 export type ProviderAuthFieldInput = z.infer<typeof ProviderAuthFieldSchema>;

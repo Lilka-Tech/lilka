@@ -72,6 +72,12 @@ describe('FileValidationService', () => {
     await rm(outsideDir, { recursive: true, force: true });
   });
 
+  test('allows creating new files inside projectRoot boundary', async () => {
+    const newFilePath = join(workspaceRoot, 'new-output.txt');
+
+    await expect(service.validateWritablePath(newFilePath, workspaceRoot)).resolves.toBe(join(await realpath(workspaceRoot), 'new-output.txt'));
+  });
+
   test('rejects deleting protected directories', () => {
     expect(() => service.assertCanDeleteDirectory(process.cwd())).toThrow('Refusing to delete protected directory');
   });

@@ -14,6 +14,8 @@ import {
   type UpdateProviderInput,
   UpdateProviderSchema,
 } from '@/server/lilka/providers/inbound/dtos/provider.dto';
+import { UserSettingsRepository } from '@/server/lilka/user-settings/domain/repositories/user-settings.repository';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { sanitizeProviderForLog } from '../../domain/services/provider-log-sanitizer.service';
 import { CreateProviderUseCase } from '../../domain/use-cases/create-provider.use-case';
 import { DeleteProviderUseCase } from '../../domain/use-cases/delete-provider.use-case';
@@ -33,6 +35,8 @@ export class ProviderRouter {
     private readonly queryProvidersUseCase: QueryProvidersUseCase,
     private readonly syncAllModelsUseCase: SyncAllModelsUseCase,
     private readonly updateProviderUseCase: UpdateProviderUseCase,
+    private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase,
+    private readonly userSettingsRepository: UserSettingsRepository,
   ) {}
 
   @Query({
@@ -125,8 +129,15 @@ export class ProviderRouter {
     this.logger.info(`input={}`);
     try {
       const result = await this.syncAllModelsUseCase.execute();
+      const syncedAt = new Date();
+      const settings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
+      await this.userSettingsRepository.updateSettings(settings.id, {
+        lastModelsSyncAt: syncedAt,
+        lastModelsSyncedCount: result.synced,
+        lastModelsSyncFailedCount: result.failed.length,
+      });
       this.logger.info(`completed`);
-      return result;
+      return { ...result, syncedAt: syncedAt.toISOString() };
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
