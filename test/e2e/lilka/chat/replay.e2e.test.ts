@@ -1,12 +1,16 @@
-import { expect, test } from './chat-fixture';
+import type { Page } from '@playwright/test';
 import type { MockFixture } from './chat-fixture';
+import { expect, openAgentDraft, test } from './chat-fixture';
 
-const AGENT_NAME = 'E2E Agent';
+const AGENT_NAME = 'Assistente Geral';
+
+function messages(page: Page) {
+  return page.getByRole('region', { name: 'Mensagens da conversa' });
+}
 
 test.describe('Chat Execution Replay UI', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/chat');
-    await page.waitForSelector('textarea');
+    await openAgentDraft(page, AGENT_NAME);
   });
 
   test('allows replaying a message execution', async ({ page, mockApi }) => {
@@ -17,13 +21,13 @@ test.describe('Chat Execution Replay UI', () => {
 
     await page.fill('textarea', 'Hello');
     await page.press('textarea', 'Enter');
-    await expect(page.locator('text=First response')).toBeVisible({ timeout: 15000 });
+    await expect(messages(page).getByText('First response').first()).toBeVisible({ timeout: 15000 });
 
     // Look for a retry or replay button
     const replayButton = page.locator('button[aria-label="Tentar novamente"], button[title="Refazer"], button:has(svg.lucide-rotate-cw)');
     // If the button exists, simulate click (placeholder logic)
     // await replayButton.click();
-    
+
     await expect(page.locator('textarea')).toBeEnabled();
   });
 });

@@ -109,6 +109,17 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
       });
     }
   }, []);
+  // Clears streaming state immediately and in sync with the throttled ref/rAF above,
+  // so a pending animation frame can't resurrect a stale (e.g. errored-out) tool-call
+  // display after settle()/reset already cleared it.
+  const resetStreaming = useCallback(() => {
+    streamingRef.current = null;
+    if (rafIdRef.current) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    setStreaming(null);
+  }, []);
   const conversationAgentId =
     conversation.data?.kind === ConversationKind.AGENT && typeof conversation.data.targetId === 'string' ? conversation.data.targetId : undefined;
   const resolvedAgentId = agentId ?? conversationAgentId;
@@ -125,10 +136,10 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
       current?.resolve();
       subscriptionRef.current = null;
     }
-    setStreaming(null);
+    resetStreaming();
     setPendingUserMessage(null);
     setError(null);
-  }, [conversationId]);
+  }, [conversationId, resetStreaming]);
 
   useEffect(() => {
     let disposed = false;
@@ -162,7 +173,7 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
           subscriptionRef.current = null;
         }
         if (!disposed && visibleConversationIdRef.current === conversationId) {
-          setStreaming(null);
+          resetStreaming();
         }
         setTimeout(() => {
           void Promise.all([
@@ -207,7 +218,7 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
     return () => {
       disposed = true;
     };
-  }, [conversationId, throttledSetStreaming, utils]);
+  }, [conversationId, throttledSetStreaming, resetStreaming, utils]);
 
   useEffect(() => {
     return () => {
@@ -229,14 +240,9 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
     current?.unsubscribe();
     current?.resolve();
     subscriptionRef.current = null;
-    if (rafIdRef.current) {
-      cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = null;
-    }
-    streamingRef.current = null;
-    setStreaming(null);
+    resetStreaming();
     setPendingUserMessage(null);
-  }, []);
+  }, [resetStreaming]);
 
   const send = useCallback(
     (userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>) => {
@@ -267,7 +273,7 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
           }
           if (isVisibleConversation) {
             setPendingUserMessage(null);
-            setStreaming(null);
+            resetStreaming();
           }
           setTimeout(() => {
             void Promise.all([
@@ -318,7 +324,7 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
           });
       });
     },
-    [context, conversationId, resolvedAgentId, utils, throttledSetStreaming],
+    [context, conversationId, resolvedAgentId, utils, throttledSetStreaming, resetStreaming],
   );
 
   return {
