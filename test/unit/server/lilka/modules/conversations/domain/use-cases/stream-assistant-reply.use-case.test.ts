@@ -27,6 +27,10 @@ function createFireEventTrigger() {
   return { execute: async () => ({}) } as any;
 }
 
+function createCapabilityResolver() {
+  return { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any;
+}
+
 describe('GenerateConversationStreamUseCase', () => {
   it('sends conversation history and persists user and assistant messages', async () => {
     let capturedHistory: any[] = [];
@@ -62,6 +66,7 @@ describe('GenerateConversationStreamUseCase', () => {
       createTitleGenerator(),
       createMemoryContext(),
       createFireEventTrigger(),
+      createCapabilityResolver(),
       createLogger(),
     );
 
@@ -113,6 +118,7 @@ describe('GenerateConversationStreamUseCase', () => {
       createTitleGenerator(),
       createMemoryContext(),
       createFireEventTrigger(),
+      createCapabilityResolver(),
       createLogger(),
     );
 
@@ -159,6 +165,7 @@ describe('GenerateConversationStreamUseCase', () => {
       createTitleGenerator(),
       createMemoryContext(),
       createFireEventTrigger(),
+      createCapabilityResolver(),
       createLogger(),
     );
 

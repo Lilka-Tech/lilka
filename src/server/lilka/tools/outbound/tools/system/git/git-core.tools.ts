@@ -19,9 +19,9 @@ export class GitCoreToolsProvider {
         name: 'git_status',
         description: 'Get current git repository status',
         group: 'git',
-        parametersSchema: { type: 'object', properties: {} },
-        async execute(_args: unknown, abortSignal?: AbortSignal) {
-          return bashAdapter.runBashWithArgs('git', ['status'], undefined, abortSignal);
+        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['status'], undefined, abortSignal, cwd);
         },
       },
       git_add: {
@@ -30,12 +30,12 @@ export class GitCoreToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { files: { type: 'array', items: { type: 'string' } } },
+          properties: { files: { type: 'array', items: { type: 'string' } }, cwd: { type: 'string' } },
           required: ['files'],
         },
-        async execute({ files }: { files: string[] }, abortSignal?: AbortSignal) {
+        async execute({ files, cwd }: { files: string[]; cwd?: string }, abortSignal?: AbortSignal) {
           gitValidator.validateFilePaths(files);
-          return bashAdapter.runBashWithArgs('git', ['add', ...files], undefined, abortSignal);
+          return bashAdapter.runBashWithArgs('git', ['add', ...files], undefined, abortSignal, cwd);
         },
       },
       git_commit: {
@@ -44,12 +44,12 @@ export class GitCoreToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { message: { type: 'string' } },
+          properties: { message: { type: 'string' }, cwd: { type: 'string' } },
           required: ['message'],
         },
-        async execute({ message }: { message: string }, abortSignal?: AbortSignal) {
+        async execute({ message, cwd }: { message: string; cwd?: string }, abortSignal?: AbortSignal) {
           const sanitized = gitValidator.sanitizeCommitMessage(message);
-          return bashAdapter.runBashWithArgs('git', ['commit', '-m', sanitized], undefined, abortSignal);
+          return bashAdapter.runBashWithArgs('git', ['commit', '-m', sanitized], undefined, abortSignal, cwd);
         },
       },
       git_log: {
@@ -58,10 +58,10 @@ export class GitCoreToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { limit: { type: 'number' } },
+          properties: { limit: { type: 'number' }, cwd: { type: 'string' } },
         },
-        async execute({ limit = 10 }, abortSignal?: AbortSignal) {
-          return bashAdapter.runBashWithArgs('git', ['log', '-n', String(limit), '--oneline'], undefined, abortSignal);
+        async execute({ limit = 10, cwd }: { limit?: number; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['log', '-n', String(limit), '--oneline'], undefined, abortSignal, cwd);
         },
       },
       git_diff: {
@@ -70,10 +70,10 @@ export class GitCoreToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { staged: { type: 'boolean' } },
+          properties: { staged: { type: 'boolean' }, cwd: { type: 'string' } },
         },
-        async execute({ staged = false }, abortSignal?: AbortSignal) {
-          return bashAdapter.runBashWithArgs('git', staged ? ['diff', '--staged'] : ['diff'], undefined, abortSignal);
+        async execute({ staged = false, cwd }: { staged?: boolean; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', staged ? ['diff', '--staged'] : ['diff'], undefined, abortSignal, cwd);
         },
       },
       git_reset: {
@@ -85,21 +85,22 @@ export class GitCoreToolsProvider {
           properties: {
             mode: { type: 'string', enum: ['soft', 'mixed', 'hard'] },
             commit: { type: 'string' },
+            cwd: { type: 'string' },
           },
         },
-        async execute({ mode = 'mixed', commit = 'HEAD' }: { mode?: string; commit?: string }, abortSignal?: AbortSignal) {
+        async execute({ mode = 'mixed', commit = 'HEAD', cwd }: { mode?: string; commit?: string; cwd?: string }, abortSignal?: AbortSignal) {
           if (!['soft', 'mixed', 'hard'].includes(mode)) throw new Error('Invalid reset mode');
           if (!/^[a-zA-Z0-9._\-/]+$/.test(commit)) throw new Error('Invalid commit reference');
-          return bashAdapter.runBashWithArgs('git', ['reset', `--${mode}`, commit], undefined, abortSignal);
+          return bashAdapter.runBashWithArgs('git', ['reset', `--${mode}`, commit], undefined, abortSignal, cwd);
         },
       },
       git_reset_hard: {
         name: 'git_reset_hard',
         description: 'Reset repository to last commit (destructive)',
         group: 'git',
-        parametersSchema: { type: 'object', properties: {} },
-        async execute(_args: unknown, abortSignal?: AbortSignal) {
-          return bashAdapter.runBashWithArgs('git', ['reset', '--hard'], undefined, abortSignal);
+        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['reset', '--hard'], undefined, abortSignal, cwd);
         },
       },
     };

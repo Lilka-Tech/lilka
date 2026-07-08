@@ -111,7 +111,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
                 }
 
-                if (definition.name === 'run_shell' && workspaceCwd && !args.cwd) {
+                if ((definition.name === 'run_shell' || definition.name.startsWith('git_')) && workspaceCwd && !args.cwd) {
                   args.cwd = workspaceCwd;
                 }
                 if (definition.name === 'run_validation' && workspaceCwd && !args.cwd) {
@@ -137,7 +137,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
                   }
 
-                  if (definition.name === 'run_shell' && workspaceCwd && !args.cwd) {
+                  if ((definition.name === 'run_shell' || definition.name.startsWith('git_')) && workspaceCwd && !args.cwd) {
                     args.cwd = workspaceCwd;
                   }
                   if (definition.name === 'run_validation' && workspaceCwd && !args.cwd) {

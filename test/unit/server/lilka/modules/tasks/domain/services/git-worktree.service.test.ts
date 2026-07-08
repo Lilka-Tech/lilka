@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { realpathSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { GitWorktreeService } from '@/server/lilka/tasks/domain/services/git-worktree.service';
+import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+
+const buildService = () => new GitWorktreeService(new BashAdapter(createPinoLoggerMock() as never), createPinoLoggerMock() as never);
+
+async function initGitRepo(): Promise<string> {
+  const dir = realpathSync(await mkdtemp(join(tmpdir(), 'lilka-git-worktree-')));
+  const bash = new BashAdapter(createPinoLoggerMock() as never);
+  await bash.runBashWithArgs('git', ['init', '-b', 'main'], undefined, undefined, dir);
+  await bash.runBashWithArgs('git', ['config', 'user.email', 'lilka-test@example.com'], undefined, undefined, dir);
+  await bash.runBashWithArgs('git', ['config', 'user.name', 'Lilka Test'], undefined, undefined, dir);
+  await writeFile(join(dir, 'README.md'), '# lilka test repo\n');
+  await bash.runBashWithArgs('git', ['add', '.'], undefined, undefined, dir);
+  await bash.runBashWithArgs('git', ['commit', '-m', 'initial commit'], undefined, undefined, dir);
+  return dir;
+}
+
+describe('GitWorktreeService', () => {
+  let repoPath: string;
+
+  beforeEach(async () => {
+    repoPath = await initGitRepo();
+  });
+
+  afterEach(async () => {
+    await rm(repoPath, { recursive: true, force: true });
+  });
+
+  describe('createWorktree', () => {
+    it('creates a worktree with a deterministic branch name off the base branch', async () => {
+      const service = buildService();
+      const taskId = 'abcdef12-3456-7890-abcd-ef1234567890';
+
+      const { path, branch } = await service.createWorktree(repoPath, taskId, 'main');
+
+      expect(branch).toBe(`lilka/task-${taskId.slice(0, 8)}`);
+      expect(path).toBe(join(repoPath, '.lilka-worktrees', taskId));
+
+      const bash = new BashAdapter(createPinoLoggerMock() as never);
+      const branchOutput = await bash.runBashWithArgs('git', ['rev-parse', '--abbrev-ref', 'HEAD'], undefined, undefined, path);
+      expect(branchOutput.trim()).toBe(branch);
+    });
+
+    it('defaults to HEAD when no base branch is provided', async () => {
+      const service = buildService();
+      const taskId = 'no-base-branch-task-id';
+
+      const { path } = await service.createWorktree(repoPath, taskId);
+      const bash = new BashAdapter(createPinoLoggerMock() as never);
+      const log = await bash.runBashWithArgs('git', ['log', '-1', '--format=%s'], undefined, undefined, path);
+      expect(log.trim()).toBe('initial commit');
+    });
+
+    it('throws a clear error when repoPath is not a git repository', async () => {
+      const service = buildService();
+      const notARepo = realpathSync(await mkdtemp(join(tmpdir(), 'lilka-not-a-repo-')));
+      try {
+        await expect(service.createWorktree(notARepo, 'task-id')).rejects.toThrow(/not a git repository/);
+      } finally {
+        await rm(notARepo, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe('removeWorktree', () => {
+    it('removes an existing worktree', async () => {
+      const service = buildService();
+      const { path } = await service.createWorktree(repoPath, 'remove-me-task-id', 'main');
+
+      await service.removeWorktree(repoPath, path);
+
+      const bash = new BashAdapter(createPinoLoggerMock() as never);
+      const list = await bash.runBashWithArgs('git', ['worktree', 'list', '--porcelain'], undefined, undefined, repoPath);
+      expect(list).not.toContain(path);
+    });
+
+    it('is idempotent when the worktree does not exist', async () => {
+      const service = buildService();
+      await expect(service.removeWorktree(repoPath, join(repoPath, '.lilka-worktrees', 'never-existed'))).resolves.toBeUndefined();
+    });
+  });
+
+  describe('mergeLocal', () => {
+    it('merges the worktree branch back into the base branch', async () => {
+      const service = buildService();
+      const { path, branch } = await service.createWorktree(repoPath, 'merge-task-id', 'main');
+
+      const bash = new BashAdapter(createPinoLoggerMock() as never);
+      await writeFile(join(path, 'feature.txt'), 'feature content\n');
+      await bash.runBashWithArgs('git', ['add', '.'], undefined, undefined, path);
+      await bash.runBashWithArgs('git', ['commit', '-m', 'add feature'], undefined, undefined, path);
+
+      await service.mergeLocal(repoPath, branch, 'main');
+
+      const log = await bash.runBashWithArgs('git', ['log', '--oneline', '-5'], undefined, undefined, repoPath);
+      expect(log).toContain('add feature');
+
+      const currentBranch = await bash.runBashWithArgs('git', ['rev-parse', '--abbrev-ref', 'HEAD'], undefined, undefined, repoPath);
+      expect(currentBranch.trim()).toBe('main');
+    });
+
+    it('falls back to the currently checked-out branch when baseBranch is empty', async () => {
+      const service = buildService();
+      const { path, branch } = await service.createWorktree(repoPath, 'merge-fallback-task-id', 'main');
+
+      const bash = new BashAdapter(createPinoLoggerMock() as never);
+      await writeFile(join(path, 'feature-2.txt'), 'more feature content\n');
+      await bash.runBashWithArgs('git', ['add', '.'], undefined, undefined, path);
+      await bash.runBashWithArgs('git', ['commit', '-m', 'add feature 2'], undefined, undefined, path);
+
+      await service.mergeLocal(repoPath, branch, '');
+
+      const log = await bash.runBashWithArgs('git', ['log', '--oneline', '-5'], undefined, undefined, repoPath);
+      expect(log).toContain('add feature 2');
+    });
+  });
+
+  describe('hasUncommittedChanges', () => {
+    it('returns false for a clean worktree', async () => {
+      const service = buildService();
+      expect(await service.hasUncommittedChanges(repoPath)).toBe(false);
+    });
+
+    it('returns true when there are unstaged changes', async () => {
+      const service = buildService();
+      await writeFile(join(repoPath, 'README.md'), '# changed\n');
+      expect(await service.hasUncommittedChanges(repoPath)).toBe(true);
+    });
+  });
+});

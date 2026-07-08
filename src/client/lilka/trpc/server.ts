@@ -19,6 +19,7 @@ import { QueryAgencyVersionsByAgencyIdSchema, AgencyVersionListResponseSchema, Q
 import { AgentListResponseSchema, QueryAgentByIdSchema, AgentResponseSchema, CreateAgentSchema, UpdateAgentSchema, DeleteAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
 import { AppearanceIconListResponseSchema, AppearanceIconResponseSchema, SaveAppearanceIconInputSchema, AppearanceIconIdInputSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema } from "../../../server/lilka/appearance-icons/inbound/routers/../dtos/appearance-icon.dto";
 import { AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema, AppearanceThemeIdInputSchema, DeleteAppearanceThemeResponseSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
+import { AppleIntelligenceStatusResponseSchema } from "../../../server/lilka/apple-intelligence/inbound/routers/../dtos/apple-intelligence.dto";
 import { QueryBrowseSessionsSchema, BrowseSessionListResponseSchema, QueryBrowseSessionByIdSchema, BrowseSessionResponseSchema, CreateBrowseSessionSchema, UpdateBrowseSessionSchema, OpenBrowseLoginWindowSchema, TestBrowseSessionSchema, BrowseSessionTestResponseSchema } from "../../../server/lilka/browse-sessions/inbound/routers/../dtos/browse-session.dto";
 import { CommandListResponseSchema, QueryCommandByIdSchema, CommandResponseSchema, QueryCommandsByAgentSchema, CreateCommandSchema, UpdateCommandSchema, DeleteCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversationByIdSchema, ConversationResponseSchema, CreateConversationSchema, UpdateConversationSchema, DeleteConversationSchema, DeleteConversationResponseSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
@@ -31,7 +32,7 @@ import { ImprovementTargetType } from "@/server/shared/enums/improvements/improv
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, QueryMemoryProfilesSchema, MemoryProfileListResponseSchema, UpsertMemoryProfileSchema, MemoryProfileResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
-import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, ConversationGenerationConversationIdSchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
+import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, ConversationGenerationConversationIdSchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ModelListResponseSchema, QueryModelByIdSchema, ModelResponseSchema, QueryModelsByProviderSchema, CreateModelSchema, UpdateModelSchema, EstimateCostSchema, DeleteModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { OAuthSupportedProvidersSchema, OAuthConnectionListSchema, InitOAuthFlowSchema, InitOAuthFlowResponseSchema, CompleteOAuthFlowSchema, CompleteOAuthFlowResponseSchema, DisconnectOAuthSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { ProjectListResponseSchema, QueryProjectByIdInput, ProjectDetailResponseSchema, MutationCreateProjectInput, MutationUpdateProjectInput, MutationDeleteProjectInput, DeleteProjectResponseSchema, MutationLinkAgentInput, MutationUnlinkAgentInput, MutationLinkAgencyInput, MutationUnlinkAgencyInput, MutationAddConversationInput, MutationRemoveConversationInput, BuildProjectSnapshotInputSchema, ApplyProjectSnapshotInputSchema, GetProjectSyncStateInputSchema, ProjectSyncStateResponseSchema, LinkProjectToRemoteInputSchema, ImportRemoteProjectsInputSchema, SaveRemoteProjectsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
@@ -159,6 +160,11 @@ const appRouter = t.router({
       .input(AppearanceThemeIdInputSchema)
       .output(DeleteAppearanceThemeResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  appleIntelligenceRouter: t.router({
+    queryStatus: publicProcedure
+      .output(AppleIntelligenceStatusResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   browseSessionRouter: t.router({
     queryBrowseSessions: publicProcedure
@@ -650,7 +656,11 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeTaskMessageStream: publicProcedure
       .input(SubscriptionTaskMessageStreamInput)
-      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryHasGithubPrCapability: publicProcedure
+      .input(QueryHasGithubPrCapabilityInputSchema)
+      .output(QueryHasGithubPrCapabilityOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   modelRouter: t.router({
     queryModels: publicProcedure

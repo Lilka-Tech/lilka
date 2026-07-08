@@ -1,0 +1,327 @@
+import { describe, expect, it } from 'bun:test';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+
+type WriteFn = (obj: unknown) => void;
+type ScriptStep = (msg: any, write: WriteFn, ctx: Record<string, any>) => void | Promise<void>;
+
+/** A minimal fake ACP subprocess driven by in-memory streams instead of a real child process. */
+function createFakeAcpProcess(onLine: (line: string, write: WriteFn) => void | Promise<void>) {
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const stderr = new PassThrough();
+  let buffer = '';
+  const write: WriteFn = (obj) => stdout.write(`${JSON.stringify(obj)}\n`);
+
+  stdin.on('data', (chunk: Buffer) => {
+    buffer += chunk.toString();
+    let idx = buffer.indexOf('\n');
+    while (idx >= 0) {
+      const line = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 1);
+      if (line.trim()) void onLine(line, write);
+      idx = buffer.indexOf('\n');
+    }
+  });
+
+  return { stdin, stdout, stderr, kill: () => {} };
+}
+
+/** Runs one scripted step per line received from the adapter, in order. */
+function createScriptedAgent(steps: ScriptStep[]) {
+  const received: any[] = [];
+  const ctx: Record<string, any> = {};
+  let index = 0;
+  const process = createFakeAcpProcess(async (line, write) => {
+    const msg = JSON.parse(line);
+    received.push(msg);
+    const step = steps[index];
+    index += 1;
+    if (step) await step(msg, write, ctx);
+  });
+  return { process, received, ctx };
+}
+
+function respondOk(): ScriptStep {
+  return (msg, write) => write({ jsonrpc: '2.0', id: msg.id, result: {} });
+}
+
+function respondSessionNew(sessionId = 's1'): ScriptStep {
+  return (msg, write) => write({ jsonrpc: '2.0', id: msg.id, result: { sessionId } });
+}
+
+function createAgent(overrides: Record<string, any> = {}) {
+  return {
+    id: 'agent-1',
+    type: AgentType.ACP,
+    name: 'ACP Agent',
+    description: 'External agent',
+    systemPrompt: null,
+    acpCommand: 'fake-acp-agent',
+    acpArgs: null,
+    acpEnv: null,
+    toolCallPermissions: [],
+    ...overrides,
+  } as any;
+}
+
+function createProcessManager(process: unknown) {
+  return { spawn: () => process } as any;
+}
+
+function createFileValidator() {
+  return new FileValidationService(createPinoLoggerMock() as any);
+}
+
+async function drain<T>(gen: AsyncGenerator<any, T, unknown>): Promise<{ chunks: any[]; result: T }> {
+  const chunks: any[] = [];
+  let result!: T;
+  while (true) {
+    const next = await gen.next();
+    if (next.done) {
+      result = next.value;
+      break;
+    }
+    chunks.push(next.value);
+  }
+  return { chunks, result };
+}
+
+describe('AcpStreamAdapter', () => {
+  describe('resolveClientCapabilities', () => {
+    it('returns no capabilities when there are no relevant TOOL permissions', () => {
+      const adapter = new AcpStreamAdapter({} as any, createFileValidator(), createPinoLoggerMock() as any);
+      expect(adapter.resolveClientCapabilities([])).toEqual({});
+      expect(adapter.resolveClientCapabilities([{ kind: ToolCallPermissionKind.MCP } as any])).toEqual({});
+    });
+
+    it('announces fs when a filesystem-group TOOL permission is present', () => {
+      const adapter = new AcpStreamAdapter({} as any, createFileValidator(), createPinoLoggerMock() as any);
+      const capabilities = adapter.resolveClientCapabilities([
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } } as any,
+      ]);
+      expect(capabilities).toEqual({ fs: { readTextFile: true, writeTextFile: true } });
+    });
+
+    it('announces terminal when a git-group TOOL permission is present', () => {
+      const adapter = new AcpStreamAdapter({} as any, createFileValidator(), createPinoLoggerMock() as any);
+      const capabilities = adapter.resolveClientCapabilities([
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', group: { slug: 'git' } } } as any,
+      ]);
+      expect(capabilities).toEqual({ terminal: true });
+    });
+
+    it('announces terminal when the run_shell TOOL permission is present regardless of group', () => {
+      const adapter = new AcpStreamAdapter({} as any, createFileValidator(), createPinoLoggerMock() as any);
+      const capabilities = adapter.resolveClientCapabilities([
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } } as any,
+      ]);
+      expect(capabilities).toEqual({ terminal: true });
+    });
+  });
+
+  it('sends the resolved clientCapabilities during initialize', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+    const agent = createAgent({
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', group: { slug: 'git' } } },
+      ],
+    });
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'hi' }));
+
+    const initializeRequest = received.find((m) => m.method === 'initialize');
+    expect(initializeRequest.params.clientCapabilities).toEqual({
+      fs: { readTextFile: true, writeTextFile: true },
+      terminal: true,
+    });
+  });
+
+  it('prefixes the session/prompt text with the system prompt and attached skills preamble', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+    const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
+    const skills = [
+      {
+        id: 'skill-1',
+        name: 'Deploy',
+        description: 'Deploy the app',
+        files: [{ id: 'file-1', path: 'SKILL.md', content: 'Step 1.\nStep 2.' }],
+      },
+    ];
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go', skills: skills as any }));
+
+    const promptRequest = received.find((m) => m.method === 'session/prompt');
+    const text = promptRequest.params.prompt[0].text as string;
+
+    expect(text).toContain('[System instructions]\nBe extremely concise.');
+    expect(text).toContain('[Attached skills]\n- Deploy: Deploy the app');
+    expect(text).toContain('  Step 1.\n  Step 2.');
+    expect(text).toContain('user: go');
+    expect(text.indexOf('[System instructions]')).toBeLessThan(text.indexOf('[Attached skills]'));
+    expect(text.indexOf('[Attached skills]')).toBeLessThan(text.indexOf('user: go'));
+  });
+
+  it('builds mcpServers for stdio and http transports on session/new', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+    const agent = createAgent();
+    const permittedMcps = [
+      { name: 'github', transport: McpTransport.STDIO, command: 'github-mcp', args: ['--flag'], envData: { TOKEN: 'x' } },
+      { name: 'search', transport: McpTransport.STREAMABLE_HTTP, url: 'https://example.com/mcp' },
+      { name: 'broken-stdio', transport: McpTransport.STDIO, command: undefined },
+    ];
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go', permittedMcps: permittedMcps as any }));
+
+    const sessionNewRequest = received.find((m) => m.method === 'session/new');
+    expect(sessionNewRequest.params.mcpServers).toEqual([
+      { type: 'stdio', name: 'github', command: 'github-mcp', args: ['--flag'], env: [{ name: 'TOKEN', value: 'x' }] },
+      { type: 'http', name: 'search', url: 'https://example.com/mcp', headers: [] },
+    ]);
+  });
+
+  it('responds with -32601 for a fully unknown method', async () => {
+    const { process, received } = createScriptedAgent([
+      respondOk(),
+      respondSessionNew(),
+      (msg, write, ctx) => {
+        ctx.promptId = msg.id;
+        write({ jsonrpc: '2.0', id: 999, method: 'totally/unknown', params: {} });
+      },
+      (_msg, write, ctx) => write({ jsonrpc: '2.0', id: ctx.promptId, result: {} }),
+    ]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+    const agent = createAgent();
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
+
+    const errorResponse = received.find((m) => m.id === 999);
+    expect(errorResponse.error.code).toBe(-32601);
+  });
+
+  it('responds with -32601 for fs/terminal methods whose capability was not announced', async () => {
+    const { process, received } = createScriptedAgent([
+      respondOk(),
+      respondSessionNew(),
+      (msg, write, ctx) => {
+        ctx.promptId = msg.id;
+        write({ jsonrpc: '2.0', id: 998, method: 'fs/read_text_file', params: { sessionId: 's1', path: '/tmp/whatever' } });
+      },
+      (_msg, write, ctx) => write({ jsonrpc: '2.0', id: ctx.promptId, result: {} }),
+    ]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+    const agent = createAgent(); // no toolCallPermissions -> no fs capability announced
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
+
+    const errorResponse = received.find((m) => m.id === 998);
+    expect(errorResponse.error.code).toBe(-32601);
+  });
+
+  it('handles fs/read_text_file, fs/write_text_file, terminal/* and session/request_permission end-to-end', async () => {
+    const workspaceDir = mkdtempSync(join(tmpdir(), 'acp-adapter-test-'));
+    const sourceFilePath = join(workspaceDir, 'note.txt');
+    const writeTargetPath = join(workspaceDir, 'output.txt');
+    const printScriptPath = join(workspaceDir, 'print-term-output.js');
+    writeFileSync(sourceFilePath, 'original content', 'utf-8');
+    writeFileSync(printScriptPath, "process.stdout.write('term-output');", 'utf-8');
+
+    const { process, received, ctx } = createScriptedAgent([
+      respondOk(), // initialize
+      respondSessionNew(), // session/new
+      (msg, write, stepCtx) => {
+        stepCtx.promptId = msg.id;
+        write({ jsonrpc: '2.0', id: 100, method: 'fs/read_text_file', params: { sessionId: 's1', path: sourceFilePath } });
+      },
+      (msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          id: 101,
+          method: 'fs/write_text_file',
+          params: { sessionId: 's1', path: writeTargetPath, content: `echo of: ${msg.result.content}` },
+        });
+      },
+      (_msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          id: 102,
+          method: 'terminal/create',
+          params: { sessionId: 's1', command: 'node', args: [printScriptPath] },
+        });
+      },
+      (msg, write, stepCtx) => {
+        stepCtx.terminalIdA = msg.result.terminalId;
+        write({ jsonrpc: '2.0', id: 103, method: 'terminal/wait_for_exit', params: { sessionId: 's1', terminalId: stepCtx.terminalIdA } });
+      },
+      (_msg, write, stepCtx) => {
+        write({ jsonrpc: '2.0', id: 104, method: 'terminal/output', params: { sessionId: 's1', terminalId: stepCtx.terminalIdA } });
+      },
+      (msg, write, stepCtx) => {
+        stepCtx.terminalOutput = msg.result.output;
+        write({ jsonrpc: '2.0', id: 105, method: 'terminal/release', params: { sessionId: 's1', terminalId: stepCtx.terminalIdA } });
+      },
+      (_msg, write) => {
+        write({ jsonrpc: '2.0', id: 106, method: 'terminal/create', params: { sessionId: 's1', command: 'sleep', args: ['2'] } });
+      },
+      (msg, write, stepCtx) => {
+        stepCtx.terminalIdB = msg.result.terminalId;
+        write({ jsonrpc: '2.0', id: 107, method: 'terminal/kill', params: { sessionId: 's1', terminalId: stepCtx.terminalIdB } });
+      },
+      (_msg, write, stepCtx) => {
+        write({ jsonrpc: '2.0', id: 108, method: 'terminal/wait_for_exit', params: { sessionId: 's1', terminalId: stepCtx.terminalIdB } });
+      },
+      (msg, write, stepCtx) => {
+        stepCtx.terminalBExitStatus = msg.result;
+        write({ jsonrpc: '2.0', id: 109, method: 'terminal/release', params: { sessionId: 's1', terminalId: stepCtx.terminalIdB } });
+      },
+      (_msg, write) => {
+        write({
+          jsonrpc: '2.0',
+          id: 110,
+          method: 'session/request_permission',
+          params: {
+            sessionId: 's1',
+            toolCall: {},
+            options: [
+              { optionId: 'opt-reject', name: 'Reject', kind: 'reject_once' },
+              { optionId: 'opt-allow', name: 'Allow', kind: 'allow_once' },
+            ],
+          },
+        });
+      },
+      (msg, write, stepCtx) => {
+        stepCtx.permissionOutcome = msg.result.outcome;
+        write({ jsonrpc: '2.0', id: stepCtx.promptId, result: {} });
+      },
+    ]);
+
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+    const agent = createAgent({
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } },
+      ],
+    });
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'run it', workspaceCwd: workspaceDir }));
+
+    expect(readFileSync(writeTargetPath, 'utf-8')).toBe('echo of: original content');
+    expect(ctx.terminalOutput).toBe('term-output');
+    expect(ctx.terminalBExitStatus.exitCode === null || ctx.terminalBExitStatus.exitCode !== 0 || ctx.terminalBExitStatus.signal).toBeTruthy();
+    expect(ctx.permissionOutcome).toEqual({ outcome: 'selected', optionId: 'opt-allow' });
+
+    expect(received.every((m) => m.error === undefined || m.method !== undefined)).toBe(true);
+  }, 15000);
+});

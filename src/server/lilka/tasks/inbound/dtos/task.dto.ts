@@ -52,6 +52,7 @@ export namespace TaskDto {
       currentPath: z.string().optional(),
     })
     .strict();
+  export const WorktreeCompletionActionEnum = z.enum(['none', 'merge_local', 'open_pr']);
   export const CreateInput = z.object({
     type: TaskTypeEnum,
     input: z.string().optional(),
@@ -72,6 +73,10 @@ export namespace TaskDto {
     dependsOnTaskId: z.uuid().optional(),
     context: WorkspaceContext.optional(),
     autoStart: z.boolean().optional(),
+    useWorktree: z.boolean().optional(),
+    worktreeBaseBranch: z.string().nullable().optional(),
+    worktreeCompletionAction: WorktreeCompletionActionEnum.optional(),
+    prAgentId: z.uuid().nullable().optional(),
   });
   export const UpdateInput = z.object({
     id: z.uuid(),
@@ -159,6 +164,12 @@ export namespace TaskDto {
       agencyVersionLabel: z.string().nullable().optional(),
       agentVersions: AgentVersionSnapshot.array().nullish(),
       context: WorkspaceContext.nullish(),
+      useWorktree: z.boolean().optional(),
+      worktreeBaseBranch: z.string().nullable().optional(),
+      worktreeCompletionAction: WorktreeCompletionActionEnum.optional(),
+      worktreeBranch: z.string().nullable().optional(),
+      worktreePath: z.string().nullable().optional(),
+      prAgentId: z.string().nullable().optional(),
       tokensIn: z.number().nullable().optional(),
       tokensOut: z.number().nullable().optional(),
       costUsd: z.number().nullable().optional(),
@@ -185,6 +196,7 @@ export const CreateTaskSchema = TaskDto.CreateInput;
 export const UpdateTaskSchema = TaskDto.UpdateInput;
 export const TaskTypeEnum = TaskDto.TaskTypeEnum;
 export const TaskStatusEnum = TaskDto.TaskStatusEnum;
+export const WorktreeCompletionActionEnum = TaskDto.WorktreeCompletionActionEnum;
 export const MutationCreateTaskInput = TaskDto.MutationCreateTaskInput;
 export const MutationCreateTasksInput = TaskDto.MutationCreateTasksInput;
 export const MutationUpdateTaskInput = TaskDto.MutationUpdateTaskInput;

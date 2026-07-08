@@ -19,9 +19,9 @@ export class GitTagToolsProvider {
         name: 'git_tag_list',
         description: 'List all tags',
         group: 'git',
-        parametersSchema: { type: 'object', properties: {} },
-        async execute() {
-          return bashAdapter.runBashWithArgs('git', ['tag']);
+        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['tag'], undefined, abortSignal, cwd);
         },
       },
       git_tag_create: {
@@ -30,13 +30,13 @@ export class GitTagToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { name: { type: 'string' }, message: { type: 'string' } },
+          properties: { name: { type: 'string' }, message: { type: 'string' }, cwd: { type: 'string' } },
           required: ['name'],
         },
-        async execute({ name, message }: { name: string; message?: string }) {
+        async execute({ name, message, cwd }: { name: string; message?: string; cwd?: string }, abortSignal?: AbortSignal) {
           const safeName = gitValidator.sanitizeBranchName(name);
           const safeMessage = message ? gitValidator.sanitizeCommitMessage(message) : '';
-          return bashAdapter.runBashWithArgs('git', safeMessage ? ['tag', '-a', safeName, '-m', safeMessage] : ['tag', safeName]);
+          return bashAdapter.runBashWithArgs('git', safeMessage ? ['tag', '-a', safeName, '-m', safeMessage] : ['tag', safeName], undefined, abortSignal, cwd);
         },
       },
       git_tag_delete: {
@@ -45,11 +45,11 @@ export class GitTagToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { name: { type: 'string' } },
+          properties: { name: { type: 'string' }, cwd: { type: 'string' } },
           required: ['name'],
         },
-        async execute({ name }: { name: string }) {
-          return bashAdapter.runBashWithArgs('git', ['tag', '-d', gitValidator.sanitizeBranchName(name)]);
+        async execute({ name, cwd }: { name: string; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['tag', '-d', gitValidator.sanitizeBranchName(name)], undefined, abortSignal, cwd);
         },
       },
     };

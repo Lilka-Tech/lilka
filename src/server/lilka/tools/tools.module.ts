@@ -128,6 +128,7 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
   ],
   exports: [
     QueryToolsUseCase,
+    QueryToolByIdUseCase,
     CreateToolUseCase,
     UpdateToolUseCase,
     DeleteToolUseCase,

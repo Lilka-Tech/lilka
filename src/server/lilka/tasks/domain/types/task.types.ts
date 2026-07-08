@@ -42,6 +42,8 @@ export type AgencyVersionRecord = {
   isCurrent: boolean;
 };
 
+export type WorktreeCompletionAction = 'none' | 'merge_local' | 'open_pr';
+
 export type CreateTaskInput = {
   type: TaskType;
   input?: string;
@@ -55,6 +57,10 @@ export type CreateTaskInput = {
   attachments?: Array<{ path: string; mimeType?: string }>;
   context?: { currentPath?: string };
   autoStart?: boolean;
+  useWorktree?: boolean;
+  worktreeBaseBranch?: string | null;
+  worktreeCompletionAction?: WorktreeCompletionAction;
+  prAgentId?: string | null;
 };
 
 export type UpdateTaskInput = {
@@ -102,6 +108,8 @@ export type TaskUpdatePayload = {
   agencyVersionLabel?: string | null;
   agentVersions?: AgentVersionSnapshot[];
   status?: TaskStatus;
+  worktreeBranch?: string | null;
+  worktreePath?: string | null;
 };
 
 export type TaskStepMessageInput = {

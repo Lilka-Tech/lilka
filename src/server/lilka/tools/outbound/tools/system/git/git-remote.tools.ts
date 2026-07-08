@@ -21,10 +21,16 @@ export class GitRemoteToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { remote: { type: 'string' }, branch: { type: 'string' } },
+          properties: { remote: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' } },
         },
-        async execute({ remote = 'origin', branch = 'main' }: { remote?: string; branch?: string }) {
-          return bashAdapter.runBashWithArgs('git', ['push', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeBranchName(branch)]);
+        async execute({ remote = 'origin', branch = 'main', cwd }: { remote?: string; branch?: string; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs(
+            'git',
+            ['push', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeBranchName(branch)],
+            undefined,
+            abortSignal,
+            cwd,
+          );
         },
       },
       git_pull: {
@@ -33,10 +39,16 @@ export class GitRemoteToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { remote: { type: 'string' }, branch: { type: 'string' } },
+          properties: { remote: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' } },
         },
-        async execute({ remote = 'origin', branch = 'main' }: { remote?: string; branch?: string }) {
-          return bashAdapter.runBashWithArgs('git', ['pull', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeBranchName(branch)]);
+        async execute({ remote = 'origin', branch = 'main', cwd }: { remote?: string; branch?: string; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs(
+            'git',
+            ['pull', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeBranchName(branch)],
+            undefined,
+            abortSignal,
+            cwd,
+          );
         },
       },
       git_fetch: {
@@ -45,19 +57,19 @@ export class GitRemoteToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { remote: { type: 'string' } },
+          properties: { remote: { type: 'string' }, cwd: { type: 'string' } },
         },
-        async execute({ remote = 'origin' }: { remote?: string }) {
-          return bashAdapter.runBashWithArgs('git', ['fetch', gitValidator.sanitizeRemoteName(remote)]);
+        async execute({ remote = 'origin', cwd }: { remote?: string; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['fetch', gitValidator.sanitizeRemoteName(remote)], undefined, abortSignal, cwd);
         },
       },
       git_remote_list: {
         name: 'git_remote_list',
         description: 'List all remotes',
         group: 'git',
-        parametersSchema: { type: 'object', properties: {} },
-        async execute() {
-          return bashAdapter.runBashWithArgs('git', ['remote', '-v']);
+        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['remote', '-v'], undefined, abortSignal, cwd);
         },
       },
       git_clone: {
@@ -66,15 +78,15 @@ export class GitRemoteToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { repo: { type: 'string' }, path: { type: 'string' } },
+          properties: { repo: { type: 'string' }, path: { type: 'string' }, cwd: { type: 'string' } },
           required: ['repo'],
         },
-        async execute({ repo, path }: { repo: string; path?: string }) {
+        async execute({ repo, path, cwd }: { repo: string; path?: string; cwd?: string }, abortSignal?: AbortSignal) {
           if (!repo.startsWith('http') && !repo.startsWith('git@')) {
             throw new Error('Invalid repository URL');
           }
           const safePath = path ? gitValidator.sanitizeBranchName(path) : '';
-          return bashAdapter.runBashWithArgs('git', safePath ? ['clone', repo, safePath] : ['clone', repo]);
+          return bashAdapter.runBashWithArgs('git', safePath ? ['clone', repo, safePath] : ['clone', repo], undefined, abortSignal, cwd);
         },
       },
     };

@@ -1,8 +1,17 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import { AcpProcessManager } from './acp-process-manager.adapter';
@@ -23,10 +32,49 @@ type JsonRpcMessage = {
   error?: unknown;
 };
 
+export type AcpClientCapabilities = {
+  fs?: { readTextFile?: boolean; writeTextFile?: boolean };
+  terminal?: boolean;
+};
+
+export type AcpPermittedMcp = {
+  name: string;
+  transport: McpTransport;
+  command?: string | null;
+  args?: string[] | null;
+  url?: string | null;
+  envData?: Record<string, string> | null;
+};
+
+type AcpMcpServerConfig =
+  | { type: 'http'; name: string; url: string; headers: { name: string; value: string }[] }
+  | { type: 'sse'; name: string; url: string; headers: { name: string; value: string }[] }
+  | { type: 'stdio'; name: string; command: string; args: string[]; env: { name: string; value: string }[] };
+
+type AcpTerminalExitStatus = { exitCode: number | null; signal: string | null };
+
+type AcpTerminalHandle = {
+  child: ChildProcess;
+  output: string[];
+  truncated: boolean;
+  exitStatus: AcpTerminalExitStatus | null;
+  outputByteLimit: number;
+};
+
+type AcpIncomingRequestContext = {
+  clientCapabilities: AcpClientCapabilities;
+  workspaceCwd?: string;
+  sessionId?: string;
+  terminals: Map<string, AcpTerminalHandle>;
+};
+
+const TERMINAL_METHODS = new Set(['terminal/create', 'terminal/output', 'terminal/wait_for_exit', 'terminal/kill', 'terminal/release']);
+
 @Injectable()
 export class AcpStreamAdapter {
   constructor(
     private readonly processManager: AcpProcessManager,
+    private readonly fileValidator: FileValidationService,
     @InjectPinoLogger(AcpStreamAdapter.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -37,8 +85,10 @@ export class AcpStreamAdapter {
     userPrompt: string;
     workspaceCwd?: string;
     abortSignal?: AbortSignal;
+    skills?: SkillWithFiles[];
+    permittedMcps?: AcpPermittedMcp[];
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    const { agent, history, userPrompt, workspaceCwd, abortSignal } = params;
+    const { agent, history, userPrompt, workspaceCwd, abortSignal, skills = [], permittedMcps = [] } = params;
     const acpProcess = this.processManager.spawn(agent, abortSignal);
     const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
     const iterator = rl[Symbol.asyncIterator]();
@@ -46,6 +96,10 @@ export class AcpStreamAdapter {
     let requestId = 0;
     let accumulatedText = '';
     let stderrOutput = '';
+
+    const terminals = new Map<string, AcpTerminalHandle>();
+    const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? []);
+    const requestContext: AcpIncomingRequestContext = { clientCapabilities, workspaceCwd, terminals };
 
     const writeRequest = (method: string, requestParams: Record<string, unknown>): JsonRpcRequest => {
       const request: JsonRpcRequest = {
@@ -58,18 +112,20 @@ export class AcpStreamAdapter {
       return request;
     };
 
-    const writeResponseError = (id: number, method?: string) => {
-      acpProcess.stdin.write(
-        `${JSON.stringify({
-          jsonrpc: '2.0',
-          id,
-          error: {
-            code: -32601,
-            message: `Lilka ACP client does not implement ${method ?? 'this method'}`,
-          },
-        })}\n`,
-      );
+    const writeError = (id: number, code: number, message: string) => {
+      acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })}\n`);
     };
+
+    const writeMethodNotFound = (id: number, method?: string) => {
+      writeError(id, -32601, `Lilka ACP client does not implement ${method ?? 'this method'}`);
+    };
+
+    const writeResult = (id: number, result: unknown) => {
+      acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
+    };
+
+    const handleClientRequest = (message: JsonRpcMessage) =>
+      this.handleIncomingClientRequest(message, requestContext, writeResult, writeMethodNotFound, writeError);
 
     acpProcess.stderr.on('data', (chunk: Buffer) => {
       stderrOutput += chunk.toString();
@@ -78,28 +134,30 @@ export class AcpStreamAdapter {
     try {
       const initializeRequest = writeRequest('initialize', {
         protocolVersion: 1,
-        clientCapabilities: {},
+        clientCapabilities,
         clientInfo: {
           name: 'lilka',
           title: 'Lilka',
           version: '0.0.0',
         },
       });
-      await this.readUntilResponse(iterator, initializeRequest, writeResponseError);
+      await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
 
       const sessionRequest = writeRequest('session/new', {
         cwd: workspaceCwd || process.cwd(),
-        mcpServers: [],
+        mcpServers: this.buildMcpServers(permittedMcps),
       });
-      const sessionResult = await this.readUntilResponse(iterator, sessionRequest, writeResponseError);
+      const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest);
       const sessionId = this.extractSessionId(sessionResult);
+      requestContext.sessionId = sessionId;
 
+      const promptText = `${this.buildSystemPreamble(agent, skills)}${this.buildPrompt(history, userPrompt)}`;
       const promptRequest = writeRequest('session/prompt', {
         sessionId,
-        prompt: [{ type: 'text', text: this.buildPrompt(history, userPrompt) }],
+        prompt: [{ type: 'text', text: promptText }],
       });
 
-      for await (const chunk of this.readPromptTurn(iterator, promptRequest, writeResponseError)) {
+      for await (const chunk of this.readPromptTurn(iterator, promptRequest, handleClientRequest)) {
         streamParts.push(chunk);
         if (chunk.type === 'text-delta') accumulatedText += chunk.text;
         yield chunk;
@@ -108,6 +166,7 @@ export class AcpStreamAdapter {
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: requestId++, method: 'session/close', params: { sessionId } })}\n`);
       yield { type: 'finish', finishReason: 'stop' };
     } finally {
+      this.cleanupTerminals(terminals);
       rl.close();
       acpProcess.kill();
     }
@@ -126,7 +185,7 @@ export class AcpStreamAdapter {
   private async readUntilResponse(
     iterator: AsyncIterator<string>,
     request: JsonRpcRequest,
-    writeResponseError: (id: number, method?: string) => void,
+    handleClientRequest: (message: JsonRpcMessage) => Promise<void>,
   ): Promise<unknown> {
     while (true) {
       const next = await iterator.next();
@@ -135,7 +194,7 @@ export class AcpStreamAdapter {
       if (!message) continue;
 
       if (typeof message.id === 'number' && message.method) {
-        writeResponseError(message.id, message.method);
+        await handleClientRequest(message);
         continue;
       }
 
@@ -149,7 +208,7 @@ export class AcpStreamAdapter {
   private async *readPromptTurn(
     iterator: AsyncIterator<string>,
     request: JsonRpcRequest,
-    writeResponseError: (id: number, method?: string) => void,
+    handleClientRequest: (message: JsonRpcMessage) => Promise<void>,
   ): AsyncGenerator<MessageStreamChunk> {
     while (true) {
       const next = await iterator.next();
@@ -158,7 +217,7 @@ export class AcpStreamAdapter {
       if (!message) continue;
 
       if (typeof message.id === 'number' && message.method) {
-        writeResponseError(message.id, message.method);
+        await handleClientRequest(message);
         continue;
       }
 
@@ -173,6 +232,285 @@ export class AcpStreamAdapter {
         return;
       }
     }
+  }
+
+  /**
+   * Dispatches JSON-RPC requests the external ACP agent sends back to Lilka
+   * (fs/*, terminal/*, session/request_permission). Unknown methods, and
+   * methods whose capability was not announced during `initialize`, fall back
+   * to the pre-existing -32601 error response.
+   */
+  private async handleIncomingClientRequest(
+    message: JsonRpcMessage,
+    context: AcpIncomingRequestContext,
+    writeResult: (id: number, result: unknown) => void,
+    writeMethodNotFound: (id: number, method?: string) => void,
+    writeError: (id: number, code: number, message: string) => void,
+  ): Promise<void> {
+    const id = message.id;
+    const method = message.method;
+    if (typeof id !== 'number' || !method) return;
+
+    if (!this.isClientRequestSupported(method, context.clientCapabilities)) {
+      writeMethodNotFound(id, method);
+      return;
+    }
+
+    try {
+      const result = await this.dispatchClientRequest(method, message.params, context);
+      writeResult(id, result);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`ACP client request "${method}" failed: ${errorMessage}`);
+      writeError(id, -32000, errorMessage);
+    }
+  }
+
+  private isClientRequestSupported(method: string, capabilities: AcpClientCapabilities): boolean {
+    if (method === 'session/request_permission') return true;
+    if (method === 'fs/read_text_file') return Boolean(capabilities.fs?.readTextFile);
+    if (method === 'fs/write_text_file') return Boolean(capabilities.fs?.writeTextFile);
+    if (TERMINAL_METHODS.has(method)) return Boolean(capabilities.terminal);
+    return false;
+  }
+
+  private async dispatchClientRequest(method: string, params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Promise<unknown> {
+    switch (method) {
+      case 'fs/read_text_file':
+        return this.handleReadTextFile(params, context);
+      case 'fs/write_text_file':
+        return this.handleWriteTextFile(params, context);
+      case 'terminal/create':
+        return this.handleCreateTerminal(params, context);
+      case 'terminal/output':
+        return this.handleTerminalOutput(params, context);
+      case 'terminal/wait_for_exit':
+        return this.handleWaitForTerminalExit(params, context);
+      case 'terminal/kill':
+        return this.handleKillTerminal(params, context);
+      case 'terminal/release':
+        return this.handleReleaseTerminal(params, context);
+      case 'session/request_permission':
+        return this.handleRequestPermission(params);
+      default:
+        throw new Error(`Unhandled ACP client request "${method}"`);
+    }
+  }
+
+  // ----- fs/* handlers -----
+
+  private async handleReadTextFile(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Promise<{ content: string }> {
+    const path = params?.path;
+    if (typeof path !== 'string') throw new Error('fs/read_text_file requires an absolute "path" string');
+
+    const validatedPath = await this.fileValidator.validatePath(path, context.workspaceCwd);
+    const content = await readFile(validatedPath, 'utf-8');
+
+    const line = typeof params?.line === 'number' ? params.line : null;
+    const limit = typeof params?.limit === 'number' ? params.limit : null;
+    if (line === null && limit === null) return { content };
+
+    const lines = content.split('\n');
+    const startIndex = line !== null ? Math.max(0, line - 1) : 0;
+    const endIndex = limit !== null ? startIndex + limit : lines.length;
+    return { content: lines.slice(startIndex, endIndex).join('\n') };
+  }
+
+  private async handleWriteTextFile(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Promise<Record<string, never>> {
+    const path = params?.path;
+    const content = params?.content;
+    if (typeof path !== 'string') throw new Error('fs/write_text_file requires an absolute "path" string');
+    if (typeof content !== 'string') throw new Error('fs/write_text_file requires a "content" string');
+
+    const validatedPath = await this.fileValidator.validateWritablePath(path, context.workspaceCwd);
+    await mkdir(dirname(validatedPath), { recursive: true });
+    await writeFile(validatedPath, content, 'utf-8');
+    return {};
+  }
+
+  // ----- terminal/* handlers -----
+
+  private handleCreateTerminal(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): { terminalId: string } {
+    const command = params?.command;
+    if (typeof command !== 'string') throw new Error('terminal/create requires a "command" string');
+
+    const args = Array.isArray(params?.args) ? params.args.filter((arg): arg is string => typeof arg === 'string') : [];
+    const cwd = typeof params?.cwd === 'string' ? params.cwd : context.workspaceCwd;
+    const envEntries = Array.isArray(params?.env) ? (params.env as Array<{ name?: unknown; value?: unknown }>) : [];
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const entry of envEntries) {
+      if (entry && typeof entry.name === 'string') env[entry.name] = String(entry.value ?? '');
+    }
+    const outputByteLimit = typeof params?.outputByteLimit === 'number' ? params.outputByteLimit : Number.POSITIVE_INFINITY;
+
+    const child = spawn(command, args, { cwd, env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const terminalId = randomUUID();
+    const handle: AcpTerminalHandle = { child, output: [], truncated: false, exitStatus: null, outputByteLimit };
+
+    const appendOutput = (chunk: Buffer) => {
+      handle.output.push(chunk.toString('utf-8'));
+      this.truncateTerminalOutput(handle);
+    };
+    child.stdout?.on('data', appendOutput);
+    child.stderr?.on('data', appendOutput);
+    child.on('exit', (code, signal) => {
+      handle.exitStatus = { exitCode: code, signal: signal ?? null };
+    });
+    child.on('error', (err) => {
+      this.logger.warn(`ACP terminal "${terminalId}" process error: ${err.message}`);
+    });
+
+    context.terminals.set(terminalId, handle);
+    return { terminalId };
+  }
+
+  private handleTerminalOutput(
+    params: Record<string, unknown> | undefined,
+    context: AcpIncomingRequestContext,
+  ): { output: string; truncated: boolean; exitStatus: AcpTerminalExitStatus | null } {
+    const handle = this.getTerminal(params, context);
+    return { output: handle.output.join(''), truncated: handle.truncated, exitStatus: handle.exitStatus };
+  }
+
+  private handleWaitForTerminalExit(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Promise<AcpTerminalExitStatus> {
+    const handle = this.getTerminal(params, context);
+    if (handle.exitStatus) return Promise.resolve(handle.exitStatus);
+
+    return new Promise((resolve) => {
+      handle.child.once('exit', (code, signal) => {
+        const exitStatus: AcpTerminalExitStatus = { exitCode: code, signal: signal ?? null };
+        handle.exitStatus = exitStatus;
+        resolve(exitStatus);
+      });
+    });
+  }
+
+  private handleKillTerminal(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Record<string, never> {
+    const handle = this.getTerminal(params, context);
+    if (!handle.child.killed) handle.child.kill('SIGTERM');
+    return {};
+  }
+
+  private handleReleaseTerminal(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Record<string, never> {
+    const terminalId = params?.terminalId;
+    const handle = typeof terminalId === 'string' ? context.terminals.get(terminalId) : undefined;
+    if (handle && !handle.child.killed) handle.child.kill('SIGTERM');
+    if (typeof terminalId === 'string') context.terminals.delete(terminalId);
+    return {};
+  }
+
+  private getTerminal(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): AcpTerminalHandle {
+    const terminalId = params?.terminalId;
+    const handle = typeof terminalId === 'string' ? context.terminals.get(terminalId) : undefined;
+    if (!handle) throw new Error(`Unknown terminalId "${String(terminalId)}"`);
+    return handle;
+  }
+
+  /** Client truncates from the beginning of the output to stay within outputByteLimit, at a UTF-8 character boundary. */
+  private truncateTerminalOutput(handle: AcpTerminalHandle): void {
+    if (!Number.isFinite(handle.outputByteLimit)) return;
+
+    const combined = handle.output.join('');
+    const bytes = new TextEncoder().encode(combined);
+    if (bytes.byteLength <= handle.outputByteLimit) return;
+
+    handle.truncated = true;
+    const sliceStart = bytes.byteLength - handle.outputByteLimit;
+    handle.output = [new TextDecoder('utf-8', { fatal: false }).decode(bytes.slice(sliceStart))];
+  }
+
+  private cleanupTerminals(terminals: Map<string, AcpTerminalHandle>): void {
+    for (const handle of terminals.values()) {
+      if (!handle.child.killed) {
+        try {
+          handle.child.kill('SIGTERM');
+        } catch (error) {
+          this.logger.warn(`Failed to kill ACP terminal process: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    }
+    terminals.clear();
+  }
+
+  private handleRequestPermission(params: Record<string, unknown> | undefined): {
+    outcome: { outcome: 'cancelled' } | { outcome: 'selected'; optionId: string };
+  } {
+    const options = Array.isArray(params?.options) ? (params.options as Array<{ optionId: string; name: string; kind: string }>) : [];
+    const chosen = options.find((option) => option.kind === 'allow_once') ?? options.find((option) => option.kind === 'allow_always');
+
+    if (!chosen) {
+      this.logger.info(`ACP session/request_permission: no allow option available, auto-cancelling (options=${JSON.stringify(options)})`);
+      return { outcome: { outcome: 'cancelled' } };
+    }
+
+    this.logger.info(`ACP session/request_permission: auto-selecting option "${chosen.optionId}" (kind=${chosen.kind}, name=${chosen.name})`);
+    return { outcome: { outcome: 'selected', optionId: chosen.optionId } };
+  }
+
+  /**
+   * Gates `fs`/`terminal` ACP client capabilities by the agent's Filesystem/Git/`run_shell`
+   * TOOL permissions. These are the only TOOL permissions ACP agents retain (see
+   * AcpToolPermissionFilterService), since ACP does not support direct function-calling.
+   */
+  resolveClientCapabilities(toolPermissions: ToolCallPermissionEntity[]): AcpClientCapabilities {
+    const toolPerms = toolPermissions.filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool);
+    const hasFilesystem = toolPerms.some((permission) => permission.tool?.group?.slug === 'filesystem');
+    const hasTerminal = toolPerms.some((permission) => permission.tool?.group?.slug === 'git' || permission.tool?.name === 'run_shell');
+
+    const capabilities: AcpClientCapabilities = {};
+    if (hasFilesystem) capabilities.fs = { readTextFile: true, writeTextFile: true };
+    if (hasTerminal) capabilities.terminal = true;
+    return capabilities;
+  }
+
+  private buildMcpServers(permittedMcps: AcpPermittedMcp[]): AcpMcpServerConfig[] {
+    return permittedMcps.flatMap((mcp): AcpMcpServerConfig[] => {
+      if (mcp.transport === McpTransport.STDIO) {
+        if (!mcp.command) return [];
+        return [
+          {
+            type: 'stdio',
+            name: mcp.name,
+            command: mcp.command,
+            args: mcp.args ?? [],
+            env: Object.entries(mcp.envData ?? {}).map(([name, value]) => ({ name, value })),
+          },
+        ];
+      }
+      if (mcp.transport === McpTransport.STREAMABLE_HTTP) {
+        if (!mcp.url) return [];
+        return [{ type: 'http', name: mcp.name, url: mcp.url, headers: [] }];
+      }
+      return [];
+    });
+  }
+
+  private buildSystemPreamble(agent: AgentEntity, skills: SkillWithFiles[]): string {
+    const sections: string[] = [];
+
+    if (agent.systemPrompt?.trim()) {
+      sections.push(`[System instructions]\n${agent.systemPrompt.trim()}`);
+    }
+
+    if (skills.length > 0) {
+      const skillBlocks = skills.map((skill) => {
+        const header = `- ${skill.name}: ${skill.description}`;
+        const fileContent = (skill.files ?? [])
+          .map((file) => file.content)
+          .filter(Boolean)
+          .join('\n\n');
+        if (!fileContent) return header;
+        const indented = fileContent
+          .split('\n')
+          .map((line) => `  ${line}`)
+          .join('\n');
+        return `${header}\n${indented}`;
+      });
+      sections.push(`[Attached skills]\n${skillBlocks.join('\n\n')}`);
+    }
+
+    if (sections.length === 0) return '';
+    return `${sections.join('\n\n')}\n\n`;
   }
 
   private parseMessage(line: string): JsonRpcMessage | null {

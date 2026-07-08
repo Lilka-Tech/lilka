@@ -23,6 +23,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
     'model.provider',
     'toolCallPermissions',
     'toolCallPermissions.tool',
+    'toolCallPermissions.tool.group',
     'toolCallPermissions.mcp',
     'toolCallPermissions.skill',
     'toolCallPermissions.skill.files',

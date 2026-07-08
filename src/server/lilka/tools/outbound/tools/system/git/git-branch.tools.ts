@@ -19,9 +19,9 @@ export class GitBranchToolsProvider {
         name: 'git_branch_list',
         description: 'List all branches',
         group: 'git',
-        parametersSchema: { type: 'object', properties: {} },
-        async execute() {
-          return bashAdapter.runBashWithArgs('git', ['branch', '-a']);
+        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['branch', '-a'], undefined, abortSignal, cwd);
         },
       },
       git_branch_create: {
@@ -30,11 +30,11 @@ export class GitBranchToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { name: { type: 'string' } },
+          properties: { name: { type: 'string' }, cwd: { type: 'string' } },
           required: ['name'],
         },
-        async execute({ name }: { name: string }) {
-          return bashAdapter.runBashWithArgs('git', ['branch', gitValidator.sanitizeBranchName(name)]);
+        async execute({ name, cwd }: { name: string; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['branch', gitValidator.sanitizeBranchName(name)], undefined, abortSignal, cwd);
         },
       },
       git_branch_checkout: {
@@ -43,11 +43,11 @@ export class GitBranchToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { name: { type: 'string' } },
+          properties: { name: { type: 'string' }, cwd: { type: 'string' } },
           required: ['name'],
         },
-        async execute({ name }: { name: string }) {
-          return bashAdapter.runBashWithArgs('git', ['checkout', gitValidator.sanitizeBranchName(name)]);
+        async execute({ name, cwd }: { name: string; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['checkout', gitValidator.sanitizeBranchName(name)], undefined, abortSignal, cwd);
         },
       },
       git_branch_delete: {
@@ -56,11 +56,11 @@ export class GitBranchToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { name: { type: 'string' } },
+          properties: { name: { type: 'string' }, cwd: { type: 'string' } },
           required: ['name'],
         },
-        async execute({ name }: { name: string }) {
-          return bashAdapter.runBashWithArgs('git', ['branch', '-d', gitValidator.sanitizeBranchName(name)]);
+        async execute({ name, cwd }: { name: string; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['branch', '-d', gitValidator.sanitizeBranchName(name)], undefined, abortSignal, cwd);
         },
       },
       git_branch_merge: {
@@ -69,11 +69,11 @@ export class GitBranchToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { name: { type: 'string' } },
+          properties: { name: { type: 'string' }, cwd: { type: 'string' } },
           required: ['name'],
         },
-        async execute({ name }: { name: string }) {
-          return bashAdapter.runBashWithArgs('git', ['merge', gitValidator.sanitizeBranchName(name)]);
+        async execute({ name, cwd }: { name: string; cwd?: string }, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['merge', gitValidator.sanitizeBranchName(name)], undefined, abortSignal, cwd);
         },
       },
     };

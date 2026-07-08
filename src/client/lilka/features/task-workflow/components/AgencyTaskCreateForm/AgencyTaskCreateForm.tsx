@@ -6,6 +6,7 @@ import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityI
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
@@ -13,6 +14,7 @@ import { estimateCost } from '@/client/lilka/utils/cost';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
 type StartMode = 'auto' | 'manual' | 'dependency';
+type WorktreeCompletionAction = 'none' | 'merge_local' | 'open_pr';
 
 export interface AgencyTaskCreateFormProps {
   agencyId: string;
@@ -84,6 +86,21 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   const [targetStepId, setTargetStepId] = useState('');
   const [startStepId, setStartStepId] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [useWorktree, setUseWorktree] = useState(false);
+  const [worktreeBaseBranch, setWorktreeBaseBranch] = useState('');
+  const [worktreeCompletionAction, setWorktreeCompletionAction] = useState<WorktreeCompletionAction>('none');
+  const [prAgentId, setPrAgentId] = useState('');
+
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
+  const agentOptions = useMemo(() => (agentsQuery.data ?? []) as Array<{ id: string; name: string }>, [agentsQuery.data]);
+  const lastStepAgentId = useMemo(() => [...steps].sort((a, b) => a.order - b.order).at(-1)?.agentId ?? '', [steps]);
+  const effectivePrAgentId = prAgentId || lastStepAgentId;
+
+  const githubCapabilityQuery = trpc.messageRouter.queryHasGithubPrCapability.useQuery(
+    { agentId: effectivePrAgentId },
+    { enabled: worktreeCompletionAction === 'open_pr' && Boolean(effectivePrAgentId) },
+  );
+  const showGithubMcpWarning = worktreeCompletionAction === 'open_pr' && Boolean(effectivePrAgentId) && githubCapabilityQuery.data?.hasGithubMcp === false;
 
   const createTask = trpc.taskRouter.createTask.useMutation({
     onSuccess: (task, variables) => {
@@ -99,6 +116,10 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
       setTargetStepId('');
       setStartStepId('');
       setLocalError(null);
+      setUseWorktree(false);
+      setWorktreeBaseBranch('');
+      setWorktreeCompletionAction('none');
+      setPrAgentId('');
       void refetch();
     },
     onError: (err) => {
@@ -113,13 +134,17 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   const selectedTargetStep = steps.find((step) => step.id === targetStepId) ?? null;
   const selectedInitialStep = steps.find((step) => step.id === startStepId) ?? null;
   const canCreate = !disabled && !createTask.isPending && (startMode !== 'dependency' || Boolean(dependsOnTaskId));
-  const hasDraft = Boolean(input.trim() || attachments.length > 0 || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual');
+  const hasDraft = Boolean(input.trim() || attachments.length > 0 || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual' || useWorktree);
   const controlsDisabled = disabled || createTask.isPending;
   const inputHelpId = `${formId}-input-help`;
   const errorId = `${formId}-error`;
   const dependencyHelpId = `${formId}-dependency-help`;
   const targetStepHelpId = `${formId}-target-step-help`;
   const initialStepHelpId = `${formId}-initial-step-help`;
+  const worktreeHelpId = `${formId}-worktree-help`;
+  const worktreeBaseBranchHelpId = `${formId}-worktree-base-branch-help`;
+  const worktreeCompletionHelpId = `${formId}-worktree-completion-help`;
+  const prAgentHelpId = `${formId}-pr-agent-help`;
 
   const submit = (autoStart: boolean, stayOnForm = false) => {
     if (!canCreate) return;
@@ -133,6 +158,10 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
       dependsOnTaskId: startMode === 'dependency' ? dependsOnTaskId : undefined,
       targetStepId: startMode === 'dependency' && targetStepId ? targetStepId : undefined,
       startStepId: startStepId || undefined,
+      useWorktree,
+      worktreeBaseBranch: useWorktree ? worktreeBaseBranch.trim() || undefined : undefined,
+      worktreeCompletionAction: useWorktree ? worktreeCompletionAction : undefined,
+      prAgentId: useWorktree && worktreeCompletionAction === 'open_pr' ? effectivePrAgentId || undefined : undefined,
       stayOnForm,
     } as Parameters<typeof createTask.mutate>[0] & { stayOnForm?: boolean });
   };
@@ -145,6 +174,10 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
     setTargetStepId('');
     setStartStepId('');
     setLocalError(null);
+    setUseWorktree(false);
+    setWorktreeBaseBranch('');
+    setWorktreeCompletionAction('none');
+    setPrAgentId('');
   };
 
   return (
@@ -204,6 +237,97 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
           <ModeButton label="Sem dependência" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
           <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
         </div>
+      </fieldset>
+
+      <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Execução isolada (opcional)</legend>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: controlsDisabled ? 'not-allowed' : 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={useWorktree}
+            disabled={controlsDisabled}
+            onChange={(event) => setUseWorktree(event.target.checked)}
+            aria-describedby={worktreeHelpId}
+            style={{ marginTop: 2 }}
+          />
+          <span>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)' }}>Executar em worktree isolada</div>
+            <span id={worktreeHelpId} style={helpTextStyle}>
+              Cria uma branch e um git worktree dedicados para esta execução, sem afetar o checkout atual do repositório.
+            </span>
+          </span>
+        </label>
+
+        {useWorktree && (
+          <div style={fieldGridStyle}>
+            <Field
+              label="Branch base"
+              htmlFor={`${formId}-worktree-base-branch`}
+              help="Branch de onde o worktree será criado. Deixe em branco para usar HEAD."
+              helpId={worktreeBaseBranchHelpId}
+            >
+              <input
+                id={`${formId}-worktree-base-branch`}
+                type="text"
+                value={worktreeBaseBranch}
+                onChange={(event) => setWorktreeBaseBranch(event.target.value)}
+                placeholder="main"
+                disabled={controlsDisabled}
+                aria-describedby={worktreeBaseBranchHelpId}
+                style={inputStyle}
+              />
+            </Field>
+            <Field
+              label="Ao concluir"
+              htmlFor={`${formId}-worktree-completion`}
+              help="O que fazer com as mudanças da branch isolada quando a tarefa terminar."
+              helpId={worktreeCompletionHelpId}
+            >
+              <select
+                id={`${formId}-worktree-completion`}
+                value={worktreeCompletionAction}
+                onChange={(event) => setWorktreeCompletionAction(event.target.value as WorktreeCompletionAction)}
+                disabled={controlsDisabled}
+                aria-describedby={worktreeCompletionHelpId}
+                style={inputStyle}
+              >
+                <option value="none">Nada (mantém a branch)</option>
+                <option value="merge_local">Mesclar localmente</option>
+                <option value="open_pr">Abrir Pull Request</option>
+              </select>
+            </Field>
+            {worktreeCompletionAction === 'open_pr' && (
+              <Field
+                label="Agente responsável pelo PR"
+                htmlFor={`${formId}-pr-agent`}
+                help="Agente que fará commit, push e abertura do Pull Request via MCP do GitHub."
+                helpId={prAgentHelpId}
+              >
+                <select
+                  id={`${formId}-pr-agent`}
+                  value={effectivePrAgentId}
+                  onChange={(event) => setPrAgentId(event.target.value)}
+                  disabled={controlsDisabled || agentOptions.length === 0}
+                  aria-describedby={prAgentHelpId}
+                  style={inputStyle}
+                >
+                  <option value="">{agentOptions.length === 0 ? 'Nenhum agente disponível' : 'Selecione um agente'}</option>
+                  {agentOptions.map((agent) => (
+                    <option key={agent.id} value={agent.id}>
+                      {agent.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
+        )}
+
+        {showGithubMcpWarning && (
+          <InlineStatus tone="warning" compact>
+            Este agente não tem um MCP do GitHub configurado. Adicione um em Console &gt; MCP e anexe-o ao agente para habilitar a abertura automática de PR.
+          </InlineStatus>
+        )}
       </fieldset>
 
       <div style={fieldGridStyle}>

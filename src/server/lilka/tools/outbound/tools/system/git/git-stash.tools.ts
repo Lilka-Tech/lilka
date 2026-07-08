@@ -21,47 +21,47 @@ export class GitStashToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { message: { type: 'string' } },
+          properties: { message: { type: 'string' }, cwd: { type: 'string' } },
         },
-        async execute({ message }: { message?: string }) {
+        async execute({ message, cwd }: { message?: string; cwd?: string } = {}, abortSignal?: AbortSignal) {
           const safeMessage = message ? gitValidator.sanitizeCommitMessage(message) : '';
-          return bashAdapter.runBashWithArgs('git', safeMessage ? ['stash', 'push', '-m', safeMessage] : ['stash', 'push']);
+          return bashAdapter.runBashWithArgs('git', safeMessage ? ['stash', 'push', '-m', safeMessage] : ['stash', 'push'], undefined, abortSignal, cwd);
         },
       },
       git_stash_list: {
         name: 'git_stash_list',
         description: 'List all stashes',
         group: 'git',
-        parametersSchema: { type: 'object', properties: {} },
-        async execute() {
-          return bashAdapter.runBashWithArgs('git', ['stash', 'list']);
+        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['stash', 'list'], undefined, abortSignal, cwd);
         },
       },
       git_stash_pop: {
         name: 'git_stash_pop',
         description: 'Apply the last stash and remove it from the stash list (destructive)',
         group: 'git',
-        parametersSchema: { type: 'object', properties: {} },
-        async execute() {
-          return bashAdapter.runBashWithArgs('git', ['stash', 'pop']);
+        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['stash', 'pop'], undefined, abortSignal, cwd);
         },
       },
       git_stash_apply: {
         name: 'git_stash_apply',
         description: 'Apply the last stash without removing it',
         group: 'git',
-        parametersSchema: { type: 'object', properties: {} },
-        async execute() {
-          return bashAdapter.runBashWithArgs('git', ['stash', 'apply']);
+        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['stash', 'apply'], undefined, abortSignal, cwd);
         },
       },
       git_stash_drop: {
         name: 'git_stash_drop',
         description: 'Remove the last stash (destructive)',
         group: 'git',
-        parametersSchema: { type: 'object', properties: {} },
-        async execute() {
-          return bashAdapter.runBashWithArgs('git', ['stash', 'drop']);
+        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
+          return bashAdapter.runBashWithArgs('git', ['stash', 'drop'], undefined, abortSignal, cwd);
         },
       },
     };
