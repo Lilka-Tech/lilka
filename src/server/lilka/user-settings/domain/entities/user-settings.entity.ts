@@ -19,4 +19,13 @@ export class UserSettingsEntity {
 
   @Column({ default: 120000 })
   defaultTimeout!: number;
+
+  @Column({ type: 'datetime', nullable: true })
+  lastModelsSyncAt?: Date | null;
+
+  @Column({ type: 'int', nullable: true })
+  lastModelsSyncedCount?: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  lastModelsSyncFailedCount?: number | null;
 }

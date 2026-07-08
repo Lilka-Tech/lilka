@@ -8,6 +8,7 @@ import {
   type AgentSidebarItem,
   classifyAgentGroup,
   findDuplicateAgentNames,
+  getAgentListLabel,
   getAgentSidebarMeta,
   getAgentSidebarTypeLabel,
 } from '@/client/lilka/features/agents/agentPresentation';
@@ -96,7 +97,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
                 fallbackEmoji="🤖"
                 fallbackIcon={group.id === 'acp' ? 'Terminal' : group.id === 'system' ? 'Settings' : 'Agents'}
                 showAvatar={false}
-                name={agent.name}
+                name={getAgentListLabel(agent)}
                 typeLabel={getAgentSidebarTypeLabel(agent)}
                 meta={getAgentSidebarMeta(agent, group.duplicateNames)}
                 active={agent.id === activeAgentId}

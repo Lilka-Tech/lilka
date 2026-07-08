@@ -23,6 +23,9 @@ export type UserSettingsUpdatePayload = {
   defaultPresencePenalty?: number;
   defaultFrequencyPenalty?: number;
   defaultTimeout?: number;
+  lastModelsSyncAt?: Date | null;
+  lastModelsSyncedCount?: number | null;
+  lastModelsSyncFailedCount?: number | null;
 };
 
 export type UserSettingsUpdateData = UserSettingsUpdatePayload & { id: string };

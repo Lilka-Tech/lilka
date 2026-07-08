@@ -33,6 +33,9 @@ export const UserSettingsResponseSchema = z.object({
   defaultPresencePenalty: z.number().nullable(),
   defaultFrequencyPenalty: z.number().nullable(),
   defaultTimeout: z.number(),
+  lastModelsSyncAt: z.string().nullable().optional(),
+  lastModelsSyncedCount: z.number().nullable().optional(),
+  lastModelsSyncFailedCount: z.number().nullable().optional(),
 });
 
 export const ModelPreferenceResponseSchema = z.object({
@@ -68,6 +71,9 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
     defaultPresencePenalty: entity.defaultPresencePenalty ?? null,
     defaultFrequencyPenalty: entity.defaultFrequencyPenalty ?? null,
     defaultTimeout: entity.defaultTimeout,
+    lastModelsSyncAt: entity.lastModelsSyncAt?.toISOString() ?? null,
+    lastModelsSyncedCount: entity.lastModelsSyncedCount ?? null,
+    lastModelsSyncFailedCount: entity.lastModelsSyncFailedCount ?? null,
   };
 }
 

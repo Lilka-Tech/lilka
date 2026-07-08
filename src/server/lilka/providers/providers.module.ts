@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ModelsModule } from '../models/models.module';
+import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { ModelSyncContract } from './domain/contracts/model-sync.contract';
 import { ProviderEntity } from './domain/entities/provider.entity';
 import { ProvidersRepository } from './domain/repositories/providers.repository';
@@ -17,7 +18,7 @@ import { ProvidersRepositoryAdapter } from './outbound/adapters/providers.reposi
 import { ProvidersSeed } from './outbound/seed/provider.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ProviderEntity]), ModelsModule],
+  imports: [TypeOrmModule.forFeature([ProviderEntity]), ModelsModule, UserSettingsModule],
   providers: [
     { provide: ProvidersRepository, useClass: ProvidersRepositoryAdapter },
     ProviderRouter,

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -17,7 +17,6 @@ import {
   modelMetadataStatus,
 } from '@/client/lilka/features/console/modelPresentation';
 import { trpc } from '@/client/lilka/service';
-import type { SyncAllModelsResult } from '@/server/lilka/providers/inbound/dtos/provider.dto';
 
 type ModelGroup = {
   key: string;
@@ -72,11 +71,14 @@ export function ModelsTab() {
   const utils = trpc.useUtils();
   const models = trpc.modelRouter.queryModels.useQuery();
   const providers = trpc.providerRouter.queryProviders.useQuery();
+  const userSettings = trpc.userSettingsRouter.queryUserSettings.useQuery();
   const syncAll = trpc.providerRouter.syncAllModels.useMutation({
     onSuccess: (result) => {
-      setLastSyncAt(new Date());
-      setLastSyncResult(result);
+      setLastSyncAt(result.syncedAt ? new Date(result.syncedAt) : new Date());
+      setLastSyncSynced(result.synced);
+      setLastSyncFailedCount(result.failed.length);
       void utils.modelRouter.queryModels.invalidate();
+      void utils.userSettingsRouter.queryUserSettings.invalidate();
     },
   });
   const createModel = trpc.modelRouter.createModel.useMutation({
@@ -85,9 +87,17 @@ export function ModelsTab() {
   const [providerId, setProviderId] = useState('');
   const [modelName, setModelName] = useState('');
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
-  const [lastSyncResult, setLastSyncResult] = useState<SyncAllModelsResult | null>(null);
+  const [lastSyncSynced, setLastSyncSynced] = useState<number | null>(null);
+  const [lastSyncFailedCount, setLastSyncFailedCount] = useState<number | null>(null);
   const [collapsedProviders, setCollapsedProviders] = useState<Set<string>>(() => new Set());
   const [collapsedExperimental, setCollapsedExperimental] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    if (!userSettings.data?.lastModelsSyncAt) return;
+    setLastSyncAt(new Date(userSettings.data.lastModelsSyncAt));
+    setLastSyncSynced(userSettings.data.lastModelsSyncedCount ?? 0);
+    setLastSyncFailedCount(userSettings.data.lastModelsSyncFailedCount ?? 0);
+  }, [userSettings.data?.lastModelsSyncAt, userSettings.data?.lastModelsSyncedCount, userSettings.data?.lastModelsSyncFailedCount]);
 
   const toggleProvider = (providerKey: string) => {
     setCollapsedProviders((current) => {
@@ -163,7 +173,7 @@ export function ModelsTab() {
               <>
                 {' '}
                 {formatLastSyncLabel(lastSyncAt)}
-                {lastSyncResult ? ` · ${formatSyncSummary(lastSyncResult.synced, lastSyncResult.failed.length)}` : null}
+                {lastSyncSynced != null ? ` · ${formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0)}` : null}
               </>
             ) : null}
           </div>
@@ -213,8 +223,7 @@ export function ModelsTab() {
         </InlineStatus>
       ) : syncAll.isSuccess ? (
         <InlineStatus tone="success" compact>
-          Sincronização concluída.{' '}
-          {lastSyncResult ? formatSyncSummary(lastSyncResult.synced, lastSyncResult.failed.length) : 'A lista de modelos foi atualizada.'}
+          Sincronização concluída. {lastSyncSynced != null ? formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0) : 'A lista de modelos foi atualizada.'}
         </InlineStatus>
       ) : null}
       {createModel.isError ? (

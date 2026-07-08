@@ -5,7 +5,11 @@ const SYSTEM_AGENT_NAMES = new Set(['Memory Manager']);
 
 export type AgentSidebarGroupId = 'lilka' | 'user' | 'acp' | 'system';
 
-export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'emoji' | 'type' | 'acpCommand' | 'model'>;
+export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'emoji' | 'type' | 'acpCommand' | 'model' | 'displayName'>;
+
+export function getAgentListLabel(agent: Pick<AgentResponse, 'name' | 'displayName'>): string {
+  return agent.displayName ?? agent.name;
+}
 
 /** ACP agents own external prompt, tools, and memory — Lilka does not inject LLM model config. */
 export function isAcpAgent(agent: Pick<AgentResponse, 'type' | 'acpCommand'>): boolean {

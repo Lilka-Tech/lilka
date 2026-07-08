@@ -81,6 +81,7 @@ export const AgentResponseSchema = z.object({
   id: UuidSchema,
   type: z.enum(AgentType),
   name: z.string().min(1),
+  displayName: z.string().min(1).optional(),
   description: z.string().min(1),
   emoji: z.string().nullable().optional(),
   systemPrompt: z.string().nullable().optional(),
@@ -178,5 +179,19 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
 }
 
 export function toAgentListResponse(entities: AgentEntity[]): AgentListResponse {
-  return entities.map((entity) => toAgentResponse(entity));
+  const duplicateNames = findDuplicateAgentNames(entities);
+  return entities.map((entity) => ({
+    ...toAgentResponse(entity),
+    displayName: duplicateNames.has(entity.name.trim().toLowerCase()) ? `${entity.name} (${entity.id.slice(0, 6)})` : undefined,
+  }));
+}
+
+function findDuplicateAgentNames(entities: AgentEntity[]): Set<string> {
+  const counts = new Map<string, number>();
+  for (const entity of entities) {
+    const key = entity.name.trim().toLowerCase();
+    if (!key) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([name]) => name));
 }
