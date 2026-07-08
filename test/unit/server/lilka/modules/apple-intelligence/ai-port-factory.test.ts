@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { AiPort } from '@/server/shared/modules/ai/ai.port';
 
 const mockLogger = { info: mock(() => {}), warn: mock(() => {}), debug: mock(() => {}) } as any;
 const mockCustomFactory = { create: mock(() => ({})) } as any;

@@ -16,7 +16,7 @@ const noopLogger = {
 } as unknown as ConstructorParameters<typeof FileValidationService>[0];
 
 const office = new OfficeConversionService();
-const router = new OfficeRouter(new FileValidationService(noopLogger), office);
+const router = new OfficeRouter(noopLogger as never, new FileValidationService(noopLogger), office);
 
 let baseDir: string;
 

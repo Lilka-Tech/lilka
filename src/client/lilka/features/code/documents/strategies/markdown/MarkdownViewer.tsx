@@ -4,7 +4,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { buildMarkdownComponents } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
-import { buildMarkdownEditorExtensions, MARKDOWN_EDITOR_CSS } from '../../components/MarkdownRichEditor';
+import '../../components/MarkdownRichEditor.css';
+import { buildMarkdownEditorExtensions } from '../../components/MarkdownRichEditor';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
 
@@ -94,7 +95,6 @@ export function MarkdownViewer({ ctx }: DocumentViewerProps) {
 
   return (
     <div style={wrapStyle}>
-      <style>{MARKDOWN_EDITOR_CSS}</style>
       <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas do documento">
         <div style={{ display: 'inline-flex', border: '1px solid var(--lk-border)', borderRadius: 6, overflow: 'hidden' }}>
           <button
