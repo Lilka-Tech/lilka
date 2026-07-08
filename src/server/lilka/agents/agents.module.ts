@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { ModelEntity } from '../models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from './domain/entities/agent.entity';
 import { AgentRepository } from './domain/repositories/agent.repository';
+import { AcpToolPermissionFilterService } from './domain/services/acp-tool-permission-filter.service';
 import { CreateAgentUseCase } from './domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from './domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from './domain/use-cases/query-agent-by-id.use-case';
@@ -16,7 +18,7 @@ import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity])],
+  imports: [TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity]), ToolsModule],
   providers: [
     AgentRouter,
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },
@@ -25,6 +27,7 @@ import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.see
     CreateAgentUseCase,
     UpdateAgentUseCase,
     DeleteAgentUseCase,
+    AcpToolPermissionFilterService,
     AgentSeed,
     MemoryManagerAgentSeed,
     ImprovementManagerAgentSeed,

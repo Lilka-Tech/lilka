@@ -5,6 +5,7 @@ import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-vers
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
+import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 
@@ -17,6 +18,7 @@ import { UserProfileQueryContract } from './domain/contracts/user-profile-query.
 
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
+import { GitWorktreeService } from './domain/services/git-worktree.service';
 import { QualityGateEvaluator } from './domain/services/quality-gate-evaluator.service';
 import { StepPreparationService } from './domain/services/step-preparation.service';
 import { StepStateManager } from './domain/services/step-state-manager.service';
@@ -59,6 +61,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     AgencyVersionsModule,
     MessagesModule,
     NotificationsModule,
+    ToolsModule,
     UserSettingsModule,
   ],
 
@@ -85,6 +88,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     CancelTaskUseCase,
     TaskBootstrapService,
     TaskExecutionSubscribeGuardService,
+    GitWorktreeService,
 
     AgencyVersionQueryAdapter,
     QualityGateEvaluator,

@@ -30,7 +30,7 @@ export class BashAdapter {
     private readonly logger: PinoLogger,
   ) {}
 
-  async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal): Promise<string> {
+  async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal, cwd?: string): Promise<string> {
     this.logger.info(`command=${summarizeCommand(command)} timeout=${timeout}`);
     try {
       this.validateCommand(command);
@@ -40,6 +40,7 @@ export class BashAdapter {
         timeout,
         abortSignal,
         shell: false,
+        cwd,
       });
       if (result.exitCode !== null && result.exitCode !== 0) {
         throw new Error(result.stderr || result.stdout || `Process exited with code ${result.exitCode}`);
@@ -54,7 +55,7 @@ export class BashAdapter {
     }
   }
 
-  async runBashWithArgs(command: string, args: string[], timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal): Promise<string> {
+  async runBashWithArgs(command: string, args: string[], timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal, cwd?: string): Promise<string> {
     this.logger.info(`command=${summarizeCommandWithArgs(command, args)} timeout=${timeout}`);
     try {
       this.validateCommand(command);
@@ -63,6 +64,7 @@ export class BashAdapter {
         timeout,
         abortSignal,
         shell: false,
+        cwd,
       });
       if (result.exitCode !== null && result.exitCode !== 0) {
         throw new Error(result.stderr || result.stdout || `Process exited with code ${result.exitCode}`);

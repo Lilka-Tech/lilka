@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
+import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
@@ -15,6 +16,10 @@ import {
   type ConversationGenerationSubscriptionInput,
   type ConversationStreamAttachmentInput,
   type ConversationStreamInput,
+  type QueryHasGithubPrCapabilityInput,
+  QueryHasGithubPrCapabilityInputSchema,
+  type QueryHasGithubPrCapabilityOutput,
+  QueryHasGithubPrCapabilityOutputSchema,
   StartConversationGenerationResponseSchema,
   SubscriptionConversationGenerationInput,
   SubscriptionConversationStreamInput,
@@ -33,6 +38,7 @@ export class MessageRouter {
     private readonly conversationGenerationSubscribeGuard: ConversationGenerationSubscribeGuardService,
     private readonly updateMessageUseCase: UpdateMessageUseCase,
     private readonly messageStream: MessageStreamService,
+    private readonly agentCapabilityResolver: AgentCapabilityResolverService,
   ) {}
 
   @Mutation({
@@ -117,6 +123,16 @@ export class MessageRouter {
     for await (const event of this.messageStream.subscribeTask(data.taskId, options.signal, { fromSequence: data.fromSequence })) {
       yield toTaskMessageStreamEvent(event);
     }
+  }
+
+  @Query({
+    input: QueryHasGithubPrCapabilityInputSchema,
+    output: QueryHasGithubPrCapabilityOutputSchema,
+  })
+  async queryHasGithubPrCapability(@Input() data: QueryHasGithubPrCapabilityInput): Promise<QueryHasGithubPrCapabilityOutput> {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    const hasGithubMcp = await this.agentCapabilityResolver.hasGithubPrCapableMcp(data.agentId);
+    return { hasGithubMcp };
   }
 
   private toUploadedAttachmentPart(attachment: ConversationStreamAttachmentInput) {

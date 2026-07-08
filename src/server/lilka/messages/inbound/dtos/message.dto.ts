@@ -97,6 +97,9 @@ export const SubscriptionTaskMessageStreamInput = z.object({
   taskId: UuidSchema,
   fromSequence: z.number().int().nonnegative().optional(),
 });
+export const QueryHasGithubPrCapabilityInputSchema = z.object({ agentId: UuidSchema });
+export const QueryHasGithubPrCapabilityOutputSchema = z.object({ hasGithubMcp: z.boolean() });
+
 export const TaskMessageStreamEventSchema = z
   .object({
     id: z.string(),
@@ -121,3 +124,5 @@ export type ConversationGenerationRunResponse = z.infer<typeof ConversationGener
 export type StartConversationGenerationResponse = z.infer<typeof StartConversationGenerationResponseSchema>;
 export type UpdateMessageInput = DeepPartial<MessageEntity> & { id: UUID };
 export type SubscriptionTaskMessageStream = z.infer<typeof SubscriptionTaskMessageStreamInput>;
+export type QueryHasGithubPrCapabilityInput = z.infer<typeof QueryHasGithubPrCapabilityInputSchema>;
+export type QueryHasGithubPrCapabilityOutput = z.infer<typeof QueryHasGithubPrCapabilityOutputSchema>;

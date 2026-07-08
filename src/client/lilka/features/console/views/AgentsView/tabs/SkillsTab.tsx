@@ -317,6 +317,7 @@ const skillsTabCss = `
 `;
 
 export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
+  const isAcpAgent = agent.type === 'acp' || Boolean(agent.acpCommand);
   const utils = trpc.useUtils();
   const [showInvalid, setShowInvalid] = useState(false);
   const [openCapabilityDialog, setOpenCapabilityDialog] = useState<CapabilityDialogId | null>(null);
@@ -373,7 +374,13 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       badge: `${selectedSkillIds.size}`,
       description: 'Pacotes de comportamento habilitados',
     },
-    { id: 'tools', label: 'Ferramentas', icon: 'Tool', badge: `${selectedCatalogToolCount}`, description: 'Chamadas nativas permitidas' },
+    {
+      id: 'tools',
+      label: 'Ferramentas',
+      icon: 'Tool',
+      badge: `${selectedCatalogToolCount}`,
+      description: isAcpAgent ? 'Filesystem/Git/Shell habilitam capacidades fs/terminal via ACP' : 'Chamadas nativas permitidas',
+    },
     { id: 'mcp', label: 'MCP', icon: 'Terminal', badge: `${selectedMcpIds.size}`, description: 'Servidores externos anexados' },
   ];
 
@@ -602,13 +609,24 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       {openCapabilityDialog === 'tools' && (
         <CapabilityDialog
           title="Ferramentas"
-          description="Chamadas nativas liberadas para este agente"
+          description={
+            isAcpAgent
+              ? 'Sinaliza capacidades fs/terminal ao processo ACP externo (sem function-calling direto)'
+              : 'Chamadas nativas liberadas para este agente'
+          }
           icon="Tool"
           onClose={() => setOpenCapabilityDialog(null)}
           actions={<Chip className="lk-mono">{selectedCatalogToolCount}</Chip>}
           status={capabilitySaveStatus}
         >
           <div style={dialogListContentStyle}>
+            {isAcpAgent ? (
+              <InlineStatus compact>
+                Agentes ACP não fazem function-calling direto. Selecionar ferramentas de <strong>Filesystem</strong> concede a capacidade <code>fs</code>{' '}
+                (leitura/escrita de arquivos) ao processo externo; selecionar <strong>Git</strong> ou <code>run_shell</code> concede a capacidade{' '}
+                <code>terminal</code>. As demais ferramentas continuam listadas aqui, mas são ignoradas pelo protocolo ACP.
+              </InlineStatus>
+            ) : null}
             <CatalogSearch
               label="Buscar ferramenta"
               value={toolSearch}

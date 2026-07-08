@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type {
@@ -15,6 +17,7 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import type { AcpPermittedMcp } from '../../outbound/adapters/acp-stream.adapter';
 import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
@@ -22,6 +25,7 @@ import { ConversationContract } from '../contracts/conversation.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
+import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
 import { ConversationTitleService } from '../services/conversation-title.service';
@@ -48,6 +52,7 @@ export class GenerateConversationStreamUseCase {
     private readonly conversationTitleService: ConversationTitleService,
     private readonly memoryContext: MemoryContextContract,
     private readonly moduleRef: ModuleRef,
+    private readonly capabilityResolver: AgentCapabilityResolverService,
     @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -175,12 +180,15 @@ export class GenerateConversationStreamUseCase {
 
     try {
       if (isAcpAgent) {
+        const { skills } = await this.capabilityResolver.resolve(input.agentId, conversation.projectId ?? input.projectId);
         resultStream = this.acpStream.generateStream({
           agent,
           history,
           userPrompt: input.userPrompt,
           workspaceCwd: input.context?.currentPath,
           abortSignal: input.abortSignal,
+          skills,
+          permittedMcps: this.resolvePermittedMcps(agent),
         });
       } else {
         if (!agent.model) throw new Error(`Agent ${agent.id} has no model configured`);
@@ -267,6 +275,14 @@ export class GenerateConversationStreamUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private resolvePermittedMcps(agent: AgentEntity): AcpPermittedMcp[] {
+    return (agent.toolCallPermissions ?? []).flatMap((permission) => {
+      if (permission.kind !== ToolCallPermissionKind.MCP || !permission.mcp) return [];
+      const mcp = permission.mcp;
+      return [{ name: mcp.name, transport: mcp.transport, command: mcp.command, args: mcp.args, url: mcp.url, envData: mcp.envData }];
+    });
   }
 
   private fireConversationEndTrigger(conversationId: UUID): void {

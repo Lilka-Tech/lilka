@@ -78,6 +78,10 @@ export class TaskRepositoryAdapter implements TaskRepository {
       status: TaskStatus.PENDING,
       completedStepIds: [],
       stepExecutions: [],
+      useWorktree: data.useWorktree ?? false,
+      worktreeBaseBranch: data.worktreeBaseBranch ?? null,
+      worktreeCompletionAction: data.worktreeCompletionAction ?? 'none',
+      prAgentId: data.prAgentId ?? null,
     });
     const saved = await this.repo.save(task);
     const result = await this.findById(saved.id);
@@ -104,6 +108,10 @@ export class TaskRepositoryAdapter implements TaskRepository {
         status: TaskStatus.PENDING,
         completedStepIds: [],
         stepExecutions: [],
+        useWorktree: input.useWorktree ?? false,
+        worktreeBaseBranch: input.worktreeBaseBranch ?? null,
+        worktreeCompletionAction: input.worktreeCompletionAction ?? 'none',
+        prAgentId: input.prAgentId ?? null,
       }),
     );
     const saved = await this.repo.save(tasks);

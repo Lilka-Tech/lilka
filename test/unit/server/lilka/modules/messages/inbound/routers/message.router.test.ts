@@ -59,4 +59,26 @@ describe('MessageRouter', () => {
 
     expect(capturedSignal).toBe(abortController.signal);
   });
+
+  it('delegates queryHasGithubPrCapability to the AgentCapabilityResolverService', async () => {
+    let capturedAgentId: string | null = null;
+    const router = new MessageRouter(
+      createLogger(),
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        hasGithubPrCapableMcp: async (agentId: string) => {
+          capturedAgentId = agentId;
+          return true;
+        },
+      } as any,
+    );
+
+    const result = await router.queryHasGithubPrCapability({ agentId: '019b96d2-8488-7c5f-9a91-7e39bb11d952' } as any);
+
+    expect(capturedAgentId).toBe('019b96d2-8488-7c5f-9a91-7e39bb11d952');
+    expect(result).toEqual({ hasGithubMcp: true });
+  });
 });

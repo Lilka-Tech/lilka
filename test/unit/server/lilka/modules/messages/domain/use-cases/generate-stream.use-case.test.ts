@@ -76,6 +76,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { publishTaskChunk: () => {} } as any,
       createMemoryContext('Use focused tests.'),
       { execute: async () => ({}) } as any,
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       logger,
     );
 
@@ -162,6 +163,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { publishTaskChunk: () => {} } as any,
       createMemoryContext(),
       { execute: async () => ({}) } as any,
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       logger,
     );
 
@@ -230,6 +232,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { publishTaskChunk: (taskId: string, stepId: string, chunk: any) => published.push({ taskId, stepId, ...chunk }) } as any,
       createMemoryContext(),
       { execute: async () => ({}) } as any,
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       createLogger(),
     );
 
@@ -266,6 +269,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { publishTaskChunk: () => {} } as any,
       createMemoryContext(),
       { execute: async () => ({}) } as any,
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       logger,
     );
 

@@ -132,6 +132,6 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
   ],
-  exports: [GenerateTaskStepMessageUseCase, MessageQueryService, ConversationGenerationRunService],
+  exports: [GenerateTaskStepMessageUseCase, MessageQueryService, ConversationGenerationRunService, AgentCapabilityResolverService],
 })
 export class MessagesModule {}

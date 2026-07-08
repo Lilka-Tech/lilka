@@ -4,7 +4,7 @@ import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.e
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
-import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../types/task.types';
+import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType, WorktreeCompletionAction } from '../types/task.types';
 
 @Entity()
 export class TaskEntity {
@@ -73,6 +73,24 @@ export class TaskEntity {
 
   @Column('simple-json', { nullable: true })
   context?: { currentPath?: string } | null;
+
+  @Column('boolean', { default: false })
+  useWorktree!: boolean;
+
+  @Column('text', { nullable: true })
+  worktreeBaseBranch?: string | null;
+
+  @Column('text', { default: 'none' })
+  worktreeCompletionAction!: WorktreeCompletionAction;
+
+  @Column('text', { nullable: true })
+  worktreeBranch?: string | null;
+
+  @Column('text', { nullable: true })
+  worktreePath?: string | null;
+
+  @Column({ nullable: true })
+  prAgentId?: string | null;
 
   @Column('integer', { nullable: true })
   tokensIn?: number | null;

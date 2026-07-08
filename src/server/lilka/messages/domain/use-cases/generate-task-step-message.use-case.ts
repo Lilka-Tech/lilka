@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type {
   AssistantGenerationResult,
@@ -12,6 +14,7 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import type { AcpPermittedMcp } from '../../outbound/adapters/acp-stream.adapter';
 import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
@@ -19,6 +22,7 @@ import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
+import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
@@ -67,6 +71,7 @@ export class GenerateTaskStepMessageUseCase {
     private readonly messageStream: MessageStreamService,
     private readonly memoryContext: MemoryContextContract,
     private readonly updateStepUseCase: UpdateStepUseCase,
+    private readonly capabilityResolver: AgentCapabilityResolverService,
     @InjectPinoLogger(GenerateTaskStepMessageUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -155,12 +160,15 @@ export class GenerateTaskStepMessageUseCase {
       const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
 
       if (isAcpAgent) {
+        const { skills } = await this.capabilityResolver.resolve(step.agentId as UUID);
         resultStream = this.acpStream.generateStream({
           agent,
           history: [],
           userPrompt: input.input,
           workspaceCwd: input.context?.currentPath,
           abortSignal: input.abortSignal,
+          skills,
+          permittedMcps: this.resolvePermittedMcps(agent),
         });
       } else {
         if (!model) throw new Error(`Agent ${agent.id} has no model configured`);
@@ -328,6 +336,14 @@ export class GenerateTaskStepMessageUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private resolvePermittedMcps(agent: AgentEntity): AcpPermittedMcp[] {
+    return (agent.toolCallPermissions ?? []).flatMap((permission) => {
+      if (permission.kind !== ToolCallPermissionKind.MCP || !permission.mcp) return [];
+      const mcp = permission.mcp;
+      return [{ name: mcp.name, transport: mcp.transport, command: mcp.command, args: mcp.args, url: mcp.url, envData: mcp.envData }];
+    });
   }
 
   private isSendTaskStreamPart(part: StoredStreamPart): part is SendTaskStreamPart {

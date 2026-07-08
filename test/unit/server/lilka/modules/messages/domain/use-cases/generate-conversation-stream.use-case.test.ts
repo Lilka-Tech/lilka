@@ -66,6 +66,7 @@ describe('GenerateConversationStreamUseCase', () => {
       { generateAndUpdate: async () => null } as any,
       { buildContext: async () => '' } as any,
       { execute: async () => undefined } as any,
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
       createLogger(),
     );
 

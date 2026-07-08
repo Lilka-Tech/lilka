@@ -101,6 +101,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [name, setName] = useState(agent.name ?? '');
   const [emoji, setEmoji] = useState(agent.emoji ?? '');
   const [description, setDescription] = useState(agent.description ?? '');
+  const [systemPrompt, setSystemPrompt] = useState(agent.systemPrompt ?? '');
   const [acpCommand, setAcpCommand] = useState(agent.acpCommand ?? '');
   const [acpArgs, setAcpArgs] = useState(agent.acpArgs ?? '');
   const [acpEnv, setAcpEnv] = useState(agent.acpEnv ?? '');
@@ -123,6 +124,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setName(agent.name ?? '');
     setEmoji(agent.emoji ?? '');
     setDescription(agent.description ?? '');
+    setSystemPrompt(agent.systemPrompt ?? '');
     setAcpCommand(agent.acpCommand ?? '');
     setAcpArgs(agent.acpArgs ?? '');
     setAcpEnv(agent.acpEnv ?? '');
@@ -141,6 +143,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     agent.name,
     agent.emoji,
     agent.description,
+    agent.systemPrompt,
     agent.acpCommand,
     agent.acpArgs,
     agent.acpEnv,
@@ -330,9 +333,23 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         {isAcpType ? (
           <Card title="Comando ACP" subtitle="Configuração do processo externo (stdin/stdout)">
             <InlineStatus compact>
-              Prompt, memória, ferramentas, MCPs e demais capacidades são configurados pelo próprio agente executado via ACP. Lilka apenas inicia o processo e
-              envia a solicitação ao protocolo.
+              O agente ACP usa seu próprio system prompt internamente. As instruções abaixo são injetadas como preâmbulo na primeira mensagem enviada a ele (já
+              que o protocolo ACP não expõe um canal de system prompt customizado). As ferramentas de Filesystem/Git/Shell selecionadas na aba de capacidades
+              controlam quais permissões (<code>fs</code>, <code>terminal</code>) são concedidas ao processo externo via protocolo ACP.
             </InlineStatus>
+            <Row label="Instruções (system prompt)">
+              <textarea
+                aria-label="Instruções do agente ACP"
+                rows={4}
+                style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, minHeight: 100, height: 'auto', padding: '10px 12px' }}
+                value={systemPrompt}
+                placeholder="Ex.: Instruções injetadas como preâmbulo antes do prompt do usuário."
+                onChange={(e) => {
+                  setSystemPrompt(e.target.value);
+                  updateField('systemPrompt', e.target.value.trim() || null);
+                }}
+              />
+            </Row>
             <Row label="Comando">
               <input
                 aria-label="Comando de execução"

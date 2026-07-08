@@ -1,7 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyContract } from '../contracts/agency.contract';
 import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
 import { MessageContract } from '../contracts/message.contract';
@@ -9,6 +11,7 @@ import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notif
 import { TaskEntity } from '../entities/task.entity';
 import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import { TaskRepository } from '../repositories/task.repository';
+import { GitWorktreeService } from '../services/git-worktree.service';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
@@ -18,6 +21,8 @@ import { TaskStepTraversalService } from '../services/task-step-traversal.servic
 import { accumulateStepUsage } from '../services/task-usage.helper';
 import type { AgentVersionSnapshot, TaskUpdatePayload } from '../types/task.types';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
+
+type WorktreeExecutionInfo = { path: string; branch: string; repoPath: string };
 
 @Injectable()
 export class ExecuteTaskUseCase {
@@ -35,6 +40,8 @@ export class ExecuteTaskUseCase {
     private readonly stepPrep: StepPreparationService,
     private readonly taskStepTraversal: TaskStepTraversalService,
     @Optional() private readonly taskDependencyService?: TaskDependencyService,
+    @Optional() private readonly gitWorktreeService?: GitWorktreeService,
+    @Optional() private readonly agentCapabilityResolver?: AgentCapabilityResolverService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -51,7 +58,13 @@ export class ExecuteTaskUseCase {
     const usage = { tokensIn: 0, tokensOut: 0, costUsd: null as number | null };
 
     try {
-      const output = await this.runExecution(task, usage, abortController.signal);
+      const worktreeInfo = await this.prepareWorktree(task);
+
+      let output = await this.runExecution(task, usage, abortController.signal, worktreeInfo);
+
+      if (worktreeInfo) {
+        output = await this.finalizeWorktree(task, worktreeInfo, output, usage);
+      }
 
       await this.updateStatus(task, TaskStatus.COMPLETED, output);
       await this.repo.updateExecutionMetrics(task.id, {
@@ -132,18 +145,29 @@ export class ExecuteTaskUseCase {
     task: TaskEntity,
     usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
     abortSignal: AbortSignal,
+    worktreeInfo?: WorktreeExecutionInfo | null,
   ): Promise<string> {
-    if (task.type === TaskType.AGENT) return this.runAgentExecution(task, usage, abortSignal);
-    if (!task.agencyId) throw new Error(`Task ${task.id} has no agencyId`);
+    // When running inside an isolated worktree, every downstream read of
+    // `task.context`/`runtime.task.context` (both here and inside
+    // TaskStepTraversalService) must see the worktree path instead of the
+    // original repo path. Rather than threading an extra parameter through
+    // every step-execution call, we swap in a shallow-cloned task whose
+    // `context.currentPath` points at the worktree — everything else
+    // (`id`, `stepExecutions`, `attachments`, ...) stays identical by
+    // reference/value, so downstream code is unaffected.
+    const executionTask: TaskEntity = worktreeInfo ? ({ ...task, context: { ...(task.context ?? {}), currentPath: worktreeInfo.path } } as TaskEntity) : task;
 
-    const agency = await this.agencyService.queryAgencyById(task.agencyId);
-    if (!agency) throw new Error(`Agency ${task.agencyId} not found`);
+    if (executionTask.type === TaskType.AGENT) return this.runAgentExecution(executionTask, usage, abortSignal);
+    if (!executionTask.agencyId) throw new Error(`Task ${executionTask.id} has no agencyId`);
+
+    const agency = await this.agencyService.queryAgencyById(executionTask.agencyId);
+    if (!agency) throw new Error(`Agency ${executionTask.agencyId} not found`);
 
     const completedStepIds = new Set<string>();
-    const stepExecutions = [...(task.stepExecutions ?? [])];
+    const stepExecutions = [...(executionTask.stepExecutions ?? [])];
     let writeQueue = Promise.resolve<TaskEntity | null>(null);
     const persist = (input: Omit<TaskUpdatePayload, 'id'>): Promise<TaskEntity | null> => {
-      const payload = this.snapshotTaskUpdatePayload(task.id, input);
+      const payload = this.snapshotTaskUpdatePayload(executionTask.id, input);
       const next = writeQueue.catch(() => null).then(() => this.persistTaskUpdate(payload));
       writeQueue = next;
       return next;
@@ -152,8 +176,8 @@ export class ExecuteTaskUseCase {
     const steps = this.stepPrep.prepareExecutableSteps(agency.steps ?? []);
     let rootSteps = this.stepPrep.rootExecutableSteps(steps);
 
-    if (task.startStepId) {
-      const startIndex = rootSteps.findIndex((s) => s.id === task.startStepId);
+    if (executionTask.startStepId) {
+      const startIndex = rootSteps.findIndex((s) => s.id === executionTask.startStepId);
       if (startIndex > 0) {
         rootSteps = rootSteps.slice(startIndex);
       }
@@ -161,11 +185,11 @@ export class ExecuteTaskUseCase {
 
     this.logger.info(
       `Agency execution prepared: ${JSON.stringify({
-        taskId: task.id,
+        taskId: executionTask.id,
         agencyId: agency.id,
         rootStepCount: rootSteps.length,
         rootSteps: rootSteps.map((step) => ({ id: step.id, name: step.name, order: step.order })),
-        startStepId: task.startStepId ?? null,
+        startStepId: executionTask.startStepId ?? null,
       })}`,
     );
 
@@ -173,13 +197,13 @@ export class ExecuteTaskUseCase {
       throw new Error(`Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before running tasks.`);
     }
 
-    await this.persistVersionSnapshot(task.id, agency.id, this.stepPrep.flattenSteps(rootSteps));
+    await this.persistVersionSnapshot(executionTask.id, agency.id, this.stepPrep.flattenSteps(rootSteps));
 
     const runtime: ExecutionRuntime = {
-      task,
+      task: executionTask,
       usage,
       abortSignal,
-      abortTask: () => this.abortRegistry.abort(task.id),
+      abortTask: () => this.abortRegistry.abort(executionTask.id),
       completedStepIds,
       stepExecutions,
       attemptsByStep: this.stepPrep.initializeAttemptCounters(stepExecutions),
@@ -188,12 +212,12 @@ export class ExecuteTaskUseCase {
       messageService: this.messageService,
     };
 
-    const { output, bypasses, routedToChildTasks } = await this.taskStepTraversal.executeStepSequence(runtime, rootSteps, task.input);
+    const { output, bypasses, routedToChildTasks } = await this.taskStepTraversal.executeStepSequence(runtime, rootSteps, executionTask.input);
 
     const completedExecutions = stepExecutions.filter((record) => record.status === 'completed');
     this.logger.info(
       `Agency execution finished: ${JSON.stringify({
-        taskId: task.id,
+        taskId: executionTask.id,
         stepExecutionCount: stepExecutions.length,
         completedStepCount: completedExecutions.length,
         routedToChildTasks,
@@ -201,11 +225,11 @@ export class ExecuteTaskUseCase {
     );
 
     if (stepExecutions.length === 0 && !routedToChildTasks) {
-      throw new Error(`Task ${task.id} completed without executing any agency steps.`);
+      throw new Error(`Task ${executionTask.id} completed without executing any agency steps.`);
     }
 
     if (!routedToChildTasks && completedExecutions.length > 0 && completedExecutions.every((record) => !record.output?.trim()) && !output.trim()) {
-      throw new Error(`Task ${task.id} completed without generating any step output.`);
+      throw new Error(`Task ${executionTask.id} completed without generating any step output.`);
     }
 
     const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
@@ -271,6 +295,75 @@ export class ExecuteTaskUseCase {
       await this.repo.update({ id: task.id, stepExecutions });
       throw error;
     }
+  }
+
+  private async prepareWorktree(task: TaskEntity): Promise<WorktreeExecutionInfo | null> {
+    if (!task.useWorktree) return null;
+    if (!this.gitWorktreeService) {
+      throw new Error(`Task ${task.id} has useWorktree enabled, but GitWorktreeService is not available.`);
+    }
+
+    // `task.context.currentPath` is already populated at task-creation time
+    // from the owning project's `localFolderPath` (see WorkspaceContext),
+    // so it doubles as the repo root we branch/worktree off of — no extra
+    // project lookup/relation is needed here.
+    const repoPath = task.context?.currentPath;
+    if (!repoPath) {
+      throw new Error(`Task ${task.id} has useWorktree enabled, but no repository path is configured (task.context.currentPath is empty).`);
+    }
+
+    const { path, branch } = await this.gitWorktreeService.createWorktree(repoPath, task.id, task.worktreeBaseBranch ?? undefined);
+    await this.repo.update({ id: task.id, worktreeBranch: branch, worktreePath: path });
+    return { path, branch, repoPath };
+  }
+
+  private async finalizeWorktree(
+    task: TaskEntity,
+    worktreeInfo: WorktreeExecutionInfo,
+    output: string,
+    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
+  ): Promise<string> {
+    if (!this.gitWorktreeService) return output;
+
+    let finalOutput = output;
+    try {
+      if (task.worktreeCompletionAction === 'merge_local') {
+        await this.gitWorktreeService.mergeLocal(worktreeInfo.repoPath, worktreeInfo.branch, task.worktreeBaseBranch ?? '');
+      } else if (task.worktreeCompletionAction === 'open_pr') {
+        const prAgentId = task.prAgentId ?? (await this.resolveLastStepAgentId(task.id)) ?? task.agentId ?? null;
+        const hasGithubMcp = prAgentId && this.agentCapabilityResolver ? await this.agentCapabilityResolver.hasGithubPrCapableMcp(prAgentId as UUID) : false;
+
+        if (hasGithubMcp && prAgentId) {
+          const baseBranch = task.worktreeBaseBranch || 'main';
+          const result = await this.messageService.generateStepMessage({
+            taskId: task.id,
+            stepId: null,
+            agentId: prAgentId,
+            stepName: 'Abrir Pull Request',
+            input: `Faça commit de quaisquer mudanças pendentes, push da branch "${worktreeInfo.branch}" para o remote, e abra um Pull Request para a branch "${baseBranch}" usando suas ferramentas MCP do GitHub disponíveis. Título e corpo devem resumir o seguinte resultado da task:\n\n${output}`,
+            inputSource: 'previous-step-output',
+            context: { ...(task.context ?? {}), currentPath: worktreeInfo.path },
+          });
+          accumulateStepUsage(result.usage, usage);
+        } else {
+          finalOutput += `\n\n[Lilka] Worktree "${worktreeInfo.branch}" criada mas nenhum agente com MCP de GitHub disponível foi encontrado para abrir o PR automaticamente. Abra manualmente a partir dessa branch.`;
+        }
+      } else {
+        finalOutput += `\n\n[Lilka] Alterações disponíveis na branch "${worktreeInfo.branch}" (worktree removida ao final da execução).`;
+      }
+    } finally {
+      await this.gitWorktreeService.removeWorktree(worktreeInfo.repoPath, worktreeInfo.path);
+    }
+    return finalOutput;
+  }
+
+  private async resolveLastStepAgentId(taskId: string): Promise<string | null> {
+    const refreshed = await this.repo.findById(taskId);
+    const executions = refreshed?.stepExecutions ?? [];
+    for (let i = executions.length - 1; i >= 0; i -= 1) {
+      if (executions[i].agentId) return executions[i].agentId as string;
+    }
+    return null;
   }
 
   private snapshotTaskUpdatePayload(taskId: string, input: Omit<TaskUpdatePayload, 'id'>): TaskUpdatePayload {

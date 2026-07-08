@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import { realpathSync } from 'node:fs';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
@@ -64,6 +68,13 @@ describe('BashAdapter.runBash', () => {
     const secret = `sk-${'a'.repeat(20)}`;
     await expect(adapter.runBash(`cat /no/such/file/${secret}`)).rejects.not.toThrow(new RegExp(secret));
   });
+
+  it('executes the command inside the provided cwd', async () => {
+    const adapter = buildAdapter();
+    const dir = realpathSync(await mkdtemp(join(tmpdir(), 'lilka-bash-cwd-')));
+    const output = await adapter.runBash('node -e "console.log(process.cwd())"', undefined, undefined, dir);
+    expect(output.trim()).toBe(dir);
+  });
 });
 
 describe('BashAdapter.runBashWithArgs', () => {
@@ -81,5 +92,12 @@ describe('BashAdapter.runBashWithArgs', () => {
   it('throws a wrapped error when the process exits non-zero', async () => {
     const adapter = buildAdapter();
     await expect(adapter.runBashWithArgs('cat', ['/no/such/file/lilka-bash-adapter-test'])).rejects.toThrow(/Command failed/);
+  });
+
+  it('executes the command inside the provided cwd', async () => {
+    const adapter = buildAdapter();
+    const dir = realpathSync(await mkdtemp(join(tmpdir(), 'lilka-bash-cwd-')));
+    const output = await adapter.runBashWithArgs('node', ['-e', 'console.log(process.cwd())'], undefined, undefined, dir);
+    expect(output.trim()).toBe(dir);
   });
 });

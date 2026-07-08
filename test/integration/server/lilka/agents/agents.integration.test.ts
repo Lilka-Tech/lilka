@@ -6,6 +6,8 @@ import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
+import { CreateToolUseCase } from '@/server/lilka/tools/domain/use-cases/create-tool.use-case';
+import { CreateToolGroupUseCase } from '@/server/lilka/tools/domain/use-cases/create-tool-group.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { createTestApp, modules } from '../setup';
 
@@ -97,27 +99,27 @@ describe('AgentService integration', () => {
     expect(updated.fallbackModels?.map((model) => model.id)).toEqual([_modelId]);
   });
 
-  it('does not persist Lilka prompt or model configuration for ACP agents', async () => {
+  it('does not persist Lilka model configuration for ACP agents but keeps the system prompt', async () => {
     const agent = await createAgent.execute({
       name: 'ACP Agent',
       description: 'External ACP process',
       type: AgentType.ACP,
       acpCommand: 'codex-acp',
-      systemPrompt: 'This prompt belongs to Lilka and should not be applied',
+      systemPrompt: 'This prompt is injected as a preamble to the ACP agent',
       modelId: _modelId,
       fallbackModelIds: [_fallbackModelId],
     } as any);
 
     expect(agent.type).toBe(AgentType.ACP);
     expect(agent.acpCommand).toBe('codex-acp');
-    expect(agent.systemPrompt).toBeNull();
+    expect(agent.systemPrompt).toBe('This prompt is injected as a preamble to the ACP agent');
     expect(agent.model).toBeNull();
     expect(agent.fallbackModelIds).toEqual([]);
     expect(agent.skills ?? []).toEqual([]);
     expect(agent.toolCallPermissions ?? []).toEqual([]);
   });
 
-  it('clears Lilka prompt and model configuration when an agent becomes ACP', async () => {
+  it('clears Lilka model configuration when an agent becomes ACP but keeps the system prompt', async () => {
     const agent = await createAgent.execute({
       name: 'Internal Before ACP',
       description: 'Will become external ACP',
@@ -130,18 +132,65 @@ describe('AgentService integration', () => {
     const updated = await updateAgent.execute(agent.id, {
       type: AgentType.ACP,
       acpCommand: 'external-agent',
-      systemPrompt: 'Ignored ACP prompt',
+      systemPrompt: 'ACP preamble prompt',
       modelId: _modelId,
       fallbackModelIds: [_fallbackModelId],
     } as any);
 
     expect(updated.type).toBe(AgentType.ACP);
     expect(updated.acpCommand).toBe('external-agent');
-    expect(updated.systemPrompt).toBeNull();
+    expect(updated.systemPrompt).toBe('ACP preamble prompt');
     expect(updated.model).toBeNull();
     expect(updated.fallbackModelIds).toEqual([]);
     expect(updated.skills ?? []).toEqual([]);
     expect(updated.toolCallPermissions ?? []).toEqual([]);
+  });
+
+  it('keeps filesystem/git/run_shell TOOL permissions but strips other generic TOOL permissions for ACP agents', async () => {
+    const createToolGroup = app.get(CreateToolGroupUseCase);
+    const createTool = app.get(CreateToolUseCase);
+
+    const filesystemGroup = await createToolGroup.execute({ name: 'Filesystem Test', slug: 'filesystem', description: 'fs' });
+    const genericGroup = await createToolGroup.execute({ name: 'Generic Test', slug: 'generic-test', description: 'generic' });
+
+    const filesystemTool = await createTool.execute({
+      name: 'acp_test_file_read',
+      description: 'test',
+      source: 'internal',
+      parametersSchema: {},
+      groupId: filesystemGroup.id,
+    });
+    const runShellTool = await createTool.execute({
+      name: 'run_shell',
+      description: 'test',
+      source: 'internal',
+      parametersSchema: {},
+      groupId: genericGroup.id,
+    });
+    const genericTool = await createTool.execute({
+      name: 'acp_test_generic_tool',
+      description: 'test',
+      source: 'internal',
+      parametersSchema: {},
+      groupId: genericGroup.id,
+    });
+
+    const agent = await createAgent.execute({
+      name: 'ACP Agent With Tools',
+      description: 'External ACP process with tool permissions',
+      type: AgentType.ACP,
+      acpCommand: 'codex-acp',
+      toolCallPermissions: [
+        { kind: 'tool', toolId: filesystemTool.id },
+        { kind: 'tool', toolId: runShellTool.id },
+        { kind: 'tool', toolId: genericTool.id },
+      ],
+    } as any);
+
+    const keptToolIds = (agent.toolCallPermissions ?? []).filter((p: any) => p.kind === 'tool').map((p: any) => p.toolId);
+    expect(keptToolIds).toContain(filesystemTool.id);
+    expect(keptToolIds).toContain(runShellTool.id);
+    expect(keptToolIds).not.toContain(genericTool.id);
   });
 
   it('deletes an agent', async () => {
