@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { test as base, expect } from '@playwright/test';
 import type { MessageStreamChunk } from '../../../../src/server/shared/types/message-generation.type';
+import { waitForCodeExplorer } from './helpers/code-ui';
 import type { SeedPayload, SeedResult } from './setup';
 
 export type MockFixture = MessageStreamChunk[];
@@ -23,6 +24,7 @@ export interface CodeMockApi {
   clearFixtures(): Promise<void>;
   seedAgency(payload: SeedPayload): Promise<SeedResult>;
   seedAgent(name: string): Promise<{ agentId: string }>;
+  seedProject(name: string, localFolderPath: string): Promise<{ projectId: string }>;
 }
 
 export interface CodeTestFixtures {
@@ -78,6 +80,15 @@ export const test = base.extend<CodeTestFixtures>({
         if (!res.ok) throw new Error(`Seed agent failed: ${await res.text()}`);
         return res.json();
       },
+      async seedProject(name, localFolderPath) {
+        const res = await fetch(`${serverUrl}/__e2e/project/seed`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, localFolderPath }),
+        });
+        if (!res.ok) throw new Error(`Seed project failed: ${await res.text()}`);
+        return res.json();
+      },
     };
     await api.clearFixtures();
     await use(api);
@@ -104,24 +115,10 @@ export const test = base.extend<CodeTestFixtures>({
   },
 
   codePage: [
-    async ({ page, projectDir }, use) => {
-      // Code is now project-scoped: create a project rooted at the temp folder and
-      // open its Cowork (code) surface at /projects/{id}/code. The explorer root
-      // comes from the project's localFolderPath (see CodePage), not localStorage.
-      const serverUrl = getServerUrl();
-      const res = await fetch(`${serverUrl}/trpc/projectRouter.createProject`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: `Code E2E ${Date.now()}`, localFolderPath: projectDir }),
-      });
-      if (!res.ok) throw new Error(`Failed to create code e2e project: ${await res.text()}`);
-      const body = (await res.json()) as { result?: { data?: { id?: string } } };
-      const projectId = body?.result?.data?.id;
-      if (!projectId) throw new Error(`Code e2e project has no id: ${JSON.stringify(body)}`);
-
+    async ({ page, projectDir, mockApi }, use) => {
+      const { projectId } = await mockApi.seedProject(`Code E2E ${Date.now()}`, projectDir);
       await page.goto(`/projects/${projectId}/code`);
-      // Wait for the explorer to load with the project files
-      await page.waitForSelector('[aria-label="Arquivos do Code"]', { timeout: 20000 });
+      await waitForCodeExplorer(page);
       await use();
     },
     { auto: true },

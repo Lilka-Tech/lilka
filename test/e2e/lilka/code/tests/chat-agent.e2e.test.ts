@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../code-fixture';
 import { errorResponse, multiStepResponse, reasoningResponse, textResponse, toolCallResponse } from '../helpers/fixture-builders';
+import { codeChatPanel, ensureCodeChatOpen, waitForCodeExplorer } from '../helpers/code-ui';
 
 const AGENT_NAME = 'E2E Agent';
 
@@ -9,19 +10,13 @@ const AGENT_NAME = 'E2E Agent';
 // render as user/assistant bubbles with tool calls.
 
 function panel(page: Page) {
-  return page.locator('#code-chat-panel');
+  return codeChatPanel(page);
 }
 
 async function openCoworkChat(page: Page) {
-  // Reload so the WorkLauncher's agents query includes agents seeded on the
-  // server after the initial page load, then ensure the chat panel is visible.
   await page.reload();
-  await page.waitForSelector('[aria-label="Arquivos do Code"]', { timeout: 20_000 });
-  const chat = panel(page);
-  if (!(await chat.isVisible().catch(() => false))) {
-    await page.locator('[aria-label="Abrir chat"]:visible').first().click();
-  }
-  await expect(chat).toBeVisible({ timeout: 10_000 });
+  await waitForCodeExplorer(page);
+  await ensureCodeChatOpen(page);
 }
 
 async function pickAgent(page: Page, agentName: string) {

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../code-fixture';
 import { errorResponse, textResponse } from '../helpers/fixture-builders';
+import { codeChatPanel, ensureCodeChatOpen, waitForCodeExplorer } from '../helpers/code-ui';
 
 // The Cowork chat panel drives agencies through the WorkLauncher ("Novo" → Task
 // mode → pick agency), which mounts AgencyTaskWorkspace. Tasks are created via
@@ -12,16 +13,10 @@ function taskWorkspace(page: Page) {
 }
 
 async function openCoworkChat(page: Page) {
-  // Reload so the WorkLauncher's agencies query refetches agencies that were
-  // seeded directly on the server after the initial page load. Then ensure the
-  // (default-open) chat panel is visible.
   await page.reload();
-  await page.waitForSelector('[aria-label="Arquivos do Code"]', { timeout: 20_000 });
-  const panel = page.locator('#code-chat-panel');
-  if (!(await panel.isVisible().catch(() => false))) {
-    await page.locator('[aria-label="Abrir chat"]:visible').first().click();
-  }
-  await expect(panel).toBeVisible({ timeout: 10_000 });
+  await waitForCodeExplorer(page);
+  await ensureCodeChatOpen(page);
+  await expect(codeChatPanel(page)).toBeVisible({ timeout: 10_000 });
 }
 
 async function pickAgency(page: Page, agencyName: string) {

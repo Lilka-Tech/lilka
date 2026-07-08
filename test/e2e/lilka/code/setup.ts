@@ -22,6 +22,9 @@ import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-c
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
+import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
+import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
@@ -83,6 +86,8 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
       TerminalModule,
       OAuthConnectionsModule,
       AgencyModule,
+      ProjectsModule,
+      ProjectSyncNotifierModule,
     ],
   });
 
@@ -153,6 +158,29 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({ agentId }));
+      } catch (err: any) {
+        res.statusCode = 500;
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+  });
+
+  httpAdapter.post('/__e2e/project/seed', (req: any, res: any) => {
+    let body = '';
+    req.on('data', (chunk: string) => (body += chunk));
+    req.on('end', async () => {
+      try {
+        const { name, localFolderPath } = JSON.parse(body) as { name: string; localFolderPath: string };
+        const createProject = app.get(CreateProjectUseCase);
+        const [project, error] = await createProject.execute({ name, localFolderPath });
+        if (error || !project) {
+          res.statusCode = 500;
+          res.end(JSON.stringify({ error: error?.message ?? 'Failed to create project' }));
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ projectId: project.id }));
       } catch (err: any) {
         res.statusCode = 500;
         res.end(JSON.stringify({ error: err.message }));
