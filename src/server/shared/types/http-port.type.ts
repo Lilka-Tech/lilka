@@ -6,6 +6,8 @@ export interface HttpRequestOptions {
   headers?: Record<string, string>;
   query?: Record<string, string | number | boolean>;
   timeout?: number;
+  /** Caller-provided abort signal, combined with the timeout-derived signal (if any). */
+  signal?: AbortSignal;
   failureLogLevel?: 'error' | 'debug';
   responseType?: 'auto' | 'arrayBuffer' | 'json' | 'text';
 }

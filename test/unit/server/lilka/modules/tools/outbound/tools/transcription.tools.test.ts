@@ -1,5 +1,17 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
+import { join } from 'node:path';
+import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
 import { TranscriptionToolsProvider } from '@/server/lilka/tools/outbound/tools/system/ai/transcription.tools';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+
+const mockLogger = { debug: mock(() => {}), error: mock(() => {}), info: mock(() => {}), warn: mock(() => {}) } as any;
+const ASSETS_DIR = join(import.meta.dir, '../../../../../../../assets');
+const AUDIO_PATH = join(ASSETS_DIR, 'audio-teste.ogg');
+const VIDEO_PATH = join(ASSETS_DIR, 'video-teste.mov');
+
+function buildRealProvider(): TranscriptionToolsProvider {
+  return new TranscriptionToolsProvider(new TranscriptionService(new FileValidationService(mockLogger)));
+}
 
 describe('TranscriptionToolsProvider', () => {
   it('expõe transcribe_audio e transcribe_video', () => {
@@ -43,5 +55,44 @@ describe('TranscriptionToolsProvider', () => {
     expect(output.value[0]?.type).toBe('text');
     expect(output.value[0]?.text).toContain('exemplo');
     expect(output.value[1]).toEqual({ type: 'file-data', data: 'abc', mediaType: 'image/jpeg' });
+  });
+
+  describe('end-to-end with real ffmpeg + whisper', () => {
+    it('transcribe_audio.execute transcribes the real test asset', async () => {
+      const tools = buildRealProvider().build();
+      const output = (await tools.transcribe_audio.execute({ path: AUDIO_PATH, model: 'tiny' }, undefined)) as {
+        transcript: string;
+        segments: Array<{ text: string }>;
+        model: string;
+      };
+
+      expect(output.model).toBe('tiny');
+      expect(output.transcript.trim().length).toBeGreaterThan(0);
+      expect(output.segments.length).toBeGreaterThan(0);
+    }, 60_000);
+
+    it('transcribe_video.execute transcribes the real test asset and toModelOutput renders text + frames', async () => {
+      const tools = buildRealProvider().build();
+      const rawOutput = await tools.transcribe_video.execute({ path: VIDEO_PATH, model: 'tiny', maxFrames: 2 }, undefined);
+
+      const formatted = tools.transcribe_video.toModelOutput?.({ toolCallId: 'call-1', input: {}, output: rawOutput }) as {
+        type: string;
+        value: Array<{ type: string; text?: string; mediaType?: string }>;
+      };
+
+      expect(formatted.type).toBe('content');
+      expect(formatted.value[0]?.type).toBe('text');
+      expect(formatted.value[0]?.text).toContain('Transcrição');
+      const frameParts = formatted.value.filter((part) => part.type === 'file-data');
+      expect(frameParts.length).toBeGreaterThan(0);
+      for (const frame of frameParts) {
+        expect(frame.mediaType).toBe('image/jpeg');
+      }
+    }, 60_000);
+
+    it('transcribe_video.execute surfaces a clear error for files without a video stream', async () => {
+      const tools = buildRealProvider().build();
+      await expect(tools.transcribe_video.execute({ path: AUDIO_PATH, model: 'tiny' }, undefined)).rejects.toThrow(/does not contain a video stream/);
+    });
   });
 });

@@ -1,13 +1,9 @@
-import { exec, execFile } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
-
-const execAsync = promisify(exec);
-const execFileAsync = promisify(execFile);
 
 type ScreenshotCapture = {
   type: 'image';
@@ -22,6 +18,16 @@ export class ComputerUseToolsProvider {
   private get robot() {
     // Lazy-load to avoid crashes if native addon isn't available
     return require('@jitsi/robotjs');
+  }
+
+  // Resolved lazily (rather than promisified once at module load) so tests can
+  // mock node:child_process regardless of module import order.
+  private get execAsync() {
+    return promisify(require('node:child_process').exec);
+  }
+
+  private get execFileAsync() {
+    return promisify(require('node:child_process').execFile);
   }
 
   build(): Record<string, ToolDefinition> {
@@ -53,7 +59,7 @@ export class ComputerUseToolsProvider {
         const targetPath = join(dirPath, 'screen.png');
 
         try {
-          await execFileAsync('screencapture', ['-x', '-t', 'png', targetPath]);
+          await this.execFileAsync('screencapture', ['-x', '-t', 'png', targetPath]);
           const fileNames = (await readdir(dirPath)).filter((fileName) => fileName.toLowerCase().endsWith('.png')).sort((a, b) => a.localeCompare(b));
 
           if (fileNames.length === 0) {
@@ -224,7 +230,7 @@ export class ComputerUseToolsProvider {
         required: ['name'],
       },
       execute: async (args: { name: string }) => {
-        await execAsync(`open -a "${args.name.replace(/"/g, '\\"')}"`);
+        await this.execAsync(`open -a "${args.name.replace(/"/g, '\\"')}"`);
         return { action: 'open_app', app: args.name };
       },
     };
@@ -253,7 +259,7 @@ export class ComputerUseToolsProvider {
             return appList
           end tell
         `;
-        const { stdout } = await execAsync(`osascript -e '${script.replace(/'/g, "'\"'\"'")}'`);
+        const { stdout } = await this.execAsync(`osascript -e '${script.replace(/'/g, "'\"'\"'")}'`);
         // Parse AppleScript output into structured format
         const lines = stdout.trim();
         return { action: 'list_windows', raw: lines };
@@ -285,50 +291,55 @@ export class ComputerUseToolsProvider {
         const appTarget = args.appName ? `application process "${args.appName.replace(/"/g, '\\"')}"` : 'first application process whose frontmost is true';
 
         const script = `
-use framework "Foundation"
 use scripting additions
 
+-- Must run its body inside "tell application System Events", not just be
+-- called from within one: a top-level handler does not inherit the
+-- terminology context of its caller, so accessibility vocabulary like
+-- "UI elements"/"role"/"position" would otherwise fail to resolve.
 on getTree(elem, depth, maxD)
-  if depth > maxD then return {role:"...", truncated:true}
-  set elemInfo to {}
-  try
-    set elemRole to role of elem
-    set end of elemInfo to {|role|:elemRole}
-  end try
-  try
-    set elemTitle to title of elem
-    if elemTitle is not missing value and elemTitle is not "" then
-      set end of elemInfo to {|title|:elemTitle}
-    end if
-  end try
-  try
-    set elemDesc to description of elem
-    if elemDesc is not missing value and elemDesc is not "" then
-      set end of elemInfo to {|description|:elemDesc}
-    end if
-  end try
-  try
-    set elemValue to value of elem
-    if elemValue is not missing value then
-      set end of elemInfo to {|value|:elemValue as text}
-    end if
-  end try
-  try
-    set {px, py} to position of elem
-    set {sx, sy} to size of elem
-    set end of elemInfo to {|position|:{px, py}, |size|:{sx, sy}}
-  end try
-  try
-    set childElems to UI elements of elem
-    if (count of childElems) > 0 then
-      set childList to {}
-      repeat with child in childElems
-        set end of childList to my getTree(child, depth + 1, maxD)
-      end repeat
-      set end of elemInfo to {|children|:childList}
-    end if
-  end try
-  return elemInfo
+  tell application "System Events"
+    if depth > maxD then return {role:"...", truncated:true}
+    set elemInfo to {}
+    try
+      set elemRole to role of elem
+      set end of elemInfo to {|role|:elemRole}
+    end try
+    try
+      set elemTitle to title of elem
+      if elemTitle is not missing value and elemTitle is not "" then
+        set end of elemInfo to {|title|:elemTitle}
+      end if
+    end try
+    try
+      set elemDesc to description of elem
+      if elemDesc is not missing value and elemDesc is not "" then
+        set end of elemInfo to {|description|:elemDesc}
+      end if
+    end try
+    try
+      set elemValue to value of elem
+      if elemValue is not missing value then
+        set end of elemInfo to {|value|:elemValue as text}
+      end if
+    end try
+    try
+      set {px, py} to position of elem
+      set {sx, sy} to size of elem
+      set end of elemInfo to {|position|:{px, py}, |size|:{sx, sy}}
+    end try
+    try
+      set childElems to UI elements of elem
+      if (count of childElems) > 0 then
+        set childList to {}
+        repeat with child in childElems
+          set end of childList to my getTree(child, depth + 1, maxD)
+        end repeat
+        set end of elemInfo to {|children|:childList}
+      end if
+    end try
+    return elemInfo
+  end tell
 end getTree
 
 tell application "System Events"
@@ -345,7 +356,7 @@ tell application "System Events"
 end tell`;
 
         try {
-          const { stdout } = await execAsync(`osascript -e '${script.replace(/'/g, "'\"'\"'")}'`, {
+          const { stdout } = await this.execAsync(`osascript -e '${script.replace(/'/g, "'\"'\"'")}'`, {
             timeout: 10000,
           });
           return { action: 'get_accessibility_tree', app: args.appName ?? 'frontmost', tree: stdout.trim() };

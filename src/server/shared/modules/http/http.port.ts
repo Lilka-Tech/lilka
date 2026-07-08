@@ -58,9 +58,14 @@ export class HttpPort {
         ...options.headers,
       },
       body: this.stringifyBody(options.body),
-      signal: this.createTimeoutSignal(options.timeout),
+      signal: this.combineSignals(options.signal, this.createTimeoutSignal(options.timeout)),
       maxRedirections: 5,
     };
+  }
+
+  private combineSignals(callerSignal?: AbortSignal, timeoutSignal?: AbortSignal): AbortSignal | undefined {
+    if (callerSignal && timeoutSignal) return AbortSignal.any([callerSignal, timeoutSignal]);
+    return callerSignal ?? timeoutSignal;
   }
 
   private getHttpMethodName(method: RequestMethod): string {
