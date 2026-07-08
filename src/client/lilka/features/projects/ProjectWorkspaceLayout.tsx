@@ -4,7 +4,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
-import { writeProjectLastTab } from './projectWorkspaceStorage';
+import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
@@ -109,9 +109,10 @@ function ProjectWorkspaceShell() {
   const activeTab = activeTabFromPath(location.pathname);
   const isPersistentTab = PERSISTENT_TABS.has(activeTab);
 
-  // Persist last visited tab
+  // Persist last visited tab and active project for global navigation.
   useEffect(() => {
     writeProjectLastTab(projectId, activeTab);
+    writeLastActiveProjectId(projectId);
   }, [projectId, activeTab]);
 
   if (isLoading) {
@@ -152,7 +153,11 @@ function ProjectWorkspaceShell() {
         {/* Persistent surfaces for Chat/Code */}
         <PersistentProjectSurfaces activeTab={activeTab} />
         {/* Transient routes for other tabs (only render when a non-persistent tab is active) */}
-        {!isPersistentTab && <TransientRoutes />}
+        {!isPersistentTab && (
+          <div key={activeTab} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <TransientRoutes />
+          </div>
+        )}
       </div>
     </div>
   );

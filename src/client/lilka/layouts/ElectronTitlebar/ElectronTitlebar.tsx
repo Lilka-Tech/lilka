@@ -6,6 +6,7 @@ import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ActiveRecordingsMenu } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
+import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import {
   APP_MODE_NAV_ITEMS,
   type AppModeNavItem,
@@ -124,9 +125,10 @@ export function ElectronTitlebarContainer() {
   const goTo = useCallback(
     (next: AppMode) => {
       setMode(next);
-      navigate(appModePath(next));
+      const path = next === 'projects' ? resolveProjectsNavTarget(location.pathname) : appModePath(next);
+      navigate(path);
     },
-    [navigate, setMode],
+    [location.pathname, navigate, setMode],
   );
 
   useEffect(() => {

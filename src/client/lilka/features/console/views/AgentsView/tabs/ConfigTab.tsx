@@ -10,6 +10,7 @@ import { Slider } from '@/client/lilka/components/molecules/Slider';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -96,7 +97,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
 
-  const isAcpType = agent.type === 'acp' || Boolean(agent.acpCommand);
+  const isAcpType = isAcpAgent(agent);
 
   const [name, setName] = useState(agent.name ?? '');
   const [emoji, setEmoji] = useState(agent.emoji ?? '');
@@ -331,7 +332,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </Card>
 
         {isAcpType ? (
-          <Card title="Comando ACP" subtitle="Configuração do processo externo (stdin/stdout)">
+          <Card title="Execução ACP" subtitle="Processo externo — o modelo e o prompt principal ficam no agente ACP, não no Lilka">
             <InlineStatus compact>
               O agente ACP usa seu próprio system prompt internamente. As instruções abaixo são injetadas como preâmbulo na primeira mensagem enviada a ele (já
               que o protocolo ACP não expõe um canal de system prompt customizado). As ferramentas de Filesystem/Git/Shell selecionadas na aba de capacidades

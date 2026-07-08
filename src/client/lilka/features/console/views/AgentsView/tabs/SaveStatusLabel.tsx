@@ -28,7 +28,10 @@ export function SaveStatusLabel({ status, error, lastSavedAt }: SaveStatusLabelP
     return () => clearInterval(interval);
   }, [status, lastSavedAt]);
 
-  if (status === 'saving' || status === 'dirty') {
+  if (status === 'dirty') {
+    return <span style={{ fontSize: 11, color: 'var(--lk-warn)' }}>alterações pendentes</span>;
+  }
+  if (status === 'saving') {
     return <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>salvando…</span>;
   }
   if (status === 'error') {

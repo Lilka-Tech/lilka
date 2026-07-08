@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 
 export const HARNESS_SECTION_GAP = 20;
+export const HARNESS_PAGE_GROUP_GAP = 28;
 export const HARNESS_PANEL_MIN_HEIGHT = 480;
 
 // Shared frame for sibling project surfaces (Gerenciar, Harness) so their
@@ -24,8 +25,54 @@ export const projectSurfaceContentStyle: CSSProperties = {
 export const harnessPageStackStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
+  gap: HARNESS_PAGE_GROUP_GAP,
+  minWidth: 0,
+};
+
+export const harnessPageGroupStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
   gap: HARNESS_SECTION_GAP,
   minWidth: 0,
+};
+
+export const harnessPageGroupHeaderStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+};
+
+export const harnessPageGroupTitleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: 11.5,
+  fontWeight: 700,
+  letterSpacing: '0.05em',
+  textTransform: 'uppercase',
+  color: 'var(--lk-fg-3)',
+};
+
+export const harnessPageGroupDescStyle: CSSProperties = {
+  margin: 0,
+  fontSize: 12.5,
+  color: 'var(--lk-fg-3)',
+  lineHeight: 1.45,
+  maxWidth: 780,
+};
+
+export const harnessScopeChipsStyle: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 6,
+};
+
+export const harnessScopeChipStyle: CSSProperties = {
+  fontSize: 11,
+  fontWeight: 600,
+  padding: '3px 8px',
+  borderRadius: 999,
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg-2)',
 };
 
 export const harnessSectionCardStyle: CSSProperties = {
@@ -117,6 +164,12 @@ export const harnessEntityGridStyle: CSSProperties = {
   gap: 8,
 };
 
+export const harnessRecordingGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+  gap: 12,
+};
+
 export const harnessEntityItemStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
@@ -126,6 +179,27 @@ export const harnessEntityItemStyle: CSSProperties = {
   alignItems: 'center',
   gap: 10,
   minWidth: 0,
+};
+
+export const harnessLinkedEntityStyle: CSSProperties = {
+  ...harnessEntityItemStyle,
+  flexDirection: 'column',
+  alignItems: 'stretch',
+  gap: 10,
+};
+
+export const harnessLinkedEntityHeaderStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  minWidth: 0,
+};
+
+export const harnessLinkedEntityActionsStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  flexWrap: 'wrap',
 };
 
 export const harnessMetricGridStyle: CSSProperties = {
@@ -169,9 +243,27 @@ export const harnessRelationSelectStyle: CSSProperties = {
 export const harnessRecordingCardStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
-  padding: 12,
+  padding: 14,
   background: 'var(--lk-panel)',
   display: 'flex',
   flexDirection: 'column',
   gap: 10,
+  minWidth: 0,
+};
+
+export const harnessRecordingActionsStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  flexWrap: 'wrap',
+  marginTop: 'auto',
+};
+
+export const harnessRecordingSecondaryActionsStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 4,
+  flexWrap: 'wrap',
+  paddingLeft: 8,
+  borderLeft: '1px solid var(--lk-border)',
 };

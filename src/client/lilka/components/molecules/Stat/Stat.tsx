@@ -1,13 +1,14 @@
 export interface StatProps {
   label: string;
   value: string | number;
+  tone?: 'warn';
 }
 
 /**
  * Stat — vertical key/value with muted 10.5px label over bold 13px value.
  * Mirrors mock `Stat` (agent-config.jsx:71-78).
  */
-export function Stat({ label, value }: StatProps) {
+export function Stat({ label, value, tone }: StatProps) {
   const labelText = label.trim() || 'Métrica';
   const valueText = String(value ?? '').trim() || 'Indisponível';
   return (
@@ -23,7 +24,18 @@ export function Stat({ label, value }: StatProps) {
       >
         {labelText}
       </div>
-      <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }} title={valueText}>
+      <div
+        style={{
+          fontSize: 13,
+          fontWeight: 600,
+          color: tone === 'warn' ? 'var(--lk-warn)' : 'var(--lk-fg)',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          maxWidth: 160,
+        }}
+        title={valueText}
+      >
         {valueText}
       </div>
     </div>

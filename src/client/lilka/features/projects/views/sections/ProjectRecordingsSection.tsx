@@ -7,7 +7,14 @@ import { trpc } from '@/client/lilka/service';
 import { HarnessSection } from '../../components/HarnessSection';
 import { RecordingPanel } from '../../components/RecordingPanel';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
-import { harnessEntityGridStyle, harnessRecordingCardStyle } from '../../harnessUiShared';
+import {
+  harnessRecordingActionsStyle,
+  harnessRecordingCardStyle,
+  harnessRecordingGridStyle,
+  harnessRecordingSecondaryActionsStyle,
+  harnessScopeChipStyle,
+  harnessScopeChipsStyle,
+} from '../../harnessUiShared';
 import { useSendRecordingToChat } from '../../hooks/useSendRecordingToChat';
 import { getRecordingPlaybackUrl } from '../../recordingUrls';
 import { globalRecordingSessionManager } from '../../state/globalRecordingSessionManager';
@@ -16,14 +23,22 @@ const cardTitleStyle: CSSProperties = {
   fontSize: 13,
   fontWeight: 600,
   color: 'var(--lk-fg)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
+  lineHeight: 1.35,
+  overflowWrap: 'anywhere',
 };
 const metaRowStyle: CSSProperties = { display: 'flex', gap: 12, fontSize: 12, color: 'var(--lk-fg-3)', flexWrap: 'wrap' };
 const sourcesRowStyle: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap' };
-const sourceChipStyle: CSSProperties = { fontSize: 11, padding: '2px 8px', borderRadius: 999, background: 'var(--lk-bg-3)', color: 'var(--lk-fg-2)' };
-const actionsRowStyle: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto' };
+const sourceChipStyle: CSSProperties = {
+  fontSize: 11,
+  padding: '3px 8px',
+  borderRadius: 999,
+  background: 'var(--lk-bg-3)',
+  color: 'var(--lk-fg-2)',
+  maxWidth: '100%',
+  overflowWrap: 'anywhere',
+};
+const originStyle: CSSProperties = { fontSize: 12, color: 'var(--lk-fg-2)', lineHeight: 1.4, overflowWrap: 'anywhere' };
+const originLabelStyle: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)', marginBottom: 2 };
 
 function formatDuration(ms: number) {
   const s = Math.floor(ms / 1000);
@@ -43,7 +58,7 @@ function directoryOf(filePath: string): string {
 }
 
 export function ProjectRecordingsSection() {
-  const { projectId } = useActiveProject();
+  const { projectId, project } = useActiveProject();
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId });
   const deleteMutation = trpc.recordingRouter.deleteRecording.useMutation({ onSuccess: () => recordingsQuery.refetch() });
   const sendToChat = useSendRecordingToChat();
@@ -90,7 +105,7 @@ export function ProjectRecordingsSection() {
       id="harness-recordings"
       icon="PlayO"
       title="Gravações"
-      description="Cada sessão gera um vídeo. Inicie várias sessões para gravar telas diferentes em paralelo."
+      description={`Vídeos salvos neste projeto${project?.name ? ` (${project.name})` : ''}. Gravações de outros projetos não aparecem aqui.`}
       actions={
         <Button variant="outline" size="sm" onClick={addSession}>
           <Icon name="Plus" size="sm" /> Nova gravação
@@ -102,25 +117,42 @@ export function ProjectRecordingsSection() {
       ))}
 
       {recordings.length > 0 ? (
-        <div style={harnessEntityGridStyle}>
+        <div style={harnessRecordingGridStyle}>
           {recordings.map((rec) => {
             const playbackUrl = getRecordingPlaybackUrl(projectId, rec.filename);
+            const displaySources = rec.sources?.filter((source) => source.type === 'display') ?? [];
+            const audioSources = rec.sources?.filter((source) => source.type === 'audio') ?? [];
+            const originText = displaySources.map((source) => source.label).join(' · ') || null;
             return (
               <div key={rec.id} style={harnessRecordingCardStyle}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <span style={cardTitleStyle} title={rec.name}>
-                    {rec.name}
-                  </span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={cardTitleStyle} title={rec.name}>
+                      {rec.name}
+                    </div>
+                    <div style={{ ...harnessScopeChipsStyle, marginTop: 6 }}>
+                      <span style={harnessScopeChipStyle} title={project?.name ?? 'Projeto atual'}>
+                        Este projeto
+                      </span>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => deleteMutation.mutate({ id: rec.id })}
                     title="Excluir"
                     aria-label={`Excluir gravação ${rec.name}`}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-err)' }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-err)', flexShrink: 0 }}
                   >
                     <Icon name="Trash" size="sm" />
                   </button>
                 </div>
+
+                {originText ? (
+                  <div title={originText}>
+                    <div style={originLabelStyle}>Origem</div>
+                    <div style={originStyle}>{originText}</div>
+                  </div>
+                ) : null}
 
                 <div style={metaRowStyle}>
                   <span>
@@ -132,12 +164,12 @@ export function ProjectRecordingsSection() {
                   <span>{new Date(rec.createdAt).toLocaleString()}</span>
                 </div>
 
-                {rec.sources && rec.sources.length > 0 && (
+                {audioSources.length > 0 && (
                   <div style={sourcesRowStyle}>
-                    {rec.sources.map((source, idx) => (
+                    {audioSources.map((source, idx) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: read-only static list; labels may repeat across inputs
-                      <span key={`${source.type}-${source.label}-${idx}`} style={sourceChipStyle}>
-                        {source.type === 'display' ? '🖥' : '🎤'} {source.label}
+                      <span key={`${source.type}-${source.label}-${idx}`} style={sourceChipStyle} title={source.label}>
+                        🎤 {source.label}
                       </span>
                     ))}
                   </div>
@@ -156,23 +188,25 @@ export function ProjectRecordingsSection() {
                   </video>
                 )}
 
-                <div style={actionsRowStyle}>
-                  <Button variant={playingId === rec.id ? 'secondary' : 'outline'} size="sm" onClick={() => setPlayingId(playingId === rec.id ? null : rec.id)}>
+                <div style={harnessRecordingActionsStyle}>
+                  <Button variant={playingId === rec.id ? 'secondary' : 'default'} size="sm" onClick={() => setPlayingId(playingId === rec.id ? null : rec.id)}>
                     <Icon name={playingId === rec.id ? 'Stop' : 'PlayO'} size="sm" /> {playingId === rec.id ? 'Fechar' : 'Assistir'}
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void sendToChat(rec)}>
-                    <Icon name="Chat" size="sm" /> Enviar ao chat
-                  </Button>
-                  <Button variant="outline" size="sm" asChild>
-                    <a href={playbackUrl} download={`${rec.name}.webm`}>
-                      <Icon name="Download" size="sm" /> Baixar
-                    </a>
-                  </Button>
-                  {isElectron() && (
-                    <Button variant="outline" size="sm" onClick={() => openFolder(rec.filePath)}>
-                      <Icon name="FolderOpen" size="sm" /> Abrir pasta
+                  <div style={harnessRecordingSecondaryActionsStyle}>
+                    <Button variant="ghost" size="sm" onClick={() => void sendToChat(rec)} title="Enviar ao chat">
+                      <Icon name="Chat" size="sm" /> Chat
                     </Button>
-                  )}
+                    <Button variant="ghost" size="sm" asChild title="Baixar vídeo">
+                      <a href={playbackUrl} download={`${rec.name}.webm`}>
+                        <Icon name="Download" size="sm" /> Baixar
+                      </a>
+                    </Button>
+                    {isElectron() && (
+                      <Button variant="ghost" size="sm" onClick={() => openFolder(rec.filePath)} title="Abrir pasta no Finder">
+                        <Icon name="FolderOpen" size="sm" /> Pasta
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
             );

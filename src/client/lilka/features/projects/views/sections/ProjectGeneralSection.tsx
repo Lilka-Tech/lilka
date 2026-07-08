@@ -5,18 +5,31 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPickerDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import { ProjectTeamPanel } from '../../components/ProjectTeamPanel';
-import { ShareProjectBanner } from '../../components/ShareProjectBanner';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import { harnessPageStackStyle, harnessSectionDescStyle, harnessSectionTitleStyle } from '../../harnessUiShared';
+
+type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
 const sectionStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 20,
+  ...harnessPageStackStyle,
   maxWidth: 680,
   marginInline: 'auto',
   width: '100%',
+};
+
+const sectionGroupStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+};
+
+const sectionDividerStyle: CSSProperties = {
+  borderTop: '1px solid var(--lk-border)',
+  paddingTop: 20,
+  marginTop: 4,
 };
 
 const cardStyle: CSSProperties = {
@@ -98,11 +111,24 @@ const folderRowStyle: CSSProperties = {
 
 const footerStyle: CSSProperties = {
   display: 'flex',
-  justifyContent: 'flex-end',
-  gap: 8,
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+  flexWrap: 'wrap',
   paddingTop: 8,
   borderTop: '1px solid var(--lk-border)',
   marginTop: 4,
+};
+
+const footerHintStyle: CSSProperties = {
+  flex: '1 1 180px',
+  minWidth: 0,
+};
+
+const idleHintStyle: CSSProperties = {
+  fontSize: 11.5,
+  color: 'var(--lk-fg-3)',
+  lineHeight: 1.45,
 };
 
 const dangerRowStyle: CSSProperties = {
@@ -126,6 +152,7 @@ export function ProjectGeneralSection() {
   const [recordingsTtlDays, setRecordingsTtlDays] = useState('');
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
 
   // Hydrate form from project data
   useEffect(() => {
@@ -145,15 +172,33 @@ export function ProjectGeneralSection() {
   );
 
   const updateMutation = trpc.projectRouter.updateProject.useMutation({
-    onSuccess: () => refetch(),
+    onSuccess: () => {
+      setLastSavedAt(Date.now());
+      refetch();
+    },
   });
+
+  const saveStatus: FormSaveStatus = updateMutation.isPending
+    ? 'saving'
+    : updateMutation.isError
+      ? 'error'
+      : isDirty
+        ? 'dirty'
+        : lastSavedAt != null
+          ? 'saved'
+          : 'idle';
+
+  const saveLabel =
+    saveStatus === 'saving' ? 'Salvando...' : saveStatus === 'saved' ? 'Salvo' : saveStatus === 'dirty' ? 'Salvar alterações' : 'Salvar alterações';
+
+  const canSave = isDirty && saveStatus !== 'saving';
 
   const deleteMutation = trpc.projectRouter.deleteProject.useMutation({
     onSuccess: () => navigate('/projects'),
   });
 
   const handleSave = useCallback(() => {
-    if (!projectId || !isDirty) return;
+    if (!projectId || !canSave) return;
 
     const trimmedTtl = recordingsTtlDays.trim();
     updateMutation.mutate({
@@ -164,7 +209,11 @@ export function ProjectGeneralSection() {
       localFolderPath: localFolderPath.trim() || null,
       recordingsTtlDays: trimmedTtl ? Number.parseInt(trimmedTtl, 10) : null,
     });
-  }, [projectId, isDirty, name, description, localFolderPath, recordingsTtlDays, updateMutation]);
+  }, [projectId, canSave, name, description, localFolderPath, recordingsTtlDays, updateMutation]);
+
+  const clearSaveError = useCallback(() => {
+    if (updateMutation.isError) updateMutation.reset();
+  }, [updateMutation]);
 
   const handleDelete = useCallback(() => {
     if (!projectId) return;
@@ -175,119 +224,186 @@ export function ProjectGeneralSection() {
 
   return (
     <div style={sectionStyle}>
-      {!isShared ? <ShareProjectBanner projectId={projectId} projectName={project?.name ?? 'Projeto'} /> : null}
+      <div style={sectionGroupStyle}>
+        <div>
+          <div style={harnessSectionTitleStyle}>Gerenciar projeto</div>
+          <div style={harnessSectionDescStyle}>
+            {isShared
+              ? 'Projeto compartilhado com a equipe. As configurações abaixo afetam este dispositivo; a colaboração fica na seção de equipe.'
+              : 'Projeto local neste dispositivo. Ajuste as configurações abaixo e use a seção de equipe para compartilhar com outras pessoas.'}
+          </div>
+        </div>
 
-      <div>
-        <div style={sectionTitleStyle}>Geral</div>
-        <div style={sectionDescStyle}>Configurações básicas do projeto.</div>
+        <InlineStatus tone={isShared ? 'success' : 'info'} compact role="note">
+          {isShared
+            ? 'Sincronizado com o servidor remoto. Alterações de harness e memórias seguem o fluxo de sincronização da equipe.'
+            : 'Ainda não compartilhado. Nome, pasta local e TTL abaixo são salvos apenas aqui até você publicar o projeto.'}
+        </InlineStatus>
       </div>
 
-      <div style={cardStyle}>
-        <FormField
-          id={`${fieldPrefix}-name`}
-          label="Nome do projeto"
-          placeholder="Ex: Planejamento Q3"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={100}
-          autoFocus
-        />
+      <div style={{ ...sectionGroupStyle, ...sectionDividerStyle }}>
+        <div>
+          <div style={sectionTitleStyle}>Configuração</div>
+          <div style={sectionDescStyle}>Nome, pasta local e preferências deste projeto.</div>
+        </div>
 
-        <div style={fieldGroupStyle}>
-          <label htmlFor={`${fieldPrefix}-localFolderPath`}>
-            <span style={labelStyle}>Pasta local</span>
-          </label>
-          <div style={folderRowStyle}>
-            <input
-              id={`${fieldPrefix}-localFolderPath`}
-              placeholder="Ex: ~/Projetos/MeuApp"
-              value={localFolderPath}
-              onChange={(e) => setLocalFolderPath(e.target.value)}
-              style={{ ...inputStyle, flex: 1 }}
+        <div style={cardStyle}>
+          <FormField
+            id={`${fieldPrefix}-name`}
+            label="Nome do projeto"
+            placeholder="Ex: Planejamento Q3"
+            value={name}
+            onChange={(e) => {
+              clearSaveError();
+              setName(e.target.value);
+            }}
+            maxLength={100}
+            autoFocus
+          />
+
+          <div style={fieldGroupStyle}>
+            <label htmlFor={`${fieldPrefix}-localFolderPath`}>
+              <span style={labelStyle}>Pasta local</span>
+            </label>
+            <div style={folderRowStyle}>
+              <input
+                id={`${fieldPrefix}-localFolderPath`}
+                placeholder="Ex: ~/Projetos/MeuApp"
+                value={localFolderPath}
+                onChange={(e) => {
+                  clearSaveError();
+                  setLocalFolderPath(e.target.value);
+                }}
+                style={{ ...inputStyle, flex: 1 }}
+              />
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                iconOnly
+                style={{ ...compactButtonStyle, width: 34 }}
+                onClick={() => setFolderPickerOpen(true)}
+                aria-label="Escolher pasta"
+              >
+                <Icon name="FolderOpen" size="sm" />
+              </Button>
+            </div>
+            <p style={helperStyle}>Opcional. Aceita ~/ para representar a pasta home.</p>
+          </div>
+
+          <FolderPickerDialog
+            isOpen={folderPickerOpen}
+            initialPath={localFolderPath || undefined}
+            onSelect={(path) => {
+              clearSaveError();
+              setLocalFolderPath(path);
+              setFolderPickerOpen(false);
+            }}
+            onCancel={() => setFolderPickerOpen(false)}
+          />
+
+          <FormField
+            id={`${fieldPrefix}-recordingsTtlDays`}
+            label="TTL de gravações (dias)"
+            placeholder="Ex: 30"
+            type="number"
+            value={recordingsTtlDays}
+            onChange={(e) => {
+              clearSaveError();
+              setRecordingsTtlDays(e.target.value);
+            }}
+            helperText="Opcional. Quantidade de dias para manter as gravações antes de serem deletadas automaticamente."
+          />
+
+          <div style={fieldGroupStyle}>
+            <label htmlFor={`${fieldPrefix}-description`}>
+              <span style={labelStyle}>Descrição</span>
+            </label>
+            <textarea
+              id={`${fieldPrefix}-description`}
+              placeholder="O que esse projeto reúne?"
+              value={description}
+              onChange={(e) => {
+                clearSaveError();
+                setDescription(e.target.value);
+              }}
+              maxLength={500}
+              rows={3}
+              style={{
+                ...inputStyle,
+                height: 'auto',
+                minHeight: 86,
+                resize: 'none',
+                padding: '8px 10px',
+              }}
             />
+            <p style={helperStyle}>Opcional. Até 500 caracteres.</p>
+          </div>
+
+          <div style={footerStyle}>
+            <div style={footerHintStyle}>
+              {saveStatus === 'dirty' ? (
+                <InlineStatus tone="warning" compact>
+                  Alterações não salvas
+                </InlineStatus>
+              ) : null}
+              {saveStatus === 'saving' ? <InlineStatus compact>Salvando configurações...</InlineStatus> : null}
+              {saveStatus === 'saved' ? (
+                <InlineStatus tone="success" compact>
+                  Configurações salvas
+                </InlineStatus>
+              ) : null}
+              {saveStatus === 'error' ? (
+                <InlineStatus tone="error" compact role="alert">
+                  {updateMutation.error?.message ?? 'Não foi possível salvar as alterações'}
+                </InlineStatus>
+              ) : null}
+              {saveStatus === 'idle' ? <span style={idleHintStyle}>Nenhuma alteração pendente</span> : null}
+            </div>
             <Button
-              type="button"
-              variant="default"
+              variant={saveStatus === 'dirty' || saveStatus === 'error' ? 'accent' : 'default'}
               size="sm"
-              iconOnly
-              style={{ ...compactButtonStyle, width: 34 }}
-              onClick={() => setFolderPickerOpen(true)}
-              aria-label="Escolher pasta"
+              onClick={handleSave}
+              disabled={!canSave}
+              leftIcon={saveStatus === 'saved' ? <Icon name="Check" size="sm" /> : undefined}
+              style={compactButtonStyle}
             >
-              <Icon name="FolderOpen" size="sm" />
+              {saveLabel}
             </Button>
           </div>
-          <p style={helperStyle}>Opcional. Aceita ~/ para representar a pasta home.</p>
-        </div>
-
-        <FolderPickerDialog
-          isOpen={folderPickerOpen}
-          initialPath={localFolderPath || undefined}
-          onSelect={(path) => {
-            setLocalFolderPath(path);
-            setFolderPickerOpen(false);
-          }}
-          onCancel={() => setFolderPickerOpen(false)}
-        />
-
-        <FormField
-          id={`${fieldPrefix}-recordingsTtlDays`}
-          label="TTL de gravações (dias)"
-          placeholder="Ex: 30"
-          type="number"
-          value={recordingsTtlDays}
-          onChange={(e) => setRecordingsTtlDays(e.target.value)}
-          helperText="Opcional. Quantidade de dias para manter as gravações antes de serem deletadas automaticamente."
-        />
-
-        <div style={fieldGroupStyle}>
-          <label htmlFor={`${fieldPrefix}-description`}>
-            <span style={labelStyle}>Descrição</span>
-          </label>
-          <textarea
-            id={`${fieldPrefix}-description`}
-            placeholder="O que esse projeto reúne?"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={500}
-            rows={3}
-            style={{
-              ...inputStyle,
-              height: 'auto',
-              minHeight: 86,
-              resize: 'none',
-              padding: '8px 10px',
-            }}
-          />
-          <p style={helperStyle}>Opcional. Até 500 caracteres.</p>
-        </div>
-
-        <div style={footerStyle}>
-          <Button variant="accent" size="sm" onClick={handleSave} disabled={!isDirty || updateMutation.isPending} style={compactButtonStyle}>
-            {updateMutation.isPending ? 'Salvando...' : 'Salvar alterações'}
-          </Button>
         </div>
       </div>
 
-      {/* Team panel */}
-      <ProjectTeamPanel />
-
-      {/* Danger zone */}
-      <div style={dangerCardStyle}>
-        <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-err)' }}>Zona de perigo</div>
-        <div style={dangerRowStyle}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Excluir projeto</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Essa ação é irreversível. Todas as conversas e gravações do projeto serão perdidas.</div>
+      <div style={{ ...sectionGroupStyle, ...sectionDividerStyle }}>
+        <div>
+          <div style={sectionTitleStyle}>Equipe e sincronização</div>
+          <div style={sectionDescStyle}>
+            {isShared ? 'Convites, sincronização e prévia do snapshot remoto.' : 'Publique o projeto para colaborar e sincronizar com a equipe.'}
           </div>
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => setConfirmDeleteOpen(true)}
-            style={{ ...compactButtonStyle, color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}
-          >
-            Excluir projeto
-          </Button>
+        </div>
+        <ProjectTeamPanel showJoinForm={false} hideHeader />
+      </div>
+
+      <div style={{ ...sectionGroupStyle, ...sectionDividerStyle }}>
+        <div>
+          <div style={{ ...sectionTitleStyle, color: 'var(--lk-err)' }}>Zona de perigo</div>
+          <div style={sectionDescStyle}>Ações irreversíveis para este projeto.</div>
+        </div>
+        <div style={dangerCardStyle}>
+          <div style={dangerRowStyle}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Excluir projeto</div>
+              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Essa ação é irreversível. Todas as conversas e gravações do projeto serão perdidas.</div>
+            </div>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => setConfirmDeleteOpen(true)}
+              style={{ ...compactButtonStyle, color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}
+            >
+              Excluir projeto
+            </Button>
+          </div>
         </div>
       </div>
 

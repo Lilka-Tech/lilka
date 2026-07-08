@@ -59,7 +59,7 @@ interface CodeEditorAreaProps {
 export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) {
   const utils = trpc.useUtils();
   const { openFiles, activeFilePath, setActiveFile, closeFiles, markDirty, markChangedOnDisk } = useEditorTabs();
-  const { projectRoot, workspaceBoundaryRoot } = useProject();
+  const { projectRoot, workspaceBoundaryRoot, isProjectScoped } = useProject();
   const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
   const isMonacoPath = useCallback(
     (path: string) => forcedTextPaths.has(path) || resolveViewerStrategy(buildDocumentDescriptor(path)).loadMode === 'monaco-text',
@@ -460,7 +460,11 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           >
             <Icon name="CodeM" size="lg" style={{ color: 'var(--lk-accent)' }} />
             <span style={{ color: 'var(--lk-fg)', fontSize: 15, fontWeight: 600 }}>Nenhum arquivo aberto</span>
-            <span style={{ maxWidth: 360, lineHeight: 1.5 }}>Abra um arquivo no painel do Code, use a busca ou peça ajuda ao chat do workspace.</span>
+            <span style={{ maxWidth: 360, lineHeight: 1.5 }}>
+              {isProjectScoped
+                ? 'Selecione um arquivo no explorador à esquerda, crie um novo arquivo pelo menu de contexto ou peça ajuda ao agente no painel Cowork.'
+                : 'Abra um arquivo no painel do Code, use a busca ou peça ajuda ao chat do workspace.'}
+            </span>
           </div>
         )}
       </div>

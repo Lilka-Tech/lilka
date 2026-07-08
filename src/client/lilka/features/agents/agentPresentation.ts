@@ -1,0 +1,91 @@
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+
+const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch']);
+const SYSTEM_AGENT_NAMES = new Set(['Memory Manager']);
+
+export type AgentSidebarGroupId = 'lilka' | 'user' | 'acp' | 'system';
+
+export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'emoji' | 'type' | 'acpCommand' | 'model'>;
+
+/** ACP agents own external prompt, tools, and memory — Lilka does not inject LLM model config. */
+export function isAcpAgent(agent: Pick<AgentResponse, 'type' | 'acpCommand'>): boolean {
+  return agent.type === 'acp' || Boolean(agent.acpCommand?.trim());
+}
+
+export function getAgentRoleLabel(agent: Pick<AgentResponse, 'type' | 'name'>): string {
+  if (agent.type === 'system') return 'sistema';
+  if (agent.type === 'acp') return 'ACP';
+  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'Lilka';
+  return 'usuário';
+}
+
+export function classifyAgentGroup(agent: AgentSidebarItem): AgentSidebarGroupId {
+  if (agent.type === 'system' || SYSTEM_AGENT_NAMES.has(agent.name)) return 'system';
+  if (isAcpAgent(agent)) return 'acp';
+  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'lilka';
+  return 'user';
+}
+
+export function toShortAgentId(agentId: string): string {
+  return `a_${agentId.slice(0, 6)}`;
+}
+
+/** Label for execution column: ACP externo for external agents, model name for LLM agents. */
+export function getAgentExecutionLabel(agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'model'>): string {
+  if (isAcpAgent(agent)) {
+    const command = agent.acpCommand?.trim();
+    if (command) {
+      const shortCommand = command.length > 28 ? `${command.slice(0, 25)}…` : command;
+      return shortCommand;
+    }
+    return 'ACP externo';
+  }
+  const modelName = typeof agent.model?.name === 'string' ? agent.model.name.trim() : '';
+  return modelName || 'Sem modelo';
+}
+
+/** Whether missing model is a real configuration problem (LLM agents only). */
+export function isMissingLlmModel(agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'model'>): boolean {
+  const modelName = typeof agent.model?.name === 'string' ? agent.model.name.trim() : '';
+  return !isAcpAgent(agent) && !modelName;
+}
+
+export function getAgentSidebarTypeLabel(agent: AgentSidebarItem): string | undefined {
+  if (isAcpAgent(agent)) return 'ACP';
+  if (agent.type === 'system') return 'Sistema';
+  return undefined;
+}
+
+function normalizeDescription(description?: string | null): string {
+  const trimmed = description?.trim().replace(/\s+/gu, ' ');
+  return trimmed || '';
+}
+
+/** Meta line for sidebar rows — disambiguates duplicate names and shows execution mode. */
+export function getAgentSidebarMeta(agent: AgentSidebarItem, duplicateNames: ReadonlySet<string>): string {
+  const execution = getAgentExecutionLabel(agent);
+  const parts: string[] = [];
+
+  if (duplicateNames.has(agent.name.trim().toLowerCase())) {
+    parts.push(toShortAgentId(agent.id));
+  }
+
+  const description = normalizeDescription(agent.description);
+  if (description) {
+    const snippet = description.length > 42 ? `${description.slice(0, 39)}…` : description;
+    parts.push(snippet);
+  }
+
+  parts.push(execution);
+  return parts.join(' · ');
+}
+
+export function findDuplicateAgentNames(agents: AgentSidebarItem[]): Set<string> {
+  const counts = new Map<string, number>();
+  for (const agent of agents) {
+    const key = agent.name.trim().toLowerCase();
+    if (!key) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([name]) => name));
+}

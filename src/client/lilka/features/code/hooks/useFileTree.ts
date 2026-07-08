@@ -157,7 +157,12 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
   }, [rootPath, loadDirectory]);
 
   const refreshTree = useCallback(async () => {
-    if (!rootPath) return;
+    if (!rootPath) {
+      setTree([]);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     setError(null);
 
@@ -186,10 +191,15 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
       setTree(await refreshExpandedNodes(nodes, previousTree));
     } catch (err) {
       setError(err instanceof Error ? err : new Error(String(err)));
+      setTree([]);
     } finally {
       setIsLoading(false);
     }
   }, [rootPath, loadDirectory]);
+
+  useEffect(() => {
+    void loadRoot();
+  }, [loadRoot]);
 
   const toggleDirectory = useCallback(
     async (nodePath: string) => {

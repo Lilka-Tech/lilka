@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
+import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { appModeFromPathSegment, appModePath, WEB_APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { ElectronTitlebarContainer } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 import { isElectron } from '@/client/lilka/lib/electron';
@@ -45,9 +46,10 @@ export function AppModeRail() {
   const goTo = useCallback(
     (next: AppMode) => {
       setMode(next);
-      navigate(appModePath(next));
+      const path = next === 'projects' ? resolveProjectsNavTarget(location.pathname) : appModePath(next);
+      navigate(path);
     },
-    [navigate, setMode],
+    [location.pathname, navigate, setMode],
   );
 
   const handleKeyDown = useCallback(

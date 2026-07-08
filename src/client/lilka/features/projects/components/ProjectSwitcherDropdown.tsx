@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { trpc } from '@/client/lilka/service';
-import { projectWorkspacePath } from '../projectWorkspaceStorage';
+import { projectWorkspacePath, writeLastActiveProjectId } from '../projectWorkspaceStorage';
 
 interface ProjectSwitcherDropdownProps {
   currentProjectId: string;
@@ -127,6 +127,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
 
   const handleSelect = (projectId: string) => {
     if (projectId !== currentProjectId) {
+      writeLastActiveProjectId(projectId);
       navigate(projectWorkspacePath(projectId, 'chat'));
     }
     setOpen(false);
@@ -147,6 +148,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
         onMouseLeave={() => setHovered(false)}
         aria-expanded={open}
         aria-haspopup="listbox"
+        aria-label={`Projeto atual: ${currentProjectName}`}
       >
         <span style={nameSpanStyle}>{currentProjectName}</span>
         <Icon name="Chev" size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
@@ -191,7 +193,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
             }}
           >
             <Icon name="FolderOpen" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
-            <span style={nameSpanStyle}>Projetos</span>
+            <span style={nameSpanStyle}>Ver todos os projetos</span>
           </button>
         </div>
       )}

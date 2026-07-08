@@ -391,7 +391,9 @@ export function CodeChatPanel({
   const isAgencySelection = selection?.type === 'agency';
   const resizeValueText = dock === 'bottom' ? `${bottomHeight} pixels de altura` : `${sideWidth} pixels de largura`;
   const composerPlaceholder = !hasSelection
-    ? 'Escolha um agente para começar.'
+    ? projectScope
+      ? 'Escolha um agente ou agência do projeto no menu +.'
+      : 'Escolha um agente para começar.'
     : isAgencySelection
       ? 'O fluxo da agência aparece acima.'
       : 'Descreva a tarefa para o agente. Cmd+Enter envia.';
@@ -458,7 +460,12 @@ export function CodeChatPanel({
         </InlineStatus>
       )}
       <div style={headerStyle}>
-        <TargetSummary selection={selection} />
+        <TargetSummary
+          selection={selection}
+          projectScope={projectScope}
+          linkedAgentCount={allowedAgentIds?.length ?? 0}
+          linkedAgencyCount={allowedAgencyIds?.length ?? 0}
+        />
         <div style={{ flex: 1, minWidth: 0 }} />
         <WorkLauncherMenu
           onStartChat={startChat}
@@ -489,9 +496,15 @@ export function CodeChatPanel({
         <>
           <div style={messagesStyle}>
             {messages.length === 0 && !isStreaming && hasSelection && (
-              <div style={{ margin: 'auto', maxWidth: 260, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
+              <div style={{ margin: 'auto', maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
                 Envie uma mensagem para <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600, overflowWrap: 'anywhere' }}>{selection?.name}</span> ou arraste
-                arquivos aqui para adicionar contexto.
+                arquivos do projeto aqui para adicionar contexto.
+              </div>
+            )}
+            {messages.length === 0 && !isStreaming && !hasSelection && projectScope && (
+              <div style={{ margin: 'auto', maxWidth: 300, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.55 }}>
+                Use o botão <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>+</span> acima para escolher um agente ou agência vinculada a este
+                projeto. Somente o harness do projeto aparece aqui — agentes globais ficam fora do Cowork.
               </div>
             )}
 
@@ -654,12 +667,33 @@ export function CodeChatPanel({
   );
 }
 
-function TargetSummary({ selection }: { selection: ReturnType<typeof useAgencyChat>['selection'] }) {
+function TargetSummary({
+  selection,
+  projectScope = null,
+  linkedAgentCount = 0,
+  linkedAgencyCount = 0,
+}: {
+  selection: ReturnType<typeof useAgencyChat>['selection'];
+  projectScope?: ProjectScope | null;
+  linkedAgentCount?: number;
+  linkedAgencyCount?: number;
+}) {
   if (!selection) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
-        <Icon name="Chat" size="sm" />
-        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Sem agente selecionado</span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <Icon name="Chat" size="sm" />
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Nenhum agente selecionado</span>
+        </div>
+        {projectScope && (
+          <span style={{ fontSize: 10.5, lineHeight: 1.4, paddingLeft: 22 }}>
+            Cowork usa o harness de <span style={{ color: 'var(--lk-fg-2)' }}>{projectScope.project.name}</span>
+            {linkedAgentCount + linkedAgencyCount > 0
+              ? ` (${linkedAgentCount} agente${linkedAgentCount === 1 ? '' : 's'}, ${linkedAgencyCount} agência${linkedAgencyCount === 1 ? '' : 's'})`
+              : ' — vincule agentes em Configurações → Harness'}
+            .
+          </span>
+        )}
       </div>
     );
   }

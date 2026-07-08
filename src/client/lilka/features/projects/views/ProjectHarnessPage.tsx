@@ -1,13 +1,14 @@
-import { projectSurfaceContainerStyle, projectSurfaceContentStyle } from '../harnessUiShared';
+import { useLocation } from 'react-router-dom';
+import { ProjectScrollSurface } from '../components/ProjectScrollSurface';
 import { ProjectHarnessSection } from './sections/ProjectHarnessSection';
 
 /** Renders the "Harness" view directly. */
 export function ProjectHarnessPage() {
+  const location = useLocation();
+
   return (
-    <div style={projectSurfaceContainerStyle}>
-      <div style={projectSurfaceContentStyle}>
-        <ProjectHarnessSection />
-      </div>
-    </div>
+    <ProjectScrollSurface surfaceKey={location.pathname}>
+      <ProjectHarnessSection />
+    </ProjectScrollSurface>
   );
 }
