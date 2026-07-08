@@ -115,8 +115,15 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
 
   httpAdapter.post('/__e2e/fixtures/clear', (_req: any, res: any) => {
     mockAi.clearFixtures();
-    res.statusCode = 200;
-    res.end('ok');
+    clearRuntimeState(app)
+      .then(() => {
+        res.statusCode = 200;
+        res.end('ok');
+      })
+      .catch((error) => {
+        res.statusCode = 500;
+        res.end(error instanceof Error ? error.message : String(error));
+      });
   });
 
   httpAdapter.post('/__e2e/agency/seed', (req: any, res: any) => {
@@ -129,6 +136,23 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify(result));
+      } catch (err: any) {
+        res.statusCode = 500;
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+  });
+
+  httpAdapter.post('/__e2e/agent/seed', (req: any, res: any) => {
+    let body = '';
+    req.on('data', (chunk: string) => (body += chunk));
+    req.on('end', async () => {
+      try {
+        const { name } = JSON.parse(body) as { name: string };
+        const agentId = await seedAgent(app, name);
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ agentId }));
       } catch (err: any) {
         res.statusCode = 500;
         res.end(JSON.stringify({ error: err.message }));
@@ -164,12 +188,28 @@ export type SeedResult = {
   stepIds: Record<string, string>;
 };
 
-async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<SeedResult> {
+// Clears per-run runtime state (tasks, conversations, messages) between tests so
+// the DB stays small and Cowork page reloads remain fast. Seeded agencies/agents
+// persist. Order respects FK dependencies (children before parents).
+async function clearRuntimeState(app: INestApplication): Promise<void> {
+  const { DataSource } = await import('typeorm');
+  const ds = app.get(DataSource);
+  const entities = ['ConversationGenerationRunEntity', 'ConversationCompactionEntity', 'MessageEntity', 'ConversationEntity', 'TaskEntity'];
+  for (const name of entities) {
+    try {
+      await ds.getRepository(name).createQueryBuilder().delete().execute();
+    } catch {
+      // Entity may not be registered in this test module; ignore.
+    }
+  }
+}
+
+// Ensures a shared e2e provider + model exist (via domain use-cases so entity
+// defaults/required fields stay in sync with the schema) and returns the model id.
+async function ensureModelId(app: INestApplication): Promise<string> {
   const { DataSource } = await import('typeorm');
   const ds = app.get(DataSource);
 
-  // Use domain use-cases so entity defaults/required fields stay in sync with the
-  // schema (raw repo saves drifted as new NOT NULL columns were added).
   const providerRepo = ds.getRepository('ProviderEntity');
   let provider = await providerRepo.findOne({ where: { name: 'e2e-provider' } });
   if (!provider) {
@@ -186,6 +226,32 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
       supportsTools: true,
     })) as unknown as { id: string };
   }
+  return model.id;
+}
+
+// Creates (or reuses) a model-backed agent so the Cowork chat can converse with it.
+async function seedAgent(app: INestApplication, name: string): Promise<string> {
+  const { DataSource } = await import('typeorm');
+  const ds = app.get(DataSource);
+  const agentRepo = ds.getRepository('AgentEntity');
+  const existing = await agentRepo.findOne({ where: { name } });
+  if (existing) return existing.id;
+
+  const modelId = await ensureModelId(app);
+  const agent = (await app.get(CreateAgentUseCase).execute({
+    name,
+    description: `E2E agent ${name}`,
+    systemPrompt: `You are ${name}`,
+    modelId,
+  })) as unknown as { id: string };
+  return agent.id;
+}
+
+async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<SeedResult> {
+  const { DataSource } = await import('typeorm');
+  const ds = app.get(DataSource);
+
+  const modelId = await ensureModelId(app);
 
   const agentRepo = ds.getRepository('AgentEntity');
   const createAgent = app.get(CreateAgentUseCase);
@@ -197,7 +263,7 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
         name: agentName,
         description: `E2E agent ${agentName}`,
         systemPrompt: `You are ${agentName}`,
-        modelId: model.id,
+        modelId,
       })) as unknown as { id: string };
     }
     agentIds[agentName] = agent.id;
