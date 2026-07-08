@@ -49,6 +49,7 @@ export type StepExecution = {
 };
 
 export const test = base.extend<{ agencyApi: AgencyMockApi }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright fixture that depends on no other fixtures.
   agencyApi: async ({}, use) => {
     const serverUrl = getServerUrl();
 

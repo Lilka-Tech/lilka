@@ -137,11 +137,13 @@ export class ImportMarketplacePackageUseCase {
         if (!stepId) continue;
 
         const updates: { id: string; parentId?: string | null; allowedNextStepIds?: string[] } = { id: stepId };
-        if (stepDef.parentRef && stepIdsByName.has(stepDef.parentRef)) {
-          updates.parentId = stepIdsByName.get(stepDef.parentRef)!;
+        if (stepDef.parentRef) {
+          const parentId = stepIdsByName.get(stepDef.parentRef);
+          if (parentId) updates.parentId = parentId;
         }
-        if (stepDef.returnToStepRef && stepIdsByName.has(stepDef.returnToStepRef)) {
-          updates.allowedNextStepIds = [stepIdsByName.get(stepDef.returnToStepRef)!];
+        if (stepDef.returnToStepRef) {
+          const returnStepId = stepIdsByName.get(stepDef.returnToStepRef);
+          if (returnStepId) updates.allowedNextStepIds = [returnStepId];
         }
         if (updates.parentId !== undefined || updates.allowedNextStepIds !== undefined) {
           await this.updateStepUseCase.execute(updates);

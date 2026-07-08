@@ -44,6 +44,7 @@ export interface MockApi {
 }
 
 export const test = base.extend<{ mockApi: MockApi }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright fixture that depends on no other fixtures.
   mockApi: async ({}, use) => {
     const serverUrl = getServerUrl();
     const api: MockApi = {

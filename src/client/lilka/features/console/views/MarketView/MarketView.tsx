@@ -391,11 +391,7 @@ export function MarketView() {
   };
 
   const isInstalling =
-    installingItemId !== null ||
-    saveAppearanceTheme.isPending ||
-    saveAppearanceIcon.isPending ||
-    saveRemoteSkill.isPending ||
-    importPackage.isPending;
+    installingItemId !== null || saveAppearanceTheme.isPending || saveAppearanceIcon.isPending || saveRemoteSkill.isPending || importPackage.isPending;
 
   return (
     <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }} aria-label="Marketplace do Agent Stack">

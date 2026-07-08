@@ -1,6 +1,3 @@
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { SkillEntity } from '../entities/skill.entity';
 import { SkillGroupEntity } from '../entities/skill-group.entity';
 import type { SkillGroupCreatePayload, SkillGroupUpdatePayload } from '../types/skill.types';

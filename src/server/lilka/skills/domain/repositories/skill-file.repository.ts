@@ -1,9 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import type { UUID } from '@/server/shared/types/uuid';
 import { SkillFileEntity } from '../entities/skill-file.entity';
-import { SkillFilePathPolicy } from '../services/skill-file-path.policy';
 
 export abstract class SkillFileRepository {
   abstract findBySkillId(skillId: string): Promise<SkillFileEntity[]>;

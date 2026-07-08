@@ -1,4 +1,4 @@
-import { HttpFetchAdapter } from '../../../../../../../src/server/lilka/tools/outbound/adapters/http-fetch.adapter';
+export {};
 
 describe('HttpFetchAdapter', () => {
   let adapter: any;

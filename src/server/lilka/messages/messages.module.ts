@@ -58,8 +58,11 @@ import { AgentAdapter } from './outbound/adapters/agent.adapter';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
+import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
+import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
 import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
+import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
 import { ProgressiveInstructionAdapter } from './outbound/adapters/progressive-instruction.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { StepContextAdapter } from './outbound/adapters/step-context.adapter';
@@ -68,11 +71,6 @@ import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adap
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-redactor.service';
-
-import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
-
-import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
-import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
 
 @Module({
   imports: [

@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
-import { ImprovementProposalApplierService, type ImprovementApplyResult } from '../services/improvement-proposal-applier.service';
 import { ImprovementProposalRepository } from '../repositories/improvement-proposal.repository';
+import { type ImprovementApplyResult, ImprovementProposalApplierService } from '../services/improvement-proposal-applier.service';
 import { QueryImprovementProposalByIdUseCase } from './query-improvement-proposal-by-id.use-case';
 
 export type ApplyImprovementProposalResult = {

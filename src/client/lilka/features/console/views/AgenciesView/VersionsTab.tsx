@@ -131,6 +131,7 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
   const versionsQuery = trpc.agencyVersionRouter.queryVersionsByAgency.useQuery({ agencyId });
   const [diffTarget, setDiffTarget] = useState<string | null>(null);
 
+  // biome-ignore lint/suspicious/noExplicitAny: revertToVersion is not present in the generated tRPC router types
   const revertMutation = (trpc.agencyVersionRouter as any).revertToVersion.useMutation({
     onSuccess: () => {
       utils.agencyVersionRouter.queryVersionsByAgency.invalidate({ agencyId });
@@ -413,6 +414,7 @@ const nestedDiffLineStyle: CSSProperties = {
  * modifications. We render each section only when non-empty.
  */
 function DiffDrawer({ fromVersionId, toVersionId, onClose }: DiffDrawerProps) {
+  // biome-ignore lint/suspicious/noExplicitAny: diffVersions is not present in the generated tRPC router types
   const diffQuery = (trpc.agencyVersionRouter as any).diffVersions.useQuery({ fromVersionId, toVersionId });
   const diff = diffQuery.data as DiffData | undefined;
   const panelRef = useRef<HTMLDivElement | null>(null);

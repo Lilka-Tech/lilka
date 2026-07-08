@@ -1,4 +1,4 @@
-import { type ChangeEvent, type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
@@ -7,7 +7,7 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
-import { ChatModeSelector, type ChatMode } from './ChatModeSelector';
+import { type ChatMode, ChatModeSelector } from './ChatModeSelector';
 
 export interface ChatComposerAttachment {
   id: string;
@@ -38,7 +38,7 @@ export interface ChatComposerProps {
   onModeEntityChange?: (id: string) => void;
 }
 
-function extractExtension(name: string): string {
+function _extractExtension(name: string): string {
   const idx = name.lastIndexOf('.');
   if (idx < 0 || idx === name.length - 1) return '';
   return name.slice(idx + 1).toLowerCase();

@@ -95,12 +95,7 @@ export class MemoryTools {
             active: { type: 'boolean', description: 'Filter by activation status. Defaults to true.' },
           },
         },
-        execute: async (input: {
-          scopeType?: MemoryScopeType;
-          scopeId?: string | null;
-          search?: string;
-          active?: boolean;
-        }) => {
+        execute: async (input: { scopeType?: MemoryScopeType; scopeId?: string | null; search?: string; active?: boolean }) => {
           const memories = await this.queryMemoriesUseCase.execute({
             scopeType: input.scopeType ?? MemoryScopeType.USER,
             scopeId: input.scopeId ?? null,

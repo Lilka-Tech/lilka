@@ -1,9 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
 import { type ProviderAuthField, ProviderEntity } from '../entities/provider.entity';
-import { sanitizeProviderForLog } from '../services/provider-log-sanitizer.service';
 
 export type ProviderCreateData = {
   name: ProviderEntity['name'];

@@ -248,10 +248,10 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             toolName: chunk.toolName,
             args: chunk.input,
           };
-          accumulatedText = String((chunk.input as any).result || '');
+          accumulatedText = String((chunk.input as { result?: unknown }).result || '');
           break;
         }
-        
+
         const childResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, parentAgent, model, userSettings, subagentId, depth, abortSignal);
         accumulatedText += `\n[Subagent result]: ${childResult.text}\n`;
         usage = LanguageModelUsageHelper.add(usage, childResult.usage);

@@ -229,7 +229,7 @@ test.describe('Code Chat: Panel UI', () => {
   });
 
   test('agency selection disables composer textarea', async ({ page, mockApi }) => {
-    const seed = await mockApi.seedAgency({
+    const _seed = await mockApi.seedAgency({
       agencyName: 'UI Test Agency',
       agents: ['Agent1'],
       steps: [{ name: 'Step1', order: 0, agentName: 'Agent1' }],

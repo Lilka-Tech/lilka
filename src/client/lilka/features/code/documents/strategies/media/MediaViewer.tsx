@@ -1,0 +1,62 @@
+import { type CSSProperties } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { DocumentViewerProps } from '../../types';
+import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
+
+const wrapStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' };
+
+const toolbarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  padding: '6px 10px',
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  flexShrink: 0,
+};
+
+const stageStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflow: 'auto',
+  display: 'grid',
+  placeItems: 'center',
+  padding: 24,
+  background: 'var(--lk-bg-3)',
+};
+
+export function MediaViewer({ ctx }: DocumentViewerProps) {
+  const isVideo = ctx.descriptor.mimeType.startsWith('video/');
+  const downloadUrl = buildWorkspaceAssetUrl(ctx.descriptor.path, ctx.projectRoot, { download: true });
+
+  return (
+    <div style={wrapStyle}>
+      <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas de mídia">
+        <Icon name={isVideo ? 'Film' : 'Music'} size="sm" />
+        <span style={{ fontSize: 12, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ctx.descriptor.name}</span>
+        <div style={{ flex: 1 }} />
+        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => ctx.ai.attachToChat(ctx.descriptor.path)}>
+          <Icon name="Sparkles" size="sm" /> Adicionar ao chat
+        </button>
+        <a className="lk-btn lk-ghost lk-sm" href={downloadUrl} download={ctx.descriptor.name}>
+          <Icon name="Download" size="sm" /> Baixar
+        </a>
+      </div>
+      <div style={stageStyle}>
+        {isVideo ? (
+          // biome-ignore lint/a11y/useMediaCaption: user media files rarely ship caption tracks
+          <video src={ctx.assetUrl} controls style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8, background: '#000' }}>
+            Seu ambiente não suporta reprodução de vídeo.
+          </video>
+        ) : (
+          // biome-ignore lint/a11y/useMediaCaption: audio files have no caption track
+          <audio src={ctx.assetUrl} controls style={{ width: 'min(560px, 100%)' }}>
+            Seu ambiente não suporta reprodução de áudio.
+          </audio>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default MediaViewer;

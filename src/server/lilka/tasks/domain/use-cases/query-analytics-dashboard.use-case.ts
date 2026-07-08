@@ -55,11 +55,12 @@ export class QueryAnalyticsDashboardUseCase {
 
       if (!agentId) continue;
 
-      if (!agentMap.has(agentId)) {
-        agentMap.set(agentId, { agentId, agentName, executions: 0, completedCount: 0, failedCount: 0, tokensTotal: 0, avgDurationMs: 0 });
+      let entry = agentMap.get(agentId);
+      if (!entry) {
+        entry = { agentId, agentName, executions: 0, completedCount: 0, failedCount: 0, tokensTotal: 0, avgDurationMs: 0 };
+        agentMap.set(agentId, entry);
       }
 
-      const entry = agentMap.get(agentId)!;
       entry.executions++;
       if (task.status === 'completed') entry.completedCount++;
       if (task.status === 'failed') entry.failedCount++;

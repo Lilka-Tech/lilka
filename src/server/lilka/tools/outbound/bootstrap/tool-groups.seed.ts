@@ -64,6 +64,12 @@ const GROUPS = [
     description: 'Ferramentas de serviços externos conectados via browser (Slack, Gmail, Notion, WhatsApp, etc.)',
     icon: 'plug',
   },
+  {
+    name: 'Office',
+    slug: 'office',
+    description: 'Ferramentas de leitura e edição de documentos office (planilhas, Word e PowerPoint) via SheetJS/pandoc/LibreOffice',
+    icon: 'file-text',
+  },
   { name: 'Subagent', slug: 'subagent', description: 'Tools injected only for subagent execution contexts', icon: 'users' },
 ];
 

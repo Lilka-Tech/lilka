@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
 const GRAPH_API_BASE = 'https://graph.microsoft.com/v1.0';
 
@@ -23,12 +23,7 @@ export class TeamsConnector extends ConnectorProviderContract {
     super();
   }
 
-  private async graphRequest(
-    method: string,
-    endpoint: string,
-    accessToken: string,
-    body?: Record<string, unknown>,
-  ): Promise<any> {
+  private async graphRequest(method: string, endpoint: string, accessToken: string, body?: Record<string, unknown>): Promise<any> {
     const url = `${GRAPH_API_BASE}${endpoint}`;
     this.logger.info(`Microsoft Teams Graph request ${method} ${endpoint}`);
 

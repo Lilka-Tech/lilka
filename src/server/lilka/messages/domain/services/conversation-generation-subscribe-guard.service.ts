@@ -3,12 +3,12 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
+import { ConversationGenerationRunService } from './conversation-generation-run.service';
 import {
   CONVERSATION_GENERATION_LOST_MESSAGE,
   CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE,
   isConversationGenerationActiveStatus,
 } from './conversation-orphan.helper';
-import { ConversationGenerationRunService } from './conversation-generation-run.service';
 
 export type ConversationGenerationSubscribePrepareResult = {
   continueLive: boolean;
@@ -24,7 +24,7 @@ export class ConversationGenerationSubscribeGuardService {
     private readonly runService: ConversationGenerationRunService,
   ) {}
 
-  async prepare(runId: UUID, fromEventIndex = 0): Promise<ConversationGenerationSubscribePrepareResult> {
+  async prepare(runId: UUID, _fromEventIndex = 0): Promise<ConversationGenerationSubscribePrepareResult> {
     const live = this.runService.getLiveRun(runId);
     if (live) {
       return {

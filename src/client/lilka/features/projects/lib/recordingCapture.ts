@@ -151,10 +151,7 @@ async function waitForVideoReady(video: HTMLVideoElement): Promise<void> {
   });
 }
 
-export function compositeDisplayVideoStreams(
-  streams: MediaStream[],
-  fps = 15,
-): { stream: MediaStream; cleanup: () => void } {
+export function compositeDisplayVideoStreams(streams: MediaStream[], fps = 15): { stream: MediaStream; cleanup: () => void } {
   if (streams.length === 0) {
     throw new Error('Nenhuma fonte de vídeo selecionada.');
   }
@@ -256,11 +253,20 @@ export async function composeRecordingStream(displayStreams: MediaStream[], audi
   let videoCleanup: (() => void) | undefined;
 
   if (displayStreams.length === 1) {
-    videoTrack = displayStreams[0]!.getVideoTracks()[0]!;
+    const firstVideoTrack = displayStreams[0]?.getVideoTracks()[0];
+    if (!firstVideoTrack) {
+      throw new Error('A fonte selecionada não retornou vídeo.');
+    }
+    videoTrack = firstVideoTrack;
   } else {
     const composite = compositeDisplayVideoStreams(displayStreams);
     videoCleanup = composite.cleanup;
-    videoTrack = composite.stream.getVideoTracks()[0]!;
+    const compositeVideoTrack = composite.stream.getVideoTracks()[0];
+    if (!compositeVideoTrack) {
+      composite.cleanup();
+      throw new Error('Não foi possível compor o vídeo das fontes selecionadas.');
+    }
+    videoTrack = compositeVideoTrack;
     rawStreams.push(composite.stream);
   }
 
@@ -270,9 +276,7 @@ export async function composeRecordingStream(displayStreams: MediaStream[], audi
   output.addTrack(videoTrack);
 
   const displayAudioTracks =
-    displayStreams.length <= 1
-      ? displayStreams.flatMap((stream) => stream.getAudioTracks())
-      : (displayStreams[0]?.getAudioTracks() ?? []);
+    displayStreams.length <= 1 ? displayStreams.flatMap((stream) => stream.getAudioTracks()) : (displayStreams[0]?.getAudioTracks() ?? []);
   if (audioInputs.length === 0) {
     for (const track of displayAudioTracks) {
       output.addTrack(track);

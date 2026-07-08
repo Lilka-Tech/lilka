@@ -1,7 +1,7 @@
 import { type CSSProperties, useCallback } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Dot, type DotStatus } from '@/client/lilka/components/atoms/Dot';
-import { ProviderIcon, getProviderLabel } from './ProviderIcon';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ProviderIcon } from './ProviderIcon';
 
 export type ConnectorStatus = 'connected' | 'expired' | 'error' | 'disconnected';
 
@@ -110,17 +110,7 @@ const btnDangerStyle: CSSProperties = {
   borderColor: 'transparent',
 };
 
-export function ConnectorCard({
-  id,
-  providerSlug,
-  displayName,
-  status,
-  accountLabel,
-  toolCount,
-  createdAt,
-  onTest,
-  onDisconnect,
-}: ConnectorCardProps) {
+export function ConnectorCard({ id, providerSlug, displayName, status, accountLabel, toolCount, createdAt, onTest, onDisconnect }: ConnectorCardProps) {
   const handleTest = useCallback(() => onTest(id), [id, onTest]);
   const handleDisconnect = useCallback(() => onDisconnect(id), [id, onDisconnect]);
 

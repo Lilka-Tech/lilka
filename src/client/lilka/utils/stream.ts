@@ -102,7 +102,7 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
   let pendingError: unknown = null;
   let pendingComplete = false;
   let reconnectAttempts = 0;
-  const MAX_RECONNECT_ATTEMPTS = 5;
+  const MaxReconnectAttempts = 5;
 
   let resolvePromise: () => void;
   const promise = new Promise<void>((resolve) => {
@@ -215,9 +215,9 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
       if (message) fail(new Error(message));
       else finish();
     };
-     const recoverActiveSubscription = async () => {
+    const recoverActiveSubscription = async () => {
       if (settled || cancelRequested || !runId || !conversationId) return false;
-      if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) return false;
+      if (reconnectAttempts >= MaxReconnectAttempts) return false;
       reconnectAttempts += 1;
       const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
       if (activeRun?.runId !== runId || (activeRun.status !== 'pending' && activeRun.status !== 'running')) return false;

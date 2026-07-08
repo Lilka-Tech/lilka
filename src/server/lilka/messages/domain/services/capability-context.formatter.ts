@@ -21,7 +21,7 @@ export function formatDirectSkillMetadata(skills: SkillMetadataSource[]): string
 }
 
 export function formatDirectToolMetadata(permissions: ToolCallPermissionEntity[]): string {
-  const tools = permissions.filter((p) => p.kind === ToolCallPermissionKind.TOOL && p.tool).map((p) => p.tool!);
+  const tools = permissions.flatMap((p) => (p.kind === ToolCallPermissionKind.TOOL && p.tool ? [p.tool] : []));
 
   if (!tools.length) return '';
 
@@ -33,7 +33,7 @@ export function formatDirectToolMetadata(permissions: ToolCallPermissionEntity[]
 }
 
 export function formatDirectMcpMetadata(permissions: ToolCallPermissionEntity[]): string {
-  const mcps = permissions.filter((p) => p.kind === ToolCallPermissionKind.MCP && p.mcp).map((p) => p.mcp!);
+  const mcps = permissions.flatMap((p) => (p.kind === ToolCallPermissionKind.MCP && p.mcp ? [p.mcp] : []));
 
   if (!mcps.length) return '';
 

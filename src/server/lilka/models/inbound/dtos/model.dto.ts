@@ -53,7 +53,6 @@ export const UpdateCapabilitiesSchema = z.object({
   outputModalities: z.array(z.string()),
 });
 
-
 export const EstimateCostSchema = z.object({
   id: UuidSchema,
   inputTokens: z.number().nonnegative(),
@@ -87,4 +86,3 @@ export type SyncProviderModelsInput = z.infer<typeof SyncProviderModelsSchema>;
 export type UpdateCapabilitiesInput = z.infer<typeof UpdateCapabilitiesSchema>;
 export type BulkUpdateCapabilitiesInput = z.infer<typeof BulkUpdateCapabilitiesSchema>;
 export type EstimateCostInput = z.infer<typeof EstimateCostSchema>;
-

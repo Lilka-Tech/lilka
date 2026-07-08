@@ -1,25 +1,19 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { INestApplication } from '@nestjs/common';
-import { createE2EApp, e2eModules } from '../setup';
-import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
+import { createE2EApp, e2eModules } from '../setup';
 
 export let app: INestApplication;
 export let toolRegistry: ToolRegistryAdapter;
 export const FIXTURES_DIR = path.join(__dirname, 'fixtures');
 
 export async function setupCodeToolsE2E() {
-  const result = await createE2EApp([
-    e2eModules.tools,
-    e2eModules.filesystem,
-    e2eModules.providers,
-    e2eModules.models,
-    e2eModules.skills,
-  ]);
+  const result = await createE2EApp([e2eModules.tools, e2eModules.filesystem, e2eModules.providers, e2eModules.models, e2eModules.skills]);
   app = result.app;
   toolRegistry = app.get(ToolRegistryAdapter);
-  
+
   await fs.mkdir(FIXTURES_DIR, { recursive: true });
 }
 
@@ -40,7 +34,7 @@ export async function removeFixture(filename: string): Promise<void> {
   const filePath = path.join(FIXTURES_DIR, filename);
   try {
     await fs.rm(filePath, { force: true, recursive: true });
-  } catch (e) {}
+  } catch (_e) {}
 }
 
 export function getTool(name: string): ToolDefinition {

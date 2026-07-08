@@ -26,7 +26,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled }: Attachment
   const projectId = activeProject?.projectId;
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId: projectId! }, { enabled: Boolean(projectId) && menuOpen });
+  const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) && menuOpen });
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -61,7 +61,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled }: Attachment
     setMenuOpen(false);
   };
 
-  const handleSelectRecording = (recording: any) => {
+  const handleSelectRecording = (recording: NonNullable<typeof recordingsQuery.data>[number]) => {
     onAttachmentsSelected([
       {
         id: recording.id,

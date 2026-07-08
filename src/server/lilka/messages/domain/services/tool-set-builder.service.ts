@@ -2,11 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import {
-  SKILL_ACCESS_TOOL_NAMES,
-  SUBAGENT_ONLY_TOOL_NAMES,
-  type ToolSetBuildOptions,
-} from '@/server/shared/types/message-generation.type';
+import { SKILL_ACCESS_TOOL_NAMES, SUBAGENT_ONLY_TOOL_NAMES, type ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 
 @Injectable()
 export class ToolSetBuilderService {

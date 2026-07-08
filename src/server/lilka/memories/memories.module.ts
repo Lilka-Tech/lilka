@@ -29,13 +29,12 @@ import { UpdateMemoryUseCase } from './domain/use-cases/update-memory.use-case';
 import { UpdateMemoryScopeSettingUseCase } from './domain/use-cases/update-memory-scope-setting.use-case';
 import { UpsertMemoryProfileUseCase } from './domain/use-cases/upsert-memory-profile.use-case';
 import { MemoryRouter } from './inbound/routers/memory.router';
+import { MemoryRepositoryAdapter } from './outbound/adapters/memory.repository.adapter';
 import { MemoryExtractionContextAdapter } from './outbound/adapters/memory-extraction-context.adapter';
 import { MemoryExtractionToolSetAdapter } from './outbound/adapters/memory-extraction-tool-set.adapter';
 import { MemoryManagementAiAdapter } from './outbound/adapters/memory-management-ai.adapter';
 import { MemoryManagerConfigAdapter } from './outbound/adapters/memory-manager-config.adapter';
 import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notifier-noop.adapter';
-
-import { MemoryRepositoryAdapter } from './outbound/adapters/memory.repository.adapter';
 
 @Module({
   imports: [

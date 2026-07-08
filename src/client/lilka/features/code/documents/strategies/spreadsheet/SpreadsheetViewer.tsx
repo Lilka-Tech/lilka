@@ -1,0 +1,332 @@
+import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { bookTypeForExtension, buildWorkbookBytes, columnLetter, type EditableSheet, formatCell, parseWorkbook } from '../../spreadsheet';
+import type { DocumentViewerProps } from '../../types';
+import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
+
+const INITIAL_ROW_LIMIT = 500;
+const ROW_LIMIT_STEP = 500;
+
+const rootStyle: CSSProperties = { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--lk-bg)', color: 'var(--lk-fg)' };
+const toolbarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: '6px 10px',
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  flexWrap: 'wrap',
+};
+const tabsBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'stretch',
+  gap: 2,
+  padding: '0 8px',
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  overflowX: 'auto',
+  minHeight: 32,
+};
+const tableWrapStyle: CSSProperties = { flex: 1, minHeight: 0, overflow: 'auto', background: 'var(--lk-bg)' };
+const tableStyle: CSSProperties = { borderCollapse: 'collapse', fontFamily: 'var(--lk-ff-mono)', fontSize: 12, width: 'max-content', minWidth: '100%' };
+const headCellStyle: CSSProperties = {
+  position: 'sticky',
+  top: 0,
+  zIndex: 2,
+  background: 'var(--lk-bg-3)',
+  color: 'var(--lk-fg-3)',
+  border: '1px solid var(--lk-border)',
+  padding: '3px 8px',
+  fontWeight: 600,
+  textAlign: 'center',
+  minWidth: 48,
+};
+const rowHeadStyle: CSSProperties = {
+  background: 'var(--lk-bg-3)',
+  color: 'var(--lk-fg-3)',
+  border: '1px solid var(--lk-border)',
+  padding: '3px 8px',
+  textAlign: 'right',
+  fontWeight: 600,
+  position: 'sticky',
+  left: 0,
+};
+const cellStyle: CSSProperties = { border: '1px solid var(--lk-border)', padding: 0, minWidth: 80, maxWidth: 360 };
+const cellTextStyle: CSSProperties = { padding: '3px 8px', whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--lk-fg-2)' };
+const inputStyle: CSSProperties = {
+  width: '100%',
+  minWidth: 80,
+  border: 0,
+  outline: 'none',
+  background: 'transparent',
+  color: 'var(--lk-fg)',
+  fontFamily: 'var(--lk-ff-mono)',
+  fontSize: 12,
+  padding: '3px 8px',
+};
+const messageStyle: CSSProperties = { margin: 'auto', maxWidth: 420, textAlign: 'center', padding: 24, fontSize: 13, color: 'var(--lk-fg-3)' };
+
+export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
+  const [sheets, setSheets] = useState<EditableSheet[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeSheet, setActiveSheet] = useState(0);
+  const [rowLimit, setRowLimit] = useState(INITIAL_ROW_LIMIT);
+  const [editing, setEditing] = useState(false);
+
+  const bookType = bookTypeForExtension(ctx.descriptor.extension);
+  const downloadUrl = buildWorkspaceAssetUrl(ctx.descriptor.path, ctx.projectRoot, { download: true });
+
+  useEffect(() => {
+    if (!(ctx.data instanceof ArrayBuffer)) {
+      setLoading(ctx.data === null);
+      setSheets(null);
+      setError(ctx.data === null ? null : 'Formato de dados inesperado para a planilha.');
+      return;
+    }
+    try {
+      setSheets(parseWorkbook(ctx.data));
+      setError(null);
+    } catch (err) {
+      setSheets(null);
+      setError(err instanceof Error ? err.message : 'Não foi possível ler a planilha.');
+    } finally {
+      setLoading(false);
+    }
+  }, [ctx.data]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset view state when a new workbook is parsed
+  useEffect(() => {
+    setActiveSheet(0);
+    setRowLimit(INITIAL_ROW_LIMIT);
+  }, [sheets]);
+
+  const activeRows = sheets?.[activeSheet]?.rows ?? [];
+  const columnCount = useMemo(
+    () =>
+      Math.max(
+        1,
+        activeRows.reduce((max, row) => Math.max(max, row.length), 0),
+      ),
+    [activeRows],
+  );
+  const columns = useMemo(() => Array.from({ length: columnCount }, (_, i) => i), [columnCount]);
+  const visibleRows = useMemo(() => activeRows.slice(0, rowLimit), [activeRows, rowLimit]);
+  const remainingRows = Math.max(activeRows.length - rowLimit, 0);
+
+  const updateCell = useCallback(
+    (rowIndex: number, colIndex: number, value: string) => {
+      setSheets((current) => {
+        if (!current) return current;
+        const next = current.map((sheet, index) => {
+          if (index !== activeSheet) return sheet;
+          const rows = sheet.rows.map((row) => [...row]);
+          while (rows.length <= rowIndex) rows.push([]);
+          const row = rows[rowIndex];
+          while (row.length <= colIndex) row.push('');
+          row[colIndex] = value;
+          return { ...sheet, rows };
+        });
+        return next;
+      });
+      ctx.markDirty(true);
+    },
+    [activeSheet, ctx],
+  );
+
+  const addRow = useCallback(() => {
+    setSheets(
+      (current) =>
+        current?.map((sheet, index) => (index === activeSheet ? { ...sheet, rows: [...sheet.rows, Array(columnCount).fill('')] } : sheet)) ?? current,
+    );
+    ctx.markDirty(true);
+  }, [activeSheet, columnCount, ctx]);
+
+  const addColumn = useCallback(() => {
+    setSheets(
+      (current) => current?.map((sheet, index) => (index === activeSheet ? { ...sheet, rows: sheet.rows.map((row) => [...row, '']) } : sheet)) ?? current,
+    );
+    ctx.markDirty(true);
+  }, [activeSheet, ctx]);
+
+  const handleSave = useCallback(async () => {
+    if (!sheets) return;
+    try {
+      const bytes = buildWorkbookBytes(sheets, bookType);
+      await ctx.saveBinary(bytes);
+    } catch {
+      window.alert('Não foi possível salvar a planilha.');
+    }
+  }, [bookType, ctx, sheets]);
+
+  useEffect(() => {
+    if (!editing) return;
+    const handler = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void handleSave();
+      }
+    };
+    window.addEventListener('keydown', handler, true);
+    return () => window.removeEventListener('keydown', handler, true);
+  }, [editing, handleSave]);
+
+  return (
+    <div style={rootStyle}>
+      <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas da planilha">
+        <span style={{ display: 'inline-flex', color: 'var(--lk-accent)' }}>
+          <Icon name="Grid" size="sm" />
+        </span>
+        <span
+          style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}
+          title={ctx.descriptor.name}
+        >
+          {ctx.descriptor.name}
+        </span>
+        <div style={{ display: 'inline-flex', border: '1px solid var(--lk-border)', borderRadius: 6, overflow: 'hidden' }}>
+          <button
+            type="button"
+            className="lk-btn lk-ghost lk-sm"
+            style={{ borderRadius: 0, background: !editing ? 'var(--lk-accent-soft)' : 'transparent', color: !editing ? 'var(--lk-accent)' : 'var(--lk-fg-2)' }}
+            onClick={() => setEditing(false)}
+            aria-pressed={!editing}
+          >
+            <Icon name="Eye" size="sm" /> Ler
+          </button>
+          {ctx.editable && (
+            <button
+              type="button"
+              className="lk-btn lk-ghost lk-sm"
+              style={{ borderRadius: 0, background: editing ? 'var(--lk-accent-soft)' : 'transparent', color: editing ? 'var(--lk-accent)' : 'var(--lk-fg-2)' }}
+              onClick={() => setEditing(true)}
+              aria-pressed={editing}
+            >
+              <Icon name="Pencil" size="sm" /> Editar
+            </button>
+          )}
+        </div>
+        {editing && (
+          <>
+            <button type="button" className="lk-btn lk-ghost lk-sm" onClick={addRow}>
+              <Icon name="Plus" size="sm" /> Linha
+            </button>
+            <button type="button" className="lk-btn lk-ghost lk-sm" onClick={addColumn}>
+              <Icon name="Plus" size="sm" /> Coluna
+            </button>
+            <button type="button" className="lk-btn lk-sm" disabled={!ctx.isDirty} onClick={() => void handleSave()}>
+              <Icon name="Check" size="sm" /> Salvar
+            </button>
+          </>
+        )}
+        <div style={{ flex: 1 }} />
+        <button
+          type="button"
+          className="lk-btn lk-ghost lk-sm"
+          onClick={() => ctx.ai.compose('Analise esta planilha e resuma os principais números e tendências.', { attachmentPath: ctx.descriptor.path })}
+        >
+          <Icon name="Sparkles" size="sm" /> Perguntar à IA
+        </button>
+        <a className="lk-btn lk-ghost lk-sm" href={downloadUrl} download={ctx.descriptor.name} style={{ textDecoration: 'none' }}>
+          <Icon name="Download" size="sm" /> Baixar
+        </a>
+      </div>
+
+      {sheets && sheets.length > 0 && !error ? (
+        <div style={tabsBarStyle} role="tablist" aria-label="Planilhas">
+          {sheets.map((sheet, index) => {
+            const active = index === activeSheet;
+            return (
+              <button
+                key={sheet.name}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveSheet(index)}
+                title={sheet.name}
+                style={{
+                  border: 0,
+                  borderTop: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
+                  background: active ? 'var(--lk-bg)' : 'transparent',
+                  color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                  padding: '0 14px',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: active ? 600 : 400,
+                  maxWidth: 220,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {sheet.name || `Planilha ${index + 1}`}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {loading ? (
+        <div style={messageStyle}>Carregando planilha…</div>
+      ) : error ? (
+        <div style={{ ...messageStyle, color: 'var(--lk-err)' }}>{error}</div>
+      ) : !sheets || sheets.length === 0 ? (
+        <div style={messageStyle}>Esta planilha está vazia.</div>
+      ) : (
+        <div style={tableWrapStyle}>
+          <table style={tableStyle}>
+            <thead>
+              <tr>
+                <th style={{ ...headCellStyle, left: 0, zIndex: 3, minWidth: 44 }} scope="col">
+                  #
+                </th>
+                {columns.map((col) => (
+                  <th key={`h-${col}`} style={headCellStyle} scope="col">
+                    {columnLetter(col)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRows.map((row, rowIndex) => {
+                const zebra = rowIndex % 2 === 1;
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: spreadsheet rows are positional; the grid remounts per sheet
+                  <tr key={`r-${rowIndex}`} style={{ background: zebra ? 'var(--lk-bg-2)' : 'transparent' }}>
+                    <th scope="row" style={rowHeadStyle}>
+                      {rowIndex + 1}
+                    </th>
+                    {columns.map((col) => (
+                      <td key={`c-${col}`} style={cellStyle}>
+                        {editing ? (
+                          <input
+                            style={inputStyle}
+                            value={formatCell(row[col] ?? '')}
+                            onChange={(event) => updateCell(rowIndex, col, event.target.value)}
+                            aria-label={`Célula ${columnLetter(col)}${rowIndex + 1}`}
+                          />
+                        ) : (
+                          <div style={cellTextStyle}>{formatCell(row[col] ?? '')}</div>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          {remainingRows > 0 ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}>
+              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setRowLimit((current) => current + ROW_LIMIT_STEP)}>
+                <Icon name="Plus" size="sm" />
+                <span>Mostrar mais ({remainingRows.toLocaleString('pt-BR')} restantes)</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default SpreadsheetViewer;

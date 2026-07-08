@@ -1,11 +1,11 @@
-import { type CSSProperties, useCallback, useMemo, useState } from 'react';
+import { type CSSProperties, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
-import { useMediaDevices } from '../hooks/useMediaDevices';
 import { useDesktopSources } from '../hooks/useDesktopSources';
+import { useMediaDevices } from '../hooks/useMediaDevices';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
 
 const overlayStyle: CSSProperties = {
@@ -226,6 +226,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
   );
 
   return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal backdrop that closes on click/Escape; inner dialog holds the accessible role
     <div style={overlayStyle} onClick={onClose} onKeyDown={handleKeyDown} role="presentation">
       <div
         style={modalStyle}
@@ -249,15 +250,12 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
           {/* Project selector */}
           <section>
             <div style={sectionLabelStyle}>Projeto</div>
-            <select
-              value={selectedProjectId}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              style={selectStyle}
-              aria-label="Selecionar projeto"
-            >
+            <select value={selectedProjectId} onChange={(e) => setSelectedProjectId(e.target.value)} style={selectStyle} aria-label="Selecionar projeto">
               <option value="">Selecione um projeto</option>
               {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
               ))}
             </select>
           </section>
@@ -298,9 +296,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
           ) : (
             <section>
               <div style={sectionLabelStyle}>Tela</div>
-              <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', padding: '8px 0' }}>
-                O navegador irá solicitar a seleção de tela ao iniciar a gravação.
-              </div>
+              <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', padding: '8px 0' }}>O navegador irá solicitar a seleção de tela ao iniciar a gravação.</div>
             </section>
           )}
 
@@ -318,12 +314,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
                 {audioDevices.map((device) => {
                   const selected = selectedMicIds.has(device.deviceId);
                   return (
-                    <button
-                      key={device.deviceId}
-                      type="button"
-                      onClick={() => toggleMic(device.deviceId)}
-                      style={selected ? micRowSelectedStyle : micRowStyle}
-                    >
+                    <button key={device.deviceId} type="button" onClick={() => toggleMic(device.deviceId)} style={selected ? micRowSelectedStyle : micRowStyle}>
                       <Icon name="Music" size="sm" style={{ color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
                       <span style={{ flex: 1, fontSize: 12.5, fontWeight: 500, color: 'var(--lk-fg)', textAlign: 'left' }}>
                         {device.label || `Microfone ${device.deviceId.slice(0, 6)}`}

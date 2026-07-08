@@ -1,4 +1,4 @@
-import { ToolRegistryAdapter } from '../../../../../../../src/server/lilka/tools/outbound/adapters/tool-registry.adapter';
+export {};
 
 describe('ToolRegistryAdapter', () => {
   let adapter: any;

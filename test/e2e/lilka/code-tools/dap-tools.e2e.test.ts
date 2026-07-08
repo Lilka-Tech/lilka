@@ -1,12 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
-import { setupCodeToolsE2E, teardownCodeToolsE2E, createFixture, getTool } from './setup';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { createFixture, getTool, setupCodeToolsE2E, teardownCodeToolsE2E } from './setup';
 
 describe('dap-tools', () => {
-  let fixturePath: string;
+  let _fixturePath: string;
 
   beforeAll(async () => {
     await setupCodeToolsE2E();
-    fixturePath = await createFixture('dap-test.js', 'console.log("hello");');
+    _fixturePath = await createFixture('dap-test.js', 'console.log("hello");');
   });
 
   afterAll(async () => {
@@ -21,7 +21,7 @@ describe('dap-tools', () => {
       expect(e.message).toContain('Session not found');
     }
   });
-  
+
   it('should disconnect cleanly', async () => {
     const tool = getTool('debug_disconnect');
     const result = await tool.execute({ sessionId: 'test-session' });

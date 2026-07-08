@@ -44,15 +44,14 @@ import { SkillRegistryCatalogSourceAdapter } from './outbound/adapters/catalog/s
 import { SkillsShCatalogSourceAdapter } from './outbound/adapters/catalog/skills-sh-catalog-source.adapter';
 
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
+import { SkillRepositoryAdapter } from './outbound/adapters/skill.repository.adapter';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
 import { SkillDirectoryScanner } from './outbound/adapters/skill-directory.scanner';
+import { SkillFileRepositoryAdapter } from './outbound/adapters/skill-file.repository.adapter';
 import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.adapter';
 import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.parser';
-import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
-
-import { SkillFileRepositoryAdapter } from './outbound/adapters/skill-file.repository.adapter';
 import { SkillGroupRepositoryAdapter } from './outbound/adapters/skill-group.repository.adapter';
-import { SkillRepositoryAdapter } from './outbound/adapters/skill.repository.adapter';
+import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([SkillEntity, SkillFileEntity, SkillGroupEntity])],

@@ -1,8 +1,8 @@
-import { describe, expect, it, mock, beforeEach } from 'bun:test';
-import { EstimateCostUseCase } from '@/server/lilka/models/domain/use-cases/estimate-cost.use-case';
-import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { randomUUID } from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
-import { randomUUID } from 'crypto';
+import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
+import { EstimateCostUseCase } from '@/server/lilka/models/domain/use-cases/estimate-cost.use-case';
 
 describe('EstimateCostUseCase', () => {
   let useCase: EstimateCostUseCase;

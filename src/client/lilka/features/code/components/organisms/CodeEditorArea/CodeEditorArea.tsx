@@ -1,11 +1,14 @@
 import { isCodeEditorShortcutTargetBlocked, resolveEditorShortcutAction, useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
 import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
-import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import { filesystemContent } from '../../../documents/filesystemContent';
+import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
+import { DocumentViewerHost } from '../DocumentViewerHost/DocumentViewerHost';
 import { createCodeEditorTabIconTargets } from './codeEditorTabIconTargets';
 
 const containerStyle: CSSProperties = {
@@ -47,14 +50,6 @@ interface CodeEditorAreaProps {
   workspaceChange?: CodeWorkspaceChange | null;
 }
 
-function filesystemContent(snapshot: unknown): string {
-  if (typeof snapshot === 'string') return snapshot;
-  if (!snapshot || typeof snapshot !== 'object') return '';
-  const value = snapshot as { content?: unknown; stringContent?: unknown };
-  if (typeof value.stringContent === 'string') return value.stringContent;
-  return typeof value.content === 'string' ? value.content : '';
-}
-
 /**
  * CodeEditorArea — re-skin of tabs + Monaco. Reuses `useEditorTabs`
  * (EditorContext) and `useMonacoEditor` from v0 so Monaco behaviour stays
@@ -65,6 +60,23 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   const utils = trpc.useUtils();
   const { openFiles, activeFilePath, setActiveFile, closeFiles, markDirty, markChangedOnDisk } = useEditorTabs();
   const { projectRoot, workspaceBoundaryRoot } = useProject();
+  const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
+  const isMonacoPath = useCallback(
+    (path: string) => forcedTextPaths.has(path) || resolveViewerStrategy(buildDocumentDescriptor(path)).loadMode === 'monaco-text',
+    [forcedTextPaths],
+  );
+  const activeDescriptor = useMemo(() => (activeFilePath ? buildDocumentDescriptor(activeFilePath) : null), [activeFilePath]);
+  const activeStrategy = useMemo(() => (activeDescriptor ? resolveViewerStrategy(activeDescriptor) : null), [activeDescriptor]);
+  const activeIsMonaco = !activeFilePath || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath);
+  const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
+  const handleOpenAsText = useCallback((path: string) => {
+    setForcedTextPaths((current) => {
+      if (current.has(path)) return current;
+      const next = new Set(current);
+      next.add(path);
+      return next;
+    });
+  }, []);
   const processedWorkspaceVersionRef = useRef<number | null>(null);
   const closeAllChordPendingRef = useRef(false);
   const closeAllChordTimerRef = useRef<number | null>(null);
@@ -102,6 +114,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
 
   useEffect(() => {
     if (!activeFilePath) return;
+    if (!activeIsMonaco) return;
     const file = openFiles.find((f) => f.path === activeFilePath);
     if (!file) return;
 
@@ -119,7 +132,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       .catch((error) => {
         console.error('Failed to read file:', error);
       });
-  }, [activeFilePath, getContent, monacoOpen, openFiles, workspaceBoundaryRoot]);
+  }, [activeFilePath, activeIsMonaco, getContent, monacoOpen, openFiles, workspaceBoundaryRoot]);
 
   useEffect(() => {
     if (!workspaceChange) return;
@@ -128,6 +141,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     const changedPaths = new Set(workspaceChange.changedPaths);
     for (const file of openFiles) {
       if (changedPaths.size > 0 && !changedPaths.has(file.path)) continue;
+      if (!isMonacoPath(file.path)) continue;
       if (file.isDirty) {
         if (!file.changedOnDisk) markChangedOnDisk(file.path, true);
         continue;
@@ -143,7 +157,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           markChangedOnDisk(file.path, true);
         });
     }
-  }, [markChangedOnDisk, markDirty, openFiles, replaceFileContent, workspaceBoundaryRoot, workspaceChange]);
+  }, [isMonacoPath, markChangedOnDisk, markDirty, openFiles, replaceFileContent, workspaceBoundaryRoot, workspaceChange]);
 
   const handleReloadFromDisk = useCallback(
     (e: MouseEvent, path: string, language: string) => {
@@ -197,7 +211,16 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
       window.alert(`Não foi possível salvar ${basename(activeFile.path)}.`);
     }
-  }, [activeFilePath, getContent, markChangedOnDisk, markDirty, openFiles, utils.gitStatusRouter.queryGitStatus, utils.gitStatusRouter.queryWorkspaceGitStatus, workspaceBoundaryRoot]);
+  }, [
+    activeFilePath,
+    getContent,
+    markChangedOnDisk,
+    markDirty,
+    openFiles,
+    utils.gitStatusRouter.queryGitStatus,
+    utils.gitStatusRouter.queryWorkspaceGitStatus,
+    workspaceBoundaryRoot,
+  ]);
 
   const handleClosePaths = useCallback(
     (paths: string[]) => {
@@ -245,6 +268,12 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
         return;
       }
 
+      // Non-Monaco viewers (e.g. the Markdown editor) own their save shortcut.
+      if (action === 'saveActiveFile' && activeFilePath && !isMonacoPath(activeFilePath)) {
+        resetCloseAllChord();
+        return;
+      }
+
       event.preventDefault();
       event.stopImmediatePropagation();
 
@@ -271,7 +300,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
 
     window.addEventListener('keydown', handleEditorShortcut, true);
     return () => window.removeEventListener('keydown', handleEditorShortcut, true);
-  }, [activeFilePath, handleClosePaths, handleSaveActiveFile, openFiles, primeCloseAllChord, resetCloseAllChord]);
+  }, [activeFilePath, handleClosePaths, handleSaveActiveFile, isMonacoPath, openFiles, primeCloseAllChord, resetCloseAllChord]);
 
   const handleCloseTab = useCallback(
     (e: MouseEvent, path: string) => {
@@ -400,7 +429,19 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
         ))}
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
-        <div ref={containerRef} style={{ flex: 1, minHeight: 0, display: openFiles.length === 0 ? 'none' : undefined }} />
+        <div ref={containerRef} style={{ flex: 1, minHeight: 0, display: openFiles.length === 0 || !activeIsMonaco ? 'none' : undefined }} />
+        {activeFilePath && !activeIsMonaco && activeStrategy && activeDescriptor && (
+          <DocumentViewerHost
+            key={activeFilePath}
+            path={activeFilePath}
+            descriptor={activeDescriptor}
+            strategy={activeStrategy}
+            boundaryRoot={workspaceBoundaryRoot}
+            isDirty={activeOpenFile?.isDirty ?? false}
+            onDirtyChange={(dirty) => markDirty(activeFilePath, dirty)}
+            onOpenAsText={() => handleOpenAsText(activeFilePath)}
+          />
+        )}
         {openFiles.length === 0 && (
           <div
             style={{

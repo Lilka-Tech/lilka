@@ -46,6 +46,10 @@ const config = defineConfig({
         target: 'http://localhost:3000',
         changeOrigin: true,
       },
+      '/api/workspace-asset': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
       '/api/trpc': {
         target: 'http://localhost:3001',
         changeOrigin: true,
@@ -63,6 +67,10 @@ const config = defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('monaco-editor')) return 'monaco-editor';
+          if (id.includes('pdfjs-dist')) return 'viewer-pdf';
+          if (id.includes('/xlsx/') || id.includes('node_modules/xlsx')) return 'viewer-spreadsheet';
+          if (id.includes('docx-preview') || id.includes('pptx-preview')) return 'viewer-office';
+          if (id.includes('@tiptap') || id.includes('prosemirror')) return 'viewer-richtext';
         },
       },
     },

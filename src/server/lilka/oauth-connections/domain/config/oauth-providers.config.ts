@@ -24,13 +24,7 @@ export const GOOGLE_OAUTH_CONFIG: OAuthProviderConfig = {
   authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
   tokenUrl: 'https://oauth2.googleapis.com/token',
   clientId: '', // Configured by user
-  scopes: [
-    'openid',
-    'profile',
-    'email',
-    'https://www.googleapis.com/auth/gmail.modify',
-    'https://www.googleapis.com/auth/gmail.send',
-  ],
+  scopes: ['openid', 'profile', 'email', 'https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/gmail.send'],
   codexBaseUrl: '',
 };
 
@@ -40,15 +34,7 @@ export const SLACK_OAUTH_CONFIG: OAuthProviderConfig = {
   authorizeUrl: 'https://slack.com/oauth/v2/authorize',
   tokenUrl: 'https://slack.com/api/oauth.v2.access',
   clientId: '', // Configured by user
-  scopes: [
-    'channels:history',
-    'channels:read',
-    'chat:write',
-    'search:read',
-    'users:read',
-    'im:history',
-    'im:write',
-  ],
+  scopes: ['channels:history', 'channels:read', 'chat:write', 'search:read', 'users:read', 'im:history', 'im:write'],
   codexBaseUrl: '',
 };
 
@@ -68,14 +54,7 @@ export const MICROSOFT_OAUTH_CONFIG: OAuthProviderConfig = {
   authorizeUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
   tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
   clientId: '', // Configured by user
-  scopes: [
-    'offline_access',
-    'User.Read',
-    'Mail.ReadWrite',
-    'Mail.Send',
-    'Calendars.ReadWrite',
-    'Chat.ReadWrite',
-  ],
+  scopes: ['offline_access', 'User.Read', 'Mail.ReadWrite', 'Mail.Send', 'Calendars.ReadWrite', 'Chat.ReadWrite'],
   codexBaseUrl: '',
 };
 
@@ -95,11 +74,7 @@ export const JIRA_OAUTH_CONFIG: OAuthProviderConfig = {
   authorizeUrl: 'https://auth.atlassian.com/authorize',
   tokenUrl: 'https://auth.atlassian.com/oauth/token',
   clientId: '', // Configured by user
-  scopes: [
-    'offline_access',
-    'read:jira-work',
-    'write:jira-work',
-  ],
+  scopes: ['offline_access', 'read:jira-work', 'write:jira-work'],
   codexBaseUrl: '',
 };
 

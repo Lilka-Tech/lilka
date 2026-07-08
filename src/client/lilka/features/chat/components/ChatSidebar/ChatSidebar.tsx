@@ -109,7 +109,6 @@ function getTargetFilterKey(conversation: ConversationListItemResponse): string 
   return conversation.targetId ? `${conversation.kind}:${conversation.targetId}` : '';
 }
 
-// biome-ignore lint/suspicious/noShadowRestructuringInBinding: Matches existing function signature
 function matchesConversationQuery(conversation: ConversationListItemResponse, targetIdentity: TargetIdentityMap, query: string): boolean {
   if (!query) return true;
   const target = getTargetLabel(conversation, targetIdentity);
@@ -178,11 +177,7 @@ export function ChatSidebar({ conversations, activeId, onSelect, targetIdentity 
   const targetOptions = useMemo(() => buildTargetOptions(conversations, targetIdentity), [conversations, targetIdentity]);
 
   return (
-    <WorkspaceSidebar
-      title="Chat"
-      icon="Chat"
-      ariaLabel="Lista de conversas"
-    >
+    <WorkspaceSidebar title="Chat" icon="Chat" ariaLabel="Lista de conversas">
       <div style={{ padding: '10px 10px 6px' }}>
         <div style={{ position: 'relative' }}>
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />

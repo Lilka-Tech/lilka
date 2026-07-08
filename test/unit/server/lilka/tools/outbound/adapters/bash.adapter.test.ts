@@ -1,4 +1,4 @@
-import { BashAdapter } from '../../../../../../../src/server/lilka/tools/outbound/adapters/bash.adapter';
+export {};
 
 describe('BashAdapter', () => {
   let adapter: any;

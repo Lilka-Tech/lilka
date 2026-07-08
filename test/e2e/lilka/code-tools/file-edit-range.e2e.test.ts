@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
-import { setupCodeToolsE2E, teardownCodeToolsE2E, createFixture, getTool } from './setup';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import * as fs from 'node:fs/promises';
+import { createFixture, getTool, setupCodeToolsE2E, teardownCodeToolsE2E } from './setup';
 
 describe('file-edit-range', () => {
   let fixturePath: string;
@@ -17,7 +17,7 @@ describe('file-edit-range', () => {
   it('should replace lines in a file', async () => {
     const tool = getTool('file_edit_range');
     const result = await tool.execute({ path: fixturePath, startLine: 2, endLine: 3, content: 'new-line2\nnew-line3' });
-    
+
     expect(result).toContain('Successfully replaced');
     const content = await fs.readFile(fixturePath, 'utf8');
     expect(content).toBe('line1\nnew-line2\nnew-line3\nline4');

@@ -1,4 +1,4 @@
-import { DiscoveryToolSetBuilder } from '../../../../../../../src/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
+export {};
 
 describe('DiscoveryToolSetBuilder', () => {
   let adapter: any;

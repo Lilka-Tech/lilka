@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
+import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from '@/server/lilka/messages/domain/services/conversation-generation-subscribe-guard.service';
 import {
   CONVERSATION_GENERATION_LOST_MESSAGE,
   CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE,
 } from '@/server/lilka/messages/domain/services/conversation-orphan.helper';
-import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ConversationGenerationSubscribeGuardService', () => {

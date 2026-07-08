@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
 const TRELLO_API_BASE = 'https://api.trello.com/1';
 
@@ -23,12 +23,7 @@ export class TrelloConnector extends ConnectorProviderContract {
     super();
   }
 
-  private async trelloRequest(
-    method: string,
-    path: string,
-    config: Record<string, unknown> = {},
-    body?: Record<string, unknown>,
-  ): Promise<any> {
+  private async trelloRequest(method: string, path: string, config: Record<string, unknown> = {}, body?: Record<string, unknown>): Promise<any> {
     const key = config.key || '';
     const token = config.token || '';
 
@@ -57,7 +52,7 @@ export class TrelloConnector extends ConnectorProviderContract {
     return res.json();
   }
 
-  async testConnection(accessToken: string, config?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
+  async testConnection(_accessToken: string, config?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
     try {
       await this.trelloRequest('GET', '/members/me/boards', config);
       return { ok: true };

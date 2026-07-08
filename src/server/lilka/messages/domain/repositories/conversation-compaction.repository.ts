@@ -1,7 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { type DeepPartial, Repository } from 'typeorm';
+import { type DeepPartial } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationCompactionEntity } from '../entities/conversation-compaction.entity';
 

@@ -12,11 +12,7 @@ export class SubscribeFolderChangesUseCase {
     private readonly fileValidation: FileValidationService,
   ) {}
 
-  async *execute(
-    folderPath: string,
-    signal?: AbortSignal,
-    options?: { recursive?: boolean; projectRoot?: string },
-  ): AsyncGenerator<boolean> {
+  async *execute(folderPath: string, signal?: AbortSignal, options?: { recursive?: boolean; projectRoot?: string }): AsyncGenerator<boolean> {
     this.logger.info({ folderPath, recursive: options?.recursive ?? false }, 'Subscribing folder changes');
 
     const validatedPath = await this.fileValidation.validatePath(folderPath, options?.projectRoot);

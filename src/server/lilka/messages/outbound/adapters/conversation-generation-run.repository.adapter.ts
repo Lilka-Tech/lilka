@@ -4,10 +4,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationGenerationRunEntity } from '../../domain/entities/conversation-generation-run.entity';
-import {
-  ConversationGenerationRunRepository,
-  type ConversationGenerationRunUpsert,
-} from '../../domain/repositories/conversation-generation-run.repository';
+import { ConversationGenerationRunRepository, type ConversationGenerationRunUpsert } from '../../domain/repositories/conversation-generation-run.repository';
 import type { ConversationGenerationStatus } from '../../domain/services/conversation-generation-run.service';
 
 @Injectable()
@@ -42,9 +39,7 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
       ...data,
       ...(data.conversationId ? { conversation: { id: data.conversationId } } : {}),
     };
-    const saved = existing
-      ? await this.repository.save({ ...existing, ...payload })
-      : await this.repository.save(this.repository.create(payload));
+    const saved = existing ? await this.repository.save({ ...existing, ...payload }) : await this.repository.save(this.repository.create(payload));
     this.logger.info('completed');
     return saved;
   }

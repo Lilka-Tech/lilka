@@ -2,15 +2,15 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
+import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
 import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
-import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
-import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/give-tool-call-permission.use-case';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
-import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/give-tool-call-permission.use-case';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
 
@@ -199,7 +199,12 @@ export class ImprovementProposalApplierService {
     if (!Array.isArray(value)) return [];
     return value
       .filter((item): item is { path: string; content: string } => {
-        return Boolean(item && typeof item === 'object' && typeof (item as { path?: unknown }).path === 'string' && typeof (item as { content?: unknown }).content === 'string');
+        return Boolean(
+          item &&
+            typeof item === 'object' &&
+            typeof (item as { path?: unknown }).path === 'string' &&
+            typeof (item as { content?: unknown }).content === 'string',
+        );
       })
       .map((item) => ({ path: item.path, content: item.content }));
   }

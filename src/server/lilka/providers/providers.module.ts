@@ -13,9 +13,8 @@ import { SyncAllModelsUseCase } from './domain/use-cases/sync-all-models.use-cas
 import { UpdateProviderUseCase } from './domain/use-cases/update-provider.use-case';
 import { ProviderRouter } from './inbound/routers/provider.router';
 import { ModelSyncAdapter } from './outbound/adapters/model-sync.adapter';
-import { ProvidersSeed } from './outbound/seed/provider.seed';
-
 import { ProvidersRepositoryAdapter } from './outbound/adapters/providers.repository.adapter';
+import { ProvidersSeed } from './outbound/seed/provider.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ProviderEntity]), ModelsModule],

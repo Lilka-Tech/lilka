@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import * as cron from 'node-cron';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
-import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
+import * as cron from 'node-cron';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
+import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { registerTools } from '../register-tool';
@@ -14,10 +14,7 @@ export const SCHEDULE_WORKSPACE_TOOL_NAMES = ['schedule_sleep', 'list_pending_sl
 const DEFAULT_RESUME_PROMPT = 'Continue where you left off.';
 const MAX_DELAY_MINUTES = 525_600;
 
-export function buildOneShotCronFromDelay(
-  delayMinutes: number,
-  timezone?: string,
-): { cronExpression: string; scheduledAt: string; timezone: string } {
+export function buildOneShotCronFromDelay(delayMinutes: number, timezone?: string): { cronExpression: string; scheduledAt: string; timezone: string } {
   if (!Number.isFinite(delayMinutes) || delayMinutes <= 0) {
     throw new Error('delayMinutes must be a positive number');
   }
@@ -236,11 +233,7 @@ export class ScheduleTools {
           if (!targetId && conversationId) {
             const triggers = await this.queryTriggersUseCase.execute();
             const match = triggers.find(
-              (trigger) =>
-                trigger.type === TriggerType.CRON &&
-                trigger.runOnce &&
-                trigger.conversationId === conversationId &&
-                trigger.isActive,
+              (trigger) => trigger.type === TriggerType.CRON && trigger.runOnce && trigger.conversationId === conversationId && trigger.isActive,
             );
             if (!match) {
               return WorkspaceToolResultHelper.fail({

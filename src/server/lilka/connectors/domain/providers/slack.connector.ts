@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
 const SLACK_API_BASE = 'https://slack.com/api';
 
@@ -23,11 +23,7 @@ export class SlackConnector extends ConnectorProviderContract {
     super();
   }
 
-  private async slackPost(
-    endpoint: string,
-    accessToken: string,
-    body: Record<string, unknown> = {},
-  ): Promise<any> {
+  private async slackPost(endpoint: string, accessToken: string, body: Record<string, unknown> = {}): Promise<any> {
     const url = `${SLACK_API_BASE}/${endpoint}`;
     this.logger.info(`Slack API POST ${endpoint}`);
 

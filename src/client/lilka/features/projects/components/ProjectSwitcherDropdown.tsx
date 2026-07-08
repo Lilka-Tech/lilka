@@ -15,6 +15,7 @@ const wrapperStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   pointerEvents: 'auto',
+  // biome-ignore lint/style/useNamingConvention: vendor-prefixed CSS property required by Electron drag regions
   WebkitAppRegion: 'no-drag',
 } as CSSProperties;
 

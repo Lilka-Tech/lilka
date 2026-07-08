@@ -1,1 +1,3 @@
-function test() { console.log("hello"); }
+function _test() {
+  console.log('hello');
+}

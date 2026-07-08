@@ -103,8 +103,6 @@ test.describe('Code: Git Status Decorations', () => {
   });
 
   test('folder containing modified file shows propagated status', async ({ page, projectDir }) => {
-    const { mkdirSync } = await import('node:fs');
-
     // Create a new file in src/ (which is already committed)
     writeFileSync(path.join(projectDir, 'src/new-in-src.ts'), 'export {};\n');
 

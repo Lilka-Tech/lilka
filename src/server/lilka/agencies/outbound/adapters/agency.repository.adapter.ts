@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial, QueryDeepPartialEntity, Repository, In } from 'typeorm';
+import { DeepPartial, In, QueryDeepPartialEntity, Repository } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyEntity } from '../../domain/entities/agency.entity';
 import { AgencyRepository } from '../../domain/repositories/agency.repository';
@@ -32,15 +32,7 @@ export class AgencyRepositoryAdapter implements AgencyRepository {
 
     const agency = await this.repository.findOne({
       where: { id },
-      relations: [
-        'parentAgency', 
-        'childAgencies', 
-        'steps', 
-        'steps.agent', 
-        'steps.subAgency', 
-        'steps.parallelChildren', 
-        'steps.parallelChildren.agent'
-      ],
+      relations: ['parentAgency', 'childAgencies', 'steps', 'steps.agent', 'steps.subAgency', 'steps.parallelChildren', 'steps.parallelChildren.agent'],
     });
 
     if (!agency) {
@@ -55,7 +47,7 @@ export class AgencyRepositoryAdapter implements AgencyRepository {
 
   async findAgenciesByIds(ids: UUID[]): Promise<AgencyEntity[]> {
     if (!ids || ids.length === 0) return [];
-    
+
     this.logger.info(`Querying ${ids.length} agencies by ids`);
 
     const agencies = await this.repository.find({

@@ -2,25 +2,24 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
+import { Repository } from 'typeorm';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
+import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { QueryRecordingsUseCase } from '@/server/lilka/recordings/domain/use-cases/query-recordings.use-case';
 import { RecordingsModule } from '@/server/lilka/recordings/recordings.module';
-import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 
 let app: NestFastifyApplication;
 let baseUrl: string;
 let createProject: CreateProjectUseCase;
-let updateProject: UpdateProjectUseCase;
+let _updateProject: UpdateProjectUseCase;
 let queryRecordings: QueryRecordingsUseCase;
 let recordingRepository: Repository<RecordingEntity>;
 
@@ -54,7 +53,7 @@ beforeAll(async () => {
   baseUrl = `http://127.0.0.1:${address.port}`;
 
   createProject = app.get(CreateProjectUseCase);
-  updateProject = app.get(UpdateProjectUseCase);
+  _updateProject = app.get(UpdateProjectUseCase);
   queryRecordings = app.get(QueryRecordingsUseCase);
   recordingRepository = app.get<Repository<RecordingEntity>>(getRepositoryToken(RecordingEntity));
 });
@@ -138,7 +137,10 @@ describe('Recordings E2E', () => {
 
     // Verify physical file of the expired recording is deleted from home directory
     const expiredFilePath = path.join(os.homedir(), '.lilka', 'recordings', project.id, uploadedRecord.filename);
-    const fileExists = await fs.stat(expiredFilePath).then(() => true).catch(() => false);
+    const fileExists = await fs
+      .stat(expiredFilePath)
+      .then(() => true)
+      .catch(() => false);
     expect(fileExists).toBe(false);
 
     // Cleanup: remove the remaining file too

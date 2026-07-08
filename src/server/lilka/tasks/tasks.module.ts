@@ -48,10 +48,9 @@ import { AgencyAdapter } from './outbound/adapters/agency.adapter';
 import { AgencyVersionQueryAdapter } from './outbound/adapters/agency-version-query.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
+import { TaskRepositoryAdapter } from './outbound/adapters/task.repository.adapter';
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
-
-import { TaskRepositoryAdapter } from './outbound/adapters/task.repository.adapter';
 
 @Module({
   imports: [

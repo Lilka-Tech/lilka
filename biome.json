@@ -83,8 +83,25 @@
             "noNonNullAssertion": "off",
             "useNamingConvention": "off"
           },
+          "complexity": {
+            "noStaticOnlyClass": "off"
+          },
           "correctness": {
             "useHookAtTopLevel": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/server/lilka/connectors/**", "src/server/lilka/dap/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "off"
+          },
+          "style": {
+            "noNonNullAssertion": "off",
+            "useNamingConvention": "off"
           }
         }
       }
@@ -113,6 +130,9 @@
       "includes": ["src/server/lilka/tools/outbound/tools/**"],
       "linter": {
         "rules": {
+          "suspicious": {
+            "noExplicitAny": "off"
+          },
           "style": {
             "useNamingConvention": "off"
           }

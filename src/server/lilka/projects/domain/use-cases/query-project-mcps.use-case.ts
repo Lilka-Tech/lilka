@@ -10,11 +10,9 @@ export interface ProjectMcpOutput {
 
 @Injectable()
 export class QueryProjectMcpsUseCase {
-  constructor(
-    private readonly mcpRepository: McpRepository,
-  ) {}
+  constructor(private readonly mcpRepository: McpRepository) {}
 
-  async execute(projectId: string): Promise<ProjectMcpOutput[]> {
+  async execute(_projectId: string): Promise<ProjectMcpOutput[]> {
     const mcps = await this.mcpRepository.findAll();
     return mcps.map((mcp) => ({
       id: mcp.id,

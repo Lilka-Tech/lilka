@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import type { VideoTranscriptionResult } from '@/server/lilka/tools/domain/services/transcription.service';
 import { TranscriptionService } from '@/server/lilka/tools/domain/services/transcription.service';
+import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 
 @Injectable()
 export class TranscriptionToolsProvider {
@@ -93,7 +93,7 @@ export class TranscriptionToolsProvider {
           `Arquivo: ${result.sourcePath}`,
           `Duração: ${result.metadata.durationSeconds ?? 'desconhecida'}s`,
           `Resolução: ${result.metadata.width ?? '?'}x${result.metadata.height ?? '?'}`,
-          `Áudio: ${result.metadata.hasAudio ? result.metadata.audioCodec ?? 'sim' : 'ausente'}`,
+          `Áudio: ${result.metadata.hasAudio ? (result.metadata.audioCodec ?? 'sim') : 'ausente'}`,
           `Modo: ${result.mode}`,
         ];
 

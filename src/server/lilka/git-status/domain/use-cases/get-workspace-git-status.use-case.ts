@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { PathHelper } from '@server/shared/helpers/path.helper';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { discoverGitRepositories } from '../../outbound/helpers/git-repo-discovery.helper';
+import { prefixGitPaths, prefixGitStatusEntries } from '../../outbound/helpers/git-workspace-status.helper';
 import { GitServiceContract } from '../contracts/git-service.contract';
 import type { GitStatusEntity } from '../entities/git-status.entity';
-import { discoverGitRepositories } from '../../outbound/helpers/git-repo-discovery.helper';
-import { prefixGitStatusEntries, prefixGitPaths } from '../../outbound/helpers/git-workspace-status.helper';
 
 @Injectable()
 export class GetWorkspaceGitStatusUseCase {

@@ -20,6 +20,7 @@ import { JsonTools } from '../tools/system/general/json.tools';
 import { MathTools } from '../tools/system/general/math.tools';
 import { GitToolsProvider } from '../tools/system/git/git.tools';
 import { LspToolsProvider } from '../tools/system/lsp/lsp.tools';
+import { OfficeToolsProvider } from '../tools/system/office/office.tools';
 
 function withExecuteIn(tools: Record<string, ToolDefinition>, executeIn: ToolExecuteIn): Record<string, ToolDefinition> {
   return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, { ...tool, executeIn }]));
@@ -44,6 +45,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly dapToolsProvider: DapToolsProvider,
     private readonly transcriptionToolsProvider: TranscriptionToolsProvider,
     private readonly browseCliToolsProvider: BrowseCliToolsProvider,
+    private readonly officeToolsProvider: OfficeToolsProvider,
   ) {
     this.tools = {
       ...this.httpToolsProvider.build(),
@@ -62,6 +64,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...this.lspToolsProvider.build(),
       ...this.dapToolsProvider.build(),
       ...this.browseCliToolsProvider.build(),
+      ...this.officeToolsProvider.build(),
       ...InstructionTools,
       ...MetaDiscoveryTools,
       ...withExecuteIn(SubagentTools, 'subagent'),

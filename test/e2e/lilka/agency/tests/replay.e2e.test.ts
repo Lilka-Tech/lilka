@@ -6,9 +6,7 @@ test.describe('Agency: Execution Replay', () => {
     const seed = await agencyApi.seed({
       agencyName: 'Replay Agency',
       agents: ['Replayer'],
-      steps: [
-        { name: 'Step1', order: 0, agentName: 'Replayer' }
-      ]
+      steps: [{ name: 'Step1', order: 0, agentName: 'Replayer' }],
     });
 
     await agencyApi.registerStepFixture(seed.stepIds.Step1, textResponse('First execution'));
@@ -19,7 +17,7 @@ test.describe('Agency: Execution Replay', () => {
 
     // Simulate replay/retry by running a new execution or relying on retry logic
     await agencyApi.registerStepFixture(seed.stepIds.Step1, textResponse('Second execution'));
-    
+
     // As a placeholder, we create a new task to simulate the replay behavior.
     const { id: replayTaskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Do something again');
     const result2 = await agencyApi.waitForTask(replayTaskId);

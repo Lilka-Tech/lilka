@@ -1,5 +1,4 @@
 import { type CSSProperties } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 
 export type ChatMode = 'meta' | 'agent' | 'agency';
 
@@ -12,7 +11,7 @@ export interface ChatModeSelectorProps {
   onEntityChange: (id: string) => void;
 }
 
-const triggerStyle: CSSProperties = {
+const _triggerStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 3,
@@ -55,7 +54,7 @@ const wrapperStyle: CSSProperties = {
   flexShrink: 0,
 };
 
-const MODE_LABELS: Record<ChatMode, string> = {
+const _MODE_LABELS: Record<ChatMode, string> = {
   meta: 'Meta',
   agent: 'Agente',
   agency: 'Agência',
@@ -88,7 +87,8 @@ export function ChatModeSelector({ mode, onModeChange, entities, selectedEntityI
           </option>
           {entities.map((entity) => (
             <option key={entity.id} value={entity.id}>
-              {entity.emoji ? `${entity.emoji} ` : ''}{entity.name}
+              {entity.emoji ? `${entity.emoji} ` : ''}
+              {entity.name}
             </option>
           ))}
         </select>

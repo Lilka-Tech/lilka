@@ -61,17 +61,19 @@ const PREF_TOGGLES = [
   { key: 'agencyCompleted', label: 'Agência concluída' },
 ] as const;
 
-const NOTIFICATION_TYPE_META: Record<string, { icon: IconName; label: string }> = {
-  task_completed: { icon: 'Check', label: 'Task concluída' },
-  task_failed: { icon: 'X', label: 'Task falhou' },
-  trigger_failed: { icon: 'Zap', label: 'Trigger falhou' },
-  agent_message: { icon: 'Prompt', label: 'Mensagem do agente' },
-  improvement_proposal: { icon: 'Sparkles', label: 'Proposta de melhoria' },
-  agency_completed: { icon: 'Agency', label: 'Agência concluída' },
-};
+// Keyed by the server's notification `type` values (snake_case), so the keys
+// are stored in a Map to keep them verbatim without violating naming rules.
+const NOTIFICATION_TYPE_META = new Map<string, { icon: IconName; label: string }>([
+  ['task_completed', { icon: 'Check', label: 'Task concluída' }],
+  ['task_failed', { icon: 'X', label: 'Task falhou' }],
+  ['trigger_failed', { icon: 'Zap', label: 'Trigger falhou' }],
+  ['agent_message', { icon: 'Prompt', label: 'Mensagem do agente' }],
+  ['improvement_proposal', { icon: 'Sparkles', label: 'Proposta de melhoria' }],
+  ['agency_completed', { icon: 'Agency', label: 'Agência concluída' }],
+]);
 
 function notificationMeta(type: string): { icon: IconName; label: string } {
-  return NOTIFICATION_TYPE_META[type] ?? { icon: 'Bell', label: 'Notificação' };
+  return NOTIFICATION_TYPE_META.get(type) ?? { icon: 'Bell', label: 'Notificação' };
 }
 
 export function InboxPage() {
@@ -149,13 +151,18 @@ export function InboxPage() {
           {notifications.map((n) => {
             const meta = notificationMeta(n.type);
             return (
-              <div
+              <button
+                type="button"
                 key={n.id}
-                style={{ ...cardStyle, background: n.read ? 'transparent' : 'var(--lk-accent-soft)' }}
+                style={{
+                  ...cardStyle,
+                  background: n.read ? 'transparent' : 'var(--lk-accent-soft)',
+                  font: 'inherit',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  width: '100%',
+                }}
                 onClick={() => openNotification(n)}
-                onKeyDown={(e) => e.key === 'Enter' && openNotification(n)}
-                role="button"
-                tabIndex={0}
               >
                 {!n.read && <span style={dotStyle} />}
                 <Icon name={meta.icon} size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)', flexShrink: 0 }} />
@@ -165,7 +172,7 @@ export function InboxPage() {
                   {n.description && <div style={descStyle}>{n.description}</div>}
                 </div>
                 <span style={metaStyle}>{relativeTime(n.createdAt)}</span>
-              </div>
+              </button>
             );
           })}
         </div>

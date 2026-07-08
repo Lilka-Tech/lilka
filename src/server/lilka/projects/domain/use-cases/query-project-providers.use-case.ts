@@ -1,7 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { ProjectRepository } from '../repositories/project.repository';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ProjectRepository } from '../repositories/project.repository';
 
 export interface ProjectProviderOutput {
   id: string;
@@ -24,13 +24,9 @@ export class QueryProjectProvidersUseCase {
     // Replacing N+1 with findByIds if available, or just keeping logic here but properly abstracted
     // First, let's ensure agentRepository has findAgentsByIds or fall back to Promise.all temporarily
     // until we refactor AgentRepository completely.
-    const agents = await this.agentRepository.findAgentsByIds
+    const agents = (await this.agentRepository.findAgentsByIds)
       ? await this.agentRepository.findAgentsByIds(project.linkedAgentIds as UUID[])
-      : await Promise.all(
-          project.linkedAgentIds.map((agentId) =>
-            this.agentRepository.findAgentById(agentId as UUID).catch(() => null)
-          )
-        );
+      : await Promise.all(project.linkedAgentIds.map((agentId) => this.agentRepository.findAgentById(agentId as UUID).catch(() => null)));
 
     const providerMap = new Map<string, ProjectProviderOutput>();
     for (const agent of agents) {

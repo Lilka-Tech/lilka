@@ -42,10 +42,15 @@ export function TemplatePicker({ projectId, onSelect }: TemplatePickerProps) {
   return (
     <div style={rowStyle}>
       {templates.map((t) => (
-        <div key={t.id} style={cardStyle} onClick={() => onSelect({ agentId: t.agentId, starterPrompt: t.starterPrompt })}>
+        <button
+          type="button"
+          key={t.id}
+          style={{ ...cardStyle, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+          onClick={() => onSelect({ agentId: t.agentId, starterPrompt: t.starterPrompt })}
+        >
           <div style={nameStyle}>{t.name}</div>
           {t.description && <div style={descStyle}>{t.description}</div>}
-        </div>
+        </button>
       ))}
     </div>
   );

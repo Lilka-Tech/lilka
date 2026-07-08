@@ -128,7 +128,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
       type: TaskType.AGENCY,
       agencyId,
       input: input.trim() || undefined,
-      attachments: attachments.map((a) => ({ path: a.path || (a.file as any)?.path || a.name, mimeType: a.mimeType })),
+      attachments: attachments.map((a) => ({ path: a.path || (a.file as { path?: string } | undefined)?.path || a.name, mimeType: a.mimeType })),
       autoStart,
       dependsOnTaskId: startMode === 'dependency' ? dependsOnTaskId : undefined,
       targetStepId: startMode === 'dependency' && targetStepId ? targetStepId : undefined,

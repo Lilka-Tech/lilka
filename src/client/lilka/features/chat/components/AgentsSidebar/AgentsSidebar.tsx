@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
@@ -40,7 +39,7 @@ function classifyAgent(agent: AgentSidebarItem): AgentGroupId {
   return 'user';
 }
 
-export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, onNewAgent, isLoading }: AgentsSidebarProps) {
+export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading }: AgentsSidebarProps) {
   const [query, setQuery] = useState('');
 
   const grouped = useMemo(() => {

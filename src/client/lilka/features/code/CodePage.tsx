@@ -270,6 +270,7 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   const [terminalPanelMounted, setTerminalPanelMounted] = useState(readStoredTerminalOpen);
   const [terminalFocusSignal, setTerminalFocusSignal] = useState(0);
   const [chatSidebarOpen, setChatSidebarOpen] = useState(() => readStoredOpenState(CODE_CHAT_SIDEBAR_OPEN_KEY, true));
+  const [aiComposeRequest, setAiComposeRequest] = useState<{ prompt?: string; attachmentPath?: string; nonce: number } | null>(null);
   const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
   const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
@@ -332,6 +333,16 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
+  useEffect(() => {
+    const handleCompose = (event: Event) => {
+      const detail = (event as CustomEvent<{ prompt?: string; attachmentPath?: string }>).detail ?? {};
+      setChatSidebarOpen(true);
+      setAiComposeRequest({ prompt: detail.prompt, attachmentPath: detail.attachmentPath, nonce: Date.now() });
+    };
+    window.addEventListener('lilka:ai:compose', handleCompose);
+    return () => window.removeEventListener('lilka:ai:compose', handleCompose);
+  }, []);
+
   const workspaceBoundaryRoot = projectScope && projectRoot ? projectRoot : undefined;
   const workspaceWatcherInput = useMemo(
     () => ({ path: projectRoot ?? '', recursive: true, projectRoot: workspaceBoundaryRoot }),
@@ -386,6 +397,8 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
       onClose={() => setChatSidebarOpen(false)}
       projectScope={projectScope}
       harnessConversationId={harnessConversationId}
+      composeRequest={aiComposeRequest}
+      onComposeHandled={() => setAiComposeRequest(null)}
     />
   ) : (
     <aside

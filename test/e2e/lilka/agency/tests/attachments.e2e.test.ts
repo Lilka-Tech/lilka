@@ -6,9 +6,7 @@ test.describe('Agency: Attachments', () => {
     const seed = await agencyApi.seed({
       agencyName: 'Attachment Agency',
       agents: ['Worker'],
-      steps: [
-        { name: 'Process', order: 0, agentName: 'Worker' }
-      ]
+      steps: [{ name: 'Process', order: 0, agentName: 'Worker' }],
     });
 
     await agencyApi.registerStepFixture(seed.stepIds.Process, textResponse('Processed attachment'));

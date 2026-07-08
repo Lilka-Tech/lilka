@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, type DeepPartial } from 'typeorm';
+import { type DeepPartial, Repository } from 'typeorm';
 import { ConnectorEntity } from '../../domain/entities/connector.entity';
-import { ConnectorsRepository, type ConnectorCreateData } from '../../domain/repositories/connectors.repository';
+import { type ConnectorCreateData, ConnectorsRepository } from '../../domain/repositories/connectors.repository';
 import type { ConnectorStatus } from '../../domain/types/connector.types';
 
 @Injectable()

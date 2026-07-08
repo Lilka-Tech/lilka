@@ -4,8 +4,8 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import type { StepExecutionRecord } from '../types/task.types';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
-import { canAutoResumeTaskAfterRestart, TASK_INTERRUPTED_BY_RESTART_MESSAGE } from './task-orphan.helper';
 import { TaskLiveEventService } from './task-live-event.service';
+import { canAutoResumeTaskAfterRestart, TASK_INTERRUPTED_BY_RESTART_MESSAGE } from './task-orphan.helper';
 
 /**
  * Re-dispatches orphaned tasks when the Nest application boots.

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
 const NOTION_API_BASE = 'https://api.notion.com/v1';
 const NOTION_VERSION = '2022-06-28';
@@ -32,12 +32,7 @@ export class NotionConnector extends ConnectorProviderContract {
     };
   }
 
-  private async notionFetch(
-    method: string,
-    path: string,
-    accessToken: string,
-    body?: Record<string, unknown>,
-  ): Promise<unknown> {
+  private async notionFetch(method: string, path: string, accessToken: string, body?: Record<string, unknown>): Promise<unknown> {
     const url = `${NOTION_API_BASE}${path}`;
     this.logger.info(`Notion API ${method} ${path}`);
 
@@ -126,11 +121,7 @@ export class NotionConnector extends ConnectorProviderContract {
             const includeChildren = args.include_children !== false;
 
             if (includeChildren) {
-              const blocks = await this.notionFetch(
-                'GET',
-                `/blocks/${args.page_id}/children?page_size=100`,
-                accessToken,
-              );
+              const blocks = await this.notionFetch('GET', `/blocks/${args.page_id}/children?page_size=100`, accessToken);
               return { page, blocks };
             }
 
@@ -159,8 +150,7 @@ export class NotionConnector extends ConnectorProviderContract {
             },
             properties: {
               type: 'object',
-              description:
-                'Page properties. For database parents, must match the database schema. For page parents, typically includes a "title" property.',
+              description: 'Page properties. For database parents, must match the database schema. For page parents, typically includes a "title" property.',
               additionalProperties: true,
             },
             children: {
@@ -171,11 +161,7 @@ export class NotionConnector extends ConnectorProviderContract {
           },
           required: ['parent', 'properties'],
         },
-        execute: async (args: {
-          parent: Record<string, unknown>;
-          properties: Record<string, unknown>;
-          children?: Record<string, unknown>[];
-        }) => {
+        execute: async (args: { parent: Record<string, unknown>; properties: Record<string, unknown>; children?: Record<string, unknown>[] }) => {
           if (!accessToken) throw new Error('Notion access token is required');
           try {
             const body: Record<string, unknown> = {
@@ -214,11 +200,7 @@ export class NotionConnector extends ConnectorProviderContract {
           },
           required: ['page_id', 'properties'],
         },
-        execute: async (args: {
-          page_id: string;
-          properties: Record<string, unknown>;
-          archived?: boolean;
-        }) => {
+        execute: async (args: { page_id: string; properties: Record<string, unknown>; archived?: boolean }) => {
           if (!accessToken) throw new Error('Notion access token is required');
           try {
             const body: Record<string, unknown> = { properties: args.properties };
@@ -325,10 +307,7 @@ export class NotionConnector extends ConnectorProviderContract {
     ];
   }
 
-  async testConnection(
-    accessToken: string,
-    _config?: Record<string, unknown>,
-  ): Promise<{ ok: boolean; error?: string }> {
+  async testConnection(accessToken: string, _config?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
     try {
       this.logger.info('Testing Notion connection via /v1/users/me');
       await this.notionFetch('GET', '/users/me', accessToken);

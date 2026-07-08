@@ -15,7 +15,7 @@ export class DapAdapter implements DapContract {
   async launch(strategy: 'node' | 'python', file: string): Promise<void> {
     this.logger.info(`Launching DAP adapter with strategy: ${strategy} for file: ${file}`);
     if (this.process) throw new Error('DAP session already launched');
-    
+
     if (strategy === 'node') {
       this.process = spawn('node', ['--inspect-brk', file]);
     } else if (strategy === 'python') {
@@ -28,7 +28,7 @@ export class DapAdapter implements DapContract {
     this.process.stderr?.on('data', (data: Buffer) => {
       this.logger.error(`DAP stderr: ${data.toString()}`);
     });
-    
+
     await this.sendRequest('initialize', {
       clientID: 'lilka-dap',
       adapterID: strategy,
@@ -43,17 +43,17 @@ export class DapAdapter implements DapContract {
       const length = parseInt(match[1], 10);
       const headerLength = match[0].length;
       if (this.buffer.length < headerLength + length) break;
-      
+
       const body = this.buffer.substring(headerLength, headerLength + length);
       this.buffer = this.buffer.substring(headerLength + length);
-      
+
       try {
         const msg = JSON.parse(body);
         if (msg.type === 'response' && this.callbacks.has(msg.request_seq)) {
           if (msg.success) {
-            this.callbacks.get(msg.request_seq)!.resolve(msg.body);
+            this.callbacks.get(msg.request_seq)?.resolve(msg.body);
           } else {
-            this.callbacks.get(msg.request_seq)!.reject(new Error(msg.message));
+            this.callbacks.get(msg.request_seq)?.reject(new Error(msg.message));
           }
           this.callbacks.delete(msg.request_seq);
         }
@@ -85,7 +85,7 @@ export class DapAdapter implements DapContract {
     this.logger.info(`Setting breakpoints in ${file} at lines ${lines.join(', ')}`);
     return this.sendRequest('setBreakpoints', {
       source: { path: file },
-      breakpoints: lines.map(line => ({ line }))
+      breakpoints: lines.map((line) => ({ line })),
     });
   }
 

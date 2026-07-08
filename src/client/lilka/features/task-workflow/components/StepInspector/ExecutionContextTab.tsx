@@ -41,10 +41,12 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {ctx.messages.map((msg, idx) => {
             if (msg.role === 'user') {
+              // biome-ignore lint/suspicious/noArrayIndexKey: read-only inspector list rendered once in stable order
               return <UserMsg key={idx} text={typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)} />;
             }
             return (
               <AgentMsg
+                // biome-ignore lint/suspicious/noArrayIndexKey: read-only inspector list rendered once in stable order
                 key={idx}
                 agentName="Model"
                 agentColor="var(--lk-accent)"
@@ -62,8 +64,8 @@ export const ExecutionContextTab: React.FC<ExecutionContextTabProps> = ({ step }
           <p style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Nenhuma ferramenta disponível.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {ctx.tools.map((t, idx) => (
-              <div key={idx} style={{ padding: 12, borderRadius: 8, background: 'var(--lk-bg)', border: '1px solid var(--lk-border)' }}>
+            {ctx.tools.map((t) => (
+              <div key={t.name} style={{ padding: 12, borderRadius: 8, background: 'var(--lk-bg)', border: '1px solid var(--lk-border)' }}>
                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)', marginBottom: 4 }}>{t.name}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)', marginBottom: 8 }}>{t.description}</div>
                 <pre
