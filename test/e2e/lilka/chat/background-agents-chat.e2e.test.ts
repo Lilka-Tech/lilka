@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test';
-import type { MockFixture } from './chat-fixture';
 import { expect, openAgentDraft, test } from './chat-fixture';
 
 const AGENT_NAME = 'Assistente Geral';

@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  ALL_PROVIDER_CONFIGS,
-  APPLE_INTELLIGENCE_CONFIG,
-} from '@/server/lilka/providers/outbound/seed/providers.config';
+import { ALL_PROVIDER_CONFIGS, APPLE_INTELLIGENCE_CONFIG } from '@/server/lilka/providers/outbound/seed/providers.config';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('APPLE_INTELLIGENCE_CONFIG', () => {

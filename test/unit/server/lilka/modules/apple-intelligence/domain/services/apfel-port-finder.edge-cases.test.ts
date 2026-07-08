@@ -1,4 +1,4 @@
-import { describe, expect, it, mock, spyOn, afterEach } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import * as net from 'node:net';
 import { ApfelPortFinder } from '@/server/lilka/apple-intelligence/domain/services/apfel-port-finder.service';
 

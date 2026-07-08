@@ -1,5 +1,4 @@
-import { describe, expect, it, mock, spyOn, afterEach } from 'bun:test';
-import * as child_process from 'node:child_process';
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { ApfelProcessManager } from '@/server/lilka/apple-intelligence/domain/services/apfel-process-manager.service';
 
 const mockLogger = { info: mock(() => {}), warn: mock(() => {}), debug: mock(() => {}) } as any;

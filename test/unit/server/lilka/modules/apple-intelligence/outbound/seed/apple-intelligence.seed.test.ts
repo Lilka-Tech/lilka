@@ -80,9 +80,7 @@ describe('AppleIntelligenceSeed', () => {
   });
 
   it('does not create provider when it already exists', async () => {
-    mockQueryProviders.execute.mockResolvedValue([
-      { id: 'existing-apple', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8080/v1' },
-    ]);
+    mockQueryProviders.execute.mockResolvedValue([{ id: 'existing-apple', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8080/v1' }]);
 
     const seed = createSeed();
     await seed.onApplicationBootstrap();
@@ -118,9 +116,7 @@ describe('AppleIntelligenceSeed', () => {
   });
 
   it('uses existing provider id for model sync when provider already exists', async () => {
-    mockQueryProviders.execute.mockResolvedValue([
-      { id: 'existing-id-123', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8082/v1' },
-    ]);
+    mockQueryProviders.execute.mockResolvedValue([{ id: 'existing-id-123', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8082/v1' }]);
 
     const seed = createSeed();
     await seed.onApplicationBootstrap();
