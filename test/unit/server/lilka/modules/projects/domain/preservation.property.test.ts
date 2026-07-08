@@ -105,7 +105,8 @@ describe('Preservation: Existing Operations Unchanged', () => {
           expect(err).toBeNull();
           expect(project).not.toBeNull();
           expect(project!.name).toBe(name);
-          expect(project!.emoji).toBe(emoji ?? null);
+          // Emoji is deprecated for projects: creation always persists null regardless of input.
+          expect(project!.emoji).toBeNull();
           expect(project!.description).toBe(description ?? null);
           expect(project!.id).toBeDefined();
           expect(typeof project!.id).toBe('string');
@@ -134,8 +135,9 @@ describe('Preservation: Existing Operations Unchanged', () => {
           });
 
           expect(updated.name).toBe(newName);
-          // Unmodified fields preserved
-          expect(updated.emoji).toBe('🚀');
+          // Emoji is deprecated for projects: it is always null (never persisted from input).
+          expect(updated.emoji).toBeNull();
+          // Unmodified description is preserved
           expect(updated.description).toBe('original desc');
           expect(updated.id).toBe(project!.id);
         }),

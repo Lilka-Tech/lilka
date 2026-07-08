@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { findDefaultChatAgent, isBuiltInChatAgent } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
-import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
@@ -139,7 +136,6 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
   const { conversations: globalConversations, create, isFetching: isFetchingGlobal } = useConversations({ surface: 'chat' });
   const { conversations: projectScopedConversations, isFetching: isFetchingProject } = useProjectConversations(projectScope?.projectId);
   const isFetchingConversations = projectScope ? isFetchingProject : isFetchingGlobal;
-  const { sidebarCollapsed, setSidebarCollapsed } = useWorkspaceChrome();
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, {
     staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS,
@@ -327,8 +323,6 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
       return (
         <ActiveChatPane
           conversation={active}
-          isSidebarCollapsed={sidebarCollapsed}
-          onExpandSidebar={() => setSidebarCollapsed(false)}
           onConversationDeleted={() => setActiveConversationId(null)}
           onToastInfo={showInfo}
           onToastError={showError}
@@ -355,8 +349,6 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
           await handleStartDraftSend(text, attachments, target);
           clearDraft('new');
         }}
-        isSidebarCollapsed={sidebarCollapsed}
-        onExpandSidebar={() => setSidebarCollapsed(false)}
         agents={agents}
         agencies={agencies}
         selectedAgentId={selectedAgentId}
@@ -391,8 +383,6 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
 
 interface ActiveChatPaneProps {
   conversation: ClientConversationListItem;
-  isSidebarCollapsed: boolean;
-  onExpandSidebar: () => void;
   onConversationDeleted: () => void;
   onToastInfo: (message: string) => void;
   onToastError: (message: string) => void;
@@ -418,8 +408,6 @@ interface ActiveChatPaneProps {
  */
 function ActiveChatPane({
   conversation,
-  isSidebarCollapsed,
-  onExpandSidebar,
   onConversationDeleted,
   onToastInfo,
   onToastError,
@@ -600,11 +588,6 @@ function ActiveChatPane({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-          {isSidebarCollapsed && (
-            <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista">
-              <Icon name="Menu" size="sm" />
-            </Button>
-          )}
           <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {conversation.title}
           </span>
@@ -720,8 +703,6 @@ function AgencyTaskComposer({
 
 interface EmptyStateProps {
   onSend: (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null) => void | Promise<void>;
-  isSidebarCollapsed: boolean;
-  onExpandSidebar: () => void;
   agents: ChatAgent[];
   agencies: ChatAgency[];
   selectedAgentId: string | null;
@@ -737,8 +718,6 @@ interface EmptyStateProps {
 
 function EmptyState({
   onSend,
-  isSidebarCollapsed,
-  onExpandSidebar,
   agents,
   agencies: _agencies,
   selectedAgentId,
@@ -782,11 +761,6 @@ function EmptyState({
           flexShrink: 0,
         }}
       >
-        {isSidebarCollapsed && (
-          <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista" style={{ marginRight: 10 }}>
-            <Icon name="Menu" size="sm" />
-          </Button>
-        )}
         <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)' }}>Nova conversa</span>
       </div>
       <div

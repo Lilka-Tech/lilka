@@ -2,9 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, type FindOptionsWhere, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationEntity } from '../../domain/entities/conversation.entity';
 import { ConversationRepository } from '../../domain/repositories/conversation.repository';
+
+const VALID_KINDS = new Set<string>(Object.values(ConversationKind));
+const VALID_SURFACES = new Set<string>(Object.values(ConversationSurface));
 
 @Injectable()
 export class ConversationRepositoryAdapter implements ConversationRepository {
@@ -103,6 +108,16 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     entity.messages = entity.messages ?? [];
 
     entity.messages.sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+
+    return this.normalizeEnums(entity);
+  }
+
+  // Legacy rows may hold enum values that no longer exist in the current schema
+  // (e.g. kind='goal'). Normalize on read so the strict Zod output schema keeps
+  // passing (no HTTP 500) and the client can render a known badge/surface.
+  private normalizeEnums(entity: ConversationEntity): ConversationEntity {
+    if (!VALID_KINDS.has(entity.kind)) entity.kind = ConversationKind.AGENT;
+    if (!VALID_SURFACES.has(entity.surface)) entity.surface = ConversationSurface.CHAT;
 
     return entity;
   }

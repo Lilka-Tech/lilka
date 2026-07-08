@@ -122,7 +122,8 @@ describe('Feature: chat-projects-agency-view, Property 1: Round-trip de criaçã
 
         // Round-trip: same values
         expect(queried.name).toBe(name);
-        expect(queried.emoji).toBe(emoji ?? null);
+        // Emoji is deprecated for projects: creation always persists null regardless of input.
+        expect(queried.emoji).toBeNull();
         expect(queried.description).toBe(description ?? null);
 
         // Valid UUID

@@ -27,6 +27,12 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
     const changes: MemoryExtractionChange[] = [];
     const source = `memory-manager.conversation.${input.conversationId}`;
     const activeScopes = new Map(input.scopes.map((scope) => [this.scopeKey(scope.scopeType, scope.scopeId ?? null), scope]));
+    const scopesByType = new Map<MemoryScopeType, MemoryExtractionToolSetInput['scopes']>();
+    for (const scope of input.scopes) {
+      const bucket = scopesByType.get(scope.scopeType) ?? [];
+      bucket.push(scope);
+      scopesByType.set(scope.scopeType, bucket);
+    }
 
     const tools: ToolSet = {
       // biome-ignore lint/style/useNamingConvention: LLM tool name
@@ -134,12 +140,17 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
         }),
         execute: async ({ memories }) => {
           const created: Array<{ id: UUID; title: string; scopeType: MemoryScopeType; scopeId: UUID | null }> = [];
+          const skipped: Array<{ scopeType: MemoryScopeType; scopeId: UUID | null; title: string }> = [];
           for (const item of memories) {
-            const scopeId = (item.scopeId as UUID | null | undefined) ?? null;
-            const scope = activeScopes.get(this.scopeKey(item.scopeType, scopeId));
+            const requestedScopeId = (item.scopeId as UUID | null | undefined) ?? null;
+            const scope = this.resolveActiveScope(activeScopes, scopesByType, item.scopeType, requestedScopeId);
             if (!scope) {
+              skipped.push({ scopeType: item.scopeType, scopeId: requestedScopeId, title: item.title });
               continue;
             }
+            // Use the active scope's id (not the model-supplied one) so an
+            // omitted/mismatched scopeId still lands on the correct scope.
+            const scopeId = (scope.scopeId as UUID | null | undefined) ?? null;
             const memory = await this.createMemoryUseCase.execute({
               title: item.title,
               content: item.content,
@@ -159,7 +170,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
             changes.push({ type: 'memory-created', id: memory.id, title: memory.title, scopeType: memory.scopeType, scopeId: memory.scopeId ?? null });
             created.push({ id: memory.id, title: memory.title, scopeType: memory.scopeType, scopeId: memory.scopeId ?? null });
           }
-          return { success: true, created };
+          return { success: true, created, ...(skipped.length ? { skipped } : {}) };
         },
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
@@ -256,5 +267,22 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
 
   private scopeKey(scopeType: MemoryScopeType, scopeId?: UUID | string | null): string {
     return `${scopeType}:${scopeId ?? ''}`;
+  }
+
+  // Resolves the active scope for a model-supplied memory item. Prefers an exact
+  // scopeType+scopeId match; when the model omits or mismatches the scopeId but
+  // exactly one active scope of that type exists, falls back to it so
+  // project/agency/agent memories are no longer silently discarded.
+  private resolveActiveScope(
+    activeScopes: Map<string, MemoryExtractionToolSetInput['scopes'][number]>,
+    scopesByType: Map<MemoryScopeType, MemoryExtractionToolSetInput['scopes']>,
+    scopeType: MemoryScopeType,
+    scopeId: UUID | null,
+  ): MemoryExtractionToolSetInput['scopes'][number] | undefined {
+    const exact = activeScopes.get(this.scopeKey(scopeType, scopeId));
+    if (exact) return exact;
+    const sameType = scopesByType.get(scopeType);
+    if (sameType && sameType.length === 1) return sameType[0];
+    return undefined;
   }
 }

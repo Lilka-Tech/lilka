@@ -64,12 +64,10 @@ const PRIMARY_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconNa
 export interface ProjectWorkspaceChromeProps {
   projectId: string;
   activeTab: ProjectWorkspaceTab;
-  chatSidebarOpen?: boolean;
-  onToggleChatSidebar?: () => void;
 }
 
-export function ProjectWorkspaceChrome({ projectId, activeTab, chatSidebarOpen, onToggleChatSidebar }: ProjectWorkspaceChromeProps) {
-  const { codeSidebarHidden, toggleCodeSidebarHidden, sidebarCollapsed, toggleSidebarCollapsed } = useWorkspaceChrome();
+export function ProjectWorkspaceChrome({ projectId, activeTab }: ProjectWorkspaceChromeProps) {
+  const { codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
 
   return (
     <header style={headerStyle}>
@@ -105,21 +103,8 @@ export function ProjectWorkspaceChrome({ projectId, activeTab, chatSidebarOpen, 
         ))}
       </nav>
 
-      {/* Right column — chat sidebar toggle */}
-      <div style={{ ...headerSideStyle, justifyContent: 'flex-end' }}>
-        {activeTab === 'chat' && onToggleChatSidebar && (
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label={chatSidebarOpen ? 'Ocultar conversas' : 'Mostrar conversas'}
-            aria-expanded={chatSidebarOpen}
-            onClick={onToggleChatSidebar}
-          >
-            <Icon name="PanelLeftOpen" size="sm" />
-          </Button>
-        )}
-      </div>
+      {/* Right column — reserved to keep the centered tab bar symmetric */}
+      <div style={{ ...headerSideStyle, justifyContent: 'flex-end' }} aria-hidden="true" />
     </header>
   );
 }

@@ -23,6 +23,9 @@ let browserWindowInstances: Array<{
 let allWindowsReturnValue: unknown[] = [];
 
 const mockApp = {
+  commandLine: {
+    appendSwitch: mock((_switch: string, _value?: string) => {}),
+  },
   whenReady: () =>
     new Promise<void>((resolve) => {
       resolveWhenReady = resolve;
@@ -245,10 +248,13 @@ describe('Electron Main Process', () => {
     function getDidAttachWebviewHandler(win: (typeof browserWindowInstances)[number]) {
       const call = win.webContents.on.mock.calls.find(([event]) => event === 'did-attach-webview');
       expect(call).toBeDefined();
-      return call?.[1] as (event: unknown, webContents: {
-        setWindowOpenHandler: Mock<(handler: (details: { url: string }) => { action: string }) => void>;
-        on: Mock<(event: string, handler: (...args: unknown[]) => void) => void>;
-      }) => void;
+      return call?.[1] as (
+        event: unknown,
+        webContents: {
+          setWindowOpenHandler: Mock<(handler: (details: { url: string }) => { action: string }) => void>;
+          on: Mock<(event: string, handler: (...args: unknown[]) => void) => void>;
+        },
+      ) => void;
     }
 
     it('opens external http(s) URLs in the system browser and denies new windows', async () => {

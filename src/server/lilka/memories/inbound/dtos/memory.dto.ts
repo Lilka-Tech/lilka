@@ -6,9 +6,13 @@ import type { MemoryScopeSettingEntity } from '../../domain/entities/memory-scop
 
 const JsonRecordSchema = z.record(z.string(), z.unknown());
 
+// Empty-string scopeId means "global/no target"; normalize it to null so the
+// uuid check does not reject callers (e.g. UI passing an unresolved projectId).
+const OptionalScopeIdSchema = z.preprocess((value) => (typeof value === 'string' && value.trim() === '' ? null : value), z.uuid().nullable().optional());
+
 export const MemoryScopeSchema = z.object({
   scopeType: z.enum(MemoryScopeType),
-  scopeId: z.uuid().nullable().optional(),
+  scopeId: OptionalScopeIdSchema,
 });
 
 export const QueryMemoryScopeSettingsSchema = MemoryScopeSchema.partial().optional();
