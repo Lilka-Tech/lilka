@@ -38,11 +38,12 @@ export default defineConfig({
     },
     {
       name: 'code',
-      // Cowork (Code) surface is project-scoped and its e2e harness was rewired
-      // for that. The agency realtime flow is verified green here; the remaining
-      // Code UI specs (editor/search/git/terminal/chat-agent/chat-panel) still
-      // carry legacy selector drift and are excluded until individually reworked.
-      testMatch: ['code/tests/chat-agency.e2e.test.ts', 'code/tests/chat-agent.e2e.test.ts'],
+      testMatch: [
+        'code/tests/chat-agency.e2e.test.ts',
+        'code/tests/chat-agent.e2e.test.ts',
+        'code/tests/editor.e2e.test.ts',
+        'code/tests/filesystem-watcher.e2e.test.ts',
+      ],
       use: { baseURL: 'http://localhost:5176' },
     },
   ],

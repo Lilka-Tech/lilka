@@ -1,13 +1,11 @@
 import { expect, test } from '../code-fixture';
+import { expandExplorerFolder } from '../helpers/code-ui';
 
 test.describe('Code: Search Panel', () => {
   test('opens search panel and finds text in files', async ({ page }) => {
-    // Switch to search panel via the activity bar search button
-    const searchButton = page.locator('[aria-label="Mostrar busca"]').or(page.locator('button[aria-pressed]').filter({ hasText: /search|busca/i }));
-    await searchButton.click();
+    await page.getByRole('button', { name: 'Buscar no projeto' }).click();
 
-    // The search input should be visible (mono font input)
-    const searchInput = page.locator('input[style*="monospace"], input[style*="mono"]').or(page.locator('input[placeholder*="Buscar"]'));
+    const searchInput = page.getByRole('textbox', { name: 'Buscar no projeto' });
     await expect(searchInput).toBeVisible({ timeout: 5000 });
 
     // Search for text that exists in src/main.ts
