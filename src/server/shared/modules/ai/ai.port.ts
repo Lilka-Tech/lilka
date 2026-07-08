@@ -126,5 +126,7 @@ export class AiPort {
     [ProviderName.OPENROUTER]: (modelName, apiKey) => createOpenRouter({ apiKey })(modelName),
 
     [ProviderName.OPENCODE]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
+
+    [ProviderName.APPLE_INTELLIGENCE]: (modelName, _apiKey, baseUrl) => createOpenAI({ apiKey: 'apple-intelligence-local', baseURL: baseUrl }).chat(modelName),
   };
 }
