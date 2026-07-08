@@ -7,9 +7,11 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { exitWhenOrphaned } from '../playwright-orphan-guard';
 import { createChatE2EServer } from './setup';
 
 async function main() {
+  exitWhenOrphaned();
   const { baseUrl } = await createChatE2EServer();
   console.log(`[chat-e2e] NestJS server running at ${baseUrl}`);
 

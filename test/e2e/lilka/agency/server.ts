@@ -1,9 +1,11 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { exitWhenOrphaned } from '../playwright-orphan-guard';
 import { createAgencyE2EServer } from './setup';
 
 async function main() {
+  exitWhenOrphaned();
   const { baseUrl } = await createAgencyE2EServer();
   console.log(`[agency-e2e] NestJS server running at ${baseUrl}`);
 
