@@ -12,6 +12,7 @@ import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
+import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
 import { BrowseSessionsModule } from './browse-sessions/browse-sessions.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
@@ -104,6 +105,7 @@ const DomainModules = [
   UserSettingsModule,
   DapModule,
   ConnectorsModule,
+  AppleIntelligenceModule,
 ];
 
 function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {

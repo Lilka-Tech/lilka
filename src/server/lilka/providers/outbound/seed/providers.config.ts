@@ -77,6 +77,11 @@ export const NVIDIA_NIM_CONFIG = {
   baseUrl: 'https://integrate.api.nvidia.com/v1',
 } as const;
 
+export const APPLE_INTELLIGENCE_CONFIG = {
+  name: ProviderName.APPLE_INTELLIGENCE,
+  baseUrl: 'http://localhost:8080/v1',
+} as const;
+
 export const ALL_PROVIDER_CONFIGS = [
   OPENCODE_CONFIG,
   OPENROUTER_CONFIG,

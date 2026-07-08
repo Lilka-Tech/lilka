@@ -21,4 +21,5 @@ export enum ProviderName {
   CEREBRAS = 'cerebras',
   SAMBANOVA = 'sambanova',
   NVIDIA_NIM = 'nvidia-nim',
+  APPLE_INTELLIGENCE = 'apple-intelligence',
 }
