@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
@@ -57,6 +57,19 @@ describe('FileValidationService', () => {
     await expect(service.validatePath(outsidePath, workspaceRoot)).rejects.toThrow('outside the workspace boundary');
 
     await rm(outsidePath, { force: true });
+  });
+
+  test('rejects symlink escapes outside projectRoot', async () => {
+    const outsideDir = await mkdtemp(join(tmpdir(), 'lilka-outside-'));
+    const outsideFile = join(outsideDir, 'secret.txt');
+    await writeFile(outsideFile, 'secret', 'utf-8');
+
+    const linkPath = join(workspaceRoot, 'escape-link');
+    await symlink(outsideFile, linkPath);
+
+    await expect(service.validatePath(linkPath, workspaceRoot)).rejects.toThrow('outside the workspace boundary');
+
+    await rm(outsideDir, { recursive: true, force: true });
   });
 
   test('rejects deleting protected directories', () => {

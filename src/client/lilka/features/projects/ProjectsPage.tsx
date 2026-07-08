@@ -12,7 +12,8 @@ import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { trpc } from '@/client/lilka/service';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { ProjectActionsMenu } from './components/ProjectActionsMenu';
-import { projectWorkspacePath } from './projectWorkspaceStorage';
+import { PROJECTS_CATALOG_SCOPE_LABEL } from './projectWorkspacePresentation';
+import { projectWorkspacePath, writeLastActiveProjectId } from './projectWorkspaceStorage';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
 
 const rootStyle: CSSProperties = {
@@ -254,7 +255,6 @@ export function ProjectsPage() {
   const { isAuthenticated, isLoading: authLoading, isAuthEnabled } = useAuth();
   const utils = trpc.useUtils();
   const importStartedRef = useRef(false);
-  const autoOpenAttemptedRef = useRef(false);
   const { projects, isLoading, isError, error, refetch, create } = useProjects();
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
@@ -268,24 +268,6 @@ export function ProjectsPage() {
       return haystack.includes(normalized);
     });
   }, [query, sortedProjects]);
-
-  // Auto-open the home project on first session visit
-  useEffect(() => {
-    if (isLoading || isError || autoOpenAttemptedRef.current) return;
-    autoOpenAttemptedRef.current = true;
-
-    // Only auto-open if this is the first visit in the session (not a "back" navigation)
-    const sessionKey = 'lilka:projects:visited';
-    if (sessionStorage.getItem(sessionKey)) return;
-    sessionStorage.setItem(sessionKey, '1');
-
-    // Find the home project: prefer one whose path looks like a home dir, then first
-    const homeProject = projects.find((p) => p.localFolderPath && /^(\/Users\/[^/]+|\/home\/[^/]+)$/.test(p.localFolderPath)) ?? projects[0];
-
-    if (homeProject) {
-      navigate(projectWorkspacePath(homeProject.id, 'chat'), { replace: true });
-    }
-  }, [isLoading, isError, projects, navigate]);
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;
@@ -305,6 +287,7 @@ export function ProjectsPage() {
         onSuccess: (created) => {
           showSuccess('Projeto criado');
           setCreateOpen(false);
+          writeLastActiveProjectId(created.id);
           navigate(projectWorkspacePath(created.id, 'chat'));
         },
         onError: (err) => showError(err.message ?? 'Erro ao criar projeto'),
@@ -315,6 +298,7 @@ export function ProjectsPage() {
 
   const handleOpenProject = useCallback(
     (projectId: string) => {
+      writeLastActiveProjectId(projectId);
       navigate(projectWorkspacePath(projectId, 'chat'));
     },
     [navigate],
@@ -364,10 +348,12 @@ export function ProjectsPage() {
               <div style={{ minWidth: 0 }}>
                 <div style={eyebrowStyle}>
                   <Icon name="FolderOpen" size="sm" />
-                  {projects.length} projeto(s)
+                  {PROJECTS_CATALOG_SCOPE_LABEL} · {projects.length} projeto(s)
                 </div>
                 <h2 style={titleStyle}>Projetos</h2>
-                <p style={descriptionStyle}>Selecione um projeto para abrir o workspace com Chat, Código, Arquivos e mais.</p>
+                <p style={descriptionStyle}>
+                  Catálogo global de workspaces. Abra um projeto para acessar Chat, Cowork, Gerenciar e Harness no escopo desse contexto.
+                </p>
               </div>
               <Button variant="accent" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen((value) => !value)}>
                 {createOpen ? 'Fechar criação' : 'Novo projeto'}

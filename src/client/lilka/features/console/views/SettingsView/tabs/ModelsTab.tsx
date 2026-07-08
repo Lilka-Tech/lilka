@@ -6,19 +6,23 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import {
+  countPendingMetadata,
+  formatContextWindow,
+  formatLastSyncLabel,
+  formatSyncSummary,
+  groupModelsWithinProvider,
+  type ModelListItem,
+  modelMetadataBadge,
+  modelMetadataStatus,
+} from '@/client/lilka/features/console/modelPresentation';
 import { trpc } from '@/client/lilka/service';
-
-type ModelItem = {
-  id: string;
-  name: string;
-  contextWindow?: number | null;
-  provider?: { id: string; name: string } | null;
-};
+import type { SyncAllModelsResult } from '@/server/lilka/providers/inbound/dtos/provider.dto';
 
 type ModelGroup = {
   key: string;
   providerName: string;
-  models: ModelItem[];
+  models: ModelListItem[];
 };
 
 const addModelGridStyle: CSSProperties = {
@@ -58,11 +62,6 @@ const modelMetaStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
 };
 
-const formatContextWindow = (contextWindow?: number | null) => {
-  if (!contextWindow || contextWindow <= 0) return 'contexto não informado';
-  return `${new Intl.NumberFormat('pt-BR').format(contextWindow)} tokens`;
-};
-
 const providerDisplayName = (providerName?: string | null) => {
   if (!providerName) return 'Sem provider';
   if (providerName === 'openai-account') return 'OpenAI (assinatura ChatGPT)';
@@ -74,14 +73,21 @@ export function ModelsTab() {
   const models = trpc.modelRouter.queryModels.useQuery();
   const providers = trpc.providerRouter.queryProviders.useQuery();
   const syncAll = trpc.providerRouter.syncAllModels.useMutation({
-    onSuccess: () => utils.modelRouter.queryModels.invalidate(),
+    onSuccess: (result) => {
+      setLastSyncAt(new Date());
+      setLastSyncResult(result);
+      void utils.modelRouter.queryModels.invalidate();
+    },
   });
   const createModel = trpc.modelRouter.createModel.useMutation({
     onSuccess: () => utils.modelRouter.queryModels.invalidate(),
   });
   const [providerId, setProviderId] = useState('');
   const [modelName, setModelName] = useState('');
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  const [lastSyncResult, setLastSyncResult] = useState<SyncAllModelsResult | null>(null);
   const [collapsedProviders, setCollapsedProviders] = useState<Set<string>>(() => new Set());
+  const [collapsedExperimental, setCollapsedExperimental] = useState<Set<string>>(() => new Set());
 
   const toggleProvider = (providerKey: string) => {
     setCollapsedProviders((current) => {
@@ -99,7 +105,7 @@ export function ModelsTab() {
   const modelGroups = useMemo<ModelGroup[]>(() => {
     const providerOrder = new Map(availableProviders.map((provider, index) => [provider.id, index]));
     const fallbackProviderOrder = Number.MAX_SAFE_INTEGER;
-    const rawModels = (models.data ?? []) as unknown as ModelItem[];
+    const rawModels = (models.data ?? []) as unknown as ModelListItem[];
     const sortedModels = rawModels
       .map((model, index) => ({ index, model }))
       .sort((left, right) => {
@@ -151,7 +157,16 @@ export function ModelsTab() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 600, fontSize: 13 }}>Modelos disponíveis</div>
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Sincroniza providers configurados e contas OAuth conectadas, incluindo ChatGPT.</div>
+          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+            Sincroniza providers configurados e contas OAuth conectadas, incluindo ChatGPT.
+            {lastSyncAt ? (
+              <>
+                {' '}
+                {formatLastSyncLabel(lastSyncAt)}
+                {lastSyncResult ? ` · ${formatSyncSummary(lastSyncResult.synced, lastSyncResult.failed.length)}` : null}
+              </>
+            ) : null}
+          </div>
         </div>
         <Button variant="default" size="sm" onClick={() => syncAll.mutate()} disabled={syncAll.isPending} leftIcon={<Icon name="Refresh" size="sm" />}>
           {syncAll.isPending ? 'Sincronizando...' : 'Sincronizar'}
@@ -198,7 +213,8 @@ export function ModelsTab() {
         </InlineStatus>
       ) : syncAll.isSuccess ? (
         <InlineStatus tone="success" compact>
-          Sincronização concluída. A lista de modelos foi atualizada.
+          Sincronização concluída.{' '}
+          {lastSyncResult ? formatSyncSummary(lastSyncResult.synced, lastSyncResult.failed.length) : 'A lista de modelos foi atualizada.'}
         </InlineStatus>
       ) : null}
       {createModel.isError ? (
@@ -214,6 +230,9 @@ export function ModelsTab() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {modelGroups.map((group) => {
           const expanded = !collapsedProviders.has(group.key);
+          const pendingCount = countPendingMetadata(group.models);
+          const sections = groupModelsWithinProvider(group.models);
+          const experimentalCollapsed = collapsedExperimental.has(group.key);
 
           return (
             <div
@@ -253,33 +272,103 @@ export function ModelsTab() {
                   {group.providerName}
                 </div>
                 <Chip tone="default">{group.models.length} modelos</Chip>
+                {pendingCount > 0 ? <Chip tone="info">{pendingCount} pendentes</Chip> : null}
               </button>
 
               {expanded
-                ? group.models.map((m, index) => (
-                    <div
-                      key={m.id}
-                      id={index === 0 ? `model-group-${group.key}` : undefined}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        padding: '8px 10px',
-                        borderTop: index === 0 ? 'none' : '1px solid var(--lk-border)',
-                        minWidth: 0,
-                      }}
-                    >
-                      <Icon name="Model" size="sm" />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div title={m.name} style={{ ...textBreakStyle, fontSize: 12.5, fontWeight: 500 }}>
-                          {m.name}
+                ? sections.map((section, sectionIndex) => {
+                    const isExperimental = section.bucket === 'experimental';
+                    const sectionExpanded = !isExperimental || !experimentalCollapsed;
+
+                    return (
+                      <div key={`${group.key}-${section.bucket}`} style={{ display: 'grid' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '6px 10px',
+                            borderTop: sectionIndex === 0 ? 'none' : '1px solid var(--lk-border)',
+                            background: 'color-mix(in srgb, var(--lk-panel) 55%, transparent)',
+                          }}
+                        >
+                          {isExperimental ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCollapsedExperimental((current) => {
+                                  const next = new Set(current);
+                                  if (next.has(group.key)) next.delete(group.key);
+                                  else next.add(group.key);
+                                  return next;
+                                })
+                              }
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                border: 0,
+                                background: 'transparent',
+                                cursor: 'pointer',
+                                padding: 0,
+                                fontFamily: 'inherit',
+                                color: 'inherit',
+                                flex: 1,
+                                textAlign: 'left',
+                              }}
+                            >
+                              <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-3)', transform: sectionExpanded ? 'rotate(90deg)' : undefined }} />
+                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-3)' }}>{section.label}</span>
+                              <Chip tone="default">{section.models.length}</Chip>
+                            </button>
+                          ) : (
+                            <>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-3)', flex: 1 }}>{section.label}</span>
+                              <Chip tone="default">{section.models.length}</Chip>
+                            </>
+                          )}
                         </div>
-                        <div className="lk-mono" title={formatContextWindow(m.contextWindow)} style={modelMetaStyle}>
-                          {formatContextWindow(m.contextWindow)}
-                        </div>
+
+                        {sectionExpanded
+                          ? section.models.map((m, index) => {
+                              const metadataStatus = modelMetadataStatus(m);
+                              const metadata = modelMetadataBadge(metadataStatus);
+                              const contextLabel = formatContextWindow(m.contextWindow);
+
+                              return (
+                                <div
+                                  key={m.id}
+                                  id={sectionIndex === 0 && index === 0 ? `model-group-${group.key}` : undefined}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 10,
+                                    padding: '8px 10px',
+                                    borderTop: '1px solid var(--lk-border)',
+                                    minWidth: 0,
+                                  }}
+                                >
+                                  <Icon name="Model" size="sm" />
+                                  <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                                      <div title={m.name} style={{ ...textBreakStyle, fontSize: 12.5, fontWeight: 500, flex: 1 }}>
+                                        {m.name}
+                                      </div>
+                                      <Chip tone={metadata.tone}>{metadata.label}</Chip>
+                                    </div>
+                                    {contextLabel ? (
+                                      <div className="lk-mono" title={contextLabel} style={modelMetaStyle}>
+                                        {contextLabel}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              );
+                            })
+                          : null}
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 : null}
             </div>
           );

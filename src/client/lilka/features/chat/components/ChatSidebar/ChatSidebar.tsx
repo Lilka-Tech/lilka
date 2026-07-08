@@ -1,15 +1,19 @@
 import { type CSSProperties, useMemo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConversationKindBadge } from '@/client/lilka/components/atoms/ConversationKindBadge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { DRAFT_CONVERSATION_ID, isPlaceholderConversation, placeholderStatusLabel } from '@/client/lilka/features/chat/conversationPresentation';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];
   activeId: string | null;
+  draftOpen?: boolean;
   onSelect: (id: string) => void;
+  onNewConversation?: () => void;
   targetIdentity: TargetIdentityMap;
 }
 
@@ -52,8 +56,18 @@ function bucketConversations(conversations: ConversationListItemResponse[]): Con
   const sections = new Map<string, ConversationSection>();
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
+  const placeholders: ConversationListItemResponse[] = [];
+  const activeConversations: ConversationListItemResponse[] = [];
 
   for (const conversation of conversations) {
+    if (isPlaceholderConversation(conversation)) {
+      placeholders.push(conversation);
+      continue;
+    }
+    activeConversations.push(conversation);
+  }
+
+  for (const conversation of activeConversations) {
     const updatedAt = toDate(conversation.updatedAt);
     const updated = updatedAt.getTime();
     const section = getConversationSection(updatedAt, (now - updated) / dayMs);
@@ -62,7 +76,11 @@ function bucketConversations(conversations: ConversationListItemResponse[]): Con
     sections.set(section.key, current);
   }
 
-  return [...sections.values()];
+  const ordered = [...sections.values()];
+  if (placeholders.length > 0) {
+    ordered.unshift({ key: 'placeholders', label: 'Sem mensagens', items: placeholders });
+  }
+  return ordered;
 }
 
 function getConversationSection(date: Date, diffDays: number): Omit<ConversationSection, 'items'> {
@@ -142,6 +160,8 @@ function renderConversationRow(
   onSelect: (id: string) => void,
 ) {
   const target = getTargetLabel(conversation, targetIdentity);
+  const statusHint = placeholderStatusLabel(conversation);
+  const muted = isPlaceholderConversation(conversation);
   return (
     <li key={conversation.id} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -152,6 +172,8 @@ function renderConversationRow(
           emoji={targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.emoji}
           when={formatWhen(conversation.updatedAt)}
           kind={conversation.kind}
+          statusHint={statusHint}
+          muted={muted}
           active={conversation.id === activeId}
           onClick={() => onSelect(conversation.id)}
         />
@@ -161,7 +183,26 @@ function renderConversationRow(
   );
 }
 
-export function ChatSidebar({ conversations, activeId, onSelect, targetIdentity }: ChatSidebarProps) {
+function renderDraftRow(activeId: string | null, onSelect: (id: string) => void) {
+  return (
+    <li key={DRAFT_CONVERSATION_ID} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <ConvItem
+          id={DRAFT_CONVERSATION_ID}
+          title="Nova conversa"
+          agentOrAgencyName="Escolha agente ou agência"
+          when="rascunho"
+          kind="agent"
+          statusHint="Rascunho"
+          active={activeId === DRAFT_CONVERSATION_ID}
+          onClick={() => onSelect(DRAFT_CONVERSATION_ID)}
+        />
+      </div>
+    </li>
+  );
+}
+
+export function ChatSidebar({ conversations, activeId, draftOpen = false, onSelect, onNewConversation, targetIdentity }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
   const [targetFilter, setTargetFilter] = useState('all');
 
@@ -177,7 +218,18 @@ export function ChatSidebar({ conversations, activeId, onSelect, targetIdentity 
   const targetOptions = useMemo(() => buildTargetOptions(conversations, targetIdentity), [conversations, targetIdentity]);
 
   return (
-    <WorkspaceSidebar title="Chat" icon="Chat" ariaLabel="Lista de conversas">
+    <WorkspaceSidebar
+      title="Chat"
+      icon="Chat"
+      ariaLabel="Lista de conversas"
+      headerAccessory={
+        onNewConversation ? (
+          <Button variant="ghost" size="sm" iconOnly onClick={onNewConversation} aria-label="Nova conversa" style={{ height: 28, width: 28 }}>
+            <Icon name="Plus" size="sm" />
+          </Button>
+        ) : undefined
+      }
+    >
       <div style={{ padding: '10px 10px 6px' }}>
         <div style={{ position: 'relative' }}>
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
@@ -223,9 +275,15 @@ export function ChatSidebar({ conversations, activeId, onSelect, targetIdentity 
       )}
 
       <div style={{ padding: '6px 8px 10px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }} aria-live="polite">
+        {(draftOpen || onNewConversation) && (
+          <section aria-label="Rascunho">
+            <div style={{ ...sectionHeaderStyle, paddingTop: 8 }}>Rascunho</div>
+            <ul style={{ display: 'flex', flexDirection: 'column', gap: 2, margin: 0, padding: 0, listStyle: 'none' }}>{renderDraftRow(activeId, onSelect)}</ul>
+          </section>
+        )}
         {sections.map((section, sectionIndex) => (
           <section key={section.key} aria-label={section.label}>
-            <div style={{ ...sectionHeaderStyle, paddingTop: sectionIndex > 0 ? 14 : 8 }}>{section.label}</div>
+            <div style={{ ...sectionHeaderStyle, paddingTop: sectionIndex > 0 || draftOpen || onNewConversation ? 14 : 8 }}>{section.label}</div>
             <ul style={{ display: 'flex', flexDirection: 'column', gap: 2, margin: 0, padding: 0, listStyle: 'none' }}>
               {section.items.map((conversation) => renderConversationRow(conversation, activeId, targetIdentity, onSelect))}
             </ul>

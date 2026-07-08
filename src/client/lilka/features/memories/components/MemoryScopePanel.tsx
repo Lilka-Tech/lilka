@@ -7,7 +7,15 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { useMemoryNameMaps } from '../hooks/useMemoryNameMaps';
-import { formatScopeLabel, memoryEntryStyle, memoryLabelStyle, scopeInjectionHints, scopeTypeLabels } from '../memoryUiShared';
+import {
+  formatScopeLabel,
+  MEMORY_MANAGER_AGENT_NAME,
+  memoryEntryStyle,
+  memoryGranularProductHint,
+  memoryLabelStyle,
+  scopeInjectionHints,
+  scopeTypeLabels,
+} from '../memoryUiShared';
 import { MemoryExplainerCard } from './MemoryExplainerCard';
 import { MemoryInjectionPreview } from './MemoryInjectionPreview';
 
@@ -202,7 +210,13 @@ export function MemoryScopeDetail({
             </div>
           </>
         ) : (
-          <InlineStatus compact>O Memory Manager ainda não consolidou uma memória principal para este escopo.</InlineStatus>
+          <EmptyState
+            icon={Brain}
+            title="Memória principal ainda não consolidada"
+            description={`O ${MEMORY_MANAGER_AGENT_NAME} gera diretrizes a partir das entradas granulares. Converse com agentes neste escopo e aguarde a próxima consolidação agendada.`}
+            density="inline"
+            role="note"
+          />
         )}
       </div>
 
@@ -212,7 +226,7 @@ export function MemoryScopeDetail({
           <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>{memories.length} entradas</span>
         </div>
         <InlineStatus compact style={{ marginBottom: 10 }}>
-          Leitura apenas. Agentes buscam entradas adicionais com <code>query_memories</code>. Uma amostra entra no prompt automaticamente.
+          {memoryGranularProductHint}
         </InlineStatus>
         {memoriesQuery.isLoading && <InlineStatus>Carregando memórias granulares…</InlineStatus>}
         {memoriesQuery.isError && <InlineStatus tone="error">Não foi possível carregar memórias.</InlineStatus>}
@@ -220,8 +234,9 @@ export function MemoryScopeDetail({
           <EmptyState
             icon={Brain}
             title="Sem memórias granulares"
-            description="O Memory Manager ainda não registrou fatos ou correções para este escopo."
+            description={`Nenhum fato ou correção registrado ainda. Inicie conversas neste escopo para o ${MEMORY_MANAGER_AGENT_NAME} extrair contexto após cada sessão.`}
             density="inline"
+            role="note"
           />
         )}
         <div style={{ display: 'grid', gap: 8 }}>

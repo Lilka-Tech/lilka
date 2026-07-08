@@ -7,6 +7,7 @@ import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityI
 import { Stat } from '@/client/lilka/components/molecules/Stat';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { getAgentExecutionLabel, getAgentRoleLabel, isAcpAgent, isMissingLlmModel } from '@/client/lilka/features/agents/agentPresentation';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -32,13 +33,6 @@ const TABS: TopBarTabDef[] = [
 ];
 
 const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch']);
-
-function getAgentRoleLabel(agent: AgentResponse): string {
-  if (agent.type === 'system') return 'sistema';
-  if (agent.type === 'acp') return 'ACP';
-  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'Lilka';
-  return 'usuário';
-}
 
 function isProtectedAgent(agent: AgentResponse): boolean {
   return agent.type === 'system' || LILKA_ASSISTANT_NAMES.has(agent.name);
@@ -125,8 +119,19 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
       if (created?.id) onSelectAgent?.(created.id);
     },
   });
-  const saveLabel = saveController.status === 'saving' ? 'Salvando...' : saveController.status === 'saved' ? 'Salvo' : 'Salvar alterações';
+  const canSave = saveController.status === 'dirty' || saveController.status === 'error';
+  const saveLabel =
+    saveController.status === 'saving'
+      ? 'Salvando...'
+      : saveController.status === 'dirty'
+        ? 'Salvar alterações'
+        : saveController.status === 'error'
+          ? 'Tentar salvar'
+          : 'Salvo';
   const protectedAgent = isProtectedAgent(agent);
+  const acpAgent = isAcpAgent(agent);
+  const executionLabel = getAgentExecutionLabel(agent);
+  const missingModel = isMissingLlmModel(agent);
   const handleDuplicate = () => {
     duplicateAgent.mutate(buildAgentDuplicateInput(agent));
   };
@@ -153,17 +158,18 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
         right={
           <div style={topBarRightStyle}>
             <div style={headerStatsStyle}>
-              <Stat label="skills" value={(agent as unknown as { skills?: unknown[] }).skills?.length ?? 0} />
-              <Stat label="ferramentas" value={(agent.toolCallPermissions ?? []).length} />
-              <Stat label="modelo" value={(agent.model?.name as string) ?? 'Sem modelo'} />
+              <Stat label={acpAgent ? 'execução' : 'modelo'} value={executionLabel} tone={missingModel ? 'warn' : undefined} />
             </div>
             <div style={actionGroupStyle}>
               <Button
-                variant="primary"
+                variant={canSave ? 'primary' : 'default'}
                 size="sm"
-                leftIcon={<Icon name="Check" size="sm" />}
-                disabled={saveController.status === 'saving'}
-                title={saveController.error ?? 'Salva as alterações pendentes deste agente'}
+                leftIcon={<Icon name={canSave ? 'Check' : 'Clock'} size="sm" />}
+                disabled={!canSave || saveController.status === 'saving'}
+                title={
+                  saveController.error ??
+                  (canSave ? 'Salva as alterações pendentes deste agente' : 'Nenhuma alteração pendente — edições são salvas automaticamente')
+                }
                 onClick={saveController.flush}
               >
                 {saveLabel}

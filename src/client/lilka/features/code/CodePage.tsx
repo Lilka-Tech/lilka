@@ -176,7 +176,7 @@ const mobileToolbarButtonStyle: CSSProperties = {
   flex: '0 0 auto',
 };
 
-function Landing({ onSelect }: { onSelect?: (path: string) => void }) {
+function Landing({ onSelect, projectScope = null }: { onSelect?: (path: string) => void; projectScope?: ProjectScopedPageProps['projectScope'] }) {
   const { setProjectRoot } = useProject();
   const [showBrowser, setShowBrowser] = useState(false);
   const [manualPath, setManualPath] = useState('');
@@ -214,8 +214,12 @@ function Landing({ onSelect }: { onSelect?: (path: string) => void }) {
 
       <EmptyState
         icon="CodeM"
-        title="Lilka Code"
-        description="Abra um projeto para editar arquivos, usar terminal e conversar com agentes no mesmo workspace."
+        title={projectScope ? `Cowork · ${projectScope.project.name}` : 'Lilka Code'}
+        description={
+          projectScope
+            ? 'Este projeto ainda não tem uma pasta local vinculada. Escolha a pasta do repositório para abrir arquivos, terminal e chat no mesmo workspace.'
+            : 'Abra um projeto para editar arquivos, usar terminal e conversar com agentes no mesmo workspace.'
+        }
         density="fill"
         actions={[{ label: 'Escolher pasta', variant: 'primary', onClick: () => setShowBrowser(true) }]}
       >
@@ -258,11 +262,10 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [harnessConversationId, setHarnessConversationId] = useState<string | null>(null);
   const utils = trpc.useUtils();
-  const { projectRoot: globalProjectRoot, setProjectRoot } = useProject();
-  const projectRoot = projectScope ? projectScope.project.localFolderPath || '' : globalProjectRoot;
+  const { projectRoot, configuredProjectRoot, projectRootStatus, projectRootError, setProjectRoot, workspaceBoundaryRoot } = useProject();
   // Inside a project, only allow browsing the filesystem to bind the project
   // folder for the first time. Once bound, the workspace stays confined to it.
-  const canBrowseFolder = !projectScope || !projectRoot;
+  const canBrowseFolder = !projectScope || !configuredProjectRoot;
   const { activeFilePath } = useEditor();
   const { codeSidebarHidden, setCodeSidebarHidden } = useWorkspaceChrome();
   const { preferences } = useWorkspacePreferences();
@@ -343,12 +346,11 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
     return () => window.removeEventListener('lilka:ai:compose', handleCompose);
   }, []);
 
-  const workspaceBoundaryRoot = projectScope && projectRoot ? projectRoot : undefined;
   const workspaceWatcherInput = useMemo(
-    () => ({ path: projectRoot ?? '', recursive: true, projectRoot: workspaceBoundaryRoot }),
+    () => ({ path: projectRoot, recursive: true, projectRoot: workspaceBoundaryRoot }),
     [projectRoot, workspaceBoundaryRoot],
   );
-  const workspaceWatcherEnabled = !!projectRoot && pageVisible && !codeSidebarHidden;
+  const workspaceWatcherEnabled = !!projectRoot && pageVisible && !codeSidebarHidden && projectRootStatus === 'ready';
 
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(workspaceWatcherInput, {
     enabled: workspaceWatcherEnabled,
@@ -379,11 +381,51 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
     return () => window.removeEventListener('keydown', handler);
   }, [openOrFocusTerminal]);
 
-  if (!projectRoot) {
+  if (projectRootStatus === 'loading' || projectRootStatus === 'idle') {
+    return (
+      <div className="lk-code-root" style={{ ...shellStyle, alignItems: 'center', justifyContent: 'center' }}>
+        <InlineStatus icon="Refresh" role="status">
+          {projectScope ? 'Validando pasta do projeto.' : 'Validando pasta do workspace.'}
+        </InlineStatus>
+      </div>
+    );
+  }
+
+  if (projectRootStatus === 'error') {
+    return (
+      <div className="lk-code-root" style={shellStyle}>
+        <EmptyState
+          icon="Folder"
+          title="Pasta do projeto indisponível"
+          description={
+            projectRootError ?? `Não foi possível abrir ${configuredProjectRoot || 'a pasta configurada'}. Verifique o caminho nas configurações do projeto.`
+          }
+          density="fill"
+          tone="error"
+          role="alert"
+          actions={
+            projectScope
+              ? [
+                  {
+                    label: 'Abrir configurações',
+                    variant: 'primary',
+                    onClick: () => {
+                      window.location.assign(`/projects/${projectScope.projectId}/settings`);
+                    },
+                  },
+                ]
+              : undefined
+          }
+        />
+      </div>
+    );
+  }
+
+  if (!configuredProjectRoot || projectRootStatus === 'unconfigured') {
     return (
       <div className="lk-code-root" style={shellStyle}>
         {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
-        <Landing onSelect={handleSelectProject} />
+        <Landing onSelect={handleSelectProject} projectScope={projectScope} />
       </div>
     );
   }
@@ -534,10 +576,10 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
 }
 
 export function CodePage({ projectScope = null }: ProjectScopedPageProps) {
-  const projectRootOverride = projectScope ? projectScope.project.localFolderPath || '' : undefined;
-  const workspaceBoundaryRoot = projectScope && projectRootOverride ? projectRootOverride : undefined;
+  const configuredRoot = projectScope ? projectScope.project.localFolderPath || '' : undefined;
+  const workspaceBoundaryRoot = projectScope && configuredRoot ? configuredRoot : undefined;
   return (
-    <ProjectProvider overrideProjectRoot={projectRootOverride} workspaceBoundaryRoot={workspaceBoundaryRoot}>
+    <ProjectProvider overrideProjectRoot={configuredRoot} workspaceBoundaryRoot={workspaceBoundaryRoot} projectScopeId={projectScope?.projectId}>
       <EditorProvider>
         <TerminalProvider>
           <CodePageInner projectScope={projectScope} />

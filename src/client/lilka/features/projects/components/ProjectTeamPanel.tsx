@@ -83,9 +83,10 @@ function findUnresolvedRefs(snapshot: ProjectSnapshotV1 | null, linkedAgentNames
 
 export interface ProjectTeamPanelProps {
   showJoinForm?: boolean;
+  hideHeader?: boolean;
 }
 
-export function ProjectTeamPanel({ showJoinForm = true }: ProjectTeamPanelProps) {
+export function ProjectTeamPanel({ showJoinForm = true, hideHeader = false }: ProjectTeamPanelProps) {
   const { projectId, scope, isShared, refetch: refetchProject } = useActiveProject();
   const { toast, showSuccess, showError, hideToast } = useToast();
   const utils = trpc.useUtils();
@@ -191,7 +192,7 @@ export function ProjectTeamPanel({ showJoinForm = true }: ProjectTeamPanelProps)
   return (
     <>
       <section style={cardStyle} aria-label="Equipe e sincronização">
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>Equipe do projeto</div>
+        {hideHeader ? null : <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>Equipe do projeto</div>}
 
         <div style={rowStyle}>
           <div style={{ minWidth: 0 }}>

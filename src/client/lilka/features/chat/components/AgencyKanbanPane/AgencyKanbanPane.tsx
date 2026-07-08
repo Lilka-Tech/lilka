@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { getAgencyWorkflowMeta } from '@/client/lilka/features/agencies/agencyPresentation';
 import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
 import { EditorTab } from '@/client/lilka/features/console/views/AgenciesView/EditorTab';
 import {
@@ -362,6 +363,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
           {agencyName || 'Agência'}
         </span>
         <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)', flexShrink: 0 }}>{currentVersionLabel}</span>
+        <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', flexShrink: 0 }}>{getAgencyWorkflowMeta({ steps })}</span>
         <div style={{ flex: 1 }} />
       </div>
 

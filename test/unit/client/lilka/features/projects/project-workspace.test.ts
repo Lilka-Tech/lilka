@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import { projectWorkspacePath, readProjectLastTab, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { projectWorkspaceHeading } from '@/client/lilka/features/projects/projectWorkspacePresentation';
+import {
+  projectWorkspacePath,
+  readLastActiveProjectId,
+  readProjectLastTab,
+  resolveProjectsNavTarget,
+  writeLastActiveProjectId,
+  writeProjectLastTab,
+} from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { filterLinkedEntities } from '@/client/lilka/features/projects/types';
 
 describe('project workspace storage', () => {
@@ -29,9 +37,49 @@ describe('project workspace storage', () => {
       expect(readProjectLastTab('project-a')).toBe('code');
       writeProjectLastTab('project-b', 'code');
       expect(readProjectLastTab('project-b')).toBe('code');
+      writeLastActiveProjectId('project-a');
+      expect(readLastActiveProjectId()).toBe('project-a');
     } finally {
       Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original });
     }
+  });
+
+  it('resolves projects navigation without leaving an open workspace', () => {
+    expect(resolveProjectsNavTarget('/projects/project-1/harness')).toBe('/projects/project-1/harness');
+    expect(resolveProjectsNavTarget('/projects')).toBe('/projects');
+    expect(resolveProjectsNavTarget('/console')).toBe('/projects');
+  });
+
+  it('returns the last active project when leaving global surfaces', () => {
+    const store = new Map<string, string>();
+    const original = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+        removeItem: (key: string) => {
+          store.delete(key);
+        },
+      },
+    });
+
+    try {
+      writeLastActiveProjectId('project-z');
+      writeProjectLastTab('project-z', 'harness');
+      expect(resolveProjectsNavTarget('/workshop/agents')).toBe('/projects/project-z/harness');
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original });
+    }
+  });
+});
+
+describe('project workspace presentation', () => {
+  it('builds stable project headings', () => {
+    expect(projectWorkspaceHeading('harness')).toBe('Harness · Projeto');
+    expect(projectWorkspaceHeading('chat')).toBe('Chat · Projeto');
   });
 });
 

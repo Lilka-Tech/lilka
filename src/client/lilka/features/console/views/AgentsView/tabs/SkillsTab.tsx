@@ -8,6 +8,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
@@ -317,7 +318,7 @@ const skillsTabCss = `
 `;
 
 export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
-  const isAcpAgent = agent.type === 'acp' || Boolean(agent.acpCommand);
+  const acpAgent = isAcpAgent(agent);
   const utils = trpc.useUtils();
   const [showInvalid, setShowInvalid] = useState(false);
   const [openCapabilityDialog, setOpenCapabilityDialog] = useState<CapabilityDialogId | null>(null);
@@ -379,7 +380,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       label: 'Ferramentas',
       icon: 'Tool',
       badge: `${selectedCatalogToolCount}`,
-      description: isAcpAgent ? 'Filesystem/Git/Shell habilitam capacidades fs/terminal via ACP' : 'Chamadas nativas permitidas',
+      description: acpAgent ? 'Filesystem/Git/Shell habilitam capacidades fs/terminal via ACP' : 'Chamadas nativas permitidas',
     },
     { id: 'mcp', label: 'MCP', icon: 'Terminal', badge: `${selectedMcpIds.size}`, description: 'Servidores externos anexados' },
   ];
@@ -610,9 +611,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         <CapabilityDialog
           title="Ferramentas"
           description={
-            isAcpAgent
-              ? 'Sinaliza capacidades fs/terminal ao processo ACP externo (sem function-calling direto)'
-              : 'Chamadas nativas liberadas para este agente'
+            acpAgent ? 'Sinaliza capacidades fs/terminal ao processo ACP externo (sem function-calling direto)' : 'Chamadas nativas liberadas para este agente'
           }
           icon="Tool"
           onClose={() => setOpenCapabilityDialog(null)}
@@ -620,7 +619,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           status={capabilitySaveStatus}
         >
           <div style={dialogListContentStyle}>
-            {isAcpAgent ? (
+            {acpAgent ? (
               <InlineStatus compact>
                 Agentes ACP não fazem function-calling direto. Selecionar ferramentas de <strong>Filesystem</strong> concede a capacidade <code>fs</code>{' '}
                 (leitura/escrita de arquivos) ao processo externo; selecionar <strong>Git</strong> ou <code>run_shell</code> concede a capacidade{' '}

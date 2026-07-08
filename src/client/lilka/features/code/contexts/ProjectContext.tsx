@@ -1,11 +1,20 @@
-import { createContext, type ReactNode, useContext, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { trpcClient } from '@/client/lilka/service';
 
 const CODE_PROJECT_ROOT_KEY = 'lilka:code:projectRoot';
 
+export type ProjectRootStatus = 'idle' | 'loading' | 'ready' | 'error' | 'unconfigured';
+
 interface ProjectContextValue {
+  /** Canonical resolved path used for explorer/editor APIs once validated. */
   projectRoot: string;
+  /** Raw configured path (project localFolderPath or global picker choice). */
+  configuredProjectRoot: string;
   /** When set, filesystem APIs reject paths outside this root (project-scoped Code only). */
   workspaceBoundaryRoot?: string;
+  projectRootStatus: ProjectRootStatus;
+  projectRootError: string | null;
+  isProjectScoped: boolean;
   setProjectRoot: (path: string) => void;
   projectName: string;
 }
@@ -29,25 +38,104 @@ function writeStoredProjectRoot(path: string): void {
   }
 }
 
+function projectNameFromPath(path: string): string {
+  if (!path) return '';
+  const normalized = path.replace(/\\/g, '/').replace(/\/+$/, '');
+  if (normalized === '~') return 'Home';
+  const lastSlash = normalized.lastIndexOf('/');
+  return lastSlash >= 0 ? normalized.slice(lastSlash + 1) : normalized;
+}
+
 export function ProjectProvider({
   children,
   overrideProjectRoot,
   workspaceBoundaryRoot,
+  projectScopeId,
 }: {
   children: ReactNode;
   overrideProjectRoot?: string;
   workspaceBoundaryRoot?: string;
+  /** When set, the workspace root comes only from the project — never global localStorage. */
+  projectScopeId?: string;
 }) {
-  const [projectRootState, setProjectRootState] = useState(readStoredProjectRoot);
-  const setProjectRoot = (path: string) => {
-    setProjectRootState(path);
-    if (overrideProjectRoot === undefined) {
-      writeStoredProjectRoot(path);
+  const isProjectScoped = projectScopeId !== undefined;
+  const [projectRootState, setProjectRootState] = useState(() => (isProjectScoped ? '' : readStoredProjectRoot()));
+  const [projectRootStatus, setProjectRootStatus] = useState<ProjectRootStatus>('idle');
+  const [projectRootError, setProjectRootError] = useState<string | null>(null);
+  const [resolvedProjectRoot, setResolvedProjectRoot] = useState('');
+
+  const configuredProjectRoot = isProjectScoped ? (overrideProjectRoot ?? '') : overrideProjectRoot !== undefined ? overrideProjectRoot : projectRootState;
+
+  const setProjectRoot = useCallback(
+    (path: string) => {
+      if (isProjectScoped) return;
+      setProjectRootState(path);
+      if (overrideProjectRoot === undefined) {
+        writeStoredProjectRoot(path);
+      }
+    },
+    [isProjectScoped, overrideProjectRoot],
+  );
+
+  useEffect(() => {
+    const trimmed = configuredProjectRoot.trim();
+    if (!trimmed) {
+      setResolvedProjectRoot('');
+      setProjectRootError(null);
+      setProjectRootStatus('unconfigured');
+      return;
     }
-  };
-  const projectRoot = overrideProjectRoot !== undefined ? overrideProjectRoot : projectRootState;
-  const projectName = projectRoot ? projectRoot.split('/').pop() || '' : '';
-  return <ProjectContext.Provider value={{ projectRoot, workspaceBoundaryRoot, setProjectRoot, projectName }}>{children}</ProjectContext.Provider>;
+
+    let cancelled = false;
+    setProjectRootStatus('loading');
+    setProjectRootError(null);
+
+    const boundary = workspaceBoundaryRoot?.trim() || trimmed;
+    void trpcClient.filesystemRouter.getFileStat
+      .query({ path: trimmed, projectRoot: boundary })
+      .then((stat) => {
+        if (cancelled) return;
+        if (!stat.isDirectory) {
+          setResolvedProjectRoot('');
+          setProjectRootStatus('error');
+          setProjectRootError(`"${trimmed}" não é uma pasta acessível.`);
+          return;
+        }
+        const canonicalPath = stat.path || trimmed;
+        setResolvedProjectRoot(canonicalPath);
+        setProjectRootStatus('ready');
+        setProjectRootError(null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setResolvedProjectRoot('');
+        setProjectRootStatus('error');
+        setProjectRootError(err instanceof Error ? err.message : 'Não foi possível acessar a pasta do projeto.');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [configuredProjectRoot, workspaceBoundaryRoot]);
+
+  const projectRoot = projectRootStatus === 'ready' ? resolvedProjectRoot : '';
+  const projectName = useMemo(() => projectNameFromPath(projectRoot || configuredProjectRoot), [configuredProjectRoot, projectRoot]);
+
+  const value = useMemo(
+    (): ProjectContextValue => ({
+      projectRoot,
+      configuredProjectRoot,
+      workspaceBoundaryRoot: projectRoot ? (workspaceBoundaryRoot ?? projectRoot) : undefined,
+      projectRootStatus,
+      projectRootError,
+      isProjectScoped,
+      setProjectRoot,
+      projectName,
+    }),
+    [configuredProjectRoot, isProjectScoped, projectName, projectRoot, projectRootError, projectRootStatus, setProjectRoot, workspaceBoundaryRoot],
+  );
+
+  return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;
 }
 
 export function useProject() {

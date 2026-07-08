@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { AGENCY_HARNESS_EXPLANATION, AGENCY_WORKFLOW_EXPLANATION } from '@/client/lilka/features/agencies/agencyPresentation';
+import { AgencyHarnessUsageCard } from '@/client/lilka/features/console/views/AgenciesView/AgencyHarnessUsageCard';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { DrawerShell } from '../DrawerShell';
@@ -92,6 +95,9 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
   return (
     <>
       <div style={{ flex: 1, overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <InlineStatus compact>{AGENCY_WORKFLOW_EXPLANATION}</InlineStatus>
+        <InlineStatus compact>{AGENCY_HARNESS_EXPLANATION}</InlineStatus>
+
         {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando configuração da agência.</div>}
         {agencyQuery.isError && (
           <div style={{ border: '1px solid var(--lk-err)', borderRadius: 8, padding: 12, color: 'var(--lk-err)', fontSize: 12, lineHeight: 1.5 }}>
@@ -126,6 +132,8 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
 
             {errorMessage && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{errorMessage}</div>}
             {savedMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12 }}>{savedMessage}</div>}
+
+            <AgencyHarnessUsageCard agencyId={agencyId} />
           </>
         )}
       </div>

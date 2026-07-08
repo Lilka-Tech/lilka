@@ -303,7 +303,7 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string, deletedCh
 const CODE_GIT_REFRESH_EVENT = 'lilka:code:refresh-git';
 
 export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0 }: CodeExplorerProps) {
-  const { projectRoot, workspaceBoundaryRoot } = useProject();
+  const { projectRoot, configuredProjectRoot, workspaceBoundaryRoot, projectRootStatus } = useProject();
   const { openFile, closeFile, openFiles, activeFilePath } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
   const [pendingHiddenPatterns, setPendingHiddenPatterns] = useState<string[]>([]);
@@ -514,10 +514,13 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0 }: CodeExp
         {treeError && (
           <InlineStatus tone="error" compact title="Não foi possível carregar arquivos" style={{ margin: '0 0 8px' }}>
             {treeError.message || 'Tente recarregar a árvore do projeto.'}
+            {configuredProjectRoot ? ` Pasta configurada: ${configuredProjectRoot}` : ''}
           </InlineStatus>
         )}
-        {isTreeLoading && visibleRootNodes.length === 0 && <InlineStatus compact>Carregando arquivos do projeto.</InlineStatus>}
-        {!isTreeLoading && visibleRootNodes.length === 0 ? (
+        {isTreeLoading && visibleRootNodes.length === 0 && projectRootStatus === 'ready' && (
+          <InlineStatus compact>Carregando arquivos do projeto.</InlineStatus>
+        )}
+        {!isTreeLoading && projectRootStatus === 'ready' && visibleRootNodes.length === 0 ? (
           <EmptyState
             icon="Folder"
             title={projectRoot ? 'Nenhum arquivo visível' : 'Abra uma pasta'}

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
+import { memoryCardStyle, memoryGranularExplainerHint, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
 
 const gridStyle: CSSProperties = {
   display: 'grid',
@@ -51,10 +51,7 @@ export function MemoryExplainerCard({ compact = false, focus = 'global' }: Memor
           </div>
           <div style={layerStyle}>
             <div style={memoryLabelStyle}>Memórias granulares</div>
-            <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>
-              Fatos, decisões e correções pesquisáveis. Uma amostra recente ou relevante entra no prompt; o restante via{' '}
-              <code style={{ fontSize: 11 }}>query_memories</code>.
-            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>{memoryGranularExplainerHint}</div>
           </div>
         </div>
       )}

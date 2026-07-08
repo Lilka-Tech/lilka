@@ -22,6 +22,7 @@ import { ChatSidebar } from './components/ChatSidebar';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
+import { DRAFT_CONVERSATION_ID, executorKindLabel, pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
 import { uploadAttachments } from './uploadAttachments';
 
@@ -127,6 +128,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     setPendingInitialSend,
     handleInitialSendConsumed,
     handleSelectConversation,
+    handleStartDraft,
     handleManageAgent,
     getDraft,
     setDraft,
@@ -192,6 +194,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     }
     if (agentId) {
       setSelectedAgentId(agentId);
+      setDraftTarget({ kind: 'agent', id: agentId });
       setIsDraftOpen(true);
       setActiveConversationId(null);
       nextParams.delete('agent');
@@ -207,20 +210,31 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     if (changed) setSearchParams(nextParams, { replace: true });
   }, [searchParams, setActiveConversationId, setIsDraftOpen, setSearchParams, setSelectedAgentId]);
 
-  // Auto-select most recent conversation on first load.
+  // Auto-select the most recent conversation that already has content; otherwise open a draft.
   useEffect(() => {
     if (!activeConversationId && !isDraftOpen && conversations.length > 0) {
-      setActiveConversationId(conversations[0]?.id ?? null);
+      const preferred = pickPreferredConversation(conversations);
+      if (preferred) {
+        setActiveConversationId(preferred.id);
+        return;
+      }
+      setIsDraftOpen(true);
     }
-  }, [conversations, activeConversationId, isDraftOpen, setActiveConversationId]);
+  }, [conversations, activeConversationId, isDraftOpen, setActiveConversationId, setIsDraftOpen]);
 
   // If the selected conversation disappears (deleted or project changed), fall back.
   useEffect(() => {
     if (isFetchingConversations) return;
     if (activeConversationId && !conversations.find((c) => c.id === activeConversationId)) {
-      setActiveConversationId(conversations[0]?.id ?? null);
+      const preferred = pickPreferredConversation(conversations);
+      if (preferred) {
+        setActiveConversationId(preferred.id);
+        return;
+      }
+      setActiveConversationId(null);
+      setIsDraftOpen(true);
     }
-  }, [conversations, activeConversationId, setActiveConversationId, isFetchingConversations]);
+  }, [conversations, activeConversationId, setActiveConversationId, setIsDraftOpen, isFetchingConversations]);
 
   const active = isDraftOpen ? null : (conversations.find((c) => c.id === activeConversationId) ?? null);
   const activeKind = active?.kind;
@@ -261,12 +275,14 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
         return;
       }
 
-      const selectedAgent =
-        target?.kind === 'agent'
-          ? (agents.find((agent) => agent.id === target.id) ?? null)
-          : (agents.find((agent) => agent.id === selectedAgentId) ?? defaultAgent ?? agents[0] ?? null);
+      if (!target || target.kind !== 'agent') {
+        showError('Escolha um agente para iniciar a conversa');
+        return;
+      }
+
+      const selectedAgent = agents.find((agent) => agent.id === target.id) ?? null;
       if (!selectedAgent) {
-        showError('Nenhum agente está disponível para iniciar a conversa');
+        showError('Agente selecionado não está disponível');
         return;
       }
 
@@ -289,19 +305,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
       setIsDraftOpen(false);
       setActiveConversationId(next.id);
     },
-    [
-      agencies,
-      agents,
-      create,
-      defaultAgent,
-      projectScope,
-      selectedAgentId,
-      setActiveConversationId,
-      setIsDraftOpen,
-      setPendingInitialSend,
-      showError,
-      showInfo,
-    ],
+    [agencies, agents, create, projectScope, setActiveConversationId, setIsDraftOpen, setPendingInitialSend, showError, showInfo],
   );
 
   // Determine which sidebar to render
@@ -309,8 +313,16 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     return (
       <ChatSidebar
         conversations={conversations as unknown as ConversationListItemResponse[]}
-        activeId={isDraftOpen ? null : activeConversationId}
-        onSelect={handleSelectConversation}
+        activeId={isDraftOpen ? DRAFT_CONVERSATION_ID : activeConversationId}
+        draftOpen={isDraftOpen}
+        onSelect={(id) => {
+          if (id === DRAFT_CONVERSATION_ID) {
+            handleStartDraft();
+            return;
+          }
+          handleSelectConversation(id);
+        }}
+        onNewConversation={handleStartDraft}
         targetIdentity={targetIdentity}
       />
     );
@@ -587,9 +599,16 @@ function ActiveChatPane({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-          <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {conversation.title}
-          </span>
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
+            <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {conversation.title}
+            </span>
+            {resolvedTargetName ? (
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                Executa com {executorKindLabel(conversation.kind)} · {resolvedTargetName}
+              </span>
+            ) : null}
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <MemoriesBadge
@@ -664,6 +683,7 @@ function ActiveChatPane({
           agents={agents}
           selectedAgentId={selectedAgentId}
           onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
+          agentPickerLabel="Responder com"
         />
       )}
 
@@ -717,7 +737,7 @@ interface EmptyStateProps {
 
 function EmptyState({
   onSend,
-  agents,
+  agents: _agents,
   agencies: _agencies,
   selectedAgentId,
   onSelectedAgentChange,
@@ -735,6 +755,11 @@ function EmptyState({
     if (initialTarget) setTarget(initialTarget);
   }, [initialTarget]);
 
+  useEffect(() => {
+    if (target || !selectedAgentId) return;
+    setTarget({ kind: 'agent', id: selectedAgentId });
+  }, [selectedAgentId, target]);
+
   const handleHeaderTargetChange = useCallback(
     (next: AgentAgencyPickerValue) => {
       setTarget(next);
@@ -745,28 +770,35 @@ function EmptyState({
     [onSelectedAgentChange],
   );
 
+  const selectedTargetLabel =
+    target?.kind === 'agency'
+      ? 'A agência selecionada executará esta conversa via tasks.'
+      : target?.kind === 'agent'
+        ? 'O agente selecionado responderá às mensagens desta conversa.'
+        : 'Escolha quem vai executar antes de enviar a primeira mensagem.';
+
   return (
     <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
           minHeight: 52,
-          height: 52,
-          padding: '0 16px',
+          height: 'auto',
+          padding: '10px 16px',
           borderBottom: '1px solid var(--lk-border)',
           background: 'var(--lk-panel)',
           zIndex: 30,
           flexShrink: 0,
         }}
       >
-        <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)' }}>Nova conversa</span>
-      </div>
-      <div
-        className={emptyStateClassName}
-        style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}
-      >
-        <div className="w-[300px] max-w-[90vw]">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+          <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)' }}>Nova conversa</span>
+          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>{selectedTargetLabel}</span>
+        </div>
+        <div style={{ width: 240, maxWidth: '42vw', flexShrink: 0 }}>
           <AgentAgencyPicker
             value={target}
             onChange={handleHeaderTargetChange}
@@ -776,17 +808,22 @@ function EmptyState({
             allowedAgencyIds={allowedAgencyIds}
           />
         </div>
+      </div>
+      <div
+        className={emptyStateClassName}
+        style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}
+      >
         <ChatComposer
           value={draftValue}
           onValueChange={onDraftValueChange}
           attachments={draftAttachments}
           onAttachmentsChange={onDraftAttachmentsChange}
           onSend={async (text, attachments) => {
+            if (!target) return;
             await onSend(text, attachments, target);
           }}
-          agents={agents}
-          selectedAgentId={selectedAgentId}
-          onAgentChange={onSelectedAgentChange}
+          placeholder={target ? 'Pergunte algo… · Enter para enviar' : 'Escolha um agente ou agência acima para começar'}
+          disabled={!target}
         />
       </div>
     </div>

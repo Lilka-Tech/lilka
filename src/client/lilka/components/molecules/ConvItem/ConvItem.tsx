@@ -16,6 +16,10 @@ export interface ConvItemProps {
   emoji?: string | null;
   /** Highlights the row as the currently open conversation. */
   active?: boolean;
+  /** Muted hint shown in the subtitle (e.g. "Vazia", "Meta"). */
+  statusHint?: string | null;
+  /** De-emphasize rows that look like placeholders. */
+  muted?: boolean;
   onClick?: () => void;
 }
 
@@ -23,11 +27,12 @@ export interface ConvItemProps {
  * ConvItem — sidebar row for a single conversation.
  * Mirrors mock `ConvItem` (chat-mode.jsx:124-144).
  */
-export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, active = false, onClick }: ConvItemProps) {
+export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, active = false, statusHint = null, muted = false, onClick }: ConvItemProps) {
   const safeTitle = title.trim() || 'Conversa sem título';
   const safeName = agentOrAgencyName.trim() || (kind === 'agency' ? 'Agência sem nome' : 'Agente sem nome');
   const safeWhen = when.trim() || 'sem atualização';
-  const subtitle = kind === 'agency' ? `${safeName} · ${safeWhen}` : safeWhen;
+  const subtitleParts = [safeName, statusHint, safeWhen].filter(Boolean);
+  const subtitle = subtitleParts.join(' · ');
   const badgeName = kind === 'agency' ? safeName : safeTitle;
   const stateLabel = active ? ', conversa atual' : '';
 
@@ -47,6 +52,7 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
         border: 0,
         background: active ? 'var(--lk-panel)' : 'transparent',
         boxShadow: active ? 'var(--lk-sh-1)' : 'none',
+        opacity: muted && !active ? 0.72 : 1,
         cursor: 'pointer',
         textAlign: 'left',
         alignItems: 'flex-start',
@@ -63,7 +69,8 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
         <div
           style={{
             fontSize: 12,
-            fontWeight: active ? 600 : 500,
+            fontWeight: active ? 600 : muted ? 500 : 500,
+            fontStyle: muted && !active ? 'italic' : 'normal',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
