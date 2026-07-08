@@ -47,6 +47,10 @@ export class ConversationGenerationRunService {
   private readonly activeByConversationId = new Map<UUID, UUID>();
   private readonly emitter = new EventEmitter();
   private static readonly RUN_TTL_MS = 5 * 60 * 1000;
+  // Hard cap independent of TTL: bounds memory/map-scan cost under bursty load
+  // (e.g. many quick conversations in a short window) without shortening the
+  // normal reconnect grace period for individual completed runs.
+  private static readonly MAX_COMPLETED_RUNS = 200;
   private cleanupTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -75,9 +79,21 @@ export class ConversationGenerationRunService {
 
   private pruneCompletedRuns(): void {
     const now = Date.now();
+    const completed: Array<{ runId: UUID; completedAtMs: number }> = [];
     for (const [runId, run] of this.runs) {
       if (this.isActive(run)) continue;
-      if (run.completedAt && now - new Date(run.completedAt).getTime() > ConversationGenerationRunService.RUN_TTL_MS) {
+      const completedAtMs = run.completedAt ? new Date(run.completedAt).getTime() : now;
+      if (now - completedAtMs > ConversationGenerationRunService.RUN_TTL_MS) {
+        this.runs.delete(runId);
+        continue;
+      }
+      completed.push({ runId, completedAtMs });
+    }
+
+    const overflow = completed.length - ConversationGenerationRunService.MAX_COMPLETED_RUNS;
+    if (overflow > 0) {
+      completed.sort((a, b) => a.completedAtMs - b.completedAtMs);
+      for (const { runId } of completed.slice(0, overflow)) {
         this.runs.delete(runId);
       }
     }

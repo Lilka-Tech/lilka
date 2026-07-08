@@ -7,7 +7,13 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
-import type { LocalAttachmentRef, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
+import type {
+  LocalAttachmentRef,
+  MessageStreamChunk,
+  ParsedUserPrompt,
+  StoredStreamPart,
+  WorkspaceContext,
+} from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
 import { AgentContract } from '../contracts/agent.contract';
@@ -72,6 +78,7 @@ export class GenerateConversationStreamUseCase {
     let resultStream: ReturnType<AiContract['generateStream']> | undefined;
     let resolvedConversationId: UUID | null = null;
     let partialText = '';
+    const partialStreamParts: StoredStreamPart[] = [];
     let assistantPersisted = false;
     let titlePromise: Promise<string | null> | null = null;
 
@@ -193,9 +200,17 @@ export class GenerateConversationStreamUseCase {
         });
       }
 
-      const generation = yield* this.streamCollector.forward(resultStream, undefined, (text) => {
-        partialText += text;
-      });
+      const generation = yield* this.streamCollector.forward(
+        resultStream,
+        (chunk) => {
+          if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error' || chunk.type === 'reasoning-delta') {
+            partialStreamParts.push(chunk as StoredStreamPart);
+          }
+        },
+        (text) => {
+          partialText += text;
+        },
+      );
 
       if (generation.usage && agent.model) {
         generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
@@ -230,8 +245,11 @@ export class GenerateConversationStreamUseCase {
 
       return generation.text;
     } catch (error) {
-      if (!assistantPersisted && resolvedConversationId && partialText.trim().length > 0) {
-        await this.messagesRepository.createAssistantConversationMessage(resolvedConversationId, { text: partialText, streamParts: [] });
+      if (!assistantPersisted && resolvedConversationId && (partialText.trim().length > 0 || partialStreamParts.length > 0)) {
+        await this.messagesRepository.createAssistantConversationMessage(resolvedConversationId, {
+          text: partialText,
+          streamParts: partialStreamParts,
+        });
         await this.conversationService.touch(resolvedConversationId);
       }
 

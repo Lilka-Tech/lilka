@@ -20,6 +20,9 @@ export type ModelUpdatePayload = {
   name?: string;
   pricePerMTokensIn?: number | null;
   pricePerMTokensOut?: number | null;
+  contextWindow?: number;
+  supportsTools?: boolean;
+  supportsStreaming?: boolean;
 };
 
 export type ModelCapabilityData = {

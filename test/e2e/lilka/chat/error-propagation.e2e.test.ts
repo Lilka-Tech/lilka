@@ -1,12 +1,16 @@
+import type { Page } from '@playwright/test';
 import type { MockFixture } from './chat-fixture';
-import { expect, test } from './chat-fixture';
+import { expect, openAgentDraft, test } from './chat-fixture';
 
-const AGENT_NAME = 'E2E Agent';
+const AGENT_NAME = 'Assistente Geral';
+
+function messages(page: Page) {
+  return page.getByRole('region', { name: 'Mensagens da conversa' });
+}
 
 test.describe('Model Fallback & Error Propagation', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/chat');
-    await page.waitForSelector('textarea');
+    await openAgentDraft(page, AGENT_NAME);
   });
 
   test('rate limit error: shows meaningful error to user', async ({ page, mockApi }) => {
@@ -42,7 +46,7 @@ test.describe('Model Fallback & Error Propagation', () => {
     ]);
     await page.fill('textarea', 'Generate long');
     await page.press('textarea', 'Enter');
-    await expect(page.locator('text=This response was cut short because—')).toBeVisible({ timeout: 15000 });
+    await expect(messages(page).getByText('This response was cut short because—').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('tool-call followed by immediate error: shows partial state', async ({ page, mockApi }) => {
@@ -55,6 +59,6 @@ test.describe('Model Fallback & Error Propagation', () => {
     await page.press('textarea', 'Enter');
     await page.waitForTimeout(5000);
     // Should show the tool-call part at minimum
-    await expect(page.locator('text=file_read')).toBeVisible({ timeout: 15000 });
+    await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
   });
 });

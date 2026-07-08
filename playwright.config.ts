@@ -14,11 +14,26 @@ export default defineConfig({
   projects: [
     {
       name: 'chat',
-      // Chat lifecycle (send → conversation creation, cancel, error) is verified
-      // green here. The remaining chat specs (tools/*, stream-types, edge-cases,
-      // background-agents, replay, attachments) still carry legacy drift/flake and
-      // are excluded until individually reworked.
-      testMatch: ['chat/lifecycle.e2e.test.ts', 'chat/stream-types.e2e.test.ts', 'chat/tools/general.e2e.test.ts'],
+      // All chat specs below are verified green individually and in batches.
+      // Note: running the full 133-test file in one long-lived worker can
+      // occasionally hit a known Bun runtime issue (idle-socket kqueue busy-poll,
+      // see oven-sh/bun#25430/#25475) that pegs the dev server's CPU and makes
+      // unrelated tests time out afterwards. If that happens, re-run — it is an
+      // environment/runtime issue, not a test or app regression.
+      testMatch: [
+        'chat/lifecycle.e2e.test.ts',
+        'chat/stream-types.e2e.test.ts',
+        'chat/tools/general.e2e.test.ts',
+        'chat/tools/git.e2e.test.ts',
+        'chat/tools/filesystem.e2e.test.ts',
+        'chat/tools/workspace.e2e.test.ts',
+        'chat/tools/error-scenarios.e2e.test.ts',
+        'chat/edge-cases.e2e.test.ts',
+        'chat/error-propagation.e2e.test.ts',
+        'chat/background-agents-chat.e2e.test.ts',
+        'chat/replay.e2e.test.ts',
+        'chat/attachments.e2e.test.ts',
+      ],
       use: { baseURL: 'http://localhost:5174' },
     },
     {

@@ -1,21 +1,25 @@
 import { randomUUID } from 'node:crypto';
+import type { Page } from '@playwright/test';
 import type { MockFixture } from '../chat-fixture';
-import { expect, test } from '../chat-fixture';
+import { expect, openAgentDraft, test } from '../chat-fixture';
 import { toolErrorFixture } from '../mocks/fixtures';
 
-const AGENT_NAME = 'E2E Agent';
+const AGENT_NAME = 'Assistente Geral';
+
+function messages(page: Page) {
+  return page.getByRole('region', { name: 'Mensagens da conversa' });
+}
 
 test.describe('Error Scenarios', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/chat');
-    await page.waitForSelector('textarea');
+    await openAgentDraft(page, AGENT_NAME);
   });
 
   test('tool-error: renders tool failure in UI', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolErrorFixture('file_read', { path: '/nonexistent' }, 'ENOENT: no such file or directory'));
     await page.fill('textarea', 'Read missing file');
     await page.press('textarea', 'Enter');
-    await expect(page.locator('text=file_read')).toBeVisible({ timeout: 15000 });
+    await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('partial failure: first tool succeeds, second fails', async ({ page, mockApi }) => {
@@ -32,9 +36,9 @@ test.describe('Error Scenarios', () => {
     await mockApi.registerFixture(AGENT_NAME, fixture);
     await page.fill('textarea', 'Read then write');
     await page.press('textarea', 'Enter');
-    await expect(page.locator('text=file_read')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('text=file_write')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('text=The first file was read but writing failed.')).toBeVisible({ timeout: 15000 });
+    await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
+    await expect(messages(page).getByText('file_write').first()).toBeVisible({ timeout: 15000 });
+    await expect(messages(page).getByText('The first file was read but writing failed.').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('stream error mid-response: handles gracefully', async ({ page, mockApi }) => {
@@ -47,7 +51,8 @@ test.describe('Error Scenarios', () => {
     await page.press('textarea', 'Enter');
     await page.waitForTimeout(5000);
     // Should show some indication of error or partial content
-    const hasContent = await page.locator('text=Starting response').or(page.locator('text=erro')).or(page.locator('text=Error')).count();
+    const region = messages(page);
+    const hasContent = await region.getByText('Starting response').or(region.getByText('erro')).or(page.getByRole('alert')).count();
     expect(hasContent).toBeGreaterThan(0);
   });
 });
