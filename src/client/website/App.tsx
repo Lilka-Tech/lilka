@@ -1,348 +1,206 @@
-import { Bot, ChevronRight, Globe, Network, Rocket, Shield, Zap } from 'lucide-react';
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  ArrowRight,
+  Brain,
+  Check,
+  Code2,
+  FolderKanban,
+  GitBranch,
+  Library,
+  MessageSquare,
+  PanelLeft,
+  Play,
+  Settings2,
+  Sparkles,
+} from 'lucide-react';
 import { getWebsiteConfig } from './config';
+
+const appSections = [
+  ['Projects', FolderKanban],
+  ['Chat', MessageSquare],
+  ['Cowork', Sparkles],
+  ['Gerenciar', Settings2],
+  ['Harness', Play],
+] as const;
 
 export function App() {
   const { lilkaAppUrl } = getWebsiteConfig();
 
   return (
-    <div className="min-h-screen bg-bg text-fg font-sans flex flex-col">
+    <div className="site-shell">
       <Header lilkaAppUrl={lilkaAppUrl} />
-      <main className="flex-1">
-        <Routes>
-          <Route path="/" element={<Home lilkaAppUrl={lilkaAppUrl} />} />
-          <Route path="/sobre" element={<About />} />
-          <Route path="/precos" element={<Pricing lilkaAppUrl={lilkaAppUrl} />} />
-        </Routes>
+      <main>
+        <Hero lilkaAppUrl={lilkaAppUrl} />
+        <Workspace />
+        <Execution />
+        <Memory />
+        <Ecosystem />
+        <Closing lilkaAppUrl={lilkaAppUrl} />
       </main>
       <Footer />
     </div>
   );
 }
 
-type AppLinkProps = {
-  lilkaAppUrl: string;
-};
-
-function Header({ lilkaAppUrl }: AppLinkProps) {
-  const location = useLocation();
-  const isActive = (path: string) => location.pathname === path;
-
+function Header({ lilkaAppUrl }: { lilkaAppUrl: string }) {
   return (
-    <header className="sticky top-0 z-50 bg-black/80 backdrop-blur-md border-b border-white/10">
-      <nav className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
-        <Link to="/" className="flex items-center gap-2 group">
-          <div className="w-8 h-8 rounded bg-primary flex items-center justify-center">
-            <Bot className="w-5 h-5 text-black" />
-          </div>
-          <span className="font-display font-bold text-2xl tracking-tight group-hover:text-primary transition-colors">Lilka</span>
-        </Link>
-        <ul className="hidden md:flex items-center space-x-8 text-sm font-medium text-fg-muted">
-          <li>
-            <Link to="/" className={`hover:text-fg transition-colors ${isActive('/') ? 'text-primary' : ''}`}>
-              Início
-            </Link>
-          </li>
-          <li>
-            <Link to="/sobre" className={`hover:text-fg transition-colors ${isActive('/sobre') ? 'text-primary' : ''}`}>
-              Sobre
-            </Link>
-          </li>
-          <li>
-            <Link to="/precos" className={`hover:text-fg transition-colors ${isActive('/precos') ? 'text-primary' : ''}`}>
-              Preços
-            </Link>
-          </li>
-        </ul>
-        <div className="flex items-center gap-4">
-          <a href={lilkaAppUrl} className="hidden md:block text-sm font-medium text-fg-muted hover:text-fg transition-colors">
-            Login
-          </a>
-          <a
-            href={lilkaAppUrl}
-            className="px-4 py-2 bg-white text-black text-sm font-medium rounded-md hover:bg-gray-200 transition-colors flex items-center gap-2"
-          >
-            Acessar App <ChevronRight className="w-4 h-4" />
-          </a>
+    <header className="site-header">
+      <nav className="page-width nav-content" aria-label="Navegação principal">
+        <a className="brand" href="#inicio" aria-label="Lilka, início">
+          <span className="brand-mark">L</span>
+          <span>Lilka</span>
+        </a>
+        <div className="nav-links">
+          <a href="#workspace">Workspace</a>
+          <a href="#execucao">Execução</a>
+          <a href="#memoria">Memória</a>
+          <a href="#ecossistema">Ecossistema</a>
         </div>
+        <a className="button button-small" href={lilkaAppUrl}>
+          Abrir Lilka <ArrowRight size={16} />
+        </a>
       </nav>
     </header>
   );
 }
 
-function Home({ lilkaAppUrl }: AppLinkProps) {
+function Hero({ lilkaAppUrl }: { lilkaAppUrl: string }) {
   return (
-    <div className="space-y-32 py-16">
-      <section className="max-w-7xl mx-auto px-6 pt-20 pb-16 text-center">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-sm text-primary mb-8">
-          <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />O futuro da automação inteligente
-        </div>
-        <h1 className="text-6xl md:text-8xl font-display leading-[1.1] mb-8">
-          Orquestre seus <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-amber-300">Agentes de IA</span>
-        </h1>
-        <p className="text-xl text-fg-muted max-w-2xl mx-auto mb-10 leading-relaxed">
-          Lilka é a plataforma definitiva para criar, gerenciar e evoluir agências de IA. Automatize workflows complexos e integre agentes em um marketplace em
-          expansão.
+    <section id="inicio" className="hero page-width">
+      <div className="hero-copy">
+        <p className="eyebrow"><span /> Desktop AI workspace</p>
+        <h1>O lugar onde seus projetos encontram a IA para trabalhar.</h1>
+        <p className="hero-lede">
+          Lilka reúne código, arquivos, conversas, agentes e validação em um espaço de trabalho feito para projetos reais, não para prompts soltos.
         </p>
-        <div className="flex items-center justify-center gap-4">
-          <a
-            href={lilkaAppUrl}
-            className="px-8 py-4 bg-primary text-black font-semibold rounded-lg hover:bg-orange-600 transition-colors flex items-center gap-2 text-lg"
-          >
-            Começar Gratuitamente <Rocket className="w-5 h-5" />
-          </a>
-          <Link to="/sobre" className="px-8 py-4 bg-surface border border-white/10 rounded-lg hover:bg-white/5 transition-colors font-medium text-lg">
-            Saber Mais
-          </Link>
+        <div className="hero-actions">
+          <a className="button" href={lilkaAppUrl}>Entrar no workspace <ArrowRight size={18} /></a>
+          <a className="text-link" href="#workspace">Conhecer o fluxo <ArrowRight size={16} /></a>
         </div>
-      </section>
+        <div className="hero-proof">
+          <span><Check size={15} /> Contexto por projeto</span>
+          <span><Check size={15} /> Agentes no seu ritmo</span>
+          <span><Check size={15} /> Memória com escopo</span>
+        </div>
+      </div>
+      <ProductPreview />
+    </section>
+  );
+}
 
-      <section className="max-w-7xl mx-auto px-6">
-        <div className="grid md:grid-cols-3 gap-8">
-          <div className="p-8 rounded-2xl bg-surface border border-white/5 hover:border-primary/50 transition-colors">
-            <Network className="w-10 h-10 text-primary mb-6" />
-            <h3 className="text-2xl font-display mb-4">Agências Inteligentes</h3>
-            <p className="text-fg-muted leading-relaxed">
-              Crie estruturas organizacionais completas com agentes especializados trabalhando em conjunto para resolver problemas complexos.
-            </p>
+function ProductPreview() {
+  return (
+    <div className="product-preview" aria-label="Visão ilustrativa do workspace Lilka">
+      <div className="preview-topbar">
+        <div className="traffic-lights"><i /><i /><i /></div>
+        <div className="preview-location">lilka / projeto-orion</div>
+        <div className="preview-avatar">CL</div>
+      </div>
+      <div className="preview-body">
+        <aside className="preview-rail">
+          <div className="rail-logo">L</div>
+          {appSections.map(([label, Icon], index) => <div className={`rail-item ${index === 0 ? 'is-active' : ''}`} key={label} title={label}><Icon size={17} /></div>)}
+        </aside>
+        <aside className="preview-projects">
+          <div className="panel-title"><span>PROJECTS</span><span>+</span></div>
+          <div className="project-row selected"><span className="project-dot violet" /> projeto-orion</div>
+          <div className="project-row"><span className="project-dot green" /> lilka-core</div>
+          <div className="project-row"><span className="project-dot amber" /> site-da-equipe</div>
+          <div className="project-meta"><GitBranch size={13} /> main</div>
+          <div className="file-stack">
+            <div className="panel-title"><span>ARQUIVOS</span><PanelLeft size={14} /></div>
+            <span><FolderKanban size={13} /> src</span>
+            <span className="indented"><Code2 size={13} /> App.tsx</span>
+            <span className="indented"><Code2 size={13} /> project.ts</span>
+            <span><FolderKanban size={13} /> docs</span>
           </div>
-          <div className="p-8 rounded-2xl bg-surface border border-white/5 hover:border-primary/50 transition-colors">
-            <Zap className="w-10 h-10 text-primary mb-6" />
-            <h3 className="text-2xl font-display mb-4">Workflows Dinâmicos</h3>
-            <p className="text-fg-muted leading-relaxed">
-              Defina triggers, encadeie tasks e observe seus agentes executarem processos inteiros de forma autônoma e eficiente.
-            </p>
+        </aside>
+        <section className="preview-workspace">
+          <div className="workspace-tabs"><span className="tab active">Chat</span><span className="tab">Código</span><span className="tab">Tarefas</span><span className="tab">Harness</span></div>
+          <div className="conversation">
+            <div className="chat-line user"><span>Você</span><p>Mapeie a estrutura do projeto e proponha o próximo passo.</p></div>
+            <div className="chat-line agent"><span><Sparkles size={14} /> arquiteta</span><p>Encontrei o fluxo principal e os pontos que precisam de validação.</p></div>
+            <div className="tool-run"><Code2 size={14} /><span>Inspecionando <code>src/client</code></span><strong>Concluído</strong></div>
+            <div className="chat-line agent compact"><p>Criei um plano com 3 tarefas e mantive tudo dentro da pasta do projeto.</p></div>
           </div>
-          <div className="p-8 rounded-2xl bg-surface border border-white/5 hover:border-primary/50 transition-colors">
-            <Globe className="w-10 h-10 text-primary mb-6" />
-            <h3 className="text-2xl font-display mb-4">Marketplace Global</h3>
-            <p className="text-fg-muted leading-relaxed">
-              Comercialize seus melhores agentes e agências, ou encontre soluções prontas criadas pela nossa comunidade de desenvolvedores.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="max-w-4xl mx-auto px-6 text-center pb-20">
-        <div className="p-12 rounded-3xl bg-gradient-to-b from-surface to-black border border-white/10 relative overflow-hidden">
-          <div className="absolute inset-0 bg-primary/5 blur-3xl rounded-full" />
-          <h2 className="text-4xl font-display mb-6 relative z-10">Pronto para a evolução agêntica?</h2>
-          <p className="text-fg-muted mb-8 relative z-10 text-lg max-w-xl mx-auto">
-            Junte-se à revolução da IA. Crie sua primeira agência em menos de 5 minutos e veja a mágica acontecer.
-          </p>
-          <a
-            href={lilkaAppUrl}
-            className="relative z-10 inline-flex px-8 py-4 bg-white text-black font-semibold rounded-lg hover:bg-gray-200 transition-colors items-center gap-2"
-          >
-            Criar minha conta
-          </a>
-        </div>
-      </section>
+          <div className="composer"><span>Converse ou delegue uma tarefa...</span><button aria-label="Enviar mensagem"><ArrowRight size={15} /></button></div>
+        </section>
+      </div>
+      <div className="preview-status"><span><i /> Pronto</span><span>projeto-orion</span><span>3 tarefas</span><span>0 erros no Harness</span></div>
     </div>
   );
 }
 
-function About() {
+function Workspace() {
   return (
-    <div className="max-w-4xl mx-auto px-6 py-24 space-y-16">
-      <div className="space-y-6 text-center">
-        <h1 className="text-5xl md:text-6xl font-display">Sobre a Lilka</h1>
-        <p className="text-xl text-fg-muted max-w-2xl mx-auto">
-          Nascemos com a missão de democratizar e organizar o acesso à Inteligência Artificial agêntica.
-        </p>
+    <section id="workspace" className="section workspace-section">
+      <div className="page-width split-intro">
+        <div><p className="eyebrow">O projeto é a unidade de trabalho</p><h2>Contexto que não se perde quando a conversa muda.</h2></div>
+        <p>Abra um projeto e tenha o seu diretório local, arquivos, código, tarefas, gravações e conversas no mesmo lugar. Lilka mantém essa fronteira explícita para que cada agente trabalhe no contexto certo.</p>
       </div>
-
-      <div className="prose prose-invert prose-lg mx-auto">
-        <p className="text-fg-muted leading-relaxed mb-6">
-          Acreditamos que o futuro do software não é apenas sobre ferramentas que usamos, mas sobre entidades que colaboram conosco. A Lilka foi desenhada para
-          ser o ecossistema central onde essa colaboração floresce.
-        </p>
-        <div className="grid sm:grid-cols-2 gap-8 my-12">
-          <div className="bg-surface p-6 rounded-xl border border-white/5">
-            <Shield className="w-8 h-8 text-primary mb-4" />
-            <h3 className="text-xl font-display mb-2">Controle e Segurança</h3>
-            <p className="text-sm text-fg-muted">Damos a você o controle total sobre como, quando e por que seus agentes agem. A orquestração é sua.</p>
-          </div>
-          <div className="bg-surface p-6 rounded-xl border border-white/5">
-            <Network className="w-8 h-8 text-primary mb-4" />
-            <h3 className="text-xl font-display mb-2">Evolução em Rede</h3>
-            <p className="text-sm text-fg-muted">
-              Através do nosso marketplace, a inteligência é compartilhada. Um agente treinado hoje ajuda uma agência inteira amanhã.
-            </p>
+      <div className="page-width workspace-layout">
+        <div className="workspace-index">
+          <div><FolderKanban size={21} /><h3>Projetos</h3><p>Um espaço por iniciativa, com histórico e artefatos próprios.</p></div>
+          <div><Code2 size={21} /><h3>Código e arquivos</h3><p>Leitura, busca e escrita restritas à pasta configurada do projeto.</p></div>
+          <div><GitBranch size={21} /><h3>Trabalho rastreável</h3><p>Decisões, tarefas e execução ficam próximos do que foi alterado.</p></div>
+        </div>
+        <div className="project-board">
+          <div className="board-header"><span>projeto-orion</span><span className="board-path">~/work/projeto-orion</span></div>
+          <div className="board-grid">
+            <div className="board-column"><p>AGORA <b>2</b></p><article><span className="task-kind violet" /> Mapear fluxo de autenticação <small>arquitetura</small></article><article><span className="task-kind amber" /> Revisar contrato da API <small>backend</small></article></div>
+            <div className="board-column"><p>EM EXECUÇÃO <b>1</b></p><article className="active-task"><span className="task-kind green" /> Validar telas do projeto <small><i /> cowork em andamento</small></article></div>
+            <div className="board-column"><p>CONCLUÍDO <b>3</b></p><article><Check size={14} /> Adicionar cobertura do Harness</article><article><Check size={14} /> Registrar decisão técnica</article></div>
           </div>
         </div>
-        <h2 className="text-3xl font-display mt-12 mb-6">O que é uma Agência de IA?</h2>
-        <p className="text-fg-muted leading-relaxed">
-          Na Lilka, uma agência não é apenas um agrupamento de bots. É uma orquestração sofisticada de agentes especializados, fluxos de trabalho (workflows),
-          tarefas (tasks) e gatilhos (triggers) que operam de maneira autônoma para atingir objetivos complexos. Você define as regras, e a agência executa.
-        </p>
       </div>
-    </div>
+    </section>
   );
 }
 
-function Pricing({ lilkaAppUrl }: AppLinkProps) {
+function Execution() {
   return (
-    <div className="max-w-6xl mx-auto px-6 py-24 space-y-16">
-      <div className="space-y-6 text-center">
-        <h1 className="text-5xl md:text-6xl font-display">Planos Simples e Escaláveis</h1>
-        <p className="text-xl text-fg-muted max-w-2xl mx-auto">Escolha o plano ideal para o tamanho da sua operação agêntica.</p>
-      </div>
-
-      <div className="grid md:grid-cols-3 gap-8 pt-8">
-        <div className="p-8 rounded-2xl bg-surface border border-white/5 flex flex-col">
-          <h3 className="text-2xl font-display mb-2">Iniciante</h3>
-          <p className="text-fg-muted text-sm mb-6">Para explorar o mundo dos agentes.</p>
-          <div className="text-4xl font-bold mb-8">Grátis</div>
-          <ul className="space-y-4 mb-8 flex-1 text-sm text-fg-muted">
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> 1 Agência
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Até 3 Agentes
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Workflows básicos
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Acesso ao Marketplace
-            </li>
-          </ul>
-          <a href={lilkaAppUrl} className="w-full py-3 text-center bg-white/5 hover:bg-white/10 rounded-lg transition-colors text-sm font-medium">
-            Começar Agora
-          </a>
-        </div>
-
-        <div className="p-8 rounded-2xl bg-surface border border-primary relative flex flex-col shadow-[0_0_30px_rgba(255,107,26,0.15)] transform md:-translate-y-4">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary text-black text-xs font-bold px-3 py-1 rounded-full">
-            MAIS POPULAR
-          </div>
-          <h3 className="text-2xl font-display mb-2">Profissional</h3>
-          <p className="text-fg-muted text-sm mb-6">Para times e automações avançadas.</p>
-          <div className="text-4xl font-bold mb-8">
-            R$ 97<span className="text-lg text-fg-muted font-normal">/mês</span>
-          </div>
-          <ul className="space-y-4 mb-8 flex-1 text-sm text-fg-muted">
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Agências ilimitadas
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Agentes ilimitados
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Triggers avançados
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Vender no Marketplace
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Suporte prioritário
-            </li>
-          </ul>
-          <a
-            href={lilkaAppUrl}
-            className="w-full py-3 text-center bg-primary text-black hover:bg-orange-600 rounded-lg transition-colors text-sm font-semibold"
-          >
-            Assinar Pro
-          </a>
-        </div>
-
-        <div className="p-8 rounded-2xl bg-surface border border-white/5 flex flex-col">
-          <h3 className="text-2xl font-display mb-2">Enterprise</h3>
-          <p className="text-fg-muted text-sm mb-6">Para operações de grande escala.</p>
-          <div className="text-4xl font-bold mb-8">Sob consulta</div>
-          <ul className="space-y-4 mb-8 flex-1 text-sm text-fg-muted">
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Tudo do plano Pro
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Modelos de IA dedicados
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> SLA garantido
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Integrações on-premise
-            </li>
-            <li className="flex items-center gap-2">
-              <ChevronRight className="w-4 h-4 text-primary" /> Gerente de conta
-            </li>
-          </ul>
-          <a href="mailto:contato@lilka.com" className="w-full py-3 text-center bg-white/5 hover:bg-white/10 rounded-lg transition-colors text-sm font-medium">
-            Falar com Vendas
-          </a>
+    <section id="execucao" className="section execution-section">
+      <div className="page-width execution-layout">
+        <div className="execution-copy"><p className="eyebrow">Do raciocínio à execução</p><h2>Converse, delegue e acompanhe o trabalho acontecendo.</h2><p>Chat para pensar junto. Cowork para colocar agentes em tarefas. Harness para testar o que foi produzido. Lilka deixa claro o que cada agente viu, fez e entregou.</p><a className="text-link" href="#memoria">Como a memória entra no fluxo <ArrowRight size={16} /></a></div>
+        <div className="execution-flow">
+          <div className="flow-step"><span>01</span><MessageSquare size={22} /><div><h3>Chat</h3><p>Conversa ancorada no projeto.</p></div></div>
+          <div className="flow-connector" />
+          <div className="flow-step"><span>02</span><Sparkles size={22} /><div><h3>Cowork</h3><p>Agentes transformam intenção em tarefas.</p></div></div>
+          <div className="flow-connector" />
+          <div className="flow-step"><span>03</span><Play size={22} /><div><h3>Harness</h3><p>Validação antes de chamar de concluído.</p></div></div>
         </div>
       </div>
-    </div>
+    </section>
   );
+}
+
+function Memory() {
+  return (
+    <section id="memoria" className="section memory-section">
+      <div className="page-width memory-layout">
+        <div className="memory-console"><div className="console-title"><Brain size={17} /> Memory Manager <span>escopo: projeto</span></div><div className="memory-record"><span>CONVERSA</span><p>Decisão: manter a validação do Harness antes do merge.</p></div><div className="memory-record highlighted"><span>MEMÓRIA EXTRAÍDA</span><p>O projeto usa validação por Harness para fechar tarefas de UI.</p><small><Check size={13} /> Pronta para revisão</small></div><div className="console-footer">A memória entra na próxima execução com o escopo certo.</div></div>
+        <div className="memory-copy"><p className="eyebrow">Aprendizado com governança</p><h2>Memória e melhoria são partes do trabalho, não um detalhe escondido.</h2><p>Depois de uma conversa, Lilka pode extrair memória com escopo de usuário, projeto, agência ou agente. O Improvement Manager transforma o que vale repetir em propostas revisáveis para prompts e skills.</p><div className="memory-notes"><span><Check size={16} /> Contexto persistente sem vazar entre projetos</span><span><Check size={16} /> Propostas de melhoria antes de alterar comportamentos</span></div></div>
+      </div>
+    </section>
+  );
+}
+
+function Ecosystem() {
+  return (
+    <section id="ecossistema" className="section ecosystem-section page-width">
+      <div className="ecosystem-head"><p className="eyebrow">Aberto por desenho</p><h2>Escolha como o trabalho é executado.</h2><p>Use modelos locais, configure provedores e conecte agentes externos por ACP sem perder a identidade do agente Lilka, suas ferramentas, skills ou memória.</p></div>
+      <div className="ecosystem-list">
+        <article><Settings2 size={22} /><div><h3>Provedores e modelos</h3><p>Configure as opções que fazem sentido para o seu ambiente.</p></div><ArrowRight size={19} /></article>
+        <article><Sparkles size={22} /><div><h3>Agentes por ACP</h3><p>Execução externa, contexto e governança dentro do Lilka.</p></div><ArrowRight size={19} /></article>
+        <article><Library size={22} /><div><h3>Catálogos</h3><p>Skills, agências e aparências para moldar o seu workspace.</p></div><ArrowRight size={19} /></article>
+      </div>
+    </section>
+  );
+}
+
+function Closing({ lilkaAppUrl }: { lilkaAppUrl: string }) {
+  return <section className="closing"><div className="page-width closing-inner"><p className="eyebrow">Seu próximo projeto começa aqui</p><h2>Menos troca de contexto. Mais trabalho que chega ao fim.</h2><a className="button button-light" href={lilkaAppUrl}>Abrir Lilka <ArrowRight size={18} /></a></div></section>;
 }
 
 function Footer() {
-  return (
-    <footer className="border-t border-white/10 bg-black pt-16 pb-8">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-16">
-          <div className="col-span-2">
-            <div className="flex items-center gap-2 mb-4">
-              <Bot className="w-6 h-6 text-primary" />
-              <span className="font-display font-bold text-xl">Lilka</span>
-            </div>
-            <p className="text-fg-muted text-sm max-w-sm">Construindo a fundação para a próxima geração de software colaborativo guiado por IA.</p>
-          </div>
-          <div>
-            <h4 className="font-medium mb-4">Produto</h4>
-            <ul className="space-y-2 text-sm text-fg-muted">
-              <li>
-                <Link to="/" className="hover:text-primary transition-colors">
-                  Agências
-                </Link>
-              </li>
-              <li>
-                <Link to="/" className="hover:text-primary transition-colors">
-                  Workflows
-                </Link>
-              </li>
-              <li>
-                <Link to="/" className="hover:text-primary transition-colors">
-                  Marketplace
-                </Link>
-              </li>
-              <li>
-                <Link to="/precos" className="hover:text-primary transition-colors">
-                  Preços
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="font-medium mb-4">Empresa</h4>
-            <ul className="space-y-2 text-sm text-fg-muted">
-              <li>
-                <Link to="/sobre" className="hover:text-primary transition-colors">
-                  Sobre nós
-                </Link>
-              </li>
-              <li>
-                <span className="hover:text-primary transition-colors cursor-default">Blog</span>
-              </li>
-              <li>
-                <span className="hover:text-primary transition-colors cursor-default">Carreiras</span>
-              </li>
-              <li>
-                <span className="hover:text-primary transition-colors cursor-default">Contato</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-        <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-fg-muted">
-          <div>&copy; {new Date().getFullYear()} Lilka. Todos os direitos reservados.</div>
-          <div className="flex space-x-6">
-            <span className="hover:text-white transition-colors cursor-default">Termos</span>
-            <span className="hover:text-white transition-colors cursor-default">Privacidade</span>
-          </div>
-        </div>
-      </div>
-    </footer>
-  );
+  return <footer className="footer"><div className="page-width footer-inner"><a className="brand" href="#inicio"><span className="brand-mark">L</span><span>Lilka</span></a><p>Workspace de IA para projetos reais.</p><span>Projetos, agentes e memória no mesmo lugar.</span></div></footer>;
 }
