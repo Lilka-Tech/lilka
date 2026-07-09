@@ -10,7 +10,7 @@ Developers, technical operators, and small product teams who need to move betwee
 
 ## Product Purpose
 
-Lilka makes a project the center of AI-assisted work. It brings project-local code and files, conversations, cowork agents, task execution, Harness validation, scoped memory, improvement proposals, catalogs, and provider or ACP-backed execution into one coherent workbench.
+Lilka makes a shared Harness the center of AI-assisted work. Teams create agents, agencies, loops, and pipelines with explicit capabilities, then bind those resources to projects so conversations, code, files, triggers, memory, recordings, and execution share one visible operating context. The Marketplace lets people explore, install, and publish reusable agents, agencies, skills, and related packages.
 
 ## Brand Personality
 
@@ -18,6 +18,7 @@ Precise, grounded, and capable. Lilka should feel like a dependable workbench: c
 
 ## Design Principles
 
+- Put the shared Harness and its project-level boundaries ahead of chat in product narrative.
 - Show the actual workspace and project boundaries instead of abstract AI imagery.
 - Use concrete product language. Avoid hype, generic automation claims, and invented pricing.
 - Treat project context, memory scope, and validation as visible parts of the interface.
