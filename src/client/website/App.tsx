@@ -1,4 +1,4 @@
-import { ArrowRight, Bot, Check, Code2, FolderKanban, GitBranch, Network, Play, Settings2, Sparkles, Store } from 'lucide-react';
+import { ArrowRight, Bot, Check, Code2, FolderTree, GitBranch, Layers3, Network, RefreshCw, ScanSearch, ShieldCheck, Workflow, Wrench } from 'lucide-react';
 import { getWebsiteConfig } from './config';
 
 const officialLogo = '/images/lilka-logo.png';
@@ -11,10 +11,11 @@ export function App() {
       <Header lilkaAppUrl={lilkaAppUrl} />
       <main>
         <Hero lilkaAppUrl={lilkaAppUrl} />
-        <Workspace />
-        <Execution />
-        <Memory />
-        <Ecosystem />
+        <Agents />
+        <Agencies />
+        <Cowork />
+        <Harness />
+        <Marketplace />
         <Closing lilkaAppUrl={lilkaAppUrl} />
       </main>
       <Footer />
@@ -25,16 +26,16 @@ export function App() {
 function Header({ lilkaAppUrl }: { lilkaAppUrl: string }) {
   return (
     <header className="site-header">
-      <nav className="page-width nav-content" aria-label="Navegação principal">
-        <a className="brand" href="#inicio" aria-label="Lilka, início">
+      <nav className="page-width nav-content" aria-label="Navegacao principal">
+        <a className="brand" href="#inicio" aria-label="Lilka, inicio">
           <img className="brand-mark" src={officialLogo} alt="" />
           <span>Lilka</span>
         </a>
         <div className="nav-links">
+          <a href="#agentes">Agentes</a>
+          <a href="#agencias">Agencias</a>
           <a href="#harness">Harness</a>
-          <a href="#workshop">Workshop</a>
           <a href="#marketplace">Marketplace</a>
-          <a href="#projetos">Projetos</a>
         </div>
         <a className="button button-small" href={lilkaAppUrl}>
           Abrir Lilka <ArrowRight size={16} />
@@ -51,199 +52,270 @@ function Hero({ lilkaAppUrl }: { lilkaAppUrl: string }) {
         <p className="eyebrow">
           <span /> Harness compartilhado para equipes
         </p>
-        <h1>O harness da sua equipe não precisa viver espalhado em repositórios.</h1>
+        <h1>Crie agentes que voce consegue explicar.</h1>
         <p className="hero-lede">
-          Lilka torna o harness um recurso claro do projeto: agentes, agências, loops, pipelines, memória e permissões ficam reunidos, compartilháveis e
-          visíveis para toda a equipe.
+          Lilka deixa cada capacidade visivel. Voce define tools, skills, MCPs, memoria e permissoes; organiza agentes em agencias; e compartilha o harness que
+          faz o projeto evoluir.
         </p>
         <div className="hero-actions">
           <a className="button" href={lilkaAppUrl}>
-            Abrir o Harness <ArrowRight size={18} />
+            Abrir o Lilka <ArrowRight size={18} />
           </a>
-          <a className="text-link" href="#workshop">
-            Ver agentes e agências <ArrowRight size={16} />
+          <a className="text-link" href="#agentes">
+            Ver como funciona <ArrowRight size={16} />
           </a>
         </div>
         <div className="hero-proof">
           <span>
-            <Check size={15} /> Controle por projeto
+            <Check size={15} /> Capacidades explicitas
           </span>
           <span>
-            <Check size={15} /> Loops e pipelines explícitos
+            <Check size={15} /> Execucao observavel
           </span>
           <span>
-            <Check size={15} /> Recursos compartilhados
+            <Check size={15} /> Contexto compartilhado
           </span>
         </div>
       </div>
-      <ScreenshotFrame src="/images/lilka-harness.png" alt="Harness do Lilka mostrando os recursos vinculados a um projeto" priority />
+      <div className="hero-visual">
+        <div className="hero-flow">
+          <FlowNode index="01" icon={<Bot size={19} />} title="Agente" detail="tools, skills, MCPs" />
+          <FlowConnector />
+          <FlowNode index="02" icon={<Workflow size={19} />} title="Agencia" detail="loops, gates, retries" />
+          <FlowConnector />
+          <FlowNode index="03" icon={<Layers3 size={19} />} title="Harness" detail="memoria e equipe" />
+        </div>
+        <ScreenshotFrame src="/images/lilka-agents.png" alt="Tela real do Workshop do Lilka para configurar um agente" priority />
+      </div>
     </section>
+  );
+}
+
+function FlowNode({ index, icon, title, detail }: { index: string; icon: React.ReactNode; title: string; detail: string }) {
+  return (
+    <div className="flow-node">
+      <span>{index}</span>
+      <i>{icon}</i>
+      <div>
+        <strong>{title}</strong>
+        <small>{detail}</small>
+      </div>
+    </div>
+  );
+}
+
+function FlowConnector() {
+  return (
+    <div className="flow-connector" aria-hidden="true">
+      <span />
+    </div>
   );
 }
 
 function ScreenshotFrame({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
   return (
-    <figure className={`screenshot-frame ${priority ? 'screenshot-frame-hero' : ''}`}>
+    <figure className={`screenshot-frame${priority ? ' screenshot-frame-hero' : ''}`}>
       <img src={src} alt={alt} />
-      <figcaption>Captura do Lilka em execução local</figcaption>
+      <figcaption>Captura real do Lilka em execucao local</figcaption>
     </figure>
   );
 }
 
-function Workspace() {
+function Agents() {
   return (
-    <section id="harness" className="section workspace-section">
-      <div className="page-width split-intro">
+    <section id="agentes" className="section agents-section">
+      <div className="page-width section-intro">
         <div>
-          <p className="eyebrow">O harness é um recurso do projeto</p>
-          <h2>Defina uma vez. Compartilhe com quem trabalha no projeto.</h2>
+          <p className="eyebrow">01. Agentes</p>
+          <h2>Monte a capacidade antes de delegar o trabalho.</h2>
+        </div>
+        <p>Um agente Lilka nao e uma caixa-preta. Seu modelo, instrucoes e o acesso a cada tool, skill, MCP e memoria ficam declarados no mesmo lugar.</p>
+      </div>
+      <div className="page-width agents-layout">
+        <ScreenshotFrame src="/images/lilka-agents.png" alt="Configuracao de agentes no Workshop do Lilka" />
+        <div className="capability-list">
+          <Capability
+            icon={<Wrench size={18} />}
+            title="Tools no momento certo"
+            text="Disponibilize somente as acoes que o agente precisa para cumprir sua parte do trabalho."
+          />
+          <Capability
+            icon={<ScanSearch size={18} />}
+            title="Skills e MCPs gerenciaveis"
+            text="Conecte conhecimento e integracoes de forma visivel, revisavel e reaproveitavel."
+          />
+          <Capability
+            icon={<ShieldCheck size={18} />}
+            title="Permissoes sem ambiguidade"
+            text="Deixe claro o que o agente le, escreve, executa e compartilha em cada projeto."
+          />
+          <Capability
+            icon={<GitBranch size={18} />}
+            title="Uso rastreavel"
+            text="Veja onde o agente entra, quais agencias dependem dele e como ele esta sendo executado."
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Capability({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+  return (
+    <article className="capability">
+      <i>{icon}</i>
+      <div>
+        <h3>{title}</h3>
+        <p>{text}</p>
+      </div>
+    </article>
+  );
+}
+
+function Agencies() {
+  return (
+    <section id="agencias" className="section agencies-section">
+      <div className="page-width agencies-layout">
+        <div className="agencies-copy">
+          <p className="eyebrow">02. Agencias</p>
+          <h2>Transforme agentes em uma operacao que continua sem voce.</h2>
+          <p>Uma agencia estrutura a pipeline: decide quem faz cada etapa, como a qualidade e verificada e quando o fluxo precisa tentar de novo.</p>
+          <div className="agency-features">
+            <span>
+              <RefreshCw size={16} /> Loops e retries
+            </span>
+            <span>
+              <ShieldCheck size={16} /> Quality gates
+            </span>
+            <span>
+              <Network size={16} /> Subagencias
+            </span>
+            <span>
+              <Layers3 size={16} /> Ramos paralelos
+            </span>
+          </div>
+        </div>
+        <ScreenshotFrame src="/images/lilka-agencies.png" alt="Kanban de uma agencia no Workshop do Lilka" />
+      </div>
+      <div className="page-width execution-line">
+        <span>Contexto</span>
+        <b />
+        <span>Implementacao</span>
+        <b />
+        <span>Validacao</span>
+        <b />
+        <span>Entrega</span>
+      </div>
+    </section>
+  );
+}
+
+function Cowork() {
+  return (
+    <section className="section cowork-section">
+      <div className="page-width section-intro compact-intro">
+        <div>
+          <p className="eyebrow">03. Cowork</p>
+          <h2>Guie a IA dentro do projeto e veja o trabalho acontecer.</h2>
         </div>
         <p>
-          Em vez de manter instruções e automações em repositórios separados, o Harness liga agentes, agências, conversas, memória, gravações e triggers ao
-          mesmo projeto. Cada vínculo fica explícito, revisável e disponível para a equipe.
+          Cowork une explorador de arquivos, editor, visualizador e agente. O contexto nao some em uma conversa: voce acompanha as mudancas no mesmo espaco onde
+          elas acontecem.
         </p>
       </div>
-      <div id="projetos" className="page-width workspace-layout">
-        <div className="workspace-index">
-          <div>
-            <FolderKanban size={21} />
-            <h3>Escopo compartilhado</h3>
-            <p>O projeto define onde cada agente e agência pode operar.</p>
+      <div className="page-width cowork-surface">
+        <aside>
+          <p>CALEUL</p>
+          <strong>
+            <FolderTree size={15} /> app
+          </strong>
+          <span>components</span>
+          <span>routes</span>
+          <strong>
+            <Code2 size={15} /> AGENTS.md
+          </strong>
+          <span>package.json</span>
+        </aside>
+        <div className="cowork-editor">
+          <div className="editor-tabs">
+            <span>AGENTS.md</span>
+            <span>workflow.ts</span>
           </div>
-          <div>
-            <Code2 size={21} />
-            <h3>Ferramentas no lugar certo</h3>
-            <p>Código, arquivos, conversas e recursos vinculados sob a mesma fronteira.</p>
-          </div>
-          <div>
-            <GitBranch size={21} />
-            <h3>Operação rastreável</h3>
-            <p>Triggers, tarefas e execuções continuam próximos do contexto que os gerou.</p>
+          <pre>
+            <code>
+              <em>const</em> agency = createAgency({'{'}
+              <mark>qualityGate</mark>: validateChange, retry: {'{'} maxAttempts: 2 {'}'}, agents: [planner, builder, reviewer]
+              {'}'});
+            </code>
+          </pre>
+          <div className="editor-status">
+            main <span>TypeScript</span>
+            <span>UTF-8</span>
           </div>
         </div>
-        <ScreenshotFrame src="/images/lilka-projects.png" alt="Lista de projetos na tela inicial do Lilka" />
+        <aside className="cowork-agent">
+          <div>
+            <i>
+              <Bot size={16} />
+            </i>
+            <strong>Build Agent</strong>
+            <small>Executando</small>
+          </div>
+          <p>Analisei o escopo e atualizei o fluxo. A validacao esta pronta para rodar.</p>
+          <span className="agent-action">
+            <Check size={14} /> 3 arquivos alterados
+          </span>
+          <span className="agent-action">
+            <Check size={14} /> quality gate pendente
+          </span>
+        </aside>
       </div>
     </section>
   );
 }
 
-function Execution() {
+function Harness() {
   return (
-    <section id="execucao" className="section execution-section">
-      <div className="page-width execution-layout">
-        <div className="execution-copy">
-          <p className="eyebrow">Uma montagem que a equipe entende</p>
-          <h2>Crie a peça, organize o loop e escolha onde ele roda.</h2>
+    <section id="harness" className="section harness-section">
+      <div className="page-width harness-layout">
+        <ScreenshotFrame src="/images/lilka-harness.png" alt="Tela real do Harness de um projeto no Lilka" />
+        <div>
+          <p className="eyebrow">04. Harness do projeto</p>
+          <h2>O que sua equipe aprende deixa de morar em repositorios isolados.</h2>
+          <p>O Harness conecta os recursos que importam ao projeto: agentes, agencias, chats, memorias de projeto com MemPalace, gravacoes e gatilhos.</p>
+          <ul className="harness-list">
+            <li>
+              <Check size={17} /> Um escopo claro para cada projeto
+            </li>
+            <li>
+              <Check size={17} /> Memoria de equipe injetada no contexto certo
+            </li>
+            <li>
+              <Check size={17} /> Componentes que evoluem junto com o trabalho
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Marketplace() {
+  return (
+    <section id="marketplace" className="section marketplace-section">
+      <div className="page-width marketplace-layout">
+        <div>
+          <p className="eyebrow">05. Marketplace</p>
+          <h2>Explore o harness que outras pessoas ja colocaram para funcionar.</h2>
           <p>
-            No Lilka, o agente tem capacidades e limites claros. A agência organiza responsáveis e etapas. O Harness leva essa composição para dentro do projeto
-            que a equipe compartilha.
+            Encontre agentes, agencias e skills para partir de uma base concreta. Instale, adapte ao seu projeto e compartilhe de volta o que sua equipe
+            aprendeu.
           </p>
-          <a className="text-link" href="#workshop">
-            Explorar o Workshop <ArrowRight size={16} />
+          <a className="text-link" href="#inicio">
+            Voltar ao inicio <ArrowRight size={16} />
           </a>
         </div>
-        <div className="execution-flow">
-          <div className="flow-step">
-            <span>01</span>
-            <Bot size={22} />
-            <div>
-              <h3>Agente</h3>
-              <p>Modelo, ferramentas, skills e permissões sob controle.</p>
-            </div>
-          </div>
-          <div className="flow-connector" />
-          <div className="flow-step">
-            <span>02</span>
-            <Network size={22} />
-            <div>
-              <h3>Agência</h3>
-              <p>Etapas, responsáveis e histórico de execução em um loop.</p>
-            </div>
-          </div>
-          <div className="flow-connector" />
-          <div className="flow-step">
-            <span>03</span>
-            <Play size={22} />
-            <div>
-              <h3>Harness</h3>
-              <p>Vínculos compartilhados, triggers e operação por projeto.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Memory() {
-  return (
-    <section id="workshop" className="section memory-section">
-      <div className="page-width workshop-heading">
-        <p className="eyebrow">Workshop</p>
-        <h2>Crie os componentes do seu harness sem esconder as regras.</h2>
-        <p>O Workshop separa o que cada agente pode fazer da forma como as agências combinam esses agentes em loops e pipelines.</p>
-      </div>
-      <div className="page-width workshop-grid">
-        <article className="workshop-screen">
-          <ScreenshotFrame src="/images/lilka-agents.png" alt="Workshop do Lilka para configurar um agente" />
-          <div>
-            <Bot size={19} />
-            <h3>Agentes</h3>
-            <p>Defina identidade, modelo, ferramentas, skills, permissões e capacidades. O uso do agente por outras agências permanece visível.</p>
-          </div>
-        </article>
-        <article className="workshop-screen">
-          <ScreenshotFrame src="/images/lilka-agencies.png" alt="Workshop do Lilka mostrando o Kanban de uma agência" />
-          <div>
-            <Network size={19} />
-            <h3>Agências e pipelines</h3>
-            <p>Monte etapas executáveis, atribua responsáveis e acompanhe cada execução, inclusive falhas e reexecuções.</p>
-          </div>
-        </article>
-      </div>
-    </section>
-  );
-}
-
-function Ecosystem() {
-  return (
-    <section id="marketplace" className="section ecosystem-section page-width">
-      <div className="marketplace-layout">
-        <div className="ecosystem-head">
-          <p className="eyebrow">Marketplace</p>
-          <h2>Comece com o trabalho da comunidade e devolva o que sua equipe aprendeu.</h2>
-          <p>
-            Explore agentes, agências, skills e outros pacotes. Avalie o preview, instale no seu ambiente e publique componentes que outras pessoas possam
-            adotar.
-          </p>
-        </div>
-        <ScreenshotFrame src="/images/lilka-marketplace.png" alt="Marketplace do Lilka com pacotes para avaliar e instalar" />
-      </div>
-      <div className="ecosystem-list">
-        <article>
-          <Store size={22} />
-          <div>
-            <h3>Explorar e instalar</h3>
-            <p>Filtre agentes, agências e skills para trazer uma base de trabalho ao seu workspace.</p>
-          </div>
-          <ArrowRight size={19} />
-        </article>
-        <article>
-          <Sparkles size={22} />
-          <div>
-            <h3>Publicar componentes</h3>
-            <p>Compartilhe a composição que funcionou para o seu time em um pacote revisável.</p>
-          </div>
-          <ArrowRight size={19} />
-        </article>
-        <article>
-          <Settings2 size={22} />
-          <div>
-            <h3>Executar com escolha</h3>
-            <p>Configure provedores e conecte execução externa por ACP, preservando as regras do agente Lilka.</p>
-          </div>
-          <ArrowRight size={19} />
-        </article>
+        <ScreenshotFrame src="/images/lilka-marketplace.png" alt="Marketplace real do Lilka" />
       </div>
     </section>
   );
@@ -253,9 +325,10 @@ function Closing({ lilkaAppUrl }: { lilkaAppUrl: string }) {
   return (
     <section className="closing">
       <div className="page-width closing-inner">
-        <p className="eyebrow">Uma base operacional para a equipe</p>
-        <h2>Faça do seu harness um sistema compartilhado, não uma coleção de convenções soltas.</h2>
-        <a className="button button-light" href={lilkaAppUrl}>
+        <img src={officialLogo} alt="" />
+        <p className="eyebrow">Lilka para equipes que constroem com IA</p>
+        <h2>Um harness explicito para agentes que realmente trabalham no seu projeto.</h2>
+        <a className="button" href={lilkaAppUrl}>
           Abrir Lilka <ArrowRight size={18} />
         </a>
       </div>
@@ -267,12 +340,12 @@ function Footer() {
   return (
     <footer className="footer">
       <div className="page-width footer-inner">
-        <a className="brand" href="#inicio">
+        <div className="brand">
           <img className="brand-mark" src={officialLogo} alt="" />
           <span>Lilka</span>
-        </a>
-        <p>Harness compartilhado para equipes que trabalham com IA.</p>
-        <span>Agentes, agências e projetos no mesmo lugar.</span>
+        </div>
+        <p>Agentes, agencias e harness compartilhado.</p>
+        <span>Feito para trabalho real.</span>
       </div>
     </footer>
   );
