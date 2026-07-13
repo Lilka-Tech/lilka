@@ -156,6 +156,15 @@ export class GenerateTaskStepMessageUseCase {
 
     const systemPrompt = agent.systemPrompt ?? undefined;
 
+    // Memory context is built for every agent, ACP included — ACP is an execution backend, not a
+    // memory boundary.
+    const memoryContext = await this.memoryContext.buildContext({
+      agentId: step.agentId as UUID,
+      agencyId: (step.agencyId ?? null) as UUID | null,
+      conversationId: null,
+      query: input.input,
+    });
+
     try {
       const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
 
@@ -169,15 +178,10 @@ export class GenerateTaskStepMessageUseCase {
           abortSignal: input.abortSignal,
           skills,
           permittedMcps: this.resolvePermittedMcps(agent),
+          memoryContext,
         });
       } else {
         if (!model) throw new Error(`Agent ${agent.id} has no model configured`);
-        const memoryContext = await this.memoryContext.buildContext({
-          agentId: step.agentId as UUID,
-          agencyId: (step.agencyId ?? null) as UUID | null,
-          conversationId: null,
-          query: input.input,
-        });
         resultStream = this.aiContract.generateStream({
           agent: { ...agent, systemPrompt },
           userSettings,

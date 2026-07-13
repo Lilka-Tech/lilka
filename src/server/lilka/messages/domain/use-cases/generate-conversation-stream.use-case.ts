@@ -137,17 +137,21 @@ export class GenerateConversationStreamUseCase {
     }
     const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
     let history = activeContextHistory;
-    let memoryContext = '';
     let conversationContext: string | undefined;
 
+    // Memory context is built for every agent, ACP included — ACP is an execution backend, not a
+    // memory boundary. Only the model-bound context strategy (sliding window/compaction, which
+    // needs `agent.model.contextWindow` for token budgeting) stays conditional on having a Lilka
+    // model, since ACP agents manage their own context window.
+    const memoryContext = await this.memoryContext.buildContext({
+      agentId: input.agentId,
+      projectId: conversation.projectId ?? input.projectId ?? null,
+      agencyId: conversation.kind === ConversationKind.AGENCY ? (conversation.targetId ?? null) : null,
+      conversationId,
+      query: input.userPrompt,
+    });
+
     if (!isAcpAgent && agent.model) {
-      memoryContext = await this.memoryContext.buildContext({
-        agentId: input.agentId,
-        projectId: conversation.projectId ?? input.projectId ?? null,
-        agencyId: conversation.kind === ConversationKind.AGENCY ? (conversation.targetId ?? null) : null,
-        conversationId,
-        query: input.userPrompt,
-      });
       const preparedContext = await this.prepareConversationContext.execute({
         conversationId,
         strategy: agent.contextStrategy,
@@ -189,6 +193,7 @@ export class GenerateConversationStreamUseCase {
           abortSignal: input.abortSignal,
           skills,
           permittedMcps: this.resolvePermittedMcps(agent),
+          memoryContext,
         });
       } else {
         if (!agent.model) throw new Error(`Agent ${agent.id} has no model configured`);

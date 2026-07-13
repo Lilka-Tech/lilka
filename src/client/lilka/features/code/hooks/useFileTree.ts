@@ -109,6 +109,77 @@ export function sortCodeExplorerNodes(nodes: FileNode[]): FileNode[] {
     .map((node) => (node.children ? { ...node, children: sortCodeExplorerNodes(node.children) } : node));
 }
 
+/**
+ * Returns the parent directory of an absolute filesystem path (POSIX-style). Unlike the
+ * gitignore-oriented helpers above, this intentionally keeps a leading slash so it can be
+ * compared directly against absolute node/root paths coming from the server.
+ */
+export function directoryPathForChangedPath(path: string): string {
+  const normalized = path.replace(/\/+$/, '');
+  const lastSlash = normalized.lastIndexOf('/');
+  if (lastSlash <= 0) return normalized.startsWith('/') ? '/' : '';
+  return normalized.slice(0, lastSlash);
+}
+
+/** Deduplicated set of directories that may need relisting given a batch of changed paths. */
+export function collectChangedDirectories(changedPaths: string[]): Set<string> {
+  const directories = new Set<string>();
+  for (const changedPath of changedPaths) {
+    directories.add(directoryPathForChangedPath(changedPath));
+  }
+  return directories;
+}
+
+/**
+ * Walks the already-loaded tree and returns the paths of expanded directories that are
+ * both loaded client-side and present in `dirsToRefresh`. Collapsed/never-expanded folders
+ * are skipped: they will be fetched fresh whenever the user actually expands them.
+ */
+export function collectExpandedDirectoriesToRefresh(nodes: FileNode[], dirsToRefresh: Set<string>, results: string[] = []): string[] {
+  for (const node of nodes) {
+    if (!node.isDirectory) continue;
+    if (node.isExpanded && dirsToRefresh.has(node.path)) results.push(node.path);
+    if (node.children) collectExpandedDirectoriesToRefresh(node.children, dirsToRefresh, results);
+  }
+  return results;
+}
+
+/** Merges a freshly-loaded listing with the previous one, preserving expansion/children of subfolders. */
+export function mergeRefreshedDirectoryChildren(previousChildren: FileNode[], freshChildren: FileNode[]): FileNode[] {
+  const previousByPath = new Map(previousChildren.map((node) => [node.path, node]));
+  return freshChildren.map((node) => {
+    const previous = previousByPath.get(node.path);
+    if (!node.isDirectory || !previous?.isExpanded) return node;
+    return { ...node, isExpanded: true, isLoading: previous.isLoading ?? false, children: previous.children };
+  });
+}
+
+/**
+ * Applies freshly-fetched listings only to the directories present in `freshChildrenByDir`,
+ * leaving every other node (and, crucially, its array/object references) untouched. This is
+ * what makes the refresh "surgical": sibling folders are neither refetched nor rebuilt.
+ */
+export function applyTargetedDirectoryRefresh(nodes: FileNode[], dirsToRefresh: Set<string>, freshChildrenByDir: Map<string, FileNode[]>): FileNode[] {
+  let mutated = false;
+
+  const nextNodes = nodes.map((node) => {
+    if (!node.isDirectory || !node.children) return node;
+
+    if (node.isExpanded && dirsToRefresh.has(node.path) && freshChildrenByDir.has(node.path)) {
+      mutated = true;
+      const merged = mergeRefreshedDirectoryChildren(node.children, freshChildrenByDir.get(node.path) as FileNode[]);
+      return { ...node, children: applyTargetedDirectoryRefresh(merged, dirsToRefresh, freshChildrenByDir) };
+    }
+
+    const nextChildren = applyTargetedDirectoryRefresh(node.children, dirsToRefresh, freshChildrenByDir);
+    if (nextChildren === node.children) return node;
+    mutated = true;
+    return { ...node, children: nextChildren };
+  });
+
+  return mutated ? nextNodes : nodes;
+}
+
 export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVisibilityOptions = {}, workspaceBoundaryRoot?: string) {
   const [tree, setTree] = useState<FileNode[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -201,6 +272,47 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
     void loadRoot();
   }, [loadRoot]);
 
+  /**
+   * Surgical counterpart to `refreshTree`: given the paths actually touched by a watcher
+   * event, only relists the directories that contain them (and only if already expanded
+   * client-side). Falls back to the full `refreshTree` when `changedPaths` is empty (i.e.
+   * the watcher could not determine which paths changed).
+   */
+  const refreshPaths = useCallback(
+    async (changedPaths: string[]) => {
+      if (!rootPath) return;
+      if (changedPaths.length === 0) {
+        await refreshTree();
+        return;
+      }
+
+      const dirsToRefresh = collectChangedDirectories(changedPaths);
+      const currentTree = treeRef.current;
+      const nestedDirsToFetch = collectExpandedDirectoriesToRefresh(currentTree, dirsToRefresh);
+      const shouldRefreshRoot = dirsToRefresh.has(rootPath);
+      const dirsToFetch = shouldRefreshRoot ? [rootPath, ...nestedDirsToFetch] : nestedDirsToFetch;
+      if (dirsToFetch.length === 0) return;
+
+      try {
+        setError(null);
+        const freshChildrenByDir = new Map<string, FileNode[]>();
+        await Promise.all(
+          dirsToFetch.map(async (dirPath) => {
+            freshChildrenByDir.set(dirPath, await loadDirectory(dirPath));
+          }),
+        );
+
+        setTree((prev) => {
+          const rootMerged = shouldRefreshRoot ? mergeRefreshedDirectoryChildren(prev, freshChildrenByDir.get(rootPath) ?? []) : prev;
+          return applyTargetedDirectoryRefresh(rootMerged, dirsToRefresh, freshChildrenByDir);
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err : new Error(String(err)));
+      }
+    },
+    [rootPath, refreshTree, loadDirectory],
+  );
+
   const toggleDirectory = useCallback(
     async (nodePath: string) => {
       const updateNode = (nodes: FileNode[]): FileNode[] =>
@@ -239,5 +351,5 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
     [loadDirectory],
   );
 
-  return { tree, isLoading, error, loadRoot, refreshTree, toggleDirectory };
+  return { tree, isLoading, error, loadRoot, refreshTree, refreshPaths, toggleDirectory };
 }

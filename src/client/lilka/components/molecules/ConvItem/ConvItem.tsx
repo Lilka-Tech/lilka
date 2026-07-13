@@ -1,5 +1,3 @@
-import { EntityIdentityBadge } from '../EntityIdentityBadge';
-
 export type ConvItemKind = 'agent' | 'agency';
 
 export interface ConvItemProps {
@@ -7,33 +5,22 @@ export interface ConvItemProps {
   id: string;
   /** Conversation title (single line, truncated). */
   title: string;
-  /** Subtitle prefix — agent or agency display name. */
-  agentOrAgencyName: string;
-  /** Subtitle suffix — relative timestamp ("agora", "há 2h", "ontem"). */
-  when: string;
-  /** Determines which leading icon (Agency vs Agents) and tint to render. */
+  /** Conversation kind (kept for parent styling/context; not rendered here). */
   kind: ConvItemKind;
-  emoji?: string | null;
   /** Highlights the row as the currently open conversation. */
   active?: boolean;
-  /** Muted hint shown in the subtitle (e.g. "Vazia", "Meta"). */
-  statusHint?: string | null;
   /** De-emphasize rows that look like placeholders. */
   muted?: boolean;
   onClick?: () => void;
 }
 
 /**
- * ConvItem — sidebar row for a single conversation.
- * Mirrors mock `ConvItem` (chat-mode.jsx:124-144).
+ * ConvItem — minimal sidebar row for a single conversation.
+ * Renders only the conversation title; the kind indicator lives in the
+ * parent list (`ConversationKindBadge`) to the right of the row.
  */
-export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, active = false, statusHint = null, muted = false, onClick }: ConvItemProps) {
+export function ConvItem({ id, title, active = false, muted = false, onClick }: ConvItemProps) {
   const safeTitle = title.trim() || 'Conversa sem título';
-  const safeName = agentOrAgencyName.trim() || (kind === 'agency' ? 'Agência sem nome' : 'Agente sem nome');
-  const safeWhen = when.trim() || 'sem atualização';
-  const subtitleParts = [safeName, statusHint, safeWhen].filter(Boolean);
-  const subtitle = subtitleParts.join(' · ');
-  const badgeName = kind === 'agency' ? safeName : safeTitle;
   const stateLabel = active ? ', conversa atual' : '';
 
   return (
@@ -42,12 +29,12 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
       data-conv-id={id}
       onClick={onClick}
       aria-current={active ? 'true' : undefined}
-      aria-label={`${safeTitle}, atualizado ${safeWhen}${stateLabel}`}
-      title={`${safeTitle} · ${subtitle}`}
+      aria-label={`${safeTitle}${stateLabel}`}
+      title={safeTitle}
       style={{
         display: 'flex',
-        gap: 8,
-        padding: '8px 8px',
+        alignItems: 'center',
+        padding: '7px 8px',
         borderRadius: 5,
         border: 0,
         background: active ? 'var(--lk-panel)' : 'transparent',
@@ -55,41 +42,27 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
         opacity: muted && !active ? 0.72 : 1,
         cursor: 'pointer',
         textAlign: 'left',
-        alignItems: 'flex-start',
         width: '100%',
         minWidth: 0,
-        minHeight: 44,
+        minHeight: 34,
         color: 'inherit',
         font: 'inherit',
       }}
     >
-      <EntityIdentityBadge kind={kind} name={badgeName} emoji={kind === 'agency' ? emoji : null} size="xs" style={{ marginTop: 2 }} />
-
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            fontSize: 12,
-            fontWeight: active ? 600 : muted ? 500 : 500,
-            fontStyle: muted && !active ? 'italic' : 'normal',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {safeTitle}
-        </div>
-        <div
-          style={{
-            fontSize: 10.5,
-            color: 'var(--lk-fg-3)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {subtitle}
-        </div>
-      </div>
+      <span
+        style={{
+          flex: 1,
+          minWidth: 0,
+          fontSize: 12,
+          fontWeight: active ? 600 : 500,
+          fontStyle: muted && !active ? 'italic' : 'normal',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {safeTitle}
+      </span>
     </button>
   );
 }

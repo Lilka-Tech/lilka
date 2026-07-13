@@ -83,7 +83,7 @@ const resizeHandleStyle: CSSProperties = {
 
 export interface WorkspaceSidebarProps {
   title: string;
-  icon: IconName;
+  icon?: IconName;
   children: ReactNode;
   width?: number;
   minWidth?: number;
@@ -109,9 +109,16 @@ export function WorkspaceSidebar({
   hideHeader = false,
 }: WorkspaceSidebarProps) {
   const { mode } = useAppMode();
-  const { sidebarCollapsed, sidebarWidths, setSidebarWidth, toggleSidebarCollapsed } = useWorkspaceChrome();
+  const { sidebarCollapsed: sharedSidebarCollapsed, sidebarWidths, setSidebarWidth, toggleSidebarCollapsed } = useWorkspaceChrome();
   const dragStartRef = useRef<{ x: number; width: number } | null>(null);
   const [resizing, setResizing] = useState(false);
+
+  // `sidebarCollapsed` is shared global chrome state driven by this component's own
+  // internal toggle button. When `hideHeader` is set there is no internal toggle to
+  // expand it back, so this instance's visibility is controlled entirely by its
+  // caller (e.g. an external topbar toggle) — ignore the shared collapsed state here
+  // to avoid getting stuck at the 56px rail with hidden content.
+  const sidebarCollapsed = hideHeader ? false : sharedSidebarCollapsed;
 
   const expandedSidebarWidth = clampWidth(sidebarWidths[mode] ?? expandedWidth, minWidth, maxWidth);
   const width = sidebarCollapsed ? 56 : expandedSidebarWidth;
@@ -190,7 +197,7 @@ export function WorkspaceSidebar({
           </Tooltip>
           {!sidebarCollapsed && (
             <div style={titleStyle}>
-              <Icon name={icon} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
+              {icon && <Icon name={icon} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />}
               <span style={titleTextStyle}>{title}</span>
             </div>
           )}

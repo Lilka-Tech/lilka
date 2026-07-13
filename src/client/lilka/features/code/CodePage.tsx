@@ -1,7 +1,6 @@
 import { FolderBrowser } from '@client/lilka/features/code/components/organisms/FolderBrowser/FolderBrowser';
-import { EditorProvider, useEditor } from '@client/lilka/features/code/contexts/EditorContext';
+import { EditorProvider } from '@client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
-import { TerminalProvider } from '@client/lilka/features/code/contexts/TerminalContext';
 import { type CSSProperties, type FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/atoms/Icon';
@@ -17,7 +16,6 @@ import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from './components/organisms/CodeExplorerPanel';
-import { CodeTerminalPanel } from './components/organisms/CodeTerminalPanel';
 
 const CodeEditorArea = lazy(() => import('./components/organisms/CodeEditorArea/CodeEditorArea.js').then((module) => ({ default: module.CodeEditorArea })));
 
@@ -81,9 +79,6 @@ const editorFallbackStyle: CSSProperties = {
   padding: 12,
 };
 
-const CODE_TERMINAL_OPEN_KEY = 'lilka:code:terminalOpen';
-const CODE_CHAT_SIDEBAR_OPEN_KEY = 'lilka:code:chatSidebarOpen';
-
 const codeSidebarShellStyle: CSSProperties = {
   flexShrink: 0,
   display: 'flex',
@@ -94,60 +89,6 @@ const codeSidebarShellStyle: CSSProperties = {
   borderRight: '1px solid var(--lk-border)',
   overflow: 'hidden',
   transition: 'width 0.2s ease, opacity 0.2s ease',
-};
-
-function readStoredTerminalOpen(): boolean {
-  try {
-    return localStorage.getItem(CODE_TERMINAL_OPEN_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-function readStoredOpenState(key: string, fallback: boolean): boolean {
-  try {
-    const stored = localStorage.getItem(key);
-    if (stored === null) return fallback;
-    return stored === 'true';
-  } catch {
-    return fallback;
-  }
-}
-
-function isEditableShortcutTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.closest('.monaco-editor')) return false;
-  return !!target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [aria-modal="true"]');
-}
-
-function isMacPlatform(): boolean {
-  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-}
-
-function writeCodeWorkspaceState(terminalOpen: boolean, chatSidebarOpen: boolean): void {
-  try {
-    localStorage.setItem(CODE_TERMINAL_OPEN_KEY, String(terminalOpen));
-    localStorage.setItem(CODE_CHAT_SIDEBAR_OPEN_KEY, String(chatSidebarOpen));
-  } catch {
-    /* ignore */
-  }
-}
-
-function parentDirectory(path: string): string {
-  const lastSlash = path.lastIndexOf('/');
-  if (lastSlash <= 0) return path;
-  return path.slice(0, lastSlash);
-}
-
-const collapsedChatRailStyle: CSSProperties = {
-  width: 44,
-  flexShrink: 0,
-  background: 'var(--lk-panel)',
-  borderLeft: '1px solid var(--lk-border)',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  padding: '8px 0',
 };
 
 const mobileToolbarStyle: CSSProperties = {
@@ -217,8 +158,8 @@ function Landing({ onSelect, projectScope = null }: { onSelect?: (path: string) 
         title={projectScope ? `Cowork · ${projectScope.project.name}` : 'Lilka Code'}
         description={
           projectScope
-            ? 'Este projeto ainda não tem uma pasta local vinculada. Escolha a pasta do repositório para abrir arquivos, terminal e chat no mesmo workspace.'
-            : 'Abra um projeto para editar arquivos, usar terminal e conversar com agentes no mesmo workspace.'
+            ? 'Este projeto ainda não tem uma pasta local vinculada. Escolha a pasta do repositório para abrir arquivos e conversar com agentes no mesmo workspace.'
+            : 'Abra um projeto para editar arquivos e conversar com agentes no mesmo workspace.'
         }
         density="fill"
         actions={[{ label: 'Escolher pasta', variant: 'primary', onClick: () => setShowBrowser(true) }]}
@@ -266,13 +207,8 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   // Inside a project, only allow browsing the filesystem to bind the project
   // folder for the first time. Once bound, the workspace stays confined to it.
   const canBrowseFolder = !projectScope || !configuredProjectRoot;
-  const { activeFilePath } = useEditor();
-  const { codeSidebarHidden, setCodeSidebarHidden } = useWorkspaceChrome();
+  const { codeSidebarHidden, setCodeSidebarHidden, coworkChatHidden, setCoworkChatHidden } = useWorkspaceChrome();
   const { preferences } = useWorkspacePreferences();
-  const [terminalOpen, setTerminalOpen] = useState(readStoredTerminalOpen);
-  const [terminalPanelMounted, setTerminalPanelMounted] = useState(readStoredTerminalOpen);
-  const [terminalFocusSignal, setTerminalFocusSignal] = useState(0);
-  const [chatSidebarOpen, setChatSidebarOpen] = useState(() => readStoredOpenState(CODE_CHAT_SIDEBAR_OPEN_KEY, true));
   const [aiComposeRequest, setAiComposeRequest] = useState<{ prompt?: string; attachmentPath?: string; nonce: number } | null>(null);
   const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
   const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
@@ -286,26 +222,12 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   useEffect(() => {
     const conversationId = searchParams.get('conversation');
     if (!conversationId) return;
-    setChatSidebarOpen(true);
+    setCoworkChatHidden(false);
     setHarnessConversationId(conversationId);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('conversation');
     setSearchParams(nextParams, { replace: true });
-  }, [searchParams, setSearchParams]);
-
-  const toggleTerminal = useCallback(() => {
-    setTerminalOpen((current) => {
-      const next = !current;
-      if (next) setTerminalPanelMounted(true);
-      return next;
-    });
-  }, []);
-
-  const openOrFocusTerminal = useCallback(() => {
-    setTerminalPanelMounted(true);
-    setTerminalOpen(true);
-    setTerminalFocusSignal((value) => value + 1);
-  }, []);
+  }, [searchParams, setCoworkChatHidden, setSearchParams]);
 
   const handleSelectProject = useCallback(
     (absolutePath: string) => {
@@ -325,10 +247,6 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   );
 
   useEffect(() => {
-    writeCodeWorkspaceState(terminalOpen, chatSidebarOpen);
-  }, [terminalOpen, chatSidebarOpen]);
-
-  useEffect(() => {
     const handleVisibilityChange = () => {
       setPageVisible(document.visibilityState === 'visible');
     };
@@ -339,12 +257,12 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   useEffect(() => {
     const handleCompose = (event: Event) => {
       const detail = (event as CustomEvent<{ prompt?: string; attachmentPath?: string }>).detail ?? {};
-      setChatSidebarOpen(true);
+      setCoworkChatHidden(false);
       setAiComposeRequest({ prompt: detail.prompt, attachmentPath: detail.attachmentPath, nonce: Date.now() });
     };
     window.addEventListener('lilka:ai:compose', handleCompose);
     return () => window.removeEventListener('lilka:ai:compose', handleCompose);
-  }, []);
+  }, [setCoworkChatHidden]);
 
   const workspaceWatcherInput = useMemo(
     () => ({ path: projectRoot, recursive: true, projectRoot: workspaceBoundaryRoot }),
@@ -354,32 +272,18 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
 
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(workspaceWatcherInput, {
     enabled: workspaceWatcherEnabled,
-    onData: () => {
-      setExplorerRefreshToken((value) => value + 1);
-      setWorkspaceChange((current) => ({ version: (current?.version ?? 0) + 1, changedPaths: [] }));
+    onData: (event: unknown) => {
+      // `changedPaths` carries the real paths touched by this FS event batch (empty means
+      // "unknown, refresh everything"). Consumers (explorer tree, open editors) use it to do a
+      // surgical refresh instead of relisting every expanded folder and rereading every open file.
+      const changedPaths = (event as { changedPaths?: unknown } | null)?.changedPaths;
+      const paths = Array.isArray(changedPaths) ? changedPaths.filter((path): path is string => typeof path === 'string') : [];
+      setWorkspaceChange((current) => ({ version: (current?.version ?? 0) + 1, changedPaths: paths }));
     },
     onError: (err) => {
       console.warn(`[code] workspace watch failed: ${err.message}`);
     },
   });
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      const primaryModifier = isMacPlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-      if (e.key.toLowerCase() === 'j' && primaryModifier && !e.altKey && !e.shiftKey && !isEditableShortcutTarget(e.target)) {
-        e.preventDefault();
-        openOrFocusTerminal();
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === '`') {
-        e.preventDefault();
-        setTerminalOpen((v) => !v);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [openOrFocusTerminal]);
 
   if (projectRootStatus === 'loading' || projectRootStatus === 'idle') {
     return (
@@ -432,47 +336,15 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
 
   const chatBottom = preferences.codeChatPlacement === 'bottom';
   const explorerWidth = 260;
-  const terminalCwd = activeFilePath?.startsWith(`${projectRoot.replace(/\/+$/, '')}/`) ? parentDirectory(activeFilePath) : projectRoot;
-  const chatPanel = chatSidebarOpen ? (
+  const chatPanel = coworkChatHidden ? null : (
     <CodeChatPanel
       dock={preferences.codeChatPlacement}
-      onClose={() => setChatSidebarOpen(false)}
+      onClose={() => setCoworkChatHidden(true)}
       projectScope={projectScope}
       harnessConversationId={harnessConversationId}
       composeRequest={aiComposeRequest}
       onComposeHandled={() => setAiComposeRequest(null)}
     />
-  ) : (
-    <aside
-      className="lk-code-chat-collapsed"
-      style={{
-        ...collapsedChatRailStyle,
-        width: chatBottom ? '100%' : collapsedChatRailStyle.width,
-        height: chatBottom ? 42 : undefined,
-        borderLeft: preferences.codeChatPlacement === 'right' ? '1px solid var(--lk-border)' : 0,
-        borderRight: preferences.codeChatPlacement === 'left' ? '1px solid var(--lk-border)' : 0,
-        borderTop: chatBottom ? '1px solid var(--lk-border)' : 0,
-        flexDirection: chatBottom ? 'row' : 'column',
-        justifyContent: chatBottom ? 'center' : undefined,
-      }}
-      aria-label="Chat recolhido"
-    >
-      <button
-        type="button"
-        className="lk-btn lk-ghost lk-sm lk-icon"
-        onClick={() => setChatSidebarOpen(true)}
-        aria-controls="code-chat-panel"
-        aria-expanded={false}
-        aria-label="Abrir chat"
-        title="Abrir chat"
-        style={{ minWidth: 34, minHeight: 34 }}
-      >
-        <Icon
-          name={preferences.codeChatPlacement === 'left' ? 'PanelLeftOpen' : preferences.codeChatPlacement === 'bottom' ? 'PanelBottomOpen' : 'PanelRightOpen'}
-          size="md"
-        />
-      </button>
-    </aside>
   );
 
   return (
@@ -501,8 +373,8 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
         )}
         <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            <CodeExplorer refreshToken={explorerRefreshToken} workspaceVersion={workspaceChange?.version ?? 0} />
-            <CodeSidebarFooter terminalOpen={terminalOpen} onToggleTerminal={toggleTerminal} />
+            <CodeExplorer refreshToken={explorerRefreshToken} workspaceVersion={workspaceChange?.version ?? 0} changedPaths={workspaceChange?.changedPaths} />
+            <CodeSidebarFooter />
           </div>
         </CodeExplorerPanel>
       </div>
@@ -524,21 +396,7 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
           >
             <Icon name="Menu" size="md" />
           </button>
-          <button
-            type="button"
-            aria-label={terminalOpen ? 'Ocultar terminal' : 'Abrir terminal'}
-            title={terminalOpen ? 'Ocultar terminal' : 'Abrir terminal'}
-            aria-pressed={terminalOpen}
-            onClick={toggleTerminal}
-            style={{
-              ...mobileToolbarButtonStyle,
-              background: terminalOpen ? 'var(--lk-bg-2)' : mobileToolbarButtonStyle.background,
-              color: terminalOpen ? 'var(--lk-fg)' : mobileToolbarButtonStyle.color,
-            }}
-          >
-            <Icon name="Terminal" size="md" />
-          </button>
-          <button type="button" aria-label="Abrir chat" title="Abrir chat" onClick={() => setChatSidebarOpen(true)} style={mobileToolbarButtonStyle}>
+          <button type="button" aria-label="Abrir chat" title="Abrir chat" onClick={() => setCoworkChatHidden(false)} style={mobileToolbarButtonStyle}>
             <Icon name="PanelRightOpen" size="md" />
           </button>
         </div>
@@ -547,7 +405,6 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
           style={{
             ...codeContentStyle,
             flexDirection: chatBottom ? 'column' : 'row',
-            borderBottom: terminalOpen ? '1px solid var(--lk-border)' : 0,
           }}
         >
           {preferences.codeChatPlacement === 'left' && chatPanel}
@@ -567,9 +424,6 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
           {preferences.codeChatPlacement === 'right' && chatPanel}
           {preferences.codeChatPlacement === 'bottom' && chatPanel}
         </div>
-        {projectRoot && terminalPanelMounted && (
-          <CodeTerminalPanel open={terminalOpen} dock="bottom" focusSignal={terminalFocusSignal} cwd={terminalCwd} onClose={() => setTerminalOpen(false)} />
-        )}
       </main>
     </div>
   );
@@ -581,9 +435,7 @@ export function CodePage({ projectScope = null }: ProjectScopedPageProps) {
   return (
     <ProjectProvider overrideProjectRoot={configuredRoot} workspaceBoundaryRoot={workspaceBoundaryRoot} projectScopeId={projectScope?.projectId}>
       <EditorProvider>
-        <TerminalProvider>
-          <CodePageInner projectScope={projectScope} />
-        </TerminalProvider>
+        <CodePageInner projectScope={projectScope} />
       </EditorProvider>
     </ProjectProvider>
   );

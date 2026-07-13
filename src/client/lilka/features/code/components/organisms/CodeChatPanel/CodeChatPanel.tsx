@@ -1,4 +1,3 @@
-import { useAgencyChat } from '@client/lilka/features/code/hooks/useAgencyChat';
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -11,50 +10,41 @@ import {
   useState,
 } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { deriveAvatar, deriveColor } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
-import { AgentMsg, type AgentMsgPart, type AgentMsgToolCall, toAgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
-import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
-import { PromptAssistPanel, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
-import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
+import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLauncherMenu';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
+import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
+import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
+import { useCodeChatTarget } from '@/client/lilka/features/code/hooks/useCodeChatTarget';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
-import { getFileContextDropResult, useAttachments } from '@/client/lilka/hooks/useAttachments';
-import type { MessagePart, ToolCallState } from '@/client/lilka/types';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
+import { getFileContextDropResult } from '@/client/lilka/hooks/useAttachments';
+import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
+import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import type { EntitySelection } from '../../../types';
 
 const CODE_CHAT_SIDE_MIN_WIDTH = 320;
 const CODE_CHAT_SIDE_MAX_WIDTH = 680;
 const CODE_CHAT_BOTTOM_MIN_HEIGHT = 220;
 const CODE_CHAT_BOTTOM_MAX_HEIGHT = 520;
 
-function responseText(value: unknown): string {
-  return typeof value === 'string' ? value : '';
+function attachmentExtension(name: string): string {
+  const idx = name.lastIndexOf('.');
+  if (idx < 0 || idx === name.length - 1) return '';
+  return name.slice(idx + 1).toLowerCase();
 }
 
-function toCodeAgentMsgToolCall(toolCall: ToolCallState): AgentMsgToolCall {
-  const normalized = toAgentMsgToolCall(toolCall);
-  return {
-    ...normalized,
-    status: toolCall.status === 'calling' ? 'running' : 'done',
-  };
-}
-
-function toCodeAgentMsgParts(parts: MessagePart[] | undefined): AgentMsgPart[] | undefined {
-  const mapped = parts
-    ?.flatMap((part): AgentMsgPart[] => {
-      if (part.type === 'text') return part.text.trim().length > 0 ? [{ type: 'text', text: part.text }] : [];
-      if (part.type === 'reasoning') return part.text.trim().length > 0 ? [{ type: 'reasoning', text: part.text, isActive: part.isActive }] : [];
-      if (part.type === 'tool-call') return [{ type: 'tool-call', toolCall: toCodeAgentMsgToolCall(part.toolCall) }];
-      return [];
-    })
-    .filter(Boolean);
-  return mapped && mapped.length > 0 ? mapped : undefined;
+function toComposerAttachment(name: string, path: string): ChatComposerAttachment {
+  const cleanName = name.trim() || path;
+  return { id: `attachment:${path}`, name: cleanName, extension: attachmentExtension(cleanName), size: 0, path };
 }
 
 const asideStyle: CSSProperties = {
@@ -81,36 +71,31 @@ const headerStyle: CSSProperties = {
   overflow: 'hidden',
 };
 
-const messagesStyle: CSSProperties = {
-  flex: 1,
-  overflowY: 'auto',
-  padding: 14,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-  minHeight: 0,
-  minWidth: 0,
-};
-
-const composerShellStyle: CSSProperties = {
-  padding: 10,
-  borderTop: '1px solid var(--lk-border)',
-  flexShrink: 0,
-  minWidth: 0,
-};
-
-const composerBoxStyle: CSSProperties = {
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  padding: 8,
-  minWidth: 0,
-};
-
 const touchIconButtonStyle: CSSProperties = {
   width: 44,
   minWidth: 44,
   height: 44,
+};
+
+const centeredHintStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 18,
+  minHeight: 0,
+};
+
+const streamingRowStyle: CSSProperties = {
+  display: 'flex',
+  gap: 6,
+  margin: '0 14px 10px',
+  padding: 8,
+  background: 'var(--lk-bg-2)',
+  borderRadius: 8,
+  border: '1px solid var(--lk-border)',
+  alignItems: 'center',
+  minWidth: 0,
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -135,10 +120,13 @@ export interface CodeChatPanelProps {
 }
 
 /**
- * CodeChatPanel — right-hand 400px chat column. Reuses the v0
- * `useAgencyChat` hook (streaming, task creation, step orchestration) but
- * renders messages with the `UserMsg` / `AgentMsg` molecules. Includes
- * the Spec-Driven flow visualiser and a composer with @file chips.
+ * CodeChatPanel — right-hand dockable chat column. Agent conversations are
+ * persisted rows shared with the main Chat (`useConversationStream` +
+ * `MessagesList`, 04.2-T1/T2): picking an agent via `WorkLauncherMenu`
+ * resolves (creates or reuses) a normal `AGENT`-kind conversation for the
+ * current project scope, so it also appears in `ChatPage`/`ChatSidebar`'s
+ * history. Agency selections keep rendering `AgencyTaskWorkspace`, which
+ * already owns its own task-based history independently of this migration.
  */
 export function CodeChatPanel({
   onActiveTargetChange,
@@ -151,25 +139,25 @@ export function CodeChatPanel({
 }: CodeChatPanelProps) {
   const { projectRoot } = useProject();
   const workspaceContext = useMemo(() => (projectRoot ? { currentPath: projectRoot } : undefined), [projectRoot]);
-  const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages, stopGeneration } = useAgencyChat({
-    context: workspaceContext,
-    projectId: projectScope?.projectId,
-  });
+  const { selection, activeConversationId, isResolving, resolveError, startChat, startTask } = useCodeChatTarget(projectScope);
   const allowedAgentIds = useMemo(() => (projectScope?.linkedAgents.length ? projectScope.linkedAgents.map((agent) => agent.id) : undefined), [projectScope]);
   const allowedAgencyIds = useMemo(
     () => (projectScope?.linkedAgencies.length ? projectScope.linkedAgencies.map((agency) => agency.id) : undefined),
     [projectScope],
   );
+  const promptFileCandidates = useRootPromptFileCandidates('code', {
+    includeGitIgnoredFilter: false,
+    projectRoot: projectRoot || undefined,
+    projectRootRequired: !!projectScope,
+  });
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
-  const { attachments, attachmentFeedback, addAttachment, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
   const [input, setInput] = useState('');
-  const [assistIndex, setAssistIndex] = useState(0);
+  const [composerAttachments, setComposerAttachments] = useState<ChatComposerAttachment[]>([]);
+  const [isChatStreaming, setIsChatStreaming] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [resizing, setResizing] = useState(false);
   const resizeStartRef = useRef<{ x: number; y: number; size: number } | null>(null);
 
-  const assist = usePromptAssist({ value: input });
-  const assistOpen = assist.isOpen && assistIndex < assist.options.length;
   const sideWidth = clamp(panelSizes.codeChatSide ?? 400, CODE_CHAT_SIDE_MIN_WIDTH, CODE_CHAT_SIDE_MAX_WIDTH);
   const bottomHeight = clamp(panelSizes.codeChatBottom ?? 320, CODE_CHAT_BOTTOM_MIN_HEIGHT, CODE_CHAT_BOTTOM_MAX_HEIGHT);
 
@@ -194,49 +182,16 @@ export function CodeChatPanel({
   useEffect(() => {
     if (!composeRequest) return;
     if (composeRequest.attachmentPath) {
-      const name = composeRequest.attachmentPath.split('/').pop() ?? 'arquivo';
-      addAttachment(name, composeRequest.attachmentPath);
+      const path = composeRequest.attachmentPath;
+      const name = path.split('/').pop() ?? 'arquivo';
+      setComposerAttachments((prev) => (prev.some((attachment) => attachment.path === path) ? prev : [...prev, toComposerAttachment(name, path)]));
     }
     const prompt = composeRequest.prompt;
     if (prompt) {
       setInput((prev) => (prev ? `${prev}\n\n${prompt}` : prompt));
     }
     onComposeHandled?.();
-  }, [addAttachment, composeRequest, onComposeHandled]);
-
-  const startChat = useCallback(
-    (agent: AgentResponse) => {
-      const name = responseText(agent.name);
-      setSelection({ type: 'agent', id: responseText(agent.id), name });
-      onActiveTargetChange?.(name);
-      clearMessages();
-      setInput('');
-      clearAttachments();
-    },
-    [clearAttachments, clearMessages, onActiveTargetChange, setSelection],
-  );
-
-  const startTask = useCallback(
-    (agency: AgencyResponse) => {
-      const name = responseText(agency.name);
-      setSelection({ type: 'agency', id: responseText(agency.id), name });
-      onActiveTargetChange?.(name);
-      clearMessages();
-      setInput('');
-      clearAttachments();
-    },
-    [clearAttachments, clearMessages, onActiveTargetChange, setSelection],
-  );
-
-  const handleSend = useCallback(() => {
-    const trimmed = input.trim();
-    const prompt = serializeAttachments(trimmed).trim();
-    if (!prompt || !selection) return;
-    if (selection.type === 'agency') return;
-    void sendMessage(prompt);
-    setInput('');
-    clearAttachments();
-  }, [clearAttachments, input, selection, sendMessage, serializeAttachments]);
+  }, [composeRequest, onComposeHandled]);
 
   useEffect(() => {
     if (!resizing) return;
@@ -323,59 +278,17 @@ export function CodeChatPanel({
     [bottomHeight, dock, sideWidth, updateResizeSize],
   );
 
-  const selectAssistOption = useCallback(
-    (option: (typeof assist.options)[number]) => {
-      setInput(assist.apply(option));
-    },
-    [assist],
-  );
-
-  const handleStop = useCallback(() => {
-    stopGeneration();
-  }, [stopGeneration]);
-
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (assistOpen) {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          setAssistIndex((value) => (value + 1) % assist.options.length);
-          return;
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          setAssistIndex((value) => (value - 1 + assist.options.length) % assist.options.length);
-          return;
-        }
-        if (e.key === 'Enter' || e.key === 'Tab') {
-          e.preventDefault();
-          const selected = assist.options[Math.min(assistIndex, assist.options.length - 1)];
-          if (selected) selectAssistOption(selected);
-          return;
-        }
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          setAssistIndex(assist.options.length);
-          return;
-        }
-      }
-      const isSendShortcut = e.key === 'Enter' && (e.metaKey || e.ctrlKey || !e.shiftKey);
-      if (isSendShortcut) {
-        e.preventDefault();
-        handleSend();
-      }
-    },
-    [assist.options, assistOpen, assistIndex, handleSend, selectAssistOption],
-  );
-
-  const handleDrop = useCallback(
-    (event: ReactDragEvent<HTMLElement>) => {
-      event.preventDefault();
-      setDragActive(false);
-      addAttachments(getFileContextDropResult(event.dataTransfer));
-    },
-    [addAttachments],
-  );
+  const handleDrop = useCallback((event: ReactDragEvent<HTMLElement>) => {
+    event.preventDefault();
+    setDragActive(false);
+    const dropped = getFileContextDropResult(event.dataTransfer).attachments;
+    if (dropped.length === 0) return;
+    setComposerAttachments((prev) => {
+      const paths = new Set(prev.map((attachment) => attachment.path));
+      const next = dropped.filter((attachment) => !paths.has(attachment.path)).map((attachment) => toComposerAttachment(attachment.name, attachment.path));
+      return next.length > 0 ? [...prev, ...next] : prev;
+    });
+  }, []);
 
   const handleDragOver = useCallback((event: ReactDragEvent<HTMLElement>) => {
     event.preventDefault();
@@ -390,13 +303,11 @@ export function CodeChatPanel({
   const hasSelection = !!selection;
   const isAgencySelection = selection?.type === 'agency';
   const resizeValueText = dock === 'bottom' ? `${bottomHeight} pixels de altura` : `${sideWidth} pixels de largura`;
-  const composerPlaceholder = !hasSelection
-    ? projectScope
-      ? 'Escolha um agente ou agência do projeto no menu +.'
-      : 'Escolha um agente para começar.'
-    : isAgencySelection
-      ? 'O fluxo da agência aparece acima.'
-      : 'Descreva a tarefa para o agente. Cmd+Enter envia.';
+  const composerPlaceholder = isResolving
+    ? 'Preparando conversa...'
+    : hasSelection
+      ? 'Descreva a tarefa. Enter envia.'
+      : 'Escolha um agente ou agência no menu +.';
 
   return (
     <aside
@@ -460,17 +371,12 @@ export function CodeChatPanel({
         </InlineStatus>
       )}
       <div style={headerStyle}>
-        <TargetSummary
-          selection={selection}
-          projectScope={projectScope}
-          linkedAgentCount={allowedAgentIds?.length ?? 0}
-          linkedAgencyCount={allowedAgencyIds?.length ?? 0}
-        />
+        <TargetSummary selection={selection} />
         <div style={{ flex: 1, minWidth: 0 }} />
         <WorkLauncherMenu
           onStartChat={startChat}
           onStartTask={startTask}
-          disabled={isStreaming}
+          disabled={isResolving || isChatStreaming}
           allowedAgentIds={allowedAgentIds}
           allowedAgencyIds={allowedAgencyIds}
         />
@@ -492,211 +398,172 @@ export function CodeChatPanel({
 
       {isAgencySelection && selection ? (
         <AgencyTaskWorkspace agencyId={selection.id} />
+      ) : selection && activeConversationId ? (
+        <ActiveAgentChat
+          key={activeConversationId}
+          conversationId={activeConversationId}
+          agentId={selection.id}
+          agentName={selection.name}
+          context={workspaceContext}
+          fileCandidates={promptFileCandidates}
+          value={input}
+          onValueChange={setInput}
+          attachments={composerAttachments}
+          onAttachmentsChange={setComposerAttachments}
+          onStreamingChange={setIsChatStreaming}
+        />
       ) : (
         <>
-          <div style={messagesStyle}>
-            {messages.length === 0 && !isStreaming && hasSelection && (
-              <div style={{ margin: 'auto', maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
-                Envie uma mensagem para <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600, overflowWrap: 'anywhere' }}>{selection?.name}</span> ou arraste
-                arquivos do projeto aqui para adicionar contexto.
-              </div>
-            )}
-            {messages.length === 0 && !isStreaming && !hasSelection && projectScope && (
-              <div style={{ margin: 'auto', maxWidth: 300, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.55 }}>
-                Use o botão <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>+</span> acima para escolher um agente ou agência vinculada a este
-                projeto. Somente o harness do projeto aparece aqui — agentes globais ficam fora do Cowork.
-              </div>
-            )}
-
-            {messages.map((msg, i) => {
-              const key = `${msg.role}-${msg.timestamp?.getTime() ?? i}-${i}`;
-              if (msg.role === 'user') {
-                return <UserMsg key={key} text={msg.content} />;
-              }
-
-              const agentName = msg.agentName ?? selection?.name ?? 'Assistant';
-              const agentId = selection?.id ?? agentName;
-              const parts = toCodeAgentMsgParts(msg.parts);
-              return (
-                <AgentMsg
-                  key={key}
-                  agentName={agentName}
-                  agentColor={msg.isError ? 'var(--lk-err)' : deriveColor(agentId, 'agent')}
-                  agentAvatar={msg.isError ? '⚠' : deriveAvatar(agentId, 'agent')}
-                  body={msg.content || (msg.isError ? 'Não conseguimos concluir a resposta. Tente enviar a mensagem novamente.' : 'Pensando...')}
-                  tools={msg.toolCalls?.map(toCodeAgentMsgToolCall)}
-                  parts={parts}
-                />
-              );
-            })}
-
-            {isStreaming && (
-              <div
-                role="status"
-                style={{
-                  display: 'flex',
-                  gap: 6,
-                  padding: 8,
-                  background: 'var(--lk-bg-2)',
-                  borderRadius: 8,
-                  border: '1px solid var(--lk-border)',
-                  alignItems: 'center',
-                  minWidth: 0,
-                }}
-              >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '2px 8px',
-                    borderRadius: 999,
-                    background: 'var(--lk-run-soft)',
-                    color: 'var(--lk-run)',
-                    fontSize: 11,
-                    fontWeight: 600,
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: 999,
-                      background: 'var(--lk-run)',
-                      animation: 'lk-pulse 1s ease-in-out infinite',
-                    }}
-                  />
-                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {selection?.name ? `${selection.name} em execução` : 'Em execução'}
-                  </span>
-                </span>
-                <div style={{ flex: 1, minWidth: 0 }} />
-                <button
-                  type="button"
-                  onClick={handleStop}
-                  className="lk-btn lk-ghost lk-sm"
-                  aria-label="Parar geração"
-                  title="Parar geração"
-                  style={{ minHeight: 44, color: 'var(--lk-err)' }}
-                >
-                  <Icon name="Stop" size="sm" />
-                  Parar
-                </button>
-              </div>
+          <div style={centeredHintStyle}>
+            {resolveError ? (
+              <p role="alert" style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-err)', textAlign: 'center', lineHeight: 1.5 }}>
+                {resolveError}
+              </p>
+            ) : (
+              <p style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
+                {isResolving
+                  ? 'Preparando conversa...'
+                  : 'Escolha um agente ou agência no menu + para começar, ou arraste arquivos do projeto aqui para adicionar contexto.'}
+              </p>
             )}
           </div>
-
-          <div style={{ ...composerShellStyle, position: 'relative' }}>
-            {assistOpen && <PromptAssistPanel options={assist.options} activeIndex={assistIndex} onSelect={selectAssistOption} />}
-            <div style={composerBoxStyle}>
-              {attachments.length > 0 && (
-                <div style={{ display: 'flex', gap: 4, marginBottom: 6, flexWrap: 'wrap' }}>
-                  {attachments.map((attachment) => (
-                    <FileAttachmentChip
-                      key={attachment.id}
-                      name={attachment.name}
-                      extension={attachment.extension}
-                      onRemove={() => removeAttachment(attachment.id)}
-                    />
-                  ))}
-                </div>
-              )}
-              {attachmentFeedback && (
-                <div style={{ color: 'var(--lk-warn)', fontSize: 12, marginBottom: 6 }} role="status">
-                  {attachmentFeedback}
-                </div>
-              )}
-
-              <textarea
-                value={input}
-                onChange={(e) => {
-                  setInput(e.target.value);
-                  setAssistIndex(0);
-                }}
-                onKeyDown={handleKeyDown}
-                placeholder={composerPlaceholder}
-                disabled={!hasSelection || isStreaming || isAgencySelection}
-                rows={2}
-                style={{
-                  width: '100%',
-                  border: 0,
-                  background: 'transparent',
-                  outline: 'none',
-                  resize: 'none',
-                  fontSize: 12.5,
-                  padding: '2px 0',
-                  color: 'var(--lk-fg)',
-                  fontFamily: 'var(--lk-ff)',
-                  lineHeight: 1.5,
-                  minHeight: 44,
-                }}
-              />
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4, minWidth: 0 }}>
-                <div style={{ flex: 1 }} />
-                {isStreaming ? (
-                  <button
-                    type="button"
-                    onClick={handleStop}
-                    className="lk-btn lk-ghost lk-sm lk-icon"
-                    aria-label="Parar geração"
-                    title="Parar geração"
-                    style={{ ...touchIconButtonStyle, color: 'var(--lk-err)' }}
-                  >
-                    <Icon name="Stop" size="sm" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleSend}
-                    disabled={(!input.trim() && attachments.length === 0) || !hasSelection}
-                    className="lk-btn lk-primary lk-sm lk-icon"
-                    aria-label="Enviar mensagem"
-                    title="Enviar mensagem (⌘↵)"
-                    style={touchIconButtonStyle}
-                  >
-                    <Icon name="Send" size="sm" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          <ChatComposer
+            value={input}
+            onValueChange={setInput}
+            attachments={composerAttachments}
+            onAttachmentsChange={setComposerAttachments}
+            onSend={() => {}}
+            disabled
+            placeholder={composerPlaceholder}
+          />
         </>
       )}
     </aside>
   );
 }
 
-function TargetSummary({
-  selection,
-  projectScope = null,
-  linkedAgentCount = 0,
-  linkedAgencyCount = 0,
-}: {
-  selection: ReturnType<typeof useAgencyChat>['selection'];
-  projectScope?: ProjectScope | null;
-  linkedAgentCount?: number;
-  linkedAgencyCount?: number;
-}) {
-  if (!selection) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <Icon name="Chat" size="sm" />
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Nenhum agente selecionado</span>
+interface ActiveAgentChatProps {
+  conversationId: string;
+  agentId: string;
+  agentName: string;
+  context?: WorkspaceContextInput;
+  fileCandidates: PromptFileCandidate[];
+  value: string;
+  onValueChange: (value: string) => void;
+  attachments: ChatComposerAttachment[];
+  onAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
+  onStreamingChange: (isStreaming: boolean) => void;
+}
+
+/**
+ * ActiveAgentChat — mounted once a persisted conversation id has been
+ * resolved for the current target, mirroring `ChatPage`'s `ActiveChatPane`
+ * so the dock reuses the exact same streaming/history stack instead of the
+ * previous ephemeral `useAgencyChat` loop (04.2-T1/T2).
+ */
+function ActiveAgentChat({
+  conversationId,
+  agentId,
+  agentName,
+  context,
+  fileCandidates,
+  value,
+  onValueChange,
+  attachments,
+  onAttachmentsChange,
+  onStreamingChange,
+}: ActiveAgentChatProps) {
+  const { messages, streaming, send, error, isLoading, cancel } = useConversationStream({ conversationId, agentId, context });
+
+  useEffect(() => {
+    onStreamingChange(streaming !== null);
+  }, [streaming, onStreamingChange]);
+  useEffect(() => () => onStreamingChange(false), [onStreamingChange]);
+
+  const conversationForList = useMemo(
+    () =>
+      ({
+        id: conversationId,
+        title: agentName,
+        kind: ConversationKind.AGENT,
+        surface: ConversationSurface.CHAT,
+        targetId: agentId,
+        targetName: agentName,
+        pinned: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        messages,
+      }) as unknown as ConversationResponse,
+    [conversationId, agentId, agentName, messages],
+  );
+
+  const handleSend = useCallback(
+    async (text: string, nextAttachments: ChatComposerAttachment[]) => {
+      const uploaded = await uploadAttachments(nextAttachments);
+      await send(text, uploaded.length > 0 ? uploaded : undefined);
+    },
+    [send],
+  );
+
+  return (
+    <>
+      <MessagesList conversation={conversationForList} streaming={streaming} />
+
+      {error && (
+        <div className="px-3 py-1.5 text-[11px] text-err text-center" role="alert">
+          {error.message}
         </div>
-        {projectScope && (
-          <span style={{ fontSize: 10.5, lineHeight: 1.4, paddingLeft: 22 }}>
-            Cowork usa o harness de <span style={{ color: 'var(--lk-fg-2)' }}>{projectScope.project.name}</span>
-            {linkedAgentCount + linkedAgencyCount > 0
-              ? ` (${linkedAgentCount} agente${linkedAgentCount === 1 ? '' : 's'}, ${linkedAgencyCount} agência${linkedAgencyCount === 1 ? '' : 's'})`
-              : ' — vincule agentes em Configurações → Harness'}
-            .
+      )}
+
+      {streaming && (
+        <div role="status" style={streamingRowStyle}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '2px 8px',
+              borderRadius: 999,
+              background: 'var(--lk-run-soft)',
+              color: 'var(--lk-run)',
+              fontSize: 11,
+              fontWeight: 600,
+            }}
+          >
+            <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-run)', animation: 'lk-pulse 1s ease-in-out infinite' }} />
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agentName} em execução</span>
           </span>
-        )}
-      </div>
-    );
-  }
+          <div style={{ flex: 1, minWidth: 0 }} />
+          <button
+            type="button"
+            onClick={cancel}
+            className="lk-btn lk-ghost lk-sm"
+            aria-label="Parar geração"
+            title="Parar geração"
+            style={{ minHeight: 44, color: 'var(--lk-err)' }}
+          >
+            <Icon name="Stop" size="sm" />
+            Parar
+          </button>
+        </div>
+      )}
+
+      <ChatComposer
+        value={value}
+        onValueChange={onValueChange}
+        attachments={attachments}
+        onAttachmentsChange={onAttachmentsChange}
+        onSend={handleSend}
+        disabled={isLoading || streaming !== null}
+        placeholder="Descreva a tarefa. Enter envia."
+        fileCandidates={fileCandidates}
+      />
+    </>
+  );
+}
+
+function TargetSummary({ selection }: { selection: EntitySelection | null }) {
+  if (!selection) return null;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       <EntityIdentityBadge kind={selection.type} name={selection.name} size="sm" />

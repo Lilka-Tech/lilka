@@ -71,6 +71,12 @@ function configureWebviewContents(contents: WebContents): void {
   });
 }
 
+// Packaged builds get their icon from `build/icon.png` via electron-builder
+// (`buildResources: build` in electron-builder.yml). Setting it here too covers
+// the dev/unpackaged window icon on Windows/Linux (macOS ignores `icon` on
+// BrowserWindow; the Dock icon comes from the app bundle).
+const APP_ICON_PATH = path.join(__dirname, '../../../../build/icon.png');
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -79,6 +85,7 @@ function createWindow(): BrowserWindow {
     minHeight: 600,
     backgroundColor: '#fbf9fb',
     titleBarStyle: 'hiddenInset',
+    icon: APP_ICON_PATH,
     trafficLightPosition: {
       x: 16,
       y: 13,

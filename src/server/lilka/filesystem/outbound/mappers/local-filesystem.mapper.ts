@@ -1,6 +1,7 @@
 import { Stats } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { FilesystemDirectoryEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-directory-entry.entity';
 import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 import { FileHashHelper } from '../../../../shared/helpers/file-hash.helper';
 import { MimeHelper } from '../../../../shared/helpers/mime.helper';
@@ -16,6 +17,15 @@ export class LocalFilesystemMapper {
       this.mapContent(entity, content);
     }
 
+    return entity;
+  }
+
+  /** Lean mapping used by directory listing — no `stat()` metadata, see entity docs. */
+  toDirectoryEntry(path: string, isDirectory: boolean): FilesystemDirectoryEntryEntity {
+    const entity = new FilesystemDirectoryEntryEntity();
+    entity.path = path;
+    entity.name = basename(path);
+    entity.isDirectory = isDirectory;
     return entity;
   }
 

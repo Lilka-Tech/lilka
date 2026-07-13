@@ -1,12 +1,11 @@
 import type { MockFixture } from './chat-fixture';
-import { expect, test } from './chat-fixture';
+import { expect, openAgentDraft, test } from './chat-fixture';
 
-const AGENT_NAME = 'E2E Agent';
+const AGENT_NAME = 'Assistente Geral';
 
 test.describe('Chat Lifecycle', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/chat');
-    await page.waitForSelector('textarea');
+    await openAgentDraft(page, AGENT_NAME);
   });
 
   // Runs first so it exercises a genuinely empty draft: later streaming tests can
@@ -16,13 +15,6 @@ test.describe('Chat Lifecycle', () => {
       { type: 'text-delta', text: 'Hello! How can I help?' },
       { type: 'finish', finishReason: 'stop' },
     ]);
-    // Pick an agent explicitly from the draft composer's picker. This waits for
-    // the agents list to load and gives the draft a resolved target, so sending
-    // reliably creates and selects a new conversation.
-    const agentPicker = page.getByRole('button', { name: 'Escolher agente ou agência' });
-    await expect(agentPicker).toBeEnabled({ timeout: 15000 });
-    await agentPicker.click();
-    await page.getByRole('listbox').getByText('Assistente Geral').first().click();
     await page.fill('textarea', 'Hello');
     await page.press('textarea', 'Enter');
     // A new conversation is created and selected: the active conversation pane

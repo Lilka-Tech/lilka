@@ -8,7 +8,6 @@ export const PROJECT_WORKSPACE_TAB_LABELS: Record<ProjectWorkspaceTab, string> =
 };
 
 export const PROJECT_SCOPE_LABEL = 'Projeto';
-export const PROJECTS_CATALOG_SCOPE_LABEL = 'Catálogo';
 
 export function projectWorkspaceTabLabel(tab: ProjectWorkspaceTab): string {
   return PROJECT_WORKSPACE_TAB_LABELS[tab];

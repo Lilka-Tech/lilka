@@ -19,12 +19,12 @@ import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
+import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
+import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
-import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
-import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
-import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
@@ -129,6 +129,11 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
         res.statusCode = 500;
         res.end(error instanceof Error ? error.message : String(error));
       });
+  });
+  httpAdapter.get('/__e2e/generations', (_req: any, res: any) => {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(mockAi.getGenerationLog()));
   });
 
   httpAdapter.post('/__e2e/agency/seed', (req: any, res: any) => {

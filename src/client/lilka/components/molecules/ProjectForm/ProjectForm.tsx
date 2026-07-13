@@ -23,7 +23,6 @@ type ProjectFormErrors = Partial<Record<keyof ProjectFormValues, string>>;
 
 const fieldGroupClassName = 'flex min-w-0 w-full flex-col gap-1.5';
 const labelClassName = 'block max-w-full text-[12px] font-semibold leading-5 text-[var(--lk-fg-2)] [overflow-wrap:anywhere]';
-const helperClassName = 'm-0 max-w-[65ch] text-[11.5px] leading-5 text-[var(--lk-fg-3)] [overflow-wrap:anywhere]';
 const errorHelperClassName = 'm-0 max-w-[65ch] text-[11.5px] leading-5 text-[var(--lk-err)] [overflow-wrap:anywhere]';
 const inputClassName =
   'min-h-0 min-w-0 rounded-[var(--lk-r-sm)] border border-[var(--lk-border)] bg-[var(--lk-bg-2)] px-2.5 text-[12.5px] leading-5 text-[var(--lk-fg)] outline-none transition-[border-color,box-shadow,background] duration-150 placeholder:text-[var(--lk-fg-4)] focus-visible:border-[var(--lk-accent)] focus-visible:ring-2 focus-visible:ring-[var(--lk-accent-ring)] disabled:cursor-not-allowed disabled:opacity-60';
@@ -43,7 +42,6 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const fieldPrefix = `project-form-${generatedId}`;
   const nameId = `${fieldPrefix}-name`;
   const descriptionId = `${fieldPrefix}-description`;
-  const descriptionHelperId = `${descriptionId}-helper`;
   const descriptionErrorId = `${descriptionId}-error`;
   const [name, setName] = useState(initialValues?.name ?? '');
   const [description, setDescription] = useState(initialValues?.description ?? '');
@@ -124,7 +122,6 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
       <FormField
         id={nameId}
         label="Nome do projeto"
-        placeholder="Ex: Planejamento Q3"
         value={name}
         onChange={(e) => {
           setName(e.target.value);
@@ -142,7 +139,6 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         <div className="flex min-w-0 items-center gap-2">
           <input
             id={`${fieldPrefix}-localFolderPath`}
-            placeholder="Ex: ~/Projetos/MeuApp"
             value={localFolderPath}
             onChange={(e) => {
               setLocalFolderPath(e.target.value);
@@ -164,9 +160,11 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
             <Icon name="FolderOpen" size="sm" />
           </Button>
         </div>
-        <p role={errors.localFolderPath ? 'alert' : undefined} className={errors.localFolderPath ? errorHelperClassName : helperClassName}>
-          {(errors.localFolderPath as string) ?? 'Opcional. Aceita ~/ para representar a pasta home.'}
-        </p>
+        {errors.localFolderPath && (
+          <p role="alert" className={errorHelperClassName}>
+            {errors.localFolderPath as string}
+          </p>
+        )}
       </div>
 
       <FolderPickerDialog
@@ -183,14 +181,12 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
       <FormField
         id={`${fieldPrefix}-recordingsTtlDays`}
         label="TTL de gravações (dias)"
-        placeholder="Ex: 30"
         type="number"
         value={recordingsTtlDays}
         onChange={(e) => {
           setRecordingsTtlDays(e.target.value);
           clearError('recordingsTtlDays');
         }}
-        helperText="Opcional. Quantidade de dias para manter as gravações guardadas antes de serem deletadas automaticamente."
         errorText={errors.recordingsTtlDays}
       />
 
@@ -200,7 +196,6 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         </label>
         <textarea
           id={descriptionId}
-          placeholder="O que esse projeto reúne?"
           value={description}
           onChange={(e) => {
             setDescription(e.target.value);
@@ -208,17 +203,15 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           }}
           maxLength={DESCRIPTION_MAX}
           rows={3}
-          aria-describedby={errors.description ? descriptionErrorId : descriptionHelperId}
+          aria-describedby={errors.description ? descriptionErrorId : undefined}
           aria-invalid={Boolean(errors.description) || undefined}
           className={`${inputClassName} min-h-[86px] w-full resize-none py-2 [overflow-wrap:anywhere] aria-invalid:border-[var(--lk-err)] aria-invalid:focus-visible:ring-[color-mix(in_oklab,var(--lk-err)_26%,transparent)]`}
         />
-        <p
-          id={errors.description ? descriptionErrorId : descriptionHelperId}
-          role={errors.description ? 'alert' : undefined}
-          className={errors.description ? errorHelperClassName : helperClassName}
-        >
-          {errors.description ?? `Opcional. Até ${DESCRIPTION_MAX} caracteres.`}
-        </p>
+        {errors.description && (
+          <p id={descriptionErrorId} role="alert" className={errorHelperClassName}>
+            {errors.description}
+          </p>
+        )}
       </div>
 
       <div className="mt-1 flex flex-col-reverse gap-2 border-t border-[var(--lk-divider)] pt-3 sm:flex-row sm:flex-wrap sm:justify-end">

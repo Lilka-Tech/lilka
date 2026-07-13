@@ -1,1 +1,1 @@
-export { CodeSidebarFooter, type CodeSidebarFooterProps } from './CodeSidebarFooter';
+export { CodeSidebarFooter } from './CodeSidebarFooter';

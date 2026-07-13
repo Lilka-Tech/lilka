@@ -41,8 +41,11 @@ export default defineConfig({
       testMatch: [
         'code/tests/chat-agency.e2e.test.ts',
         'code/tests/chat-agent.e2e.test.ts',
+        'code/tests/chat-panel-ui.e2e.test.ts',
         'code/tests/editor.e2e.test.ts',
         'code/tests/filesystem-watcher.e2e.test.ts',
+        'code/tests/git-status.e2e.test.ts',
+        'code/tests/search-panel.e2e.test.ts',
       ],
       use: { baseURL: 'http://localhost:5176' },
     },

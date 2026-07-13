@@ -153,6 +153,7 @@ export const AgentSnapshotV2Schema = z.object({
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
+  acpOptions: z.record(z.string(), z.unknown()).nullable().optional(),
   toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
   skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
   mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),

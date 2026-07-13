@@ -5,13 +5,11 @@ exports[`website App links renders home app links with the configured URL 1`] = 
   "https://app.lilka.test/workspace",
   "https://app.lilka.test/workspace",
   "https://app.lilka.test/workspace",
-  "https://app.lilka.test/workspace",
 ]
 `;
 
 exports[`website App links renders pricing app links with the configured URL 1`] = `
 [
-  "https://app.lilka.test/workspace",
   "https://app.lilka.test/workspace",
   "https://app.lilka.test/workspace",
   "https://app.lilka.test/workspace",

@@ -16,7 +16,6 @@ describe('UpdateAgentUseCase', () => {
     const useCase = new UpdateAgentUseCase(
       createPinoLoggerMock() as any,
       createAgentRepositoryMock({ id: 'agent-1', type: AgentType.INTERNAL, acpCommand: null }),
-      { filter: async (permissions: any) => permissions } as any,
     );
 
     const agent = await useCase.execute('agent-1' as any, { systemPrompt: 'be nice' } as any);
@@ -28,7 +27,6 @@ describe('UpdateAgentUseCase', () => {
     const useCase = new UpdateAgentUseCase(
       createPinoLoggerMock() as any,
       createAgentRepositoryMock({ id: 'agent-1', type: AgentType.INTERNAL, acpCommand: null }),
-      { filter: async (permissions: any) => permissions } as any,
     );
 
     const agent = await useCase.execute(
@@ -49,50 +47,22 @@ describe('UpdateAgentUseCase', () => {
   });
 
   it('treats an already-ACP agent as ACP even when the update payload omits type/acpCommand', async () => {
-    let filterCalled = false;
     const useCase = new UpdateAgentUseCase(
       createPinoLoggerMock() as any,
       createAgentRepositoryMock({ id: 'agent-1', type: AgentType.ACP, acpCommand: 'codex-acp' }),
-      {
-        filter: async (permissions: any) => {
-          filterCalled = true;
-          return permissions;
-        },
-      } as any,
     );
 
     const inputPermissions = [{ kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1' }];
-    await useCase.execute('agent-1' as any, { name: 'Renamed', toolCallPermissions: inputPermissions } as any);
+    const agent = await useCase.execute('agent-1' as any, { name: 'Renamed', toolCallPermissions: inputPermissions } as any);
 
-    expect(filterCalled).toBe(true);
+    expect(agent.type).toBe(AgentType.ACP);
+    expect(agent.toolCallPermissions).toEqual(inputPermissions);
   });
 
-  it('does not force toolCallPermissions to an empty array when not provided for ACP agents', async () => {
-    let filterCalled = false;
+  it('does NOT filter toolCallPermissions for ACP agents — ACP is an execution backend, not a tool boundary', async () => {
     const useCase = new UpdateAgentUseCase(
       createPinoLoggerMock() as any,
       createAgentRepositoryMock({ id: 'agent-1', type: AgentType.ACP, acpCommand: 'codex-acp' }),
-      {
-        filter: async (permissions: any) => {
-          filterCalled = true;
-          return permissions;
-        },
-      } as any,
-    );
-
-    const agent = await useCase.execute('agent-1' as any, { name: 'Renamed' } as any);
-
-    expect(filterCalled).toBe(false);
-    expect('toolCallPermissions' in agent).toBe(false);
-  });
-
-  it('filters toolCallPermissions through AcpToolPermissionFilterService when provided for ACP agents', async () => {
-    const useCase = new UpdateAgentUseCase(
-      createPinoLoggerMock() as any,
-      createAgentRepositoryMock({ id: 'agent-1', type: AgentType.ACP, acpCommand: 'codex-acp' }),
-      {
-        filter: async (permissions: any) => permissions.filter((p: any) => p.kind !== ToolCallPermissionKind.TOOL),
-      } as any,
     );
 
     const agent = await useCase.execute(
@@ -105,6 +75,20 @@ describe('UpdateAgentUseCase', () => {
       } as any,
     );
 
-    expect(agent.toolCallPermissions).toEqual([{ kind: ToolCallPermissionKind.MCP, mcpId: 'mcp-1' }]);
+    expect(agent.toolCallPermissions).toEqual([
+      { kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1' },
+      { kind: ToolCallPermissionKind.MCP, mcpId: 'mcp-1' },
+    ]);
+  });
+
+  it('persists acpOptions updates (the ACP-own dynamic option choices) untouched', async () => {
+    const useCase = new UpdateAgentUseCase(
+      createPinoLoggerMock() as any,
+      createAgentRepositoryMock({ id: 'agent-1', type: AgentType.ACP, acpCommand: 'codex-acp' }),
+    );
+
+    const agent = await useCase.execute('agent-1' as any, { acpOptions: { model: 'gpt-5', mode: 'plan' } } as any);
+
+    expect(agent.acpOptions).toEqual({ model: 'gpt-5', mode: 'plan' });
   });
 });

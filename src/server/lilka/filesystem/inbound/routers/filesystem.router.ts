@@ -32,6 +32,7 @@ import {
   DeleteDirectorySchema,
   DeleteFileSchema,
   DiffFilesSchema,
+  DirectoryListingResponseSchema,
   FilesystemListResponseSchema,
   FilesystemResponseSchema,
   GetFileStatSchema,
@@ -42,6 +43,7 @@ import {
   WriteFileBinarySchema,
   WriteFileSchema,
 } from '../dtos/filesystem.dto';
+import { toFilesystemTrpcError } from './filesystem-error';
 
 @Router()
 export class FilesystemRouter {
@@ -61,68 +63,76 @@ export class FilesystemRouter {
     private readonly copyPathUseCase: CopyPathUseCase,
   ) {}
 
-  @Query({ input: ListDirectorySchema, output: FilesystemListResponseSchema })
+  @Query({ input: ListDirectorySchema, output: DirectoryListingResponseSchema })
   async listDirectory(@Input() data: ListDirectoryInput) {
-    return this.listDirectoryUseCase.execute(data.path, data.projectRoot);
+    return this.run(() => this.listDirectoryUseCase.execute(data.path, data.projectRoot));
   }
 
   @Query({ input: ReadFileSchema, output: FilesystemResponseSchema })
   async readFile(@Input() data: ReadFileInput) {
-    return this.readFileUseCase.execute(data.path, data.projectRoot);
+    return this.run(() => this.readFileUseCase.execute(data.path, data.projectRoot));
   }
 
   @Query({ input: ReadFileSchema, output: FilesystemResponseSchema })
   async readFileBinary(@Input() data: ReadFileInput) {
-    return this.readFileBinaryUseCase.execute(data.path, data.projectRoot);
+    return this.run(() => this.readFileBinaryUseCase.execute(data.path, data.projectRoot));
   }
 
   @Query({ input: GetFileStatSchema, output: FilesystemResponseSchema })
   async getFileStat(@Input() data: GetFileStatInput) {
-    return this.getFileStatUseCase.execute(data.path, data.projectRoot);
+    return this.run(() => this.getFileStatUseCase.execute(data.path, data.projectRoot));
   }
 
   @Query({ input: SearchFilesSchema, output: FilesystemListResponseSchema })
   async searchFiles(@Input() data: SearchFilesInput) {
-    return this.searchFilesUseCase.execute(data.path, data.query, data.projectRoot);
+    return this.run(() => this.searchFilesUseCase.execute(data.path, data.query, data.projectRoot));
   }
 
   @Query({ input: DiffFilesSchema, output: FilesystemResponseSchema })
   async diffFiles(@Input() data: DiffFilesInput) {
-    return this.diffFilesUseCase.execute(data);
+    return this.run(() => this.diffFilesUseCase.execute(data));
   }
 
   @Mutation({ input: WriteFileSchema })
   async writeFile(@Input() data: WriteFileInput) {
-    return this.writeFileUseCase.execute(data.path, data.content, data.projectRoot);
+    return this.run(() => this.writeFileUseCase.execute(data.path, data.content, data.projectRoot));
   }
 
   @Mutation({ input: WriteFileBinarySchema })
   async writeFileBinary(@Input() data: WriteFileBinaryInput) {
-    return this.writeFileBinaryUseCase.execute(data.path, data.base64, data.projectRoot);
+    return this.run(() => this.writeFileBinaryUseCase.execute(data.path, data.base64, data.projectRoot));
   }
 
   @Mutation({ input: DeleteFileSchema })
   async deleteFile(@Input() data: DeleteFileInput) {
-    return this.deleteFileUseCase.execute(data.path, data.projectRoot);
+    return this.run(() => this.deleteFileUseCase.execute(data.path, data.projectRoot));
   }
 
   @Mutation({ input: CreateDirectorySchema })
   async createDirectory(@Input() data: CreateDirectoryInput) {
-    return this.createDirectoryUseCase.execute(data.path, data.projectRoot);
+    return this.run(() => this.createDirectoryUseCase.execute(data.path, data.projectRoot));
   }
 
   @Mutation({ input: DeleteDirectorySchema })
   async deleteDirectory(@Input() data: DeleteDirectoryInput) {
-    return this.deleteDirectoryUseCase.execute(data.path, data.projectRoot);
+    return this.run(() => this.deleteDirectoryUseCase.execute(data.path, data.projectRoot));
   }
 
   @Mutation({ input: MovePathSchema })
   async movePath(@Input() data: MovePathInput) {
-    return this.movePathUseCase.execute(data.sourcePath, data.destinationPath, data.projectRoot);
+    return this.run(() => this.movePathUseCase.execute(data.sourcePath, data.destinationPath, data.projectRoot));
   }
 
   @Mutation({ input: CopyPathSchema })
   async copyPath(@Input() data: CopyPathInput) {
-    return this.copyPathUseCase.execute(data.sourcePath, data.destinationPath, data.projectRoot);
+    return this.run(() => this.copyPathUseCase.execute(data.sourcePath, data.destinationPath, data.projectRoot));
+  }
+
+  private async run<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (error) {
+      throw toFilesystemTrpcError(error);
+    }
   }
 }

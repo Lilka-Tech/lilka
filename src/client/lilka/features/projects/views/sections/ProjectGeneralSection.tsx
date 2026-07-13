@@ -9,7 +9,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import { ProjectTeamPanel } from '../../components/ProjectTeamPanel';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
-import { harnessPageStackStyle, harnessSectionDescStyle, harnessSectionTitleStyle } from '../../harnessUiShared';
+import { harnessPageStackStyle } from '../../harnessUiShared';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -224,23 +224,6 @@ export function ProjectGeneralSection() {
 
   return (
     <div style={sectionStyle}>
-      <div style={sectionGroupStyle}>
-        <div>
-          <div style={harnessSectionTitleStyle}>Gerenciar projeto</div>
-          <div style={harnessSectionDescStyle}>
-            {isShared
-              ? 'Projeto compartilhado com a equipe. As configurações abaixo afetam este dispositivo; a colaboração fica na seção de equipe.'
-              : 'Projeto local neste dispositivo. Ajuste as configurações abaixo e use a seção de equipe para compartilhar com outras pessoas.'}
-          </div>
-        </div>
-
-        <InlineStatus tone={isShared ? 'success' : 'info'} compact role="note">
-          {isShared
-            ? 'Sincronizado com o servidor remoto. Alterações de harness e memórias seguem o fluxo de sincronização da equipe.'
-            : 'Ainda não compartilhado. Nome, pasta local e TTL abaixo são salvos apenas aqui até você publicar o projeto.'}
-        </InlineStatus>
-      </div>
-
       <div style={{ ...sectionGroupStyle, ...sectionDividerStyle }}>
         <div>
           <div style={sectionTitleStyle}>Configuração</div>

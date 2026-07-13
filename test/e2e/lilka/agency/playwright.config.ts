@@ -6,4 +6,13 @@ export default defineConfig({
   timeout: 60_000,
   workers: 1,
   retries: 0,
+  // The fixtures talk directly to the isolated Nest server started by this
+  // process. Starting it here keeps `.server-url` fresh and makes this suite
+  // runnable with its documented single command.
+  webServer: {
+    command: 'bun run test:e2e:agency:server',
+    url: 'http://localhost:5175',
+    reuseExistingServer: !process.env.CI,
+    timeout: 90_000,
+  },
 });

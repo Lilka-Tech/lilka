@@ -3,26 +3,75 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const source = () => readFileSync(join(process.cwd(), 'src/client/lilka/features/code/components/organisms/CodeChatPanel/CodeChatPanel.tsx'), 'utf-8');
+const targetHookSource = () => readFileSync(join(process.cwd(), 'src/client/lilka/features/code/hooks/useCodeChatTarget.ts'), 'utf-8');
 
-describe('CodeChatPanel streaming controls', () => {
-  it('wires the stopGeneration hook action into visible stop controls', () => {
+describe('CodeChatPanel persisted-conversation migration (04.2)', () => {
+  it('no longer imports the ephemeral useAgencyChat hook', () => {
     const code = source();
-    expect(code).toContain('stopGeneration');
-    expect(code).toContain('const handleStop = useCallback');
-    expect(code).toContain('onClick={handleStop}');
-    expect(code).toContain('aria-label="Parar geração"');
+    expect(code).not.toContain("from '@client/lilka/features/code/hooks/useAgencyChat'");
+    expect(code).not.toContain('ChatMessageWithChunks');
   });
 
-  it('only renders the spec flow for agency selections', () => {
+  it('drives agent conversations through the shared useConversationStream hook', () => {
+    const code = source();
+    expect(code).toContain("import { useConversationStream } from '@/client/lilka/hooks/useConversationStream'");
+    expect(code).toContain('useConversationStream({ conversationId, agentId, context })');
+  });
+
+  it('renders messages through the shared MessagesList instead of an inline loop', () => {
+    const code = source();
+    expect(code).toContain("import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList'");
+    expect(code).toContain('<MessagesList conversation={conversationForList} streaming={streaming} />');
+    expect(code).not.toContain('messages.map(');
+  });
+
+  it('resolves (creates or reuses) a persisted CHAT-surface conversation via useCodeChatTarget', () => {
+    const code = source();
+    expect(code).toContain("import { useCodeChatTarget } from '@/client/lilka/features/code/hooks/useCodeChatTarget'");
+    expect(code).toContain('useCodeChatTarget(projectScope)');
+  });
+
+  it('only renders AgencyTaskWorkspace for agency selections, unaffected by the migration', () => {
     const code = source();
     expect(code).toContain('const isAgencySelection = selection?.type ===');
-    expect(code).toContain('isAgencySelection');
+    expect(code).toContain('isAgencySelection && selection');
     expect(code).toContain('AgencyTaskWorkspace');
   });
 
-  it('uses target-specific composer copy for agent and agency chats', () => {
+  it('wires the useConversationStream cancel action into a visible stop control', () => {
     const code = source();
-    expect(code).toContain('const composerPlaceholder =');
-    expect(code).toContain('Descreva a tarefa para o agente');
+    expect(code).toContain('cancel');
+    expect(code).toContain('onClick={cancel}');
+    expect(code).toContain('aria-label="Parar geração"');
+  });
+
+  it('uses the shared ChatComposer, enriched with fileCandidates but without a redundant AgentPicker', () => {
+    const code = source();
+    expect(code).toContain("import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer'");
+    expect(code).toContain('<ChatComposer');
+    expect(code).toContain('fileCandidates={fileCandidates}');
+    // Target switching stays on WorkLauncherMenu (header) — no `agents`/`onAgentChange` passed to
+    // ChatComposer here, since the dock has no room for a second, redundant agent switcher (04.2-T4).
+    expect(code).not.toContain('onAgentChange');
+  });
+
+  it('places new conversations on the CHAT surface so they appear in the main Chat history', () => {
+    const hookSource = targetHookSource();
+    expect(hookSource).toContain('ConversationSurface.CHAT');
+    expect(hookSource).toContain('kind: ConversationKind.AGENT');
+  });
+});
+
+describe('useCodeChatTarget create-or-reuse semantics', () => {
+  it('reuses the most recently updated matching conversation instead of always creating one', () => {
+    const hookSource = targetHookSource();
+    expect(hookSource).toContain('findReusableConversation');
+    expect(hookSource).toContain('create.mutateAsync');
+  });
+
+  it('scopes candidate conversations to the current project (or no-project) instead of the whole app', () => {
+    const hookSource = targetHookSource();
+    expect(hookSource).toContain('useProjectConversations(projectId)');
+    expect(hookSource).toContain('!conversation.projectId');
   });
 });

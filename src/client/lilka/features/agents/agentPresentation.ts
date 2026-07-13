@@ -11,7 +11,12 @@ export function getAgentListLabel(agent: Pick<AgentResponse, 'name' | 'displayNa
   return agent.displayName ?? agent.name;
 }
 
-/** ACP agents own external prompt, tools, and memory — Lilka does not inject LLM model config. */
+/**
+ * ACP is an execution backend, not an agent "owner" — an ACP agent still uses its own Lilka
+ * prompt/tools/skills/memory. The only thing that never applies to it is the Lilka model
+ * selector (`ModelEntity`/`ProviderEntity`): when the ACP itself exposes a model choice, it's a
+ * dynamic ACP option configured on the agent edit screen (see `AgentResponse.acpOptions`).
+ */
 export function isAcpAgent(agent: Pick<AgentResponse, 'type' | 'acpCommand'>): boolean {
   return agent.type === 'acp' || Boolean(agent.acpCommand?.trim());
 }

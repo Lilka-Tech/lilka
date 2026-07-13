@@ -12,9 +12,7 @@ function createAgentRepositoryMock() {
 
 describe('CreateAgentUseCase', () => {
   it('keeps systemPrompt untouched for non-ACP agents', async () => {
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), {
-      filter: async (permissions: any) => permissions,
-    } as any);
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
 
     const agent = await useCase.execute({ name: 'Internal', description: 'desc', systemPrompt: 'be nice' } as any);
 
@@ -23,9 +21,7 @@ describe('CreateAgentUseCase', () => {
   });
 
   it('keeps systemPrompt for ACP agents instead of zeroing it out', async () => {
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), {
-      filter: async (permissions: any) => permissions,
-    } as any);
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
 
     const agent = await useCase.execute({
       name: 'ACP Agent',
@@ -43,14 +39,8 @@ describe('CreateAgentUseCase', () => {
     expect(agent.fallbackModelIds).toEqual([]);
   });
 
-  it('delegates toolCallPermissions filtering to AcpToolPermissionFilterService for ACP agents', async () => {
-    let receivedPermissions: any;
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), {
-      filter: async (permissions: any) => {
-        receivedPermissions = permissions;
-        return permissions.filter((p: any) => p.kind !== ToolCallPermissionKind.TOOL);
-      },
-    } as any);
+  it('does NOT filter toolCallPermissions for ACP agents — ACP is an execution backend, not a tool boundary', async () => {
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
 
     const inputPermissions = [
       { kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1' },
@@ -66,37 +56,11 @@ describe('CreateAgentUseCase', () => {
       toolCallPermissions: inputPermissions,
     } as any);
 
-    expect(receivedPermissions).toEqual(inputPermissions);
-    expect(agent.toolCallPermissions).toEqual([
-      { kind: ToolCallPermissionKind.MCP, mcpId: 'mcp-1' },
-      { kind: ToolCallPermissionKind.SKILL, skillId: 'skill-1' },
-    ]);
-  });
-
-  it('does not force toolCallPermissions to an empty array when not provided for ACP agents', async () => {
-    let filterCalled = false;
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), {
-      filter: async (permissions: any) => {
-        filterCalled = true;
-        return permissions;
-      },
-    } as any);
-
-    const agent = await useCase.execute({
-      name: 'ACP Agent',
-      description: 'desc',
-      type: AgentType.ACP,
-      acpCommand: 'codex-acp',
-    } as any);
-
-    expect(filterCalled).toBe(false);
-    expect('toolCallPermissions' in agent).toBe(false);
+    expect(agent.toolCallPermissions).toEqual(inputPermissions);
   });
 
   it('treats an agent with an acpCommand set but internal type as ACP for normalization purposes', async () => {
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), {
-      filter: async (permissions: any) => permissions,
-    } as any);
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
 
     const agent = await useCase.execute({
       name: 'Implicit ACP',
@@ -107,5 +71,19 @@ describe('CreateAgentUseCase', () => {
 
     expect(agent.type).toBe(AgentType.ACP);
     expect(agent.model).toBeNull();
+  });
+
+  it('persists acpOptions (the ACP-own dynamic option choices) untouched', async () => {
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
+
+    const agent = await useCase.execute({
+      name: 'ACP Agent',
+      description: 'desc',
+      type: AgentType.ACP,
+      acpCommand: 'codex-acp',
+      acpOptions: { model: 'gpt-5', mode: 'plan' },
+    } as any);
+
+    expect(agent.acpOptions).toEqual({ model: 'gpt-5', mode: 'plan' });
   });
 });

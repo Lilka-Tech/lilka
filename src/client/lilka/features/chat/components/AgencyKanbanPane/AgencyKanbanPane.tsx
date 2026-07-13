@@ -266,6 +266,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
   /* Delete mutation */
   const deleteAgencyMutation = trpc.agencyRouter.deleteAgency.useMutation({
     onSuccess: () => {
+      utils.agencyRouter.queryAgencies.invalidate();
       setPendingDelete(false);
       setDeleteError(null);
       onAgencyDeleted?.();

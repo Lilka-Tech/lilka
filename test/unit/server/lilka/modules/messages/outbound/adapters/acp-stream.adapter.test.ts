@@ -324,4 +324,151 @@ describe('AcpStreamAdapter', () => {
 
     expect(received.every((m) => m.error === undefined || m.method !== undefined)).toBe(true);
   }, 15000);
+
+  it('includes the memory context in the system preamble sent to the ACP, alongside the system prompt', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+    const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go', memoryContext: 'User prefers metric units.' }));
+
+    const promptRequest = received.find((m) => m.method === 'session/prompt');
+    const text = promptRequest.params.prompt[0].text as string;
+
+    expect(text).toContain('[Memory context]\nUser prefers metric units.');
+    expect(text.indexOf('[System instructions]')).toBeLessThan(text.indexOf('[Memory context]'));
+    expect(text.indexOf('[Memory context]')).toBeLessThan(text.indexOf('user: go'));
+  });
+
+  it('omits the [Memory context] section entirely when no memory context is provided', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+    const agent = createAgent();
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
+
+    const promptRequest = received.find((m) => m.method === 'session/prompt');
+    const text = promptRequest.params.prompt[0].text as string;
+
+    expect(text).not.toContain('[Memory context]');
+  });
+
+  describe('applySavedAcpOptions', () => {
+    function respondSessionNewWithOptions(): ScriptStep {
+      return (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            sessionId: 's1',
+            configOptions: [
+              {
+                id: 'model',
+                name: 'Model',
+                category: 'model',
+                type: 'select',
+                currentValue: 'gpt-4',
+                options: [
+                  { value: 'gpt-4', name: 'GPT-4' },
+                  { value: 'gpt-5', name: 'GPT-5' },
+                ],
+              },
+            ],
+            modes: {
+              currentModeId: 'ask',
+              availableModes: [
+                { id: 'ask', name: 'Ask' },
+                { id: 'code', name: 'Code' },
+              ],
+            },
+          },
+        });
+    }
+
+    it('applies saved config options and modes to the session via session/set_config_option and session/set_mode', async () => {
+      const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithOptions(), respondOk(), respondOk(), respondOk()]);
+      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+      const agent = createAgent({ acpOptions: { model: 'gpt-5', mode: 'code' } });
+
+      await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
+
+      const setConfigOptionRequest = received.find((m) => m.method === 'session/set_config_option');
+      expect(setConfigOptionRequest.params).toEqual({ sessionId: 's1', id: 'model', type: 'select', value: 'gpt-5' });
+
+      const setModeRequest = received.find((m) => m.method === 'session/set_mode');
+      expect(setModeRequest.params).toEqual({ sessionId: 's1', modeId: 'code' });
+    });
+
+    it('does not send session/set_config_option or session/set_mode when the saved value matches the current one', async () => {
+      const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithOptions(), respondOk()]);
+      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+      const agent = createAgent({ acpOptions: { model: 'gpt-4', mode: 'ask' } });
+
+      await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
+
+      expect(received.some((m) => m.method === 'session/set_config_option')).toBe(false);
+      expect(received.some((m) => m.method === 'session/set_mode')).toBe(false);
+    });
+
+    it('does not send any session/set_* request when the agent has no saved acpOptions', async () => {
+      const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithOptions(), respondOk()]);
+      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+      const agent = createAgent();
+
+      await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
+
+      expect(received.some((m) => m.method?.startsWith('session/set_'))).toBe(false);
+    });
+  });
+
+  describe('discoverOptions', () => {
+    it('performs the initialize + session/new handshake and returns the parsed configOptions/modes without sending a real prompt', async () => {
+      const { process, received } = createScriptedAgent([
+        respondOk(),
+        (msg, write) =>
+          write({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: {
+              sessionId: 's1',
+              configOptions: [
+                { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: 'gpt-4', options: [{ value: 'gpt-4', name: 'GPT-4' }] },
+              ],
+              modes: { currentModeId: 'ask', availableModes: [{ id: 'ask', name: 'Ask' }] },
+            },
+          }),
+      ]);
+      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+
+      const result = await adapter.discoverOptions({ acpCommand: 'fake-acp-agent' });
+
+      expect(result.ok).toBe(true);
+      expect(result.configOptions).toEqual([
+        {
+          id: 'model',
+          name: 'Model',
+          description: null,
+          category: 'model',
+          type: 'select',
+          currentValue: 'gpt-4',
+          options: [{ value: 'gpt-4', name: 'GPT-4', description: null }],
+        },
+      ]);
+      expect(result.modes).toEqual({ currentModeId: 'ask', availableModes: [{ id: 'ask', name: 'Ask', description: null }] });
+      expect(received.some((m) => m.method === 'session/prompt')).toBe(false);
+      expect(received.some((m) => m.method === 'session/close')).toBe(true);
+    });
+
+    it('returns ok: false with the error message when the ACP process fails to respond', async () => {
+      const { process } = createScriptedAgent([(msg, write) => write({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: 'boom' } })]);
+      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+
+      const result = await adapter.discoverOptions({ acpCommand: 'fake-acp-agent' });
+
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain('boom');
+      expect(result.configOptions).toEqual([]);
+      expect(result.modes).toBeNull();
+    });
+  });
 });

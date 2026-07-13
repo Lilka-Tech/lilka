@@ -45,6 +45,15 @@ export const CopyPathSchema = z.object({
   projectRoot: z.string().optional(),
 });
 
+// Lean shape for directory listing: the Code explorer tree only needs name/path/isDirectory
+// to render and lazily expand nodes, so listing intentionally skips `stat()`-derived metadata.
+export const DirectoryEntrySchema = z.object({
+  name: z.string(),
+  path: z.string(),
+  isDirectory: z.boolean(),
+});
+export const DirectoryListingResponseSchema = z.array(DirectoryEntrySchema);
+
 export const FilesystemResponseSchema = z
   .object({
     operation: z.string().nullable().optional(),
@@ -86,6 +95,7 @@ export const FilesystemResponseSchema = z
   .loose();
 export const FilesystemListResponseSchema = z.array(FilesystemResponseSchema);
 
+export type DirectoryEntry = z.infer<typeof DirectoryEntrySchema>;
 export type ListDirectoryInput = z.infer<typeof ListDirectorySchema>;
 export type ReadFileInput = z.infer<typeof ReadFileSchema>;
 export type GetFileStatInput = z.infer<typeof GetFileStatSchema>;

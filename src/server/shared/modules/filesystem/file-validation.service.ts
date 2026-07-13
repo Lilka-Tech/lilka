@@ -1,4 +1,5 @@
 import { lstatSync, realpathSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, relative, resolve } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -14,9 +15,17 @@ export interface FormattableDirEntry {
   mode: number;
 }
 
+// The workspace/project boundary root is constant for the lifetime of a project session, so its
+// realpath (which may involve several syscalls to resolve symlinks, e.g. macOS `/var` ->
+// `/private/var`) is cached instead of being recomputed on every single file request. This never
+// weakens the boundary check itself: every actual file access still gets its own fresh realpath
+// (see `validatePath`/`validateWritablePath`) and is compared against this cached, canonical root.
+const WORKSPACE_ROOT_REALPATH_CACHE_MAX_ENTRIES = 32;
+
 @Injectable()
 export class FileValidationService {
   private static readonly PROTECTED_DIRECTORIES = new Set([resolve('/'), resolve(homedir()), resolve(process.cwd())]);
+  private readonly workspaceRootRealpathCache = new Map<string, Promise<string>>();
 
   constructor(
     @InjectPinoLogger(FileValidationService.name)
@@ -28,7 +37,7 @@ export class FileValidationService {
 
     const absolutePath = this.resolveUserPath(userPath);
 
-    const [resolved, error] = await ResultHelper.execute(() => realpathSync(absolutePath));
+    const [resolved, error] = await ResultHelper.execute(() => realpath(absolutePath));
 
     if (error) {
       this.logger.error({ userPath, error }, 'Error validating path');
@@ -36,7 +45,7 @@ export class FileValidationService {
     }
 
     if (projectRoot) {
-      this.assertWithinWorkspace(resolved, projectRoot);
+      await this.assertWithinWorkspace(resolved, projectRoot);
     }
 
     return resolved;
@@ -49,10 +58,10 @@ export class FileValidationService {
 
     let resolved: string;
     if (this.getPathState(absolutePath) === 'exists') {
-      resolved = this.validateExistingWritablePath(userPath, absolutePath);
+      resolved = await this.validateExistingWritablePath(userPath, absolutePath);
     } else {
       const existingAncestor = this.findExistingAncestor(dirname(absolutePath));
-      const [resolvedAncestor, error] = await ResultHelper.execute(() => realpathSync(existingAncestor));
+      const [resolvedAncestor, error] = await ResultHelper.execute(() => realpath(existingAncestor));
 
       if (error) {
         this.logger.error({ userPath, error }, 'Error validating writable path');
@@ -68,7 +77,7 @@ export class FileValidationService {
     }
 
     if (projectRoot) {
-      this.assertWithinWorkspace(resolved, projectRoot);
+      await this.assertWithinWorkspace(resolved, projectRoot);
     }
 
     return resolved;
@@ -85,26 +94,39 @@ export class FileValidationService {
     }
   }
 
-  assertWithinWorkspace(resolvedPath: string, workspaceRoot: string | undefined): void {
+  /**
+   * Asserts that `resolvedPath` (already canonicalized by the caller via `realpath`, e.g. in
+   * `validatePath`/`validateWritablePath`) sits inside `workspaceRoot`. The workspace root's own
+   * realpath is cached (see class docs); the candidate path is never re-resolved here since it is
+   * always passed in already canonical, which is what actually defeats symlink-escape attempts.
+   */
+  async assertWithinWorkspace(resolvedPath: string, workspaceRoot: string | undefined): Promise<void> {
     if (!workspaceRoot?.trim()) return;
 
-    const resolvedRoot = realpathSync(this.resolveUserPath(workspaceRoot));
-    const canonicalPath = this.canonicalizeBoundaryPath(resolvedPath);
+    const resolvedRoot = await this.getCachedWorkspaceRootRealpath(workspaceRoot);
 
-    if (!canonicalPath.startsWith(`${resolvedRoot}/`) && canonicalPath !== resolvedRoot) {
-      throw new BadRequestException(`Path "${canonicalPath}" is outside the workspace boundary "${resolvedRoot}"`);
+    if (resolvedPath !== resolvedRoot && !resolvedPath.startsWith(`${resolvedRoot}/`)) {
+      throw new BadRequestException(`Path "${resolvedPath}" is outside the workspace boundary "${resolvedRoot}"`);
     }
   }
 
-  private canonicalizeBoundaryPath(resolvedPath: string): string {
-    try {
-      return realpathSync(resolvedPath);
-    } catch (error) {
-      if (error instanceof Error && (error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return resolve(resolvedPath);
-      }
+  private getCachedWorkspaceRootRealpath(workspaceRoot: string): Promise<string> {
+    const key = this.resolveUserPath(workspaceRoot);
+    const cached = this.workspaceRootRealpathCache.get(key);
+    if (cached) return cached;
+
+    const pending = realpath(key).catch((error) => {
+      // Never cache failures: a missing/unmounted root should be retried on the next call.
+      this.workspaceRootRealpathCache.delete(key);
       throw error;
+    });
+
+    if (this.workspaceRootRealpathCache.size >= WORKSPACE_ROOT_REALPATH_CACHE_MAX_ENTRIES) {
+      const oldestKey = this.workspaceRootRealpathCache.keys().next().value;
+      if (oldestKey !== undefined) this.workspaceRootRealpathCache.delete(oldestKey);
     }
+    this.workspaceRootRealpathCache.set(key, pending);
+    return pending;
   }
 
   formatDirEntry(entry: FormattableDirEntry) {
@@ -160,14 +182,12 @@ export class FileValidationService {
     return resolve(expandedPath);
   }
 
-  private validateExistingWritablePath(userPath: string, absolutePath: string): string {
-    let resolved: string;
-    try {
-      resolved = realpathSync(absolutePath);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+  private async validateExistingWritablePath(userPath: string, absolutePath: string): Promise<string> {
+    const [resolved, error] = await ResultHelper.execute(() => realpath(absolutePath));
+
+    if (error) {
       this.logger.error({ userPath, error }, 'Error validating writable path');
-      throw new BadRequestException(`Invalid path — ${message}`);
+      throw new BadRequestException(`Invalid path — ${error.message}`);
     }
 
     return resolved;

@@ -3,7 +3,6 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
-import { ProjectWorkspaceChrome } from './ProjectWorkspaceChrome';
 import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
 import { ProjectChatPage } from './views/ProjectChatPage';
@@ -148,7 +147,6 @@ function ProjectWorkspaceShell() {
 
   return (
     <div style={shellStyle}>
-      <ProjectWorkspaceChrome projectId={projectId} activeTab={activeTab} />
       <div style={bodyStyle}>
         {/* Persistent surfaces for Chat/Code */}
         <PersistentProjectSurfaces activeTab={activeTab} />

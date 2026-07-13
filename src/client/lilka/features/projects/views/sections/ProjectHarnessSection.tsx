@@ -1,10 +1,11 @@
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { ActionMenu } from '@/client/lilka/features/chat/components/ActionMenu';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { trpc } from '@/client/lilka/service';
@@ -26,7 +27,6 @@ import {
   harnessPageGroupStyle,
   harnessPageGroupTitleStyle,
   harnessPageStackStyle,
-  harnessRelationSelectStyle,
   harnessScopeChipStyle,
   harnessScopeChipsStyle,
   harnessSectionActionsStyle,
@@ -57,6 +57,10 @@ function surfaceTab(surface?: string | null): ProjectWorkspaceTab {
   return 'chat';
 }
 
+function entityGlyph(emoji: unknown): string {
+  return typeof emoji === 'string' && emoji ? emoji : '•';
+}
+
 const HARNESS_SCOPE_SURFACES = ['Chat', 'Cowork', 'Memórias', 'Gravações', 'Triggers'] as const;
 
 function HarnessPageGroup({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
@@ -71,21 +75,7 @@ function HarnessPageGroup({ title, description, children }: { title: string; des
   );
 }
 
-function EntityRow({
-  emoji,
-  name,
-  description,
-  primaryLabel,
-  onPrimary,
-  onUnlink,
-}: {
-  emoji?: string | null;
-  name: string;
-  description?: string | null;
-  primaryLabel: string;
-  onPrimary: () => void;
-  onUnlink: () => void;
-}) {
+function EntityRow({ emoji, name, description, onUnlink }: { emoji?: string | null; name: string; description?: string | null; onUnlink: () => void }) {
   return (
     <div style={harnessLinkedEntityStyle}>
       <div style={harnessLinkedEntityHeaderStyle}>
@@ -98,10 +88,7 @@ function EntityRow({
         </div>
       </div>
       <div style={harnessLinkedEntityActionsStyle}>
-        <Button variant="default" size="sm" onClick={onPrimary}>
-          <Icon name="Chat" size="sm" /> {primaryLabel}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={onUnlink}>
+        <Button variant="default" size="sm" onClick={onUnlink} style={{ color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}>
           <Icon name="X" size="sm" /> Desvincular
         </Button>
       </div>
@@ -118,10 +105,8 @@ export function ProjectHarnessSection() {
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
 
-  const [agentToAdd, setAgentToAdd] = useState('');
-  const [agencyToAdd, setAgencyToAdd] = useState('');
-  const agentSelectRef = useRef<HTMLSelectElement>(null);
-  const agencySelectRef = useRef<HTMLSelectElement>(null);
+  const agentTriggerRef = useRef<HTMLButtonElement>(null);
+  const agencyTriggerRef = useRef<HTMLButtonElement>(null);
 
   const project = scope?.project;
   const linkedAgents = scope?.linkedAgents ?? [];
@@ -153,14 +138,6 @@ export function ProjectHarnessSection() {
     [refetchProject, showError, showSuccess],
   );
 
-  const handleStartConversation = useCallback(
-    (agentId: string) => {
-      if (!scope?.projectId) return;
-      navigate(`${projectWorkspacePath(scope.projectId, 'chat')}?agent=${agentId}`);
-    },
-    [navigate, scope?.projectId],
-  );
-
   const openConversation = useCallback(
     (conversation: ConversationListItemResponse) => {
       if (!scope?.projectId) return;
@@ -176,11 +153,6 @@ export function ProjectHarnessSection() {
 
   return (
     <div style={harnessPageStackStyle}>
-      <InlineStatus tone="info" title="O que é o Harness?" role="note">
-        Contexto compartilhado deste projeto. Chat e Cowork usam agentes e agências vinculados, memórias de projeto, gravações e triggers. Não altera
-        configurações globais fora deste workspace.
-      </InlineStatus>
-
       <HarnessPageGroup title="Visão geral" description="Resumo do contexto compartilhado e escopo do harness neste projeto.">
         <HarnessSection id="harness-overview" icon="FolderOpen" title="Resumo do projeto" description="Objetivo e métricas do harness compartilhado.">
           {project.description ? (
@@ -228,36 +200,22 @@ export function ProjectHarnessSection() {
           description="Disponíveis em Chat e Cowork neste projeto. Usam skills, MCPs e memórias do harness sem mudar a configuração global do agente."
           actions={
             <div style={harnessSectionActionsStyle}>
-              <select
-                ref={agentSelectRef}
-                value={agentToAdd}
-                onChange={(event) => setAgentToAdd(event.target.value)}
-                style={harnessRelationSelectStyle}
-                aria-label="Agente para vincular"
-                disabled={availableAgents.length === 0}
-              >
-                <option value="">{availableAgents.length === 0 ? 'Nenhum agente disponível' : 'Selecionar agente'}</option>
-                {availableAgents.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </option>
-                ))}
-              </select>
-              <Button
-                size="sm"
-                disabled={!agentToAdd}
-                onClick={() => {
-                  mutateProjectRelation(
-                    linkAgent,
-                    { projectId: scope.projectId, agentId: agentToAdd },
-                    'Agente vinculado ao projeto',
-                    'Erro ao vincular agente',
-                  );
-                  setAgentToAdd('');
-                }}
-              >
-                <Icon name="Plus" size="sm" /> Vincular agente
-              </Button>
+              <ActionMenu
+                ariaLabel="Agentes disponíveis para vincular"
+                items={availableAgents.map((agent) => ({
+                  action: agent.id,
+                  label: agent.name,
+                  icon: <span style={{ width: 18, flexShrink: 0, textAlign: 'center' }}>{entityGlyph(agent.emoji)}</span>,
+                }))}
+                onAction={(agentId) =>
+                  mutateProjectRelation(linkAgent, { projectId: scope.projectId, agentId }, 'Agente vinculado ao projeto', 'Erro ao vincular agente')
+                }
+                trigger={(open, toggle) => (
+                  <Button ref={agentTriggerRef} size="sm" onClick={toggle} disabled={availableAgents.length === 0} aria-haspopup="menu" aria-expanded={open}>
+                    <Icon name="Plus" size="sm" /> Vincular agente
+                  </Button>
+                )}
+              />
             </div>
           }
         >
@@ -268,8 +226,6 @@ export function ProjectHarnessSection() {
                 emoji={agent.emoji}
                 name={agent.name}
                 description={agent.description}
-                primaryLabel="Abrir chat"
-                onPrimary={() => handleStartConversation(agent.id)}
                 onUnlink={() =>
                   mutateProjectRelation(
                     unlinkAgent,
@@ -294,7 +250,7 @@ export function ProjectHarnessSection() {
               role="note"
               actions={
                 availableAgents.length > 0
-                  ? [{ label: 'Vincular agente', variant: 'primary', onClick: () => agentSelectRef.current?.focus() }]
+                  ? [{ label: 'Vincular agente', variant: 'primary', onClick: () => agentTriggerRef.current?.click() }]
                   : [{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate('/workshop/agents') }]
               }
             />
@@ -308,36 +264,22 @@ export function ProjectHarnessSection() {
           description="Workflows de agência executados neste projeto. Conversas de agência usam o mesmo harness e pasta local do workspace."
           actions={
             <div style={harnessSectionActionsStyle}>
-              <select
-                ref={agencySelectRef}
-                value={agencyToAdd}
-                onChange={(event) => setAgencyToAdd(event.target.value)}
-                style={harnessRelationSelectStyle}
-                aria-label="Agência para vincular"
-                disabled={availableAgencies.length === 0}
-              >
-                <option value="">{availableAgencies.length === 0 ? 'Nenhuma agência disponível' : 'Selecionar agência'}</option>
-                {availableAgencies.map((agency) => (
-                  <option key={agency.id} value={agency.id}>
-                    {agency.name}
-                  </option>
-                ))}
-              </select>
-              <Button
-                size="sm"
-                disabled={!agencyToAdd}
-                onClick={() => {
-                  mutateProjectRelation(
-                    linkAgency,
-                    { projectId: scope.projectId, agencyId: agencyToAdd },
-                    'Agência vinculada ao projeto',
-                    'Erro ao vincular agência',
-                  );
-                  setAgencyToAdd('');
-                }}
-              >
-                <Icon name="Plus" size="sm" /> Vincular agência
-              </Button>
+              <ActionMenu
+                ariaLabel="Agências disponíveis para vincular"
+                items={availableAgencies.map((agency) => ({
+                  action: agency.id,
+                  label: agency.name,
+                  icon: <span style={{ width: 18, flexShrink: 0, textAlign: 'center' }}>{entityGlyph(agency.emoji)}</span>,
+                }))}
+                onAction={(agencyId) =>
+                  mutateProjectRelation(linkAgency, { projectId: scope.projectId, agencyId }, 'Agência vinculada ao projeto', 'Erro ao vincular agência')
+                }
+                trigger={(open, toggle) => (
+                  <Button ref={agencyTriggerRef} size="sm" onClick={toggle} disabled={availableAgencies.length === 0} aria-haspopup="menu" aria-expanded={open}>
+                    <Icon name="Plus" size="sm" /> Vincular agência
+                  </Button>
+                )}
+              />
             </div>
           }
         >
@@ -348,8 +290,6 @@ export function ProjectHarnessSection() {
                 emoji={agency.emoji}
                 name={agency.name}
                 description={agency.description}
-                primaryLabel="Abrir no Chat"
-                onPrimary={() => navigate(`${projectWorkspacePath(scope.projectId, 'chat')}?agency=${agency.id}`)}
                 onUnlink={() =>
                   mutateProjectRelation(
                     unlinkAgency,
@@ -374,7 +314,7 @@ export function ProjectHarnessSection() {
               role="note"
               actions={
                 availableAgencies.length > 0
-                  ? [{ label: 'Vincular agência', variant: 'primary', onClick: () => agencySelectRef.current?.focus() }]
+                  ? [{ label: 'Vincular agência', variant: 'primary', onClick: () => agencyTriggerRef.current?.click() }]
                   : [{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate('/workshop/agencies') }]
               }
             />

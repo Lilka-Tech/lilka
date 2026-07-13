@@ -17,7 +17,10 @@ export class FileSearchMapper {
       if (Number.isNaN(lineNumber)) continue;
 
       const entity = new FilesystemEntryEntity();
+      entity.path = match[1];
       entity.filePath = match[1];
+      entity.isDirectory = false;
+      entity.size = 0;
       entity.line = lineNumber;
       entity.content = match[3].trim();
       results.push(entity);
