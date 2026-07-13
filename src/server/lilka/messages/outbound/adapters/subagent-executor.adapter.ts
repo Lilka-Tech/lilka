@@ -7,8 +7,10 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { AiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type {
   AttachedSkillMetadata,
@@ -188,13 +190,15 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, role, resolvedCapabilities, abortSignal);
 
     return streamText({
-      temperature: parentAgent?.temperature ?? userSettings?.defaultTemperature,
-      topP: parentAgent?.topP ?? userSettings?.defaultTopP,
-      presencePenalty: parentAgent?.presencePenalty ?? userSettings?.defaultPresencePenalty,
-      frequencyPenalty: parentAgent?.frequencyPenalty ?? userSettings?.defaultFrequencyPenalty,
-      abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+      ...AiCallSettingsPolicy.forModel(model, {
+        temperature: parentAgent?.temperature ?? userSettings?.defaultTemperature,
+        topP: parentAgent?.topP ?? userSettings?.defaultTopP,
+        presencePenalty: parentAgent?.presencePenalty ?? userSettings?.defaultPresencePenalty,
+        frequencyPenalty: parentAgent?.frequencyPenalty ?? userSettings?.defaultFrequencyPenalty,
+        abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+      }),
       model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
-      ...(parentAgent?.reasoningEffort != null
+      ...(parentAgent?.reasoningEffort != null && model.provider?.name !== ProviderName.APPLE_INTELLIGENCE
         ? {
             providerOptions: {
               openai: { reasoningEffort: parentAgent.reasoningEffort },
