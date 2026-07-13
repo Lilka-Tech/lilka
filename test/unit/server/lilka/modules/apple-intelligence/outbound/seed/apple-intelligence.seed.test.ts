@@ -1,19 +1,52 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { AppleIntelligenceSeed } from '@/server/lilka/apple-intelligence/outbound/seed/apple-intelligence.seed';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { AppleIntelligenceSeed } from "@/server/lilka/apple-intelligence/outbound/seed/apple-intelligence.seed";
+import { ProviderName } from "@/server/shared/enums/ai/provider-name.enum";
 
 const mockLogger = { info: mock(() => {}), warn: mock(() => {}) } as any;
 
-describe('AppleIntelligenceSeed', () => {
-  const mockAvailabilityGuard = { isAvailable: mock(() => Promise.resolve(true)) } as any;
-  const mockProcessManager = { getBaseUrl: mock(() => 'http://localhost:8080/v1') } as any;
-  const mockQueryProviders = { execute: mock(() => Promise.resolve([])) } as any;
-  const mockCreateProvider = {
-    execute: mock(() => Promise.resolve({ id: 'provider-apple', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8080/v1' })),
+describe("AppleIntelligenceSeed", () => {
+  const mockAvailabilityGuard = {
+    isAvailable: mock(() => Promise.resolve(true)),
   } as any;
-  const mockSyncModels = { execute: mock(() => Promise.resolve({ created: 1, removed: 0, deduplicated: 0 })) } as any;
+  const mockProcessManager = {
+    getBaseUrl: mock(() => "http://localhost:8080/v1"),
+    listModels: mock(() =>
+      Promise.resolve([
+        {
+          id: "apple-foundationmodel",
+          contextWindow: 4096,
+          supportsTools: true,
+          supportsStreaming: true,
+        },
+      ]),
+    ),
+  } as any;
+  const mockQueryProviders = {
+    execute: mock(() => Promise.resolve([])),
+  } as any;
+  const mockCreateProvider = {
+    execute: mock(() =>
+      Promise.resolve({
+        id: "provider-apple",
+        name: ProviderName.APPLE_INTELLIGENCE,
+        baseUrl: "http://localhost:8080/v1",
+      }),
+    ),
+  } as any;
+  const mockUpdateProvider = {
+    execute: mock(() => Promise.resolve(null)),
+  } as any;
+  const mockSyncModels = {
+    execute: mock(() =>
+      Promise.resolve({ created: 1, removed: 0, deduplicated: 0 }),
+    ),
+  } as any;
   const mockQueryModelsByProvider = {
-    execute: mock(() => Promise.resolve([{ id: 'model-1', name: 'apple-intelligence', contextWindow: null }])),
+    execute: mock(() =>
+      Promise.resolve([
+        { id: "model-1", name: "apple-foundationmodel", contextWindow: null },
+      ]),
+    ),
   } as any;
   const mockUpdateModel = { execute: mock(() => Promise.resolve({})) } as any;
 
@@ -22,18 +55,39 @@ describe('AppleIntelligenceSeed', () => {
     mockLogger.warn.mockClear();
     mockAvailabilityGuard.isAvailable.mockClear();
     mockProcessManager.getBaseUrl.mockClear();
+    mockProcessManager.listModels.mockClear();
     mockQueryProviders.execute.mockClear();
     mockCreateProvider.execute.mockClear();
+    mockUpdateProvider.execute.mockClear();
     mockSyncModels.execute.mockClear();
     mockQueryModelsByProvider.execute.mockClear();
     mockUpdateModel.execute.mockClear();
 
     mockAvailabilityGuard.isAvailable.mockResolvedValue(true);
-    mockProcessManager.getBaseUrl.mockReturnValue('http://localhost:8080/v1');
+    mockProcessManager.getBaseUrl.mockReturnValue("http://localhost:8080/v1");
+    mockProcessManager.listModels.mockResolvedValue([
+      {
+        id: "apple-foundationmodel",
+        contextWindow: 4096,
+        supportsTools: true,
+        supportsStreaming: true,
+      },
+    ]);
     mockQueryProviders.execute.mockResolvedValue([]);
-    mockCreateProvider.execute.mockResolvedValue({ id: 'provider-apple', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8080/v1' });
-    mockSyncModels.execute.mockResolvedValue({ created: 1, removed: 0, deduplicated: 0 });
-    mockQueryModelsByProvider.execute.mockResolvedValue([{ id: 'model-1', name: 'apple-intelligence', contextWindow: null }]);
+    mockCreateProvider.execute.mockResolvedValue({
+      id: "provider-apple",
+      name: ProviderName.APPLE_INTELLIGENCE,
+      baseUrl: "http://localhost:8080/v1",
+    });
+    mockUpdateProvider.execute.mockResolvedValue(null);
+    mockSyncModels.execute.mockResolvedValue({
+      created: 1,
+      removed: 0,
+      deduplicated: 0,
+    });
+    mockQueryModelsByProvider.execute.mockResolvedValue([
+      { id: "model-1", name: "apple-foundationmodel", contextWindow: null },
+    ]);
     mockUpdateModel.execute.mockResolvedValue({});
   });
 
@@ -44,13 +98,14 @@ describe('AppleIntelligenceSeed', () => {
       mockProcessManager,
       mockQueryProviders,
       mockCreateProvider,
+      mockUpdateProvider,
       mockSyncModels,
       mockQueryModelsByProvider,
       mockUpdateModel,
     );
   }
 
-  it('skips seeding when availability guard returns false', async () => {
+  it("skips seeding when availability guard returns false", async () => {
     mockAvailabilityGuard.isAvailable.mockResolvedValue(false);
 
     const seed = createSeed();
@@ -60,7 +115,7 @@ describe('AppleIntelligenceSeed', () => {
     expect(mockSyncModels.execute).not.toHaveBeenCalled();
   });
 
-  it('skips seeding when base URL is null', async () => {
+  it("skips seeding when base URL is null", async () => {
     mockProcessManager.getBaseUrl.mockReturnValue(null);
 
     const seed = createSeed();
@@ -69,18 +124,24 @@ describe('AppleIntelligenceSeed', () => {
     expect(mockCreateProvider.execute).not.toHaveBeenCalled();
   });
 
-  it('creates provider when it does not exist', async () => {
+  it("creates provider when it does not exist", async () => {
     const seed = createSeed();
     await (seed as any).seedAsync();
 
     expect(mockCreateProvider.execute).toHaveBeenCalledWith({
       name: ProviderName.APPLE_INTELLIGENCE,
-      baseUrl: 'http://localhost:8080/v1',
+      baseUrl: "http://localhost:8080/v1",
     });
   });
 
-  it('does not create provider when it already exists', async () => {
-    mockQueryProviders.execute.mockResolvedValue([{ id: 'existing-apple', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8080/v1' }]);
+  it("does not create provider when it already exists", async () => {
+    mockQueryProviders.execute.mockResolvedValue([
+      {
+        id: "existing-apple",
+        name: ProviderName.APPLE_INTELLIGENCE,
+        baseUrl: "http://localhost:8080/v1",
+      },
+    ]);
 
     const seed = createSeed();
     await (seed as any).seedAsync();
@@ -88,25 +149,27 @@ describe('AppleIntelligenceSeed', () => {
     expect(mockCreateProvider.execute).not.toHaveBeenCalled();
   });
 
-  it('syncs model with name apple-intelligence', async () => {
+  it("syncs models discovered from the local Apple Intelligence endpoint", async () => {
     const seed = createSeed();
     await (seed as any).seedAsync();
 
-    expect(mockSyncModels.execute).toHaveBeenCalledWith('provider-apple', ['apple-intelligence']);
+    expect(mockSyncModels.execute).toHaveBeenCalledWith("provider-apple", [
+      "apple-foundationmodel",
+    ]);
   });
 
-  it('updates model with correct constraints', async () => {
+  it("updates model with correct constraints", async () => {
     const seed = createSeed();
     await (seed as any).seedAsync();
 
-    expect(mockUpdateModel.execute).toHaveBeenCalledWith('model-1', {
-      contextWindow: 5_000,
-      supportsTools: false,
+    expect(mockUpdateModel.execute).toHaveBeenCalledWith("model-1", {
+      contextWindow: 4096,
+      supportsTools: true,
       supportsStreaming: true,
     });
   });
 
-  it('does not update model when model is not found after sync', async () => {
+  it("does not update model when model is not found after sync", async () => {
     mockQueryModelsByProvider.execute.mockResolvedValue([]);
 
     const seed = createSeed();
@@ -115,17 +178,82 @@ describe('AppleIntelligenceSeed', () => {
     expect(mockUpdateModel.execute).not.toHaveBeenCalled();
   });
 
-  it('uses existing provider id for model sync when provider already exists', async () => {
-    mockQueryProviders.execute.mockResolvedValue([{ id: 'existing-id-123', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8082/v1' }]);
+  it("uses existing provider id for model sync when provider already exists", async () => {
+    mockQueryProviders.execute.mockResolvedValue([
+      {
+        id: "existing-id-123",
+        name: ProviderName.APPLE_INTELLIGENCE,
+        baseUrl: "http://localhost:8080/v1",
+      },
+    ]);
 
     const seed = createSeed();
     await (seed as any).seedAsync();
 
-    expect(mockSyncModels.execute).toHaveBeenCalledWith('existing-id-123', ['apple-intelligence']);
+    expect(mockSyncModels.execute).toHaveBeenCalledWith("existing-id-123", [
+      "apple-foundationmodel",
+    ]);
   });
 
-  it('onApplicationBootstrap does not block and does not throw when isAvailable rejects', async () => {
-    mockAvailabilityGuard.isAvailable.mockRejectedValueOnce(new Error('boom'));
+  it("updates an existing provider when apfel starts on a new dynamic port", async () => {
+    mockQueryProviders.execute.mockResolvedValue([
+      {
+        id: "existing-id-123",
+        name: ProviderName.APPLE_INTELLIGENCE,
+        baseUrl: "http://localhost:8080/v1",
+      },
+    ]);
+    mockProcessManager.getBaseUrl.mockReturnValue("http://localhost:8082/v1");
+    mockUpdateProvider.execute.mockResolvedValue({
+      id: "existing-id-123",
+      name: ProviderName.APPLE_INTELLIGENCE,
+      baseUrl: "http://localhost:8082/v1",
+    });
+
+    const seed = createSeed();
+    await (seed as any).seedAsync();
+
+    expect(mockUpdateProvider.execute).toHaveBeenCalledWith({
+      id: "existing-id-123",
+      baseUrl: "http://localhost:8082/v1",
+    });
+  });
+
+  it("renames the legacy model before synchronization to preserve agent references", async () => {
+    mockQueryProviders.execute.mockResolvedValue([
+      {
+        id: "existing-id-123",
+        name: ProviderName.APPLE_INTELLIGENCE,
+        baseUrl: "http://localhost:8080/v1",
+      },
+    ]);
+    mockQueryModelsByProvider.execute
+      .mockResolvedValueOnce([
+        { id: "legacy-model", name: ProviderName.APPLE_INTELLIGENCE },
+      ])
+      .mockResolvedValueOnce([
+        { id: "legacy-model", name: "apple-foundationmodel" },
+      ]);
+
+    const seed = createSeed();
+    await (seed as any).seedAsync();
+
+    expect(mockUpdateModel.execute).toHaveBeenCalledWith("legacy-model", {
+      name: "apple-foundationmodel",
+    });
+  });
+
+  it("does not synchronize when apfel does not return a model", async () => {
+    mockProcessManager.listModels.mockResolvedValue([]);
+
+    const seed = createSeed();
+    await (seed as any).seedAsync();
+
+    expect(mockSyncModels.execute).not.toHaveBeenCalled();
+  });
+
+  it("onApplicationBootstrap does not block and does not throw when isAvailable rejects", async () => {
+    mockAvailabilityGuard.isAvailable.mockRejectedValueOnce(new Error("boom"));
 
     const seed = createSeed();
 
@@ -135,6 +263,8 @@ describe('AppleIntelligenceSeed', () => {
     // dá tempo para a promise em background rejeitar e ser tratada via .catch()
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(mockLogger.warn).toHaveBeenCalledWith('Apple Intelligence seed failed: boom');
+    expect(mockLogger.warn).toHaveBeenCalledWith(
+      "Apple Intelligence seed failed: boom",
+    );
   });
 });
