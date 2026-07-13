@@ -1,4 +1,5 @@
 import { type CSSProperties, useMemo } from 'react';
+import lilkaLogo from '@/client/lilka/assets/lilka-logo.png';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg, type AgentMsgPart, type AgentMsgProps, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
@@ -36,15 +37,19 @@ const scrollerStyle: CSSProperties = {
 
 const emptyMessageStyle: CSSProperties = {
   alignSelf: 'center',
-  maxWidth: 420,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: 10,
   padding: 18,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg-3)',
-  fontSize: 13,
-  lineHeight: 1.5,
-  textAlign: 'center',
+};
+
+const emptyMessageLogoStyle: CSSProperties = {
+  width: 72,
+  height: 72,
+  borderRadius: 16,
+  boxShadow: 'var(--lk-sh-2)',
+  opacity: 0.9,
 };
 
 const attachmentListStyle: CSSProperties = {
@@ -126,6 +131,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
   const activeIdx = liveActiveIdx >= 0 ? liveActiveIdx : liveAgencySteps.filter((stepName) => Boolean(stepName)).length;
 
   const hasVisibleMessages = conversation.messages.some((message) => message.role === 'user' || message.role === 'assistant');
+  const lastAssistantIndex = conversation.messages.findLastIndex((message) => message.role === 'assistant');
 
   return (
     <section ref={containerRef} style={scrollerStyle} aria-label="Mensagens da conversa">
@@ -159,6 +165,10 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
             );
           }
           if (msg.role === 'assistant') {
+            // The persisted assistant row can arrive a render before the stream
+            // settles. Avoid showing the completed response twice in that small
+            // overlap, while keeping partial streaming and prior history visible.
+            if (streaming && i === lastAssistantIndex && msg.content === streaming.text) return null;
             const cached = resolvedPartsCache.get(i);
             const parts = cached?.parts;
             const tools = cached?.tools ?? [];
@@ -186,7 +196,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
 
         {!hasVisibleMessages && !streaming && (
           <div style={emptyMessageStyle} role="status">
-            Envie a primeira mensagem para iniciar esta conversa.
+            <img src={lilkaLogo} alt="Lilka" style={emptyMessageLogoStyle} />
           </div>
         )}
 

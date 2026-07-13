@@ -6,15 +6,14 @@ import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/l
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
+import { LoginPage } from '@/client/lilka/features/account/LoginPage';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
-import { ActiveRecordingsMenu } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
 import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
-import { isElectron } from '@/client/lilka/lib/electron';
 
 const ConsolePage = lazy(() => import('@/client/lilka/features/console/ConsolePage.js').then((m) => ({ default: m.ConsolePage })));
 const SharedConversationPage = lazy(() =>
@@ -29,7 +28,8 @@ const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').t
 const InboxPage = lazy(() => import('@/client/lilka/features/inbox/InboxPage.js').then((m) => ({ default: m.InboxPage })));
 const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
 const ConnectorsPage = lazy(() => import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage })));
-const LoginPage = lazy(() => import('@/client/lilka/features/account/LoginPage.js').then((m) => ({ default: m.LoginPage })));
+// LoginPage é um formulário puro e pequeno (sem fetch); importar estático evita o
+// atraso do chunk lazy + Suspense fallback ("Abrindo login") no primeiro acesso.
 
 const isAppMode = (value: string): value is AppMode => (APP_MODES as readonly string[]).includes(value);
 
@@ -106,8 +106,9 @@ export function AppShell() {
 function AppShellRoutes() {
   const [recordingModalOpen, setRecordingModalOpen] = useState(false);
 
+  // Lilka runs as a single unified chrome (the titlebar). Mark the body so the
+  // titlebar styles apply in every runtime (Electron and browser/tests alike).
   useEffect(() => {
-    if (!isElectron()) return;
     document.body.dataset.electron = 'true';
     return () => {
       delete document.body.dataset.electron;
@@ -135,7 +136,6 @@ function AppShellRoutes() {
     <>
       <ModeRouteSync />
       <RecordingNavigationGuard />
-      {!isElectron() ? <ActiveRecordingsMenu variant="floating" /> : null}
       {recordingModalOpen ? <RecordingSetupModal onClose={() => setRecordingModalOpen(false)} /> : null}
       <div className="lk-shell" style={shellStyle}>
         <AppModeRail />
@@ -227,9 +227,9 @@ function AppShellRoutes() {
             <Route
               path="/login"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo login" />}>
+                <FeatureErrorBoundary feature="Login">
                   <LoginPage />
-                </Suspense>
+                </FeatureErrorBoundary>
               }
             />
 

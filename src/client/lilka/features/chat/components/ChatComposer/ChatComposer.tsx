@@ -215,8 +215,16 @@ export function ChatComposer({
                 <AgentPicker agents={agents} value={selectedAgentId} onChange={(agentId) => onAgentChange?.(agentId)} disabled={disabled} compact />
               </div>
             )}
-            <Button variant="primary" size="sm" onClick={() => void handleSubmit()} disabled={!canSend} style={{ minHeight: 44 }}>
-              <Icon name="Send" size="sm" /> Enviar
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void handleSubmit()}
+              disabled={!canSend}
+              aria-label="Enviar"
+              title="Enviar"
+              style={{ minHeight: 44, minWidth: 44, width: 44, padding: 0, borderRadius: 999, justifyContent: 'center' }}
+            >
+              <Icon name="Send" size="sm" />
             </Button>
           </div>
         </div>

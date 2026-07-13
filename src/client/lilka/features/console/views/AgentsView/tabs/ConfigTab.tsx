@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -12,8 +12,9 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
-import { trpc } from '@/client/lilka/service';
+import { trpc, trpcClient } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import type { AcpDiscoveryResultResponse } from '@/server/lilka/messages/inbound/dtos/acp-provider.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentUsageCard } from './AgentUsageCard';
 import { AgentUsedByCard } from './AgentUsedByCard';
@@ -98,6 +99,18 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
 
   const isAcpType = isAcpAgent(agent);
+  // Driven manually through the plain `trpcClient` (not `useMutation`) — the ACP discovery
+  // handshake routinely takes multiple seconds (it spawns a real external process), and the
+  // React Query mutation wrapper for this specific long-running call never settles its
+  // isPending/data state in this app's client setup, even though the request itself completes
+  // successfully server-side and through the plain tRPC client. Manual state sidesteps that.
+  const [acpDiscoveryState, setAcpDiscoveryState] = useState<{
+    isPending: boolean;
+    isError: boolean;
+    error: string | null;
+    data: AcpDiscoveryResultResponse | null;
+  }>({ isPending: false, isError: false, error: null, data: null });
+  const discoveredAcpOptionsForRef = useRef<string | null>(null);
 
   const [name, setName] = useState(agent.name ?? '');
   const [emoji, setEmoji] = useState(agent.emoji ?? '');
@@ -119,6 +132,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [topP, setTopP] = useState(agent.topP ?? 0.95);
   const [frequencyPenalty, setFrequencyPenalty] = useState(agent.frequencyPenalty ?? 0);
   const [contextStrategy, setContextStrategy] = useState(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
+  const [acpOptions, setAcpOptions] = useState<Record<string, unknown>>(() => (agent.acpOptions as Record<string, unknown> | null) ?? {});
 
   // Resync local state if the agent id changes (swapping agents in the panel)
   useEffect(() => {
@@ -140,6 +154,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setTopP(agent.topP ?? 0.95);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
+    setAcpOptions((agent.acpOptions as Record<string, unknown> | null) ?? {});
   }, [
     agent.name,
     agent.emoji,
@@ -148,6 +163,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     agent.acpCommand,
     agent.acpArgs,
     agent.acpEnv,
+    agent.acpOptions,
     agent.model?.id,
     agent.fallbackModelIds,
     agent.fallbackModels,
@@ -283,6 +299,41 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
   const hideAllModelProviders = () => setHiddenModelProviderIds(new Set(modelProviderFilters.map((provider) => provider.key)));
 
+  const runAcpDiscovery = () => {
+    const trimmedCommand = acpCommand.trim();
+    if (!trimmedCommand) return;
+    setAcpDiscoveryState({ isPending: true, isError: false, error: null, data: null });
+    trpcClient.acpProviderRouter.discoverOptions
+      .mutate({ acpCommand: trimmedCommand, acpArgs: acpArgs.trim() || null, acpEnv: acpEnv.trim() || null })
+      .then((data) => setAcpDiscoveryState({ isPending: false, isError: false, error: null, data }))
+      .catch((err: unknown) =>
+        setAcpDiscoveryState({
+          isPending: false,
+          isError: true,
+          error: err instanceof Error ? err.message : String(err),
+          data: null,
+        }),
+      );
+  };
+
+  // Auto-discover once per agent (not on every keystroke) so the dynamic dropdowns below are
+  // populated without requiring a manual click when opening an already-configured ACP agent.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally scoped to agent identity, not every keystroke in acpCommand/acpArgs/acpEnv
+  useEffect(() => {
+    if (!isAcpType) return;
+    if (discoveredAcpOptionsForRef.current === agent.id) return;
+    discoveredAcpOptionsForRef.current = agent.id;
+    runAcpDiscovery();
+  }, [agent.id, isAcpType]);
+
+  const updateAcpOption = (fieldId: string, value: unknown) => {
+    const next = { ...acpOptions, [fieldId]: value };
+    setAcpOptions(next);
+    updateField('acpOptions', next);
+  };
+
+  const acpDiscovery = acpDiscoveryState.data;
+
   return (
     <div style={rootStyle}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
@@ -388,7 +439,94 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               />
             </Row>
           </Card>
-        ) : (
+        ) : null}
+
+        {isAcpType ? (
+          <Card
+            title="Opções do ACP"
+            subtitle="Modelo/modo do próprio processo ACP — distinto do seletor de modelo do Lilka, e visível só nesta tela de edição"
+          >
+            <InlineStatus compact>
+              Estas opções são descobertas via o handshake ACP (<code>initialize</code> + <code>session/new</code>) do processo configurado acima. Elas nunca
+              aparecem no seletor de agente do chat — só aqui, na edição.
+            </InlineStatus>
+            <Row label="Descoberta">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leftIcon={<Icon name="Refresh" size="sm" />}
+                  disabled={!acpCommand.trim() || acpDiscoveryState.isPending}
+                  onClick={runAcpDiscovery}
+                >
+                  {acpDiscoveryState.isPending ? 'Descobrindo opções…' : 'Descobrir opções do ACP'}
+                </Button>
+              </div>
+            </Row>
+            {acpDiscoveryState.isError && (
+              <InlineStatus compact tone="error">
+                Falha ao chamar o processo ACP: {acpDiscoveryState.error ?? 'erro desconhecido'}
+              </InlineStatus>
+            )}
+            {acpDiscovery && !acpDiscovery.ok && (
+              <InlineStatus compact tone="error">
+                O processo ACP não respondeu corretamente ao handshake: {acpDiscovery.error ?? 'erro desconhecido'}
+              </InlineStatus>
+            )}
+            {acpDiscovery?.ok && acpDiscovery.configOptions.length === 0 && !acpDiscovery.modes && (
+              <InlineStatus compact>Este ACP não expôs opções dinâmicas (modo/modelo/etc.) no handshake.</InlineStatus>
+            )}
+            {acpDiscovery?.ok &&
+              acpDiscovery.configOptions.map((option) => {
+                const isModelOption = option.category === 'model';
+                const label = isModelOption ? `${option.name} (modelo do ACP)` : option.name;
+                const savedValue = acpOptions[option.id];
+                return (
+                  <Row key={option.id} label={label}>
+                    {option.type === 'boolean' ? (
+                      <Toggle
+                        on={Boolean(savedValue ?? option.currentValue)}
+                        onChange={(next) => updateAcpOption(option.id, next)}
+                        ariaLabel={option.name}
+                        helpText={option.description ?? undefined}
+                      />
+                    ) : (
+                      <select
+                        aria-label={option.name}
+                        value={typeof savedValue === 'string' ? savedValue : ((option.currentValue as string) ?? '')}
+                        onChange={(e) => updateAcpOption(option.id, e.target.value)}
+                        style={inputStyle}
+                      >
+                        {(option.options ?? []).map((value) => (
+                          <option key={value.value} value={value.value}>
+                            {value.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </Row>
+                );
+              })}
+            {acpDiscovery?.ok && acpDiscovery.modes && (
+              <Row label="Modo da sessão">
+                <select
+                  aria-label="Modo da sessão ACP"
+                  value={typeof acpOptions.mode === 'string' ? acpOptions.mode : (acpDiscovery.modes.currentModeId ?? '')}
+                  onChange={(e) => updateAcpOption('mode', e.target.value)}
+                  style={inputStyle}
+                >
+                  {acpDiscovery.modes.availableModes.map((mode) => (
+                    <option key={mode.id} value={mode.id}>
+                      {mode.name}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+            )}
+          </Card>
+        ) : null}
+
+        {!isAcpType ? (
           <>
             <Card title="Modelo" subtitle="Família e variante de LLM usadas por este agente">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -830,7 +968,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               </div>
             </Card>
           </>
-        )}
+        ) : null}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>

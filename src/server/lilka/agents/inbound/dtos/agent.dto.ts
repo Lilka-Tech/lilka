@@ -9,6 +9,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
 export const AgentSchemas = createEntitySchemas(AgentEntity, {
   omitFromCreate: ['id'],
@@ -29,6 +30,7 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
+  acpOptions: NullableJsonObjectSchema,
   modelId: UuidSchema.optional(),
   fallbackModelIds: FallbackModelIdsSchema.optional(),
   contextStrategy: z.enum(AgentContextStrategy).optional(),
@@ -51,6 +53,7 @@ export const UpdateAgentSchema = z
         acpCommand: z.string().nullable().optional(),
         acpArgs: z.string().nullable().optional(),
         acpEnv: z.string().nullable().optional(),
+        acpOptions: NullableJsonObjectSchema,
         modelId: UuidSchema.nullable().optional(),
         fallbackModelIds: FallbackModelIdsSchema.optional(),
         contextStrategy: z.enum(AgentContextStrategy).optional(),
@@ -88,6 +91,7 @@ export const AgentResponseSchema = z.object({
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
+  acpOptions: NullableJsonObjectSchema,
   toolUseMode: AgentSchemas.full.shape.toolUseMode,
   skillUseMode: AgentSchemas.full.shape.skillUseMode,
   mcpUseMode: AgentSchemas.full.shape.mcpUseMode,
@@ -153,6 +157,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     acpCommand: entity.acpCommand ?? null,
     acpArgs: entity.acpArgs ?? null,
     acpEnv: entity.acpEnv ?? null,
+    acpOptions: entity.acpOptions ?? null,
     toolUseMode: entity.toolUseMode,
     skillUseMode: entity.skillUseMode,
     mcpUseMode: entity.mcpUseMode,

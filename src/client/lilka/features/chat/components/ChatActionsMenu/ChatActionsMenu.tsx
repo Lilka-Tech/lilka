@@ -10,17 +10,17 @@ export interface ChatActionsMenuProps {
 }
 
 const BASE_MENU_ITEMS: ActionMenuItem<ChatAction>[] = [
-  { action: 'share', label: 'Compartilhar conversa' },
-  { action: 'rename', label: 'Renomear conversa' },
   { action: 'export-json', label: 'Exportar JSON' },
   { action: 'export-md', label: 'Exportar markdown' },
-  { action: 'delete', label: 'Deletar conversa', danger: true, separatorBefore: true },
 ];
 
 /**
- * ChatActionsMenu — kebab menu at the chat header. Exposes Rename, Delete and
- * Export (JSON/markdown). Rename/Delete are wired in `ChatPage`; exports are
- * local synthesis (download as blob).
+ * ChatActionsMenu — kebab menu at the chat header. Only exposes actions that
+ * require data scoped to the *active* conversation (export needs the loaded
+ * messages; manage-agent needs the resolved agent record). Share/rename/
+ * delete moved to each conversation's row in `ChatSidebar` (03.5), since
+ * those only need the conversation id/title and now work for any conversation,
+ * not just the active one.
  */
 export function ChatActionsMenu({ onAction, canManageAgent = false }: ChatActionsMenuProps) {
   const items: ActionMenuItem<ChatAction>[] = canManageAgent ? [{ action: 'manage-agent', label: 'Gerenciar agente' }, ...BASE_MENU_ITEMS] : BASE_MENU_ITEMS;

@@ -1,4 +1,4 @@
-import { type Auth0Client, createAuth0Client, type User } from '@auth0/auth0-spa-js';
+import type { Auth0Client, User } from '@auth0/auth0-spa-js';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { type MockAuthProvider, type MockUser, mockUserForProvider, readMockUser, saveMockUser } from '../features/account/account-session';
 import { env } from '../lib/env';
@@ -48,6 +48,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setIsLoading(false);
         return;
       }
+      // Import dinâmico: só carrega @auth0/auth0-spa-js quando o auth real está
+      // habilitado, evitando inchar o bundle inicial (mock auth é o caminho comum em dev).
+      const { createAuth0Client } = await import('@auth0/auth0-spa-js');
       const auth0 = await createAuth0Client({
         domain: AUTH0_DOMAIN,
         clientId: AUTH0_CLIENT_ID,

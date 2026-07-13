@@ -146,6 +146,7 @@ export class BuildProjectSnapshotUseCase {
           acpCommand: agent.acpCommand ?? null,
           acpArgs: agent.acpArgs ?? null,
           acpEnv: agent.acpEnv ?? null,
+          acpOptions: agent.acpOptions ?? null,
           toolUseMode: agent.toolUseMode,
           skillUseMode: agent.skillUseMode,
           mcpUseMode: agent.mcpUseMode,

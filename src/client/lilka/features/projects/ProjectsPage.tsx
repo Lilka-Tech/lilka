@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
-import { ProjectForm } from '@/client/lilka/components/molecules/ProjectForm';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -11,8 +10,7 @@ import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { trpc } from '@/client/lilka/service';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
-import { ProjectActionsMenu } from './components/ProjectActionsMenu';
-import { PROJECTS_CATALOG_SCOPE_LABEL } from './projectWorkspacePresentation';
+import { NewProjectDialog } from './components/NewProjectDialog';
 import { projectWorkspacePath, writeLastActiveProjectId } from './projectWorkspaceStorage';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
 
@@ -53,31 +51,6 @@ const headerStyle: CSSProperties = {
   flexWrap: 'wrap',
 };
 
-const eyebrowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  color: 'var(--lk-fg-3)',
-  fontSize: 11.5,
-  fontWeight: 600,
-};
-
-const titleStyle: CSSProperties = {
-  margin: '4px 0 0',
-  color: 'var(--lk-fg)',
-  fontSize: 18,
-  lineHeight: 1.25,
-  fontWeight: 750,
-};
-
-const descriptionStyle: CSSProperties = {
-  margin: '6px 0 0',
-  color: 'var(--lk-fg-2)',
-  fontSize: 13,
-  lineHeight: 1.5,
-  maxWidth: 680,
-};
-
 const toolbarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -102,15 +75,6 @@ const searchInputStyle: CSSProperties = {
   padding: '0 10px 0 32px',
   fontSize: 12.5,
   outline: 'none',
-};
-
-const createPanelStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 12,
-  background: 'var(--lk-panel)',
-  padding: 16,
-  maxWidth: 620,
-  boxShadow: 'var(--lk-sh-1)',
 };
 
 const listStyle: CSSProperties = {
@@ -169,29 +133,7 @@ const metaLineStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const chipRowStyle: CSSProperties = {
-  display: 'flex',
-  gap: 6,
-  flexWrap: 'wrap',
-};
-
-const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-function formatUpdatedAt(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Atualização indisponível';
-  return `Atualizado em ${dateFormatter.format(date)}`;
-}
-
 function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResponse; onOpen: (projectId: string) => void }) {
-  const agentCount = project.linkedAgentIds.length;
-  const agencyCount = project.linkedAgencyIds.length;
-
   return (
     // biome-ignore lint/a11y/useSemanticElements: composite card with nested interactive controls cannot be a <button>
     <div
@@ -212,19 +154,6 @@ function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResp
         <div style={{ ...projectNameStyle, flex: '1 1 auto' }}>
           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</span>
         </div>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: wrapper only stops row-click propagation for the actions menu */}
-        <div role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <ProjectActionsMenu
-            project={{
-              id: project.id,
-              name: project.name,
-              description: project.description,
-              localFolderPath: project.localFolderPath,
-              recordingsTtlDays: project.recordingsTtlDays,
-            }}
-            size="md"
-          />
-        </div>
       </div>
 
       <div style={metaGridStyle}>
@@ -235,15 +164,6 @@ function ProjectOverviewCard({ project, onOpen }: { project: ProjectListItemResp
             {project.localFolderPath || 'Pasta local não configurada'}
           </span>
         </div>
-        <div style={metaLineStyle}>
-          <Icon name="Refresh" size="sm" />
-          <span>{formatUpdatedAt(project.updatedAt)}</span>
-        </div>
-      </div>
-
-      <div style={chipRowStyle}>
-        <span className="lk-chip">{agentCount} agente(s)</span>
-        <span className="lk-chip">{agencyCount} agência(s)</span>
       </div>
     </div>
   );
@@ -327,45 +247,25 @@ export function ProjectsPage() {
             <EmptyState
               icon="FolderOpen"
               title="Crie um projeto"
-              description="Projetos agrupam agentes, agências, arquivos, gravações e conversas sob o mesmo contexto de trabalho."
+              description="Agrupe agentes, agências, arquivos e conversas em um contexto."
               density="panel"
               role="note"
             >
-              {createOpen ? (
-                <div style={{ ...createPanelStyle, width: 'min(620px, calc(100vw - 48px))', textAlign: 'left' }}>
-                  <ProjectForm onSubmit={handleNewProject} onCancel={() => setCreateOpen(false)} />
-                </div>
-              ) : (
-                <Button variant="accent" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen(true)}>
-                  Criar projeto
-                </Button>
-              )}
+              <Button variant="accent" className="lk-blue" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen(true)}>
+                Criar projeto
+              </Button>
             </EmptyState>
+            {createOpen && <NewProjectDialog onSubmit={handleNewProject} onClose={() => setCreateOpen(false)} />}
           </div>
         ) : (
           <section aria-label="Projetos disponíveis">
-            <div style={headerStyle}>
-              <div style={{ minWidth: 0 }}>
-                <div style={eyebrowStyle}>
-                  <Icon name="FolderOpen" size="sm" />
-                  {PROJECTS_CATALOG_SCOPE_LABEL} · {projects.length} projeto(s)
-                </div>
-                <h2 style={titleStyle}>Projetos</h2>
-                <p style={descriptionStyle}>
-                  Catálogo global de workspaces. Abra um projeto para acessar Chat, Cowork, Gerenciar e Harness no escopo desse contexto.
-                </p>
-              </div>
-              <Button variant="accent" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen((value) => !value)}>
-                {createOpen ? 'Fechar criação' : 'Novo projeto'}
+            <div style={{ ...headerStyle, justifyContent: 'flex-end' }}>
+              <Button variant="accent" className="lk-blue" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen(true)}>
+                Novo projeto
               </Button>
             </div>
 
-            {createOpen && (
-              <div style={{ ...createPanelStyle, marginTop: 16 }}>
-                <div style={{ marginBottom: 12, color: 'var(--lk-fg)', fontSize: 14, fontWeight: 700 }}>Novo projeto</div>
-                <ProjectForm onSubmit={handleNewProject} onCancel={() => setCreateOpen(false)} />
-              </div>
-            )}
+            {createOpen && <NewProjectDialog onSubmit={handleNewProject} onClose={() => setCreateOpen(false)} />}
 
             <div style={{ ...toolbarStyle, marginTop: 16 }}>
               <div style={searchWrapStyle}>

@@ -22,7 +22,7 @@ export class ApfelProcessManager implements OnModuleDestroy {
       this.port = await this.portFinder.findAvailablePort();
       this.logger.info(`Starting apfel server on port ${this.port}...`);
 
-      this.process = spawn('apfel', ['serve', '--port', String(this.port)], {
+      this.process = spawn('apfel', ['--serve', '--port', String(this.port)], {
         detached: true,
         stdio: 'ignore',
       });

@@ -1,13 +1,15 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { trpc } from '@/client/lilka/service';
 import { projectWorkspacePath, writeLastActiveProjectId } from '../projectWorkspaceStorage';
+import { RecordingsMenuSection } from './ActiveRecordingsMenu';
 
 interface ProjectSwitcherDropdownProps {
-  currentProjectId: string;
-  currentProjectName: string;
+  currentProjectId?: string | null;
+  currentProjectName?: string | null;
 }
 
 const wrapperStyle: CSSProperties = {
@@ -23,7 +25,8 @@ const triggerStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
-  padding: '4px 8px',
+  height: 24,
+  padding: '0 8px',
   borderRadius: 6,
   border: '1px solid transparent',
   background: 'transparent',
@@ -31,7 +34,7 @@ const triggerStyle: CSSProperties = {
   fontSize: 12.5,
   fontWeight: 650,
   cursor: 'pointer',
-  maxWidth: 'min(300px, 40vw)',
+  maxWidth: 'min(260px, 30vw)',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -45,20 +48,17 @@ const triggerHoverStyle: CSSProperties = {
 };
 
 const menuStyle: CSSProperties = {
-  position: 'absolute',
-  top: '100%',
-  left: '50%',
-  transform: 'translateX(-50%)',
-  marginTop: 4,
-  minWidth: 220,
-  maxWidth: 320,
-  maxHeight: 320,
+  position: 'fixed',
+  minWidth: 240,
+  maxWidth: 340,
+  maxHeight: 'min(520px, calc(100vh - 60px))',
   overflowY: 'auto',
   background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+  border: '1px solid var(--lk-border-strong)',
+  borderRadius: 10,
+  boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
   padding: '4px 0',
+  // Matches --lk-z-dropdown in globals.css; above the fixed titlebar (--lk-z-chrome).
   zIndex: 1000,
 };
 
@@ -104,26 +104,45 @@ const nameSpanStyle: CSSProperties = {
 export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }: ProjectSwitcherDropdownProps) {
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
 
-  // Click-outside detection
+  const openMenu = useCallback(() => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (next && triggerRef.current) {
+        const rect = triggerRef.current.getBoundingClientRect();
+        setMenuPos({ top: rect.bottom + 6, left: Math.max(8, rect.left) });
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     if (!open) return;
-    const handleMouseDown = (event: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
+    const handleDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (wrapperRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
-    document.addEventListener('mousedown', handleMouseDown);
-    return () => document.removeEventListener('mousedown', handleMouseDown);
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleDown);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleDown);
+      document.removeEventListener('keydown', handleKey);
+    };
   }, [open]);
 
-  const projects = (projectsQuery.data ?? []).slice().sort((a, b) => {
-    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-  });
+  const projects = (projectsQuery.data ?? []).slice().sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
   const handleSelect = (projectId: string) => {
     if (projectId !== currentProjectId) {
@@ -138,34 +157,61 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
     setOpen(false);
   };
 
+  const triggerLabel = currentProjectName ?? 'Projetos';
+
   return (
     <div ref={wrapperRef} style={wrapperStyle}>
       <button
+        ref={triggerRef}
         type="button"
         style={hovered ? triggerHoverStyle : triggerStyle}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={openMenu}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-label={`Projeto atual: ${currentProjectName}`}
+        aria-haspopup="menu"
+        aria-label={currentProjectName ? `Projeto atual: ${currentProjectName}` : 'Selecionar projeto'}
       >
-        <span style={nameSpanStyle}>{currentProjectName}</span>
+        <Icon name="FolderOpen" size="sm" style={{ width: 13, height: 13, flexShrink: 0, opacity: 0.8 }} />
+        <span style={nameSpanStyle}>{triggerLabel}</span>
         <Icon name="Chev" size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
       </button>
 
-      {open && (
-        <div role="listbox" style={menuStyle} aria-label="Selecionar projeto">
-          {projects.map((project) => {
-            const isCurrent = project.id === currentProjectId;
-            return (
+      {open && menuPos
+        ? createPortal(
+            <div ref={menuRef} role="menu" style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }} aria-label="Selecionar projeto">
+              {projects.map((project) => {
+                const isCurrent = project.id === currentProjectId;
+                return (
+                  <button
+                    key={project.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isCurrent}
+                    style={isCurrent ? activeItemStyle : itemStyle}
+                    onClick={() => handleSelect(project.id)}
+                    onMouseEnter={(e) => {
+                      (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
+                    }}
+                    onMouseLeave={(e) => {
+                      (e.currentTarget as HTMLElement).style.background = 'transparent';
+                    }}
+                  >
+                    {isCurrent ? (
+                      <Icon name="Check" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
+                    ) : (
+                      <span style={{ width: 12, flexShrink: 0 }} />
+                    )}
+                    <span style={nameSpanStyle}>{project.name}</span>
+                  </button>
+                );
+              })}
+              <div style={separatorStyle} />
               <button
-                key={project.id}
                 type="button"
-                role="option"
-                aria-selected={isCurrent}
-                style={isCurrent ? activeItemStyle : itemStyle}
-                onClick={() => handleSelect(project.id)}
+                role="menuitem"
+                style={itemStyle}
+                onClick={handleGoToProjects}
                 onMouseEnter={(e) => {
                   (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
                 }}
@@ -173,30 +219,15 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
                   (e.currentTarget as HTMLElement).style.background = 'transparent';
                 }}
               >
-                {isCurrent && <Icon name="Check" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />}
-                <span style={nameSpanStyle}>{project.name}</span>
+                <Icon name="Grid" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
+                <span style={nameSpanStyle}>Ver todos os projetos</span>
               </button>
-            );
-          })}
-          <div style={separatorStyle} />
-          <button
-            type="button"
-            role="option"
-            aria-selected={false}
-            style={itemStyle}
-            onClick={handleGoToProjects}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.background = 'transparent';
-            }}
-          >
-            <Icon name="FolderOpen" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
-            <span style={nameSpanStyle}>Ver todos os projetos</span>
-          </button>
-        </div>
-      )}
+              <div style={separatorStyle} />
+              <RecordingsMenuSection onNavigate={() => setOpen(false)} />
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

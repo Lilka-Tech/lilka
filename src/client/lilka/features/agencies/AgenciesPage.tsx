@@ -55,9 +55,10 @@ export function AgenciesPage() {
       if (activeAgencyId) setActiveAgencyId(null);
       return;
     }
-    if (!activeAgencyId || !agencies.some((agency) => agency.id === activeAgencyId)) {
-      setActiveAgencyId(agencies[0]?.id ?? null);
-    }
+    // Keep the id returned by NewAgencyDialog selected while its invalidated
+    // query is still refetching. Otherwise the stale list immediately resets
+    // the central panel to its first workflow after a successful creation.
+    if (!activeAgencyId) setActiveAgencyId(agencies[0]?.id ?? null);
   }, [activeAgencyId, agencies, location.search]);
 
   return (

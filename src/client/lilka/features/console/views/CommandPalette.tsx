@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Kbd } from '@/client/lilka/components/atoms/Kbd';
 import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
-import { WEB_APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { ALL_APP_MODE_NAV_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { CONSOLE_NAV_ITEMS, type ConsoleNavId } from '@/client/lilka/layouts/ConsoleSidebar';
 
 export interface CommandPaletteProps {
@@ -116,7 +116,7 @@ const screenReaderOnlyStyle: CSSProperties = {
   border: 0,
 };
 
-const APP_MODE_ITEMS: Array<{ id: AppMode; label: string; icon: IconName }> = WEB_APP_MODE_NAV_ITEMS.map(({ id, label, icon }) => ({ id, label, icon }));
+const APP_MODE_ITEMS: Array<{ id: AppMode; label: string; icon: IconName }> = ALL_APP_MODE_NAV_ITEMS.map(({ id, label, icon }) => ({ id, label, icon }));
 const CONSOLE_ITEM_SEARCH: Partial<Record<ConsoleNavId, string>> = {
   skills: 'skills comandos slash agentes instrucoes',
   mcp: 'mcp model context protocol servidores tools',

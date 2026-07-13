@@ -55,6 +55,7 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  Paperclip,
   Pencil,
   Play,
   Plus,
@@ -119,6 +120,7 @@ export const iconMap = {
   Settings,
   Sliders: SlidersHorizontal,
   Filter: Funnel, // lucide-react 1.x renamed Filter -> Funnel
+  Paperclip,
   Check,
   Minus,
   Moon,

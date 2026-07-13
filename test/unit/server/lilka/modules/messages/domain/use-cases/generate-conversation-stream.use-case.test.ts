@@ -76,4 +76,74 @@ describe('GenerateConversationStreamUseCase', () => {
 
     expect(events.slice(0, 2)).toEqual(['touch', 'user-message']);
   });
+
+  it('builds memory context and forwards it to the ACP execution branch (ACP is an execution backend, not a memory boundary)', async () => {
+    const conversationId = '00000000-0000-0000-0000-000000000003';
+    const agentId = '00000000-0000-0000-0000-000000000004';
+    let capturedAcpStreamParams: any;
+    let memoryContextBuildCalls = 0;
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      { generateStream: async function* () {} } as any,
+      {
+        generateStream: async function* (params: any) {
+          capturedAcpStreamParams = params;
+          yield { type: 'text-delta', text: 'acp-ok' } as any;
+          return { text: 'acp-ok', streamParts: [] };
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        findContextHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({}),
+        createAssistantConversationMessage: async () => ({}),
+      } as any,
+      {
+        queryAgentById: async () => ({ id: agentId, name: 'ACP Agent', type: AgentType.ACP, acpCommand: 'codex-acp', model: null }),
+      } as any,
+      {
+        queryById: async () => ({ id: conversationId }),
+        touch: async () => ({
+          id: conversationId,
+          kind: ConversationKind.AGENT,
+          surface: ConversationSurface.CHAT,
+          projectId: null,
+          updatedAt: new Date(),
+        }),
+      } as any,
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>) {
+          let text = '';
+          for await (const chunk of stream) {
+            if (chunk.type === 'text-delta') text += chunk.text;
+            yield chunk;
+          }
+          return { text, streamParts: [] };
+        },
+      } as any,
+      { bound: () => [] } as any,
+      { execute: async () => ({ history: [], excluded: [] }) } as any,
+      { generateAndUpdate: async () => null } as any,
+      {
+        buildContext: async () => {
+          memoryContextBuildCalls++;
+          return 'remembered: user likes concise answers';
+        },
+      } as any,
+      { execute: async () => undefined } as any,
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createLogger(),
+    );
+
+    for await (const _chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) {
+      // Drain the stream.
+    }
+
+    expect(memoryContextBuildCalls).toBe(1);
+    expect(capturedAcpStreamParams.memoryContext).toBe('remembered: user likes concise answers');
+  });
 });

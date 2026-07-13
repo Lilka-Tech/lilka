@@ -10,7 +10,7 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
+import { NullableJsonObjectSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 export class AgentEntity {
@@ -41,6 +41,15 @@ export class AgentEntity {
 
   @ZodColumn({ nullable: true }, NullableStringSchema)
   acpEnv?: string | null;
+
+  /**
+   * Dynamic options for the agent's ACP execution backend (e.g. the ACP's own model/mode
+   * selectors), keyed by the option id discovered via the ACP `initialize`/`session/new`
+   * handshake. This is separate from — and never overlaps with — `model`/`fallbackModelIds`,
+   * which are always the Lilka model selector and never apply to ACP agents.
+   */
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
+  acpOptions?: Record<string, unknown> | null;
 
   @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
   toolUseMode!: AgentCapabilityMode;

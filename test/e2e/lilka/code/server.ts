@@ -27,7 +27,12 @@ async function main() {
       port: 5176,
       strictPort: true,
       proxy: {
-        '/trpc': { target: baseUrl, changeOrigin: true },
+        '/trpc': { target: baseUrl, changeOrigin: true, ws: true },
+        '/api/trpc': {
+          target: process.env.LILKA_API_URL ?? 'http://127.0.0.1:3001',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, ''),
+        },
       },
     },
     optimizeDeps: { exclude: ['monaco-editor'] },

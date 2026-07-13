@@ -54,6 +54,7 @@ const TREE_ROW_MIN_HEIGHT = 22;
 interface CodeExplorerProps {
   refreshToken?: number;
   workspaceVersion?: number;
+  changedPaths?: string[];
 }
 
 interface CodeGitStatusSnapshot {
@@ -302,7 +303,7 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string, deletedCh
 
 const CODE_GIT_REFRESH_EVENT = 'lilka:code:refresh-git';
 
-export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0 }: CodeExplorerProps) {
+export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths }: CodeExplorerProps) {
   const { projectRoot, configuredProjectRoot, workspaceBoundaryRoot, projectRootStatus } = useProject();
   const { openFile, closeFile, openFiles, activeFilePath } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
@@ -320,8 +321,16 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0 }: CodeExp
     }),
     [codeHiddenFilePatterns, preferences.codeHideConfiguredFiles, projectRoot],
   );
-  const { tree, isLoading: isTreeLoading, error: treeError, refreshTree, toggleDirectory } = useFileTree(projectRoot, visibilityOptions, workspaceBoundaryRoot);
+  const {
+    tree,
+    isLoading: isTreeLoading,
+    error: treeError,
+    refreshTree,
+    refreshPaths,
+    toggleDirectory,
+  } = useFileTree(projectRoot, visibilityOptions, workspaceBoundaryRoot);
   const lastStatusRefreshTokenRef = useRef(refreshToken);
+  const lastTreeRefreshVersionRef = useRef(workspaceVersion);
   const gitStatusRequestRef = useRef(0);
   const gitRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileIconFor = useFileSystemIconResolver('code');
@@ -429,6 +438,15 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0 }: CodeExp
     if (workspaceVersion <= 0) return;
     scheduleRefreshGitStatus();
   }, [scheduleRefreshGitStatus, workspaceVersion]);
+
+  useEffect(() => {
+    if (workspaceVersion <= 0) return;
+    if (lastTreeRefreshVersionRef.current === workspaceVersion) return;
+    lastTreeRefreshVersionRef.current = workspaceVersion;
+    // Surgical refresh: only the folder(s) that actually contain a changed path are
+    // relisted, instead of relisting every expanded folder in the tree.
+    void refreshPaths(changedPaths ?? []);
+  }, [changedPaths, refreshPaths, workspaceVersion]);
 
   useEffect(() => {
     const handleRefresh = () => scheduleRefreshGitStatus();

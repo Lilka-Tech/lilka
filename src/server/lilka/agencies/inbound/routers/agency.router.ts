@@ -8,7 +8,14 @@ import { ImportMarketplacePackageUseCase } from '../../domain/use-cases/import-m
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
 import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from '../../domain/use-cases/update-agency.use-case';
-import type { CreateAgencyInput, DeleteAgencyInput, ImportMarketplacePackageInput, QueryAgencyByIdInput, UpdateAgencyInput } from '../dtos/agency.dto';
+import type {
+  CreateAgencyInput,
+  DeleteAgencyInput,
+  DeleteAgencyResponse,
+  ImportMarketplacePackageInput,
+  QueryAgencyByIdInput,
+  UpdateAgencyInput,
+} from '../dtos/agency.dto';
 import {
   AgencyListResponseSchema,
   AgencyResponseSchema,
@@ -76,10 +83,11 @@ export class AgencyRouter {
     input: DeleteAgencySchema,
     output: DeleteAgencyResponseSchema,
   })
-  async deleteAgency(@Input() data: DeleteAgencyInput): Promise<AgencyEntity> {
+  async deleteAgency(@Input() data: DeleteAgencyInput): Promise<DeleteAgencyResponse> {
     this.logger.info(`Deleting agency with id ${data.id}`);
 
-    return await this.deleteAgencyUseCase.execute(data.id);
+    await this.deleteAgencyUseCase.execute(data.id);
+    return { success: true };
   }
 
   @Mutation({

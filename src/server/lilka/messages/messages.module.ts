@@ -51,6 +51,7 @@ import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-c
 import { GenerateTaskStepMessageUseCase } from './domain/use-cases/generate-task-step-message.use-case';
 import { PrepareConversationContextUseCase } from './domain/use-cases/prepare-conversation-context.use-case';
 import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
+import { AcpProviderRouter } from './inbound/routers/acp-provider.router';
 import { MessageRouter } from './inbound/routers/message.router';
 import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
 import { AcpStreamAdapter } from './outbound/adapters/acp-stream.adapter';
@@ -118,6 +119,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AiStreamMapper,
     AiStreamLogRedactorService,
     MessageRouter,
+    AcpProviderRouter,
 
     { provide: AiContract, useClass: AiAdapter },
     { provide: AgentContract, useClass: AgentAdapter },

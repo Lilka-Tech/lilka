@@ -54,7 +54,7 @@ describe('AppleIntelligenceSeed', () => {
     mockAvailabilityGuard.isAvailable.mockResolvedValue(false);
 
     const seed = createSeed();
-    await seed.onApplicationBootstrap();
+    await (seed as any).seedAsync();
 
     expect(mockCreateProvider.execute).not.toHaveBeenCalled();
     expect(mockSyncModels.execute).not.toHaveBeenCalled();
@@ -64,14 +64,14 @@ describe('AppleIntelligenceSeed', () => {
     mockProcessManager.getBaseUrl.mockReturnValue(null);
 
     const seed = createSeed();
-    await seed.onApplicationBootstrap();
+    await (seed as any).seedAsync();
 
     expect(mockCreateProvider.execute).not.toHaveBeenCalled();
   });
 
   it('creates provider when it does not exist', async () => {
     const seed = createSeed();
-    await seed.onApplicationBootstrap();
+    await (seed as any).seedAsync();
 
     expect(mockCreateProvider.execute).toHaveBeenCalledWith({
       name: ProviderName.APPLE_INTELLIGENCE,
@@ -83,21 +83,21 @@ describe('AppleIntelligenceSeed', () => {
     mockQueryProviders.execute.mockResolvedValue([{ id: 'existing-apple', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8080/v1' }]);
 
     const seed = createSeed();
-    await seed.onApplicationBootstrap();
+    await (seed as any).seedAsync();
 
     expect(mockCreateProvider.execute).not.toHaveBeenCalled();
   });
 
   it('syncs model with name apple-intelligence', async () => {
     const seed = createSeed();
-    await seed.onApplicationBootstrap();
+    await (seed as any).seedAsync();
 
     expect(mockSyncModels.execute).toHaveBeenCalledWith('provider-apple', ['apple-intelligence']);
   });
 
   it('updates model with correct constraints', async () => {
     const seed = createSeed();
-    await seed.onApplicationBootstrap();
+    await (seed as any).seedAsync();
 
     expect(mockUpdateModel.execute).toHaveBeenCalledWith('model-1', {
       contextWindow: 5_000,
@@ -110,7 +110,7 @@ describe('AppleIntelligenceSeed', () => {
     mockQueryModelsByProvider.execute.mockResolvedValue([]);
 
     const seed = createSeed();
-    await seed.onApplicationBootstrap();
+    await (seed as any).seedAsync();
 
     expect(mockUpdateModel.execute).not.toHaveBeenCalled();
   });
@@ -119,8 +119,22 @@ describe('AppleIntelligenceSeed', () => {
     mockQueryProviders.execute.mockResolvedValue([{ id: 'existing-id-123', name: ProviderName.APPLE_INTELLIGENCE, baseUrl: 'http://localhost:8082/v1' }]);
 
     const seed = createSeed();
-    await seed.onApplicationBootstrap();
+    await (seed as any).seedAsync();
 
     expect(mockSyncModels.execute).toHaveBeenCalledWith('existing-id-123', ['apple-intelligence']);
+  });
+
+  it('onApplicationBootstrap does not block and does not throw when isAvailable rejects', async () => {
+    mockAvailabilityGuard.isAvailable.mockRejectedValueOnce(new Error('boom'));
+
+    const seed = createSeed();
+
+    expect(() => seed.onApplicationBootstrap()).not.toThrow();
+    expect(mockCreateProvider.execute).not.toHaveBeenCalled();
+
+    // dá tempo para a promise em background rejeitar e ser tratada via .catch()
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(mockLogger.warn).toHaveBeenCalledWith('Apple Intelligence seed failed: boom');
   });
 });

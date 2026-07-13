@@ -23,8 +23,8 @@ import { AppleIntelligenceStatusResponseSchema } from "../../../server/lilka/app
 import { QueryBrowseSessionsSchema, BrowseSessionListResponseSchema, QueryBrowseSessionByIdSchema, BrowseSessionResponseSchema, CreateBrowseSessionSchema, UpdateBrowseSessionSchema, OpenBrowseLoginWindowSchema, TestBrowseSessionSchema, BrowseSessionTestResponseSchema } from "../../../server/lilka/browse-sessions/inbound/routers/../dtos/browse-session.dto";
 import { CommandListResponseSchema, QueryCommandByIdSchema, CommandResponseSchema, QueryCommandsByAgentSchema, CreateCommandSchema, UpdateCommandSchema, DeleteCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversationByIdSchema, ConversationResponseSchema, CreateConversationSchema, UpdateConversationSchema, DeleteConversationSchema, DeleteConversationResponseSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
-import { ListDirectorySchema, FilesystemListResponseSchema, ReadFileSchema, FilesystemResponseSchema, GetFileStatSchema, SearchFilesSchema, DiffFilesSchema, WriteFileSchema, WriteFileBinarySchema, DeleteFileSchema, CreateDirectorySchema, DeleteDirectorySchema, MovePathSchema, CopyPathSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
-import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
+import { ListDirectorySchema, DirectoryListingResponseSchema, ReadFileSchema, FilesystemResponseSchema, GetFileStatSchema, SearchFilesSchema, FilesystemListResponseSchema, DiffFilesSchema, WriteFileSchema, WriteFileBinarySchema, DeleteFileSchema, CreateDirectorySchema, DeleteDirectorySchema, MovePathSchema, CopyPathSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
+import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema, FolderChangeEventResponseSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, StageFileInputSchema, StageResponseSchema, UnstageFileInputSchema, UnstageResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
 import { QueryGoalsSchema, GoalListResponseSchema, QueryGoalByIdSchema, GoalResponseSchema, CreateGoalSchema, UpdateGoalSchema, ChangeGoalStatusSchema } from "../../../server/lilka/goals/inbound/routers/../dtos/goal.dto";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
@@ -32,6 +32,7 @@ import { ImprovementTargetType } from "@/server/shared/enums/improvements/improv
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, QueryMemoryProfilesSchema, MemoryProfileListResponseSchema, UpsertMemoryProfileSchema, MemoryProfileResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
+import { DiscoverAcpOptionsSchema, AcpDiscoveryResultResponseSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/acp-provider.dto";
 import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, ConversationGenerationConversationIdSchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ModelListResponseSchema, QueryModelByIdSchema, ModelResponseSchema, QueryModelsByProviderSchema, CreateModelSchema, UpdateModelSchema, EstimateCostSchema, DeleteModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { OAuthSupportedProvidersSchema, OAuthConnectionListSchema, InitOAuthFlowSchema, InitOAuthFlowResponseSchema, CompleteOAuthFlowSchema, CompleteOAuthFlowResponseSchema, DisconnectOAuthSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
@@ -362,7 +363,7 @@ const appRouter = t.router({
   filesystemRouter: t.router({
     listDirectory: publicProcedure
       .input(ListDirectorySchema)
-      .output(FilesystemListResponseSchema)
+      .output(DirectoryListingResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     readFile: publicProcedure
       .input(ReadFileSchema)
@@ -428,6 +429,7 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeFolderChanges: publicProcedure
       .input(SubscribeFolderChangesSchema)
+      .output(FolderChangeEventResponseSchema)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   gitStatusRouter: t.router({
@@ -630,6 +632,12 @@ const appRouter = t.router({
       .input(BuildMemoryContextSchema)
       .output(BuildMemoryContextResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  acpProviderRouter: t.router({
+    discoverOptions: publicProcedure
+      .input(DiscoverAcpOptionsSchema)
+      .output(AcpDiscoveryResultResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   messageRouter: t.router({
     startConversationGeneration: publicProcedure

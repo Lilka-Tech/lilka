@@ -5,7 +5,6 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
-import { AcpToolPermissionFilterService } from '../services/acp-tool-permission-filter.service';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
@@ -17,14 +16,13 @@ export class UpdateAgentUseCase {
     @InjectPinoLogger(UpdateAgentUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
-    private readonly acpToolPermissionFilter: AcpToolPermissionFilterService,
   ) {}
 
   async execute(id: UUID, data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
     const currentAgent = await this.agentRepository.findAgentById(id);
-    const normalizedData = await this.normalizeAcpAgent(currentAgent, data);
+    const normalizedData = this.normalizeAcpAgent(currentAgent, data);
     const { modelId, ...agentData } = normalizedData;
     const agent = await this.agentRepository.updateAgent(id, {
       ...agentData,
@@ -35,7 +33,13 @@ export class UpdateAgentUseCase {
     return agent;
   }
 
-  private async normalizeAcpAgent(currentAgent: AgentEntity, data: AgentMutationData): Promise<AgentMutationData> {
+  /**
+   * ACP is an execution backend, not an agent "owner": the agent's prompt, tools, skills and
+   * memory are always the Lilka agent's own. The only thing that never applies to ACP agents is
+   * the Lilka model selector (`model`/`fallbackModelIds`) — for ACP, "model" only exists (when
+   * the ACP itself exposes it) as a dynamic ACP option stored in `acpOptions`.
+   */
+  private normalizeAcpAgent(currentAgent: AgentEntity, data: AgentMutationData): AgentMutationData {
     const nextType = data.type ?? currentAgent.type;
     const nextAcpCommand = data.acpCommand !== undefined ? data.acpCommand : currentAgent.acpCommand;
     const usesExternalAcp = nextType === AgentType.ACP || Boolean(nextAcpCommand);
@@ -47,7 +51,6 @@ export class UpdateAgentUseCase {
       model: null,
       modelId: null,
       fallbackModelIds: [],
-      ...(data.toolCallPermissions !== undefined ? { toolCallPermissions: await this.acpToolPermissionFilter.filter(data.toolCallPermissions) } : {}),
     };
   }
 }

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  applyTargetedDirectoryRefresh,
+  collectChangedDirectories,
+  collectExpandedDirectoriesToRefresh,
   DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS,
+  directoryPathForChangedPath,
   type FileNode,
   filterCodeExplorerProtectedNodes,
   filterCodeExplorerVisibleNodes,
   isCodeExplorerVisibleEntryName,
   isCodeExplorerVisiblePath,
+  mergeRefreshedDirectoryChildren,
 } from '@/client/lilka/features/code/hooks/useFileTree';
 
 describe('isCodeExplorerVisibleEntryName', () => {
@@ -366,6 +371,194 @@ describe('isCodeExplorerVisiblePath', () => {
       { name: '.env.local', path: '/workspace/.env.local', isDirectory: false },
       { name: 'debug.log', path: '/workspace/debug.log', isDirectory: false },
       { name: 'README.md', path: '/workspace/README.md', isDirectory: false },
+    ]);
+  });
+});
+
+describe('directoryPathForChangedPath', () => {
+  it('returns the parent directory of a nested absolute path', () => {
+    expect(directoryPathForChangedPath('/workspace/src/index.ts')).toBe('/workspace/src');
+  });
+
+  it('returns the root slash for a top-level changed path', () => {
+    expect(directoryPathForChangedPath('/workspace')).toBe('/');
+  });
+
+  it('strips trailing slashes before computing the parent', () => {
+    expect(directoryPathForChangedPath('/workspace/src/')).toBe('/workspace');
+  });
+});
+
+describe('collectChangedDirectories', () => {
+  it('deduplicates parent directories from a batch of changed paths', () => {
+    const dirs = collectChangedDirectories(['/workspace/src/index.ts', '/workspace/src/app.ts', '/workspace/package.json']);
+
+    expect(dirs).toEqual(new Set(['/workspace/src', '/workspace']));
+  });
+
+  it('returns an empty set for an empty batch', () => {
+    expect(collectChangedDirectories([])).toEqual(new Set());
+  });
+});
+
+describe('collectExpandedDirectoriesToRefresh', () => {
+  it('only returns directories that are both expanded and present in dirsToRefresh', () => {
+    const nodes: FileNode[] = [
+      {
+        name: 'src',
+        path: '/workspace/src',
+        isDirectory: true,
+        isExpanded: true,
+        children: [
+          {
+            name: 'components',
+            path: '/workspace/src/components',
+            isDirectory: true,
+            isExpanded: false,
+            children: [],
+          },
+        ],
+      },
+      { name: 'dist', path: '/workspace/dist', isDirectory: true, isExpanded: true, children: [] },
+      { name: 'README.md', path: '/workspace/README.md', isDirectory: false },
+    ];
+
+    const result = collectExpandedDirectoriesToRefresh(nodes, new Set(['/workspace/src', '/workspace/src/components', '/workspace/dist']));
+
+    expect(result).toEqual(['/workspace/src', '/workspace/dist']);
+  });
+
+  it('returns an empty array when nothing expanded matches', () => {
+    const nodes: FileNode[] = [{ name: 'src', path: '/workspace/src', isDirectory: true, isExpanded: false, children: [] }];
+
+    expect(collectExpandedDirectoriesToRefresh(nodes, new Set(['/workspace/src']))).toEqual([]);
+  });
+});
+
+describe('mergeRefreshedDirectoryChildren', () => {
+  it('preserves expansion state and children of subfolders already expanded client-side', () => {
+    const previous: FileNode[] = [
+      {
+        name: 'components',
+        path: '/workspace/src/components',
+        isDirectory: true,
+        isExpanded: true,
+        isLoading: false,
+        children: [{ name: 'Button.tsx', path: '/workspace/src/components/Button.tsx', isDirectory: false }],
+      },
+      { name: 'index.ts', path: '/workspace/src/index.ts', isDirectory: false },
+    ];
+    const fresh: FileNode[] = [
+      { name: 'components', path: '/workspace/src/components', isDirectory: true },
+      { name: 'index.ts', path: '/workspace/src/index.ts', isDirectory: false },
+      { name: 'new-file.ts', path: '/workspace/src/new-file.ts', isDirectory: false },
+    ];
+
+    expect(mergeRefreshedDirectoryChildren(previous, fresh)).toEqual([
+      {
+        name: 'components',
+        path: '/workspace/src/components',
+        isDirectory: true,
+        isExpanded: true,
+        isLoading: false,
+        children: [{ name: 'Button.tsx', path: '/workspace/src/components/Button.tsx', isDirectory: false }],
+      },
+      { name: 'index.ts', path: '/workspace/src/index.ts', isDirectory: false },
+      { name: 'new-file.ts', path: '/workspace/src/new-file.ts', isDirectory: false },
+    ]);
+  });
+
+  it('does not carry over expansion state for a node that used to be a file', () => {
+    const previous: FileNode[] = [{ name: 'thing', path: '/workspace/src/thing', isDirectory: false }];
+    const fresh: FileNode[] = [{ name: 'thing', path: '/workspace/src/thing', isDirectory: true, children: [] }];
+
+    expect(mergeRefreshedDirectoryChildren(previous, fresh)).toEqual([{ name: 'thing', path: '/workspace/src/thing', isDirectory: true, children: [] }]);
+  });
+});
+
+describe('applyTargetedDirectoryRefresh', () => {
+  it('replaces children only for the directory present in freshChildrenByDir, leaving siblings untouched', () => {
+    const siblingChildren: FileNode[] = [{ name: 'app.ts', path: '/workspace/dist/app.ts', isDirectory: false }];
+    const nodes: FileNode[] = [
+      {
+        name: 'src',
+        path: '/workspace/src',
+        isDirectory: true,
+        isExpanded: true,
+        children: [{ name: 'index.ts', path: '/workspace/src/index.ts', isDirectory: false }],
+      },
+      {
+        name: 'dist',
+        path: '/workspace/dist',
+        isDirectory: true,
+        isExpanded: true,
+        children: siblingChildren,
+      },
+    ];
+    const freshChildrenByDir = new Map<string, FileNode[]>([
+      [
+        '/workspace/src',
+        [
+          { name: 'index.ts', path: '/workspace/src/index.ts', isDirectory: false },
+          { name: 'new.ts', path: '/workspace/src/new.ts', isDirectory: false },
+        ],
+      ],
+    ]);
+
+    const result = applyTargetedDirectoryRefresh(nodes, new Set(['/workspace/src']), freshChildrenByDir);
+
+    const srcNode = result.find((node) => node.path === '/workspace/src');
+    const distNode = result.find((node) => node.path === '/workspace/dist');
+    expect(srcNode?.children).toEqual([
+      { name: 'index.ts', path: '/workspace/src/index.ts', isDirectory: false },
+      { name: 'new.ts', path: '/workspace/src/new.ts', isDirectory: false },
+    ]);
+    // Sibling folder must keep the exact same children array reference: proof that it was not
+    // refetched/rebuilt by this refresh.
+    expect(distNode?.children).toBe(siblingChildren);
+  });
+
+  it('returns the same array reference when no node needs refreshing', () => {
+    const nodes: FileNode[] = [{ name: 'src', path: '/workspace/src', isDirectory: true, isExpanded: false, children: [] }];
+
+    const result = applyTargetedDirectoryRefresh(nodes, new Set(['/workspace/other']), new Map());
+
+    expect(result).toBe(nodes);
+  });
+
+  it('recurses into nested expanded directories to apply a deeper refresh', () => {
+    const nodes: FileNode[] = [
+      {
+        name: 'src',
+        path: '/workspace/src',
+        isDirectory: true,
+        isExpanded: true,
+        children: [
+          {
+            name: 'components',
+            path: '/workspace/src/components',
+            isDirectory: true,
+            isExpanded: true,
+            children: [{ name: 'Button.tsx', path: '/workspace/src/components/Button.tsx', isDirectory: false }],
+          },
+        ],
+      },
+    ];
+    const freshChildrenByDir = new Map<string, FileNode[]>([
+      [
+        '/workspace/src/components',
+        [
+          { name: 'Button.tsx', path: '/workspace/src/components/Button.tsx', isDirectory: false },
+          { name: 'Input.tsx', path: '/workspace/src/components/Input.tsx', isDirectory: false },
+        ],
+      ],
+    ]);
+
+    const result = applyTargetedDirectoryRefresh(nodes, new Set(['/workspace/src/components']), freshChildrenByDir);
+
+    expect(result[0].children?.[0].children).toEqual([
+      { name: 'Button.tsx', path: '/workspace/src/components/Button.tsx', isDirectory: false },
+      { name: 'Input.tsx', path: '/workspace/src/components/Input.tsx', isDirectory: false },
     ]);
   });
 });

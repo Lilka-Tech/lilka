@@ -36,6 +36,14 @@
     --lk-border-strong: oklch(0.90 0.004 240);
     --lk-divider: oklch(0.96 0.002 240);
 
+    /* Semantic z-index scale (chrome → dropdown → sticky → modal → toast → tooltip) */
+    --lk-z-chrome: 130;
+    --lk-z-dropdown: 1000;
+    --lk-z-sticky: 1100;
+    --lk-z-modal: 1200;
+    --lk-z-toast: 1300;
+    --lk-z-tooltip: 1400;
+
     /* Foreground ramp */
     --lk-fg: oklch(0.22 0.008 240);
     --lk-fg-2: oklch(0.35 0.008 240);
@@ -57,6 +65,13 @@
     --lk-err-soft: oklch(0.95 0.04 25);
     --lk-info: oklch(0.60 0.13 230);
     --lk-info-soft: oklch(0.95 0.03 230);
+
+    /* Dark-navy + info-blue CTA button variant (.lk-btn.lk-blue). Fixed tone by
+       design (not re-declared in .dark): stays a deliberately dark, high-contrast
+       surface for the info-accented icon/border/ring in both themes. */
+    --lk-blue-btn-bg: oklch(0.20 0.05 231);
+    --lk-blue-btn-bg-hover: oklch(0.22 0.05 231);
+    --lk-blue-btn-fg: oklch(0.98 0.006 231);
 
     /* Radii */
     --lk-r-xs: 4px;
@@ -251,6 +266,22 @@
 .lk-btn.lk-accent:hover {
   background: var(--lk-accent-2);
 }
+.lk-btn.lk-blue {
+  background: var(--lk-blue-btn-bg);
+  color: var(--lk-blue-btn-fg);
+  border-color: var(--lk-info);
+}
+.lk-btn.lk-blue .lk-i {
+  color: var(--lk-info);
+}
+.lk-btn.lk-blue:hover {
+  background: var(--lk-blue-btn-bg-hover);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--lk-info-soft) 45%, transparent);
+}
+.lk-btn.lk-blue:focus-visible {
+  outline: 2px solid var(--lk-info);
+  outline-offset: 1px;
+}
 .lk-btn.lk-ghost {
   background: transparent;
   border-color: transparent;
@@ -434,11 +465,12 @@ body[data-electron="true"] .lk-electron-titlebar {
 
 body[data-electron="true"] .lk-electron-titlebar__nav--primary {
   position: absolute;
-  top: 9px;
+  top: 7px;
   left: 96px;
+  height: 28px;
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 6px;
   max-width: calc(100vw - 280px);
   overflow-x: auto;
   overflow-y: hidden;
@@ -451,7 +483,7 @@ body[data-electron="true"] .lk-electron-titlebar__nav--primary::-webkit-scrollba
   display: none;
 }
 
-body[data-electron="true"] .lk-electron-titlebar__project-title {
+body[data-electron="true"] .lk-electron-titlebar__center {
   position: absolute;
   top: 0;
   left: 50%;
@@ -459,31 +491,11 @@ body[data-electron="true"] .lk-electron-titlebar__project-title {
   height: 40px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  max-width: min(420px, calc(100vw - 320px));
-  padding: 0 12px;
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--lk-fg-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  gap: 4px;
+  max-width: min(560px, calc(100vw - 360px));
+  padding: 0 8px;
   pointer-events: auto;
   -webkit-app-region: no-drag;
-}
-
-body[data-electron="true"] .lk-electron-titlebar__recordings-menu {
-  position: relative;
-  pointer-events: auto;
-  -webkit-app-region: no-drag;
-}
-
-body[data-electron="true"] .lk-electron-titlebar__recordings-menu > summary {
-  list-style: none;
-}
-
-body[data-electron="true"] .lk-electron-titlebar__recordings-menu > summary::-webkit-details-marker {
-  display: none;
 }
 
 body[data-electron="true"] .lk-electron-titlebar__actions {
@@ -589,132 +601,6 @@ body[data-electron="true"] [contenteditable="true"] {
 .lk-i-sm {
   width: 12px;
   height: 12px;
-}
-
-.lk-app-mode-dock-shell {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 130;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.lk-app-mode-dock-shell::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 14px;
-  pointer-events: auto;
-}
-
-.lk-app-mode-dock-shell:hover,
-.lk-app-mode-dock-shell:focus-within {
-  pointer-events: auto;
-  padding-bottom: 78px;
-}
-
-.lk-app-mode-dock {
-  margin-top: 8px;
-  max-width: min(calc(100vw - 24px), 980px);
-  transform: translateY(calc(-100% - 18px));
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.22s ease,
-    visibility 0.22s ease;
-  pointer-events: auto;
-}
-
-.lk-app-mode-dock-shell:hover .lk-app-mode-dock,
-.lk-app-mode-dock-shell:focus-within .lk-app-mode-dock {
-  transform: translateY(0);
-  opacity: 1;
-  visibility: visible;
-}
-
-.lk-app-mode-dock__nav {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-  padding: 8px 10px 6px;
-  border-radius: 18px;
-  background: color-mix(in oklab, var(--lk-panel) 84%, transparent);
-  border: 1px solid color-mix(in oklab, var(--lk-border) 90%, transparent);
-  box-shadow: var(--lk-sh-pop);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  overflow-x: auto;
-  overflow-y: visible;
-  scrollbar-width: none;
-}
-
-.lk-app-mode-dock-item__label {
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 1.1;
-  max-width: 68px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: inherit;
-}
-
-.lk-app-mode-dock__nav::-webkit-scrollbar {
-  display: none;
-}
-
-.lk-app-mode-dock-item:hover {
-  background: color-mix(in oklab, var(--lk-bg-2) 86%, transparent) !important;
-  color: var(--lk-fg) !important;
-  border-color: transparent !important;
-  transform: translateY(-4px) scale(1.14);
-}
-
-.lk-app-mode-dock-item:not([aria-pressed="true"]) {
-  border-color: transparent !important;
-  box-shadow: none;
-}
-
-.lk-app-mode-dock-item:focus {
-  outline: none;
-}
-
-.lk-app-mode-dock-item:focus-visible {
-  outline: none;
-  background: color-mix(in oklab, var(--lk-bg-2) 84%, transparent) !important;
-  color: var(--lk-fg) !important;
-  box-shadow: none;
-}
-
-.lk-app-mode-dock-item[aria-pressed="true"] {
-  border-color: color-mix(in oklab, var(--lk-accent) 42%, transparent) !important;
-  transform: translateY(-2px) scale(1.08);
-}
-
-.lk-app-mode-dock-item[aria-pressed="true"]:hover {
-  transform: translateY(-4px) scale(1.14);
-}
-
-@media (pointer: coarse), (max-width: 900px) {
-  .lk-app-mode-dock-shell[data-auto-hide="true"] {
-    height: auto;
-    pointer-events: auto;
-  }
-
-  .lk-app-mode-dock-shell[data-auto-hide="true"] .lk-app-mode-dock {
-    transform: translateY(0);
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-  }
 }
 
 :focus-visible {

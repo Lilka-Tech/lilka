@@ -4,11 +4,6 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { CodeFileSearchField } from '../CodeFileSearchField';
 
-export interface CodeSidebarFooterProps {
-  terminalOpen: boolean;
-  onToggleTerminal: () => void;
-}
-
 const footerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -33,7 +28,7 @@ const iconButtonStyle: CSSProperties = {
   flexShrink: 0,
 };
 
-export function CodeSidebarFooter({ terminalOpen, onToggleTerminal }: CodeSidebarFooterProps) {
+export function CodeSidebarFooter() {
   const { preferences, updatePreferences } = useWorkspacePreferences();
   const { openFile } = useEditor();
   const showProtectedFiles = !preferences.codeHideConfiguredFiles;
@@ -54,20 +49,6 @@ export function CodeSidebarFooter({ terminalOpen, onToggleTerminal }: CodeSideba
         <Icon name={showProtectedFiles ? 'Eye' : 'EyeOff'} size="sm" />
       </button>
       <CodeFileSearchField onOpenFile={openFile} />
-      <button
-        type="button"
-        aria-pressed={terminalOpen}
-        aria-label={terminalOpen ? 'Ocultar terminal' : 'Abrir terminal'}
-        title={terminalOpen ? 'Ocultar terminal' : 'Abrir terminal'}
-        onClick={onToggleTerminal}
-        style={{
-          ...iconButtonStyle,
-          background: terminalOpen ? 'var(--lk-panel)' : 'transparent',
-          color: terminalOpen ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-        }}
-      >
-        <Icon name="Terminal" size="sm" />
-      </button>
     </div>
   );
 }

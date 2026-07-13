@@ -1,19 +1,14 @@
-import type { KeyboardEvent } from 'react';
+import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
-import { ActiveRecordingsMenu } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
-import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/projectWorkspaceStorage';
-import {
-  APP_MODE_NAV_ITEMS,
-  type AppModeNavItem,
-  appModeFromPathSegment,
-  appModePath,
-  ELECTRON_TITLEBAR_ACTION_ITEMS,
-} from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
+import { type AppModeNavItem, appModeFromPathSegment, appModePath, ELECTRON_TITLEBAR_ACTION_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
 
 export const OPEN_RECORDING_MODAL_EVENT = 'lilka:open-recording-modal';
@@ -25,40 +20,62 @@ interface ElectronTitlebarProps {
   onNavigate: (mode: AppMode) => void;
   projectTitle?: string | null;
   projectId?: string | null;
+  activeTab: ProjectWorkspaceTab;
 }
+
+const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
+  { id: 'chat', label: 'Chat', icon: 'Chat' },
+  { id: 'code', label: 'Cowork', icon: 'Code' },
+  { id: 'settings', label: 'Gerenciar', icon: 'Settings' },
+  { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
+];
+
+const tabStyle: CSSProperties = {
+  height: 28,
+  padding: '0 10px',
+  borderRadius: 6,
+  border: '1px solid transparent',
+  background: 'transparent',
+  color: 'var(--lk-fg-3)',
+  fontSize: 12,
+  fontWeight: 600,
+  cursor: 'pointer',
+  textDecoration: 'none',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+};
+
+const activeTabStyle: CSSProperties = {
+  background: 'var(--lk-accent-soft)',
+  color: 'var(--lk-accent)',
+  border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
+};
 
 function projectIdFromPath(pathname: string): string | null {
   const parts = pathname.split('/').filter(Boolean);
   return parts[0] === 'projects' && parts[1] ? parts[1] : null;
 }
 
-function TitlebarNavButton({
-  item,
-  active,
-  shortcutIndex,
-  onNavigate,
-  onKeyDown,
-}: {
-  item: AppModeNavItem;
-  active: boolean;
-  shortcutIndex?: number;
-  onNavigate: (mode: AppMode) => void;
-  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>, index: number) => void;
-}) {
-  const shortcutLabel = shortcutIndex !== undefined ? ` · Alt+${shortcutIndex + 1}` : '';
+function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
+  const segment = pathname.split('/').filter(Boolean)[2];
+  if (segment === 'chat' || segment === 'code' || segment === 'settings' || segment === 'harness') return segment;
+  if (segment === 'cowork') return 'code';
+  if (segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
+  return 'chat';
+}
 
+function TitlebarActionButton({ item, active, onNavigate }: { item: AppModeNavItem; active: boolean; onNavigate: (mode: AppMode) => void }) {
   return (
-    <Tooltip label={`${item.label}${shortcutLabel}`}>
+    <Tooltip label={item.label}>
       <button
         className="lk-electron-titlebar__item"
         type="button"
-        aria-label={shortcutIndex !== undefined ? `${item.label}. Atalho Alt+${shortcutIndex + 1}` : item.label}
+        aria-label={item.label}
         aria-pressed={active}
         aria-current={active ? 'page' : undefined}
-        aria-keyshortcuts={shortcutIndex !== undefined ? `Alt+${shortcutIndex + 1}` : undefined}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => onNavigate(item.id)}
-        onKeyDown={shortcutIndex !== undefined ? (event) => onKeyDown(event, shortcutIndex) : undefined}
       >
         <span className="lk-electron-titlebar__icon-wrap">
           <Icon name={item.icon} size="sm" style={{ width: 14, height: 14 }} />
@@ -68,44 +85,93 @@ function TitlebarNavButton({
   );
 }
 
-export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectId }: ElectronTitlebarProps) {
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-      event.preventDefault();
-      const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-      const total = APP_MODE_NAV_ITEMS.length;
-      const nextMode = APP_MODE_NAV_ITEMS[(currentIndex + delta + total) % total]?.id;
-      if (nextMode) onNavigate(nextMode);
-    },
-    [onNavigate],
+function TitlebarToggle({ label, pressed, icon, onToggle }: { label: string; pressed: boolean; icon: IconName; onToggle: () => void }) {
+  return (
+    <Tooltip label={label}>
+      <button
+        className="lk-electron-titlebar__item"
+        type="button"
+        aria-label={label}
+        aria-pressed={pressed}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onToggle}
+      >
+        <span className="lk-electron-titlebar__icon-wrap">
+          <Icon name={icon} size="sm" style={{ width: 14, height: 14 }} />
+        </span>
+      </button>
+    </Tooltip>
   );
+}
+
+function TitlebarToggles({ activeTab }: { activeTab: ProjectWorkspaceTab }) {
+  const { codeSidebarHidden, toggleCodeSidebarHidden, chatSidebarHidden, toggleChatSidebarHidden, coworkChatHidden, toggleCoworkChatHidden } =
+    useWorkspaceChrome();
+
+  if (activeTab === 'chat') {
+    return (
+      <TitlebarToggle
+        label={chatSidebarHidden ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
+        pressed={!chatSidebarHidden}
+        icon={chatSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
+        onToggle={toggleChatSidebarHidden}
+      />
+    );
+  }
+
+  if (activeTab === 'code') {
+    return (
+      <>
+        <TitlebarToggle
+          label={codeSidebarHidden ? 'Mostrar explorador de arquivos' : 'Ocultar explorador de arquivos'}
+          pressed={!codeSidebarHidden}
+          icon={codeSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
+          onToggle={toggleCodeSidebarHidden}
+        />
+        <TitlebarToggle
+          label={coworkChatHidden ? 'Mostrar chat do Cowork' : 'Ocultar chat do Cowork'}
+          pressed={!coworkChatHidden}
+          icon={coworkChatHidden ? 'PanelRightOpen' : 'PanelRightClose'}
+          onToggle={toggleCoworkChatHidden}
+        />
+      </>
+    );
+  }
+
+  return null;
+}
+
+export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectId, activeTab }: ElectronTitlebarProps) {
+  const hasProject = Boolean(projectId);
 
   return (
     <div className="lk-electron-titlebar">
-      <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label="Navegação principal">
-        {APP_MODE_NAV_ITEMS.map((item, index) => (
-          <TitlebarNavButton
-            key={item.id}
-            item={item}
-            active={item.id === activeMode}
-            shortcutIndex={index}
-            onNavigate={onNavigate}
-            onKeyDown={handleKeyDown}
-          />
-        ))}
-        <ActiveRecordingsMenu />
+      <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label="Projeto">
+        {hasProject ? <TitlebarToggles activeTab={activeTab} /> : null}
+        <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
       </nav>
 
-      {projectId && projectTitle ? (
-        <div className="lk-electron-titlebar__project-title">
-          <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
-        </div>
+      {hasProject && projectId ? (
+        <nav className="lk-electron-titlebar__center" aria-label="Superfícies do projeto">
+          {PROJECT_TABS.map((tab) => (
+            <NavLink
+              key={tab.id}
+              to={projectWorkspacePath(projectId, tab.id)}
+              title={tab.label}
+              style={() => ({ ...tabStyle, ...(activeTab === tab.id ? activeTabStyle : {}) })}
+              onClick={() => writeProjectLastTab(projectId, tab.id)}
+              aria-current={activeTab === tab.id ? 'page' : undefined}
+            >
+              <Icon name={tab.icon} size="sm" />
+              {tab.label}
+            </NavLink>
+          ))}
+        </nav>
       ) : null}
 
       <nav className="lk-electron-titlebar__actions" aria-label="Ações da conta">
         {ELECTRON_TITLEBAR_ACTION_ITEMS.map((item) => (
-          <TitlebarNavButton key={item.id} item={item} active={item.id === activeMode} onNavigate={onNavigate} onKeyDown={handleKeyDown} />
+          <TitlebarActionButton key={item.id} item={item} active={item.id === activeMode} onNavigate={onNavigate} />
         ))}
         <ElectronProfileMenu />
       </nav>
@@ -120,6 +186,7 @@ export function ElectronTitlebarContainer() {
   const routeMode = appModeFromPathSegment(location.pathname.split('/').filter(Boolean)[0]);
   const activeMode = routeMode ?? mode;
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
+  const activeTab = useMemo(() => activeTabFromPath(location.pathname), [location.pathname]);
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
 
   const goTo = useCallback(
@@ -138,7 +205,7 @@ export function ElectronTitlebarContainer() {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
-      const nextMode = APP_MODE_NAV_ITEMS[Number(match[1]) - 1]?.id;
+      const nextMode = ELECTRON_TITLEBAR_ACTION_ITEMS[Number(match[1]) - 1]?.id;
       if (!nextMode) return;
       event.preventDefault();
       goTo(nextMode);
@@ -147,5 +214,13 @@ export function ElectronTitlebarContainer() {
     return () => window.removeEventListener('keydown', handler);
   }, [goTo]);
 
-  return <ElectronTitlebar activeMode={activeMode} onNavigate={goTo} projectTitle={projectQuery.data?.name ?? null} projectId={activeProjectId} />;
+  return (
+    <ElectronTitlebar
+      activeMode={activeMode}
+      onNavigate={goTo}
+      projectTitle={projectQuery.data?.name ?? null}
+      projectId={activeProjectId}
+      activeTab={activeTab}
+    />
+  );
 }

@@ -146,7 +146,7 @@ describe('AgentService integration', () => {
     expect(updated.toolCallPermissions ?? []).toEqual([]);
   });
 
-  it('keeps filesystem/git/run_shell TOOL permissions but strips other generic TOOL permissions for ACP agents', async () => {
+  it('keeps all TOOL permissions for ACP agents (ACP is an execution backend, not a restricted agent kind)', async () => {
     const createToolGroup = app.get(CreateToolGroupUseCase);
     const createTool = app.get(CreateToolUseCase);
 
@@ -190,7 +190,7 @@ describe('AgentService integration', () => {
     const keptToolIds = (agent.toolCallPermissions ?? []).filter((p: any) => p.kind === 'tool').map((p: any) => p.toolId);
     expect(keptToolIds).toContain(filesystemTool.id);
     expect(keptToolIds).toContain(runShellTool.id);
-    expect(keptToolIds).not.toContain(genericTool.id);
+    expect(keptToolIds).toContain(genericTool.id);
   });
 
   it('deletes an agent', async () => {

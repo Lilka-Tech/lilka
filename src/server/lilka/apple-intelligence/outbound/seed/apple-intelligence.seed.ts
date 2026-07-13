@@ -26,7 +26,15 @@ export class AppleIntelligenceSeed implements OnApplicationBootstrap {
     private readonly updateModelUseCase: UpdateModelUseCase,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  onApplicationBootstrap(): void {
+    // Não aguardamos aqui de propósito: o apfel pode levar segundos para iniciar
+    // (spawn + health check com backoff), e isso não deve atrasar o boot do Nest.
+    this.seedAsync().catch((err) => {
+      this.logger.warn(`Apple Intelligence seed failed: ${err instanceof Error ? err.message : String(err)}`);
+    });
+  }
+
+  private async seedAsync(): Promise<void> {
     const available = await this.availabilityGuard.isAvailable();
     if (!available) {
       this.logger.info('Skipping Apple Intelligence seed: not available on this system');

@@ -210,7 +210,14 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
         setStreaming: throttledSetStreaming,
         utils,
       });
-      replaceSubscription(sub);
+      // Some transports (notably the in-memory E2E transport) can settle
+      // synchronously while subscribing. Do not retain a subscription that
+      // has already completed, otherwise it prevents the next send.
+      if (settled) {
+        sub.unsubscribe();
+      } else {
+        replaceSubscription(sub);
+      }
     };
 
     void attachActiveRun();
@@ -316,7 +323,14 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
               setStreaming: throttledSetStreaming,
               utils,
             });
-            replaceSubscription(sub);
+            // A synchronous terminal event can run `settle` before subscribe
+            // returns. Retaining that completed subscription would block all
+            // subsequent messages in this conversation.
+            if (settled) {
+              sub.unsubscribe();
+            } else {
+              replaceSubscription(sub);
+            }
           })
           .catch((err: unknown) => {
             setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
@@ -405,6 +419,12 @@ function subscribeConversationGeneration(input: {
           agencySteps: [...input.agencySteps],
           usage: input.streamState.usage,
         });
+        // `finish` is the protocol-level terminal event. Waiting only for the
+        // transport to close can leave the subscription registered after the
+        // composer is enabled, blocking the next message.
+        if (p.type === 'finish') {
+          input.settle();
+        }
       },
       onError: (err: unknown) => {
         if (!input.isCurrentConversation()) return;

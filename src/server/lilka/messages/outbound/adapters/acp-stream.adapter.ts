@@ -51,6 +51,41 @@ type AcpMcpServerConfig =
   | { type: 'sse'; name: string; url: string; headers: { name: string; value: string }[] }
   | { type: 'stdio'; name: string; command: string; args: string[]; env: { name: string; value: string }[] };
 
+/**
+ * A single value of an ACP `select`-type session configuration option
+ * (see protocol docs: Session Config Options).
+ */
+export type AcpConfigOptionValue = { value: string; name: string; description?: string | null };
+
+/**
+ * One entry of the ACP's own dynamic configuration surface, discovered from the `configOptions`
+ * returned by `session/new` (protocol v1 "Session Config Options"). `category` is a UX hint the
+ * ACP may set (e.g. `"model"`, `"mode"`, `"model_config"`, `"thought_level"`) — it is NEVER the
+ * Lilka model selector (`ModelEntity`/`ProviderEntity`), which never applies to ACP agents.
+ */
+export type AcpConfigOption = {
+  id: string;
+  name: string;
+  description?: string | null;
+  category?: string | null;
+  type: 'select' | 'boolean';
+  currentValue?: string | boolean | null;
+  options?: AcpConfigOptionValue[];
+};
+
+/** A mode the ACP can operate in (legacy `modes`/`session/set_mode` surface, still used by some ACPs). */
+export type AcpSessionMode = { id: string; name: string; description?: string | null };
+
+export type AcpSessionModeState = { currentModeId: string | null; availableModes: AcpSessionMode[] };
+
+export type AcpDiscoveryResult = {
+  ok: boolean;
+  error?: string | null;
+  agentCapabilities?: Record<string, unknown> | null;
+  configOptions: AcpConfigOption[];
+  modes: AcpSessionModeState | null;
+};
+
 type AcpTerminalExitStatus = { exitCode: number | null; signal: string | null };
 
 type AcpTerminalHandle = {
@@ -87,8 +122,9 @@ export class AcpStreamAdapter {
     abortSignal?: AbortSignal;
     skills?: SkillWithFiles[];
     permittedMcps?: AcpPermittedMcp[];
+    memoryContext?: string;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    const { agent, history, userPrompt, workspaceCwd, abortSignal, skills = [], permittedMcps = [] } = params;
+    const { agent, history, userPrompt, workspaceCwd, abortSignal, skills = [], permittedMcps = [], memoryContext = '' } = params;
     const acpProcess = this.processManager.spawn(agent, abortSignal);
     const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
     const iterator = rl[Symbol.asyncIterator]();
@@ -151,7 +187,15 @@ export class AcpStreamAdapter {
       const sessionId = this.extractSessionId(sessionResult);
       requestContext.sessionId = sessionId;
 
-      const promptText = `${this.buildSystemPreamble(agent, skills)}${this.buildPrompt(history, userPrompt)}`;
+      await this.applySavedAcpOptions({
+        sessionId,
+        sessionResult,
+        acpOptions: agent.acpOptions,
+        writeRequest,
+        readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
+      });
+
+      const promptText = `${this.buildSystemPreamble(agent, skills, memoryContext)}${this.buildPrompt(history, userPrompt)}`;
       const promptRequest = writeRequest('session/prompt', {
         sessionId,
         prompt: [{ type: 'text', text: promptText }],
@@ -449,8 +493,9 @@ export class AcpStreamAdapter {
 
   /**
    * Gates `fs`/`terminal` ACP client capabilities by the agent's Filesystem/Git/`run_shell`
-   * TOOL permissions. These are the only TOOL permissions ACP agents retain (see
-   * AcpToolPermissionFilterService), since ACP does not support direct function-calling.
+   * TOOL permissions — the same permissions an internal agent would have. ACP does not support
+   * direct function-calling, so other TOOL permissions the agent may hold are simply not
+   * relevant to this capability negotiation (they aren't stripped or filtered anymore).
    */
   resolveClientCapabilities(toolPermissions: ToolCallPermissionEntity[]): AcpClientCapabilities {
     const toolPerms = toolPermissions.filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool);
@@ -485,11 +530,15 @@ export class AcpStreamAdapter {
     });
   }
 
-  private buildSystemPreamble(agent: AgentEntity, skills: SkillWithFiles[]): string {
+  private buildSystemPreamble(agent: AgentEntity, skills: SkillWithFiles[], memoryContext: string): string {
     const sections: string[] = [];
 
     if (agent.systemPrompt?.trim()) {
       sections.push(`[System instructions]\n${agent.systemPrompt.trim()}`);
+    }
+
+    if (memoryContext.trim()) {
+      sections.push(`[Memory context]\n${memoryContext.trim()}`);
     }
 
     if (skills.length > 0) {
@@ -511,6 +560,204 @@ export class AcpStreamAdapter {
 
     if (sections.length === 0) return '';
     return `${sections.join('\n\n')}\n\n`;
+  }
+
+  /**
+   * Applies the agent's saved `acpOptions` (chosen on the agent edit screen, see
+   * `discoverOptions` below) to the session that was just created. The ACP protocol's
+   * `session/new` request has no field for initial config/mode — options are only known once
+   * the response comes back, and are applied afterwards via `session/set_config_option`
+   * (protocol v1 "Session Config Options") and, for ACPs that only expose the older `modes`
+   * surface, `session/set_mode`. There is no `session/set_model` method in the protocol: when an
+   * ACP exposes a model choice, it does so as a `configOption` with `category: "model"`, applied
+   * the same way as any other config option.
+   */
+  private async applySavedAcpOptions(params: {
+    sessionId: string;
+    sessionResult: unknown;
+    acpOptions?: Record<string, unknown> | null;
+    writeRequest: (method: string, params: Record<string, unknown>) => JsonRpcRequest;
+    readUntilResponse: (request: JsonRpcRequest) => Promise<unknown>;
+  }): Promise<void> {
+    const { sessionId, sessionResult, acpOptions, writeRequest, readUntilResponse } = params;
+    if (!acpOptions || Object.keys(acpOptions).length === 0) return;
+
+    const configOptions = this.parseConfigOptions(sessionResult);
+    for (const option of configOptions) {
+      const savedValue = acpOptions[option.id];
+      if (savedValue === undefined || savedValue === null || savedValue === option.currentValue) continue;
+      try {
+        const request = writeRequest('session/set_config_option', {
+          sessionId,
+          id: option.id,
+          type: option.type,
+          value: savedValue,
+        });
+        await readUntilResponse(request);
+      } catch (error) {
+        this.logger.warn(`ACP session/set_config_option("${option.id}") failed: ${this.errorMessage(error)}`);
+      }
+    }
+
+    const modes = this.parseSessionModes(sessionResult);
+    const savedModeId = acpOptions.mode;
+    if (modes && typeof savedModeId === 'string' && savedModeId !== modes.currentModeId && modes.availableModes.some((mode) => mode.id === savedModeId)) {
+      try {
+        const request = writeRequest('session/set_mode', { sessionId, modeId: savedModeId });
+        await readUntilResponse(request);
+      } catch (error) {
+        this.logger.warn(`ACP session/set_mode("${savedModeId}") failed: ${this.errorMessage(error)}`);
+      }
+    }
+  }
+
+  /**
+   * Discovers the ACP's own dynamic options (mode, model, or anything else it exposes) by
+   * performing the `initialize` + `session/new` handshake without sending any real prompt, then
+   * immediately closing the session and killing the process. Used by the agent edit screen (via
+   * `AcpProviderRouter.discoverOptions`) to populate dynamic dropdowns — never called from the
+   * chat/use surface.
+   */
+  async discoverOptions(params: { acpCommand: string; acpArgs?: string | null; acpEnv?: string | null }): Promise<AcpDiscoveryResult> {
+    const pseudoAgent = {
+      id: 'acp-options-discovery',
+      acpCommand: params.acpCommand,
+      acpArgs: params.acpArgs ?? null,
+      acpEnv: params.acpEnv ?? null,
+    } as AgentEntity;
+
+    let acpProcess: ReturnType<AcpProcessManager['spawn']>;
+    try {
+      acpProcess = this.processManager.spawn(pseudoAgent);
+    } catch (error) {
+      return { ok: false, error: this.errorMessage(error), configOptions: [], modes: null };
+    }
+
+    const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
+    const iterator = rl[Symbol.asyncIterator]();
+    let requestId = 0;
+    let stderrOutput = '';
+    acpProcess.stderr.on('data', (chunk: Buffer) => {
+      stderrOutput += chunk.toString();
+    });
+
+    const writeRequest = (method: string, requestParams: Record<string, unknown>): JsonRpcRequest => {
+      const request: JsonRpcRequest = { jsonrpc: '2.0', id: requestId++, method, params: requestParams };
+      acpProcess.stdin.write(`${JSON.stringify(request)}\n`);
+      return request;
+    };
+    const writeResult = (id: number, result: unknown) => {
+      acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
+    };
+    const writeMethodNotFound = (id: number, method?: string) => {
+      acpProcess.stdin.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32601, message: `Lilka ACP client does not implement ${method ?? 'this method'}` } })}\n`,
+      );
+    };
+    const writeError = (id: number, code: number, message: string) => {
+      acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })}\n`);
+    };
+    const discoveryContext: AcpIncomingRequestContext = { clientCapabilities: {}, terminals: new Map() };
+    const handleClientRequest = (message: JsonRpcMessage) =>
+      this.handleIncomingClientRequest(message, discoveryContext, writeResult, writeMethodNotFound, writeError);
+
+    try {
+      const initializeRequest = writeRequest('initialize', {
+        protocolVersion: 1,
+        clientCapabilities: {},
+        clientInfo: { name: 'lilka', title: 'Lilka', version: '0.0.0' },
+      });
+      const initializeResult = await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
+
+      const sessionRequest = writeRequest('session/new', { cwd: process.cwd(), mcpServers: [] });
+      const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest);
+      const sessionId = this.extractSessionId(sessionResult);
+
+      acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: requestId++, method: 'session/close', params: { sessionId } })}\n`);
+
+      return {
+        ok: true,
+        error: null,
+        agentCapabilities: this.asRecord(this.asRecord(initializeResult)?.agentCapabilities),
+        configOptions: this.parseConfigOptions(sessionResult),
+        modes: this.parseSessionModes(sessionResult),
+      };
+    } catch (error) {
+      const message = this.errorMessage(error);
+      return {
+        ok: false,
+        error: stderrOutput.trim() ? `${message} (stderr: ${stderrOutput.trim()})` : message,
+        configOptions: [],
+        modes: null,
+      };
+    } finally {
+      rl.close();
+      acpProcess.kill();
+    }
+  }
+
+  private parseConfigOptions(sessionResult: unknown): AcpConfigOption[] {
+    const raw = this.asRecord(sessionResult)?.configOptions;
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap((item) => this.parseConfigOption(item));
+  }
+
+  private parseConfigOption(item: unknown): AcpConfigOption[] {
+    const record = this.asRecord(item);
+    const id = typeof record?.id === 'string' ? record.id : null;
+    if (!record || !id) return [];
+
+    const type: AcpConfigOption['type'] = record.type === 'boolean' ? 'boolean' : 'select';
+    const options = type === 'select' ? this.parseConfigOptionValues(record.options) : undefined;
+
+    return [
+      {
+        id,
+        name: typeof record.name === 'string' ? record.name : id,
+        description: typeof record.description === 'string' ? record.description : null,
+        category: typeof record.category === 'string' ? record.category : null,
+        type,
+        currentValue: type === 'boolean' ? Boolean(record.currentValue) : typeof record.currentValue === 'string' ? record.currentValue : null,
+        options,
+      },
+    ];
+  }
+
+  private parseConfigOptionValues(raw: unknown): AcpConfigOptionValue[] {
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap((item) => {
+      const record = this.asRecord(item);
+      const value = typeof record?.value === 'string' ? record.value : null;
+      if (!record || !value) return [];
+      return [
+        { value, name: typeof record.name === 'string' ? record.name : value, description: typeof record.description === 'string' ? record.description : null },
+      ];
+    });
+  }
+
+  private parseSessionModes(sessionResult: unknown): AcpSessionModeState | null {
+    const modes = this.asRecord(this.asRecord(sessionResult)?.modes);
+    if (!modes || !Array.isArray(modes.availableModes)) return null;
+
+    const availableModes = modes.availableModes.flatMap((item) => {
+      const record = this.asRecord(item);
+      const id = typeof record?.id === 'string' ? record.id : null;
+      if (!record || !id) return [];
+      return [
+        { id, name: typeof record.name === 'string' ? record.name : id, description: typeof record.description === 'string' ? record.description : null },
+      ];
+    });
+    if (availableModes.length === 0) return null;
+
+    return { currentModeId: typeof modes.currentModeId === 'string' ? modes.currentModeId : null, availableModes };
+  }
+
+  private asRecord(value: unknown): Record<string, unknown> | null {
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+  }
+
+  private errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
   }
 
   private parseMessage(line: string): JsonRpcMessage | null {

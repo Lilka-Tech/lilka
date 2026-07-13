@@ -1,5 +1,5 @@
-import { cp, mkdir, opendir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { cp, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import {
   BadRequestException,
   ConflictException,
@@ -10,6 +10,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { FilesystemDirectoryEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-directory-entry.entity';
 import { FilesystemEntryEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-entry.entity';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
@@ -25,32 +26,43 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     private readonly mapper: LocalFilesystemMapper,
   ) {}
 
-  async listDirectory(dirPath: string, projectRoot?: string): Promise<FilesystemEntryEntity[]> {
+  async listDirectory(dirPath: string, projectRoot?: string): Promise<FilesystemDirectoryEntryEntity[]> {
     this.logger.info(`Listing directory ${dirPath}`);
 
     const validatedPath = await this.fileValidation.validatePath(dirPath, projectRoot);
-    const [dir, dirError] = await ResultHelper.execute(() => opendir(validatedPath));
+    // Access the canonical path, but expose children under the path namespace
+    // the caller supplied. On macOS `/var` and `/private/var` can describe the
+    // same directory; leaking the canonical form makes watcher events and the
+    // client tree disagree about the same file.
+    const reportedPath = resolve(dirPath);
+    const [dirents, dirError] = await ResultHelper.execute(() => readdir(validatedPath, { withFileTypes: true }));
 
     if (dirError) {
       this.handleFilesystemError(`open directory ${dirPath}`, dirError);
     }
 
-    const entries: FilesystemEntryEntity[] = [];
-
-    for await (const entry of dir) {
-      const fullPath = join(validatedPath, entry.name);
-      const [stats, error] = await ResultHelper.execute(() => stat(fullPath));
-
-      if (error) {
-        this.logger.warn(`Failed to stat entry ${fullPath}: ${error.message}`);
-        continue;
-      }
-
-      entries.push(this.mapper.toEntity(fullPath, stats));
-    }
+    // `Dirent.isDirectory()` comes for free from `readdir` (no extra syscall) and covers the
+    // vast majority of entries. Only symlinks need a `stat()` to know what they point to, and
+    // those are resolved in parallel instead of sequentially blocking the whole listing.
+    const entries = await Promise.all(
+      dirents.map(async (dirent) => {
+        const fullPath = join(validatedPath, dirent.name);
+        const isDirectory = dirent.isSymbolicLink() ? await this.resolveSymlinkIsDirectory(fullPath) : dirent.isDirectory();
+        return this.mapper.toDirectoryEntry(join(reportedPath, dirent.name), isDirectory);
+      }),
+    );
 
     this.logger.info(`Directory ${validatedPath} listed with ${entries.length} entries`);
     return entries;
+  }
+
+  private async resolveSymlinkIsDirectory(fullPath: string): Promise<boolean> {
+    const [stats, error] = await ResultHelper.execute(() => stat(fullPath));
+    if (error) {
+      this.logger.warn(`Failed to stat symlink entry ${fullPath}: ${error.message}`);
+      return false;
+    }
+    return stats.isDirectory();
   }
 
   async readFile(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity> {

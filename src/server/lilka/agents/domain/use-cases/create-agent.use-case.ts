@@ -4,7 +4,6 @@ import { DeepPartial } from 'typeorm';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
-import { AcpToolPermissionFilterService } from '../services/acp-tool-permission-filter.service';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
@@ -16,13 +15,12 @@ export class CreateAgentUseCase {
     @InjectPinoLogger(CreateAgentUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
-    private readonly acpToolPermissionFilter: AcpToolPermissionFilterService,
   ) {}
 
   async execute(data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Creating agent with name ${data.name}`);
 
-    const normalizedData = await this.normalizeAcpAgent(data);
+    const normalizedData = this.normalizeAcpAgent(data);
     const { modelId, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,
@@ -33,7 +31,13 @@ export class CreateAgentUseCase {
     return agent;
   }
 
-  private async normalizeAcpAgent(data: AgentMutationData): Promise<AgentMutationData> {
+  /**
+   * ACP is an execution backend, not an agent "owner": the agent's prompt, tools, skills and
+   * memory are always the Lilka agent's own. The only thing that never applies to ACP agents is
+   * the Lilka model selector (`model`/`fallbackModelIds`) — for ACP, "model" only exists (when
+   * the ACP itself exposes it) as a dynamic ACP option stored in `acpOptions`.
+   */
+  private normalizeAcpAgent(data: AgentMutationData): AgentMutationData {
     const usesExternalAcp = data.type === AgentType.ACP || Boolean(data.acpCommand);
     if (!usesExternalAcp) return data;
 
@@ -43,7 +47,6 @@ export class CreateAgentUseCase {
       model: null,
       modelId: null,
       fallbackModelIds: [],
-      ...(data.toolCallPermissions !== undefined ? { toolCallPermissions: await this.acpToolPermissionFilter.filter(data.toolCallPermissions) } : {}),
     };
   }
 }

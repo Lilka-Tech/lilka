@@ -22,6 +22,7 @@ export interface CodeMockApi {
   registerStepFixture(stepId: string, fixture: MockFixture): Promise<void>;
   registerSequentialFixture(fixture: MockFixture): Promise<void>;
   clearFixtures(): Promise<void>;
+  generationLog(): Promise<Array<{ agentName: string; text: string }>>;
   seedAgency(payload: SeedPayload): Promise<SeedResult>;
   seedAgent(name: string): Promise<{ agentId: string }>;
   seedProject(name: string, localFolderPath: string): Promise<{ projectId: string }>;
@@ -61,6 +62,10 @@ export const test = base.extend<CodeTestFixtures>({
       },
       async clearFixtures() {
         await fetch(`${serverUrl}/__e2e/fixtures/clear`, { method: 'POST' });
+      },
+      async generationLog() {
+        const res = await fetch(`${serverUrl}/__e2e/generations`);
+        return res.json();
       },
       async seedAgency(payload) {
         const res = await fetch(`${serverUrl}/__e2e/agency/seed`, {
@@ -116,8 +121,11 @@ export const test = base.extend<CodeTestFixtures>({
 
   codePage: [
     async ({ page, projectDir, mockApi }, use) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('lilka:coworkChatHidden', 'false');
+      });
       const { projectId } = await mockApi.seedProject(`Code E2E ${Date.now()}`, projectDir);
-      await page.goto(`/projects/${projectId}/code`);
+      await page.goto(`/projects/${projectId}/code`, { waitUntil: 'domcontentloaded' });
       await waitForCodeExplorer(page);
       await use();
     },

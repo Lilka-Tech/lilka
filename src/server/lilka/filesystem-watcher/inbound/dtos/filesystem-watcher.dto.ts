@@ -50,10 +50,14 @@ export const SubscribeFolderChangesSchema = z.object({
   projectRoot: z.string().optional(),
 });
 
-export const SyncWatchNotificationSchema = z.boolean();
+// Array of absolute paths changed since the previous emission. An empty array means the
+// specific paths are unknown (platform limitation) and consumers should refresh everything.
+export const SyncWatchNotificationSchema = z.array(z.string());
 
 export const WorkspaceChangeEventResponseSchema = SyncWatchNotificationSchema;
-export const FolderChangeEventResponseSchema = SyncWatchNotificationSchema;
+export const FolderChangeEventResponseSchema = z.object({
+  changedPaths: SyncWatchNotificationSchema,
+});
 
 export type CreateWatcherInput = z.infer<typeof CreateWatcherSchema> & {
   agencyId: UUID;

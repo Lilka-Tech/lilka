@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../code-fixture';
-import { errorResponse, multiStepResponse, reasoningResponse, textResponse, toolCallResponse } from '../helpers/fixture-builders';
 import { codeChatPanel, ensureCodeChatOpen, waitForCodeExplorer } from '../helpers/code-ui';
+import { errorResponse, multiStepResponse, reasoningResponse, textResponse, toolCallResponse } from '../helpers/fixture-builders';
 
 const AGENT_NAME = 'E2E Agent';
 
@@ -113,7 +113,7 @@ test.describe('Code Chat: Agent Conversations', () => {
 
     await pickAgent(page, AGENT_NAME);
 
-    await expect(panel(page).getByRole('button', { name: 'Enviar mensagem' })).toBeDisabled();
+    await expect(panel(page).getByRole('button', { name: 'Enviar' })).toBeDisabled();
   });
 
   test('textarea re-enables after streaming completes', async ({ page, mockApi }) => {
@@ -158,8 +158,12 @@ test.describe('Code Chat: Agent Conversations', () => {
 
     await sendMessage(page, 'First question');
     await expect(panel(page).getByText('First answer')).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).locator('textarea')).toBeEnabled({ timeout: 15_000 });
 
-    await sendMessage(page, 'Second question');
+    await panel(page).locator('textarea').fill('Second question');
+    await panel(page).getByRole('button', { name: 'Enviar' }).click();
+    await expect(panel(page).getByText('Second question')).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => mockApi.generationLog()).toHaveLength(2);
     await expect(panel(page).getByText('Second answer')).toBeVisible({ timeout: 15_000 });
 
     await expect(panel(page).getByText('First question')).toBeVisible();

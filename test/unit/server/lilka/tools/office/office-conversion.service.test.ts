@@ -54,16 +54,17 @@ describe('OfficeConversionService — documents (pandoc/LibreOffice)', () => {
     expect(back).toContain('item dois');
   });
 
-  it('writes pptx from markdown and fails to read it gracefully without LibreOffice', async () => {
+  it('round-trips markdown through pptx without requiring LibreOffice', async () => {
     if (!(await service.isPandocAvailable())) return;
     const pptx = await service.markdownToDocument('# Slide 1\n\nConteúdo\n', 'pptx');
     expect(pptx.length).toBeGreaterThan(0);
 
-    if (await service.isLibreOfficeAvailable()) {
-      const md = await service.documentToMarkdown(pptx, 'pptx');
-      expect(typeof md).toBe('string');
-    } else {
-      await expect(service.documentToMarkdown(pptx, 'pptx')).rejects.toThrow(/LibreOffice/i);
-    }
+    const md = await service.documentToMarkdown(pptx, 'pptx');
+    expect(md).toContain('Slide 1');
+    expect(md).toContain('Conteúdo');
+  });
+
+  it('rejects an invalid pptx archive with a clear error', async () => {
+    await expect(service.documentToMarkdown(Buffer.from('not a pptx'), 'pptx')).rejects.toThrow(/valid .pptx archive/i);
   });
 });

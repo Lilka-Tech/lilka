@@ -41,4 +41,16 @@ describe('AgencyRouter', () => {
     const result = await router.createAgency(input as any);
     expect(result!.name).toBe('New');
   });
+
+  it('returns a valid deletion confirmation after delegating to the use-case', async () => {
+    let deletedId: string | undefined;
+    const router = buildRouter({
+      deleteAgency: { execute: async (id: string) => (deletedId = id) },
+    });
+
+    const result = await router.deleteAgency({ id: '00000000-0000-0000-0000-000000000001' } as any);
+
+    expect(deletedId).toBe('00000000-0000-0000-0000-000000000001');
+    expect(result).toEqual({ success: true });
+  });
 });

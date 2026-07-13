@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { BadRequestException, Injectable } from '@nestjs/common';
+import JSZip from 'jszip';
 import * as Xlsx from 'xlsx';
 
 const execFileAsync = promisify(execFile);
@@ -21,19 +22,16 @@ export interface SpreadsheetData {
 
 export type OfficeDocumentFormat = 'docx' | 'pptx';
 
-const SOFFICE_CANDIDATES = ['soffice', 'libreoffice', '/Applications/LibreOffice.app/Contents/MacOS/soffice'];
-
 /**
  * Local, offline conversion engine for office documents. Spreadsheets are
  * handled fully in-process with SheetJS; Word/PowerPoint use `pandoc`
- * (docx <-> markdown, markdown -> pptx) and, when available, LibreOffice
- * (`soffice`) for reading PowerPoint. Missing binaries degrade with a clear
- * message instead of crashing, mirroring the ffmpeg/whisper approach.
+ * (docx <-> markdown, markdown -> pptx). PPTX reading extracts the textual
+ * OOXML slide content directly, keeping this path independent of a platform
+ * LibreOffice filter.
  */
 @Injectable()
 export class OfficeConversionService {
   private pandocPathPromise: Promise<string> | null = null;
-  private sofficePathPromise: Promise<string | null> | null = null;
 
   // --- Spreadsheets (SheetJS, in-process) ---
 
@@ -62,13 +60,12 @@ export class OfficeConversionService {
 
   // --- Word / PowerPoint (pandoc + optional LibreOffice) ---
 
-  /** Converts a docx (or pptx via LibreOffice) file to GitHub-flavoured markdown. */
+  /** Converts a docx or pptx file to GitHub-flavoured markdown. */
   async documentToMarkdown(buffer: Buffer, format: OfficeDocumentFormat): Promise<string> {
     if (format === 'docx') {
       return this.pandocConvert(buffer, '.docx', ['-f', 'docx', '-t', 'gfm', '--wrap=none', '--extract-media', '.']);
     }
-    // pptx: pandoc cannot read pptx, so rely on LibreOffice text extraction.
-    return this.pptxToMarkdownViaLibreOffice(buffer);
+    return this.pptxToMarkdown(buffer);
   }
 
   /** Renders markdown back into a docx or pptx buffer using pandoc. */
@@ -95,10 +92,6 @@ export class OfficeConversionService {
     }
   }
 
-  async isLibreOfficeAvailable(): Promise<boolean> {
-    return (await this.resolveSofficePath()) !== null;
-  }
-
   // --- internals ---
 
   private async pandocConvert(buffer: Buffer, inputExt: string, args: string[]): Promise<string> {
@@ -114,27 +107,29 @@ export class OfficeConversionService {
     }
   }
 
-  private async pptxToMarkdownViaLibreOffice(buffer: Buffer): Promise<string> {
-    const soffice = await this.resolveSofficePath();
-    if (!soffice) {
-      throw new BadRequestException(
-        'Reading PowerPoint (.pptx) requires LibreOffice (soffice) to be installed. Install LibreOffice or convert the file to .docx/markdown first.',
-      );
-    }
-    const workDir = await mkdtemp(join(tmpdir(), 'lilka-office-'));
+  private async pptxToMarkdown(buffer: Buffer): Promise<string> {
+    let archive: JSZip;
     try {
-      const inputPath = join(workDir, 'input.pptx');
-      await writeFile(inputPath, buffer);
-      await this.runCommand(soffice, ['--headless', '--convert-to', 'txt:Text', '--outdir', workDir, inputPath], { timeout: 120_000 });
-      const produced = (await readdir(workDir)).find((name) => name.endsWith('.txt'));
-      if (!produced) {
-        throw new BadRequestException('LibreOffice did not produce readable text for this presentation.');
-      }
-      const text = await readFile(join(workDir, produced), 'utf-8');
-      return text.trim();
-    } finally {
-      await rm(workDir, { recursive: true, force: true }).catch(() => {});
+      archive = await JSZip.loadAsync(buffer);
+    } catch {
+      throw new BadRequestException('The PowerPoint file is not a valid .pptx archive.');
     }
+
+    const slideEntries = Object.values(archive.files)
+      .filter((entry) => /^ppt\/slides\/slide\d+\.xml$/.test(entry.name))
+      .sort((left, right) => slideNumber(left.name) - slideNumber(right.name));
+    if (slideEntries.length === 0) {
+      throw new BadRequestException('The PowerPoint file does not contain readable slides.');
+    }
+
+    const slides = await Promise.all(
+      slideEntries.map(async (entry, index) => {
+        const xml = await entry.async('string');
+        const text = pptxSlideText(xml);
+        return `## Slide ${index + 1}${text ? `\n\n${text}` : ''}`;
+      }),
+    );
+    return slides.join('\n\n---\n\n');
   }
 
   private async resolvePandocPath(): Promise<string> {
@@ -145,21 +140,6 @@ export class OfficeConversionService {
       });
     }
     return this.pandocPathPromise;
-  }
-
-  private async resolveSofficePath(): Promise<string | null> {
-    if (!this.sofficePathPromise) {
-      this.sofficePathPromise = (async () => {
-        for (const candidate of SOFFICE_CANDIDATES) {
-          try {
-            await execFileAsync(candidate, ['--version'], { timeout: 10_000 });
-            return candidate;
-          } catch {}
-        }
-        return null;
-      })();
-    }
-    return this.sofficePathPromise;
   }
 
   private async assertExecutable(executable: string, args: string[]): Promise<string> {
@@ -193,4 +173,27 @@ function sanitizeSheetName(name: string): string {
     .slice(0, 31)
     .trim();
   return cleaned || 'Sheet';
+}
+
+function slideNumber(path: string): number {
+  return Number(path.match(/slide(\d+)\.xml$/)?.[1] ?? 0);
+}
+
+function pptxSlideText(xml: string): string {
+  const paragraphs = xml.match(/<a:p(?:\s[^>]*)?>[\s\S]*?<\/a:p>/g) ?? [];
+  return paragraphs
+    .map((paragraph) => [...paragraph.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)].map((match) => decodeXmlText(match[1])).join(''))
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+function decodeXmlText(value: string): string {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 16)));
 }

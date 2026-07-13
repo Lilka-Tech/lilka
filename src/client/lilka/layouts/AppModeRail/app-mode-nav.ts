@@ -8,37 +8,23 @@ export interface AppModeNavItem {
   path: string;
 }
 
-/** Electron titlebar primary navigation — Projects only (Workshop moved to actions). */
-export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [{ id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' }];
+/** All primary app surfaces — used by the command palette and path resolution. */
+export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
+  { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
+  { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
+  { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
+  { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
+  { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
+];
 
-export const CONSOLE_NAV_ITEM: AppModeNavItem = {
-  id: 'console',
-  label: 'Console',
-  icon: 'Box',
-  path: '/console',
-};
-
-/** Shown on the right side of the Electron titlebar — Workshop + Marketplace. */
+/** Shown on the right side of the unified top bar — Workshop + Marketplace. */
 export const ELECTRON_TITLEBAR_ACTION_ITEMS: readonly AppModeNavItem[] = [
   { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
 
-/** Full list for the floating web dock. */
-export const WEB_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
-  { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
-  { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
-  CONSOLE_NAV_ITEM,
-  { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
-  { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
-];
-
-function allNavItems(): readonly AppModeNavItem[] {
-  return [...APP_MODE_NAV_ITEMS, { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' }, CONSOLE_NAV_ITEM, ...ELECTRON_TITLEBAR_ACTION_ITEMS];
-}
-
 export function appModePath(mode: AppMode): string {
-  return allNavItems().find((item) => item.id === mode)?.path ?? '/projects';
+  return ALL_APP_MODE_NAV_ITEMS.find((item) => item.id === mode)?.path ?? '/projects';
 }
 
 export function appModeFromPathSegment(segment: string | undefined): AppMode | null {
@@ -57,6 +43,6 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';
   if (segment === 'inbox') return 'inbox';
   if (segment === 'browser') return 'console';
-  const item = allNavItems().find((candidate) => candidate.id === segment);
+  const item = ALL_APP_MODE_NAV_ITEMS.find((candidate) => candidate.id === segment);
   return item?.id ?? null;
 }

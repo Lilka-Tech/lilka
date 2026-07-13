@@ -81,4 +81,32 @@ describe('FileValidationService', () => {
   test('rejects deleting protected directories', () => {
     expect(() => service.assertCanDeleteDirectory(process.cwd())).toThrow('Refusing to delete protected directory');
   });
+
+  test('caches the workspace root realpath instead of recomputing it on every call', async () => {
+    const filePath = join(workspaceRoot, 'inside.txt');
+    await writeFile(filePath, 'ok', 'utf-8');
+
+    // Two calls against the same boundary root must reuse the very same in-flight/resolved
+    // promise for the root's realpath: a fresh `realpath()` syscall is only issued once.
+    const first = (service as unknown as { getCachedWorkspaceRootRealpath: (root: string) => Promise<string> }).getCachedWorkspaceRootRealpath(workspaceRoot);
+    const second = (service as unknown as { getCachedWorkspaceRootRealpath: (root: string) => Promise<string> }).getCachedWorkspaceRootRealpath(workspaceRoot);
+
+    expect(first).toBe(second);
+    await expect(first).resolves.toBe(await realpath(workspaceRoot));
+
+    // The boundary check itself still works correctly across repeated calls using the cache.
+    await expect(service.validatePath(filePath, workspaceRoot)).resolves.toBe(await realpath(filePath));
+    await expect(service.validatePath(filePath, workspaceRoot)).resolves.toBe(await realpath(filePath));
+  });
+
+  test('does not cache a failed workspace root realpath lookup', async () => {
+    const missingRoot = join(workspaceRoot, 'does-not-exist');
+
+    const cachedGetter = service as unknown as { getCachedWorkspaceRootRealpath: (root: string) => Promise<string> };
+    await expect(cachedGetter.getCachedWorkspaceRootRealpath(missingRoot)).rejects.toThrow();
+
+    // A retry after the root starts existing must succeed instead of replaying the cached failure.
+    await mkdir(missingRoot);
+    await expect(cachedGetter.getCachedWorkspaceRootRealpath(missingRoot)).resolves.toBe(await realpath(missingRoot));
+  });
 });

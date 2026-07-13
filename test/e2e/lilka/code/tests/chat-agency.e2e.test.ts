@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../code-fixture';
-import { errorResponse, textResponse } from '../helpers/fixture-builders';
 import { codeChatPanel, ensureCodeChatOpen, waitForCodeExplorer } from '../helpers/code-ui';
+import { errorResponse, textResponse } from '../helpers/fixture-builders';
 
 // The Cowork chat panel drives agencies through the WorkLauncher ("Novo" → Task
 // mode → pick agency), which mounts AgencyTaskWorkspace. Tasks are created via

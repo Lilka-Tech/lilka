@@ -17,7 +17,7 @@ import { UpdatePersistentWatchUseCase } from './domain/use-cases/update-persiste
 import { UpdateWatcherUseCase } from './domain/use-cases/update-watcher.use-case';
 import { FilesystemWatcherRouter } from './inbound/routers/filesystem-watcher.router';
 import { ChokidarPersistentWatchAdapter } from './outbound/adapters/chokidar-persistent-watch.adapter';
-import { ChokidarSyncWatchAdapter } from './outbound/adapters/chokidar-sync-watch.adapter';
+import { NodeFsSyncWatchAdapter } from './outbound/adapters/node-fs-sync-watch.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([FilesystemWatcherEntity])],
@@ -37,7 +37,7 @@ import { ChokidarSyncWatchAdapter } from './outbound/adapters/chokidar-sync-watc
     UnregisterPersistentWatchUseCase,
     {
       provide: SyncWatchContract,
-      useClass: ChokidarSyncWatchAdapter,
+      useClass: NodeFsSyncWatchAdapter,
     },
     {
       provide: PersistentFolderWatchContract,

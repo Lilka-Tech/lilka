@@ -1,7 +1,5 @@
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
-export const DRAFT_CONVERSATION_ID = '__draft__';
-
 type ConversationTitleInput = Pick<ConversationListItemResponse, 'title'>;
 type ConversationPickInput = ConversationTitleInput & Pick<ConversationListItemResponse, 'id'>;
 
