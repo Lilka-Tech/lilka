@@ -6,7 +6,9 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { AiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
   type AssistantGenerationResult,
@@ -94,7 +96,6 @@ export class AiAdapter implements AiContract {
     );
     const { agent, userSettings, parsedPrompt, history } = params;
 
-    const settings = this.toCallSettings(agent, userSettings, params.abortSignal, { disableTimeout: Boolean(params.taskId) });
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const [systemPrompt, preBuiltTools] = await Promise.all([
       this.buildSystemPrompt(agent, resolvedCapabilities, params.context, params.memoryContext, params.conversationContext),
@@ -119,6 +120,7 @@ export class AiAdapter implements AiContract {
     for (const [index, model] of models.entries()) {
       const state = this.aiStreamMapper.createState();
       try {
+        const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal, { disableTimeout: Boolean(params.taskId) });
         const tools = preBuiltTools;
         const providerOptions = this.buildProviderOptions(model, agent, systemPrompt);
         const toolOverhead = Object.keys(tools).length * 500;
@@ -338,7 +340,7 @@ export class AiAdapter implements AiContract {
       existing.openai = { ...((existing.openai as Record<string, unknown>) ?? {}), instructions: systemPrompt, store: false };
     }
 
-    if (agent?.reasoningEffort != null) {
+    if (agent?.reasoningEffort != null && providerName !== ProviderName.APPLE_INTELLIGENCE) {
       existing.openai = { ...((existing.openai as Record<string, unknown>) ?? {}), reasoningEffort: agent.reasoningEffort };
       existing.anthropic = { ...((existing.anthropic as Record<string, unknown>) ?? {}), reasoningEffort: agent.reasoningEffort };
     }
@@ -414,18 +416,19 @@ export class AiAdapter implements AiContract {
   }
 
   private toCallSettings(
+    model: ModelEntity,
     agent: AgentEntity | undefined,
     userSettings: UserSettingsEntity,
     abortSignal?: AbortSignal,
     options: { disableTimeout?: boolean } = {},
   ): CallSettings {
-    return {
+    return AiCallSettingsPolicy.forModel(model, {
       temperature: this.optionalNumber(agent?.temperature ?? userSettings.defaultTemperature),
       topP: this.optionalNumber(agent?.topP ?? userSettings.defaultTopP),
       presencePenalty: this.optionalNumber(agent?.presencePenalty ?? userSettings.defaultPresencePenalty),
       frequencyPenalty: this.optionalNumber(agent?.frequencyPenalty ?? userSettings.defaultFrequencyPenalty),
       abortSignal: this.buildAbortSignal(options.disableTimeout ? undefined : userSettings.defaultTimeout, abortSignal),
-    };
+    });
   }
 
   private optionalNumber(value: number | null | undefined): number | undefined {

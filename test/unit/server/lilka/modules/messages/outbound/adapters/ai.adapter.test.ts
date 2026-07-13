@@ -656,6 +656,76 @@ describe('AiAdapter', () => {
     });
   });
 
+  it('omits unsupported sampling penalties for Apple on-device models', async () => {
+    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = (input) => {
+      buildInput = input;
+      return {
+        fullStream: (async function* () {
+          yield { type: 'text-delta', text: 'ok' };
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
+        })(),
+        text: Promise.resolve('ok'),
+      } as any;
+    };
+    const adapter = createAdapter({ mapper });
+
+    const stream = adapter.generateStream({
+      agent: { id: 'agent-1', name: 'Apple Agent', systemPrompt: '' },
+      userSettings: {
+        id: 'settings-1',
+        defaultTemperature: 0.7,
+        defaultTopP: 0.9,
+        defaultPresencePenalty: 0.1,
+        defaultFrequencyPenalty: 0.2,
+        defaultTimeout: 1000,
+      },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: { id: 'model-1', name: 'apple-foundationmodel', provider: { name: 'apple-intelligence' } },
+    } as any);
+
+    for await (const _chunk of stream) {
+      // Exhaust the generation so the mapper input is available for assertion.
+    }
+
+    expect(buildInput?.settings).toMatchObject({ temperature: 0.7 });
+    expect(buildInput?.settings).not.toHaveProperty('topP');
+    expect(buildInput?.settings).not.toHaveProperty('presencePenalty');
+    expect(buildInput?.settings).not.toHaveProperty('frequencyPenalty');
+  });
+
+  it('does not apply OpenAI reasoning options to Apple on-device models', async () => {
+    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = (input) => {
+      buildInput = input;
+      return {
+        fullStream: (async function* () {
+          yield { type: 'text-delta', text: 'ok' };
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
+        })(),
+        text: Promise.resolve('ok'),
+      } as any;
+    };
+    const adapter = createAdapter({ mapper });
+
+    const stream = adapter.generateStream({
+      agent: { id: 'agent-1', name: 'Apple Agent', systemPrompt: '', reasoningEffort: 0.5 },
+      userSettings: { id: 'settings-1', defaultTemperature: 0.7, defaultTimeout: 1000 },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: { id: 'model-1', name: 'apple-foundationmodel', provider: { name: 'apple-intelligence' } },
+    } as any);
+
+    for await (const _chunk of stream) {
+      // Exhaust the generation so the mapper input is available for assertion.
+    }
+
+    expect(buildInput?.providerOptions).toEqual({});
+  });
+
   it('throws an error if the model returns an empty text response after a tool fails', async () => {
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = () =>
