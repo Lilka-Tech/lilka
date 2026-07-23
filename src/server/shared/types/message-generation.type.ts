@@ -56,6 +56,7 @@ export type ToolSetBuildOptions = {
     taskId: string;
     stepId: string | null;
     agencyId: string | null;
+    canExitSubagency?: boolean;
   };
   conversationId?: string;
   agentId?: string;

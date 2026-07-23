@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { textResponse } from '../helpers/fixture-builders';
+import { sendTaskResponse, textResponse } from '../helpers/fixture-builders';
 
 test.describe('Agency: Parallel Agents', () => {
   test('executes parallel children concurrently and combines outputs', async ({ agencyApi }) => {
@@ -75,5 +75,65 @@ test.describe('Agency: Parallel Agents', () => {
     const combineStep = result.stepExecutions?.find((s) => s.stepName === 'Combine');
     expect(combineStep?.input).toContain('Data from A');
     expect(combineStep?.input).toContain('Data from B');
+  });
+
+  test('waits for every parallel handoff before routing the aggregate to one destination', async ({ agencyApi }) => {
+    const seed = await agencyApi.seed({
+      agencyName: 'Parallel Join Routing',
+      agents: ['A', 'B', 'Combiner'],
+      steps: [
+        {
+          name: 'Gather',
+          order: 0,
+          parallelChildren: [
+            { name: 'Source A', order: 0, agentName: 'A', allowedNextStepNames: ['Combine'] },
+            { name: 'Source B', order: 1, agentName: 'B', allowedNextStepNames: ['Combine'] },
+          ],
+        },
+        { name: 'Combine', order: 1, agentName: 'Combiner' },
+      ],
+    });
+
+    await agencyApi.registerStepFixture(seed.stepIds['Source A'], sendTaskResponse('A is ready', seed.stepIds.Combine));
+    await agencyApi.registerStepFixture(seed.stepIds['Source B'], sendTaskResponse('B is ready', seed.stepIds.Combine));
+    await agencyApi.registerStepFixture(seed.stepIds.Combine, textResponse('Combined after join'));
+
+    const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Gather and combine');
+    const result = await agencyApi.waitForTask(taskId);
+
+    expect(result.status).toBe('completed');
+    expect(result.output).toContain('Combined after join');
+    const combineStep = result.stepExecutions?.find((step) => step.stepName === 'Combine');
+    expect(combineStep?.input).toContain('A is ready');
+    expect(combineStep?.input).toContain('B is ready');
+  });
+
+  test('fails instead of arbitrarily choosing between divergent parallel handoffs', async ({ agencyApi }) => {
+    const seed = await agencyApi.seed({
+      agencyName: 'Parallel Divergent Routing',
+      agents: ['A', 'B', 'Left', 'Right'],
+      steps: [
+        {
+          name: 'Gather',
+          order: 0,
+          parallelChildren: [
+            { name: 'Source A', order: 0, agentName: 'A', allowedNextStepNames: ['Left'] },
+            { name: 'Source B', order: 1, agentName: 'B', allowedNextStepNames: ['Right'] },
+          ],
+        },
+        { name: 'Left', order: 1, agentName: 'Left' },
+        { name: 'Right', order: 2, agentName: 'Right' },
+      ],
+    });
+
+    await agencyApi.registerStepFixture(seed.stepIds['Source A'], sendTaskResponse('Route left', seed.stepIds.Left));
+    await agencyApi.registerStepFixture(seed.stepIds['Source B'], sendTaskResponse('Route right', seed.stepIds.Right));
+
+    const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Gather');
+    const result = await agencyApi.waitForTask(taskId);
+
+    expect(result.status).toBe('failed');
+    const gather = result.stepExecutions?.find((step) => step.stepName === 'Gather');
+    expect(gather?.output).toContain('divergent routes');
   });
 });

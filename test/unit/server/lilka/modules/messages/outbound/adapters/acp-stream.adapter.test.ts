@@ -192,6 +192,48 @@ describe('AcpStreamAdapter', () => {
     ]);
   });
 
+  it('adds the session-scoped Lilka orchestration MCP only for agency execution', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+
+    await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'go', orchestration: { canExitSubagency: true } }));
+
+    const sessionNewRequest = received.find((message) => message.method === 'session/new');
+    const orchestrationMcp = sessionNewRequest.params.mcpServers.find((server: { name?: string }) => server.name === 'lilka-orchestration');
+    expect(orchestrationMcp).toMatchObject({ type: 'stdio', name: 'lilka-orchestration' });
+    expect(orchestrationMcp.env.map((entry: { name: string }) => entry.name)).toEqual(
+      expect.arrayContaining(['LILKA_ORCHESTRATION_URL', 'LILKA_ORCHESTRATION_TOKEN', 'LILKA_ORCHESTRATION_CAN_EXIT_SUBAGENCY']),
+    );
+    const promptRequest = received.find((message) => message.method === 'session/prompt');
+    expect(promptRequest.params.prompt[0].text).toContain('[Agency orchestration]');
+  });
+
+  it('re-emits an ACP orchestration intent as a normal Lilka tool call after the ACP turn', async () => {
+    const { process, received } = createScriptedAgent([
+      respondOk(),
+      (message, write, ctx) => {
+        ctx.orchestration = message.params.mcpServers.find((server: { name?: string }) => server.name === 'lilka-orchestration');
+        write({ jsonrpc: '2.0', id: message.id, result: { sessionId: 's1' } });
+      },
+      async (message, write, ctx) => {
+        const env = Object.fromEntries(ctx.orchestration.env.map(({ name, value }: { name: string; value: string }) => [name, value]));
+        const response = await fetch(`${env.LILKA_ORCHESTRATION_URL}/intent`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${env.LILKA_ORCHESTRATION_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ toolName: 'send_task', input: { instruction: 'Please review', targetStepId: 'review-step' } }),
+        });
+        expect(response.status).toBe(200);
+        write({ jsonrpc: '2.0', id: message.id, result: {} });
+      },
+    ]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createPinoLoggerMock() as any);
+
+    const { chunks } = await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'go', orchestration: { canExitSubagency: false } }));
+
+    expect(chunks).toContainEqual({ type: 'tool-call', toolName: 'send_task', input: { instruction: 'Please review', targetStepId: 'review-step' } });
+    expect(received.some((message) => message.method === 'session/close')).toBe(true);
+  });
+
   it('responds with -32601 for a fully unknown method', async () => {
     const { process, received } = createScriptedAgent([
       respondOk(),

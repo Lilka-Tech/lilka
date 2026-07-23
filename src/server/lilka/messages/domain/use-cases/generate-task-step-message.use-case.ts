@@ -55,6 +55,15 @@ type SendTaskStreamPart = StoredStreamPart & {
   };
 };
 
+type CompleteSubagencyStreamPart = StoredStreamPart & {
+  type: 'tool-call';
+  toolName: 'complete_subagency';
+  input: {
+    output?: unknown;
+    targetStepId?: unknown;
+  };
+};
+
 @Injectable()
 export class GenerateTaskStepMessageUseCase {
   constructor(
@@ -89,12 +98,14 @@ export class GenerateTaskStepMessageUseCase {
     attachments?: LocalAttachmentRef[];
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
+    canExitSubagency?: boolean;
     onChunk?: (chunk: MessageStreamChunk) => void;
   }): Promise<{
     messageId: string;
     output: string;
     usage?: AssistantGenerationResult['usage'];
     sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
+    subagencyExit?: { output: string; targetStepId?: string | null } | null;
   }> {
     this.logger.info(
       `Generating task message stream: ${JSON.stringify({
@@ -179,6 +190,7 @@ export class GenerateTaskStepMessageUseCase {
           skills,
           permittedMcps: this.resolvePermittedMcps(agent),
           memoryContext,
+          orchestration: { canExitSubagency: input.canExitSubagency ?? false },
         });
       } else {
         if (!model) throw new Error(`Agent ${agent.id} has no model configured`);
@@ -195,6 +207,7 @@ export class GenerateTaskStepMessageUseCase {
             taskId: input.taskId,
             stepId: step.id ?? null,
             agencyId: step.agencyId ?? null,
+            canExitSubagency: input.canExitSubagency ?? false,
           },
           abortSignal: input.abortSignal,
           onContextReady: async (contextSnapshot) => {
@@ -261,7 +274,15 @@ export class GenerateTaskStepMessageUseCase {
           targetStepId: typeof part.input.targetStepId === 'string' ? part.input.targetStepId : null,
         }));
 
-      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, sendTasks };
+      const exitPart = generation.streamParts.find((part): part is CompleteSubagencyStreamPart => this.isCompleteSubagencyStreamPart(part));
+      const subagencyExit = exitPart
+        ? {
+            output: typeof exitPart.input.output === 'string' ? exitPart.input.output : generation.text,
+            targetStepId: typeof exitPart.input.targetStepId === 'string' ? exitPart.input.targetStepId : null,
+          }
+        : null;
+
+      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, sendTasks, subagencyExit };
     } catch (error) {
       if (!assistantPersisted && partialText.trim().length > 0) {
         await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, { text: partialText, streamParts: [] });
@@ -352,6 +373,11 @@ export class GenerateTaskStepMessageUseCase {
 
   private isSendTaskStreamPart(part: StoredStreamPart): part is SendTaskStreamPart {
     if (part.type !== 'tool-call' || part.toolName !== 'send_task') return false;
+    return Boolean(part.input && typeof part.input === 'object');
+  }
+
+  private isCompleteSubagencyStreamPart(part: StoredStreamPart): part is CompleteSubagencyStreamPart {
+    if (part.type !== 'tool-call' || part.toolName !== 'complete_subagency') return false;
     return Boolean(part.input && typeof part.input === 'object');
   }
 

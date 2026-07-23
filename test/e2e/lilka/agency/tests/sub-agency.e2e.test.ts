@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { textResponse } from '../helpers/fixture-builders';
+import { completeSubagencyResponse, textResponse } from '../helpers/fixture-builders';
 
 test.describe('Agency: Sub-agency as Step', () => {
   test('executes sub-agency steps and returns combined output to parent', async ({ agencyApi }) => {
@@ -85,5 +85,32 @@ test.describe('Agency: Sub-agency as Step', () => {
     const childSteps = result.stepExecutions?.filter((s) => s.stepName === 'ChildWork') ?? [];
     expect(childSteps.length).toBe(1);
     expect(childSteps[0]?.input).toContain('Parent produced: context data');
+  });
+
+  test('can explicitly complete a sub-agency and route its aggregate back through the parent', async ({ agencyApi }) => {
+    const innerSeed = await agencyApi.seed({
+      agencyName: 'Early Exit Child',
+      agents: ['ChildWorker'],
+      steps: [{ name: 'ChildWork', order: 0, agentName: 'ChildWorker' }],
+    });
+    const outerSeed = await agencyApi.seed({
+      agencyName: 'Early Exit Parent',
+      agents: ['Formatter'],
+      steps: [
+        { name: 'Delegate', order: 0, subAgencyId: innerSeed.agencyId, allowedNextStepNames: ['Format'] },
+        { name: 'Format', order: 1, agentName: 'Formatter' },
+      ],
+    });
+
+    await agencyApi.registerStepFixture(innerSeed.stepIds.ChildWork, completeSubagencyResponse('Child completed early', outerSeed.stepIds.Format));
+    await agencyApi.registerStepFixture(outerSeed.stepIds.Format, textResponse('Parent formatted child result'));
+
+    const { id: taskId } = await agencyApi.createAndStartTask(outerSeed.agencyId, 'Go');
+    const result = await agencyApi.waitForTask(taskId);
+
+    expect(result.status).toBe('completed');
+    expect(result.output).toContain('Parent formatted child result');
+    const formatter = result.stepExecutions?.find((step) => step.stepName === 'Format');
+    expect(formatter?.input).toContain('Child completed early');
   });
 });

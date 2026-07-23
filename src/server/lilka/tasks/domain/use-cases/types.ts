@@ -27,9 +27,12 @@ export type StepRunResult = {
   output: string;
   attempt: number;
   sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
+  subagencyExit?: { output: string; targetStepId?: string | null } | null;
 };
 
-export type ParallelBranchResult = { ok: true; step: ExecutableAgencyStep; output: string } | { ok: false; step: ExecutableAgencyStep; error: unknown };
+export type ParallelBranchResult =
+  | { ok: true; step: ExecutableAgencyStep; output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null }> }
+  | { ok: false; step: ExecutableAgencyStep; error: unknown };
 
 export type ExecutionRuntime = {
   task: TaskEntity;

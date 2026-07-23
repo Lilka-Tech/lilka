@@ -14,6 +14,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../../domain/entities/message.entity';
+import { AcpOrchestrationBridge } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
 
 type JsonRpcRequest = {
@@ -123,8 +124,9 @@ export class AcpStreamAdapter {
     skills?: SkillWithFiles[];
     permittedMcps?: AcpPermittedMcp[];
     memoryContext?: string;
+    orchestration?: { canExitSubagency: boolean };
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    const { agent, history, userPrompt, workspaceCwd, abortSignal, skills = [], permittedMcps = [], memoryContext = '' } = params;
+    const { agent, history, userPrompt, workspaceCwd, abortSignal, skills = [], permittedMcps = [], memoryContext = '', orchestration } = params;
     const acpProcess = this.processManager.spawn(agent, abortSignal);
     const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
     const iterator = rl[Symbol.asyncIterator]();
@@ -136,6 +138,7 @@ export class AcpStreamAdapter {
     const terminals = new Map<string, AcpTerminalHandle>();
     const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? []);
     const requestContext: AcpIncomingRequestContext = { clientCapabilities, workspaceCwd, terminals };
+    const orchestrationBridge = orchestration ? new AcpOrchestrationBridge(orchestration.canExitSubagency) : null;
 
     const writeRequest = (method: string, requestParams: Record<string, unknown>): JsonRpcRequest => {
       const request: JsonRpcRequest = {
@@ -179,9 +182,10 @@ export class AcpStreamAdapter {
       });
       await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
 
+      const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
       const sessionRequest = writeRequest('session/new', {
         cwd: workspaceCwd || process.cwd(),
-        mcpServers: this.buildMcpServers(permittedMcps),
+        mcpServers: [...this.buildMcpServers(permittedMcps), ...(orchestrationMcp ? [orchestrationMcp] : [])],
       });
       const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest);
       const sessionId = this.extractSessionId(sessionResult);
@@ -195,7 +199,7 @@ export class AcpStreamAdapter {
         readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
       });
 
-      const promptText = `${this.buildSystemPreamble(agent, skills, memoryContext)}${this.buildPrompt(history, userPrompt)}`;
+      const promptText = `${this.buildSystemPreamble(agent, skills, memoryContext, Boolean(orchestrationBridge))}${this.buildPrompt(history, userPrompt)}`;
       const promptRequest = writeRequest('session/prompt', {
         sessionId,
         prompt: [{ type: 'text', text: promptText }],
@@ -207,10 +211,17 @@ export class AcpStreamAdapter {
         yield chunk;
       }
 
+      for (const intent of orchestrationBridge?.drain() ?? []) {
+        const chunk: MessageStreamChunk = { type: 'tool-call', toolName: intent.toolName, input: intent.input };
+        streamParts.push(chunk);
+        yield chunk;
+      }
+
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: requestId++, method: 'session/close', params: { sessionId } })}\n`);
       yield { type: 'finish', finishReason: 'stop' };
     } finally {
       this.cleanupTerminals(terminals);
+      await orchestrationBridge?.close();
       rl.close();
       acpProcess.kill();
     }
@@ -530,7 +541,7 @@ export class AcpStreamAdapter {
     });
   }
 
-  private buildSystemPreamble(agent: AgentEntity, skills: SkillWithFiles[], memoryContext: string): string {
+  private buildSystemPreamble(agent: AgentEntity, skills: SkillWithFiles[], memoryContext: string, hasOrchestrationMcp = false): string {
     const sections: string[] = [];
 
     if (agent.systemPrompt?.trim()) {
@@ -556,6 +567,12 @@ export class AcpStreamAdapter {
         return `${header}\n${indented}`;
       });
       sections.push(`[Attached skills]\n${skillBlocks.join('\n\n')}`);
+    }
+
+    if (hasOrchestrationMcp) {
+      sections.push(
+        '[Agency orchestration]\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.',
+      );
     }
 
     if (sections.length === 0) return '';
