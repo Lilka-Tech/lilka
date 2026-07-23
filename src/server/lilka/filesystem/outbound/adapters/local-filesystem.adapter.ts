@@ -1,4 +1,5 @@
 import { cp, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import {
   BadRequestException,
@@ -34,7 +35,8 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     // the caller supplied. On macOS `/var` and `/private/var` can describe the
     // same directory; leaking the canonical form makes watcher events and the
     // client tree disagree about the same file.
-    const reportedPath = resolve(dirPath);
+    const displayedPath = dirPath === '~' || dirPath.startsWith('~/') || dirPath.startsWith('~\\') ? dirPath.replace(/^~(?=$|[/\\])/, homedir()) : dirPath;
+    const reportedPath = resolve(displayedPath);
     const [dirents, dirError] = await ResultHelper.execute(() => readdir(validatedPath, { withFileTypes: true }));
 
     if (dirError) {

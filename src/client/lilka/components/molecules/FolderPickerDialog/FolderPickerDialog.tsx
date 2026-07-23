@@ -37,9 +37,9 @@ const dialogStyle: CSSProperties = {
   flexDirection: 'column',
   width: 'min(560px, calc(100vw - 32px))',
   maxHeight: 'calc(100dvh - 32px)',
-  borderRadius: 'var(--radius-lg)',
-  border: '1px solid var(--outline-variant)',
-  background: 'var(--surface-container-high)',
+  borderRadius: '10px',
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-panel)',
   overflow: 'hidden',
   outline: 'none',
 };
@@ -47,15 +47,15 @@ const dialogStyle: CSSProperties = {
 const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  gap: 'var(--spacing-3)',
-  padding: 'var(--spacing-4) var(--spacing-4) var(--spacing-2)',
+  gap: '12px',
+  padding: '16px 16px 8px',
 };
 
 const breadcrumbBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 4,
-  padding: '0 var(--spacing-4) var(--spacing-2)',
+  padding: '0 16px 8px',
   minWidth: 0,
   overflow: 'hidden',
 };
@@ -68,7 +68,7 @@ const breadcrumbSegmentStyle: CSSProperties = {
   cursor: 'pointer',
   fontSize: 12,
   lineHeight: 1.3,
-  color: 'var(--on-surface-variant)',
+  color: 'var(--lk-fg-3)',
   whiteSpace: 'nowrap',
 };
 
@@ -76,7 +76,7 @@ const listContainerStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
   overflowY: 'auto',
-  padding: '0 var(--spacing-2)',
+  padding: '0 8px',
 };
 
 const entryRowStyle: CSSProperties = {
@@ -92,22 +92,22 @@ const entryRowStyle: CSSProperties = {
   textAlign: 'left',
   fontSize: 13,
   lineHeight: 1.45,
-  color: 'var(--on-surface)',
+  color: 'var(--lk-fg)',
 };
 
 const pathInputBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 6,
-  padding: 'var(--spacing-2) var(--spacing-4)',
-  borderTop: '1px solid var(--outline-variant)',
+  padding: '8px 16px',
+  borderTop: '1px solid var(--lk-border)',
 };
 
 const footerStyle: CSSProperties = {
   display: 'flex',
   justifyContent: 'flex-end',
-  gap: 'var(--spacing-3)',
-  padding: 'var(--spacing-2) var(--spacing-4) var(--spacing-4)',
+  gap: '12px',
+  padding: '8px 16px 16px',
 };
 
 function buildBreadcrumbs(path: string): { label: string; path: string }[] {
@@ -284,7 +284,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
           </button>
           {breadcrumbs.map((crumb, i) => (
             <span key={crumb.path} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
-              {i > 0 && <Icon name="ChevR" size="sm" style={{ color: 'var(--on-surface-variant)', opacity: 0.5, flexShrink: 0 }} />}
+              {i > 0 && <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-3)', opacity: 0.5, flexShrink: 0 }} />}
               <button
                 type="button"
                 onClick={() => navigateTo(crumb.path)}
@@ -300,11 +300,11 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
         {/* biome-ignore lint/a11y/useSemanticElements: styled scroll container of button rows, not a semantic <ul>/<li> list */}
         <div style={listContainerStyle} role="list" aria-label="Pastas">
           {isLoading ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--on-surface-variant)', fontSize: 13 }}>Carregando…</div>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>Carregando…</div>
           ) : error ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--error)', fontSize: 13 }}>{error?.message ?? 'Não foi possível listar a pasta.'}</div>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-err)', fontSize: 13 }}>{error?.message ?? 'Não foi possível listar a pasta.'}</div>
           ) : entries.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--on-surface-variant)', fontSize: 13 }}>Nenhuma sub-pasta encontrada.</div>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>Nenhuma sub-pasta encontrada.</div>
           ) : (
             entries.map((entry) => (
               <button
@@ -314,19 +314,19 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
                 onClick={() => navigateTo(entry.path)}
                 onDoubleClick={() => onSelect(entry.path)}
                 onFocus={(e) => {
-                  (e.currentTarget as HTMLElement).style.background = 'var(--surface-container)';
+                  (e.currentTarget as HTMLElement).style.background = 'var(--lk-bg-2)';
                 }}
                 onBlur={(e) => {
                   (e.currentTarget as HTMLElement).style.background = 'transparent';
                 }}
                 onMouseOver={(e) => {
-                  (e.currentTarget as HTMLElement).style.background = 'var(--surface-container)';
+                  (e.currentTarget as HTMLElement).style.background = 'var(--lk-bg-2)';
                 }}
                 onMouseOut={(e) => {
                   (e.currentTarget as HTMLElement).style.background = 'transparent';
                 }}
               >
-                <Icon name="Folder" size="sm" style={{ color: 'var(--primary)', flexShrink: 0 }} />
+                <Icon name="Folder" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.name}</span>
               </button>
             ))
@@ -348,9 +348,9 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
                   fontSize: 13,
                   padding: '6px 8px',
                   borderRadius: 6,
-                  border: '1px solid var(--outline-variant)',
-                  background: 'var(--surface)',
-                  color: 'var(--on-surface)',
+                  border: '1px solid var(--lk-border)',
+                  background: 'var(--lk-bg)',
+                  color: 'var(--lk-fg)',
                   outline: 'none',
                 }}
                 aria-label="Caminho manual"
@@ -374,7 +374,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
                 border: 'none',
                 cursor: 'pointer',
                 fontSize: 12,
-                color: 'var(--on-surface-variant)',
+                color: 'var(--lk-fg-3)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
@@ -390,9 +390,9 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
         {/* Footer — current path & actions */}
         <div
           style={{
-            padding: '0 var(--spacing-4) var(--spacing-1)',
+            padding: '0 16px 4px',
             fontSize: 11,
-            color: 'var(--on-surface-variant)',
+            color: 'var(--lk-fg-3)',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
