@@ -47,7 +47,7 @@ export class TaskStepTraversalService {
       if (failed) throw failed.error;
       const output = this.prep.combineParallelOutputs(step, results);
       await this.state.completeStep(runtime, step, input, output, attempt);
-      return { output, attempt };
+      return { output, attempt, sendTasks: this.resolveParallelContinuation(step, results, output) };
     } catch (error) {
       if (isTaskCancelledError(error)) throw error;
       await this.state.failStep(runtime, step, input, attempt, error);
@@ -58,11 +58,31 @@ export class TaskStepTraversalService {
   private async executeParallelChild(runtime: ExecutionRuntime, input: string, child: ExecutableAgencyStep): Promise<ParallelBranchResult> {
     const childRuntime: ExecutionRuntime = { ...runtime, agencyStack: [...runtime.agencyStack] };
     try {
-      return { ok: true, step: child, output: (await this.executePlannedStep(childRuntime, input, child)).output };
+      const result = await this.executePlannedStep(childRuntime, input, child);
+      return { ok: true, step: child, output: result.output, sendTasks: result.sendTasks };
     } catch (error) {
       runtime.abortTask();
       return { ok: false, step: child, error };
     }
+  }
+
+  private resolveParallelContinuation(
+    step: ExecutableAgencyStep,
+    results: ParallelBranchResult[],
+    combinedOutput: string,
+  ): Array<{ instruction: string; targetStepId?: string | null }> | undefined {
+    const routes = results.flatMap((result) => (result.ok ? (result.sendTasks ?? []) : []));
+    if (routes.length === 0) return undefined;
+
+    const destinations = new Set(routes.map((route) => route.targetStepId ?? null));
+    if (destinations.size > 1) {
+      const detail = routes.map((route, index) => `${index + 1}:${route.targetStepId ?? '[default next step]'}`).join(', ');
+      throw new Error(`Parallel step "${step.name}" produced divergent routes (${detail}). Configure a decision step before continuing.`);
+    }
+
+    // The parent owns the continuation. It hands the next step one complete,
+    // deterministic packet rather than letting the first finished branch win.
+    return [{ instruction: combinedOutput, targetStepId: routes[0]?.targetStepId ?? null }];
   }
 
   firstParallelFailure(results: ParallelBranchResult[]): Extract<ParallelBranchResult, { ok: false }> | null {
@@ -86,11 +106,15 @@ export class TaskStepTraversalService {
       if (!agency) throw new Error(`Sub-agency ${subAgencyId} not found`);
       const subSteps = this.prep.rootExecutableSteps(this.prep.prepareExecutableSteps(agency.steps ?? []));
       runtime.agencyStack.push(subAgencyId);
-      const { output, bypasses } = await this.executeStepSequence(runtime, subSteps, input);
+      const { output, bypasses, subagencyExit } = await this.executeStepSequence(runtime, subSteps, input);
       runtime.agencyStack.pop();
       const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
       await this.state.completeStep(runtime, step, input, finalOutput, attempt);
-      return { output: finalOutput, attempt };
+      return {
+        output: finalOutput,
+        attempt,
+        sendTasks: subagencyExit ? [{ instruction: finalOutput, targetStepId: subagencyExit.targetStepId }] : undefined,
+      };
     } catch (error) {
       if (runtime.agencyStack.at(-1) === subAgencyId) runtime.agencyStack.pop();
       if (isTaskCancelledError(error)) throw error;
@@ -104,6 +128,7 @@ export class TaskStepTraversalService {
     let currentInput = input;
     let lastAttempt = 0;
     let sendTasks: Array<{ instruction: string; targetStepId?: string | null }> | undefined;
+    let subagencyExit: { output: string; targetStepId?: string | null } | null = null;
 
     for (let repeat = 0; repeat < repeatCount; repeat += 1) {
       await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);
@@ -120,10 +145,16 @@ export class TaskStepTraversalService {
           runtime.completedStepIds.size === 0 && repeat === 0 ? 'user-input' : 'previous-step-output',
           runtime.task.context ?? undefined,
           runtime.task.attachments ?? undefined,
+          runtime.agencyStack.length > 1,
         );
         await this.state.completeStep(runtime, step, currentInput, result.output, attempt);
         currentInput = result.output;
         sendTasks = result.sendTasks;
+        subagencyExit = result.subagencyExit ?? null;
+        if (subagencyExit) {
+          currentInput = subagencyExit.output;
+          break;
+        }
       } catch (error) {
         if (isTaskCancelledError(error)) throw error;
         await this.state.failStep(runtime, step, currentInput, attempt, error);
@@ -131,7 +162,7 @@ export class TaskStepTraversalService {
       }
     }
 
-    return { output: currentInput, attempt: lastAttempt, sendTasks };
+    return { output: currentInput, attempt: lastAttempt, sendTasks, subagencyExit };
   }
 
   async executeAgentStep(
@@ -143,7 +174,12 @@ export class TaskStepTraversalService {
     inputSource: 'user-input' | 'previous-step-output' = 'previous-step-output',
     context?: { currentPath?: string },
     attachments?: { path: string; mimeType?: string }[],
-  ): Promise<{ output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null }> }> {
+    canExitSubagency = false,
+  ): Promise<{
+    output: string;
+    sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
+    subagencyExit?: { output: string; targetStepId?: string | null } | null;
+  }> {
     if (!step.agent?.id) throw new Error(`Step "${step.name}" has no agent configured.`);
     const result = await this.cancellationHandler.promiseWithAbort(
       this.messageService.generateStepMessage({
@@ -154,13 +190,14 @@ export class TaskStepTraversalService {
         context,
         attachments,
         abortSignal,
+        canExitSubagency,
       }),
       taskId,
       abortSignal,
     );
     this.cancellationHandler.throwIfCancelled(taskId, abortSignal);
     accumulateStepUsage(result.usage, usage);
-    return { output: result.output, sendTasks: result.sendTasks };
+    return { output: result.output, sendTasks: result.sendTasks, subagencyExit: result.subagencyExit };
   }
 
   private nextAttempt(runtime: ExecutionRuntime, stepId: string): number {
@@ -173,7 +210,12 @@ export class TaskStepTraversalService {
     runtime: ExecutionRuntime,
     steps: ExecutableAgencyStep[],
     initialInput: string,
-  ): Promise<{ output: string; bypasses: import('../../domain/use-cases/types').QualityGateBypass[]; routedToChildTasks: boolean }> {
+  ): Promise<{
+    output: string;
+    bypasses: import('../../domain/use-cases/types').QualityGateBypass[];
+    routedToChildTasks: boolean;
+    subagencyExit?: { output: string; targetStepId?: string | null } | null;
+  }> {
     const qualityGateBypasses: import('../../domain/use-cases/types').QualityGateBypass[] = [];
     let currentInput = initialInput;
     let stepIndex = 0;
@@ -185,6 +227,10 @@ export class TaskStepTraversalService {
       await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);
       const result = await this.executePlannedStep(runtime, currentInput, step);
       currentInput = result.output;
+
+      if (result.subagencyExit) {
+        return { output: result.subagencyExit.output, bypasses: qualityGateBypasses, routedToChildTasks, subagencyExit: result.subagencyExit };
+      }
 
       if (!result.sendTasks?.length && this.isQualityGateStep(step)) {
         const gateResult = this.qualityGateEvaluator.evaluate(result.output);

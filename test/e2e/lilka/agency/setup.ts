@@ -255,6 +255,12 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
           parentId: stepIds[stepInput.name],
         });
         stepIds[child.name] = childStep.id;
+        if (child.allowedNextStepNames?.length) {
+          const allowedNextStepIds = child.allowedNextStepNames.map((name) => stepIds[name]).filter((id): id is string => !!id);
+          if (allowedNextStepIds.length) {
+            await stepRepo.update(childStep.id, { allowedNextStepIds });
+          }
+        }
       }
     }
   }

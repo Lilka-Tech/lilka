@@ -100,7 +100,9 @@ export const test = base.extend<{ agencyApi: AgencyMockApi }>({
         const createRes = await fetch(`${serverUrl}/trpc/taskRouter.createTask`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'agency', agencyId, input, autoStart: true }),
+          // Start exactly once below. Combining autoStart with startTask races two
+          // executors against the same task and makes fixture consumption flaky.
+          body: JSON.stringify({ type: 'agency', agencyId, input, autoStart: false }),
         });
         const createData = (await createRes.json()) as any;
         const task = createData?.result?.data ?? createData;

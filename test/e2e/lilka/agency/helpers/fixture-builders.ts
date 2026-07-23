@@ -23,6 +23,19 @@ export function sendTaskResponse(instruction: string, targetStepId?: string): Mo
   ];
 }
 
+/** Explicitly leave a nested agency and hand its result back to its parent. */
+export function completeSubagencyResponse(output: string, targetStepId?: string): MockFixture {
+  return [
+    {
+      type: 'tool-call',
+      toolName: 'complete_subagency',
+      input: { output, targetStepId: targetStepId ?? null },
+    },
+    { type: 'text-delta', text: output },
+    { type: 'finish', finishReason: 'stop' },
+  ];
+}
+
 /** @deprecated Use sendTaskResponse for dynamic routing tests */
 export function qualityGatePass(feedback = 'Approved'): MockFixture {
   return textResponse(JSON.stringify({ passed: true, feedback }));

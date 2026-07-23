@@ -125,6 +125,7 @@ export type TaskStepMessageInput = {
   attachments?: Array<{ path: string; mimeType?: string }>;
   context?: { currentPath?: string };
   abortSignal?: AbortSignal;
+  canExitSubagency?: boolean;
   onChunk?: (chunk: MessageStreamChunk) => void;
 };
 
@@ -147,4 +148,5 @@ export type TaskStepMessageResult = {
   output: string;
   usage?: DomainLanguageModelUsage;
   sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
+  subagencyExit?: { output: string; targetStepId?: string | null } | null;
 };

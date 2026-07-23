@@ -64,6 +64,22 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         execute: async ({ instruction, targetStepId }) =>
           `Successfully routed this task to ${targetStepId ? `member ${targetStepId}` : 'the next member'} with instruction: ${instruction.slice(0, 50)}...`,
       }) as unknown as DomainToolSet[string];
+
+      if (options.taskContext.canExitSubagency) {
+        tools.complete_subagency = tool({
+          description:
+            'Completes the current sub-agency scope and returns its result to the parent agency. Optionally select an authorized next step in the parent agency.',
+          inputSchema: jsonSchema<{ output: string; targetStepId?: string | null }>({
+            type: 'object',
+            properties: {
+              output: { type: 'string', description: 'The final result or handoff packet for the parent agency.' },
+              targetStepId: { type: 'string', nullable: true, description: 'An authorized next step in the parent agency. Omit for its normal next step.' },
+            },
+            required: ['output'],
+          }),
+          execute: async ({ output, targetStepId }) => `Sub-agency completed${targetStepId ? `; returning to ${targetStepId}` : ''}: ${output.slice(0, 50)}...`,
+        }) as unknown as DomainToolSet[string];
+      }
     }
 
     if (mcpUseMode === AgentCapabilityMode.DIRECT && permittedMcpNames.length > 0) {
