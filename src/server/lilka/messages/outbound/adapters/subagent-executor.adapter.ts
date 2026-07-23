@@ -10,7 +10,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
-import { AiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
+import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type {
   AttachedSkillMetadata,
@@ -190,7 +190,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, role, resolvedCapabilities, abortSignal);
 
     return streamText({
-      ...AiCallSettingsPolicy.forModel(model, {
+      ...applyAiCallSettingsPolicy(model, {
         temperature: parentAgent?.temperature ?? userSettings?.defaultTemperature,
         topP: parentAgent?.topP ?? userSettings?.defaultTopP,
         presencePenalty: parentAgent?.presencePenalty ?? userSettings?.defaultPresencePenalty,

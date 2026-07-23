@@ -1,7 +1,7 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { Injectable, OnModuleDestroy } from "@nestjs/common";
-import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
-import { ApfelPortFinder } from "./apfel-port-finder.service";
+import { type ChildProcess, spawn } from 'node:child_process';
+import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ApfelPortFinder } from './apfel-port-finder.service';
 
 export type AppleIntelligenceModel = {
   id: string;
@@ -29,19 +29,19 @@ export class ApfelProcessManager implements OnModuleDestroy {
       this.port = await this.portFinder.findAvailablePort();
       this.logger.info(`Starting apfel server on port ${this.port}...`);
 
-      this.process = spawn("apfel", ["--serve", "--port", String(this.port)], {
+      this.process = spawn('apfel', ['--serve', '--port', String(this.port)], {
         detached: true,
-        stdio: "ignore",
+        stdio: 'ignore',
       });
 
       this.process.unref();
 
-      this.process.once("error", (err) => {
+      this.process.once('error', (err) => {
         this.logger.warn(`apfel process error: ${err.message}`);
         this.running = false;
       });
 
-      this.process.once("exit", (code) => {
+      this.process.once('exit', (code) => {
         this.logger.info(`apfel process exited with code ${code}`);
         this.running = false;
       });
@@ -56,9 +56,7 @@ export class ApfelProcessManager implements OnModuleDestroy {
       this.logger.info(`apfel server running on port ${this.port}`);
       return true;
     } catch (err) {
-      this.logger.warn(
-        `Failed to start apfel: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      this.logger.warn(`Failed to start apfel: ${err instanceof Error ? err.message : String(err)}`);
       this.stop();
       return false;
     }
@@ -82,17 +80,13 @@ export class ApfelProcessManager implements OnModuleDestroy {
         signal: AbortSignal.timeout(3_000),
       });
       if (!response.ok) {
-        this.logger.warn(
-          `Unable to discover Apple Intelligence models: HTTP ${response.status}`,
-        );
+        this.logger.warn(`Unable to discover Apple Intelligence models: HTTP ${response.status}`);
         return [];
       }
 
       const payload: unknown = await response.json();
       if (!this.isModelsResponse(payload)) {
-        this.logger.warn(
-          "Unable to discover Apple Intelligence models: invalid response payload",
-        );
+        this.logger.warn('Unable to discover Apple Intelligence models: invalid response payload');
         return [];
       }
 
@@ -104,9 +98,7 @@ export class ApfelProcessManager implements OnModuleDestroy {
 
       return [...models.values()];
     } catch (err) {
-      this.logger.warn(
-        `Unable to discover Apple Intelligence models: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      this.logger.warn(`Unable to discover Apple Intelligence models: ${err instanceof Error ? err.message : String(err)}`);
       return [];
     }
   }
@@ -115,10 +107,10 @@ export class ApfelProcessManager implements OnModuleDestroy {
     if (this.process && !this.process.killed) {
       try {
         if (this.process.pid) {
-          process.kill(-this.process.pid, "SIGTERM");
+          process.kill(-this.process.pid, 'SIGTERM');
         }
       } catch {
-        this.process.kill("SIGTERM");
+        this.process.kill('SIGTERM');
       }
     }
     this.process = null;
@@ -140,51 +132,41 @@ export class ApfelProcessManager implements OnModuleDestroy {
           signal: AbortSignal.timeout(3_000),
         });
         if (response.ok) {
-          this.logger.info("apfel health check passed");
+          this.logger.info('apfel health check passed');
           return true;
         }
       } catch {
-        this.logger.debug(
-          `apfel health check attempt ${attempt}/5 failed, retrying...`,
-        );
+        this.logger.debug(`apfel health check attempt ${attempt}/5 failed, retrying...`);
       }
     }
 
-    this.logger.warn("apfel health check failed after 5 attempts");
+    this.logger.warn('apfel health check failed after 5 attempts');
     return false;
   }
 
   private isModelsResponse(payload: unknown): payload is { data: unknown[] } {
-    return (
-      typeof payload === "object" &&
-      payload !== null &&
-      Array.isArray((payload as { data?: unknown }).data)
-    );
+    return typeof payload === 'object' && payload !== null && Array.isArray((payload as { data?: unknown }).data);
   }
 
   private parseModel(model: unknown): AppleIntelligenceModel | null {
-    if (typeof model !== "object" || model === null) return null;
+    if (typeof model !== 'object' || model === null) return null;
 
     const data = model as {
       id?: unknown;
-      context_window?: unknown;
-      supported_parameters?: unknown;
+      contextWindow?: unknown;
+      supportedParameters?: unknown;
     };
-    if (typeof data.id !== "string" || !data.id.trim()) return null;
+    if (typeof data.id !== 'string' || !data.id.trim()) return null;
 
-    const supportedParameters = Array.isArray(data.supported_parameters)
-      ? data.supported_parameters.filter(
-          (parameter): parameter is string => typeof parameter === "string",
-        )
+    const supportedParameters = Array.isArray(data.supportedParameters)
+      ? data.supportedParameters.filter((parameter): parameter is string => typeof parameter === 'string')
       : [];
 
     return {
       id: data.id.trim(),
-      ...(typeof data.context_window === "number" && data.context_window > 0
-        ? { contextWindow: data.context_window }
-        : {}),
-      supportsTools: supportedParameters.includes("tools"),
-      supportsStreaming: supportedParameters.includes("stream"),
+      ...(typeof data.contextWindow === 'number' && data.contextWindow > 0 ? { contextWindow: data.contextWindow } : {}),
+      supportsTools: supportedParameters.includes('tools'),
+      supportsStreaming: supportedParameters.includes('stream'),
     };
   }
 }
