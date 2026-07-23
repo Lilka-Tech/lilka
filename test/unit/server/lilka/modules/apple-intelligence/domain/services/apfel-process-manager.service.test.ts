@@ -44,8 +44,8 @@ describe('ApfelProcessManager', () => {
             data: [
               {
                 id: 'apple-foundationmodel',
-                context_window: 4096,
-                supported_parameters: ['stream', 'tools'],
+                contextWindow: 4096,
+                supportedParameters: ['stream', 'tools'],
               },
             ],
           }),

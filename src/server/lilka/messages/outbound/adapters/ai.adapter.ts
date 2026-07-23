@@ -8,7 +8,7 @@ import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/ent
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
-import { AiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
+import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
   type AssistantGenerationResult,
@@ -423,7 +423,7 @@ export class AiAdapter implements AiContract {
     abortSignal?: AbortSignal,
     options: { disableTimeout?: boolean } = {},
   ): CallSettings {
-    return AiCallSettingsPolicy.forModel(model, {
+    return applyAiCallSettingsPolicy(model, {
       temperature: this.optionalNumber(agent?.temperature ?? userSettings.defaultTemperature),
       topP: this.optionalNumber(agent?.topP ?? userSettings.defaultTopP),
       presencePenalty: this.optionalNumber(agent?.presencePenalty ?? userSettings.defaultPresencePenalty),

@@ -4,55 +4,60 @@ import { ApfelPortFinder } from '@/server/lilka/apple-intelligence/domain/servic
 
 const mockLogger = { info: mock(() => {}), warn: mock(() => {}), debug: mock(() => {}) } as any;
 
+function occupyPort(port: number): Promise<net.Server> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => resolve(server));
+  });
+}
+
+function closeServer(server: net.Server): Promise<void> {
+  return new Promise((resolve) => server.close(() => resolve()));
+}
+
 describe('ApfelPortFinder - edge cases', () => {
   it('starts scanning from port 8080', async () => {
     const finder = new ApfelPortFinder(mockLogger);
     const port = await finder.findAvailablePort();
 
-    // The returned port should be at minimum 8080
     expect(port).toBeGreaterThanOrEqual(8080);
   });
 
   it('occupies a port and verifies finder skips it', async () => {
-    // Occupy port 8080
-    const server = net.createServer();
-    await new Promise<void>((resolve) => {
-      server.listen(8080, '127.0.0.1', () => resolve());
-    });
+    const finder = new ApfelPortFinder(mockLogger);
+    const freePort = await finder.findAvailablePort();
+    const server = await occupyPort(freePort);
 
     try {
-      const finder = new ApfelPortFinder(mockLogger);
-      const port = await finder.findAvailablePort();
+      const finder2 = new ApfelPortFinder(mockLogger);
+      const nextPort = await finder2.findAvailablePort();
 
-      // Should have skipped 8080 and returned a higher port
-      expect(port).toBeGreaterThan(8080);
-      expect(port).toBeLessThanOrEqual(8099);
+      expect(nextPort).toBeGreaterThan(freePort);
+      expect(nextPort).toBeLessThanOrEqual(8099);
     } finally {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closeServer(server);
     }
   });
 
   it('occupies multiple ports and returns next available', async () => {
+    const finder = new ApfelPortFinder(mockLogger);
+    const basePort = await finder.findAvailablePort();
     const servers: net.Server[] = [];
 
-    // Occupy 8080, 8081, 8082
-    for (let p = 8080; p <= 8082; p++) {
-      const server = net.createServer();
-      await new Promise<void>((resolve) => {
-        server.listen(p, '127.0.0.1', () => resolve());
-      });
-      servers.push(server);
+    for (let p = basePort; p <= basePort + 2; p++) {
+      servers.push(await occupyPort(p));
     }
 
     try {
-      const finder = new ApfelPortFinder(mockLogger);
-      const port = await finder.findAvailablePort();
+      const finder2 = new ApfelPortFinder(mockLogger);
+      const nextPort = await finder2.findAvailablePort();
 
-      expect(port).toBeGreaterThanOrEqual(8083);
-      expect(port).toBeLessThanOrEqual(8099);
+      expect(nextPort).toBeGreaterThanOrEqual(basePort + 3);
+      expect(nextPort).toBeLessThanOrEqual(8099);
     } finally {
       for (const server of servers) {
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await closeServer(server);
       }
     }
   });
