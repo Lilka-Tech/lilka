@@ -480,17 +480,23 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         <div style={panelHeaderStyle}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600 }}>Modo de capacidades</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Define como ferramentas, Skills e MCPs permitidos chegam ao LLM</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>
+              {acpAgent
+                ? 'Define como Skills e MCPs permitidos chegam ao LLM. Ferramentas nativas não são compatíveis com agentes ACP.'
+                : 'Define como ferramentas, Skills e MCPs permitidos chegam ao LLM'}
+            </div>
           </div>
         </div>
         <div style={capabilityModesContentStyle}>
-          <AgentCapabilityModePicker
-            label="Modo de ferramentas"
-            description="Afeta chamadas nativas de ferramentas operacionais (filesystem, git, workspace, etc.)."
-            value={toolUseMode}
-            disabled={updateAgent.isPending}
-            onChange={(value) => updateCapabilityMode('toolUseMode', value)}
-          />
+          {acpAgent ? null : (
+            <AgentCapabilityModePicker
+              label="Modo de ferramentas"
+              description="Afeta chamadas nativas de ferramentas operacionais (filesystem, git, workspace, etc.)."
+              value={toolUseMode}
+              disabled={updateAgent.isPending}
+              onChange={(value) => updateCapabilityMode('toolUseMode', value)}
+            />
+          )}
           <AgentCapabilityModePicker
             label="Modo de MCP"
             description="Afeta como ferramentas de servidores MCP anexados chegam ao LLM."

@@ -15,12 +15,15 @@ export const OPEN_RECORDING_MODAL_EVENT = 'lilka:open-recording-modal';
 
 import { trpc } from '@/client/lilka/service';
 
+type WorkshopTab = 'agents' | 'agencies';
+
 interface ElectronTitlebarProps {
   activeMode: AppMode;
   onNavigate: (mode: AppMode) => void;
   projectTitle?: string | null;
   projectId?: string | null;
   activeTab: ProjectWorkspaceTab;
+  workshopTab?: WorkshopTab;
 }
 
 const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
@@ -28,6 +31,11 @@ const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconNa
   { id: 'code', label: 'Cowork', icon: 'Code' },
   { id: 'settings', label: 'Gerenciar', icon: 'Settings' },
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
+];
+
+const WORKSHOP_TABS: Array<{ id: WorkshopTab; label: string; icon: IconName }> = [
+  { id: 'agents', label: 'Agentes', icon: 'Agents' },
+  { id: 'agencies', label: 'Agências', icon: 'Agency' },
 ];
 
 const tabStyle: CSSProperties = {
@@ -63,6 +71,12 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   if (segment === 'cowork') return 'code';
   if (segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
   return 'chat';
+}
+
+function workshopTabFromPath(pathname: string): WorkshopTab {
+  const segment = pathname.split('/').filter(Boolean)[1];
+  if (segment === 'agencies') return 'agencies';
+  return 'agents';
 }
 
 function TitlebarActionButton({ item, active, onNavigate }: { item: AppModeNavItem; active: boolean; onNavigate: (mode: AppMode) => void }) {
@@ -141,8 +155,9 @@ function TitlebarToggles({ activeTab }: { activeTab: ProjectWorkspaceTab }) {
   return null;
 }
 
-export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectId, activeTab }: ElectronTitlebarProps) {
+export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectId, activeTab, workshopTab }: ElectronTitlebarProps) {
   const hasProject = Boolean(projectId);
+  const isWorkshop = activeMode === 'workshop';
 
   return (
     <div className="lk-electron-titlebar">
@@ -161,6 +176,20 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, project
               style={() => ({ ...tabStyle, ...(activeTab === tab.id ? activeTabStyle : {}) })}
               onClick={() => writeProjectLastTab(projectId, tab.id)}
               aria-current={activeTab === tab.id ? 'page' : undefined}
+            >
+              <Icon name={tab.icon} size="sm" />
+              {tab.label}
+            </NavLink>
+          ))}
+        </nav>
+      ) : isWorkshop ? (
+        <nav className="lk-electron-titlebar__center" aria-label="Seções do Workshop">
+          {WORKSHOP_TABS.map((tab) => (
+            <NavLink
+              key={tab.id}
+              to={`/workshop/${tab.id}`}
+              title={tab.label}
+              style={() => ({ ...tabStyle, ...(workshopTab === tab.id ? activeTabStyle : {}) })}
             >
               <Icon name={tab.icon} size="sm" />
               {tab.label}
@@ -187,6 +216,7 @@ export function ElectronTitlebarContainer() {
   const activeMode = routeMode ?? mode;
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
   const activeTab = useMemo(() => activeTabFromPath(location.pathname), [location.pathname]);
+  const workshopTab = useMemo(() => workshopTabFromPath(location.pathname), [location.pathname]);
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
 
   const goTo = useCallback(
@@ -221,6 +251,7 @@ export function ElectronTitlebarContainer() {
       projectTitle={projectQuery.data?.name ?? null}
       projectId={activeProjectId}
       activeTab={activeTab}
+      workshopTab={workshopTab}
     />
   );
 }

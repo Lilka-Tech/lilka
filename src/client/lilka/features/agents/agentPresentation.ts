@@ -1,7 +1,7 @@
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
-const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch']);
-const SYSTEM_AGENT_NAMES = new Set(['Memory Manager']);
+const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch', 'Improvement Manager', 'Memory Manager']);
+const SYSTEM_AGENT_NAMES = new Set<string>();
 
 export type AgentSidebarGroupId = 'lilka' | 'user' | 'acp' | 'system';
 
@@ -22,16 +22,16 @@ export function isAcpAgent(agent: Pick<AgentResponse, 'type' | 'acpCommand'>): b
 }
 
 export function getAgentRoleLabel(agent: Pick<AgentResponse, 'type' | 'name'>): string {
+  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'Lilka';
   if (agent.type === 'system') return 'sistema';
   if (agent.type === 'acp') return 'ACP';
-  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'Lilka';
   return 'usuário';
 }
 
 export function classifyAgentGroup(agent: AgentSidebarItem): AgentSidebarGroupId {
+  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'lilka';
   if (agent.type === 'system' || SYSTEM_AGENT_NAMES.has(agent.name)) return 'system';
   if (isAcpAgent(agent)) return 'acp';
-  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'lilka';
   return 'user';
 }
 
@@ -60,6 +60,7 @@ export function isMissingLlmModel(agent: Pick<AgentResponse, 'type' | 'acpComman
 }
 
 export function getAgentSidebarTypeLabel(agent: AgentSidebarItem): string | undefined {
+  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'Lilka';
   if (isAcpAgent(agent)) return 'ACP';
   if (agent.type === 'system') return 'Sistema';
   return undefined;
