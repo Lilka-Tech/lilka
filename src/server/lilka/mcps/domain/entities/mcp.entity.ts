@@ -46,7 +46,7 @@ export class McpEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, z.array(McpToolSchema).optional())
   tools?: McpTool[];
 
-  @ZodColumn({ nullable: true }, z.string().optional())
+  @ZodColumn({ nullable: true }, z.string().nullable().optional())
   originCapabilityId?: string | null;
 
   @ZodColumn({ type: 'uuid', nullable: true }, UuidSchema.nullable().optional())

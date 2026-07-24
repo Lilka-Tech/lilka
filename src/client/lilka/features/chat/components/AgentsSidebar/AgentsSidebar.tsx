@@ -32,6 +32,16 @@ const groupOrder: AgentSidebarGroupId[] = ['lilka', 'user', 'acp', 'system'];
 
 export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading }: AgentsSidebarProps) {
   const [query, setQuery] = useState('');
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<AgentSidebarGroupId>>(new Set());
+
+  const toggleGroup = (id: AgentSidebarGroupId) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -73,39 +83,63 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
       </div>
 
       <div style={{ padding: '4px 6px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 0 }}>
-        {grouped.map((group) => (
-          <div key={group.id} style={{ display: 'flex', flexDirection: 'column', gap: 0, marginBottom: 6 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 8px 2px',
-                color: 'var(--lk-fg-3)',
-                fontSize: 10,
-                fontWeight: 650,
-                letterSpacing: 0.2,
-              }}
-            >
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{groupMeta[group.id].label}</span>
-              <Chip style={{ height: 16, fontSize: 9.5, padding: '0 5px' }}>{group.agents.length}</Chip>
+        {grouped.map((group) => {
+          const isCollapsed = !query && collapsedGroups.has(group.id);
+          return (
+            <div key={group.id} style={{ display: 'flex', flexDirection: 'column', gap: 0, marginBottom: 4 }}>
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '5px 8px',
+                  border: 'none',
+                  background: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--lk-fg-3)',
+                  fontSize: 10,
+                  fontWeight: 650,
+                  letterSpacing: 0.2,
+                  borderRadius: 4,
+                  transition: 'background 100ms',
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--lk-accent-soft)')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
+              >
+                <Icon
+                  name="Chev"
+                  size="sm"
+                  style={{
+                    color: 'var(--lk-fg-4)',
+                    transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
+                    transition: 'transform 120ms',
+                  }}
+                />
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>
+                  {groupMeta[group.id].label}
+                </span>
+                <Chip style={{ height: 16, fontSize: 9.5, padding: '0 5px' }}>{group.agents.length}</Chip>
+              </button>
+              {!isCollapsed &&
+                group.agents.map((agent) => (
+                  <EntityListItem
+                    key={agent.id}
+                    emoji={agent.emoji}
+                    fallbackEmoji="🤖"
+                    fallbackIcon={group.id === 'acp' ? 'Terminal' : group.id === 'system' ? 'Settings' : 'Agents'}
+                    showAvatar={false}
+                    name={getAgentListLabel(agent)}
+                    typeLabel={getAgentSidebarTypeLabel(agent)}
+                    meta={getAgentSidebarMeta(agent, group.duplicateNames)}
+                    active={agent.id === activeAgentId}
+                    onClick={() => onSelectAgent(agent.id)}
+                  />
+                ))}
             </div>
-            {group.agents.map((agent) => (
-              <EntityListItem
-                key={agent.id}
-                emoji={agent.emoji}
-                fallbackEmoji="🤖"
-                fallbackIcon={group.id === 'acp' ? 'Terminal' : group.id === 'system' ? 'Settings' : 'Agents'}
-                showAvatar={false}
-                name={getAgentListLabel(agent)}
-                typeLabel={getAgentSidebarTypeLabel(agent)}
-                meta={getAgentSidebarMeta(agent, group.duplicateNames)}
-                active={agent.id === activeAgentId}
-                onClick={() => onSelectAgent(agent.id)}
-              />
-            ))}
-          </div>
-        ))}
+          );
+        })}
 
         {isLoading && filteredCount === 0 && <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Carregando…</div>}
 

@@ -1,7 +1,7 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -20,17 +20,6 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 
 type WorkshopTab = 'agents' | 'agencies';
 
-interface TabDef {
-  id: WorkshopTab;
-  label: string;
-  icon: IconName;
-}
-
-const TABS: readonly TabDef[] = [
-  { id: 'agents', label: 'Agentes', icon: 'Agents' },
-  { id: 'agencies', label: 'Agências', icon: 'Agency' },
-];
-
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
 const rootStyle: CSSProperties = {
@@ -40,64 +29,6 @@ const rootStyle: CSSProperties = {
   flexDirection: 'column',
   height: '100%',
   background: 'var(--lk-bg)',
-};
-
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 12,
-  padding: '12px 20px',
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-panel)',
-  flexWrap: 'wrap',
-  minWidth: 0,
-};
-
-const titleAreaStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  minWidth: 0,
-};
-
-const titleStyle: CSSProperties = {
-  fontSize: 14,
-  fontWeight: 700,
-  color: 'var(--lk-fg)',
-};
-
-const subtitleStyle: CSSProperties = {
-  fontSize: 11.5,
-  color: 'var(--lk-fg-3)',
-};
-
-const tabsStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  marginLeft: 'auto',
-};
-
-const tabStyle: CSSProperties = {
-  height: 32,
-  padding: '0 14px',
-  borderRadius: 6,
-  border: '1px solid transparent',
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  fontSize: 12.5,
-  fontWeight: 600,
-  cursor: 'pointer',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 6,
-  transition: 'background 100ms, color 100ms, border-color 100ms',
-};
-
-const activeTabStyle: CSSProperties = {
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-  border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
 };
 
 const bodyStyle: CSSProperties = {
@@ -182,17 +113,8 @@ function getDeleteMessage(agent: AgentResponse | null): string {
 
 export function WorkshopPage() {
   const location = useLocation();
-  const navigate = useNavigate();
   const { toast, showSuccess, showInfo, hideToast } = useToast();
   const [activeTab, setActiveTab] = useState<WorkshopTab>(() => getTabFromPath(location.pathname));
-
-  const handleTabChange = useCallback(
-    (tab: WorkshopTab) => {
-      setActiveTab(tab);
-      navigate(`/workshop/${tab}`, { replace: true });
-    },
-    [navigate],
-  );
 
   // Sync tab from URL on location changes
   useEffect(() => {
@@ -202,31 +124,6 @@ export function WorkshopPage() {
 
   return (
     <div style={rootStyle}>
-      {/* Header with title + tabs */}
-      <header style={headerStyle}>
-        <div style={titleAreaStyle}>
-          <Icon name="Tool" size="md" style={{ color: 'var(--lk-accent)' }} />
-          <div>
-            <div style={titleStyle}>Workshop</div>
-            <div style={subtitleStyle}>Oficina de IA — configure agentes e agências</div>
-          </div>
-        </div>
-        <nav style={tabsStyle} aria-label="Seções do Workshop">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => handleTabChange(tab.id)}
-              style={{ ...tabStyle, ...(activeTab === tab.id ? activeTabStyle : {}) }}
-              aria-current={activeTab === tab.id ? 'page' : undefined}
-            >
-              <Icon name={tab.icon} size="sm" />
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-      </header>
-
       {/* Body — inline content per tab */}
       {activeTab === 'agents' ? <AgentsPanel toast={{ showSuccess, showInfo }} /> : <AgenciesPanel toast={{ showSuccess }} />}
 

@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import { type MemoryManagementConfig, MemoryManagementConfigContract } from '../../domain/contracts/memory-management-ai.contract';
 
-type MemoryManagerModel = {
+type AgentModel = {
   id?: string;
   name: string;
   provider?: { name?: string; apiKey?: string; baseUrl?: string; authFields?: unknown[] } | null;
@@ -16,31 +15,30 @@ export class MemoryManagerConfigAdapter implements MemoryManagementConfigContrac
 
   async query(): Promise<MemoryManagementConfig | null> {
     const agents = await this.agentRepository.findAllAgents();
-    const memoryManager = agents.find((agent) => agent.name === MEMORY_MANAGER_AGENT_NAME);
-    if (!memoryManager?.systemPrompt) return null;
+    const agent = agents.find((a) => a.type === 'system' || a.name === 'Assistente Geral') ?? agents[0];
+    if (!agent?.systemPrompt) return null;
 
-    const model =
-      memoryManager.model ?? agents.find((agent) => agent.name === 'Assistente Geral' && agent.model)?.model ?? agents.find((agent) => agent.model)?.model;
+    const model = agent.model ?? agents.find((a) => a.name === 'Assistente Geral' && a.model)?.model ?? agents.find((a) => a.model)?.model;
     if (!model) return null;
 
     return {
-      agentId: memoryManager.id,
-      model: this.toModelConfig(model as MemoryManagerModel),
-      fallbackModels: this.resolveFallbackModels(model as MemoryManagerModel, [
-        ...(memoryManager.fallbackModels ?? []),
-        agents.find((agent) => agent.name === 'Assistente Geral' && agent.model)?.model,
-        ...agents.map((agent) => agent.model),
-      ]).map((fallbackModel) => this.toModelConfig(fallbackModel as MemoryManagerModel)),
-      systemPrompt: memoryManager.systemPrompt,
-      temperature: memoryManager.temperature,
-      reasoningEffort: memoryManager.reasoningEffort,
+      agentId: agent.id,
+      model: this.toModelConfig(model as AgentModel),
+      fallbackModels: this.resolveFallbackModels(model as AgentModel, [
+        ...(agent.fallbackModels ?? []),
+        agents.find((a) => a.name === 'Assistente Geral' && a.model)?.model,
+        ...agents.map((a) => a.model),
+      ]).map((fallbackModel) => this.toModelConfig(fallbackModel as AgentModel)),
+      systemPrompt: agent.systemPrompt,
+      temperature: agent.temperature,
+      reasoningEffort: agent.reasoningEffort,
     };
   }
 
-  private resolveFallbackModels(primaryModel: MemoryManagerModel, fallbackModels: Array<MemoryManagerModel | null | undefined>): MemoryManagerModel[] {
+  private resolveFallbackModels(primaryModel: AgentModel, fallbackModels: Array<AgentModel | null | undefined>): AgentModel[] {
     const primaryKey = this.modelKey(primaryModel);
     const seen = new Set([primaryKey]);
-    return fallbackModels.filter((model): model is MemoryManagerModel => {
+    return fallbackModels.filter((model): model is AgentModel => {
       if (!model) return false;
       const key = this.modelKey(model);
       if (seen.has(key)) return false;
@@ -49,11 +47,11 @@ export class MemoryManagerConfigAdapter implements MemoryManagementConfigContrac
     });
   }
 
-  private modelKey(model: MemoryManagerModel): string {
+  private modelKey(model: AgentModel): string {
     return model.id ?? `${model.provider?.name ?? ''}:${model.name}`;
   }
 
-  private toModelConfig(model: MemoryManagerModel): AiModelConfig {
+  private toModelConfig(model: AgentModel): AiModelConfig {
     return {
       name: model.name,
       provider: {
