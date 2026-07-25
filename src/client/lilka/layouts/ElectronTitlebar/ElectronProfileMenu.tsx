@@ -7,7 +7,7 @@ import { ActionMenu } from '@/client/lilka/features/chat/components/ActionMenu/A
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { appModePath } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 
-type ProfileMenuAction = 'login' | 'management' | 'notifications' | 'logout';
+type ProfileMenuAction = 'login' | 'notifications' | 'logout';
 
 function userInitials(name: string | undefined, email: string | undefined): string {
   const source = name?.trim() || email?.trim() || '?';
@@ -37,11 +37,6 @@ export function ElectronProfileMenu() {
         </span>
       ),
     },
-    {
-      action: 'management' as const,
-      label: 'Gerenciamento',
-      icon: <Icon name="Box" size="sm" style={{ width: 14, height: 14 }} />,
-    },
     ...(isAuthenticated
       ? [
           {
@@ -67,11 +62,6 @@ export function ElectronProfileMenu() {
       navigate('/login');
       return;
     }
-    if (action === 'management') {
-      setMode('console');
-      navigate(appModePath('console'));
-      return;
-    }
     if (action === 'notifications') {
       setMode('inbox');
       navigate(appModePath('inbox'));
@@ -88,7 +78,7 @@ export function ElectronProfileMenu() {
       items={items}
       onAction={onAction}
       trigger={(open, toggle) => (
-        <Tooltip label={isAuthenticated ? (displayName ?? 'Conta') : 'Gerenciamento e conta'}>
+        <Tooltip label={isAuthenticated ? (displayName ?? 'Conta') : 'Conta'}>
           <button
             type="button"
             className="lk-electron-titlebar__item lk-electron-titlebar__profile"

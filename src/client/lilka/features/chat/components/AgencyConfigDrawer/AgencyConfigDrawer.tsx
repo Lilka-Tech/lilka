@@ -34,7 +34,17 @@ export function AgencyConfigDrawer({ agencyId, onClose, onSaved }: AgencyConfigD
   );
 }
 
-export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps) {
+export interface AgencyConfigPanelProps {
+  agencyId: string;
+  onClose?: () => void;
+  onSaved?: () => void;
+  onRequestDelete?: () => void;
+  /** Embedded workshop panel hides drawer-oriented copy and uses a flatter layout. */
+  variant?: 'drawer' | 'embedded';
+}
+
+export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequestDelete, variant = 'drawer' }: AgencyConfigPanelProps) {
+  const embedded = variant === 'embedded';
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId });
   const agency = (agencyQuery.data ?? null) as AgencyResponse | null;
 
@@ -93,10 +103,32 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
   };
 
   return (
-    <>
-      <div style={{ flex: 1, overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <InlineStatus compact>{AGENCY_WORKFLOW_EXPLANATION}</InlineStatus>
-        <InlineStatus compact>{AGENCY_HARNESS_EXPLANATION}</InlineStatus>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflow: 'auto',
+          padding: embedded ? '20px clamp(16px, 4vw, 28px)' : 16,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12,
+          maxWidth: embedded ? 760 : undefined,
+          margin: embedded ? '0 auto' : undefined,
+          width: embedded ? '100%' : undefined,
+          boxSizing: 'border-box',
+        }}
+      >
+        {!embedded ? (
+          <>
+            <InlineStatus compact>{AGENCY_WORKFLOW_EXPLANATION}</InlineStatus>
+            <InlineStatus compact>{AGENCY_HARNESS_EXPLANATION}</InlineStatus>
+          </>
+        ) : (
+          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>
+            Metadados globais da agência. Projetos vinculam este workflow no Harness para expor execução em Chat e Cowork.
+          </p>
+        )}
 
         {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando configuração da agência.</div>}
         {agencyQuery.isError && (
@@ -138,14 +170,30 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
         )}
       </div>
 
-      <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <Button size="sm" disabled={updateAgency.isPending || !agency} onClick={handleDiscard}>
-          Descartar alterações
-        </Button>
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSave} disabled={updateAgency.isPending || !agency}>
-          {updateAgency.isPending ? 'Salvando...' : 'Salvar configuração'}
-        </Button>
+      <div
+        style={{
+          padding: 12,
+          borderTop: '1px solid var(--lk-border)',
+          display: 'flex',
+          gap: 8,
+          justifyContent: embedded && onRequestDelete ? 'space-between' : 'flex-end',
+          flexWrap: 'wrap',
+        }}
+      >
+        {embedded && onRequestDelete ? (
+          <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={onRequestDelete} disabled={!agency}>
+            Excluir agência
+          </Button>
+        ) : null}
+        <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
+          <Button size="sm" disabled={updateAgency.isPending || !agency} onClick={handleDiscard}>
+            Descartar alterações
+          </Button>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSave} disabled={updateAgency.isPending || !agency}>
+            {updateAgency.isPending ? 'Salvando...' : 'Salvar configuração'}
+          </Button>
+        </div>
       </div>
-    </>
+    </div>
   );
 }

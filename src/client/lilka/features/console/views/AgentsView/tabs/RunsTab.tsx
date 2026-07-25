@@ -15,8 +15,6 @@ export interface RunsTabProps {
 }
 
 const rootStyle: CSSProperties = {
-  height: '100%',
-  overflow: 'auto',
   padding: 20,
   minWidth: 0,
 };

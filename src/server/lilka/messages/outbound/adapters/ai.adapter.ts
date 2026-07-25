@@ -174,6 +174,7 @@ export class AiAdapter implements AiContract {
               lastError,
             )}"`,
           );
+          yield { type: 'provider-fallback' as const, from: model.name, to: models[index + 1].name, providerType: 'model' as const };
           continue;
         }
         throw lastError;

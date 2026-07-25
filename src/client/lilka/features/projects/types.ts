@@ -7,6 +7,7 @@ export type ProjectHarnessAgent = {
   name: string;
   description?: string | null;
   emoji?: string | null;
+  acpProvider?: { id: string; name: string; command: string } | null;
 };
 
 export type ProjectHarnessAgency = {

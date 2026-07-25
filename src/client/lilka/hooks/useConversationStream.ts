@@ -17,6 +17,12 @@ import type { AgentMsgPart, AgentMsgProps, AgentMsgToolCall } from '../component
 
 export type ConversationMessage = ConversationMessageInput;
 
+export interface ProviderFallbackEvent {
+  from: string;
+  to: string;
+  providerType: 'model' | 'acp';
+}
+
 export interface ConversationStreamingState {
   /** Accumulated assistant text (token-by-token). */
   text: string;
@@ -26,6 +32,8 @@ export interface ConversationStreamingState {
   parts: AgentMsgPart[];
   /** Runtime agency step progress emitted by the task executor. */
   agencySteps: ConversationAgencyStep[];
+  /** Provider fallback events that occurred during generation. */
+  fallbackEvents: ProviderFallbackEvent[];
   /** Final usage metrics. */
   usage?: AgentMsgProps['usage'];
 }
@@ -159,10 +167,11 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
 
       const streamState = createStreamUiState();
       const agencySteps: ConversationAgencyStep[] = [];
+      const fallbackEvents: ProviderFallbackEvent[] = [];
       const eventIndexRef = { current: 0 };
       setError(null);
       setPendingUserMessage(null);
-      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [] });
+      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [], fallbackEvents: [] });
       void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
 
       let settled = false;
@@ -202,6 +211,7 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
         conversationId,
         streamState,
         agencySteps,
+        fallbackEvents,
         eventIndexRef,
         settle,
         isCurrentConversation: () => visibleConversationIdRef.current === conversationId,
@@ -267,7 +277,8 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
       setPendingUserMessage(buildPendingUserMessage(trimmed, attachments));
       const streamState = createStreamUiState();
       const agencySteps: ConversationAgencyStep[] = [];
-      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [] });
+      const fallbackEvents: ProviderFallbackEvent[] = [];
+      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [], fallbackEvents: [] });
 
       return new Promise<void>((resolve) => {
         let settled = false;
@@ -315,6 +326,7 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
               conversationId,
               streamState,
               agencySteps,
+              fallbackEvents,
               eventIndexRef,
               settle,
               isCurrentConversation: () => visibleConversationIdRef.current === conversationId,
@@ -356,6 +368,7 @@ function subscribeConversationGeneration(input: {
   conversationId: string;
   streamState: ReturnType<typeof createStreamUiState>;
   agencySteps: ConversationAgencyStep[];
+  fallbackEvents: ProviderFallbackEvent[];
   eventIndexRef: { current: number };
   settle: () => void;
   isCurrentConversation: () => boolean;
@@ -409,6 +422,11 @@ function subscribeConversationGeneration(input: {
           input.setError(new Error(formatStreamRecoveryMessage(parsed?.type === 'error' ? parsed.message : 'Erro na geração')));
           input.settle();
           return;
+        } else if (p.type === 'provider-fallback') {
+          const from = typeof p.from === 'string' ? p.from : '';
+          const to = typeof p.to === 'string' ? p.to : '';
+          const providerType = p.providerType === 'acp' ? 'acp' : 'model';
+          input.fallbackEvents.push({ from, to, providerType });
         } else {
           return;
         }
@@ -417,6 +435,7 @@ function subscribeConversationGeneration(input: {
           toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
           parts: input.streamState.parts.map(toAgentPart),
           agencySteps: [...input.agencySteps],
+          fallbackEvents: [...input.fallbackEvents],
           usage: input.streamState.usage,
         });
         // `finish` is the protocol-level terminal event. Waiting only for the

@@ -3,6 +3,7 @@ import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
@@ -67,6 +68,14 @@ export class AgentEntity {
   fallbackModelIds!: UUID[];
 
   fallbackModels?: Relation<ModelEntity>[];
+
+  @ManyToOne(() => AcpProviderEntity, { nullable: true, onDelete: 'SET NULL' })
+  acpProvider?: Relation<AcpProviderEntity> | null;
+
+  @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
+  fallbackAcpProviderIds!: UUID[];
+
+  fallbackAcpProviders?: Relation<AcpProviderEntity>[];
 
   @ZodColumn({ type: 'varchar', default: AgentScopeType.GLOBAL }, z.enum(AgentScopeType).default(AgentScopeType.GLOBAL))
   scopeType!: AgentScopeType;

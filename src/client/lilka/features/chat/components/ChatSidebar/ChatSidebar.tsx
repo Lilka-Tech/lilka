@@ -6,7 +6,7 @@ import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu';
 import type { ChatAction } from '@/client/lilka/features/chat/components/ChatActionsMenu';
-import { isPlaceholderConversation, placeholderStatusLabel } from '@/client/lilka/features/chat/conversationPresentation';
+import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversationPresentation';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
@@ -29,13 +29,12 @@ type ConversationSection = {
   items: ConversationListItemResponse[];
 };
 
-type TypeFilterKey = 'all' | 'agent' | 'agency' | 'meta';
+type TypeFilterKey = 'all' | 'agent' | 'agency';
 
 const TYPE_FILTERS: { key: TypeFilterKey; label: string }[] = [
   { key: 'all', label: 'Todos' },
   { key: 'agent', label: 'Agente' },
   { key: 'agency', label: 'Agência' },
-  { key: 'meta', label: 'Meta' },
 ];
 
 const sectionHeaderStyle: CSSProperties = {
@@ -140,12 +139,8 @@ function toDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-function isMetaConversation(conversation: ConversationListItemResponse): boolean {
-  return placeholderStatusLabel(conversation) === 'Meta';
-}
-
 function conversationBadgeKind(conversation: ConversationListItemResponse): ConversationKind {
-  return isMetaConversation(conversation) ? 'meta' : conversation.kind;
+  return conversation.kind;
 }
 
 function getTargetLabel(conversation: ConversationListItemResponse, targetIdentity: TargetIdentityMap): string {
@@ -159,11 +154,9 @@ function getTargetLabel(conversation: ConversationListItemResponse, targetIdenti
 function matchesTypeFilter(conversation: ConversationListItemResponse, filter: TypeFilterKey): boolean {
   switch (filter) {
     case 'agent':
-      return conversation.kind === 'agent' && !isMetaConversation(conversation);
+      return conversation.kind === 'agent';
     case 'agency':
-      return conversation.kind === 'agency' && !isMetaConversation(conversation);
-    case 'meta':
-      return isMetaConversation(conversation);
+      return conversation.kind === 'agency';
     default:
       return true;
   }
@@ -221,6 +214,7 @@ function ConversationRow({
 }) {
   const [hovered, setHovered] = useState(false);
   const muted = isPlaceholderConversation(conversation);
+  const isActive = conversation.id === activeId;
 
   return (
     <li
@@ -230,17 +224,32 @@ function ConversationRow({
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
     >
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <ConvItem
-          id={conversation.id}
-          title={conversation.title.trim() || 'Sem título'}
-          kind={conversation.kind}
-          muted={muted}
-          active={conversation.id === activeId}
-          onClick={() => onSelect(conversation.id)}
-        />
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          padding: isActive ? '0 6px 0 0' : 0,
+          borderRadius: isActive ? 7 : 0,
+          background: isActive ? 'var(--lk-accent-soft)' : 'transparent',
+          border: isActive ? '1px solid color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border))' : '1px solid transparent',
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <ConvItem
+            id={conversation.id}
+            title={conversation.title.trim() || 'Sem título'}
+            kind={conversation.kind}
+            muted={muted}
+            active={isActive}
+            onClick={() => onSelect(conversation.id)}
+          />
+        </div>
+        {isActive && <ConversationKindBadge kind={conversationBadgeKind(conversation)} style={{ flexShrink: 0 }} />}
       </div>
-      <ConversationKindBadge kind={conversationBadgeKind(conversation)} style={{ flexShrink: 0 }} />
+      {!isActive && <ConversationKindBadge kind={conversationBadgeKind(conversation)} style={{ flexShrink: 0 }} />}
       {onConversationAction && <ConversationRowMenu visible={hovered} onAction={(action) => onConversationAction(conversation.id, action)} />}
     </li>
   );

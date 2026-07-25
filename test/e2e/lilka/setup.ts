@@ -11,7 +11,6 @@ import { AppearanceThemesModule } from '@/server/lilka/appearance-themes/appeara
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
-import { GoalsModule } from '@/server/lilka/goals/goals.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
@@ -102,7 +101,6 @@ export const e2eModules = {
   triggers: TriggersModule,
   agencies: AgencyModule,
   tasks: TasksModule,
-  goals: GoalsModule,
   projects: ProjectsModule,
   conversations: ConversationsModule,
   messages: MessagesModule,

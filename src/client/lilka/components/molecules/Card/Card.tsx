@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 
 export interface CardProps {
   title?: ReactNode;
@@ -21,7 +22,7 @@ export function Card({ title, subtitle, right, pad = true, children }: CardProps
         borderRadius: 'var(--lk-r-lg)',
         boxShadow: 'var(--lk-sh-1)',
         minWidth: 0,
-        overflow: 'hidden',
+        overflow: 'visible',
       }}
     >
       {title && (
@@ -46,7 +47,38 @@ export function Card({ title, subtitle, right, pad = true, children }: CardProps
           {right && <div style={{ flexShrink: 0, minWidth: 0 }}>{right}</div>}
         </div>
       )}
-      <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div>
+      {children != null && children !== false ? <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div> : null}
     </div>
+  );
+}
+
+export interface CollapsibleCardProps extends CardProps {
+  /** When false, the card body stays hidden until the user expands it. */
+  defaultExpanded?: boolean;
+}
+
+/**
+ * CollapsibleCard — Card with a header toggle to show or hide section content.
+ */
+export function CollapsibleCard({ defaultExpanded = true, right, children, pad, ...cardProps }: CollapsibleCardProps) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const titleText = typeof cardProps.title === 'string' ? cardProps.title : 'esta seção';
+
+  const headerRight: ReactNode = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+      {right}
+      <Toggle
+        on={expanded}
+        onChange={setExpanded}
+        label={expanded ? 'Ocultar' : 'Mostrar'}
+        ariaLabel={`${expanded ? 'Ocultar' : 'Mostrar'} seção ${titleText}`}
+      />
+    </div>
+  );
+
+  return (
+    <Card {...cardProps} right={headerRight} pad={expanded ? pad : false}>
+      {expanded ? children : null}
+    </Card>
   );
 }

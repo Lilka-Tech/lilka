@@ -125,9 +125,16 @@ export class AcpStreamAdapter {
     permittedMcps?: AcpPermittedMcp[];
     memoryContext?: string;
     orchestration?: { canExitSubagency: boolean };
+    acpCommand?: string | null;
+    acpArgs?: string | null;
+    acpEnv?: string | null;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     const { agent, history, userPrompt, workspaceCwd, abortSignal, skills = [], permittedMcps = [], memoryContext = '', orchestration } = params;
-    const acpProcess = this.processManager.spawn(agent, abortSignal);
+    const acpProcess = this.processManager.spawn(agent, abortSignal, {
+      command: params.acpCommand ?? undefined,
+      args: params.acpArgs ?? undefined,
+      env: params.acpEnv ?? undefined,
+    });
     const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
     const iterator = rl[Symbol.asyncIterator]();
     const streamParts: StoredStreamPart[] = [];
@@ -632,7 +639,7 @@ export class AcpStreamAdapter {
    * Discovers the ACP's own dynamic options (mode, model, or anything else it exposes) by
    * performing the `initialize` + `session/new` handshake without sending any real prompt, then
    * immediately closing the session and killing the process. Used by the agent edit screen (via
-   * `AcpProviderRouter.discoverOptions`) to populate dynamic dropdowns — never called from the
+   * `AcpRouter.discoverOptions`) to populate dynamic dropdowns — never called from the
    * chat/use surface.
    */
   async discoverOptions(params: { acpCommand: string; acpArgs?: string | null; acpEnv?: string | null }): Promise<AcpDiscoveryResult> {

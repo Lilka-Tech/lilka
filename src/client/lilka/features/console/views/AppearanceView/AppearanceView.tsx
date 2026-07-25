@@ -1,10 +1,13 @@
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
-import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
+import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { consolePanelContentStyle, consolePanelStyle, consoleTabSectionsCss, consoleViewRootStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import type { ColorThemeManifest, IconThemeManifest } from '@/server/shared/schemas/appearance-schemas';
 import { createThemeDraft, sourceLabel, type ThemeDraft, themeDraftFromLocal, themeDraftToArtifact } from './appearanceView.mappers';
 import { useAppearanceIcons } from './useAppearanceIcons';
@@ -12,73 +15,15 @@ import { useAppearanceThemes } from './useAppearanceThemes';
 
 type AppearanceTabId = 'themes' | 'icons';
 
-interface AppearanceTab {
-  id: AppearanceTabId;
-  label: string;
-  icon: IconName;
-}
-
-const TABS: readonly AppearanceTab[] = [
-  { id: 'themes', label: 'Temas', icon: 'Settings' },
-  { id: 'icons', label: 'Ícones', icon: 'File' },
+const TABS: TopBarTabDef[] = [
+  { id: 'themes', label: 'Themes', icon: 'Settings' },
+  { id: 'icons', label: 'Icons', icon: 'File' },
 ];
 
-const rootStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
+const responsiveManagerGridStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  background: 'var(--lk-bg)',
-};
-
-const headerStyle: CSSProperties = {
-  padding: '8px 22px',
-  minHeight: 52,
-  borderBottom: '1px solid var(--lk-border)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  minWidth: 0,
-};
-
-const tabButtonStyle: CSSProperties = {
-  height: 38,
-  minHeight: 38,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '0 12px',
-  border: 0,
-  borderRadius: 0,
-  fontSize: 12,
-  fontWeight: 500,
-  fontFamily: 'var(--lk-ff)',
-  cursor: 'pointer',
-  whiteSpace: 'nowrap',
-  flex: '0 0 auto',
-};
-
-const tabListStyle: CSSProperties = {
-  padding: '0 22px',
-  display: 'flex',
-  gap: 4,
-  borderBottom: '1px solid var(--lk-border)',
-  overflowX: 'auto',
-  minWidth: 0,
-};
-
-const panelStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-sm)',
-  background: 'var(--lk-panel)',
-  minWidth: 0,
-};
-
-const responsiveManagerGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
-  gap: 16,
-  alignItems: 'start',
+  gap: 14,
   minWidth: 0,
 };
 
@@ -159,73 +104,17 @@ const helperTextStyle: CSSProperties = {
 
 export function AppearanceView() {
   const [tab, setTab] = useState<AppearanceTabId>('themes');
-  const tabRefs = useRef<Map<AppearanceTabId, HTMLButtonElement>>(new Map());
-
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentId: AppearanceTabId) => {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    event.preventDefault();
-    const currentIndex = TABS.findIndex((item) => item.id === currentId);
-    const nextIndex = event.key === 'ArrowRight' ? (currentIndex + 1) % TABS.length : (currentIndex - 1 + TABS.length) % TABS.length;
-    const nextId = TABS[nextIndex].id;
-    setTab(nextId);
-    tabRefs.current.get(nextId)?.focus();
-  };
 
   return (
-    <section style={rootStyle} aria-label="Aparência do Agent Stack">
-      <header style={headerStyle}>
-        <Icon name="Settings" size="md" />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 650, overflowWrap: 'anywhere' }}>Aparência</div>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
-            Temas de cor e iconografia usados em Code e Cowork.
-          </div>
+    <section style={consoleViewRootStyle} aria-label="Appearance">
+      <TopBar ariaLabel="Appearance sections" tabs={TABS} activeTab={tab} onTabChange={(id) => setTab(id as AppearanceTabId)} />
+
+      <div id={`appearance-panel-${tab}`} role="tabpanel" aria-labelledby={`appearance-tab-${tab}`} style={consolePanelStyle}>
+        <div className="lk-console-tab-sections" style={consolePanelContentStyle}>
+          <style>{consoleTabSectionsCss}</style>
+          {tab === 'themes' ? <ThemeManager /> : null}
+          {tab === 'icons' ? <IconThemeManager /> : null}
         </div>
-      </header>
-
-      <div style={tabListStyle} role="tablist" aria-label="Seções de aparência">
-        {TABS.map((item) => {
-          const active = item.id === tab;
-          const tabId = `appearance-tab-${item.id}`;
-          const panelId = `appearance-panel-${item.id}`;
-          return (
-            <button
-              key={item.id}
-              ref={(el) => {
-                if (el) tabRefs.current.set(item.id, el);
-                else tabRefs.current.delete(item.id);
-              }}
-              id={tabId}
-              type="button"
-              role="tab"
-              onClick={() => setTab(item.id)}
-              onKeyDown={(event) => handleTabKeyDown(event, item.id)}
-              aria-controls={panelId}
-              aria-selected={active}
-              tabIndex={active ? 0 : -1}
-              style={{
-                ...tabButtonStyle,
-                background: 'transparent',
-                borderBottom: active ? '2px solid var(--lk-accent)' : '2px solid transparent',
-                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                fontWeight: active ? 600 : 500,
-              }}
-            >
-              <Icon name={item.icon} size="sm" />
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div
-        id={`appearance-panel-${tab}`}
-        role="tabpanel"
-        aria-labelledby={`appearance-tab-${tab}`}
-        style={{ flex: 1, minHeight: 0, overflow: 'auto', overflowX: 'hidden', padding: 22 }}
-      >
-        {tab === 'themes' ? <ThemeManager /> : null}
-        {tab === 'icons' ? <IconThemeManager /> : null}
       </div>
     </section>
   );
@@ -248,8 +137,12 @@ function ThemeManager() {
 
   return (
     <div style={responsiveManagerGridStyle}>
-      <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <PanelHeader icon="Settings" title="Temas disponíveis" meta={`${availableThemes.length} itens`} />
+      <CollapsibleCard
+        defaultExpanded={false}
+        title="Temas disponíveis"
+        subtitle={`${availableThemes.length} itens instalados`}
+        right={<Chip>{availableThemes.length}</Chip>}
+      >
         <div style={listBodyStyle}>
           {errorMessage ? (
             <InlineStatus tone="error" icon="X" compact>
@@ -265,7 +158,7 @@ function ThemeManager() {
             <EmptyState
               icon="Settings"
               title="Nenhum tema instalado"
-              description="Salve o rascunho ao lado para criar um tema local. Temas instalados aparecerão nesta lista."
+              description="Salve o rascunho abaixo para criar um tema local. Temas instalados aparecerão nesta lista."
               density="inline"
             />
           ) : null}
@@ -282,16 +175,11 @@ function ThemeManager() {
             />
           ))}
         </div>
-      </div>
+      </CollapsibleCard>
 
-      <ThemeSurfaceEditor
-        draft={draft}
-        busy={busy}
-        onChange={setDraft}
-        onSave={() => void handleSaveTheme()}
-        sourceName={selectedTheme?.name ?? 'Tema custom'}
-        saving={busy}
-      />
+      <CollapsibleCard defaultExpanded title="Editor visual" subtitle={selectedTheme?.name ?? 'Tema custom'}>
+        <ThemeSurfaceEditorBody draft={draft} busy={busy} onChange={setDraft} onSave={() => void handleSaveTheme()} saving={busy} />
+      </CollapsibleCard>
     </div>
   );
 }
@@ -302,8 +190,12 @@ function IconThemeManager() {
 
   return (
     <div style={responsiveManagerGridStyle}>
-      <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <PanelHeader icon="File" title="Ícones disponíveis" meta={`${availableIconThemes.length} itens`} />
+      <CollapsibleCard
+        defaultExpanded={false}
+        title="Ícones disponíveis"
+        subtitle={`${availableIconThemes.length} pacotes instalados`}
+        right={<Chip>{availableIconThemes.length}</Chip>}
+      >
         <div style={listBodyStyle}>
           {errorMessage ? (
             <InlineStatus tone="error" icon="X" compact>
@@ -338,21 +230,7 @@ function IconThemeManager() {
             />
           ))}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function PanelHeader({ icon, title, meta }: { icon: IconName; title: string; meta?: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--lk-border)', minWidth: 0 }}>
-      <Icon name={icon} size="sm" />
-      <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
-      {meta ? (
-        <Chip style={{ maxWidth: 180, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={meta}>
-          {meta}
-        </Chip>
-      ) : null}
+      </CollapsibleCard>
     </div>
   );
 }
@@ -483,19 +361,17 @@ function ThemePreview({ theme }: { theme: ColorThemeManifest }) {
   );
 }
 
-function ThemeSurfaceEditor({
+function ThemeSurfaceEditorBody({
   draft,
   busy,
   onChange,
   onSave,
-  sourceName,
   saving,
 }: {
   draft: ThemeDraft;
   busy: boolean;
   onChange: (draft: ThemeDraft) => void;
   onSave: () => void;
-  sourceName: string;
   saving: boolean;
 }) {
   const artifact = useMemo(() => themeDraftToArtifact(draft), [draft]);
@@ -504,107 +380,104 @@ function ThemeSurfaceEditor({
   const canSave = Boolean(draft.name.trim() && draft.semver.trim()) && !busy;
 
   return (
-    <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-      <PanelHeader icon="Settings" title="Editor visual" meta={sourceName} />
-      <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={helperTextStyle}>Edite o tema local que será salvo para Code e Cowork. Nome e versão são obrigatórios.</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
-          <label style={fieldLabelStyle}>
-            Nome do tema
-            <input value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="One Dark Modern" style={inputStyle} />
-          </label>
-          <label style={fieldLabelStyle}>
-            Versão
-            <input value={draft.semver} onChange={(event) => update('semver', event.target.value)} placeholder="1.0.0" style={inputStyle} />
-          </label>
-          <label style={fieldLabelStyle}>
-            Modo
-            <select value={draft.modeHint} onChange={(event) => update('modeHint', event.target.value as ThemeDraft['modeHint'])} style={inputStyle}>
-              <option value="dark">Dark</option>
-              <option value="light">Light</option>
-            </select>
-          </label>
-        </div>
-
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={helperTextStyle}>Edite o tema local que será salvo para Code e Cowork. Nome e versão são obrigatórios.</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
         <label style={fieldLabelStyle}>
-          Descrição
-          <input
-            value={draft.description}
-            onChange={(event) => update('description', event.target.value)}
-            placeholder="Uso recomendado ou origem do tema"
+          Nome do tema
+          <input value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="One Dark Modern" style={inputStyle} />
+        </label>
+        <label style={fieldLabelStyle}>
+          Versão
+          <input value={draft.semver} onChange={(event) => update('semver', event.target.value)} placeholder="1.0.0" style={inputStyle} />
+        </label>
+        <label style={fieldLabelStyle}>
+          Modo
+          <select value={draft.modeHint} onChange={(event) => update('modeHint', event.target.value as ThemeDraft['modeHint'])} style={inputStyle}>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </label>
+      </div>
+
+      <label style={fieldLabelStyle}>
+        Descrição
+        <input
+          value={draft.description}
+          onChange={(event) => update('description', event.target.value)}
+          placeholder="Uso recomendado ou origem do tema"
+          style={inputStyle}
+        />
+      </label>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
+        <ColorField label="Fundo" value={draft.background} onChange={(value) => update('background', value)} />
+        <ColorField label="Panel" value={draft.panel} onChange={(value) => update('panel', value)} />
+        <ColorField label="Texto" value={draft.foreground} onChange={(value) => update('foreground', value)} />
+        <ColorField label="Accent" value={draft.accent} onChange={(value) => update('accent', value)} />
+        <ColorField label="Borda" value={draft.border} onChange={(value) => update('border', value)} />
+        <label style={fieldLabelStyle}>
+          Ajuste da imagem
+          <select
+            value={draft.backgroundFit}
+            onChange={(event) => update('backgroundFit', event.target.value as ThemeDraft['backgroundFit'])}
             style={inputStyle}
+          >
+            <option value="cover">Cover</option>
+            <option value="contain">Contain</option>
+            <option value="auto">Auto</option>
+          </select>
+        </label>
+      </div>
+
+      <label style={fieldLabelStyle}>
+        Imagem de fundo
+        <input
+          value={draft.backgroundImage}
+          onChange={(event) => update('backgroundImage', event.target.value)}
+          placeholder="https://host/imagem.png"
+          style={inputStyle}
+        />
+      </label>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
+        <label style={fieldLabelStyle}>
+          Textura
+          <select value={draft.texture} onChange={(event) => update('texture', event.target.value as ThemeDraft['texture'])} style={inputStyle}>
+            <option value="none">Nenhuma</option>
+            <option value="grid">Grid</option>
+            <option value="dots">Dots</option>
+            <option value="diagonal">Diagonal</option>
+          </select>
+        </label>
+        <label style={fieldLabelStyle}>
+          Opacidade
+          <input
+            type="range"
+            min={0}
+            max={0.6}
+            step={0.02}
+            value={draft.textureOpacity}
+            onChange={(event) => update('textureOpacity', Number(event.target.value))}
+            style={{ width: '100%', minHeight: 44 }}
           />
         </label>
+      </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
-          <ColorField label="Fundo" value={draft.background} onChange={(value) => update('background', value)} />
-          <ColorField label="Panel" value={draft.panel} onChange={(value) => update('panel', value)} />
-          <ColorField label="Texto" value={draft.foreground} onChange={(value) => update('foreground', value)} />
-          <ColorField label="Accent" value={draft.accent} onChange={(value) => update('accent', value)} />
-          <ColorField label="Borda" value={draft.border} onChange={(value) => update('border', value)} />
-          <label style={fieldLabelStyle}>
-            Ajuste da imagem
-            <select
-              value={draft.backgroundFit}
-              onChange={(event) => update('backgroundFit', event.target.value as ThemeDraft['backgroundFit'])}
-              style={inputStyle}
-            >
-              <option value="cover">Cover</option>
-              <option value="contain">Contain</option>
-              <option value="auto">Auto</option>
-            </select>
-          </label>
-        </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
+        <ColorField label="Seleção" value={draft.editorSelection} onChange={(value) => update('editorSelection', value)} />
+        <ColorField label="Linha ativa" value={draft.editorLineHighlight} onChange={(value) => update('editorLineHighlight', value)} />
+        <ColorField label="Cursor" value={draft.editorCursor} onChange={(value) => update('editorCursor', value)} />
+        <ColorField label="Busca" value={draft.editorSearchMatch} onChange={(value) => update('editorSearchMatch', value)} />
+      </div>
 
-        <label style={fieldLabelStyle}>
-          Imagem de fundo
-          <input
-            value={draft.backgroundImage}
-            onChange={(event) => update('backgroundImage', event.target.value)}
-            placeholder="https://host/imagem.png"
-            style={inputStyle}
-          />
-        </label>
+      <ThemeSurfacePreview draft={draft} editorColors={editorColors} />
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
-          <label style={fieldLabelStyle}>
-            Textura
-            <select value={draft.texture} onChange={(event) => update('texture', event.target.value as ThemeDraft['texture'])} style={inputStyle}>
-              <option value="none">Nenhuma</option>
-              <option value="grid">Grid</option>
-              <option value="dots">Dots</option>
-              <option value="diagonal">Diagonal</option>
-            </select>
-          </label>
-          <label style={fieldLabelStyle}>
-            Opacidade
-            <input
-              type="range"
-              min={0}
-              max={0.6}
-              step={0.02}
-              value={draft.textureOpacity}
-              onChange={(event) => update('textureOpacity', Number(event.target.value))}
-              style={{ width: '100%', minHeight: 44 }}
-            />
-          </label>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
-          <ColorField label="Seleção" value={draft.editorSelection} onChange={(value) => update('editorSelection', value)} />
-          <ColorField label="Linha ativa" value={draft.editorLineHighlight} onChange={(value) => update('editorLineHighlight', value)} />
-          <ColorField label="Cursor" value={draft.editorCursor} onChange={(value) => update('editorCursor', value)} />
-          <ColorField label="Busca" value={draft.editorSearchMatch} onChange={(value) => update('editorSearchMatch', value)} />
-        </div>
-
-        <ThemeSurfacePreview draft={draft} editorColors={editorColors} />
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          {!draft.name.trim() || !draft.semver.trim() ? <SmallMutedText>Informe nome e versão antes de salvar.</SmallMutedText> : <span />}
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={onSave}>
-            {saving ? 'Salvando tema...' : 'Salvar tema'}
-          </Button>
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        {!draft.name.trim() || !draft.semver.trim() ? <SmallMutedText>Informe nome e versão antes de salvar.</SmallMutedText> : <span />}
+        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={onSave}>
+          {saving ? 'Salvando tema...' : 'Salvar tema'}
+        </Button>
       </div>
     </div>
   );

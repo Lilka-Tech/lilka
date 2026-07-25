@@ -32,7 +32,7 @@ describe('ConsoleSidebar helpers', () => {
   });
 
   it('includes appearance as a console navigation item', () => {
-    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'appearance' && item.label === 'Aparência')).toBe(true);
+    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'appearance' && item.label === 'Appearance')).toBe(true);
   });
 
   it('includes ai as a console navigation item', () => {
@@ -44,7 +44,7 @@ describe('ConsoleSidebar helpers', () => {
   });
 
   it('includes skills as a console navigation item', () => {
-    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'skills' && item.label === 'Habilidades')).toBe(true);
+    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'skills' && item.label === 'Skills')).toBe(true);
   });
 
   it('does not include agent or agency management in console navigation', () => {

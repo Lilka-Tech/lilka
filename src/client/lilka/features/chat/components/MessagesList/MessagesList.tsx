@@ -18,6 +18,38 @@ export interface MessagesListProps {
   agencySteps?: string[];
 }
 
+const fallbackBadgeStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 4,
+  padding: '2px 8px',
+  borderRadius: 6,
+  background: 'color-mix(in oklab, var(--lk-warning) 12%, transparent)',
+  border: '1px solid color-mix(in oklab, var(--lk-warning) 25%, var(--lk-border))',
+  color: 'var(--lk-fg-2)',
+  fontSize: 11,
+  fontWeight: 500,
+  fontFamily: 'var(--lk-ff)',
+};
+
+function FallbackBadge({ from, to, providerType }: { from: string; to: string; providerType: 'model' | 'acp' }) {
+  return (
+    <div style={fallbackBadgeStyle}>
+      <span style={{ opacity: 0.7 }}>⚡</span>
+      <span>
+        Fallback{providerType === 'acp' ? ' ACP' : ''}: {from} → {to}
+      </span>
+    </div>
+  );
+}
+
+const fallbackBadgesContainerStyle: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 6,
+  marginLeft: 38,
+};
+
 const listStyle: CSSProperties = {
   width: '100%',
   maxWidth: CHAT_CONTENT_MAX_WIDTH,
@@ -172,22 +204,32 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
             const cached = resolvedPartsCache.get(i);
             const parts = cached?.parts;
             const tools = cached?.tools ?? [];
+            const persistedFallbacks = msg.providerMetadata?.fallbackEvents as Array<{ from: string; to: string; providerType: 'model' | 'acp' }> | undefined;
             return (
-              <AgentMsg
-                // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-                key={`a-${i}`}
-                agentName={assistantEntry.name}
-                agentColor={assistantEntry.color}
-                agentAvatar={assistantEntry.avatar}
-                body={msg.content}
-                tools={tools}
-                parts={parts}
-                handoff={msg.handoff}
-                usage={msg.usage as AgentMsgProps['usage']}
-                duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
-                groupByAgent={conversation.kind === 'agency'}
-                hideIdentity={conversation.kind !== 'agency'}
-              />
+              // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
+              <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {persistedFallbacks && persistedFallbacks.length > 0 && (
+                  <div style={fallbackBadgesContainerStyle}>
+                    {persistedFallbacks.map((event, fi) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
+                      <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} />
+                    ))}
+                  </div>
+                )}
+                <AgentMsg
+                  agentName={assistantEntry.name}
+                  agentColor={assistantEntry.color}
+                  agentAvatar={assistantEntry.avatar}
+                  body={msg.content}
+                  tools={tools}
+                  parts={parts}
+                  handoff={msg.handoff}
+                  usage={msg.usage as AgentMsgProps['usage']}
+                  duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
+                  groupByAgent={conversation.kind === 'agency'}
+                  hideIdentity={conversation.kind !== 'agency'}
+                />
+              </div>
             );
           }
           // system / tool roles aren't rendered as bubbles; surface only if non-empty.
@@ -201,18 +243,28 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
         )}
 
         {streaming && (
-          <AgentMsg
-            agentName={assistantEntry.name}
-            agentColor={assistantEntry.color}
-            agentAvatar={assistantEntry.avatar}
-            body={streaming.text}
-            tools={streaming.toolCalls}
-            parts={streaming.parts}
-            usage={streaming.usage}
-            groupByAgent={conversation.kind === 'agency'}
-            hideIdentity={conversation.kind !== 'agency'}
-            isStreaming
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {streaming.fallbackEvents.length > 0 && (
+              <div style={fallbackBadgesContainerStyle}>
+                {streaming.fallbackEvents.map((event, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only during stream
+                  <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} />
+                ))}
+              </div>
+            )}
+            <AgentMsg
+              agentName={assistantEntry.name}
+              agentColor={assistantEntry.color}
+              agentAvatar={assistantEntry.avatar}
+              body={streaming.text}
+              tools={streaming.toolCalls}
+              parts={streaming.parts}
+              usage={streaming.usage}
+              groupByAgent={conversation.kind === 'agency'}
+              hideIdentity={conversation.kind !== 'agency'}
+              isStreaming
+            />
+          </div>
         )}
       </div>
     </section>

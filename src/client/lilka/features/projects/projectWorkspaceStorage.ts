@@ -29,6 +29,19 @@ export function projectWorkspacePath(projectId: string, tab: ProjectWorkspaceTab
   return `/projects/${projectId}/${tab}`;
 }
 
+export function projectHarnessPath(projectId: string, options?: { section?: string; proposal?: string | null; trigger?: string | null }): string {
+  const search = new URLSearchParams();
+  if (options?.proposal) search.set('proposal', options.proposal);
+  if (options?.trigger) search.set('trigger', options.trigger);
+  const query = search.toString();
+  const hash = options?.section ? `#${options.section}` : '';
+  return `/projects/${projectId}/harness${query ? `?${query}` : ''}${hash}`;
+}
+
+export function scrollToHarnessSection(sectionId: string): void {
+  document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 export function projectSettingsPath(projectId: string): string {
   return `/projects/${projectId}/settings`;
 }

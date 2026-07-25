@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 
 const pageStyle: CSSProperties = { flex: 1, display: 'flex', flexDirection: 'column', background: 'var(--lk-bg)', overflow: 'auto' };
@@ -106,8 +107,13 @@ export function InboxPage() {
     if (!notification.read) markAsRead.mutate({ id: notification.id });
     if (notification.type === 'improvement_proposal') {
       const proposalId = typeof notification.metadata?.proposalId === 'string' ? notification.metadata.proposalId : null;
-      setMode('console');
-      navigate(proposalId ? `/console?nav=improvements&proposal=${proposalId}` : '/console?nav=improvements');
+      setMode('projects');
+      const projectId = readLastActiveProjectId();
+      if (projectId) {
+        navigate(projectHarnessPath(projectId, { section: 'harness-improvements', proposal: proposalId }));
+      } else {
+        navigate('/projects');
+      }
     }
   };
 

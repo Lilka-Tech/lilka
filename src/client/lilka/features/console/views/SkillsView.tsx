@@ -1,38 +1,30 @@
 import { Sparkles } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import {
+  consoleBodyStyle,
+  consoleMainStyle,
+  consolePanelContentStyle,
+  consolePanelStyle,
+  consoleTabSectionsCss,
+  consoleViewRootStyle,
+} from '@/client/lilka/features/console/consoleViewLayout';
+import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { SkillFileResponse, SkillGroupResponse, SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 
 type SkillMode = 'local' | 'groups';
-
-const rootStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-bg)',
-  overflow: 'hidden',
-};
-
-const splitStyle: CSSProperties = {
-  flex: 1,
-  display: 'grid',
-  gridTemplateColumns: 'minmax(min(100%, 280px), 320px) minmax(0, 1fr)',
-  minHeight: 0,
-  minWidth: 0,
-  overflow: 'hidden',
-};
 
 const railStyle: CSSProperties = {
   borderRight: '1px solid var(--lk-border)',
@@ -74,23 +66,10 @@ const skillButtonStyle: CSSProperties = {
   color: 'var(--lk-fg)',
 };
 
-const editorGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: 14,
-  padding: 'clamp(12px, 4vw, 20px)',
-  overflow: 'auto',
-  minHeight: 0,
-  minWidth: 0,
-};
-
-const groupsGridStyle: CSSProperties = {
-  flex: 1,
-  display: 'grid',
-  gridTemplateColumns: 'minmax(min(100%, 280px), 320px) minmax(0, 1fr)',
-  minHeight: 0,
-  minWidth: 0,
-  overflow: 'hidden',
+const sectionBodyStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
 };
 
 const fileListStyle: CSSProperties = {
@@ -130,6 +109,7 @@ const fileEditorGridStyle: CSSProperties = {
 };
 
 export function SkillsView() {
+  const { consoleListSidebarHidden } = useWorkspaceChrome();
   const utils = trpc.useUtils();
   const [mode, setMode] = useState<SkillMode>('local');
   const [search, setSearch] = useState('');
@@ -276,8 +256,8 @@ export function SkillsView() {
   const selectedGroup = useMemo(() => groups.find((group) => group.id === selectedGroupId) ?? null, [groups, selectedGroupId]);
   const tabs = useMemo<TopBarTabDef[]>(
     () => [
-      { id: 'local', label: 'Biblioteca', icon: 'Sparkles', count: skills.length },
-      { id: 'groups', label: 'Grupos', icon: 'Layers', count: groups.length },
+      { id: 'local', label: 'Library', icon: 'Sparkles', count: skills.length },
+      { id: 'groups', label: 'Groups', icon: 'Layers', count: groups.length },
     ],
     [groups.length, skills.length],
   );
@@ -415,7 +395,7 @@ export function SkillsView() {
   };
 
   return (
-    <section style={rootStyle} aria-label="Skills do Agent Stack">
+    <section style={consoleViewRootStyle} aria-label="Skills">
       <style>
         {`
           @media (max-width: 760px) {
@@ -434,328 +414,341 @@ export function SkillsView() {
         `}
       </style>
       <TopBar
-        icon="Sparkles"
-        title="Skills"
-        subtitle="Capacidades e instruções reutilizáveis."
+        ariaLabel="Skills sections"
         tabs={tabs}
         activeTab={mode}
         onTabChange={(id) => setMode(id as SkillMode)}
         right={
           <>
             <Button variant="ghost" size="sm" leftIcon={<Icon name="FolderOpen" size="sm" />} onClick={() => setShowPublishWizard(true)}>
-              Publicar em projeto...
+              Publish to project...
             </Button>
             <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
-              Nova skill
+              New skill
             </Button>
           </>
         }
-        ariaLabel="Seções de Skills"
       />
 
       {mode === 'local' ? (
-        <div className="lk-skills-split" style={splitStyle}>
-          <aside className="lk-skills-rail" style={railStyle} aria-label="Lista de skills">
-            <div style={{ padding: 10 }}>
-              <div style={{ position: 'relative' }}>
-                <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
-                <input
-                  aria-label="Buscar skill"
-                  placeholder="Buscar skill..."
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  style={{ ...inputStyle, paddingLeft: 28 }}
-                />
-              </div>
-            </div>
-            <div style={railListStyle}>
-              {statusMessage && (
-                <InlineStatus tone="success" compact>
-                  {statusMessage}
-                </InlineStatus>
-              )}
-              {skillsQuery.isLoading && <InlineStatus compact>Carregando biblioteca de skills e grupos.</InlineStatus>}
-              {skillsQuery.isError && (
-                <InlineStatus tone="error" compact>
-                  Não foi possível carregar skills. Atualize a Console antes de criar, editar ou remover arquivos.
-                </InlineStatus>
-              )}
-              {groupsQuery.isError && !skillsQuery.isLoading && (
-                <InlineStatus tone="warning" compact>
-                  Os grupos não carregaram. A biblioteca continua acessível, mas a organização por grupo pode estar incompleta.
-                </InlineStatus>
-              )}
-              {grouped.map((section) => (
-                <div key={section.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={sectionHeaderStyle}>
-                    <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-3)' }}>{section.title}</span>
-                    <Chip className="lk-mono">{section.items.length}</Chip>
-                  </div>
-                  {section.items.map((skill) => {
-                    const active = !isCreating && selectedId === skill.id;
-                    return (
-                      <button
-                        key={skill.id}
-                        type="button"
-                        onClick={() => {
-                          setIsCreating(false);
-                          setSelectedId(skill.id);
-                          setActiveFileId(null);
-                          setFilePath('');
-                          setFileContent('');
-                          setFileError(null);
-                          setFormError(null);
-                        }}
-                        style={{
-                          ...skillButtonStyle,
-                          background: active ? 'var(--lk-panel)' : 'transparent',
-                          borderColor: active ? 'var(--lk-border)' : 'transparent',
-                          boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                        }}
-                      >
-                        <Icon name="Sparkles" size="sm" style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {skill.name}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: 11.5,
-                              lineHeight: 1.35,
-                              color: 'var(--lk-fg-3)',
-                              marginTop: 2,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {skill.description}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-              {!skillsQuery.isLoading && !skillsQuery.isError && grouped.length === 0 && (
-                <EmptyState
-                  icon={Sparkles}
-                  title={skills.length === 0 ? 'Crie a primeira skill local' : 'A busca não encontrou skills'}
-                  description={
-                    skills.length === 0
-                      ? 'Skills guardam instruções e arquivos reutilizáveis para agentes. Comece com nome, descrição e depois adicione SKILL.md.'
-                      : 'Limpe o filtro ou busque por nome, descrição ou grupo para voltar à biblioteca.'
-                  }
-                  actions={
-                    skills.length === 0
-                      ? [{ label: 'Nova skill', variant: 'primary', onClick: startCreate }]
-                      : [{ label: 'Limpar busca', variant: 'secondary', onClick: () => setSearch('') }]
-                  }
-                />
-              )}
-            </div>
-          </aside>
-
-          <div style={editorGridStyle}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-              <SkillEditorSection title={isCreating ? 'Nova skill' : (selected?.name ?? 'Skill')} subtitle="Nome e descrição">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <span style={labelStyle}>Nome</span>
-                    <input aria-label="Nome da skill" value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} />
-                  </label>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <span style={labelStyle}>Descrição</span>
-                    <textarea
-                      rows={5}
-                      aria-label="Descrição da skill"
-                      value={description}
-                      onChange={(event) => setDescription(event.target.value)}
-                      style={{ ...inputStyle, minHeight: 140, height: 'auto', resize: 'vertical', padding: '10px 12px', lineHeight: 1.5 }}
+        <div style={consoleBodyStyle}>
+          {!consoleListSidebarHidden ? (
+            <WorkspaceSidebar title={`Skills · ${skills.length}`} icon="Sparkles" ariaLabel="Skills library" minWidth={240} maxWidth={400} hideCollapseToggle>
+              <aside className="lk-skills-rail" style={{ ...railStyle, borderRight: 'none', flex: 1, minHeight: 0 }} aria-label="Skills list">
+                <div style={{ padding: 10 }}>
+                  <div style={{ position: 'relative' }}>
+                    <Icon
+                      name="Search"
+                      size="sm"
+                      style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }}
                     />
-                  </label>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <span style={labelStyle}>Grupo opcional</span>
-                    <select value={groupId} onChange={(event) => setGroupId(event.target.value)} style={inputStyle}>
-                      <option value="">Sem grupo</option>
-                      {groups.map((group) => (
-                        <option key={group.id} value={group.id}>
-                          {group.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {formError && (
-                    <InlineStatus tone="error" compact>
-                      {formError}
+                    <input
+                      aria-label="Buscar skill"
+                      placeholder="Buscar skill..."
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      style={{ ...inputStyle, paddingLeft: 28 }}
+                    />
+                  </div>
+                </div>
+                <div style={railListStyle}>
+                  {statusMessage && (
+                    <InlineStatus tone="success" compact>
+                      {statusMessage}
                     </InlineStatus>
                   )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                    {!isCreating && selected && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        leftIcon={<Icon name="Trash" size="sm" />}
-                        disabled={deleteSkill.isPending}
-                        onClick={() => {
-                          setDeleteError(null);
-                          setStatusMessage(null);
-                          setPendingDelete(selected);
-                        }}
-                      >
-                        {deleteSkill.isPending ? 'Removendo skill...' : 'Remover skill'}
-                      </Button>
-                    )}
-                    <div style={{ flex: 1 }} />
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      leftIcon={<Icon name="Check" size="sm" />}
-                      disabled={createSkill.isPending || updateSkill.isPending}
-                      onClick={handleSubmit}
-                    >
-                      {isCreating ? 'Criar skill' : 'Salvar skill'}
-                    </Button>
-                  </div>
-                </div>
-              </SkillEditorSection>
-
-              {!isCreating && selected && (
-                <SkillEditorSection
-                  title="Arquivos da skill"
-                  subtitle={`${files.length} arquivo${files.length === 1 ? '' : 's'} versionado${files.length === 1 ? '' : 's'} com a skill`}
-                >
-                  <div style={fileEditorGridStyle}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
-                      <div style={fileListStyle}>
-                        {skillFilesQuery.isLoading && (
-                          <InlineStatus compact style={{ margin: 10 }}>
-                            Carregando arquivos versionados da skill.
-                          </InlineStatus>
-                        )}
-                        {skillFilesQuery.isError && (
-                          <InlineStatus tone="error" compact style={{ margin: 10 }}>
-                            Não foi possível carregar arquivos desta skill. Tente selecionar a skill novamente.
-                          </InlineStatus>
-                        )}
-                        {!skillFilesQuery.isLoading && !skillFilesQuery.isError && files.length === 0 && (
-                          <InlineStatus compact style={{ margin: 10 }}>
-                            Adicione SKILL.md ou outro arquivo para dar instruções executáveis a esta skill.
-                          </InlineStatus>
-                        )}
-                        {files.map((file) => {
-                          const active = file.id === activeFileId;
-                          return (
-                            <button
-                              key={file.id}
-                              type="button"
-                              onClick={() => setActiveFileId(file.id)}
-                              style={{
-                                ...fileButtonBaseStyle,
-                                background: active ? 'var(--lk-panel)' : 'transparent',
-                                color: active ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
-                                fontWeight: active ? 700 : 500,
-                              }}
-                            >
-                              {file.path}
-                            </button>
-                          );
-                        })}
+                  {skillsQuery.isLoading && <InlineStatus compact>Carregando biblioteca de skills e grupos.</InlineStatus>}
+                  {skillsQuery.isError && (
+                    <InlineStatus tone="error" compact>
+                      Não foi possível carregar skills. Atualize a Console antes de criar, editar ou remover arquivos.
+                    </InlineStatus>
+                  )}
+                  {groupsQuery.isError && !skillsQuery.isLoading && (
+                    <InlineStatus tone="warning" compact>
+                      Os grupos não carregaram. A biblioteca continua acessível, mas a organização por grupo pode estar incompleta.
+                    </InlineStatus>
+                  )}
+                  {grouped.map((section) => (
+                    <div key={section.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={sectionHeaderStyle}>
+                        <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-3)' }}>{section.title}</span>
+                        <Chip className="lk-mono">{section.items.length}</Chip>
                       </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <span style={labelStyle}>Novo arquivo</span>
-                        <input
-                          aria-label="Caminho do novo arquivo da skill"
-                          value={newFilePath}
-                          onChange={(event) => setNewFilePath(event.target.value)}
-                          placeholder="scripts/run.py"
-                          style={inputStyle}
-                        />
-                        <textarea
-                          rows={5}
-                          aria-label="Conteúdo inicial do novo arquivo da skill"
-                          value={newFileContent}
-                          onChange={(event) => setNewFileContent(event.target.value)}
-                          placeholder="Conteúdo inicial"
-                          style={{ ...inputStyle, minHeight: 120, height: 'auto', resize: 'vertical', padding: '10px 12px', fontFamily: 'var(--lk-ff-mono)' }}
-                        />
-                        <Button
-                          size="sm"
-                          leftIcon={<Icon name="Plus" size="sm" />}
-                          disabled={createSkillFile.isPending || !newFilePath.trim()}
-                          onClick={handleCreateFile}
-                        >
-                          Adicionar arquivo
-                        </Button>
-                      </div>
+                      {section.items.map((skill) => {
+                        const active = !isCreating && selectedId === skill.id;
+                        return (
+                          <button
+                            key={skill.id}
+                            type="button"
+                            onClick={() => {
+                              setIsCreating(false);
+                              setSelectedId(skill.id);
+                              setActiveFileId(null);
+                              setFilePath('');
+                              setFileContent('');
+                              setFileError(null);
+                              setFormError(null);
+                            }}
+                            style={{
+                              ...skillButtonStyle,
+                              background: active ? 'var(--lk-panel)' : 'transparent',
+                              borderColor: active ? 'var(--lk-border)' : 'transparent',
+                              boxShadow: active ? 'var(--lk-sh-1)' : 'none',
+                            }}
+                          >
+                            <Icon name="Sparkles" size="sm" style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div
+                                style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                              >
+                                {skill.name}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: 11.5,
+                                  lineHeight: 1.35,
+                                  color: 'var(--lk-fg-3)',
+                                  marginTop: 2,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {skill.description}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
+                  ))}
+                  {!skillsQuery.isLoading && !skillsQuery.isError && grouped.length === 0 && (
+                    <EmptyState
+                      icon={Sparkles}
+                      title={skills.length === 0 ? 'Crie a primeira skill local' : 'A busca não encontrou skills'}
+                      description={
+                        skills.length === 0
+                          ? 'Skills guardam instruções e arquivos reutilizáveis para agentes. Comece com nome, descrição e depois adicione SKILL.md.'
+                          : 'Limpe o filtro ou busque por nome, descrição ou grupo para voltar à biblioteca.'
+                      }
+                      actions={
+                        skills.length === 0
+                          ? [{ label: 'Nova skill', variant: 'primary', onClick: startCreate }]
+                          : [{ label: 'Limpar busca', variant: 'secondary', onClick: () => setSearch('') }]
+                      }
+                    />
+                  )}
+                </div>
+              </aside>
+            </WorkspaceSidebar>
+          ) : null}
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
-                      {activeFile ? (
-                        <>
-                          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                            <span style={labelStyle}>Caminho</span>
-                            <input
-                              value={filePath}
-                              onChange={(event) => setFilePath(event.target.value)}
-                              style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}
-                            />
-                          </label>
-                          <label style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 6, minHeight: 0 }}>
-                            <span style={labelStyle}>Conteúdo</span>
-                            <textarea
-                              value={fileContent}
-                              onChange={(event) => setFileContent(event.target.value)}
-                              spellCheck={false}
-                              style={{
-                                ...inputStyle,
-                                flex: 1,
-                                minHeight: 320,
-                                height: 'auto',
-                                resize: 'vertical',
-                                padding: '12px',
-                                fontFamily: 'var(--lk-ff-mono)',
-                                fontSize: 12,
-                                lineHeight: 1.5,
-                              }}
-                            />
-                          </label>
-                          {fileError && (
-                            <InlineStatus tone="error" compact>
-                              {fileError}
+          <main style={consoleMainStyle}>
+            <div style={consolePanelStyle} role="tabpanel">
+              <div className="lk-console-tab-sections" style={consolePanelContentStyle}>
+                <style>{consoleTabSectionsCss}</style>
+                <CollapsibleCard defaultExpanded title={isCreating ? 'Nova skill' : (selected?.name ?? 'Skill')} subtitle="Nome e descrição">
+                  <div style={sectionBodyStyle}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <span style={labelStyle}>Nome</span>
+                      <input aria-label="Nome da skill" value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} />
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <span style={labelStyle}>Descrição</span>
+                      <textarea
+                        rows={5}
+                        aria-label="Descrição da skill"
+                        value={description}
+                        onChange={(event) => setDescription(event.target.value)}
+                        style={{ ...inputStyle, minHeight: 140, height: 'auto', resize: 'vertical', padding: '10px 12px', lineHeight: 1.5 }}
+                      />
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <span style={labelStyle}>Grupo opcional</span>
+                      <select value={groupId} onChange={(event) => setGroupId(event.target.value)} style={inputStyle}>
+                        <option value="">Sem grupo</option>
+                        {groups.map((group) => (
+                          <option key={group.id} value={group.id}>
+                            {group.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {formError && (
+                      <InlineStatus tone="error" compact>
+                        {formError}
+                      </InlineStatus>
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                      {!isCreating && selected && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={<Icon name="Trash" size="sm" />}
+                          disabled={deleteSkill.isPending}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setStatusMessage(null);
+                            setPendingDelete(selected);
+                          }}
+                        >
+                          {deleteSkill.isPending ? 'Removendo skill...' : 'Remover skill'}
+                        </Button>
+                      )}
+                      <div style={{ flex: 1 }} />
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<Icon name="Check" size="sm" />}
+                        disabled={createSkill.isPending || updateSkill.isPending}
+                        onClick={handleSubmit}
+                      >
+                        {isCreating ? 'Criar skill' : 'Salvar skill'}
+                      </Button>
+                    </div>
+                  </div>
+                </CollapsibleCard>
+
+                {!isCreating && selected && (
+                  <CollapsibleCard
+                    defaultExpanded={false}
+                    title="Arquivos da skill"
+                    subtitle={`${files.length} arquivo${files.length === 1 ? '' : 's'} versionado${files.length === 1 ? '' : 's'} com a skill`}
+                    right={<Chip className="lk-mono">{files.length}</Chip>}
+                  >
+                    <div style={fileEditorGridStyle}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+                        <div style={fileListStyle}>
+                          {skillFilesQuery.isLoading && (
+                            <InlineStatus compact style={{ margin: 10 }}>
+                              Carregando arquivos versionados da skill.
                             </InlineStatus>
                           )}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                            <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => setPendingDeleteFile(activeFile)}>
-                              Remover arquivo
-                            </Button>
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              leftIcon={<Icon name="Check" size="sm" />}
-                              disabled={updateSkillFile.isPending}
-                              onClick={handleSaveFile}
-                            >
-                              Salvar arquivo
-                            </Button>
-                          </div>
-                        </>
-                      ) : (
-                        <div style={{ display: 'grid', placeItems: 'center', minHeight: 280, color: 'var(--lk-fg-3)', fontSize: 13 }}>
-                          Selecione um arquivo existente ou crie SKILL.md para editar o conteúdo.
+                          {skillFilesQuery.isError && (
+                            <InlineStatus tone="error" compact style={{ margin: 10 }}>
+                              Não foi possível carregar arquivos desta skill. Tente selecionar a skill novamente.
+                            </InlineStatus>
+                          )}
+                          {!skillFilesQuery.isLoading && !skillFilesQuery.isError && files.length === 0 && (
+                            <InlineStatus compact style={{ margin: 10 }}>
+                              Adicione SKILL.md ou outro arquivo para dar instruções executáveis a esta skill.
+                            </InlineStatus>
+                          )}
+                          {files.map((file) => {
+                            const active = file.id === activeFileId;
+                            return (
+                              <button
+                                key={file.id}
+                                type="button"
+                                onClick={() => setActiveFileId(file.id)}
+                                style={{
+                                  ...fileButtonBaseStyle,
+                                  background: active ? 'var(--lk-panel)' : 'transparent',
+                                  color: active ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
+                                  fontWeight: active ? 700 : 500,
+                                }}
+                              >
+                                {file.path}
+                              </button>
+                            );
+                          })}
                         </div>
-                      )}
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <span style={labelStyle}>Novo arquivo</span>
+                          <input
+                            aria-label="Caminho do novo arquivo da skill"
+                            value={newFilePath}
+                            onChange={(event) => setNewFilePath(event.target.value)}
+                            placeholder="scripts/run.py"
+                            style={inputStyle}
+                          />
+                          <textarea
+                            rows={5}
+                            aria-label="Conteúdo inicial do novo arquivo da skill"
+                            value={newFileContent}
+                            onChange={(event) => setNewFileContent(event.target.value)}
+                            placeholder="Conteúdo inicial"
+                            style={{ ...inputStyle, minHeight: 120, height: 'auto', resize: 'vertical', padding: '10px 12px', fontFamily: 'var(--lk-ff-mono)' }}
+                          />
+                          <Button
+                            size="sm"
+                            leftIcon={<Icon name="Plus" size="sm" />}
+                            disabled={createSkillFile.isPending || !newFilePath.trim()}
+                            onClick={handleCreateFile}
+                          >
+                            Adicionar arquivo
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+                        {activeFile ? (
+                          <>
+                            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                              <span style={labelStyle}>Caminho</span>
+                              <input
+                                value={filePath}
+                                onChange={(event) => setFilePath(event.target.value)}
+                                style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}
+                              />
+                            </label>
+                            <label style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 6, minHeight: 0 }}>
+                              <span style={labelStyle}>Conteúdo</span>
+                              <textarea
+                                value={fileContent}
+                                onChange={(event) => setFileContent(event.target.value)}
+                                spellCheck={false}
+                                style={{
+                                  ...inputStyle,
+                                  flex: 1,
+                                  minHeight: 320,
+                                  height: 'auto',
+                                  resize: 'vertical',
+                                  padding: '12px',
+                                  fontFamily: 'var(--lk-ff-mono)',
+                                  fontSize: 12,
+                                  lineHeight: 1.5,
+                                }}
+                              />
+                            </label>
+                            {fileError && (
+                              <InlineStatus tone="error" compact>
+                                {fileError}
+                              </InlineStatus>
+                            )}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                              <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => setPendingDeleteFile(activeFile)}>
+                                Remover arquivo
+                              </Button>
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                leftIcon={<Icon name="Check" size="sm" />}
+                                disabled={updateSkillFile.isPending}
+                                onClick={handleSaveFile}
+                              >
+                                Salvar arquivo
+                              </Button>
+                            </div>
+                          </>
+                        ) : (
+                          <div style={{ display: 'grid', placeItems: 'center', minHeight: 280, color: 'var(--lk-fg-3)', fontSize: 13 }}>
+                            Selecione um arquivo existente ou crie SKILL.md para editar o conteúdo.
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </SkillEditorSection>
-              )}
+                  </CollapsibleCard>
+                )}
+              </div>
             </div>
-          </div>
+          </main>
         </div>
       ) : (
         <GroupsPanel
+          listSidebarHidden={consoleListSidebarHidden}
           groups={groups}
           skills={skills}
           skillsCount={skills.length}
@@ -832,26 +825,6 @@ export function SkillsView() {
   );
 }
 
-interface SkillEditorSectionProps {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  children: ReactNode;
-}
-
-function SkillEditorSection({ title, subtitle, children }: SkillEditorSectionProps) {
-  return (
-    <section style={skillEditorSectionStyle}>
-      <header style={skillEditorSectionHeaderStyle}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 style={skillEditorSectionTitleStyle}>{title}</h2>
-          {subtitle && <p style={skillEditorSectionSubtitleStyle}>{subtitle}</p>}
-        </div>
-      </header>
-      <div style={skillEditorSectionBodyStyle}>{children}</div>
-    </section>
-  );
-}
-
 const labelStyle: CSSProperties = {
   fontSize: 11,
   color: 'var(--lk-fg-3)',
@@ -860,48 +833,8 @@ const labelStyle: CSSProperties = {
   fontWeight: 600,
 };
 
-const skillEditorSectionStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-lg)',
-  boxShadow: 'var(--lk-sh-1)',
-  minWidth: 0,
-  overflow: 'hidden',
-};
-
-const skillEditorSectionHeaderStyle: CSSProperties = {
-  padding: '12px 16px',
-  borderBottom: '1px solid var(--lk-divider)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  minWidth: 0,
-};
-
-const skillEditorSectionTitleStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 13,
-  fontWeight: 600,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const skillEditorSectionSubtitleStyle: CSSProperties = {
-  margin: '2px 0 0',
-  fontSize: 11.5,
-  color: 'var(--lk-fg-3)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const skillEditorSectionBodyStyle: CSSProperties = {
-  padding: 16,
-  minWidth: 0,
-};
-
 interface GroupsPanelProps {
+  listSidebarHidden: boolean;
   groups: SkillGroupResponse[];
   skills: SkillResponse[];
   skillsCount: number;
@@ -928,6 +861,7 @@ interface GroupsPanelProps {
 }
 
 function GroupsPanel({
+  listSidebarHidden,
   groups,
   skills,
   skillsCount,
@@ -955,164 +889,191 @@ function GroupsPanel({
   const selectedGroupSkillCount = selectedGroup ? skills.filter((skill) => skill.groupId === selectedGroup.id).length : 0;
 
   return (
-    <div className="lk-skills-groups-grid" style={groupsGridStyle}>
-      <aside className="lk-skills-rail" style={railStyle} aria-label="Lista de grupos de skills">
-        <div style={{ padding: 10 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6 }}>Grupos</div>
-        </div>
-        <div style={railListStyle}>
-          {groups.map((group) => {
-            const active = group.id === selectedGroupId;
-            return (
-              <button
-                key={group.id}
-                type="button"
-                onClick={() => onSelectGroup(group.id)}
-                style={{
-                  ...skillButtonStyle,
-                  background: active ? 'var(--lk-panel)' : 'transparent',
-                  borderColor: active ? 'var(--lk-border)' : 'transparent',
-                  boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                }}
-              >
-                <Icon name="Layers" size="sm" style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {group.name}
-                  </div>
-                  <div style={{ fontSize: 11.5, lineHeight: 1.35, color: 'var(--lk-fg-3)', marginTop: 2 }}>{group.skills.length} skills</div>
-                </div>
-              </button>
-            );
-          })}
-          {groups.length === 0 && (
-            <EmptyState
-              icon={Sparkles}
-              title="Organize skills em grupos"
-              description="Grupos ajudam a separar skills por contexto, agente ou rotina. Crie um grupo e associe skills existentes no editor."
-            />
-          )}
-        </div>
-      </aside>
-
-      <div style={{ padding: 'clamp(12px, 4vw, 20px)', overflow: 'auto', minHeight: 0, minWidth: 0 }}>
-        <div className="lk-skills-groups-editor-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 14, minWidth: 0 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-            <SkillEditorSection title={selectedGroup ? selectedGroup.name : 'Grupo'} subtitle="Edite nome, descrição e veja as skills associadas">
-              {selectedGroup ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <span style={labelStyle}>Nome</span>
-                    <input value={groupName} onChange={(event) => onGroupNameChange(event.target.value)} style={inputStyle} />
-                  </label>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <span style={labelStyle}>Descrição</span>
-                    <textarea
-                      rows={4}
-                      value={groupDescription}
-                      onChange={(event) => onGroupDescriptionChange(event.target.value)}
-                      style={{ ...inputStyle, minHeight: 110, height: 'auto', resize: 'vertical', padding: '10px 12px', lineHeight: 1.5 }}
-                    />
-                  </label>
-                  {groupError && (
-                    <InlineStatus tone="error" compact>
-                      {groupError}
-                    </InlineStatus>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                    <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} disabled={isDeletingGroup} onClick={onDeleteGroup}>
-                      Remover grupo
-                    </Button>
-                    <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={isUpdatingGroup} onClick={onSaveGroup}>
-                      Salvar grupo
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <InlineStatus compact>Selecione um grupo para editar.</InlineStatus>
-              )}
-            </SkillEditorSection>
-
-            {selectedGroup && (
-              <SkillEditorSection title="Skills neste grupo" subtitle="Associe ou remova skills deste grupo">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {skills.length === 0 && <InlineStatus compact>Crie uma skill na Biblioteca antes de associar itens a este grupo.</InlineStatus>}
-                  {skills.map((skill) => {
-                    const checked = skill.groupId === selectedGroup.id;
-                    return (
-                      <div
-                        key={skill.id}
-                        style={{
-                          border: '1px solid var(--lk-border)',
-                          borderRadius: 8,
-                          padding: 12,
-                          background: checked ? 'var(--lk-panel)' : 'var(--lk-bg-2)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 12,
-                        }}
-                      >
-                        <Toggle
-                          on={checked}
-                          disabled={isUpdatingSkillGroup}
-                          ariaLabel={`${checked ? 'Remover' : 'Associar'} skill ${skill.name} ao grupo ${selectedGroup.name}`}
-                          onChange={(next) => onToggleSkill(skill, next)}
-                        />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {skill.name}
-                          </div>
-                          <div
-                            style={{ color: 'var(--lk-fg-3)', fontSize: 11, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                          >
-                            {skill.description}
-                          </div>
-                        </div>
-                        {skill.groupId && skill.groupId !== selectedGroup.id && <Chip className="lk-mono">{skill.group?.name ?? 'outro grupo'}</Chip>}
+    <div style={consoleBodyStyle}>
+      {!listSidebarHidden ? (
+        <WorkspaceSidebar title={`Groups · ${groups.length}`} icon="Layers" ariaLabel="Skill groups" minWidth={240} maxWidth={400} hideCollapseToggle>
+          <aside className="lk-skills-rail" style={{ ...railStyle, borderRight: 'none', flex: 1, minHeight: 0 }} aria-label="Skill groups list">
+            <div style={{ padding: 10 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6 }}>Grupos</div>
+            </div>
+            <div style={railListStyle}>
+              {groups.map((group) => {
+                const active = group.id === selectedGroupId;
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    onClick={() => onSelectGroup(group.id)}
+                    style={{
+                      ...skillButtonStyle,
+                      background: active ? 'var(--lk-panel)' : 'transparent',
+                      borderColor: active ? 'var(--lk-border)' : 'transparent',
+                      boxShadow: active ? 'var(--lk-sh-1)' : 'none',
+                    }}
+                  >
+                    <Icon name="Layers" size="sm" style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {group.name}
                       </div>
-                    );
-                  })}
-                  {skills.length > 0 && selectedGroupSkillCount === 0 && (
-                    <InlineStatus compact>Marque skills abaixo para associá-las a este grupo.</InlineStatus>
+                      <div style={{ fontSize: 11.5, lineHeight: 1.35, color: 'var(--lk-fg-3)', marginTop: 2 }}>{group.skills.length} skills</div>
+                    </div>
+                  </button>
+                );
+              })}
+              {groups.length === 0 && (
+                <EmptyState
+                  icon={Sparkles}
+                  title="Organize skills em grupos"
+                  description="Grupos ajudam a separar skills por contexto, agente ou rotina. Crie um grupo e associe skills existentes no editor."
+                />
+              )}
+            </div>
+          </aside>
+        </WorkspaceSidebar>
+      ) : null}
+
+      <main style={consoleMainStyle}>
+        <div style={consolePanelStyle} role="tabpanel">
+          <div className="lk-console-tab-sections" style={consolePanelContentStyle}>
+            <style>{consoleTabSectionsCss}</style>
+            <div className="lk-skills-groups-editor-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 14, minWidth: 0 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+                <CollapsibleCard
+                  defaultExpanded
+                  title={selectedGroup ? selectedGroup.name : 'Grupo'}
+                  subtitle="Edite nome, descrição e veja as skills associadas"
+                >
+                  {selectedGroup ? (
+                    <div style={sectionBodyStyle}>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <span style={labelStyle}>Nome</span>
+                        <input value={groupName} onChange={(event) => onGroupNameChange(event.target.value)} style={inputStyle} />
+                      </label>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <span style={labelStyle}>Descrição</span>
+                        <textarea
+                          rows={4}
+                          value={groupDescription}
+                          onChange={(event) => onGroupDescriptionChange(event.target.value)}
+                          style={{ ...inputStyle, minHeight: 110, height: 'auto', resize: 'vertical', padding: '10px 12px', lineHeight: 1.5 }}
+                        />
+                      </label>
+                      {groupError && (
+                        <InlineStatus tone="error" compact>
+                          {groupError}
+                        </InlineStatus>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                        <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} disabled={isDeletingGroup} onClick={onDeleteGroup}>
+                          Remover grupo
+                        </Button>
+                        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={isUpdatingGroup} onClick={onSaveGroup}>
+                          Salvar grupo
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <InlineStatus compact>Selecione um grupo para editar.</InlineStatus>
                   )}
-                </div>
-              </SkillEditorSection>
-            )}
-          </div>
+                </CollapsibleCard>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <SkillEditorSection title="Novo grupo" subtitle="Crie uma categoria para organizar skills">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <input
-                  aria-label="Nome do novo grupo de skills"
-                  value={newGroupName}
-                  onChange={(event) => onNewGroupNameChange(event.target.value)}
-                  placeholder="Nome do grupo"
-                  style={inputStyle}
-                />
-                <textarea
-                  rows={3}
-                  aria-label="Descrição do novo grupo de skills"
-                  value={newGroupDescription}
-                  onChange={(event) => onNewGroupDescriptionChange(event.target.value)}
-                  placeholder="Descrição opcional"
-                  style={{ ...inputStyle, height: 'auto', minHeight: 86, resize: 'vertical', padding: '10px 12px' }}
-                />
-                <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled={!newGroupName.trim() || isCreatingGroup} onClick={onCreateGroup}>
-                  Criar grupo
-                </Button>
+                {selectedGroup && (
+                  <CollapsibleCard
+                    defaultExpanded={false}
+                    title="Skills neste grupo"
+                    subtitle="Associe ou remova skills deste grupo"
+                    right={<Chip className="lk-mono">{selectedGroupSkillCount}</Chip>}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {skills.length === 0 && <InlineStatus compact>Crie uma skill na Biblioteca antes de associar itens a este grupo.</InlineStatus>}
+                      {skills.map((skill) => {
+                        const checked = skill.groupId === selectedGroup.id;
+                        return (
+                          <div
+                            key={skill.id}
+                            style={{
+                              border: '1px solid var(--lk-border)',
+                              borderRadius: 8,
+                              padding: 12,
+                              background: checked ? 'var(--lk-panel)' : 'var(--lk-bg-2)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 12,
+                            }}
+                          >
+                            <Toggle
+                              on={checked}
+                              disabled={isUpdatingSkillGroup}
+                              ariaLabel={`${checked ? 'Remover' : 'Associar'} skill ${skill.name} ao grupo ${selectedGroup.name}`}
+                              onChange={(next) => onToggleSkill(skill, next)}
+                            />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div
+                                style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                              >
+                                {skill.name}
+                              </div>
+                              <div
+                                style={{
+                                  color: 'var(--lk-fg-3)',
+                                  fontSize: 11,
+                                  marginTop: 2,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {skill.description}
+                              </div>
+                            </div>
+                            {skill.groupId && skill.groupId !== selectedGroup.id && <Chip className="lk-mono">{skill.group?.name ?? 'outro grupo'}</Chip>}
+                          </div>
+                        );
+                      })}
+                      {skills.length > 0 && selectedGroupSkillCount === 0 && (
+                        <InlineStatus compact>Marque skills abaixo para associá-las a este grupo.</InlineStatus>
+                      )}
+                    </div>
+                  </CollapsibleCard>
+                )}
               </div>
-            </SkillEditorSection>
 
-            <SkillEditorSection title="Resumo">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Summary label="skills" value={skillsCount} />
-                <Summary label="grupos" value={groups.length} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <CollapsibleCard defaultExpanded title="Novo grupo" subtitle="Crie uma categoria para organizar skills">
+                  <div style={sectionBodyStyle}>
+                    <input
+                      aria-label="Nome do novo grupo de skills"
+                      value={newGroupName}
+                      onChange={(event) => onNewGroupNameChange(event.target.value)}
+                      placeholder="Nome do grupo"
+                      style={inputStyle}
+                    />
+                    <textarea
+                      rows={3}
+                      aria-label="Descrição do novo grupo de skills"
+                      value={newGroupDescription}
+                      onChange={(event) => onNewGroupDescriptionChange(event.target.value)}
+                      placeholder="Descrição opcional"
+                      style={{ ...inputStyle, height: 'auto', minHeight: 86, resize: 'vertical', padding: '10px 12px' }}
+                    />
+                    <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled={!newGroupName.trim() || isCreatingGroup} onClick={onCreateGroup}>
+                      Criar grupo
+                    </Button>
+                  </div>
+                </CollapsibleCard>
+
+                <CollapsibleCard defaultExpanded={false} title="Resumo" subtitle="Contagem de skills e grupos">
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Summary label="skills" value={skillsCount} />
+                    <Summary label="grupos" value={groups.length} />
+                  </div>
+                </CollapsibleCard>
               </div>
-            </SkillEditorSection>
+            </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

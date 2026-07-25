@@ -1,11 +1,14 @@
 import { connect } from 'node:net';
 
 const host = process.env.LILKA_DEV_SERVER_HOST ?? '127.0.0.1';
-const port = Number(process.env.LILKA_DEV_SERVER_PORT ?? 3000);
 const timeoutMs = Number(process.env.LILKA_DEV_SERVER_TIMEOUT_MS ?? 120_000);
 const pollIntervalMs = 250;
 const connectTimeoutMs = 1_000;
 const httpTimeoutMs = 2_000;
+
+function devServerPort(): number {
+  return Number(process.env.LILKA_DEV_SERVER_PORT ?? 3000);
+}
 
 export async function isPortOpen(targetHost: string, targetPort: number, timeout = connectTimeoutMs): Promise<boolean> {
   return new Promise((resolve) => {
@@ -27,6 +30,7 @@ export async function isPortOpen(targetHost: string, targetPort: number, timeout
 }
 
 export async function isServerReady(): Promise<boolean> {
+  const port = devServerPort();
   if (!(await isPortOpen(host, port))) {
     return false;
   }
@@ -43,6 +47,7 @@ export async function isServerReady(): Promise<boolean> {
 }
 
 async function waitForDevServer(): Promise<void> {
+  const port = devServerPort();
   const deadline = Date.now() + timeoutMs;
   const startedAt = Date.now();
   let lastProgressAt = startedAt;

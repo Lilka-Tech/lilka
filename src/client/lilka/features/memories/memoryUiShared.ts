@@ -80,11 +80,21 @@ export const memoryPanelStyle: CSSProperties = {
 
 export const memoryScrollStyle: CSSProperties = {
   flex: 1,
+  minHeight: 0,
   overflowY: 'auto',
-  padding: 16,
+  overflowX: 'hidden',
+};
+
+export const memoryContentStyle: CSSProperties = {
+  padding: '20px clamp(16px, 4vw, 28px)',
   display: 'flex',
   flexDirection: 'column',
-  gap: 12,
+  gap: 14,
+  minWidth: 0,
+  maxWidth: 820,
+  margin: '0 auto',
+  width: '100%',
+  boxSizing: 'border-box',
 };
 
 export const memoryCardStyle: CSSProperties = {

@@ -18,11 +18,11 @@ export class AcpProcessManager {
     private readonly logger: PinoLogger,
   ) {}
 
-  spawn(agent: AgentEntity, abortSignal?: AbortSignal): AcpProcess {
-    const command = agent.acpCommand;
+  spawn(agent: AgentEntity, abortSignal?: AbortSignal, overrides?: { command?: string; args?: string; env?: string }): AcpProcess {
+    const command = overrides?.command ?? agent.acpCommand;
     if (!command) throw new Error(`Agent ${agent.id} has no ACP command configured`);
-    const args = this.parseArgs(agent.acpArgs);
-    const env = { ...process.env, ...this.parseEnv(agent.acpEnv) };
+    const args = this.parseArgs(overrides?.args !== undefined ? overrides.args : agent.acpArgs);
+    const env = { ...process.env, ...this.parseEnv(overrides?.env !== undefined ? overrides.env : agent.acpEnv) };
 
     this.logger.info(`Spawning ACP process: ${command} ${args.join(' ')}`);
 

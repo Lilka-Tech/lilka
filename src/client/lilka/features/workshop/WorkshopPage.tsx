@@ -8,19 +8,16 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { AgenciesSidebar } from '@/client/lilka/features/chat/components/AgenciesSidebar';
-import { AgencyKanbanPane } from '@/client/lilka/features/chat/components/AgencyKanbanPane';
 import { AgentsSidebar } from '@/client/lilka/features/chat/components/AgentsSidebar';
 import { AgentConfigView } from '@/client/lilka/features/console/views/AgentsView/AgentConfigView';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
+import { AgencyWorkshopView } from '@/client/lilka/features/workshop/AgencyWorkshopView';
+import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
-// ─── Types ───────────────────────────────────────────────────────────────────
-
 type WorkshopTab = 'agents' | 'agencies';
-
-// ─── Styles ──────────────────────────────────────────────────────────────────
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -38,37 +35,6 @@ const bodyStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'row',
   overflow: 'hidden',
-};
-
-const sidebarStyle: CSSProperties = {
-  width: 260,
-  minWidth: 200,
-  maxWidth: 360,
-  borderRight: '1px solid var(--lk-border)',
-  background: 'var(--lk-panel)',
-  display: 'flex',
-  flexDirection: 'column',
-  overflow: 'hidden',
-};
-
-const sidebarHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '10px 12px',
-  borderBottom: '1px solid var(--lk-border)',
-};
-
-const sidebarTitleStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 700,
-  color: 'var(--lk-fg-2)',
-};
-
-const sidebarBodyStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflow: 'auto',
 };
 
 const mainStyle: CSSProperties = {
@@ -91,8 +57,6 @@ const statusBarStyle: CSSProperties = {
   margin: '10px 14px 0',
 };
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
 function getTabFromPath(pathname: string): WorkshopTab {
   const segments = pathname.split('/').filter(Boolean);
   if (segments[1] === 'agencies') return 'agencies';
@@ -109,14 +73,11 @@ function getDeleteMessage(agent: AgentResponse | null): string {
   return `Excluir "${name}"? Esta ação não pode ser desfeita.`;
 }
 
-// ─── Workshop Page ───────────────────────────────────────────────────────────
-
 export function WorkshopPage() {
   const location = useLocation();
   const { toast, showSuccess, showInfo, hideToast } = useToast();
   const [activeTab, setActiveTab] = useState<WorkshopTab>(() => getTabFromPath(location.pathname));
 
-  // Sync tab from URL on location changes
   useEffect(() => {
     const tabFromPath = getTabFromPath(location.pathname);
     if (tabFromPath !== activeTab) setActiveTab(tabFromPath);
@@ -124,17 +85,14 @@ export function WorkshopPage() {
 
   return (
     <div style={rootStyle}>
-      {/* Body — inline content per tab */}
       {activeTab === 'agents' ? <AgentsPanel toast={{ showSuccess, showInfo }} /> : <AgenciesPanel toast={{ showSuccess }} />}
-
       <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
 }
 
-// ─── Agents Panel ────────────────────────────────────────────────────────────
-
 function AgentsPanel({ toast }: { toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void } }) {
+  const { workshopSidebarHidden } = useWorkspaceChrome();
   const utils = trpc.useUtils();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agents = useMemo(() => agentsQuery.data ?? [], [agentsQuery.data]);
@@ -171,15 +129,20 @@ function AgentsPanel({ toast }: { toast: { showSuccess: (msg: string) => void; s
   return (
     <>
       <div style={bodyStyle}>
-        {/* Sidebar list */}
-        <aside style={sidebarStyle} aria-label="Lista de agentes">
-          <div style={sidebarHeaderStyle}>
-            <span style={sidebarTitleStyle}>Agentes ({agents.length})</span>
-            <Button variant="ghost" size="sm" iconOnly onClick={() => setNewAgentOpen(true)} aria-label="Novo agente" style={{ height: 26, width: 26 }}>
-              <Icon name="Plus" size="sm" />
-            </Button>
-          </div>
-          <div style={sidebarBodyStyle}>
+        {!workshopSidebarHidden ? (
+          <WorkspaceSidebar
+            title={`Agentes · ${agents.length}`}
+            icon="Agents"
+            ariaLabel="Lista de agentes"
+            minWidth={240}
+            maxWidth={400}
+            hideCollapseToggle
+            headerAccessory={
+              <Button variant="ghost" size="sm" iconOnly onClick={() => setNewAgentOpen(true)} aria-label="Novo agente" style={{ height: 28, width: 28 }}>
+                <Icon name="Plus" size="sm" />
+              </Button>
+            }
+          >
             <AgentsSidebar
               agents={agents}
               activeAgentId={activeAgentId}
@@ -187,10 +150,9 @@ function AgentsPanel({ toast }: { toast: { showSuccess: (msg: string) => void; s
               onNewAgent={() => setNewAgentOpen(true)}
               isLoading={agentsQuery.isLoading}
             />
-          </div>
-        </aside>
+          </WorkspaceSidebar>
+        ) : null}
 
-        {/* Detail / editing */}
         <main style={mainStyle} aria-label="Configuração do agente">
           {agentsQuery.isLoading && !hasAgents ? (
             <div style={emptyStyle}>
@@ -237,7 +199,7 @@ function AgentsPanel({ toast }: { toast: { showSuccess: (msg: string) => void; s
               <EmptyState
                 icon="Agents"
                 title="Crie um agente"
-                description="Agentes guardam modelo, prompt, permissões de tools e histórico de execuções."
+                description="Agentes guardam prompt, modelo ou ACP, permissões e histórico de execuções."
                 density="fill"
                 actions={[{ label: 'Criar agente', variant: 'primary', onClick: () => setNewAgentOpen(true) }]}
               />
@@ -275,10 +237,8 @@ function AgentsPanel({ toast }: { toast: { showSuccess: (msg: string) => void; s
   );
 }
 
-// ─── Agencies Panel ──────────────────────────────────────────────────────────
-
 function AgenciesPanel({ toast }: { toast: { showSuccess: (msg: string) => void } }) {
-  const { sidebarCollapsed, setSidebarCollapsed } = useWorkspaceChrome();
+  const { workshopSidebarHidden } = useWorkspaceChrome();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const agencies = useMemo(() => agenciesQuery.data ?? [], [agenciesQuery.data]);
   const [activeAgencyId, setActiveAgencyId] = useState<string | null>(null);
@@ -289,24 +249,26 @@ function AgenciesPanel({ toast }: { toast: { showSuccess: (msg: string) => void 
       if (activeAgencyId) setActiveAgencyId(null);
       return;
     }
-    // Keep the id returned by NewAgencyDialog selected while its invalidated
-    // query is still refetching. Otherwise the stale list immediately resets
-    // the central panel to its first workflow after a successful creation.
     if (!activeAgencyId) setActiveAgencyId(agencies[0]?.id ?? null);
   }, [activeAgencyId, agencies]);
 
   return (
     <>
       <div style={bodyStyle}>
-        {/* Sidebar list */}
-        <aside style={sidebarStyle} aria-label="Lista de agências">
-          <div style={sidebarHeaderStyle}>
-            <span style={sidebarTitleStyle}>Agências ({agencies.length})</span>
-            <Button variant="ghost" size="sm" iconOnly onClick={() => setNewAgencyOpen(true)} aria-label="Nova agência" style={{ height: 26, width: 26 }}>
-              <Icon name="Plus" size="sm" />
-            </Button>
-          </div>
-          <div style={sidebarBodyStyle}>
+        {!workshopSidebarHidden ? (
+          <WorkspaceSidebar
+            title={`Agências · ${agencies.length}`}
+            icon="Agency"
+            ariaLabel="Lista de agências"
+            minWidth={240}
+            maxWidth={400}
+            hideCollapseToggle
+            headerAccessory={
+              <Button variant="ghost" size="sm" iconOnly onClick={() => setNewAgencyOpen(true)} aria-label="Nova agência" style={{ height: 28, width: 28 }}>
+                <Icon name="Plus" size="sm" />
+              </Button>
+            }
+          >
             <AgenciesSidebar
               agencies={agencies}
               activeAgencyId={activeAgencyId}
@@ -314,18 +276,12 @@ function AgenciesPanel({ toast }: { toast: { showSuccess: (msg: string) => void 
               onNewAgency={() => setNewAgencyOpen(true)}
               isLoading={agenciesQuery.isLoading}
             />
-          </div>
-        </aside>
+          </WorkspaceSidebar>
+        ) : null}
 
-        {/* Detail / kanban */}
         <main style={mainStyle} aria-label="Configuração da agência">
           {activeAgencyId ? (
-            <AgencyKanbanPane
-              agencyId={activeAgencyId}
-              isSidebarCollapsed={sidebarCollapsed}
-              onExpandSidebar={() => setSidebarCollapsed(false)}
-              onAgencyDeleted={() => setActiveAgencyId(null)}
-            />
+            <AgencyWorkshopView agencyId={activeAgencyId} onAgencyDeleted={() => setActiveAgencyId(null)} />
           ) : (
             <div style={emptyStyle}>
               {agenciesQuery.isLoading ? (
@@ -334,14 +290,11 @@ function AgenciesPanel({ toast }: { toast: { showSuccess: (msg: string) => void 
                 <EmptyState
                   icon="Agency"
                   title="Crie uma agência"
-                  description="Agências organizam etapas executáveis, responsáveis e histórico de execuções."
+                  description="Agências definem etapas, responsáveis e contratos de saída. Execuções acontecem nos projetos vinculados."
                   density="fill"
                   role="status"
-                >
-                  <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setNewAgencyOpen(true)}>
-                    Criar agência
-                  </Button>
-                </EmptyState>
+                  actions={[{ label: 'Criar agência', variant: 'primary', onClick: () => setNewAgencyOpen(true) }]}
+                />
               )}
             </div>
           )}

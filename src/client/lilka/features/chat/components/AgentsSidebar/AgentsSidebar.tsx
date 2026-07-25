@@ -21,17 +21,48 @@ export interface AgentsSidebarProps {
   isLoading?: boolean;
 }
 
+type AgentFilter = 'all' | AgentSidebarGroupId;
+
 const groupMeta: Record<AgentSidebarGroupId, { label: string }> = {
-  lilka: { label: 'Assistentes Lilka' },
-  user: { label: 'Agentes LLM' },
-  acp: { label: 'ACP externo' },
   system: { label: 'Sistema' },
+  user: { label: 'Meus Agentes' },
+  acp: { label: 'ACP externo' },
 };
 
-const groupOrder: AgentSidebarGroupId[] = ['lilka', 'user', 'acp', 'system'];
+const groupOrder: AgentSidebarGroupId[] = ['system', 'user', 'acp'];
+
+const FILTER_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
+  { id: 'all', label: 'Todos' },
+  { id: 'user', label: 'Meus' },
+  { id: 'system', label: 'Sistema' },
+  { id: 'acp', label: 'ACP' },
+];
+
+const filterRowStyle = {
+  display: 'flex',
+  flexWrap: 'wrap' as const,
+  gap: 6,
+  padding: '0 8px 6px',
+};
+
+function filterChipStyle(active: boolean) {
+  return {
+    height: 24,
+    padding: '0 8px',
+    borderRadius: 999,
+    border: `1px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+    background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
+    color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
+    fontSize: 11,
+    fontWeight: 600,
+    cursor: 'pointer',
+    fontFamily: 'var(--lk-ff)',
+  };
+}
 
 export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading }: AgentsSidebarProps) {
   const [query, setQuery] = useState('');
+  const [groupFilter, setGroupFilter] = useState<AgentFilter>('all');
   const [collapsedGroups, setCollapsedGroups] = useState<Set<AgentSidebarGroupId>>(new Set());
 
   const toggleGroup = (id: AgentSidebarGroupId) => {
@@ -46,16 +77,22 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = agents.filter((a) => {
+      if (groupFilter !== 'all' && classifyAgentGroup(a) !== groupFilter) return false;
       if (!q) return true;
-      return a.name.toLowerCase().includes(q) || (a.description ?? '').toLowerCase().includes(q);
+      return a.name.toLowerCase().includes(q) || (a.displayName ?? '').toLowerCase().includes(q) || (a.description ?? '').toLowerCase().includes(q);
     });
     const duplicateNames = findDuplicateAgentNames(filtered);
     const sorted = [...filtered].sort((a, b) => {
       const groupA = groupOrder.indexOf(classifyAgentGroup(a));
       const groupB = groupOrder.indexOf(classifyAgentGroup(b));
       if (groupA !== groupB) return groupA - groupB;
-      return a.name.localeCompare(b.name);
+      return getAgentListLabel(a).localeCompare(getAgentListLabel(b));
     });
+
+    if (groupFilter !== 'all') {
+      return [{ id: groupFilter, agents: sorted, duplicateNames }];
+    }
+
     return groupOrder
       .map((id) => ({
         id,
@@ -63,7 +100,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
         duplicateNames,
       }))
       .filter((group) => group.agents.length > 0);
-  }, [agents, query]);
+  }, [agents, groupFilter, query]);
 
   const filteredCount = grouped.reduce((count, group) => count + group.agents.length, 0);
 
@@ -75,53 +112,67 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar agentes…"
+            placeholder="Buscar por nome ou descrição…"
             style={{ ...inputStyle, paddingLeft: 26, minHeight: 32, fontSize: 12 }}
             aria-label="Buscar agentes"
           />
         </div>
       </div>
 
-      <div style={{ padding: '4px 6px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 0 }}>
+      <fieldset style={{ ...filterRowStyle, border: 'none', margin: 0, padding: '0 8px 6px' }} aria-label="Filtrar agentes">
+        {FILTER_OPTIONS.map((option) => {
+          const active = groupFilter === option.id;
+          return (
+            <button key={option.id} type="button" aria-pressed={active} onClick={() => setGroupFilter(option.id)} style={filterChipStyle(active)}>
+              {option.label}
+            </button>
+          );
+        })}
+      </fieldset>
+
+      <div style={{ padding: '0 6px 6px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 0 }}>
         {grouped.map((group) => {
-          const isCollapsed = !query && collapsedGroups.has(group.id);
+          const isCollapsed = groupFilter === 'all' && !query && collapsedGroups.has(group.id);
+          const showGroupHeader = groupFilter === 'all';
           return (
             <div key={group.id} style={{ display: 'flex', flexDirection: 'column', gap: 0, marginBottom: 4 }}>
-              <button
-                type="button"
-                onClick={() => toggleGroup(group.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  padding: '5px 8px',
-                  border: 'none',
-                  background: 'none',
-                  cursor: 'pointer',
-                  color: 'var(--lk-fg-3)',
-                  fontSize: 10,
-                  fontWeight: 650,
-                  letterSpacing: 0.2,
-                  borderRadius: 4,
-                  transition: 'background 100ms',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--lk-accent-soft)')}
-                onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
-              >
-                <Icon
-                  name="Chev"
-                  size="sm"
+              {showGroupHeader ? (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
                   style={{
-                    color: 'var(--lk-fg-4)',
-                    transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
-                    transition: 'transform 120ms',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '5px 8px',
+                    border: 'none',
+                    background: 'none',
+                    cursor: 'pointer',
+                    color: 'var(--lk-fg-3)',
+                    fontSize: 10,
+                    fontWeight: 650,
+                    letterSpacing: 0.2,
+                    borderRadius: 4,
+                    transition: 'background 100ms',
                   }}
-                />
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>
-                  {groupMeta[group.id].label}
-                </span>
-                <Chip style={{ height: 16, fontSize: 9.5, padding: '0 5px' }}>{group.agents.length}</Chip>
-              </button>
+                  onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--lk-accent-soft)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
+                >
+                  <Icon
+                    name="Chev"
+                    size="sm"
+                    style={{
+                      color: 'var(--lk-fg-4)',
+                      transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
+                      transition: 'transform 120ms',
+                    }}
+                  />
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>
+                    {groupMeta[group.id].label}
+                  </span>
+                  <Chip style={{ height: 16, fontSize: 9.5, padding: '0 5px' }}>{group.agents.length}</Chip>
+                </button>
+              ) : null}
               {!isCollapsed &&
                 group.agents.map((agent) => (
                   <EntityListItem
@@ -129,7 +180,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
                     emoji={agent.emoji}
                     fallbackEmoji="🤖"
                     fallbackIcon={group.id === 'acp' ? 'Terminal' : group.id === 'system' ? 'Settings' : 'Agents'}
-                    showAvatar={false}
+                    showAvatar
                     name={getAgentListLabel(agent)}
                     typeLabel={getAgentSidebarTypeLabel(agent)}
                     meta={getAgentSidebarMeta(agent, group.duplicateNames)}
@@ -145,7 +196,7 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
 
         {!isLoading && filteredCount === 0 && (
           <div style={{ padding: 14, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query ? 'Nenhum agente encontrado.' : 'Nenhum agente ainda. Crie um agente LLM ou ACP externo.'}
+            {query || groupFilter !== 'all' ? 'Nenhum agente corresponde aos filtros.' : 'Nenhum agente ainda. Crie um agente LLM ou ACP externo.'}
           </div>
         )}
       </div>

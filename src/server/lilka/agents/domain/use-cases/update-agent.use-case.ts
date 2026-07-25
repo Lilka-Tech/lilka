@@ -8,6 +8,8 @@ import { AgentRepository } from '../repositories/agent.repository';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
+  acpProviderId?: string | null;
+  fallbackAcpProviderIds?: UUID[] | DeepPartial<UUID[]>;
 };
 
 @Injectable()
@@ -23,10 +25,12 @@ export class UpdateAgentUseCase {
 
     const currentAgent = await this.agentRepository.findAgentById(id);
     const normalizedData = this.normalizeAcpAgent(currentAgent, data);
-    const { modelId, ...agentData } = normalizedData;
+    const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.updateAgent(id, {
       ...agentData,
       ...(modelId !== undefined ? { model: modelId ? { id: modelId } : null } : {}),
+      ...(acpProviderId !== undefined ? { acpProvider: acpProviderId ? { id: acpProviderId } : null } : {}),
+      ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
 
     this.logger.info(`Agent with id ${id} updated`);
@@ -42,7 +46,8 @@ export class UpdateAgentUseCase {
   private normalizeAcpAgent(currentAgent: AgentEntity, data: AgentMutationData): AgentMutationData {
     const nextType = data.type ?? currentAgent.type;
     const nextAcpCommand = data.acpCommand !== undefined ? data.acpCommand : currentAgent.acpCommand;
-    const usesExternalAcp = nextType === AgentType.ACP || Boolean(nextAcpCommand);
+    const nextAcpProviderId = data.acpProviderId !== undefined ? data.acpProviderId : (currentAgent.acpProvider?.id ?? null);
+    const usesExternalAcp = nextType === AgentType.ACP || Boolean(nextAcpCommand) || Boolean(nextAcpProviderId);
     if (!usesExternalAcp) return data;
 
     return {

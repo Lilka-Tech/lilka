@@ -1,4 +1,4 @@
-import { Card } from '@/client/lilka/components/molecules/Card';
+import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
@@ -22,7 +22,7 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
   const formatter = new Intl.NumberFormat('pt-BR');
 
   return (
-    <Card title="Uso (últimos 7 dias)" pad={false}>
+    <CollapsibleCard defaultExpanded={false} title="Uso (últimos 7 dias)" pad={false}>
       {usageQuery.isLoading ? (
         <div style={{ padding: 12 }}>
           <InlineStatus compact>Carregando uso dos últimos 7 dias.</InlineStatus>
@@ -54,6 +54,6 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
           </div>
         </>
       )}
-    </Card>
+    </CollapsibleCard>
   );
 }

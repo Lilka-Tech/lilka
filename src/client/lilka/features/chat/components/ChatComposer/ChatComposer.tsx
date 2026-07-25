@@ -6,6 +6,7 @@ import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
+import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
 import { type ChatMode, ChatModeSelector } from './ChatModeSelector';
 
@@ -37,6 +38,8 @@ export interface ChatComposerProps {
   modeEntities?: Array<{ id: string; name: string; emoji?: string | null }>;
   selectedModeEntityId?: string | null;
   onModeEntityChange?: (id: string) => void;
+  acpProvider?: { id: string; name: string; command: string } | null;
+  acpAgentId?: string | null;
 }
 
 function _extractExtension(name: string): string {
@@ -63,6 +66,8 @@ export function ChatComposer({
   modeEntities = [],
   selectedModeEntityId = null,
   onModeEntityChange,
+  acpProvider = null,
+  acpAgentId = null,
 }: ChatComposerProps) {
   const [internalText, setInternalText] = useState('');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
@@ -167,6 +172,11 @@ export function ChatComposer({
               {attachments.map((a) => (
                 <FileAttachmentChip key={a.id} name={a.name} extension={a.extension} onRemove={() => removeAttachment(a.id)} />
               ))}
+            </div>
+          )}
+          {acpProvider && acpAgentId && (
+            <div style={{ marginBottom: 6 }}>
+              <AcpOptionsBar agentId={acpAgentId} acpProvider={acpProvider} />
             </div>
           )}
           <textarea

@@ -90,7 +90,10 @@ export interface WorkspaceSidebarProps {
   maxWidth?: number;
   headerAccessory?: ReactNode;
   ariaLabel?: string;
+  /** Hides the entire header row, including the collapse toggle. */
   hideHeader?: boolean;
+  /** Hides only the collapse toggle while keeping title/accessory visible. */
+  hideCollapseToggle?: boolean;
 }
 
 function clampWidth(width: number, minWidth: number, maxWidth: number): number {
@@ -107,18 +110,15 @@ export function WorkspaceSidebar({
   headerAccessory,
   ariaLabel = 'Menu principal',
   hideHeader = false,
+  hideCollapseToggle = false,
 }: WorkspaceSidebarProps) {
   const { mode } = useAppMode();
   const { sidebarCollapsed: sharedSidebarCollapsed, sidebarWidths, setSidebarWidth, toggleSidebarCollapsed } = useWorkspaceChrome();
   const dragStartRef = useRef<{ x: number; width: number } | null>(null);
   const [resizing, setResizing] = useState(false);
 
-  // `sidebarCollapsed` is shared global chrome state driven by this component's own
-  // internal toggle button. When `hideHeader` is set there is no internal toggle to
-  // expand it back, so this instance's visibility is controlled entirely by its
-  // caller (e.g. an external topbar toggle) — ignore the shared collapsed state here
-  // to avoid getting stuck at the 56px rail with hidden content.
-  const sidebarCollapsed = hideHeader ? false : sharedSidebarCollapsed;
+  // When `hideCollapseToggle` is set, visibility is controlled externally (e.g. titlebar).
+  const sidebarCollapsed = hideHeader || hideCollapseToggle ? false : sharedSidebarCollapsed;
 
   const expandedSidebarWidth = clampWidth(sidebarWidths[mode] ?? expandedWidth, minWidth, maxWidth);
   const width = sidebarCollapsed ? 56 : expandedSidebarWidth;
@@ -183,18 +183,20 @@ export function WorkspaceSidebar({
     <aside className="lk-workspace-sidebar" style={{ ...sidebarStyle, width }} aria-label={ariaLabel}>
       {!hideHeader && (
         <div style={sidebarCollapsed ? collapsedHeaderStyle : headerStyle}>
-          <Tooltip label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}>
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              aria-label={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
-              aria-expanded={!sidebarCollapsed}
-              onClick={toggleSidebarCollapsed}
-            >
-              <Icon name="Menu" size="sm" />
-            </Button>
-          </Tooltip>
+          {!hideCollapseToggle ? (
+            <Tooltip label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}>
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                aria-label={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+                aria-expanded={!sidebarCollapsed}
+                onClick={toggleSidebarCollapsed}
+              >
+                <Icon name="Menu" size="sm" />
+              </Button>
+            </Tooltip>
+          ) : null}
           {!sidebarCollapsed && (
             <div style={titleStyle}>
               {icon && <Icon name={icon} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />}
