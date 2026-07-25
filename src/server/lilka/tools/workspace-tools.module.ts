@@ -4,7 +4,6 @@ import { AgencyModule } from '../agencies/agencies.module';
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
-import { GoalsModule } from '../goals/goals.module';
 import { ImprovementsModule } from '../improvements/improvements.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
@@ -24,7 +23,6 @@ import { AgencyTools } from './outbound/tools/lilka/agency.tools';
 import { AgentTools } from './outbound/tools/lilka/agent.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
 import { ConversationTools } from './outbound/tools/lilka/conversation.tools';
-import { GoalTools } from './outbound/tools/lilka/goal.tools';
 import { ImprovementTools } from './outbound/tools/lilka/improvement.tools';
 import { McpTools } from './outbound/tools/lilka/mcp.tools';
 import { MemoryTools } from './outbound/tools/lilka/memory.tools';
@@ -53,7 +51,6 @@ import { ToolsModule } from './tools.module';
     SkillsModule,
     McpsModule,
     MemoriesModule,
-    GoalsModule,
     ImprovementsModule,
     NotificationsModule,
     TasksModule,
@@ -76,7 +73,6 @@ import { ToolsModule } from './tools.module';
     ScheduleTools,
     TaskTools,
     ConversationTools,
-    GoalTools,
     ImprovementTools,
     ValidationTools,
     WorkspaceToolsMappers,

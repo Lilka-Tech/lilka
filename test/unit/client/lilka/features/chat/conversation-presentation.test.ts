@@ -20,14 +20,12 @@ function conversation(title: string): ConversationListItemResponse {
 describe('conversationPresentation', () => {
   it('detects known placeholder titles', () => {
     expect(isPlaceholderConversation(conversation('Nova conversa'))).toBe(true);
-    expect(isPlaceholderConversation(conversation('Nova meta'))).toBe(true);
     expect(isPlaceholderConversation(conversation('Chat com Assistente Geral'))).toBe(true);
     expect(isPlaceholderConversation(conversation('Revisar PR #42'))).toBe(false);
   });
 
   it('labels placeholder rows distinctly', () => {
     expect(placeholderStatusLabel(conversation('Nova conversa'))).toBe('Vazia');
-    expect(placeholderStatusLabel(conversation('Nova meta'))).toBe('Meta');
     expect(placeholderStatusLabel(conversation('Deploy checklist'))).toBeNull();
   });
 

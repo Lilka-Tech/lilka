@@ -102,7 +102,8 @@ export type AssistantDomainStreamChunk =
   | { type: 'finish'; finishReason?: string; totalUsage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
   | { type: 'finish-step'; finishReason?: string; usage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
   | { type: 'error'; error: unknown }
-  | { type: 'stream-event'; eventType: string };
+  | { type: 'stream-event'; eventType: string }
+  | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp' };
 
 export type MessageStreamChunk = AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent;
 

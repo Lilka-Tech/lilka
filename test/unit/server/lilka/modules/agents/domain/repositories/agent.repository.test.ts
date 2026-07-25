@@ -27,8 +27,17 @@ describe('AgentRepositoryAdapter', () => {
     const modelRepository = {
       find: mock(async () => []),
     };
+    const acpProviderRepository = {
+      find: mock(async () => []),
+    };
 
-    const repository = new AgentRepositoryAdapter(agentRepository as any, permissionRepository as any, modelRepository as any, createPinoLoggerMock() as any);
+    const repository = new AgentRepositoryAdapter(
+      agentRepository as any,
+      permissionRepository as any,
+      modelRepository as any,
+      acpProviderRepository as any,
+      createPinoLoggerMock() as any,
+    );
 
     const result = await repository.createAgent({
       name: 'Agent',
@@ -73,8 +82,17 @@ describe('AgentRepositoryAdapter', () => {
     const modelRepository = {
       find: mock(async () => []),
     };
+    const acpProviderRepository = {
+      find: mock(async () => []),
+    };
 
-    const repository = new AgentRepositoryAdapter(agentRepository as any, permissionRepository as any, modelRepository as any, createPinoLoggerMock() as any);
+    const repository = new AgentRepositoryAdapter(
+      agentRepository as any,
+      permissionRepository as any,
+      modelRepository as any,
+      acpProviderRepository as any,
+      createPinoLoggerMock() as any,
+    );
 
     const result = await repository.updateAgent('agent-1' as any, {
       name: 'Updated',

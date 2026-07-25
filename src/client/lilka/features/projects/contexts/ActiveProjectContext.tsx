@@ -31,6 +31,7 @@ function toHarnessAgent(agent: AgentResponse): ProjectHarnessAgent {
     name: agent.name,
     description: agent.description ?? null,
     emoji: agent.emoji ?? null,
+    acpProvider: agent.acpProvider ?? null,
   };
 }
 

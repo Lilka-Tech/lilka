@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ImprovementsView, type ImprovementViewTab, improvementViewTabs } from '@/client/lilka/features/console/views/ImprovementsView';
 import { HarnessSection } from '../../components/HarnessSection';
 
 export function ProjectImprovementsSection() {
-  const [tab, setTab] = useState<ImprovementViewTab>('proposals');
+  const [searchParams] = useSearchParams();
+  const initialProposalId = searchParams.get('proposal');
+  const [tab, setTab] = useState<ImprovementViewTab>(initialProposalId ? 'proposals' : 'proposals');
 
   return (
     <HarnessSection
@@ -16,7 +19,7 @@ export function ProjectImprovementsSection() {
       activeTab={tab}
       onTabChange={(id) => setTab(id as ImprovementViewTab)}
     >
-      <ImprovementsView embedded activeTab={tab} />
+      <ImprovementsView embedded activeTab={tab} initialProposalId={initialProposalId} />
     </HarnessSection>
   );
 }

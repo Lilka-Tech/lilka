@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, In, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -21,6 +22,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
   private readonly agentRelations = [
     'model',
     'model.provider',
+    'acpProvider',
     'toolCallPermissions',
     'toolCallPermissions.tool',
     'toolCallPermissions.tool.group',
@@ -36,6 +38,8 @@ export class AgentRepositoryAdapter implements AgentRepository {
     private readonly toolCallPermissionRepository: Repository<ToolCallPermissionEntity>,
     @InjectRepository(ModelEntity)
     private readonly modelRepository: Repository<ModelEntity>,
+    @InjectRepository(AcpProviderEntity)
+    private readonly acpProviderRepository: Repository<AcpProviderEntity>,
     @InjectPinoLogger(AgentRepository.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -45,6 +49,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
 
     const agents = await this.repository.find({ relations: [...this.agentRelations] });
     await this.hydrateFallbackModels(agents);
+    await this.hydrateFallbackAcpProviders(agents);
 
     this.logger.info(`Found ${agents.length} agents`);
 
@@ -65,6 +70,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
     }
 
     await this.hydrateFallbackModels([agent]);
+    await this.hydrateFallbackAcpProviders([agent]);
 
     this.logger.info(`Agent with id ${id} found`);
 
@@ -82,6 +88,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
     });
 
     await this.hydrateFallbackModels(agents);
+    await this.hydrateFallbackAcpProviders(agents);
 
     this.logger.info(`Found ${agents.length} agents by ids`);
 
@@ -171,6 +178,23 @@ export class AgentRepositoryAdapter implements AgentRepository {
 
     for (const agent of agents) {
       agent.fallbackModels = (agent.fallbackModelIds ?? []).map((id) => modelById.get(id)).filter((model): model is ModelEntity => Boolean(model));
+    }
+  }
+
+  private async hydrateFallbackAcpProviders(agents: AgentEntity[]): Promise<void> {
+    const fallbackIds = [...new Set(agents.flatMap((agent) => agent.fallbackAcpProviderIds ?? []))];
+    if (fallbackIds.length === 0) {
+      for (const agent of agents) agent.fallbackAcpProviders = [];
+      return;
+    }
+
+    const providers = await this.acpProviderRepository.find({
+      where: { id: In(fallbackIds as UUID[]) },
+    });
+    const providerById = new Map(providers.map((p) => [p.id, p]));
+
+    for (const agent of agents) {
+      agent.fallbackAcpProviders = (agent.fallbackAcpProviderIds ?? []).map((id) => providerById.get(id)).filter((p): p is AcpProviderEntity => Boolean(p));
     }
   }
 

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Card } from '@/client/lilka/components/molecules/Card';
+import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
@@ -23,7 +23,7 @@ export function AgentUsedByCard({ agentId }: AgentUsedByCardProps) {
   }, [agencies, agentId]);
 
   return (
-    <Card title="Usado por" subtitle="Agências que invocam este agente">
+    <CollapsibleCard defaultExpanded={false} title="Usado por" subtitle="Agências que invocam este agente">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {agenciesQuery.isLoading ? <InlineStatus compact>Carregando agências vinculadas a este agente.</InlineStatus> : null}
         {agenciesQuery.isError ? (
@@ -63,6 +63,6 @@ export function AgentUsedByCard({ agentId }: AgentUsedByCardProps) {
           </div>
         ))}
       </div>
-    </Card>
+    </CollapsibleCard>
   );
 }

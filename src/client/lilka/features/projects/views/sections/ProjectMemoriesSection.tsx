@@ -12,7 +12,7 @@ import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-typ
 import { HarnessSection } from '../../components/HarnessSection';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessSyncBarStyle } from '../../harnessUiShared';
-import { projectWorkspacePath } from '../../projectWorkspaceStorage';
+import { projectWorkspacePath, scrollToHarnessSection } from '../../projectWorkspaceStorage';
 import { projectSyncOrchestrator } from '../../sync/ProjectSyncOrchestrator';
 import { useProjectSync } from '../../sync/useProjectSync';
 
@@ -78,10 +78,6 @@ function getSyncVisual(phase: string, isDirty: boolean, isSyncing: boolean): Syn
     color: 'var(--lk-ok)',
     bgColor: 'color-mix(in oklab, var(--lk-ok) 12%, transparent)',
   };
-}
-
-function scrollToHarnessSection(sectionId: string) {
-  document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 export function ProjectMemoriesSection() {

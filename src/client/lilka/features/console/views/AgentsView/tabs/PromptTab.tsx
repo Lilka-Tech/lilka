@@ -12,10 +12,12 @@ export interface PromptTabProps {
 }
 
 const rootStyle: CSSProperties = {
-  height: '100%',
-  padding: 20,
-  overflow: 'auto',
+  padding: '20px clamp(16px, 4vw, 28px)',
   minWidth: 0,
+  maxWidth: 820,
+  margin: '0 auto',
+  width: '100%',
+  boxSizing: 'border-box',
 };
 
 const promptEditorCss = `

@@ -17,9 +17,10 @@ export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
 
-/** Shown on the right side of the unified top bar — Workshop + Marketplace. */
+/** Shown on the right side of the unified top bar — Workshop, Console and Marketplace. */
 export const ELECTRON_TITLEBAR_ACTION_ITEMS: readonly AppModeNavItem[] = [
   { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
+  { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
 

@@ -17,7 +17,6 @@ function buildOrchestrator() {
     scheduleTools: { registerAll: mock(() => {}) },
     taskTools: { registerAll: mock(() => {}) },
     conversationTools: { registerAll: mock(() => {}) },
-    goalTools: { registerAll: mock(() => {}) },
     improvementTools: { registerAll: mock(() => {}) },
     validationTools: { registerAll: mock(() => {}) },
   };
@@ -37,7 +36,6 @@ function buildOrchestrator() {
     toolGroups.scheduleTools as any,
     toolGroups.taskTools as any,
     toolGroups.conversationTools as any,
-    toolGroups.goalTools as any,
     toolGroups.improvementTools as any,
     toolGroups.validationTools as any,
   );

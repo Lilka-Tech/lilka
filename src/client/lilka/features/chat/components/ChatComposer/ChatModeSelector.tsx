@@ -1,6 +1,6 @@
 import { type CSSProperties } from 'react';
 
-export type ChatMode = 'meta' | 'agent' | 'agency';
+export type ChatMode = 'agent' | 'agency';
 
 export interface ChatModeSelectorProps {
   mode: ChatMode;
@@ -55,7 +55,6 @@ const wrapperStyle: CSSProperties = {
 };
 
 const _MODE_LABELS: Record<ChatMode, string> = {
-  meta: 'Meta',
   agent: 'Agente',
   agency: 'Agência',
 };
@@ -70,11 +69,10 @@ export function ChatModeSelector({ mode, onModeChange, entities, selectedEntityI
         aria-label="Tipo de conversa"
         title="Tipo de conversa"
       >
-        <option value="meta">Meta</option>
         <option value="agent">Agente</option>
         <option value="agency">Agência</option>
       </select>
-      {mode !== 'meta' && entities.length > 0 && (
+      {entities.length > 0 && (
         <select
           value={selectedEntityId ?? ''}
           onChange={(e) => onEntityChange(e.target.value)}

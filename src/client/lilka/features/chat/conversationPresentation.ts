@@ -3,7 +3,7 @@ import type { ConversationListItemResponse } from '@/server/lilka/conversations/
 type ConversationTitleInput = Pick<ConversationListItemResponse, 'title'>;
 type ConversationPickInput = ConversationTitleInput & Pick<ConversationListItemResponse, 'id'>;
 
-const PLACEHOLDER_TITLES = new Set(['nova conversa', 'nova meta', 'sem título', 'conversa sem título']);
+const PLACEHOLDER_TITLES = new Set(['nova conversa', 'sem título', 'conversa sem título']);
 
 /** Titles created before the first message or by harness shortcuts. */
 export function isPlaceholderConversation(conversation: ConversationTitleInput): boolean {
@@ -16,8 +16,6 @@ export function isPlaceholderConversation(conversation: ConversationTitleInput):
 
 export function placeholderStatusLabel(conversation: ConversationTitleInput): string | null {
   if (!isPlaceholderConversation(conversation)) return null;
-  const normalized = conversation.title.trim().toLowerCase();
-  if (normalized === 'nova meta') return 'Meta';
   return 'Vazia';
 }
 

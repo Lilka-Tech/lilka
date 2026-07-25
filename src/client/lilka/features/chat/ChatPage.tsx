@@ -22,7 +22,6 @@ import { type ChatAction, ChatActionsMenu } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment } from './components/ChatComposer';
 import { type ChatMode, ChatModeSelector, type ChatModeSelectorProps } from './components/ChatComposer/ChatModeSelector';
 import { ChatSidebar } from './components/ChatSidebar';
-import { GoalCreateForm } from './components/GoalCreateForm';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
@@ -46,7 +45,7 @@ const modeSwitcherBoxStyle: CSSProperties = {
 const hintTextStyle: CSSProperties = { fontSize: 12.5, color: 'var(--lk-fg-3)', textAlign: 'center', padding: '8px 0' };
 
 /**
- * ModeSwitcherRow — thin bar hosting the agent/agency/meta type dropdown
+ * ModeSwitcherRow — thin bar hosting the agent/agency type dropdown
  * (`ChatModeSelector`), docked directly above the composer/form area. Used
  * by both `EmptyState` and `ActiveChatPane` so the control sits in the same
  * relative position (and behaves the same way) regardless of which pane is
@@ -72,7 +71,13 @@ function BottomFormDock({ children }: { children: ReactNode }) {
   );
 }
 
-type ChatAgent = { id: string; name: string; description?: string | null; emoji?: string | null };
+type ChatAgent = {
+  id: string;
+  name: string;
+  description?: string | null;
+  emoji?: string | null;
+  acpProvider?: { id: string; name: string; command: string; args?: string[]; envData?: Record<string, string> | null } | null;
+};
 type ChatAgency = {
   id: string;
   name: string;
@@ -473,11 +478,6 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
         onDraftValueChange={(text) => setDraft('new', text, getDraft('new').attachments)}
         draftAttachments={getDraft('new').attachments}
         onDraftAttachmentsChange={(attachments) => setDraft('new', getDraft('new').text, attachments)}
-        onGoalCreated={() => {
-          showSuccess('Meta criada e iniciada');
-          clearDraft('new');
-        }}
-        onGoalError={showError}
         onAgencyTaskCreated={handleAgencyTaskCreated}
         onAgencyTaskError={showError}
       />
@@ -628,7 +628,7 @@ function ActiveChatPane({
   }, [conversation.kind, agency]);
 
   // 03.7 — the type dropdown lets any open conversation start a side-quest
-  // (agent/agency/meta) without leaving the pane. Defaults to the
+  // (agent/agency) without leaving the pane. Defaults to the
   // conversation's own kind so the default render is exactly the pre-existing
   // composer; only diverges once the user actively switches mode or entity.
   const [composerMode, setComposerMode] = useState<ChatMode>(conversation.kind === ConversationKind.AGENCY ? 'agency' : 'agent');
@@ -743,19 +743,17 @@ function ActiveChatPane({
         </div>
       )}
 
-      <ModeSwitcherRow
-        mode={composerMode}
-        onModeChange={setComposerMode}
-        entities={composerMode === 'agency' ? agencies : composerMode === 'agent' && conversation.kind !== ConversationKind.AGENT ? agents : []}
-        selectedEntityId={composerMode === 'agency' ? quickAgencyId : composerMode === 'agent' ? quickAgentId : null}
-        onEntityChange={composerMode === 'agency' ? setQuickAgencyId : handleQuickAgentEntityChange}
-      />
+      {!(conversation.kind === ConversationKind.AGENT && composerMode === 'agent') && (
+        <ModeSwitcherRow
+          mode={composerMode}
+          onModeChange={setComposerMode}
+          entities={composerMode === 'agency' ? agencies : composerMode === 'agent' && conversation.kind !== ConversationKind.AGENT ? agents : []}
+          selectedEntityId={composerMode === 'agency' ? quickAgencyId : composerMode === 'agent' ? quickAgentId : null}
+          onEntityChange={composerMode === 'agency' ? setQuickAgencyId : handleQuickAgentEntityChange}
+        />
+      )}
 
-      {composerMode === 'meta' ? (
-        <BottomFormDock>
-          <GoalCreateForm conversationId={conversation.id} onCreated={() => onToastSuccess('Meta criada e iniciada')} onError={onToastError} />
-        </BottomFormDock>
-      ) : composerMode === 'agency' ? (
+      {composerMode === 'agency' ? (
         <BottomFormDock>
           {quickAgencyId ? (
             <AgencyTaskCreateForm
@@ -800,6 +798,13 @@ function ActiveChatPane({
           selectedAgentId={selectedAgentId}
           onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
           agentPickerLabel="Responder com"
+          chatMode={composerMode}
+          onChatModeChange={setComposerMode}
+          modeEntities={[]}
+          selectedModeEntityId={null}
+          onModeEntityChange={handleQuickAgentEntityChange}
+          acpProvider={(selectedAssistant as ChatAgent)?.acpProvider ?? null}
+          acpAgentId={selectedAssistant?.id ?? null}
         />
       ) : (
         // Side-quest: "agent" mode picked while viewing a non-agent conversation.
@@ -835,8 +840,6 @@ interface EmptyStateProps {
   onDraftValueChange: (value: string) => void;
   draftAttachments: ChatComposerAttachment[];
   onDraftAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
-  onGoalCreated: () => void;
-  onGoalError: (message: string) => void;
   /** 03.7/03.2-T2 — agency conversations are only created once a task is actually submitted. */
   onAgencyTaskCreated: (agencyId: string, task: TaskLike) => void | Promise<void>;
   onAgencyTaskError: (message: string) => void;
@@ -844,10 +847,9 @@ interface EmptyStateProps {
 
 /**
  * EmptyState — centered "new conversation" experience. The type dropdown
- * (agent / agency / meta) fully swaps the rendered form (03.7): `agent` keeps
+ * (agent / agency) fully swaps the rendered form (03.7): `agent` keeps
  * the standard composer, `agency` renders `AgencyTaskCreateForm` (a
- * conversation is only created once a real task is submitted — 03.2-T2),
- * and `meta` renders `GoalCreateForm`.
+ * conversation is only created once a real task is submitted — 03.2-T2).
  */
 function EmptyState({
   onSend,
@@ -862,8 +864,6 @@ function EmptyState({
   onDraftValueChange,
   draftAttachments,
   onDraftAttachmentsChange,
-  onGoalCreated,
-  onGoalError,
   onAgencyTaskCreated,
   onAgencyTaskError,
 }: EmptyStateProps) {
@@ -922,11 +922,7 @@ function EmptyState({
 
       <ModeSwitcherRow mode={mode} onModeChange={setMode} entities={entities} selectedEntityId={selectedEntityId} onEntityChange={handleEntityChange} />
 
-      {mode === 'meta' ? (
-        <BottomFormDock>
-          <GoalCreateForm conversationId="new" onCreated={() => onGoalCreated()} onError={onGoalError} />
-        </BottomFormDock>
-      ) : mode === 'agency' ? (
+      {mode === 'agency' ? (
         <BottomFormDock>
           {agencyId ? (
             <AgencyTaskCreateForm key={agencyId} agencyId={agencyId} compact onCreated={handleAgencyTaskCreated} onError={onAgencyTaskError} />

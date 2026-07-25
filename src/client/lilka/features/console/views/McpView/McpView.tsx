@@ -3,12 +3,22 @@ import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import {
+  consoleBodyStyle,
+  consoleMainStyle,
+  consolePanelContentStyle,
+  consolePanelStyle,
+  consoleTabSectionsCss,
+  consoleViewRootStyle,
+} from '@/client/lilka/features/console/consoleViewLayout';
+import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 
 type ServerTransport = 'stdio' | 'streamable-http' | 'sse';
@@ -47,49 +57,10 @@ const emptyDraft = (): McpDraft => ({
   env: '',
 });
 
-const rootStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-bg)',
-};
-
-const splitStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  minHeight: 0,
-};
-
-const railStyle: CSSProperties = {
-  width: 280,
-  flexShrink: 0,
-  background: 'var(--lk-bg-2)',
-  borderRight: '1px solid var(--lk-border)',
-  overflowY: 'auto',
-};
-
-const editorStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  overflow: 'auto',
-  padding: 22,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-};
-
-const formCardStyle: CSSProperties = {
+const sectionBodyStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 12,
-  padding: 14,
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  boxShadow: 'var(--lk-sh-1)',
-  maxWidth: 760,
 };
 
 const labelStyle: CSSProperties = {
@@ -154,6 +125,7 @@ function endpointLabel(mcp: McpServer): string {
  * McpView — first-class Console CRUD surface for Model Context Protocol servers.
  */
 export function McpView() {
+  const { consoleListSidebarHidden } = useWorkspaceChrome();
   const utils = trpc.useUtils();
   const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
   const servers = (mcpsQuery.data ?? []) as unknown as McpServer[];
@@ -323,273 +295,291 @@ export function McpView() {
     }
   };
 
-  const editorTitle = isCreating ? 'Novo servidor MCP' : selected ? selected.name : 'Selecione um servidor';
-
   return (
-    <section style={rootStyle} aria-label="MCP">
-      <TopBar
-        icon="Web"
-        title="MCP"
-        subtitle="Servidores locais do Model Context Protocol via stdio."
-        right={
-          <>
-            <Chip>{editorTitle}</Chip>
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
-              Novo servidor
-            </Button>
-          </>
-        }
-      />
-      <div style={splitStyle}>
-        <aside style={railStyle} aria-label="Lista de servidores MCP">
-          <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {statusMessage && (
-              <InlineStatus tone="success" compact>
-                {statusMessage}
-              </InlineStatus>
-            )}
-            <div style={{ position: 'relative' }}>
-              <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
-              <input
-                aria-label="Buscar servidor MCP"
-                placeholder="Buscar MCP..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                style={{ ...inputStyle, paddingLeft: 28 }}
-              />
-            </div>
-            <Toggle on={showProjectShadowOnly} onChange={setShowProjectShadowOnly} label="Somente projeto" ariaLabel="Mostrar apenas MCPs de projeto" />
-          </div>
+    <section style={consoleViewRootStyle} aria-label="MCP">
+      <div style={consoleBodyStyle}>
+        {!consoleListSidebarHidden ? (
+          <WorkspaceSidebar
+            title={`MCP · ${servers.length}`}
+            icon="Web"
+            ariaLabel="MCP servers"
+            minWidth={240}
+            maxWidth={400}
+            hideCollapseToggle
+            headerAccessory={
+              <Button variant="ghost" size="sm" iconOnly onClick={startCreate} aria-label="New MCP server" style={{ height: 28, width: 28 }}>
+                <Icon name="Plus" size="sm" />
+              </Button>
+            }
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+              <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0 }}>
+                {statusMessage ? (
+                  <InlineStatus tone="success" compact>
+                    {statusMessage}
+                  </InlineStatus>
+                ) : null}
+                <div style={{ position: 'relative' }}>
+                  <Icon
+                    name="Search"
+                    size="sm"
+                    style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }}
+                  />
+                  <input
+                    aria-label="Search MCP servers"
+                    placeholder="Search MCP..."
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    style={{ ...inputStyle, paddingLeft: 28 }}
+                  />
+                </div>
+                <Toggle on={showProjectShadowOnly} onChange={setShowProjectShadowOnly} label="Project only" ariaLabel="Show project MCP servers only" />
+              </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', padding: '0 10px 12px', gap: 6 }}>
-            {filteredServers.map((mcp) => {
-              const active = !isCreating && mcp.id === selectedId;
-              const status = statuses[mcp.id]?.status ?? (isMcpConnected(mcp) ? 'connected' : 'idle');
-              return (
-                <button
-                  key={mcp.id}
-                  type="button"
-                  onClick={() => selectServer(mcp)}
-                  aria-current={active ? 'page' : undefined}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 12,
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    border: `1px solid ${active ? 'var(--lk-border)' : 'transparent'}`,
-                    background: active ? 'var(--lk-panel)' : 'transparent',
-                    boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    width: '100%',
-                  }}
-                >
-                  <Icon name="Web" size="sm" style={{ marginTop: 2, flexShrink: 0 }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
+              <div style={{ display: 'flex', flexDirection: 'column', padding: '0 10px 12px', gap: 6, flex: 1, minHeight: 0, overflowY: 'auto' }}>
+                {filteredServers.map((mcp) => {
+                  const active = !isCreating && mcp.id === selectedId;
+                  const status = statuses[mcp.id]?.status ?? (isMcpConnected(mcp) ? 'connected' : 'idle');
+                  return (
+                    <button
+                      key={mcp.id}
+                      type="button"
+                      onClick={() => selectServer(mcp)}
+                      aria-current={active ? 'page' : undefined}
                       style={{
-                        fontWeight: 500,
-                        fontSize: 13,
-                        lineHeight: 1.35,
-                        color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 12,
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        border: `1px solid ${active ? 'var(--lk-border)' : 'transparent'}`,
+                        background: active ? 'var(--lk-panel)' : 'transparent',
+                        boxShadow: active ? 'var(--lk-sh-1)' : 'none',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        width: '100%',
                       }}
                     >
-                      {mcp.name}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <div
-                        className="lk-mono"
-                        style={{
-                          fontSize: 11.5,
-                          lineHeight: 1.35,
-                          color: 'var(--lk-fg-3)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {endpointLabel(mcp)} · {status === 'idle' ? 'não testado' : status}
+                      <Icon name="Web" size="sm" style={{ marginTop: 2, flexShrink: 0 }} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontWeight: 500,
+                            fontSize: 13,
+                            lineHeight: 1.35,
+                            color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {mcp.name}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <div
+                            className="lk-mono"
+                            style={{
+                              fontSize: 11.5,
+                              lineHeight: 1.35,
+                              color: 'var(--lk-fg-3)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {endpointLabel(mcp)} · {status === 'idle' ? 'não testado' : status}
+                          </div>
+                          {mcp.isProjectShadow ? <Chip tone="accent">Projeto</Chip> : null}
+                        </div>
                       </div>
-                      {mcp.isProjectShadow ? <Chip tone="accent">Projeto</Chip> : null}
+                    </button>
+                  );
+                })}
+                {mcpsQuery.isLoading ? <InlineStatus compact>Carregando servidores MCP e ferramentas descobertas.</InlineStatus> : null}
+                {mcpsQuery.isError ? (
+                  <InlineStatus tone="error" compact>
+                    Não foi possível carregar servidores MCP. Verifique o serviço local antes de conectar ou editar.
+                  </InlineStatus>
+                ) : null}
+                {filteredServers.length === 0 && !mcpsQuery.isLoading && !mcpsQuery.isError && (
+                  <InlineStatus compact>
+                    {servers.length === 0
+                      ? 'Cadastre um servidor stdio para expor ferramentas ao workspace.'
+                      : 'A busca não encontrou servidores. Limpe o filtro para voltar à lista.'}
+                  </InlineStatus>
+                )}
+              </div>
+            </div>
+          </WorkspaceSidebar>
+        ) : null}
+
+        <main style={consoleMainStyle} aria-label="MCP configuration">
+          <div style={consolePanelStyle} role="tabpanel">
+            {isCreating || selected ? (
+              <div className="lk-console-tab-sections" style={consolePanelContentStyle}>
+                <style>{consoleTabSectionsCss}</style>
+                <CollapsibleCard
+                  defaultExpanded
+                  title={isCreating ? 'Novo servidor MCP' : 'Configuração'}
+                  subtitle="Nome, comando e argumentos do processo stdio"
+                  right={selected ? <ConnectionChip status={statuses[selected.id]?.status ?? (isMcpConnected(selected) ? 'connected' : 'idle')} /> : undefined}
+                >
+                  <div style={sectionBodyStyle}>
+                    <label style={labelStyle}>
+                      <span style={labelTextStyle}>Nome</span>
+                      <input
+                        value={draft.name}
+                        onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                        placeholder="github"
+                        style={inputStyle}
+                      />
+                    </label>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 10 }}>
+                      <label style={labelStyle}>
+                        <span style={labelTextStyle}>Comando</span>
+                        <input
+                          value={draft.command}
+                          onChange={(event) => setDraft((current) => ({ ...current, command: event.target.value }))}
+                          placeholder="npx"
+                          style={inputStyle}
+                        />
+                      </label>
+                      <label style={labelStyle}>
+                        <span style={labelTextStyle}>Argumentos</span>
+                        <input
+                          value={draft.args}
+                          onChange={(event) => setDraft((current) => ({ ...current, args: event.target.value }))}
+                          placeholder="-y, @modelcontextprotocol/server-github"
+                          style={inputStyle}
+                        />
+                      </label>
                     </div>
                   </div>
-                </button>
-              );
-            })}
-            {mcpsQuery.isLoading ? <InlineStatus compact>Carregando servidores MCP e ferramentas descobertas.</InlineStatus> : null}
-            {mcpsQuery.isError ? (
-              <InlineStatus tone="error" compact>
-                Não foi possível carregar servidores MCP. Verifique o serviço local antes de conectar ou editar.
-              </InlineStatus>
-            ) : null}
-            {filteredServers.length === 0 && !mcpsQuery.isLoading && !mcpsQuery.isError && (
-              <InlineStatus compact>
-                {servers.length === 0
-                  ? 'Cadastre um servidor stdio para expor ferramentas ao workspace.'
-                  : 'A busca não encontrou servidores. Limpe o filtro para voltar à lista.'}
-              </InlineStatus>
+                </CollapsibleCard>
+
+                <CollapsibleCard defaultExpanded={false} title="Variáveis de ambiente" subtitle="Credenciais e configuração passada ao processo">
+                  <div style={sectionBodyStyle}>
+                    <label style={labelStyle}>
+                      <span style={labelTextStyle}>Variáveis de ambiente</span>
+                      <textarea
+                        value={draft.env}
+                        onChange={(event) => setDraft((current) => ({ ...current, env: event.target.value }))}
+                        placeholder="GITHUB_TOKEN=ghp_..."
+                        rows={4}
+                        style={{ ...inputStyle, height: 'auto', padding: '8px 10px', resize: 'vertical', fontFamily: 'var(--lk-ff-mono)' }}
+                      />
+                    </label>
+
+                    {selected && statuses[selected.id]?.lastError ? (
+                      <div style={{ padding: '8px 10px', border: '1px solid var(--lk-divider)', borderRadius: 8, background: 'var(--lk-bg-2)' }}>
+                        <button
+                          type="button"
+                          onClick={() => setExpanded((current) => (current === selected.id ? null : selected.id) as string | null)}
+                          aria-expanded={expanded === selected.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            border: 0,
+                            background: 'transparent',
+                            padding: 0,
+                            cursor: 'pointer',
+                            color: 'var(--lk-err)',
+                            fontSize: 11,
+                            fontFamily: 'inherit',
+                          }}
+                        >
+                          <Icon name="ChevR" size="sm" style={{ transform: expanded === selected.id ? 'rotate(90deg)' : undefined }} />
+                          {expanded === selected.id ? 'Esconder log' : 'Falha ao conectar - ver log'}
+                        </button>
+                        {expanded === selected.id ? (
+                          <pre
+                            style={{
+                              margin: '8px 0 0',
+                              whiteSpace: 'pre-wrap',
+                              wordBreak: 'break-word',
+                              fontSize: 10.5,
+                              color: 'var(--lk-fg-3)',
+                              fontFamily: 'var(--lk-ff-mono)',
+                            }}
+                          >
+                            {statuses[selected.id]?.lastError}
+                          </pre>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                </CollapsibleCard>
+
+                <CollapsibleCard defaultExpanded title="Ações" subtitle="Salvar, conectar e excluir">
+                  <div style={sectionBodyStyle}>
+                    {formError && (
+                      <InlineStatus tone="error" compact>
+                        {formError}
+                      </InlineStatus>
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                      {selected ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={<Icon name="Trash" size="sm" />}
+                          disabled={deleteMutation.isPending || isSaving}
+                          onClick={() => {
+                            setPendingDelete(selected);
+                            setDeleteError(null);
+                          }}
+                        >
+                          Excluir
+                        </Button>
+                      ) : (
+                        <div />
+                      )}
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {selected ? (
+                          isMcpConnected(selected) ? (
+                            <Button variant="ghost" size="sm" disabled={isConnecting || isSaving} onClick={disconnect}>
+                              {disconnectMutation.isPending ? 'Desconectando...' : 'Desconectar'}
+                            </Button>
+                          ) : (
+                            <Button variant="ghost" size="sm" disabled={isConnecting || isSaving} onClick={connect}>
+                              {connectMutation.isPending ? 'Conectando...' : 'Conectar'}
+                            </Button>
+                          )
+                        ) : null}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={isSaving}
+                          onClick={() => {
+                            if (selected) selectServer(selected);
+                            else startCreate();
+                          }}
+                        >
+                          Descartar
+                        </Button>
+                        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={save}>
+                          {isSaving ? 'Salvando...' : 'Salvar'}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </CollapsibleCard>
+              </div>
+            ) : (
+              <div style={{ ...consolePanelContentStyle, flex: 1, display: 'grid', placeItems: 'center' }}>
+                <EmptyState
+                  icon={Plug}
+                  title="Configure an MCP server"
+                  description="MCP servers add local tools to the workspace. Create a stdio server or select an existing one to review command, args and environment."
+                  actions={[{ label: 'New MCP server', variant: 'primary', onClick: startCreate }]}
+                />
+              </div>
             )}
           </div>
-        </aside>
-
-        <section style={editorStyle} aria-label="Configuração de MCP">
-          {isCreating || selected ? (
-            <div style={formCardStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Icon name="Web" size="md" />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 650, fontSize: 15 }}>{isCreating ? 'Novo servidor MCP' : 'Configuração do MCP'}</div>
-                  <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Configure comando, argumentos e variáveis de ambiente.</div>
-                </div>
-                {selected ? <ConnectionChip status={statuses[selected.id]?.status ?? (isMcpConnected(selected) ? 'connected' : 'idle')} /> : null}
-              </div>
-
-              <label style={labelStyle}>
-                <span style={labelTextStyle}>Nome</span>
-                <input
-                  value={draft.name}
-                  onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-                  placeholder="github"
-                  style={inputStyle}
-                />
-              </label>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 10 }}>
-                <label style={labelStyle}>
-                  <span style={labelTextStyle}>Comando</span>
-                  <input
-                    value={draft.command}
-                    onChange={(event) => setDraft((current) => ({ ...current, command: event.target.value }))}
-                    placeholder="npx"
-                    style={inputStyle}
-                  />
-                </label>
-                <label style={labelStyle}>
-                  <span style={labelTextStyle}>Argumentos</span>
-                  <input
-                    value={draft.args}
-                    onChange={(event) => setDraft((current) => ({ ...current, args: event.target.value }))}
-                    placeholder="-y, @modelcontextprotocol/server-github"
-                    style={inputStyle}
-                  />
-                </label>
-              </div>
-
-              <label style={labelStyle}>
-                <span style={labelTextStyle}>Variáveis de ambiente</span>
-                <textarea
-                  value={draft.env}
-                  onChange={(event) => setDraft((current) => ({ ...current, env: event.target.value }))}
-                  placeholder="GITHUB_TOKEN=ghp_..."
-                  rows={4}
-                  style={{ ...inputStyle, height: 'auto', padding: '8px 10px', resize: 'vertical', fontFamily: 'var(--lk-ff-mono)' }}
-                />
-              </label>
-
-              {selected && statuses[selected.id]?.lastError ? (
-                <div style={{ padding: '8px 10px', border: '1px solid var(--lk-divider)', borderRadius: 8, background: 'var(--lk-bg-2)' }}>
-                  <button
-                    type="button"
-                    onClick={() => setExpanded((current) => (current === selected.id ? null : selected.id) as string | null)}
-                    aria-expanded={expanded === selected.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      border: 0,
-                      background: 'transparent',
-                      padding: 0,
-                      cursor: 'pointer',
-                      color: 'var(--lk-err)',
-                      fontSize: 11,
-                      fontFamily: 'inherit',
-                    }}
-                  >
-                    <Icon name="ChevR" size="sm" style={{ transform: expanded === selected.id ? 'rotate(90deg)' : undefined }} />
-                    {expanded === selected.id ? 'Esconder log' : 'Falha ao conectar - ver log'}
-                  </button>
-                  {expanded === selected.id ? (
-                    <pre
-                      style={{
-                        margin: '8px 0 0',
-                        whiteSpace: 'pre-wrap',
-                        wordBreak: 'break-word',
-                        fontSize: 10.5,
-                        color: 'var(--lk-fg-3)',
-                        fontFamily: 'var(--lk-ff-mono)',
-                      }}
-                    >
-                      {statuses[selected.id]?.lastError}
-                    </pre>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {formError && (
-                <InlineStatus tone="error" compact>
-                  {formError}
-                </InlineStatus>
-              )}
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                {selected ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    leftIcon={<Icon name="Trash" size="sm" />}
-                    disabled={deleteMutation.isPending || isSaving}
-                    onClick={() => {
-                      setPendingDelete(selected);
-                      setDeleteError(null);
-                    }}
-                  >
-                    Excluir
-                  </Button>
-                ) : (
-                  <div />
-                )}
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                  {selected ? (
-                    isMcpConnected(selected) ? (
-                      <Button variant="ghost" size="sm" disabled={isConnecting || isSaving} onClick={disconnect}>
-                        {disconnectMutation.isPending ? 'Desconectando...' : 'Desconectar'}
-                      </Button>
-                    ) : (
-                      <Button variant="ghost" size="sm" disabled={isConnecting || isSaving} onClick={connect}>
-                        {connectMutation.isPending ? 'Conectando...' : 'Conectar'}
-                      </Button>
-                    )
-                  ) : null}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={isSaving}
-                    onClick={() => {
-                      if (selected) selectServer(selected);
-                      else startCreate();
-                    }}
-                  >
-                    Descartar
-                  </Button>
-                  <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={save}>
-                    {isSaving ? 'Salvando...' : 'Salvar'}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <EmptyState
-              icon={Plug}
-              title="Configure um servidor MCP"
-              description="Servidores MCP adicionam ferramentas locais ao workspace. Crie um servidor stdio ou selecione um item existente para revisar comando, argumentos e ambiente."
-              actions={[{ label: 'Novo servidor MCP', variant: 'primary', onClick: startCreate }]}
-            />
-          )}
-        </section>
+        </main>
       </div>
 
       <ConfirmDialog

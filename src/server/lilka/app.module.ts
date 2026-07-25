@@ -7,6 +7,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { EnvModule } from '@/server/shared/modules/env/env.port';
 import { GlobalModule } from '../shared/modules/global.module';
+import { AcpsModule } from './acps/acps.module';
 import { AgencyModule } from './agencies/agencies.module';
 import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
@@ -22,7 +23,6 @@ import { DapModule } from './dap/dap.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
-import { GoalsModule } from './goals/goals.module';
 import { ImprovementsModule } from './improvements/improvements.module';
 import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
@@ -68,6 +68,7 @@ const LogModule = LoggerModule.forRoot({
 });
 
 const DomainModules = [
+  AcpsModule,
   AgencyModule,
   AgencyVersionsModule,
   AgentsModule,
@@ -80,7 +81,6 @@ const DomainModules = [
   FilesystemModule,
   FilesystemWatcherModule,
   GitStatusModule,
-  GoalsModule,
   ImprovementsModule,
   LspModule,
   McpsModule,

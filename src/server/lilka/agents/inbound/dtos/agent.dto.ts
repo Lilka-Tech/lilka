@@ -31,6 +31,8 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
   acpOptions: NullableJsonObjectSchema,
+  acpProviderId: UuidSchema.nullable().optional(),
+  fallbackAcpProviderIds: z.array(UuidSchema).optional(),
   modelId: UuidSchema.optional(),
   fallbackModelIds: FallbackModelIdsSchema.optional(),
   contextStrategy: z.enum(AgentContextStrategy).optional(),
@@ -54,6 +56,8 @@ export const UpdateAgentSchema = z
         acpArgs: z.string().nullable().optional(),
         acpEnv: z.string().nullable().optional(),
         acpOptions: NullableJsonObjectSchema,
+        acpProviderId: UuidSchema.nullable().optional(),
+        fallbackAcpProviderIds: z.array(UuidSchema).optional(),
         modelId: UuidSchema.nullable().optional(),
         fallbackModelIds: FallbackModelIdsSchema.optional(),
         contextStrategy: z.enum(AgentContextStrategy).optional(),
@@ -80,6 +84,17 @@ export const AgentToolCallPermissionResponseSchema = z.object({
   skillId: UuidSchema.nullable().optional(),
 });
 
+const AcpProviderRefSchema = z
+  .object({
+    id: UuidSchema,
+    name: z.string(),
+    command: z.string(),
+    args: z.array(z.string()).nullable().optional(),
+    envData: z.record(z.string(), z.string()).nullable().optional(),
+  })
+  .nullable()
+  .optional();
+
 export const AgentResponseSchema = z.object({
   id: UuidSchema,
   type: z.enum(AgentType),
@@ -92,6 +107,9 @@ export const AgentResponseSchema = z.object({
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
   acpOptions: NullableJsonObjectSchema,
+  acpProvider: AcpProviderRefSchema,
+  fallbackAcpProviderIds: z.array(UuidSchema).optional(),
+  fallbackAcpProviders: z.array(z.object({ id: UuidSchema, name: z.string(), command: z.string() })).optional(),
   toolUseMode: AgentSchemas.full.shape.toolUseMode,
   skillUseMode: AgentSchemas.full.shape.skillUseMode,
   mcpUseMode: AgentSchemas.full.shape.mcpUseMode,
@@ -158,6 +176,9 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     acpArgs: entity.acpArgs ?? null,
     acpEnv: entity.acpEnv ?? null,
     acpOptions: entity.acpOptions ?? null,
+    acpProvider: entity.acpProvider ? { id: entity.acpProvider.id, name: entity.acpProvider.name, command: entity.acpProvider.command } : null,
+    fallbackAcpProviderIds: entity.fallbackAcpProviderIds ?? [],
+    fallbackAcpProviders: entity.fallbackAcpProviders?.map((p) => ({ id: p.id, name: p.name, command: p.command })) ?? [],
     toolUseMode: entity.toolUseMode,
     skillUseMode: entity.skillUseMode,
     mcpUseMode: entity.mcpUseMode,

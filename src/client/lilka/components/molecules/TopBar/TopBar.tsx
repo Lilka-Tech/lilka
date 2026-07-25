@@ -97,23 +97,25 @@ export function TopBar({ title, icon, subtitle, afterTitle, tabs, activeTab, onT
         background: 'var(--lk-bg)',
       }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '8px 22px',
-          minHeight: 52,
-          borderBottom: tabs && tabs.length > 0 ? 'none' : '1px solid var(--lk-border)',
-          minWidth: 0,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ flex: '1 1 260px', minWidth: 0 }}>{titleContent}</div>
-        {right ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, flex: '0 1 auto', flexWrap: 'wrap' }}>{right}</div>
-        ) : null}
-      </div>
+      {(title || right) && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            padding: '8px 22px',
+            minHeight: 52,
+            borderBottom: tabs && tabs.length > 0 ? 'none' : '1px solid var(--lk-border)',
+            minWidth: 0,
+            flexWrap: 'wrap',
+          }}
+        >
+          {title ? <div style={{ flex: '1 1 260px', minWidth: 0 }}>{titleContent}</div> : <div style={{ flex: 1, minWidth: 0 }} />}
+          {right ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, flex: '0 1 auto', flexWrap: 'wrap' }}>{right}</div>
+          ) : null}
+        </div>
+      )}
       {tabs && tabs.length > 0 && (
         <div
           ref={tabListRef}

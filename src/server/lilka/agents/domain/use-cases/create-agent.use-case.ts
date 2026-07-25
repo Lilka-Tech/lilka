@@ -2,11 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
+  acpProviderId?: string | null;
+  fallbackAcpProviderIds?: UUID[];
 };
 
 @Injectable()
@@ -21,10 +24,12 @@ export class CreateAgentUseCase {
     this.logger.info(`Creating agent with name ${data.name}`);
 
     const normalizedData = this.normalizeAcpAgent(data);
-    const { modelId, ...agentData } = normalizedData;
+    const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,
       ...(modelId ? { model: { id: modelId } } : {}),
+      ...(acpProviderId ? { acpProvider: { id: acpProviderId } } : {}),
+      ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
 
     this.logger.info(`Agent ${agent.id} created`);
@@ -38,7 +43,7 @@ export class CreateAgentUseCase {
    * the ACP itself exposes it) as a dynamic ACP option stored in `acpOptions`.
    */
   private normalizeAcpAgent(data: AgentMutationData): AgentMutationData {
-    const usesExternalAcp = data.type === AgentType.ACP || Boolean(data.acpCommand);
+    const usesExternalAcp = data.type === AgentType.ACP || Boolean(data.acpCommand) || Boolean(data.acpProviderId);
     if (!usesExternalAcp) return data;
 
     return {

@@ -13,6 +13,7 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
+import { AcpProviderListResponseSchema, QueryAcpProviderByIdSchema, AcpProviderResponseSchema, CreateAcpProviderSchema, UpdateAcpProviderSchema, DeleteAcpProviderSchema, DiscoverAcpOptionsSchema, AcpDiscoveryResultResponseSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
 import { AgencyListResponseSchema, QueryAgencyByIdSchema, AgencyResponseSchema, UpdateAgencySchema, DeleteAgencySchema, DeleteAgencyResponseSchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { QueryAgencyVersionsByAgencyIdSchema, AgencyVersionListResponseSchema, QueryAgencyVersionByIdSchema, AgencyVersionResponseSchema, SetCurrentAgencyVersionSchema, SaveAsNewAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
@@ -24,15 +25,13 @@ import { QueryBrowseSessionsSchema, BrowseSessionListResponseSchema, QueryBrowse
 import { CommandListResponseSchema, QueryCommandByIdSchema, CommandResponseSchema, QueryCommandsByAgentSchema, CreateCommandSchema, UpdateCommandSchema, DeleteCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversationByIdSchema, ConversationResponseSchema, CreateConversationSchema, UpdateConversationSchema, DeleteConversationSchema, DeleteConversationResponseSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { ListDirectorySchema, DirectoryListingResponseSchema, ReadFileSchema, FilesystemResponseSchema, GetFileStatSchema, SearchFilesSchema, FilesystemListResponseSchema, DiffFilesSchema, WriteFileSchema, WriteFileBinarySchema, DeleteFileSchema, CreateDirectorySchema, DeleteDirectorySchema, MovePathSchema, CopyPathSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
-import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema, FolderChangeEventResponseSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
+import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, StageFileInputSchema, StageResponseSchema, UnstageFileInputSchema, UnstageResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
-import { QueryGoalsSchema, GoalListResponseSchema, QueryGoalByIdSchema, GoalResponseSchema, CreateGoalSchema, UpdateGoalSchema, ChangeGoalStatusSchema } from "../../../server/lilka/goals/inbound/routers/../dtos/goal.dto";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, QueryMemoryProfilesSchema, MemoryProfileListResponseSchema, UpsertMemoryProfileSchema, MemoryProfileResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
-import { DiscoverAcpOptionsSchema, AcpDiscoveryResultResponseSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/acp-provider.dto";
 import { SubscriptionConversationStreamInput, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, ConversationGenerationConversationIdSchema, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ModelListResponseSchema, QueryModelByIdSchema, ModelResponseSchema, QueryModelsByProviderSchema, CreateModelSchema, UpdateModelSchema, EstimateCostSchema, DeleteModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { OAuthSupportedProvidersSchema, OAuthConnectionListSchema, InitOAuthFlowSchema, InitOAuthFlowResponseSchema, CompleteOAuthFlowSchema, CompleteOAuthFlowResponseSchema, DisconnectOAuthSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
@@ -54,6 +53,31 @@ import { TriggerListResponseSchema, QueryTriggerByIdInput, TriggerResponseSchema
 import { QueryUserSettingsSchema, UserSettingsResponseSchema, UpdateUserSettingsSchema, AddModelPreferenceSchema, ModelPreferenceResponseSchema, RemoveModelPreferenceSchema, RemoveModelPreferenceResponseSchema, QueryModelPreferencesSchema, ModelPreferenceListResponseSchema, SaveRemotePreferencesSchema } from "@/server/lilka/user-settings/inbound/dtos/user-settings.dto";
 
 const appRouter = t.router({
+  acpRouter: t.router({
+    queryAcpProviders: publicProcedure
+      .output(AcpProviderListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryAcpProviderById: publicProcedure
+      .input(QueryAcpProviderByIdSchema)
+      .output(AcpProviderResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createAcpProvider: publicProcedure
+      .input(CreateAcpProviderSchema)
+      .output(AcpProviderResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateAcpProvider: publicProcedure
+      .input(UpdateAcpProviderSchema)
+      .output(AcpProviderResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteAcpProvider: publicProcedure
+      .input(DeleteAcpProviderSchema)
+      .output(AcpProviderResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    discoverOptions: publicProcedure
+      .input(DiscoverAcpOptionsSchema)
+      .output(AcpDiscoveryResultResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   agencyRouter: t.router({
     queryAgencies: publicProcedure
       .output(AgencyListResponseSchema)
@@ -429,7 +453,6 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeFolderChanges: publicProcedure
       .input(SubscribeFolderChangesSchema)
-      .output(FolderChangeEventResponseSchema)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   gitStatusRouter: t.router({
@@ -453,31 +476,6 @@ const appRouter = t.router({
       .input(UnstageFileInputSchema)
       .output(UnstageResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  goalRouter: t.router({
-    queryGoals: publicProcedure
-      .input(QueryGoalsSchema)
-      .output(GoalListResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryGoalById: publicProcedure
-      .input(QueryGoalByIdSchema)
-      .output(GoalResponseSchema.nullable())
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createGoal: publicProcedure
-      .input(CreateGoalSchema)
-      .output(GoalResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    updateGoal: publicProcedure
-      .input(UpdateGoalSchema)
-      .output(GoalResponseSchema.nullable())
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    changeGoalStatus: publicProcedure
-      .input(ChangeGoalStatusSchema)
-      .output(GoalResponseSchema.nullable())
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    subscribeGoalUpdates: publicProcedure
-      .input(z.object({ goalId: z.string().optional() }).optional())
-      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   improvementRouter: t.router({
     queryProposals: publicProcedure
@@ -632,12 +630,6 @@ const appRouter = t.router({
       .input(BuildMemoryContextSchema)
       .output(BuildMemoryContextResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  acpProviderRouter: t.router({
-    discoverOptions: publicProcedure
-      .input(DiscoverAcpOptionsSchema)
-      .output(AcpDiscoveryResultResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   messageRouter: t.router({
     startConversationGeneration: publicProcedure

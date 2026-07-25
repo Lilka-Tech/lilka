@@ -135,7 +135,7 @@ export class GenerateConversationStreamUseCase {
         abortSignal: input.abortSignal,
       });
     }
-    const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
+    const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && (agent.acpCommand || agent.acpProvider);
     let history = activeContextHistory;
     let conversationContext: string | undefined;
 
@@ -185,16 +185,51 @@ export class GenerateConversationStreamUseCase {
     try {
       if (isAcpAgent) {
         const { skills } = await this.capabilityResolver.resolve(input.agentId, conversation.projectId ?? input.projectId);
-        resultStream = this.acpStream.generateStream({
-          agent,
-          history,
-          userPrompt: input.userPrompt,
-          workspaceCwd: input.context?.currentPath,
-          abortSignal: input.abortSignal,
-          skills,
-          permittedMcps: this.resolvePermittedMcps(agent),
-          memoryContext,
-        });
+
+        // Build ACP provider sequence: primary + fallbacks
+        const acpProviders = this.resolveAcpProviderSequence(agent);
+
+        if (acpProviders.length === 0) {
+          throw new Error(`Agent ${agent.id} has no ACP provider configured`);
+        }
+
+        let lastAcpError: unknown;
+        for (const [acpIndex, acpProvider] of acpProviders.entries()) {
+          try {
+            if (acpIndex > 0) {
+              // Emit fallback notification
+              yield { type: 'provider-fallback' as const, from: acpProviders[acpIndex - 1].name, to: acpProvider.name, providerType: 'acp' as const };
+            }
+            resultStream = this.acpStream.generateStream({
+              agent,
+              history,
+              userPrompt: input.userPrompt,
+              workspaceCwd: input.context?.currentPath,
+              abortSignal: input.abortSignal,
+              skills,
+              permittedMcps: this.resolvePermittedMcps(agent),
+              memoryContext,
+              // Override the ACP command/args/env from the provider
+              acpCommand: acpProvider.command,
+              acpArgs: acpProvider.args?.length ? JSON.stringify(acpProvider.args) : null,
+              acpEnv: acpProvider.envData ? JSON.stringify(acpProvider.envData) : null,
+            });
+            break; // success — exit the loop
+          } catch (error) {
+            lastAcpError = error;
+            if (acpIndex < acpProviders.length - 1 && this.isAcpRetryableError(error)) {
+              this.logger.warn(
+                `[stream:acp-fallback] agent="${agent.name}" failedProvider="${acpProvider.name}" nextProvider="${acpProviders[acpIndex + 1].name}" reason="${error instanceof Error ? error.message : String(error)}"`,
+              );
+              continue;
+            }
+            throw error;
+          }
+        }
+
+        if (!resultStream) {
+          throw lastAcpError instanceof Error ? lastAcpError : new Error('All ACP providers failed');
+        }
       } else {
         if (!agent.model) throw new Error(`Agent ${agent.id} has no model configured`);
         resultStream = this.aiContract.generateStream({
@@ -288,6 +323,44 @@ export class GenerateConversationStreamUseCase {
       const mcp = permission.mcp;
       return [{ name: mcp.name, transport: mcp.transport, command: mcp.command, args: mcp.args, url: mcp.url, envData: mcp.envData }];
     });
+  }
+
+  private resolveAcpProviderSequence(agent: AgentEntity): Array<{ name: string; command: string; args?: string[]; envData?: Record<string, string> }> {
+    const providers: Array<{ name: string; command: string; args?: string[]; envData?: Record<string, string> }> = [];
+
+    if (agent.acpProvider) {
+      providers.push(agent.acpProvider);
+    } else if (agent.acpCommand) {
+      // Backward compat: use inline fields if no provider entity
+      providers.push({
+        name: agent.name,
+        command: agent.acpCommand,
+        args: agent.acpArgs ? JSON.parse(agent.acpArgs) : undefined,
+        envData: agent.acpEnv ? JSON.parse(agent.acpEnv) : undefined,
+      });
+    }
+
+    if (agent.fallbackAcpProviders) {
+      providers.push(...agent.fallbackAcpProviders);
+    }
+
+    return providers;
+  }
+
+  private isAcpRetryableError(error: unknown): boolean {
+    if (error instanceof Error) {
+      const msg = error.message.toLowerCase();
+      // Retryable: spawn failures, timeouts, process crashes
+      return (
+        msg.includes('spawn') ||
+        msg.includes('enoent') ||
+        msg.includes('timeout') ||
+        msg.includes('exited') ||
+        msg.includes('killed') ||
+        msg.includes('process')
+      );
+    }
+    return false;
   }
 
   private fireConversationEndTrigger(conversationId: UUID): void {

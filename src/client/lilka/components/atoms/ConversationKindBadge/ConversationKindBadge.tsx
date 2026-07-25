@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { cn } from '@/client/lilka/lib/utils';
 import { Icon } from '../Icon';
 
-export type ConversationKind = 'agent' | 'agency' | 'meta';
+export type ConversationKind = 'agent' | 'agency';
 
 export interface ConversationKindBadgeProps {
   kind: ConversationKind;
@@ -25,19 +25,11 @@ const KIND_CONFIG = {
     fg: 'var(--lk-info)',
     border: 'var(--lk-info)',
   },
-  meta: {
-    icon: 'Flag',
-    label: 'Meta',
-    bg: 'var(--lk-run-soft)',
-    fg: 'var(--lk-run)',
-    border: 'var(--lk-run)',
-  },
 } as const;
 
 const KIND_LABEL_BY_KIND: Record<ConversationKind, string> = {
   agent: 'Conversa com agente',
   agency: 'Conversa com agência',
-  meta: 'Conversa de meta',
 };
 
 /**

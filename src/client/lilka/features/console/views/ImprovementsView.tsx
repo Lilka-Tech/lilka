@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -11,7 +12,7 @@ import { ImprovementExplainerCard } from '@/client/lilka/features/improvements/c
 import { ImprovementTriggerInfoCard } from '@/client/lilka/features/improvements/components/ImprovementTriggerInfoCard';
 import {
   improvementCardStyle,
-  improvementLabelStyle,
+  improvementContentStyle,
   improvementPanelStyle,
   improvementScrollStyle,
 } from '@/client/lilka/features/improvements/improvementUiShared';
@@ -40,9 +41,25 @@ const itemStyle: CSSProperties = {
   cursor: 'pointer',
   color: 'var(--lk-fg)',
 };
-const detailStyle: CSSProperties = { flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 };
-const sectionStyle: CSSProperties = { marginBottom: 18 };
-const labelStyle: CSSProperties = { fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 };
+const detailScrollStyle: CSSProperties = { flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' };
+const detailContentStyle: CSSProperties = {
+  padding: '20px clamp(16px, 4vw, 28px)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 14,
+  minWidth: 0,
+  maxWidth: 820,
+  margin: '0 auto',
+  width: '100%',
+  boxSizing: 'border-box',
+};
+const tabSectionsCss = `
+.lk-console-tab-sections > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+`;
+const sectionStyle: CSSProperties = { marginBottom: 0 };
 const bodyStyle: CSSProperties = { fontSize: 13, lineHeight: 1.55, color: 'var(--lk-fg)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
 const codeStyle: CSSProperties = {
   margin: 0,
@@ -223,7 +240,7 @@ function ImprovementProposalsTab({ initialProposalId }: { initialProposalId: str
             })}
           </div>
         </aside>
-        <div style={detailStyle}>
+        <div style={detailScrollStyle}>
           {!selected ? (
             <EmptyState
               icon={Sparkles}
@@ -232,8 +249,9 @@ function ImprovementProposalsTab({ initialProposalId }: { initialProposalId: str
               density="fill"
             />
           ) : (
-            <>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 20 }}>
+            <div className="lk-console-tab-sections" style={detailContentStyle}>
+              <style>{tabSectionsCss}</style>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
                     <Chip>{STATUS_LABELS[selected.status]}</Chip>
@@ -257,33 +275,38 @@ function ImprovementProposalsTab({ initialProposalId }: { initialProposalId: str
               {applyProposal.isError ? <InlineStatus tone="error">Falha ao aplicar: {applyProposal.error.message}</InlineStatus> : null}
               {applyProposal.isSuccess ? <InlineStatus tone="success">{applyProposal.data.applyResult.summary}</InlineStatus> : null}
 
-              <div style={sectionStyle}>
-                <div style={labelStyle}>Racional</div>
-                <div style={bodyStyle}>{selected.rationale ?? '—'}</div>
-              </div>
-              {selected.validationPlan ? (
+              <CollapsibleCard defaultExpanded title="Racional" subtitle="Por que esta mudança foi proposta">
                 <div style={sectionStyle}>
-                  <div style={labelStyle}>Plano de validação</div>
-                  <div style={bodyStyle}>{selected.validationPlan}</div>
+                  <div style={bodyStyle}>{selected.rationale ?? '—'}</div>
                 </div>
+              </CollapsibleCard>
+              {selected.validationPlan ? (
+                <CollapsibleCard defaultExpanded title="Plano de validação" subtitle="Como verificar a mudança">
+                  <div style={sectionStyle}>
+                    <div style={bodyStyle}>{selected.validationPlan}</div>
+                  </div>
+                </CollapsibleCard>
               ) : null}
               {selected.riskAssessment ? (
-                <div style={sectionStyle}>
-                  <div style={labelStyle}>Riscos</div>
-                  <div style={bodyStyle}>{selected.riskAssessment}</div>
-                </div>
+                <CollapsibleCard defaultExpanded title="Riscos" subtitle="Avaliação de impacto">
+                  <div style={sectionStyle}>
+                    <div style={bodyStyle}>{selected.riskAssessment}</div>
+                  </div>
+                </CollapsibleCard>
               ) : null}
-              <div style={sectionStyle}>
-                <div style={labelStyle}>Mudança proposta</div>
-                <pre style={codeStyle}>{JSON.stringify(selected.proposedChange ?? {}, null, 2)}</pre>
-              </div>
+              <CollapsibleCard defaultExpanded={false} title="Mudança proposta" subtitle="Payload JSON da alteração">
+                <div style={sectionStyle}>
+                  <pre style={codeStyle}>{JSON.stringify(selected.proposedChange ?? {}, null, 2)}</pre>
+                </div>
+              </CollapsibleCard>
               {selected.metadata ? (
-                <div style={sectionStyle}>
-                  <div style={labelStyle}>Metadados</div>
-                  <pre style={codeStyle}>{JSON.stringify(selected.metadata, null, 2)}</pre>
-                </div>
+                <CollapsibleCard defaultExpanded={false} title="Metadados" subtitle="Contexto adicional da proposta">
+                  <div style={sectionStyle}>
+                    <pre style={codeStyle}>{JSON.stringify(selected.metadata, null, 2)}</pre>
+                  </div>
+                </CollapsibleCard>
               ) : null}
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -300,48 +323,54 @@ function ImprovementAutomationTab() {
 
   return (
     <div style={improvementScrollStyle}>
-      <ImprovementExplainerCard />
-      <ImprovementTriggerInfoCard />
+      <div className="lk-console-tab-sections" style={improvementContentStyle}>
+        <style>{tabSectionsCss}</style>
 
-      <div style={improvementCardStyle}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Aprovação de propostas</div>
-        <p style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', margin: '0 0 14px', lineHeight: 1.5 }}>
-          Quando o Improvement Manager usa <code style={{ fontSize: 11 }}>propose_improvement</code>, a mudança fica pendente até você aplicar ou rejeitar na
-          aba Propostas. Com aprovação automática, o servidor aplica assim que a proposta é criada.
-        </p>
-
-        {prefsLoading ? <InlineStatus>Carregando preferências…</InlineStatus> : null}
-        {updatePreferences.isError ? <InlineStatus tone="error">{updatePreferences.error.message}</InlineStatus> : null}
-
-        {prefs ? (
+        <CollapsibleCard defaultExpanded title="Como funciona" subtitle="Improvement Manager e extração de propostas">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <PreferenceRow
-              label="Notificar propostas na inbox"
-              help="Receba um aviso quando uma proposta durável for criada."
-              checked={prefs.improvementProposal}
-              disabled={updatePreferences.isPending}
-              onChange={(checked) => updatePreferences.mutate({ improvementProposal: checked })}
-            />
-            <PreferenceRow
-              label="Aplicar melhorias automaticamente"
-              help="Propostas via propose_improvement são aplicadas sem revisão manual. Mudanças diretas em skills ou prompts não passam por esta fila."
-              checked={prefs.autoApplyImprovementProposals}
-              disabled={updatePreferences.isPending}
-              onChange={(checked) => updatePreferences.mutate({ autoApplyImprovementProposals: checked })}
-            />
+            <ImprovementExplainerCard />
+            <ImprovementTriggerInfoCard />
           </div>
-        ) : null}
-      </div>
+        </CollapsibleCard>
 
-      <div style={{ ...improvementCardStyle, background: 'var(--lk-bg-2)' }}>
-        <div style={improvementLabelStyle}>Fluxo resumido</div>
-        <ol style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12.5, color: 'var(--lk-fg-2)', lineHeight: 1.55 }}>
-          <li>O cron da agência Self Improvement dispara o Improvement Manager (padrão: diariamente às 13:00).</li>
-          <li>Edite horário, timezone e pausa na aba Triggers, como qualquer outro disparo cron.</li>
-          <li>Improvement Manager lê conversas recentes e analisa gaps em skills, prompts e agências.</li>
-          <li>Mudanças fortes podem ser aplicadas direto; as que precisam revisão viram propostas.</li>
-          <li>Você revisa na aba Propostas, ou o servidor aplica sozinho se a opção acima estiver ativa.</li>
-        </ol>
+        <CollapsibleCard defaultExpanded title="Aprovação de propostas" subtitle="Notificações e aplicação automática">
+          <p style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', margin: '0 0 14px', lineHeight: 1.5 }}>
+            Quando o Improvement Manager usa <code style={{ fontSize: 11 }}>propose_improvement</code>, a mudança fica pendente até você aplicar ou rejeitar na
+            aba Propostas. Com aprovação automática, o servidor aplica assim que a proposta é criada.
+          </p>
+
+          {prefsLoading ? <InlineStatus>Carregando preferências…</InlineStatus> : null}
+          {updatePreferences.isError ? <InlineStatus tone="error">{updatePreferences.error.message}</InlineStatus> : null}
+
+          {prefs ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <PreferenceRow
+                label="Notificar propostas na inbox"
+                help="Receba um aviso quando uma proposta durável for criada."
+                checked={prefs.improvementProposal}
+                disabled={updatePreferences.isPending}
+                onChange={(checked) => updatePreferences.mutate({ improvementProposal: checked })}
+              />
+              <PreferenceRow
+                label="Aplicar melhorias automaticamente"
+                help="Propostas via propose_improvement são aplicadas sem revisão manual. Mudanças diretas em skills ou prompts não passam por esta fila."
+                checked={prefs.autoApplyImprovementProposals}
+                disabled={updatePreferences.isPending}
+                onChange={(checked) => updatePreferences.mutate({ autoApplyImprovementProposals: checked })}
+              />
+            </div>
+          ) : null}
+        </CollapsibleCard>
+
+        <CollapsibleCard defaultExpanded={false} title="Fluxo resumido" subtitle="Cron, triggers e revisão manual">
+          <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: 'var(--lk-fg-2)', lineHeight: 1.55 }}>
+            <li>O cron da agência Self Improvement dispara o Improvement Manager (padrão: diariamente às 13:00).</li>
+            <li>Edite horário, timezone e pausa na aba Triggers, como qualquer outro disparo cron.</li>
+            <li>Improvement Manager lê conversas recentes e analisa gaps em skills, prompts e agências.</li>
+            <li>Mudanças fortes podem ser aplicadas direto; as que precisam revisão viram propostas.</li>
+            <li>Você revisa na aba Propostas, ou o servidor aplica sozinho se a opção acima estiver ativa.</li>
+          </ol>
+        </CollapsibleCard>
       </div>
     </div>
   );

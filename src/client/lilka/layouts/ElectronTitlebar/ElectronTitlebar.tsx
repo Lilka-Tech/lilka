@@ -9,6 +9,14 @@ import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/compon
 import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
 import { type AppModeNavItem, appModeFromPathSegment, appModePath, ELECTRON_TITLEBAR_ACTION_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import {
+  CONSOLE_NAV_ITEMS,
+  type ConsoleNavId,
+  consoleSectionPath,
+  parseConsoleNavFromParam,
+  readStoredConsoleNav,
+  writeStoredConsoleNav,
+} from '@/client/lilka/layouts/ConsoleSidebar';
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
 
 export const OPEN_RECORDING_MODAL_EVENT = 'lilka:open-recording-modal';
@@ -24,6 +32,7 @@ interface ElectronTitlebarProps {
   projectId?: string | null;
   activeTab: ProjectWorkspaceTab;
   workshopTab?: WorkshopTab;
+  consoleNav?: ConsoleNavId;
 }
 
 const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
@@ -37,6 +46,13 @@ const WORKSHOP_TABS: Array<{ id: WorkshopTab; label: string; icon: IconName }> =
   { id: 'agents', label: 'Agentes', icon: 'Agents' },
   { id: 'agencies', label: 'Agências', icon: 'Agency' },
 ];
+
+const CONSOLE_LIST_NAV_IDS = new Set<ConsoleNavId>(['skills', 'mcp', 'acp']);
+const CONSOLE_TABS = CONSOLE_NAV_ITEMS;
+
+function consoleNavHasListSidebar(nav: ConsoleNavId): boolean {
+  return CONSOLE_LIST_NAV_IDS.has(nav);
+}
 
 const tabStyle: CSSProperties = {
   height: 28,
@@ -58,6 +74,14 @@ const activeTabStyle: CSSProperties = {
   background: 'var(--lk-accent-soft)',
   color: 'var(--lk-accent)',
   border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
+};
+
+const scrollableCenterNavStyle: CSSProperties = {
+  overflowX: 'auto',
+  overflowY: 'hidden',
+  scrollbarWidth: 'none',
+  maxWidth: 'min(720px, calc(100vw - 320px))',
+  flexWrap: 'nowrap',
 };
 
 function projectIdFromPath(pathname: string): string | null {
@@ -118,9 +142,51 @@ function TitlebarToggle({ label, pressed, icon, onToggle }: { label: string; pre
   );
 }
 
-function TitlebarToggles({ activeTab }: { activeTab: ProjectWorkspaceTab }) {
-  const { codeSidebarHidden, toggleCodeSidebarHidden, chatSidebarHidden, toggleChatSidebarHidden, coworkChatHidden, toggleCoworkChatHidden } =
-    useWorkspaceChrome();
+function TitlebarToggles({
+  activeTab,
+  isWorkshop,
+  isConsole,
+  consoleNav,
+}: {
+  activeTab: ProjectWorkspaceTab;
+  isWorkshop?: boolean;
+  isConsole?: boolean;
+  consoleNav?: ConsoleNavId;
+}) {
+  const {
+    codeSidebarHidden,
+    toggleCodeSidebarHidden,
+    chatSidebarHidden,
+    toggleChatSidebarHidden,
+    workshopSidebarHidden,
+    toggleWorkshopSidebarHidden,
+    consoleListSidebarHidden,
+    toggleConsoleListSidebarHidden,
+    coworkChatHidden,
+    toggleCoworkChatHidden,
+  } = useWorkspaceChrome();
+
+  if (isConsole && consoleNav && consoleNavHasListSidebar(consoleNav)) {
+    return (
+      <TitlebarToggle
+        label={consoleListSidebarHidden ? 'Show Console list' : 'Hide Console list'}
+        pressed={!consoleListSidebarHidden}
+        icon={consoleListSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
+        onToggle={toggleConsoleListSidebarHidden}
+      />
+    );
+  }
+
+  if (isWorkshop) {
+    return (
+      <TitlebarToggle
+        label={workshopSidebarHidden ? 'Mostrar lista do Workshop' : 'Ocultar lista do Workshop'}
+        pressed={!workshopSidebarHidden}
+        icon={workshopSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
+        onToggle={toggleWorkshopSidebarHidden}
+      />
+    );
+  }
 
   if (activeTab === 'chat') {
     return (
@@ -155,14 +221,21 @@ function TitlebarToggles({ activeTab }: { activeTab: ProjectWorkspaceTab }) {
   return null;
 }
 
-export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectId, activeTab, workshopTab }: ElectronTitlebarProps) {
+export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectId, activeTab, workshopTab, consoleNav }: ElectronTitlebarProps) {
   const hasProject = Boolean(projectId);
   const isWorkshop = activeMode === 'workshop';
+  const isConsole = activeMode === 'console';
 
   return (
     <div className="lk-electron-titlebar">
       <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label="Projeto">
-        {hasProject ? <TitlebarToggles activeTab={activeTab} /> : null}
+        {hasProject ? (
+          <TitlebarToggles activeTab={activeTab} />
+        ) : isWorkshop ? (
+          <TitlebarToggles activeTab={activeTab} isWorkshop />
+        ) : isConsole ? (
+          <TitlebarToggles activeTab={activeTab} isConsole consoleNav={consoleNav} />
+        ) : null}
         <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
       </nav>
 
@@ -196,6 +269,22 @@ export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, project
             </NavLink>
           ))}
         </nav>
+      ) : isConsole && consoleNav ? (
+        <nav className="lk-electron-titlebar__center" aria-label="Seções do Console" style={scrollableCenterNavStyle}>
+          {CONSOLE_TABS.map((tab) => (
+            <NavLink
+              key={tab.id}
+              to={consoleSectionPath(tab.id)}
+              title={tab.label}
+              style={() => ({ ...tabStyle, flexShrink: 0, ...(consoleNav === tab.id ? activeTabStyle : {}) })}
+              onClick={() => writeStoredConsoleNav(tab.id)}
+              aria-current={consoleNav === tab.id ? 'page' : undefined}
+            >
+              <Icon name={tab.icon} size="sm" />
+              {tab.label}
+            </NavLink>
+          ))}
+        </nav>
       ) : null}
 
       <nav className="lk-electron-titlebar__actions" aria-label="Ações da conta">
@@ -217,6 +306,10 @@ export function ElectronTitlebarContainer() {
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
   const activeTab = useMemo(() => activeTabFromPath(location.pathname), [location.pathname]);
   const workshopTab = useMemo(() => workshopTabFromPath(location.pathname), [location.pathname]);
+  const consoleNav = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return parseConsoleNavFromParam(params.get('nav')) ?? readStoredConsoleNav();
+  }, [location.search]);
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
 
   const goTo = useCallback(
@@ -252,6 +345,7 @@ export function ElectronTitlebarContainer() {
       projectId={activeProjectId}
       activeTab={activeTab}
       workshopTab={workshopTab}
+      consoleNav={consoleNav}
     />
   );
 }

@@ -1,2 +1,2 @@
-export type { CardProps } from './Card';
-export { Card } from './Card';
+export type { CardProps, CollapsibleCardProps } from './Card';
+export { Card, CollapsibleCard } from './Card';

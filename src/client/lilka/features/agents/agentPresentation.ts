@@ -3,9 +3,9 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch', 'Improvement Manager', 'Memory Manager']);
 const SYSTEM_AGENT_NAMES = new Set<string>();
 
-export type AgentSidebarGroupId = 'lilka' | 'user' | 'acp' | 'system';
+export type AgentSidebarGroupId = 'user' | 'acp' | 'system';
 
-export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'emoji' | 'type' | 'acpCommand' | 'model' | 'displayName'>;
+export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'emoji' | 'type' | 'acpCommand' | 'acpProvider' | 'model' | 'displayName'>;
 
 export function getAgentListLabel(agent: Pick<AgentResponse, 'name' | 'displayName'>): string {
   return agent.displayName ?? agent.name;
@@ -17,20 +17,18 @@ export function getAgentListLabel(agent: Pick<AgentResponse, 'name' | 'displayNa
  * selector (`ModelEntity`/`ProviderEntity`): when the ACP itself exposes a model choice, it's a
  * dynamic ACP option configured on the agent edit screen (see `AgentResponse.acpOptions`).
  */
-export function isAcpAgent(agent: Pick<AgentResponse, 'type' | 'acpCommand'>): boolean {
-  return agent.type === 'acp' || Boolean(agent.acpCommand?.trim());
+export function isAcpAgent(agent: { type?: string; acpCommand?: string | null; acpProvider?: { id: string } | null }): boolean {
+  return agent.type === 'acp' || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
 }
 
 export function getAgentRoleLabel(agent: Pick<AgentResponse, 'type' | 'name'>): string {
-  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'Lilka';
-  if (agent.type === 'system') return 'sistema';
+  if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system') return 'sistema';
   if (agent.type === 'acp') return 'ACP';
   return 'usuário';
 }
 
 export function classifyAgentGroup(agent: AgentSidebarItem): AgentSidebarGroupId {
-  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'lilka';
-  if (agent.type === 'system' || SYSTEM_AGENT_NAMES.has(agent.name)) return 'system';
+  if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system' || SYSTEM_AGENT_NAMES.has(agent.name)) return 'system';
   if (isAcpAgent(agent)) return 'acp';
   return 'user';
 }
@@ -39,9 +37,10 @@ export function toShortAgentId(agentId: string): string {
   return `a_${agentId.slice(0, 6)}`;
 }
 
-/** Label for execution column: ACP externo for external agents, model name for LLM agents. */
-export function getAgentExecutionLabel(agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'model'>): string {
+/** Label for execution column: ACP provider name for ACP agents, model name for LLM agents. */
+export function getAgentExecutionLabel(agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'>): string {
   if (isAcpAgent(agent)) {
+    if (agent.acpProvider?.name) return agent.acpProvider.name;
     const command = agent.acpCommand?.trim();
     if (command) {
       const shortCommand = command.length > 28 ? `${command.slice(0, 25)}…` : command;
@@ -54,15 +53,13 @@ export function getAgentExecutionLabel(agent: Pick<AgentResponse, 'type' | 'acpC
 }
 
 /** Whether missing model is a real configuration problem (LLM agents only). */
-export function isMissingLlmModel(agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'model'>): boolean {
+export function isMissingLlmModel(agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'>): boolean {
   const modelName = typeof agent.model?.name === 'string' ? agent.model.name.trim() : '';
   return !isAcpAgent(agent) && !modelName;
 }
 
 export function getAgentSidebarTypeLabel(agent: AgentSidebarItem): string | undefined {
-  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'Lilka';
-  if (isAcpAgent(agent)) return 'ACP';
-  if (agent.type === 'system') return 'Sistema';
+  if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system') return 'Sistema';
   return undefined;
 }
 

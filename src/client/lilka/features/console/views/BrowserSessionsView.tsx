@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -9,19 +10,30 @@ import { trpc } from '@/client/lilka/service';
 
 const rootStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
 const embeddedRootStyle: CSSProperties = { ...rootStyle, width: '100%' };
-const bodyStyle: CSSProperties = { flex: 1, minHeight: 0, overflowY: 'auto', padding: 16, display: 'grid', gap: 12 };
+const bodyStyle: CSSProperties = { flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' };
+const contentStyle: CSSProperties = {
+  padding: '20px clamp(16px, 4vw, 28px)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 14,
+  minWidth: 0,
+  maxWidth: 820,
+  margin: '0 auto',
+  width: '100%',
+  boxSizing: 'border-box',
+};
+const tabSectionsCss = `
+.lk-console-tab-sections > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+`;
 const createSectionStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 10,
-  padding: 12,
-  border: '1px dashed color-mix(in oklab, var(--lk-accent) 35%, var(--lk-border))',
-  borderRadius: 8,
-  background: 'color-mix(in oklab, var(--lk-accent) 4%, var(--lk-panel))',
 };
 const listSectionStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10 };
-const sectionHeadingStyle: CSSProperties = { fontSize: 12, fontWeight: 750, color: 'var(--lk-fg)', letterSpacing: '0.02em' };
-const sectionSubheadingStyle: CSSProperties = { fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginTop: 2 };
 const formStyle: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
@@ -271,242 +283,256 @@ export function BrowserSessionsView({ embedded = false, projectId, projectName }
     <section style={embedded ? embeddedRootStyle : rootStyle} aria-label="Sessões Browser">
       {!embedded ? <TopBar icon="Web" title="Sessões Browser" subtitle="Sessões persistidas para automação via browse CLI." /> : null}
       <div style={bodyStyle}>
-        <div style={createSectionStyle}>
-          <div>
-            <div style={sectionHeadingStyle}>Nova sessão</div>
-            <div style={sectionSubheadingStyle}>
-              {embedded && projectName
-                ? `Crie uma sessão vinculada a ${projectName} ou escolha outro escopo abaixo.`
-                : 'Configure e salve uma nova sessão de navegador para uso via CLI.'}
-            </div>
-          </div>
-          <div style={formStyle}>
-            <label style={fieldStyle}>
-              <span style={labelStyle}>Nome</span>
-              <input value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} placeholder="Gmail principal" />
-            </label>
-            <label style={fieldStyle}>
-              <span style={labelStyle}>Escopo</span>
-              <select
-                value={scope}
-                onChange={(event) => {
-                  setScope(event.target.value as Scope);
-                  setScopeId(event.target.value === 'project' && embedded && projectId ? projectId : '');
-                }}
-                style={inputStyle}
-              >
-                <option value="user">{SCOPE_LABELS.user}</option>
-                <option value="project">{SCOPE_LABELS.project}</option>
-                <option value="agency">{SCOPE_LABELS.agency}</option>
-                <option value="agent">{SCOPE_LABELS.agent}</option>
-              </select>
-              <span style={helpStyle}>{SCOPE_HELP[scope]}</span>
-            </label>
-            {scope !== 'user' && (
-              <label style={fieldStyle}>
-                <span style={labelStyle}>Dono</span>
-                <select value={scopeId} onChange={(event) => setScopeId(event.target.value)} style={inputStyle}>
-                  <option value="">Selecione</option>
-                  {scopeOptions.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label style={fieldStyle}>
-              <span style={labelStyle}>Target</span>
-              <select value={target} onChange={(event) => setTarget(event.target.value as Target)} style={inputStyle}>
-                <option value="local">{TARGET_LABELS.local}</option>
-                <option value="remote">{TARGET_LABELS.remote}</option>
-                <option value="auto-connect">{TARGET_LABELS['auto-connect']}</option>
-                <option value="cdp">{TARGET_LABELS.cdp}</option>
-              </select>
-              <span style={helpStyle}>{TARGET_HELP[target]}</span>
-            </label>
-            {target === 'cdp' && (
-              <label style={fieldStyle}>
-                <span style={labelStyle}>CDP</span>
-                <input value={cdp} onChange={(event) => setCdp(event.target.value)} style={inputStyle} placeholder="9222 ou ws://..." />
-              </label>
-            )}
-            <label style={fieldStyle}>
-              <span style={labelStyle}>Refresh</span>
-              <input
-                value={refreshIntervalMinutes}
-                onChange={(event) => setRefreshIntervalMinutes(event.target.value)}
-                style={inputStyle}
-                inputMode="numeric"
-                type="number"
-                min={1}
-                max={1440}
-                aria-invalid={refreshIntervalMinutes.length > 0 && !validInterval}
-              />
-              <span style={helpStyle}>Intervalo em minutos.</span>
-            </label>
-            <label style={{ ...fieldStyle, gridColumn: '1 / -1' }}>
-              <span style={labelStyle}>URL de refresh</span>
-              <input value={refreshUrl} onChange={(event) => setRefreshUrl(event.target.value)} style={inputStyle} placeholder="https://mail.google.com" />
-            </label>
-            <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
-              <input type="checkbox" checked={headless} onChange={(event) => setHeadless(event.target.checked)} />
-              <span style={labelStyle}>Headless por padrão</span>
-            </label>
-            <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
-              <input type="checkbox" checked={defaultForScope} onChange={(event) => setDefaultForScope(event.target.checked)} />
-              <span style={labelStyle}>Padrão do escopo</span>
-            </label>
-            <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
-              <input type="checkbox" checked={refreshEnabled} onChange={(event) => setRefreshEnabled(event.target.checked)} />
-              <span style={labelStyle}>Refresh ativo</span>
-            </label>
-            <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'flex-end' }}>
-              <Button type="button" variant="primary" onClick={submit} disabled={!canCreate}>
-                {createSession.isPending ? 'Criando…' : 'Criar sessão'}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <div className="lk-console-tab-sections" style={contentStyle}>
+          <style>{tabSectionsCss}</style>
 
-        {createSession.isPending ? (
-          <InlineStatus tone="info" compact>
-            Salvando nova sessão…
-          </InlineStatus>
-        ) : null}
-
-        {(createSession.error || openLogin.error || testSession.error || stopSession.error || updateSession.error) && (
-          <InlineStatus tone="error">
-            {(createSession.error ?? openLogin.error ?? testSession.error ?? stopSession.error ?? updateSession.error)?.message}
-          </InlineStatus>
-        )}
-
-        {sessionsQuery.isLoading ? (
-          <InlineStatus icon="Refresh">Carregando sessões.</InlineStatus>
-        ) : sortedSessions.length === 0 ? (
-          <EmptyState icon="Web" title="Nenhuma sessão" description="Crie uma sessão para habilitar automação de navegador via CLI." density="panel" />
-        ) : (
-          <div style={listSectionStyle}>
-            <div>
-              <div style={sectionHeadingStyle}>Sessões salvas ({sortedSessions.length})</div>
-              <div style={sectionSubheadingStyle}>
-                {embedded && projectName
-                  ? `Sessões deste projeto aparecem primeiro. Sessões globais do usuário também ficam disponíveis.`
-                  : 'Sessões persistidas prontas para automação via browse CLI.'}
+          <CollapsibleCard
+            defaultExpanded
+            title="Nova sessão"
+            subtitle={
+              embedded && projectName
+                ? `Crie uma sessão vinculada a ${projectName} ou escolha outro escopo.`
+                : 'Configure e salve uma nova sessão de navegador para uso via CLI.'
+            }
+          >
+            <div style={createSectionStyle}>
+              <div style={formStyle}>
+                <label style={fieldStyle}>
+                  <span style={labelStyle}>Nome</span>
+                  <input value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} placeholder="Gmail principal" />
+                </label>
+                <label style={fieldStyle}>
+                  <span style={labelStyle}>Escopo</span>
+                  <select
+                    value={scope}
+                    onChange={(event) => {
+                      setScope(event.target.value as Scope);
+                      setScopeId(event.target.value === 'project' && embedded && projectId ? projectId : '');
+                    }}
+                    style={inputStyle}
+                  >
+                    <option value="user">{SCOPE_LABELS.user}</option>
+                    <option value="project">{SCOPE_LABELS.project}</option>
+                    <option value="agency">{SCOPE_LABELS.agency}</option>
+                    <option value="agent">{SCOPE_LABELS.agent}</option>
+                  </select>
+                  <span style={helpStyle}>{SCOPE_HELP[scope]}</span>
+                </label>
+                {scope !== 'user' && (
+                  <label style={fieldStyle}>
+                    <span style={labelStyle}>Dono</span>
+                    <select value={scopeId} onChange={(event) => setScopeId(event.target.value)} style={inputStyle}>
+                      <option value="">Selecione</option>
+                      {scopeOptions.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label style={fieldStyle}>
+                  <span style={labelStyle}>Target</span>
+                  <select value={target} onChange={(event) => setTarget(event.target.value as Target)} style={inputStyle}>
+                    <option value="local">{TARGET_LABELS.local}</option>
+                    <option value="remote">{TARGET_LABELS.remote}</option>
+                    <option value="auto-connect">{TARGET_LABELS['auto-connect']}</option>
+                    <option value="cdp">{TARGET_LABELS.cdp}</option>
+                  </select>
+                  <span style={helpStyle}>{TARGET_HELP[target]}</span>
+                </label>
+                {target === 'cdp' && (
+                  <label style={fieldStyle}>
+                    <span style={labelStyle}>CDP</span>
+                    <input value={cdp} onChange={(event) => setCdp(event.target.value)} style={inputStyle} placeholder="9222 ou ws://..." />
+                  </label>
+                )}
+                <label style={fieldStyle}>
+                  <span style={labelStyle}>Refresh</span>
+                  <input
+                    value={refreshIntervalMinutes}
+                    onChange={(event) => setRefreshIntervalMinutes(event.target.value)}
+                    style={inputStyle}
+                    inputMode="numeric"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    aria-invalid={refreshIntervalMinutes.length > 0 && !validInterval}
+                  />
+                  <span style={helpStyle}>Intervalo em minutos.</span>
+                </label>
+                <label style={{ ...fieldStyle, gridColumn: '1 / -1' }}>
+                  <span style={labelStyle}>URL de refresh</span>
+                  <input value={refreshUrl} onChange={(event) => setRefreshUrl(event.target.value)} style={inputStyle} placeholder="https://mail.google.com" />
+                </label>
+                <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
+                  <input type="checkbox" checked={headless} onChange={(event) => setHeadless(event.target.checked)} />
+                  <span style={labelStyle}>Headless por padrão</span>
+                </label>
+                <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
+                  <input type="checkbox" checked={defaultForScope} onChange={(event) => setDefaultForScope(event.target.checked)} />
+                  <span style={labelStyle}>Padrão do escopo</span>
+                </label>
+                <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
+                  <input type="checkbox" checked={refreshEnabled} onChange={(event) => setRefreshEnabled(event.target.checked)} />
+                  <span style={labelStyle}>Refresh ativo</span>
+                </label>
+                <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'flex-end' }}>
+                  <Button type="button" variant="primary" onClick={submit} disabled={!canCreate}>
+                    {createSession.isPending ? 'Criando…' : 'Criar sessão'}
+                  </Button>
+                </div>
               </div>
             </div>
-            {sortedSessions.map((session) => {
-              const testResult = testResultById[session.id];
-              const pending = isSessionPending(session.id);
-              const isCurrentProject = embedded && projectId && session.scope === 'project' && session.projectId === projectId;
-              return (
-                <article key={session.id} style={{ ...rowStyle, opacity: pending ? 0.72 : 1 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <div style={titleStyle}>{session.name}</div>
-                      {pending ? <span style={chipStyle}>Salvando…</span> : null}
-                    </div>
-                    <div style={metaStyle}>
-                      <InlineStatus tone={STATUS_TONES[session.status]} compact style={{ padding: '2px 8px', fontSize: 11 }}>
-                        {STATUS_LABELS[session.status]}
-                      </InlineStatus>
-                      <span style={chipStyle} title={`${SCOPE_LABELS[session.scope]}: ${ownerLabel(session)}`}>
-                        {SCOPE_LABELS[session.scope]}: {ownerLabel(session)}
-                      </span>
-                      {isCurrentProject ? <span style={chipStyle}>Este projeto</span> : null}
-                      <span style={chipStyle} title={TARGET_HELP[session.target]}>
-                        {TARGET_LABELS[session.target]}
-                      </span>
-                      <span style={chipStyle}>{session.headless ? 'headless' : 'headed'}</span>
-                      {session.defaultForScope && <span style={chipStyle}>padrão</span>}
-                      {session.refreshEnabled && <span style={chipStyle}>refresh {session.refreshIntervalMinutes}m</span>}
-                    </div>
-                    <div style={{ ...helpStyle, marginTop: 8 }}>
-                      CLI: <code>{session.cliSessionName}</code>
-                    </div>
-                    <div style={{ ...helpStyle, marginTop: 4 }}>URL: {session.lastUrl ?? 'sem URL'}</div>
-                    <div style={{ ...helpStyle, marginTop: 4 }}>Último refresh: {formatDate(session.lastRefreshAt)}</div>
-                    {session.metadata?.lastTitle && <div style={{ ...helpStyle, marginTop: 4 }}>Título: {session.metadata.lastTitle}</div>}
-                    {(testResult?.error || session.metadata?.refreshError) && (
-                      <InlineStatus tone="error">{testResult?.error ?? session.metadata?.refreshError}</InlineStatus>
-                    )}
-                    {testResult?.snapshot && <pre style={snapshotStyle}>{testResult.snapshot}</pre>}
-                  </div>
-                  <div style={actionsStyle}>
-                    <div style={actionRowStyle}>
-                      <input
-                        value={loginUrls[session.id] ?? session.refreshUrl ?? session.lastUrl ?? ''}
-                        onChange={(event) => setLoginUrls((current) => ({ ...current, [session.id]: event.target.value }))}
-                        style={inputStyle}
-                        placeholder="URL de login"
-                      />
-                      <Button
-                        type="button"
-                        variant="default"
-                        size="sm"
-                        disabled={openLogin.isPending || !(loginUrls[session.id] ?? session.refreshUrl ?? session.lastUrl)}
-                        onClick={() =>
-                          openLogin.mutate({
-                            id: session.id,
-                            url: (loginUrls[session.id] ?? session.refreshUrl ?? session.lastUrl ?? '').trim(),
-                            wait: 'domcontentloaded',
-                          })
-                        }
-                      >
-                        Abrir login
-                      </Button>
-                    </div>
-                    <div style={actionRowStyle}>
-                      <input
-                        value={testUrls[session.id] ?? ''}
-                        onChange={(event) => setTestUrls((current) => ({ ...current, [session.id]: event.target.value }))}
-                        style={inputStyle}
-                        placeholder="URL de teste"
-                      />
-                      <Button
-                        type="button"
-                        variant="default"
-                        size="sm"
-                        disabled={testSession.isPending}
-                        onClick={() =>
-                          testSession.mutate(
-                            { id: session.id, url: testUrls[session.id]?.trim() || undefined, includeScreenshot: true },
-                            {
-                              onSuccess: (result) =>
-                                setTestResultById((current) => ({
-                                  ...current,
-                                  [session.id]: { snapshot: result.snapshot, screenshot: result.screenshot, error: result.error },
-                                })),
-                            },
-                          )
-                        }
-                      >
-                        Testar
-                      </Button>
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => updateSession.mutate({ id: session.id, refreshEnabled: !session.refreshEnabled })}
-                        disabled={updateSession.isPending}
-                      >
-                        {session.refreshEnabled ? 'Pausar refresh' : 'Ativar refresh'}
-                      </Button>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => stopSession.mutate({ id: session.id })} disabled={stopSession.isPending}>
-                        Parar
-                      </Button>
-                    </div>
-                    {testResult?.screenshot && (
-                      <img style={previewStyle} src={`data:${testResult.screenshot.mimeType};base64,${testResult.screenshot.data}`} alt="" />
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+          </CollapsibleCard>
+
+          {createSession.isPending ? (
+            <InlineStatus tone="info" compact>
+              Salvando nova sessão…
+            </InlineStatus>
+          ) : null}
+
+          {(createSession.error || openLogin.error || testSession.error || stopSession.error || updateSession.error) && (
+            <InlineStatus tone="error">
+              {(createSession.error ?? openLogin.error ?? testSession.error ?? stopSession.error ?? updateSession.error)?.message}
+            </InlineStatus>
+          )}
+
+          {sessionsQuery.isLoading ? (
+            <InlineStatus icon="Refresh">Carregando sessões.</InlineStatus>
+          ) : sortedSessions.length === 0 ? (
+            <EmptyState icon="Web" title="Nenhuma sessão" description="Crie uma sessão para habilitar automação de navegador via CLI." density="panel" />
+          ) : (
+            <CollapsibleCard
+              defaultExpanded={false}
+              title={`Sessões salvas (${sortedSessions.length})`}
+              subtitle={
+                embedded && projectName
+                  ? 'Sessões deste projeto aparecem primeiro. Sessões globais do usuário também ficam disponíveis.'
+                  : 'Sessões persistidas prontas para automação via browse CLI.'
+              }
+            >
+              <div style={listSectionStyle}>
+                {sortedSessions.map((session) => {
+                  const testResult = testResultById[session.id];
+                  const pending = isSessionPending(session.id);
+                  const isCurrentProject = embedded && projectId && session.scope === 'project' && session.projectId === projectId;
+                  return (
+                    <article key={session.id} style={{ ...rowStyle, opacity: pending ? 0.72 : 1 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <div style={titleStyle}>{session.name}</div>
+                          {pending ? <span style={chipStyle}>Salvando…</span> : null}
+                        </div>
+                        <div style={metaStyle}>
+                          <InlineStatus tone={STATUS_TONES[session.status]} compact style={{ padding: '2px 8px', fontSize: 11 }}>
+                            {STATUS_LABELS[session.status]}
+                          </InlineStatus>
+                          <span style={chipStyle} title={`${SCOPE_LABELS[session.scope]}: ${ownerLabel(session)}`}>
+                            {SCOPE_LABELS[session.scope]}: {ownerLabel(session)}
+                          </span>
+                          {isCurrentProject ? <span style={chipStyle}>Este projeto</span> : null}
+                          <span style={chipStyle} title={TARGET_HELP[session.target]}>
+                            {TARGET_LABELS[session.target]}
+                          </span>
+                          <span style={chipStyle}>{session.headless ? 'headless' : 'headed'}</span>
+                          {session.defaultForScope && <span style={chipStyle}>padrão</span>}
+                          {session.refreshEnabled && <span style={chipStyle}>refresh {session.refreshIntervalMinutes}m</span>}
+                        </div>
+                        <div style={{ ...helpStyle, marginTop: 8 }}>
+                          CLI: <code>{session.cliSessionName}</code>
+                        </div>
+                        <div style={{ ...helpStyle, marginTop: 4 }}>URL: {session.lastUrl ?? 'sem URL'}</div>
+                        <div style={{ ...helpStyle, marginTop: 4 }}>Último refresh: {formatDate(session.lastRefreshAt)}</div>
+                        {session.metadata?.lastTitle && <div style={{ ...helpStyle, marginTop: 4 }}>Título: {session.metadata.lastTitle}</div>}
+                        {(testResult?.error || session.metadata?.refreshError) && (
+                          <InlineStatus tone="error">{testResult?.error ?? session.metadata?.refreshError}</InlineStatus>
+                        )}
+                        {testResult?.snapshot && <pre style={snapshotStyle}>{testResult.snapshot}</pre>}
+                      </div>
+                      <div style={actionsStyle}>
+                        <div style={actionRowStyle}>
+                          <input
+                            value={loginUrls[session.id] ?? session.refreshUrl ?? session.lastUrl ?? ''}
+                            onChange={(event) => setLoginUrls((current) => ({ ...current, [session.id]: event.target.value }))}
+                            style={inputStyle}
+                            placeholder="URL de login"
+                          />
+                          <Button
+                            type="button"
+                            variant="default"
+                            size="sm"
+                            disabled={openLogin.isPending || !(loginUrls[session.id] ?? session.refreshUrl ?? session.lastUrl)}
+                            onClick={() =>
+                              openLogin.mutate({
+                                id: session.id,
+                                url: (loginUrls[session.id] ?? session.refreshUrl ?? session.lastUrl ?? '').trim(),
+                                wait: 'domcontentloaded',
+                              })
+                            }
+                          >
+                            Abrir login
+                          </Button>
+                        </div>
+                        <div style={actionRowStyle}>
+                          <input
+                            value={testUrls[session.id] ?? ''}
+                            onChange={(event) => setTestUrls((current) => ({ ...current, [session.id]: event.target.value }))}
+                            style={inputStyle}
+                            placeholder="URL de teste"
+                          />
+                          <Button
+                            type="button"
+                            variant="default"
+                            size="sm"
+                            disabled={testSession.isPending}
+                            onClick={() =>
+                              testSession.mutate(
+                                { id: session.id, url: testUrls[session.id]?.trim() || undefined, includeScreenshot: true },
+                                {
+                                  onSuccess: (result) =>
+                                    setTestResultById((current) => ({
+                                      ...current,
+                                      [session.id]: { snapshot: result.snapshot, screenshot: result.screenshot, error: result.error },
+                                    })),
+                                },
+                              )
+                            }
+                          >
+                            Testar
+                          </Button>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => updateSession.mutate({ id: session.id, refreshEnabled: !session.refreshEnabled })}
+                            disabled={updateSession.isPending}
+                          >
+                            {session.refreshEnabled ? 'Pausar refresh' : 'Ativar refresh'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => stopSession.mutate({ id: session.id })}
+                            disabled={stopSession.isPending}
+                          >
+                            Parar
+                          </Button>
+                        </div>
+                        {testResult?.screenshot && (
+                          <img style={previewStyle} src={`data:${testResult.screenshot.mimeType};base64,${testResult.screenshot.data}`} alt="" />
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </CollapsibleCard>
+          )}
+        </div>
       </div>
     </section>
   );

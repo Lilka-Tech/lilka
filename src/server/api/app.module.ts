@@ -19,9 +19,7 @@ const OrmModule = TypeOrmModule.forRoot({
   synchronize: process.env.NODE_ENV !== 'production',
 });
 
-const pinoTransport = process.env.NODE_ENV === 'PRD'
-  ? {}
-  : { transport: { target: 'pino-pretty', options: { singleLine: true } } };
+const pinoTransport = process.env.NODE_ENV === 'PRD' ? {} : { transport: { target: 'pino-pretty', options: { singleLine: true } } };
 
 const LogModule = LoggerModule.forRoot({
   pinoHttp: {
