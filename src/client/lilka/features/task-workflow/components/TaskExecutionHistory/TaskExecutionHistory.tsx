@@ -56,17 +56,51 @@ function resolveTaskMessageParts(message: TaskExecutionMessageLike): AgentMsgPar
   } as ConversationResponse['messages'][number]);
 }
 
-function groupMessagesByStep(messages: TaskExecutionMessageLike[]): Map<string, TaskExecutionMessageLike[]> {
+function groupMessagesByStepAndAttempt(
+  messages: TaskExecutionMessageLike[],
+  records: StepExecutionRecord[],
+): Map<string, TaskExecutionMessageLike[]> {
+  // Build time windows for each step execution record (stepId:attempt)
+  const windows: Array<{ key: string; stepId: string; start: number; end: number }> = [];
+  for (const record of records) {
+    const start = record.startedAt ? new Date(record.startedAt).getTime() : 0;
+    const end = record.completedAt ? new Date(record.completedAt).getTime() : Number.MAX_SAFE_INTEGER;
+    windows.push({ key: `${record.stepId}:${record.attempt ?? 1}`, stepId: record.stepId, start, end });
+  }
+
   const grouped = new Map<string, TaskExecutionMessageLike[]>();
   for (const message of messages) {
     if (!message.stepId) continue;
-    const bucket = grouped.get(message.stepId) ?? [];
+    const msgTime = message.createdAt ? new Date(message.createdAt).getTime() : 0;
+
+    // Find the best matching window for this message (same stepId, within time range)
+    const matchingWindows = windows.filter((w) => w.stepId === message.stepId);
+    let bestKey: string | null = null;
+
+    if (matchingWindows.length === 1) {
+      bestKey = matchingWindows[0].key;
+    } else if (matchingWindows.length > 1) {
+      // Find the window whose time range contains this message
+      const inRange = matchingWindows.find((w) => msgTime >= w.start && msgTime <= w.end);
+      if (inRange) {
+        bestKey = inRange.key;
+      } else {
+        // Fallback: closest start time that is <= msgTime
+        const candidates = matchingWindows.filter((w) => w.start <= msgTime).sort((a, b) => b.start - a.start);
+        bestKey = candidates[0]?.key ?? matchingWindows[matchingWindows.length - 1].key;
+      }
+    }
+
+    if (!bestKey) continue;
+    const bucket = grouped.get(bestKey) ?? [];
     bucket.push(message);
-    grouped.set(message.stepId, bucket);
+    grouped.set(bestKey, bucket);
   }
-  for (const [stepId, bucket] of grouped) {
+
+  // Sort messages within each bucket chronologically
+  for (const [key, bucket] of grouped) {
     grouped.set(
-      stepId,
+      key,
       [...bucket].sort((left, right) => {
         const leftTime = left.createdAt ? new Date(left.createdAt).getTime() : 0;
         const rightTime = right.createdAt ? new Date(right.createdAt).getTime() : 0;
@@ -155,7 +189,7 @@ export function TaskExecutionHistory({
   emptyText = 'Nenhum passo registrado para esta execução ainda.',
 }: TaskExecutionHistoryProps) {
   const sorted = sortStepExecutions(records);
-  const messagesByStep = groupMessagesByStep(messages);
+  const messagesByKey = groupMessagesByStepAndAttempt(messages, sorted);
 
   if (sorted.length === 0) {
     return <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.45 }}>{emptyText}</div>;
@@ -168,7 +202,8 @@ export function TaskExecutionHistory({
         const completed = formatDateTime(record.completedAt);
         const isFailed = record.status === 'failed';
         const sequenceLabel = `#${index + 1}`;
-        const stepMessages = messagesByStep.get(record.stepId) ?? [];
+        const recordKey = `${record.stepId}:${record.attempt ?? 1}`;
+        const stepMessages = messagesByKey.get(recordKey) ?? [];
         const hasInput = Boolean(record.input?.trim());
         const hasActivity = stepMessages.some((message) => (resolveTaskMessageParts(message)?.length ?? 0) > 0);
         const errorOutput = isFailed && record.output?.trim() ? record.output.trim() : null;
@@ -202,8 +237,32 @@ export function TaskExecutionHistory({
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
               {hasInput && (
-                <CollapsibleSection title="Input">
-                  <div style={{ ...codeBlockStyle, minHeight: 80, maxHeight: 320 }}>{record.input}</div>
+                <CollapsibleSection title="Input (prompt completo)" defaultOpen>
+                  <div style={{ ...codeBlockStyle, minHeight: 80, maxHeight: 320 }}>
+                    {(() => {
+                      // Show full formatted prompt from messages if available (includes send_task, context, etc.)
+                      const userMsg = stepMessages.find((m) => {
+                        const content = m.content;
+                        if (typeof content === 'string' && content.trim()) return true;
+                        if (typeof (m as Record<string, unknown>).input === 'string') return true;
+                        if (Array.isArray(content)) return content.some((p: unknown) => p && typeof p === 'object' && (p as Record<string, unknown>).type === 'text');
+                        return false;
+                      });
+                      if (userMsg) {
+                        const input = (userMsg as Record<string, unknown>).input;
+                        if (typeof input === 'string' && input.trim()) return input;
+                        const content = userMsg.content;
+                        if (typeof content === 'string') return content;
+                        if (Array.isArray(content)) {
+                          return content
+                            .filter((p: unknown) => p && typeof p === 'object' && (p as Record<string, unknown>).type === 'text')
+                            .map((p: unknown) => (p as Record<string, string>).text)
+                            .join('\n');
+                        }
+                      }
+                      return record.input;
+                    })()}
+                  </div>
                 </CollapsibleSection>
               )}
 

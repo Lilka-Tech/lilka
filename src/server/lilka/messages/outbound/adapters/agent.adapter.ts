@@ -23,7 +23,7 @@ export class AgentAdapter implements AgentContract {
         this.logger.info(`completed (not found)`);
         throw new Error(`Agent ${id} not found`);
       }
-      const usesExternalAcp = agent.type === AgentType.ACP || Boolean(agent.acpCommand);
+      const usesExternalAcp = agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
       if (!agent.model && !usesExternalAcp) {
         this.logger.info(`completed (model not found)`);
         throw new Error(`Agent ${id} has no model configured`);

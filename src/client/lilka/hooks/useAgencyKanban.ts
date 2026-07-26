@@ -23,6 +23,7 @@ export interface UseAgencyKanbanReturn {
   refetch: () => void;
   retryTask: (taskId: string) => void;
   cancelTask: (taskId: string) => void;
+  deleteTask: (taskId: string) => void;
   isActionPending: boolean;
   currentVersionLabel: string;
   agencyName: string;
@@ -51,6 +52,11 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const cancelMutation = trpc.taskRouter.cancelTask.useMutation({
     onSuccess: (task) => {
       if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
+    },
+  });
+  const deleteMutation = trpc.taskRouter.deleteTask.useMutation({
+    onSuccess: () => {
+      void utils.taskRouter.queryTasksByAgency.invalidate({ agencyId });
     },
   });
 
@@ -94,7 +100,8 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     refetch: () => tasksQuery.refetch(),
     retryTask: (taskId: string) => retryMutation.mutate({ id: taskId }),
     cancelTask: (taskId: string) => cancelMutation.mutate({ id: taskId }),
-    isActionPending: retryMutation.isPending || cancelMutation.isPending,
+    deleteTask: (taskId: string) => deleteMutation.mutate({ id: taskId }),
+    isActionPending: retryMutation.isPending || cancelMutation.isPending || deleteMutation.isPending,
     currentVersionLabel,
     agencyName,
     agencyEmoji,

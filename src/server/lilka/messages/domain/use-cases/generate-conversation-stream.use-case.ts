@@ -135,7 +135,7 @@ export class GenerateConversationStreamUseCase {
         abortSignal: input.abortSignal,
       });
     }
-    const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && (agent.acpCommand || agent.acpProvider);
+    const isAcpAgent = agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
     let history = activeContextHistory;
     let conversationContext: string | undefined;
 
