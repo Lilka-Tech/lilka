@@ -193,6 +193,11 @@ export function AgencyConversationExecutionPanel({
               onClick={() => {
                 if (window.confirm('Tem certeza que deseja excluir esta task?')) {
                   deleteTask(hydratedTask.id);
+                  if (projectId) {
+                    navigate(projectAgenciesPath(projectId, agencyId));
+                  } else {
+                    navigate(-1);
+                  }
                 }
               }}
             >
