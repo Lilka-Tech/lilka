@@ -201,8 +201,8 @@ export function AgencyTaskCreateForm({
     setTargetStepId('');
     setStartStepId('');
     setLocalError(null);
-    setUseWorktree(agencyName === 'Repo Improvement Loop');
-    setWorktreeBaseBranch(agencyName === 'Repo Improvement Loop' ? 'dev' : '');
+    setUseWorktree(false);
+    setWorktreeBaseBranch('');
     setWorktreeCompletionAction('none');
     setPrAgentId('');
   };
