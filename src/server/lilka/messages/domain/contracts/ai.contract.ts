@@ -21,6 +21,7 @@ export abstract class AiContract {
       stepId: string | null;
       agencyId: string | null;
       canExitSubagency?: boolean;
+      finalStepId?: string | null;
     };
     conversationId?: string;
     agentId?: string;

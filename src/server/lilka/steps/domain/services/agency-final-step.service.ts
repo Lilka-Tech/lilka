@@ -35,7 +35,7 @@ export class AgencyFinalStepService {
     if (existing) {
       const matched = steps.find((step) => step.id === existing.id);
       if (matched && matched.stepKind !== 'final') {
-        const updated = await this.stepRepository.update(matched.id, { stepKind: 'final' });
+        const updated = await this.stepRepository.update({ id: matched.id, stepKind: 'final' });
         if (updated) return updated;
       }
       return matched ?? (existing as StepEntity);

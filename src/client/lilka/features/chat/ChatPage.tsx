@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import lilkaLogo from '@/client/lilka/assets/lilka-logo.png';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { findDefaultChatAgent, isBuiltInChatAgent } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
@@ -725,7 +726,6 @@ function ActiveChatPane({
         agents={agents}
         selectedAgentId={selectedAgentId}
         onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
-        agentPickerLabel="Responder com"
         acpProvider={(selectedAssistant as ChatAgent)?.acpProvider ?? null}
         acpAgentId={selectedAssistant?.id ?? null}
       />
@@ -760,6 +760,8 @@ function EmptyState({
   const allowedAgents = useMemo(() => (allowedAgentIds ? agents.filter((agent) => allowedAgentIds.includes(agent.id)) : agents), [agents, allowedAgentIds]);
   const selectedAgent = selectedAgentId ?? allowedAgents[0]?.id ?? null;
   const target: AgentAgencyPickerValue | null = selectedAgent ? { kind: 'agent', id: selectedAgent } : null;
+  const resolvedAgent = useMemo(() => (selectedAgent ? agents.find((a) => a.id === selectedAgent) ?? null : null), [agents, selectedAgent]);
+  const acpProvider = resolvedAgent?.acpProvider ?? null;
 
   return (
     <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
@@ -767,10 +769,7 @@ function EmptyState({
         className={emptyStateClassName}
         style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
       >
-        <span style={{ fontSize: 15, fontWeight: 650, color: 'var(--lk-fg)' }}>Nova conversa</span>
-        <span style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', textAlign: 'center', maxWidth: 420, lineHeight: 1.45 }}>
-          Escolha um agente abaixo e envie a primeira mensagem. Para executar agências, use a aba Agências.
-        </span>
+        <img src={lilkaLogo} alt="Lilka" style={{ width: 72, height: 72, borderRadius: 16, boxShadow: 'var(--lk-sh-2)', opacity: 0.9 }} />
       </div>
 
       <ChatComposer
@@ -787,7 +786,8 @@ function EmptyState({
         agents={allowedAgents}
         selectedAgentId={selectedAgent}
         onAgentChange={onSelectedAgentChange}
-        agentPickerLabel="Conversar com"
+        acpProvider={acpProvider}
+        acpAgentId={selectedAgent}
       />
     </div>
   );

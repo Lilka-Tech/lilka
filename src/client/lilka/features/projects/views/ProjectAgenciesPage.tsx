@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -77,6 +77,7 @@ export function ProjectAgenciesPage() {
   const [activeAgencyId, setActiveAgencyId] = useState<string | null>(null);
   const [historyTask, setHistoryTask] = useState<TaskHistorySelection | null>(null);
 
+  // Sync URL → local state (read searchParams only)
   useEffect(() => {
     const requestedAgencyId = searchParams.get('agency');
     if (requestedAgencyId && linkedAgencies.some((agency) => agency.id === requestedAgencyId)) {
@@ -98,15 +99,21 @@ export function ProjectAgenciesPage() {
     if (!activeAgencyId) setActiveAgencyId(linkedAgencies[0]?.id ?? null);
   }, [activeAgencyId, linkedAgencies, projectId, searchParams]);
 
+  // Sync local state → URL (write searchParams only when activeAgencyId changes).
+  // Using a ref to avoid re-triggering when searchParams object reference changes,
+  // which could cause a render loop that freezes navigation away from this page.
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
+
   useEffect(() => {
     if (!activeAgencyId) return;
     writeStoredActiveAgency(projectId, activeAgencyId);
-    const current = searchParams.get('agency');
+    const current = searchParamsRef.current.get('agency');
     if (current === activeAgencyId) return;
-    const next = new URLSearchParams(searchParams);
+    const next = new URLSearchParams(searchParamsRef.current);
     next.set('agency', activeAgencyId);
     setSearchParams(next, { replace: true });
-  }, [activeAgencyId, projectId, searchParams, setSearchParams]);
+  }, [activeAgencyId, projectId, setSearchParams]);
 
   const handleSelectAgency = useCallback((agencyId: string) => {
     setActiveAgencyId(agencyId);
