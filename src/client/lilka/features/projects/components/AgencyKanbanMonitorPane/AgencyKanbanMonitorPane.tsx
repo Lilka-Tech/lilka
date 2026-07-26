@@ -1,0 +1,114 @@
+import { type CSSProperties, useCallback, useRef, useState } from 'react';
+import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
+import { RunColumn, TaskLaunchFlyAnimation } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
+import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
+import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
+
+const rootStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: 0,
+  minWidth: 0,
+  background: 'var(--lk-bg)',
+};
+
+const taskFormBarStyle: CSSProperties = {
+  flexShrink: 0,
+  padding: '12px clamp(12px, 4vw, 20px)',
+  borderTop: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  maxHeight: 'min(44vh, 420px)',
+  overflowY: 'auto',
+};
+
+const kanbanStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex',
+  gap: 12,
+  padding: 'clamp(12px, 4vw, 20px)',
+  overflowX: 'auto',
+  minHeight: 0,
+  background: 'color-mix(in srgb, var(--lk-bg-2) 72%, var(--lk-bg))',
+};
+
+export interface AgencyKanbanMonitorPaneProps {
+  agencyId: string;
+  onSelectTask: (taskId: string, card: StepExecutionCardData) => void;
+  onTaskCreated?: (task: TaskLike) => void;
+}
+
+export function AgencyKanbanMonitorPane({ agencyId, onSelectTask, onTaskCreated }: AgencyKanbanMonitorPaneProps) {
+  const { columns, steps, isLoading, refetch, agencyName } = useAgencyKanban(agencyId, { subscribeToVisibleTasks: true });
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const firstColumnRef = useRef<HTMLElement>(null);
+  const [flyAnimation, setFlyAnimation] = useState<{ text: string; from: DOMRect; to: DOMRect } | null>(null);
+
+  const handleSelectTask = useCallback(
+    (card: StepExecutionCardData) => {
+      onSelectTask(card.taskId, card);
+    },
+    [onSelectTask],
+  );
+
+  const triggerLaunchAnimation = useCallback((text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
+    const textarea = textareaRef.current;
+    const column = firstColumnRef.current;
+    if (!textarea || !column) return;
+
+    setFlyAnimation({
+      text: trimmed,
+      from: textarea.getBoundingClientRect(),
+      to: column.getBoundingClientRect(),
+    });
+  }, []);
+
+  return (
+    <div style={rootStyle} aria-live="polite" aria-label={`Kanban da agência ${agencyName || 'Agência'}`}>
+      <div style={kanbanStyle}>
+        {isLoading && steps.length === 0 && <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Carregando…</div>}
+        {!isLoading && steps.length === 0 && (
+          <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5, textAlign: 'center', maxWidth: 360, lineHeight: 1.45 }}>
+            Nenhum passo definido para esta agência.
+          </div>
+        )}
+        {columns.map((column, index) => (
+          <RunColumn
+            key={column.stepId}
+            variant="monitor"
+            data={column}
+            columnRef={index === 0 ? firstColumnRef : undefined}
+            onOpenExecution={handleSelectTask}
+          />
+        ))}
+      </div>
+
+      <div style={taskFormBarStyle}>
+        <AgencyTaskCreateForm
+          agencyId={agencyId}
+          inline
+          textareaRef={textareaRef}
+          onLaunchAnimation={triggerLaunchAnimation}
+          onCreated={(task) => {
+            refetch();
+            onTaskCreated?.(task);
+          }}
+        />
+      </div>
+
+      {flyAnimation && (
+        <TaskLaunchFlyAnimation
+          text={flyAnimation.text}
+          from={flyAnimation.from}
+          to={flyAnimation.to}
+          onDone={() => setFlyAnimation(null)}
+        />
+      )}
+    </div>
+  );
+}

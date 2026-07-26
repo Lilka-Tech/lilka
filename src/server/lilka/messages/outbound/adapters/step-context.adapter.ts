@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
+import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
 import { StepContextContract, type TaskStepMessageContext } from '../../domain/contracts/step-context.contract';
 
@@ -8,6 +9,7 @@ export class StepContextAdapter implements StepContextContract {
   constructor(
     private readonly queryStepByIdUseCase: QueryStepByIdUseCase,
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
+    private readonly agencyFinalStepService: AgencyFinalStepService,
   ) {}
 
   async queryTaskStepContext(stepId: string): Promise<TaskStepMessageContext> {
@@ -17,21 +19,25 @@ export class StepContextAdapter implements StepContextContract {
     if (!agentId) throw new BadRequestException(`Step "${step.name}" has no agent configured.`);
 
     let agencyWorkflow: TaskStepMessageContext['agencyWorkflow'] = null;
+    let finalStepId: string | null = null;
 
     if (step.agencyId) {
       try {
         const agency = await this.queryAgencyByIdUseCase.execute(step.agencyId);
         if (agency) {
+          finalStepId = this.agencyFinalStepService.resolveFinalStepId(agency.steps ?? []);
           agencyWorkflow = {
             name: agency.name,
             description: agency.description,
-            members: (agency.steps ?? []).map((s) => ({
-              stepId: s.id,
-              stepName: s.name,
-              stepDescription: s.description ?? null,
-              agentName: s.agent?.name ?? 'Unknown Agent',
-              allowedNextStepIds: s.allowedNextStepIds ?? [],
-            })),
+            members: (agency.steps ?? [])
+              .filter((s) => s.stepKind !== 'final')
+              .map((s) => ({
+                stepId: s.id,
+                stepName: s.name,
+                stepDescription: s.description ?? null,
+                agentName: s.agent?.name ?? 'Unknown Agent',
+                allowedNextStepIds: s.allowedNextStepIds ?? [],
+              })),
           };
         }
       } catch (_e) {
@@ -47,6 +53,7 @@ export class StepContextAdapter implements StepContextContract {
       agentName: step.agent?.name ?? null,
       agencyId: step.agencyId ?? null,
       allowedNextStepIds: step.allowedNextStepIds ?? [],
+      finalStepId,
       agencyWorkflow,
     };
   }

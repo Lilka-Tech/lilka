@@ -11,6 +11,7 @@ export type StepCreateData = {
   numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
   maxRetries?: number;
+  stepKind?: 'normal' | 'final';
 };
 
 export type StepUpdateData = {
@@ -24,6 +25,7 @@ export type StepUpdateData = {
   numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
   maxRetries?: number;
+  stepKind?: 'normal' | 'final';
   executionContext?: Record<string, unknown>;
 };
 

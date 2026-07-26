@@ -14,7 +14,11 @@ async function main(): Promise<void> {
       description: 'Route the current agency task to an authorized next step. Lilka validates the target and owns the route.',
       inputSchema: {
         type: 'object',
-        properties: { instruction: { type: 'string' }, targetStepId: { type: 'string' } },
+        properties: {
+          instruction: { type: 'string' },
+          targetStepId: { type: 'string' },
+          label: { type: 'string', enum: ['cancelado', 'concluído', 'falha'] },
+        },
         required: ['instruction'],
       },
     },

@@ -4,12 +4,13 @@ const LAST_TAB_PREFIX = 'lilka:project:';
 const LAST_TAB_SUFFIX = ':lastTab';
 const LAST_ACTIVE_PROJECT_KEY = 'lilka:lastActiveProjectId';
 
-const VALID_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'settings', 'harness']);
+const VALID_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'agencies', 'harness']);
 
 export function readProjectLastTab(projectId: string): ProjectWorkspaceTab {
   try {
     const stored = localStorage.getItem(`${LAST_TAB_PREFIX}${projectId}${LAST_TAB_SUFFIX}`);
-    if (stored === 'cowork' || stored === 'browser' || stored === 'memories' || stored === 'providers' || stored === 'recordings') return 'code';
+    if (stored === 'settings' || stored === 'cowork' || stored === 'browser' || stored === 'memories' || stored === 'providers' || stored === 'recordings')
+      return 'harness';
     if (stored && VALID_TABS.has(stored as ProjectWorkspaceTab)) return stored as ProjectWorkspaceTab;
   } catch {
     /* ignore */
@@ -29,6 +30,12 @@ export function projectWorkspacePath(projectId: string, tab: ProjectWorkspaceTab
   return `/projects/${projectId}/${tab}`;
 }
 
+export function projectAgenciesPath(projectId: string, agencyId?: string | null): string {
+  const base = projectWorkspacePath(projectId, 'agencies');
+  if (!agencyId) return base;
+  return `${base}?agency=${agencyId}`;
+}
+
 export function projectHarnessPath(projectId: string, options?: { section?: string; proposal?: string | null; trigger?: string | null }): string {
   const search = new URLSearchParams();
   if (options?.proposal) search.set('proposal', options.proposal);
@@ -40,10 +47,6 @@ export function projectHarnessPath(projectId: string, options?: { section?: stri
 
 export function scrollToHarnessSection(sectionId: string): void {
   document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-export function projectSettingsPath(projectId: string): string {
-  return `/projects/${projectId}/settings`;
 }
 
 export function readLastActiveProjectId(): string | null {

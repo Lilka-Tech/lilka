@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useId, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useId, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components/molecules/AttachmentPicker';
@@ -20,7 +20,13 @@ export interface AgencyTaskCreateFormProps {
   agencyId: string;
   disabled?: boolean;
   compact?: boolean;
-  onCreated?: (task: TaskLike, options?: { stayOnForm?: boolean }) => void;
+  /** Minimal inline UI for agencies monitor pane — hides preview/metrics and collapses advanced options. */
+  chatDock?: boolean;
+  /** Alias of `chatDock` for project agencies surfaces. */
+  inline?: boolean;
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
+  onLaunchAnimation?: (text: string) => void;
+  onCreated?: (task: TaskLike, options?: { stayOnForm?: boolean; openNewConversation?: boolean }) => void;
   onError?: (message: string) => void;
 }
 
@@ -73,7 +79,18 @@ const modeButtonStyle: CSSProperties = {
   overflowWrap: 'anywhere',
 };
 
-export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = false, onCreated, onError }: AgencyTaskCreateFormProps) {
+export function AgencyTaskCreateForm({
+  agencyId,
+  disabled = false,
+  compact = false,
+  chatDock = false,
+  inline = false,
+  textareaRef,
+  onLaunchAnimation,
+  onCreated,
+  onError,
+}: AgencyTaskCreateFormProps) {
+  const isInlineDock = chatDock || inline;
   const formId = useId();
   const utils = trpc.useUtils();
   const { agencyName, agencyEmoji, currentVersionLabel, tasks, steps, running, done, errored, refetch } = useAgencyKanban(agencyId, {
@@ -107,7 +124,10 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
       if (task) {
         const nextTask = task as unknown as TaskLike;
         upsertTaskCache(utils, agencyId, nextTask);
-        onCreated?.(nextTask, { stayOnForm: (variables as Record<string, unknown>).stayOnForm as boolean | undefined });
+        onCreated?.(nextTask, {
+          stayOnForm: (variables as Record<string, unknown>).stayOnForm as boolean | undefined,
+          openNewConversation: (variables as Record<string, unknown>).openNewConversation as boolean | undefined,
+        });
       }
       setInput('');
       setAttachments([]);
@@ -146,9 +166,12 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   const worktreeCompletionHelpId = `${formId}-worktree-completion-help`;
   const prAgentHelpId = `${formId}-pr-agent-help`;
 
-  const submit = (autoStart: boolean, stayOnForm = false) => {
+  const submit = (autoStart: boolean, options: { stayOnForm?: boolean; openNewConversation?: boolean } = {}) => {
     if (!canCreate) return;
     setLocalError(null);
+    if (isInlineDock && autoStart && onLaunchAnimation) {
+      onLaunchAnimation(input);
+    }
     createTask.mutate({
       type: TaskType.AGENCY,
       agencyId,
@@ -162,8 +185,8 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
       worktreeBaseBranch: useWorktree ? worktreeBaseBranch.trim() || undefined : undefined,
       worktreeCompletionAction: useWorktree ? worktreeCompletionAction : undefined,
       prAgentId: useWorktree && worktreeCompletionAction === 'open_pr' ? effectivePrAgentId || undefined : undefined,
-      stayOnForm,
-    } as Parameters<typeof createTask.mutate>[0] & { stayOnForm?: boolean });
+      ...options,
+    } as Parameters<typeof createTask.mutate>[0] & { stayOnForm?: boolean; openNewConversation?: boolean });
   };
 
   const reset = () => {
@@ -180,41 +203,82 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
     setPrAgentId('');
   };
 
-  return (
-    <div style={{ ...shellStyle, minWidth: 0, padding: compact ? 10 : 14, opacity: disabled ? 0.65 : 1 }} aria-busy={createTask.isPending}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <EntityIdentityBadge kind="agency" name={agencyName || 'Agência'} emoji={agencyEmoji} size="sm" />
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {agencyName || 'Agência'}
-          </div>
-          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            Fluxo · {currentVersionLabel}
-          </div>
-        </div>
-        {!compact && (
-          <>
-            <Metric label="Exec." value={running} />
-            <Metric label="Feitas" value={done} />
-            <Metric label="Erro" value={errored} />
-          </>
-        )}
-      </div>
+  const isDock = isInlineDock || compact;
+  const showHeaderMetrics = !isDock;
+  const showPreviewCard = !isDock;
+  const showCostEstimate = !isDock;
 
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={labelTextStyle}>Entrada principal</span>
+  return (
+    <div
+      style={{
+        ...shellStyle,
+        minWidth: 0,
+        padding: isInlineDock ? 0 : 14,
+        border: isInlineDock ? 'none' : shellStyle.border,
+        background: isInlineDock ? 'transparent' : shellStyle.background,
+        boxShadow: isInlineDock ? 'none' : shellStyle.boxShadow,
+        opacity: disabled ? 0.65 : 1,
+      }}
+      aria-busy={createTask.isPending}
+    >
+      {!isInlineDock && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <EntityIdentityBadge kind="agency" name={agencyName || 'Agência'} emoji={agencyEmoji} size="sm" />
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {agencyName || 'Agência'}
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              Fluxo · {currentVersionLabel}
+            </div>
+          </div>
+          {showHeaderMetrics && (
+            <>
+              <Metric label="Exec." value={running} />
+              <Metric label="Feitas" value={done} />
+              <Metric label="Erro" value={errored} />
+            </>
+          )}
+        </div>
+      )}
+
+      <label style={{ display: 'flex', flexDirection: isInlineDock ? 'row' : 'column', gap: isInlineDock ? 10 : 6, alignItems: isInlineDock ? 'stretch' : undefined }}>
+        {!isInlineDock && <span style={labelTextStyle}>Entrada principal</span>}
         <textarea
+          ref={textareaRef}
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder="Contexto, comando ou dados para a tarefa"
+          placeholder={isInlineDock ? 'Descreva a task para a agência…' : 'Contexto, comando ou dados para a tarefa'}
           disabled={controlsDisabled}
           aria-describedby={localError ? `${inputHelpId} ${errorId}` : inputHelpId}
-          style={{ ...inputStyle, height: 'auto', minHeight: compact ? 88 : 112, padding: '9px 10px', lineHeight: 1.45, resize: 'vertical' }}
+          style={{
+            ...inputStyle,
+            flex: isInlineDock ? 1 : undefined,
+            height: 'auto',
+            minHeight: isInlineDock ? 44 : compact ? 88 : 112,
+            padding: '9px 10px',
+            lineHeight: 1.45,
+            resize: isInlineDock ? 'none' : 'vertical',
+          }}
         />
-        <span id={inputHelpId} style={helpTextStyle}>
-          Pode ficar vazio; nesse caso a tarefa começa com o contexto da agência e da coluna selecionada.
-        </span>
-        {attachments.length > 0 && (
+        {isInlineDock && (
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={!canCreate}
+            onClick={() => submit(true)}
+            aria-describedby={localError ? errorId : undefined}
+            style={{ alignSelf: 'stretch', minWidth: 132 }}
+          >
+            <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
+          </Button>
+        )}
+        {!isInlineDock && (
+          <span id={inputHelpId} style={helpTextStyle}>
+            Pode ficar vazio; nesse caso a tarefa começa com o contexto da agência e da coluna selecionada.
+          </span>
+        )}
+        {!isInlineDock && attachments.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
             {attachments.map((a) => (
               <FileAttachmentChip
@@ -226,18 +290,293 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
             ))}
           </div>
         )}
-        <div style={{ marginTop: 4 }}>
-          <AttachmentPicker disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
-        </div>
+        {!isInlineDock && (
+          <div style={{ marginTop: 4 }}>
+            <AttachmentPicker disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
+          </div>
+        )}
       </label>
 
-      <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência (opcional)</legend>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <ModeButton label="Sem dependência" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
-          <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
+      {isInlineDock ? (
+        <details style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 650, color: 'var(--lk-fg-2)', marginBottom: 6 }}>Mais opções</summary>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4 }}>
+            {attachments.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {attachments.map((a) => (
+                  <FileAttachmentChip
+                    key={a.id}
+                    name={a.name}
+                    extension={a.extension}
+                    onRemove={() => setAttachments((atts) => atts.filter((x) => x.id !== a.id))}
+                  />
+                ))}
+              </div>
+            )}
+            <AttachmentPicker disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
+            <AdvancedTaskOptions
+              formId={formId}
+              startMode={startMode}
+              setStartMode={setStartMode}
+              dependsOnTaskId={dependsOnTaskId}
+              setDependsOnTaskId={setDependsOnTaskId}
+              targetStepId={targetStepId}
+              setTargetStepId={setTargetStepId}
+              startStepId={startStepId}
+              setStartStepId={setStartStepId}
+              useWorktree={useWorktree}
+              setUseWorktree={setUseWorktree}
+              worktreeBaseBranch={worktreeBaseBranch}
+              setWorktreeBaseBranch={setWorktreeBaseBranch}
+              worktreeCompletionAction={worktreeCompletionAction}
+              setWorktreeCompletionAction={setWorktreeCompletionAction}
+              prAgentId={prAgentId}
+              setPrAgentId={setPrAgentId}
+              effectivePrAgentId={effectivePrAgentId}
+              controlsDisabled={controlsDisabled}
+              dependencyOptions={dependencyOptions}
+              steps={steps}
+              agentOptions={agentOptions}
+              showGithubMcpWarning={showGithubMcpWarning}
+              agencyName={agencyName || 'Agência'}
+              dependencyHelpId={dependencyHelpId}
+              targetStepHelpId={targetStepHelpId}
+              initialStepHelpId={initialStepHelpId}
+              worktreeHelpId={worktreeHelpId}
+              worktreeBaseBranchHelpId={worktreeBaseBranchHelpId}
+              worktreeCompletionHelpId={worktreeCompletionHelpId}
+              prAgentHelpId={prAgentHelpId}
+            />
+          </div>
+        </details>
+      ) : (
+        <>
+          <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência (opcional)</legend>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <ModeButton label="Sem dependência" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
+              <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
+            </div>
+          </fieldset>
+
+          <AdvancedTaskOptions
+            formId={formId}
+            startMode={startMode}
+            setStartMode={setStartMode}
+            dependsOnTaskId={dependsOnTaskId}
+            setDependsOnTaskId={setDependsOnTaskId}
+            targetStepId={targetStepId}
+            setTargetStepId={setTargetStepId}
+            startStepId={startStepId}
+            setStartStepId={setStartStepId}
+            useWorktree={useWorktree}
+            setUseWorktree={setUseWorktree}
+            worktreeBaseBranch={worktreeBaseBranch}
+            setWorktreeBaseBranch={setWorktreeBaseBranch}
+            worktreeCompletionAction={worktreeCompletionAction}
+            setWorktreeCompletionAction={setWorktreeCompletionAction}
+            prAgentId={prAgentId}
+            setPrAgentId={setPrAgentId}
+            effectivePrAgentId={effectivePrAgentId}
+            controlsDisabled={controlsDisabled}
+            dependencyOptions={dependencyOptions}
+            steps={steps}
+            agentOptions={agentOptions}
+            showGithubMcpWarning={showGithubMcpWarning}
+            agencyName={agencyName || 'Agência'}
+            dependencyHelpId={dependencyHelpId}
+            targetStepHelpId={targetStepHelpId}
+            initialStepHelpId={initialStepHelpId}
+            worktreeHelpId={worktreeHelpId}
+            worktreeBaseBranchHelpId={worktreeBaseBranchHelpId}
+            worktreeCompletionHelpId={worktreeCompletionHelpId}
+            prAgentHelpId={prAgentHelpId}
+            includeDependencyToggle={false}
+          />
+        </>
+      )}
+
+      {showPreviewCard && (
+      <div
+        style={{
+          border: '1px solid var(--lk-border)',
+          borderRadius: 8,
+          background: 'var(--lk-bg)',
+          boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 18%, transparent)',
+          padding: 10,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Icon name={startMode === 'dependency' ? 'Git' : 'Clock'} size="sm" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {input.trim() || 'Tarefa sem entrada explícita'}
+            </div>
+            <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+              <span>{startModeLabel(startMode)}</span>
+              {selectedDependency && <span>depende de {toShortId(selectedDependency.id)}</span>}
+              {selectedTargetStep && <span>até {selectedTargetStep.name}</span>}
+              {selectedInitialStep && <span>coluna {selectedInitialStep.name}</span>}
+            </div>
+          </div>
+          <span style={{ flexShrink: 0 }}>
+            <StatusChip status="queued" />
+          </span>
         </div>
-      </fieldset>
+      </div>
+      )}
+
+      {(localError || (startMode === 'dependency' && dependencyOptions.length === 0)) && (
+        <div
+          id={errorId}
+          role="alert"
+          style={{ color: localError ? 'var(--lk-err)' : 'var(--lk-fg-2)', fontSize: 12, lineHeight: 1.45, overflowWrap: 'anywhere' }}
+        >
+          {localError ?? 'Não há tarefas anteriores para aguardar. Crie uma tarefa sem dependência primeiro.'}
+        </div>
+      )}
+
+      {!inline && (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isInlineDock ? 'flex-end' : 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        {showCostEstimate && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              fontSize: 11.5,
+              color: 'var(--lk-fg-3)',
+              background: 'var(--lk-bg)',
+              padding: '4px 8px',
+              borderRadius: 6,
+              border: '1px solid var(--lk-border)',
+            }}
+          >
+            <Icon name="Dollar" size="sm" style={{ marginRight: 4, opacity: 0.7 }} />
+            Est. Max Cost: <strong style={{ color: 'var(--lk-fg)', marginLeft: 4, fontWeight: 700 }}>{estimateCost(input.length, 'gpt-4o')}</strong>
+          </div>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+          {!isInlineDock && (
+            <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
+              Limpar
+            </Button>
+          )}
+          {!isInlineDock && (
+            <Button variant="ghost" size="sm" disabled={!canCreate} onClick={() => submit(false)} aria-describedby={localError ? errorId : undefined}>
+              <Icon name="Plus" size="sm" /> {createTask.isPending ? 'Criando...' : 'Criar task'}
+            </Button>
+          )}
+          {!isInlineDock && (
+            <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
+              <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
+            </Button>
+          )}
+          {isInlineDock && !inline && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!canCreate}
+              onClick={() => submit(true, { openNewConversation: true })}
+              aria-describedby={localError ? errorId : undefined}
+            >
+              <Icon name="Refresh" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar e nova conversa'}
+            </Button>
+          )}
+        </div>
+      </div>
+      )}
+    </div>
+  );
+}
+
+function AdvancedTaskOptions({
+  formId,
+  startMode,
+  setStartMode,
+  dependsOnTaskId,
+  setDependsOnTaskId,
+  targetStepId,
+  setTargetStepId,
+  startStepId,
+  setStartStepId,
+  useWorktree,
+  setUseWorktree,
+  worktreeBaseBranch,
+  setWorktreeBaseBranch,
+  worktreeCompletionAction,
+  setWorktreeCompletionAction,
+  prAgentId,
+  setPrAgentId,
+  effectivePrAgentId,
+  controlsDisabled,
+  dependencyOptions,
+  steps,
+  agentOptions,
+  showGithubMcpWarning,
+  dependencyHelpId,
+  targetStepHelpId,
+  initialStepHelpId,
+  worktreeHelpId,
+  worktreeBaseBranchHelpId,
+  worktreeCompletionHelpId,
+  prAgentHelpId,
+  includeDependencyToggle = true,
+}: {
+  formId: string;
+  startMode: StartMode;
+  setStartMode: (mode: StartMode) => void;
+  dependsOnTaskId: string;
+  setDependsOnTaskId: (value: string) => void;
+  targetStepId: string;
+  setTargetStepId: (value: string) => void;
+  startStepId: string;
+  setStartStepId: (value: string) => void;
+  useWorktree: boolean;
+  setUseWorktree: (value: boolean) => void;
+  worktreeBaseBranch: string;
+  setWorktreeBaseBranch: (value: string) => void;
+  worktreeCompletionAction: WorktreeCompletionAction;
+  setWorktreeCompletionAction: (value: WorktreeCompletionAction) => void;
+  prAgentId: string;
+  setPrAgentId: (value: string) => void;
+  effectivePrAgentId: string;
+  controlsDisabled: boolean;
+  dependencyOptions: TaskLike[];
+  steps: Array<{ id: string; name: string; order: number }>;
+  agentOptions: Array<{ id: string; name: string }>;
+  showGithubMcpWarning: boolean;
+  agencyName: string;
+  dependencyHelpId: string;
+  targetStepHelpId: string;
+  initialStepHelpId: string;
+  worktreeHelpId: string;
+  worktreeBaseBranchHelpId: string;
+  worktreeCompletionHelpId: string;
+  prAgentHelpId: string;
+  agencyName: string;
+  includeDependencyToggle?: boolean;
+}) {
+  return (
+    <>
+      {includeDependencyToggle && (
+        <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência (opcional)</legend>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <ModeButton label="Sem dependência" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
+            <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
+          </div>
+        </fieldset>
+      )}
+
+      {!includeDependencyToggle && startMode === 'dependency' && (
+        <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência</legend>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <ModeButton label="Sem dependência" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
+            <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
+          </div>
+        </fieldset>
+      )}
 
       <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Execução isolada (opcional)</legend>
@@ -260,12 +599,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
 
         {useWorktree && (
           <div style={fieldGridStyle}>
-            <Field
-              label="Branch base"
-              htmlFor={`${formId}-worktree-base-branch`}
-              help="Branch de onde o worktree será criado. Deixe em branco para usar HEAD."
-              helpId={worktreeBaseBranchHelpId}
-            >
+            <Field label="Branch base" htmlFor={`${formId}-worktree-base-branch`} help="Branch de onde o worktree será criado. Deixe em branco para usar HEAD." helpId={worktreeBaseBranchHelpId}>
               <input
                 id={`${formId}-worktree-base-branch`}
                 type="text"
@@ -277,12 +611,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
                 style={inputStyle}
               />
             </Field>
-            <Field
-              label="Ao concluir"
-              htmlFor={`${formId}-worktree-completion`}
-              help="O que fazer com as mudanças da branch isolada quando a tarefa terminar."
-              helpId={worktreeCompletionHelpId}
-            >
+            <Field label="Ao concluir" htmlFor={`${formId}-worktree-completion`} help="O que fazer com as mudanças da branch isolada quando a tarefa terminar." helpId={worktreeCompletionHelpId}>
               <select
                 id={`${formId}-worktree-completion`}
                 value={worktreeCompletionAction}
@@ -297,12 +626,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
               </select>
             </Field>
             {worktreeCompletionAction === 'open_pr' && (
-              <Field
-                label="Agente responsável pelo PR"
-                htmlFor={`${formId}-pr-agent`}
-                help="Agente que fará commit, push e abertura do Pull Request via MCP do GitHub."
-                helpId={prAgentHelpId}
-              >
+              <Field label="Agente responsável pelo PR" htmlFor={`${formId}-pr-agent`} help="Agente que fará commit, push e abertura do Pull Request via MCP do GitHub." helpId={prAgentHelpId}>
                 <select
                   id={`${formId}-pr-agent`}
                   value={effectivePrAgentId}
@@ -350,12 +674,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
                 ))}
               </select>
             </Field>
-            <Field
-              label="Condição"
-              htmlFor={`${formId}-target-step`}
-              help="Sem coluna marcada, a dependência espera a tarefa terminar."
-              helpId={targetStepHelpId}
-            >
+            <Field label="Condição" htmlFor={`${formId}-target-step`} help="Sem coluna marcada, a dependência espera a tarefa terminar." helpId={targetStepHelpId}>
               <select
                 id={`${formId}-target-step`}
                 value={targetStepId}
@@ -374,12 +693,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
             </Field>
           </>
         )}
-        <Field
-          label="Coluna inicial"
-          htmlFor={`${formId}-initial-step`}
-          help="Escolha uma coluna para iniciar fora da primeira etapa."
-          helpId={initialStepHelpId}
-        >
+        <Field label="Coluna inicial" htmlFor={`${formId}-initial-step`} help="Escolha uma coluna para iniciar fora da primeira etapa." helpId={initialStepHelpId}>
           <select
             id={`${formId}-initial-step`}
             value={startStepId}
@@ -397,77 +711,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
           </select>
         </Field>
       </div>
-
-      <div
-        style={{
-          border: '1px solid var(--lk-border)',
-          borderRadius: 8,
-          background: 'var(--lk-bg)',
-          boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 18%, transparent)',
-          padding: 10,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Icon name={startMode === 'dependency' ? 'Git' : 'Clock'} size="sm" />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {input.trim() || 'Tarefa sem entrada explícita'}
-            </div>
-            <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-              <span>{startModeLabel(startMode)}</span>
-              {selectedDependency && <span>depende de {toShortId(selectedDependency.id)}</span>}
-              {selectedTargetStep && <span>até {selectedTargetStep.name}</span>}
-              {selectedInitialStep && <span>coluna {selectedInitialStep.name}</span>}
-            </div>
-          </div>
-          <span style={{ flexShrink: 0 }}>
-            <StatusChip status="queued" />
-          </span>
-        </div>
-      </div>
-
-      {(localError || (startMode === 'dependency' && dependencyOptions.length === 0)) && (
-        <div
-          id={errorId}
-          role="alert"
-          style={{ color: localError ? 'var(--lk-err)' : 'var(--lk-fg-2)', fontSize: 12, lineHeight: 1.45, overflowWrap: 'anywhere' }}
-        >
-          {localError ?? 'Não há tarefas anteriores para aguardar. Crie uma tarefa sem dependência primeiro.'}
-        </div>
-      )}
-
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            fontSize: 11.5,
-            color: 'var(--lk-fg-3)',
-            background: 'var(--lk-bg)',
-            padding: '4px 8px',
-            borderRadius: 6,
-            border: '1px solid var(--lk-border)',
-          }}
-        >
-          <Icon name="Dollar" size="sm" style={{ marginRight: 4, opacity: 0.7 }} />
-          Est. Max Cost: <strong style={{ color: 'var(--lk-fg)', marginLeft: 4, fontWeight: 700 }}>{estimateCost(input.length, 'gpt-4o')}</strong>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-          <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
-            Limpar
-          </Button>
-          <Button variant="ghost" size="sm" disabled={!canCreate} onClick={() => submit(false)} aria-describedby={localError ? errorId : undefined}>
-            <Icon name="Plus" size="sm" /> {createTask.isPending ? 'Criando...' : 'Criar task'}
-          </Button>
-          <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
-            <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
-          </Button>
-          <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true, true)} aria-describedby={localError ? errorId : undefined}>
-            <Icon name="Refresh" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar + nova task'}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }
 

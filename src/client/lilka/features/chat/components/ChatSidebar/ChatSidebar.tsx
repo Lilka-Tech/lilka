@@ -1,6 +1,5 @@
 import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { type ConversationKind, ConversationKindBadge } from '@/client/lilka/components/atoms/ConversationKindBadge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -28,14 +27,6 @@ type ConversationSection = {
   label: string;
   items: ConversationListItemResponse[];
 };
-
-type TypeFilterKey = 'all' | 'agent' | 'agency';
-
-const TYPE_FILTERS: { key: TypeFilterKey; label: string }[] = [
-  { key: 'all', label: 'Todos' },
-  { key: 'agent', label: 'Agente' },
-  { key: 'agency', label: 'Agência' },
-];
 
 const sectionHeaderStyle: CSSProperties = {
   fontSize: 11.5,
@@ -75,20 +66,6 @@ const footerStyle: CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   background: 'var(--lk-bg-2)',
-};
-
-const searchRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-};
-
-const typeFilterSelectStyle: CSSProperties = {
-  ...inputStyle,
-  width: 'auto',
-  flexShrink: 0,
-  paddingRight: 26,
-  cursor: 'pointer',
 };
 
 function bucketConversations(conversations: ConversationListItemResponse[]): ConversationSection[] {
@@ -139,10 +116,6 @@ function toDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-function conversationBadgeKind(conversation: ConversationListItemResponse): ConversationKind {
-  return conversation.kind;
-}
-
 function getTargetLabel(conversation: ConversationListItemResponse, targetIdentity: TargetIdentityMap): string {
   return (
     targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.name ??
@@ -151,21 +124,10 @@ function getTargetLabel(conversation: ConversationListItemResponse, targetIdenti
   );
 }
 
-function matchesTypeFilter(conversation: ConversationListItemResponse, filter: TypeFilterKey): boolean {
-  switch (filter) {
-    case 'agent':
-      return conversation.kind === 'agent';
-    case 'agency':
-      return conversation.kind === 'agency';
-    default:
-      return true;
-  }
-}
-
 function matchesConversationQuery(conversation: ConversationListItemResponse, targetIdentity: TargetIdentityMap, query: string): boolean {
   if (!query) return true;
   const target = getTargetLabel(conversation, targetIdentity);
-  return `${conversation.title} ${target} ${conversation.kind}`.toLowerCase().includes(query);
+  return `${conversation.title} ${target}`.toLowerCase().includes(query);
 }
 
 const ROW_ACTION_ITEMS: ActionMenuItem<ConversationRowAction>[] = [
@@ -247,9 +209,7 @@ function ConversationRow({
             onClick={() => onSelect(conversation.id)}
           />
         </div>
-        {isActive && <ConversationKindBadge kind={conversationBadgeKind(conversation)} style={{ flexShrink: 0 }} />}
       </div>
-      {!isActive && <ConversationKindBadge kind={conversationBadgeKind(conversation)} style={{ flexShrink: 0 }} />}
       {onConversationAction && <ConversationRowMenu visible={hovered} onAction={(action) => onConversationAction(conversation.id, action)} />}
     </li>
   );
@@ -257,14 +217,11 @@ function ConversationRow({
 
 export function ChatSidebar({ conversations, activeId, onSelect, onNewConversation, onConversationAction, targetIdentity }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<TypeFilterKey>('all');
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return conversations.filter((conversation) => {
-      return matchesTypeFilter(conversation, typeFilter) && matchesConversationQuery(conversation, targetIdentity, normalizedQuery);
-    });
-  }, [conversations, query, typeFilter, targetIdentity]);
+    return conversations.filter((conversation) => matchesConversationQuery(conversation, targetIdentity, normalizedQuery));
+  }, [conversations, query, targetIdentity]);
 
   const sections = useMemo(() => bucketConversations(filtered), [filtered]);
 
@@ -289,38 +246,21 @@ export function ChatSidebar({ conversations, activeId, onSelect, onNewConversati
         ))}
         {sections.length === 0 && (
           <div style={emptyStateStyle} role="status">
-            {query || typeFilter !== 'all'
-              ? 'Nenhuma conversa corresponde aos filtros atuais.'
-              : 'Nenhuma conversa ainda. Crie uma conversa e escolha um agente ou agência para começar.'}
+            {query ? 'Nenhuma conversa corresponde à busca.' : 'Nenhuma conversa ainda. Crie uma conversa com um agente para começar.'}
           </div>
         )}
       </div>
 
       <div style={footerStyle}>
-        <div style={searchRowStyle}>
-          <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
-            <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar por título ou destino"
-              style={{ ...sidebarControlStyle, paddingLeft: 32 }}
-              aria-label="Buscar conversas por título ou agente"
-            />
-          </div>
-          <select
-            value={typeFilter}
-            onChange={(event) => setTypeFilter(event.target.value as TypeFilterKey)}
-            style={typeFilterSelectStyle}
-            aria-label="Filtrar conversas por tipo"
-            title="Filtrar conversas por tipo"
-          >
-            {TYPE_FILTERS.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+        <div style={{ position: 'relative' }}>
+          <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar por título ou destino"
+            style={{ ...sidebarControlStyle, paddingLeft: 32, width: '100%', boxSizing: 'border-box' }}
+            aria-label="Buscar conversas por título ou agente"
+          />
         </div>
 
         {onNewConversation && (

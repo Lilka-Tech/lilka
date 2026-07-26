@@ -6,6 +6,7 @@ export type TaskStepMessageContext = {
   agentName?: string | null;
   agencyId?: string | null;
   allowedNextStepIds: string[];
+  finalStepId?: string | null;
   agencyWorkflow?: {
     name: string;
     description: string;

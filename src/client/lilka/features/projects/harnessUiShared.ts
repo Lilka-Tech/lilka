@@ -4,7 +4,7 @@ export const HARNESS_SECTION_GAP = 20;
 export const HARNESS_PAGE_GROUP_GAP = 28;
 export const HARNESS_PANEL_MIN_HEIGHT = 480;
 
-// Shared frame for sibling project surfaces (Gerenciar, Harness) so their
+// Shared frame for sibling project surfaces (Harness) so their
 // content shares the same padding, max width and centered alignment instead of
 // one hugging the left while another spans full width.
 export const PROJECT_SURFACE_MAX_WIDTH = 1120;

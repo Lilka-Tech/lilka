@@ -92,6 +92,7 @@ export const CreateConversationSchema = z.object({
   targetId: UuidSchema.optional(),
   targetName: z.string().nullable().optional(),
   projectId: UuidSchema.optional(),
+  linkedTaskId: UuidSchema.optional(),
 });
 
 export const UpdateConversationSchema = z.object({
@@ -100,6 +101,7 @@ export const UpdateConversationSchema = z.object({
   targetId: UuidSchema.optional(),
   targetName: z.string().nullable().optional(),
   projectId: UuidSchema.nullable().optional(),
+  linkedTaskId: UuidSchema.nullable().optional(),
 });
 
 export const QueryConversationByIdSchema = z.object({
@@ -123,6 +125,7 @@ export const ConversationListItemResponseSchema = z.object({
   targetName: z.string().nullable().optional(),
   pinned: z.boolean().optional(),
   projectId: z.string().nullable().optional(),
+  linkedTaskId: z.string().nullable().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

@@ -36,6 +36,11 @@ const emptyStyle: CSSProperties = {
   padding: 24,
 };
 
+/**
+ * @deprecated Global agency kanban lives in the project workspace (`/projects/:id/agencies`).
+ * Workshop (`/workshop/agencies`) is the surface for designing agency workflows.
+ * This page remains for legacy routes only and may be removed in a future release.
+ */
 export function AgenciesPage() {
   const location = useLocation();
   const { sidebarCollapsed, setSidebarCollapsed } = useWorkspaceChrome();

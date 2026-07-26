@@ -28,19 +28,6 @@ const agencyFlowShellStyle = {
   flexWrap: 'wrap',
   minWidth: 0,
   minInlineSize: 0,
-  overflow: 'hidden',
-} as const;
-
-const visuallyHiddenStyle = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: 'hidden',
-  clip: 'rect(0 0 0 0)',
-  whiteSpace: 'nowrap',
-  border: 0,
 } as const;
 
 const agencyNameStyle = {
@@ -115,10 +102,7 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
         : 'aguardando início';
 
   return (
-    <fieldset style={agencyFlowShellStyle}>
-      <legend style={visuallyHiddenStyle}>
-        Fluxo da agência {normalizedAgencyName}: {hasAgents ? agencyStatus : 'sem agentes configurados'}
-      </legend>
+    <div role="group" aria-label={`Fluxo da agência ${normalizedAgencyName}: ${hasAgents ? agencyStatus : 'sem agentes configurados'}`} style={agencyFlowShellStyle}>
       <Icon name="Agency" size="sm" style={{ color: 'var(--lk-accent)', flex: '0 0 auto' }} />
       <span style={agencyNameStyle} title={normalizedAgencyName}>
         {normalizedAgencyName}
@@ -190,6 +174,6 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
           {metrics.duration}
         </div>
       )}
-    </fieldset>
+    </div>
   );
 }

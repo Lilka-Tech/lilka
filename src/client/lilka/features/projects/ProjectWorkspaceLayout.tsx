@@ -7,8 +7,8 @@ import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspac
 import type { ProjectWorkspaceTab } from './types';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
+import { ProjectAgenciesPage } from './views/ProjectAgenciesPage';
 import { ProjectHarnessPage } from './views/ProjectHarnessPage';
-import { ProjectSettingsPage } from './views/ProjectSettingsPage';
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -36,10 +36,10 @@ const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code']);
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
-  if (segment === 'chat' || segment === 'code' || segment === 'settings' || segment === 'harness') return segment;
+  if (segment === 'chat' || segment === 'code' || segment === 'agencies' || segment === 'harness') return segment;
   if (segment === 'cowork') return 'code';
   // Legacy routes map to harness
-  if (segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
+  if (segment === 'settings' || segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
   return 'chat';
 }
 
@@ -92,7 +92,8 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
 function TransientRoutes() {
   return (
     <Routes>
-      <Route path="settings" element={<ProjectSettingsPage />} />
+      <Route path="settings" element={<Navigate to="../harness#harness-settings" replace />} />
+      <Route path="agencies" element={<ProjectAgenciesPage />} />
       <Route path="harness" element={<ProjectHarnessPage />} />
       <Route path="memories" element={<Navigate to="../harness" replace />} />
       <Route path="recordings" element={<Navigate to="../harness" replace />} />

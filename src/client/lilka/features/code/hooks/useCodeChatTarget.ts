@@ -52,9 +52,8 @@ export interface UseCodeChatTargetResult {
  * behavior, while the conversation itself is a normal row visible in
  * `ChatPage`/`ChatSidebar` (no isolated Cowork-only storage).
  *
- * Agency selections are intentionally NOT wired to a conversation here: the
- * dock renders `AgencyTaskWorkspace` for agencies, which already manages its
- * own task-based history/kanban independently (see CodeChatPanel).
+ * Agency selections open `AgencyTaskWorkspace` in the Cowork dock. In project
+ * scope, use the project **Agências** tab for kanban monitoring and task creation.
  */
 export function useCodeChatTarget(projectScope?: ProjectScope | null): UseCodeChatTargetResult {
   const projectId = projectScope?.projectId;

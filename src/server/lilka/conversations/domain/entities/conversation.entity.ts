@@ -40,6 +40,9 @@ export class ConversationEntity {
   @Column({ type: 'varchar', nullable: true })
   projectId?: UUID | null;
 
+  @Column({ type: 'varchar', nullable: true })
+  linkedTaskId?: UUID | null;
+
   @Column({ type: 'datetime', nullable: true })
   lastMemoryExtractionAt?: Date | null;
 

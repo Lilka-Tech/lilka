@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import {
+  AGENCY_FINAL_STEP_NAME,
+  type AgencyOutcomeLabel,
+  isAgencyOutcomeLabel,
+} from '@/server/shared/constants/agency-final-step.constants';
 import type { ExecutableAgencyStep, ExecutionRuntime, ParallelBranchResult, StepRunResult } from '../../domain/use-cases/types';
 import { AgencyContract } from '../contracts/agency.contract';
 import { MessageContract } from '../contracts/message.contract';
@@ -14,6 +19,7 @@ import { accumulateStepUsage } from './task-usage.helper';
 type PendingStepRoute = {
   targetStepId: string;
   input: string;
+  label?: AgencyOutcomeLabel;
 };
 
 @Injectable()
@@ -30,7 +36,8 @@ export class TaskStepTraversalService {
     private readonly logger: PinoLogger,
   ) {}
 
-  async executePlannedStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+  async executePlannedStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep, routeLabel?: AgencyOutcomeLabel): Promise<StepRunResult> {
+    if (step.stepKind === 'final') return this.executeFinalStep(runtime, input, step, routeLabel);
     if (step.parallelChildren?.length) return this.executeParallelStep(runtime, input, step);
     if (step.subAgency?.id) return this.executeSubAgencyStep(runtime, input, step);
     if (step.agent?.id) return this.executeAgentStepWithRepeats(runtime, input, step);
@@ -177,7 +184,7 @@ export class TaskStepTraversalService {
     canExitSubagency = false,
   ): Promise<{
     output: string;
-    sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
+    sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
     subagencyExit?: { output: string; targetStepId?: string | null } | null;
   }> {
     if (!step.agent?.id) throw new Error(`Step "${step.name}" has no agent configured.`);
@@ -210,23 +217,39 @@ export class TaskStepTraversalService {
     runtime: ExecutionRuntime,
     steps: ExecutableAgencyStep[],
     initialInput: string,
+    options?: { finalStepId?: string | null },
   ): Promise<{
     output: string;
     bypasses: import('../../domain/use-cases/types').QualityGateBypass[];
     routedToChildTasks: boolean;
     subagencyExit?: { output: string; targetStepId?: string | null } | null;
+    taskOutcome?: { label: AgencyOutcomeLabel; output: string } | null;
   }> {
+    const finalStepId = options?.finalStepId ?? null;
     const qualityGateBypasses: import('../../domain/use-cases/types').QualityGateBypass[] = [];
     let currentInput = initialInput;
-    let stepIndex = 0;
+    let stepIndex = this.resolveInitialStepIndex(steps);
     let routedToChildTasks = false;
+    let finalStepReached = false;
     const pendingRoutes: PendingStepRoute[] = [];
+    let pendingFinalLabel: AgencyOutcomeLabel | undefined;
 
-    while (stepIndex < steps.length) {
+    while (stepIndex >= 0 && stepIndex < steps.length) {
       const step = steps[stepIndex];
       await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);
-      const result = await this.executePlannedStep(runtime, currentInput, step);
+      const routeLabel = step.stepKind === 'final' ? pendingFinalLabel : undefined;
+      pendingFinalLabel = undefined;
+      const result = await this.executePlannedStep(runtime, currentInput, step, routeLabel);
       currentInput = result.output;
+
+      if (result.taskOutcome) {
+        finalStepReached = true;
+        return { output: result.output, bypasses: qualityGateBypasses, routedToChildTasks, taskOutcome: result.taskOutcome };
+      }
+
+      if (step.stepKind === 'final') {
+        finalStepReached = true;
+      }
 
       if (result.subagencyExit) {
         return { output: result.subagencyExit.output, bypasses: qualityGateBypasses, routedToChildTasks, subagencyExit: result.subagencyExit };
@@ -261,9 +284,8 @@ export class TaskStepTraversalService {
         for (const sendTask of result.sendTasks) {
           let targetStepId = sendTask.targetStepId;
 
-          // If no targetStepId, follow the default sequential logic: point to the very next step
           if (!targetStepId) {
-            targetStepId = steps[stepIndex + 1]?.id;
+            targetStepId = this.resolveSequentialTargetStepId(steps, stepIndex, finalStepId);
           }
 
           if (!targetStepId) {
@@ -271,8 +293,16 @@ export class TaskStepTraversalService {
             continue;
           }
 
-          // Validate if the targetStepId is in the allowedNextStepIds
-          // If allowedNextStepIds is empty, we assume it's legacy or open and allow the default sequential step
+          if (finalStepId && targetStepId === finalStepId) {
+            if (!isAgencyOutcomeLabel(sendTask.label)) {
+              throw new Error(
+                `Routing to "${AGENCY_FINAL_STEP_NAME}" requires label: cancelado, concluído or falha.`,
+              );
+            }
+            validRoutes.push({ targetStepId, input: sendTask.instruction, label: sendTask.label });
+            continue;
+          }
+
           const allowed = step.allowedNextStepIds?.length > 0 ? step.allowedNextStepIds.includes(targetStepId) : true;
 
           if (!allowed) {
@@ -295,11 +325,12 @@ export class TaskStepTraversalService {
         }
         routedToChildTasks = true;
         currentInput = nextRoute.input;
+        pendingFinalLabel = nextRoute.label;
         stepIndex = targetIndex;
         continue;
       }
 
-      stepIndex += 1;
+      stepIndex = this.advanceStepIndex(steps, stepIndex);
 
       if (stepIndex >= steps.length && pendingRoutes.length > 0) {
         const nextRoute = pendingRoutes.shift();
@@ -309,10 +340,56 @@ export class TaskStepTraversalService {
           throw new Error(`Agent routed to step "${nextRoute.targetStepId}", but that step is not executable in this agency run.`);
         }
         currentInput = nextRoute.input;
+        pendingFinalLabel = nextRoute.label;
         stepIndex = targetIndex;
       }
     }
+
+    if (finalStepId && !finalStepReached) {
+      throw new Error(
+        `Agency task must be finalized through "${AGENCY_FINAL_STEP_NAME}" using send_task with label: cancelado, concluído or falha.`,
+      );
+    }
+
     return { output: currentInput, bypasses: qualityGateBypasses, routedToChildTasks };
+  }
+
+  private resolveInitialStepIndex(steps: ExecutableAgencyStep[]): number {
+    return steps.findIndex((step) => step.stepKind !== 'final' && this.prep.isExecutableStep(step));
+  }
+
+  private advanceStepIndex(steps: ExecutableAgencyStep[], stepIndex: number): number {
+    let nextIndex = stepIndex + 1;
+    while (nextIndex < steps.length && (steps[nextIndex].stepKind === 'final' || !this.prep.isExecutableStep(steps[nextIndex]))) {
+      nextIndex += 1;
+    }
+    return nextIndex;
+  }
+
+  private resolveSequentialTargetStepId(steps: ExecutableAgencyStep[], stepIndex: number, finalStepId: string | null): string | undefined {
+    for (let index = stepIndex + 1; index < steps.length; index += 1) {
+      const candidate = steps[index];
+      if (candidate.stepKind === 'final') continue;
+      if (this.prep.isExecutableStep(candidate)) return candidate.id;
+    }
+    return finalStepId ?? undefined;
+  }
+
+  private async executeFinalStep(
+    runtime: ExecutionRuntime,
+    input: string,
+    step: ExecutableAgencyStep,
+    label?: AgencyOutcomeLabel,
+  ): Promise<StepRunResult> {
+    if (!label || !isAgencyOutcomeLabel(label)) {
+      throw new Error(`Step "${step.name}" requires send_task with label: cancelado, concluído or falha.`);
+    }
+
+    const attempt = this.nextAttempt(runtime, step.id);
+    this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
+    const output = `[${label}] ${input}`;
+    await this.state.completeStep(runtime, step, input, output, attempt);
+    return { output, attempt, taskOutcome: { label, output: input } };
   }
 
   private isQualityGateStep(step: ExecutableAgencyStep): boolean {

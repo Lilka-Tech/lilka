@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -63,6 +64,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     NotificationsModule,
     ToolsModule,
     UserSettingsModule,
+    StepsModule,
   ],
 
   providers: [

@@ -4,7 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { trpc } from '@/client/lilka/service';
 import { useActiveRecordingSnapshots, useRecordingSessions } from '../contexts/RecordingSessionsContext';
-import { projectWorkspacePath } from '../projectWorkspaceStorage';
+import { projectHarnessPath } from '../projectWorkspaceStorage';
 
 const dockStyle: CSSProperties = {
   position: 'fixed',
@@ -135,7 +135,7 @@ export function GlobalRecordingDock() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate(projectWorkspacePath(snapshot.projectId, 'settings'))}
+                onClick={() => navigate(projectHarnessPath(snapshot.projectId, { section: 'harness-settings' }))}
                 aria-label={`Abrir gravações de ${projectName}`}
               >
                 Abrir

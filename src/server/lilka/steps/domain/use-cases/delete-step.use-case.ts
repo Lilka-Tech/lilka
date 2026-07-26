@@ -15,6 +15,11 @@ export class DeleteStepUseCase {
   async execute(id: string): Promise<DeleteResult> {
     this.logger.info(`input=${JSON.stringify({ id })}`);
     try {
+      const step = await this.stepRepository.findById(id);
+      if (step?.stepKind === 'final') {
+        throw new Error(`Cannot delete the mandatory "${step.name}" step from an agency.`);
+      }
+
       const result = await this.stepRepository.delete(id);
 
       this.logger.info(`completed`);

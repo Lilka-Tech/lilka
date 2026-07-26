@@ -95,10 +95,184 @@ export function mapStepExecutionStatus(status: StepExecutionStatus): StatusKind 
   return 'skipped';
 }
 
-export function buildCardForStep(task: TaskLike, step: StepResponse, agent: AgentResponse | undefined, agencyName: string): StepExecutionCardData {
+export function sortStepExecutions(records: StepExecutionRecord[]): StepExecutionRecord[] {
+  return [...records].sort((left, right) => {
+    const leftTime = new Date(left.startedAt ?? left.completedAt ?? 0).getTime();
+    const rightTime = new Date(right.startedAt ?? right.completedAt ?? 0).getTime();
+    if (leftTime !== rightTime) return leftTime - rightTime;
+    return (left.attempt ?? 0) - (right.attempt ?? 0);
+  });
+}
+
+export interface TaskExecutionMessageLike {
+  id?: string;
+  stepId?: string | null;
+  output?: string | null;
+  input?: string | null;
+  content?: unknown;
+  streamParts?: unknown[] | null;
+  createdAt?: string | Date;
+}
+
+export function extractMessageText(message: TaskExecutionMessageLike): string | null {
+  if (typeof message.output === 'string' && message.output.trim()) return message.output;
+  if (typeof message.input === 'string' && message.input.trim()) return message.input;
+  if (typeof message.content === 'string' && message.content.trim()) return message.content;
+  if (Array.isArray(message.streamParts)) {
+    const chunks: string[] = [];
+    for (const part of message.streamParts) {
+      if (!part || typeof part !== 'object') continue;
+      const record = part as Record<string, unknown>;
+      if (record.type === 'text-delta' && typeof record.text === 'string') chunks.push(record.text);
+      if (record.type === 'text' && typeof record.text === 'string') chunks.push(record.text);
+    }
+    const joined = chunks.join('');
+    if (joined.trim()) return joined;
+  }
+  return null;
+}
+
+export function enrichStepRecordsWithMessages(
+  records: StepExecutionRecord[],
+  messages: TaskExecutionMessageLike[],
+): StepExecutionRecord[] {
+  if (messages.length === 0) return records;
+
+  return records.map((record) => {
+    if (record.output?.trim()) return record;
+    const match = [...messages]
+      .reverse()
+      .find((message) => message.stepId === record.stepId && extractMessageText(message));
+    const text = match ? extractMessageText(match) : null;
+    return text ? { ...record, output: text } : record;
+  });
+}
+
+export function findAgencyConversationByTaskId<T extends { kind: string; linkedTaskId?: string | null }>(
+  conversations: T[],
+  taskId: string,
+): T | null {
+  return conversations.find((conversation) => conversation.kind === 'agency' && conversation.linkedTaskId === taskId) ?? null;
+}
+
+export function resolveLinkedTaskForConversation(
+  conversation: { linkedTaskId?: string | null; title?: string; createdAt?: string | Date },
+  tasks: TaskLike[],
+  agencyName: string,
+): TaskLike | null {
+  if (conversation.linkedTaskId) {
+    const linked = tasks.find((task) => task.id === conversation.linkedTaskId);
+    if (linked) return linked;
+    return { id: conversation.linkedTaskId, status: 'pending', input: null, createdAt: new Date().toISOString() };
+  }
+
+  const title = conversation.title?.trim();
+  if (title) {
+    const byTitle = tasks.find((task) => taskLabel(task, agencyName) === title);
+    if (byTitle) return byTitle;
+
+    const titlePrefix = title.endsWith('...') ? title.slice(0, -3) : title;
+    const byInputPrefix = tasks.find((task) => {
+      const input = task.input?.trim();
+      if (!input) return false;
+      return input.startsWith(titlePrefix) || title.startsWith(input.slice(0, Math.min(input.length, title.length)));
+    });
+    if (byInputPrefix) return byInputPrefix;
+  }
+
+  const conversationTime = conversation.createdAt ? new Date(conversation.createdAt).getTime() : Number.NaN;
+  const sorted = [...tasks].sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
+
+  if (Number.isFinite(conversationTime)) {
+    const nearMatch = sorted.find((task) => {
+      const taskTime = new Date(task.createdAt).getTime();
+      return Math.abs(taskTime - conversationTime) < 5 * 60 * 1000;
+    });
+    if (nearMatch) return nearMatch;
+  }
+
+  return sorted[0] ?? null;
+}
+
+export function displayTaskLabel(task: TaskLike, agencyName: string, conversationTitle?: string | null): string {
+  const label = taskLabel(task, agencyName);
+  const fallbackTitle = conversationTitle?.trim();
+  if (fallbackTitle && (label === agencyName || !task.input?.trim())) return fallbackTitle;
+  return label;
+}
+
+export function resolveTaskErrorMessage(
+  task: TaskLike,
+  fallback?: string | null,
+  agentMap?: Map<string, Pick<AgentResponse, 'id' | 'name'>>,
+): string {
+  const failedRecord = [...(task.stepExecutions ?? [])].reverse().find((record) => record.status === 'failed');
+  const raw = failedRecord?.output ?? task.output ?? fallback ?? 'A task falhou durante a execução.';
+  return humanizeAgentErrorMessage(raw, agentMap);
+}
+
+export function humanizeAgentErrorMessage(raw: string, agentMap?: Map<string, Pick<AgentResponse, 'id' | 'name'>>): string {
+  const noModelMatch = raw.match(/Agent ([0-9a-f-]{36}) has no model configured/i);
+  if (noModelMatch) {
+    const agentName = agentMap?.get(noModelMatch[1])?.name ?? failedRecordAgentName(raw);
+    if (agentName) {
+      return `O agente "${agentName}" não tem modelo configurado. Abra Console → Agentes e configure um modelo local ou provedor ACP.`;
+    }
+    return 'Um agente desta agência não tem modelo configurado. Abra Console → Agentes e configure um modelo local ou provedor ACP.';
+  }
+
+  const genericAgentMatch = raw.match(/Agent ([0-9a-f-]{36})/i);
+  if (genericAgentMatch && agentMap?.has(genericAgentMatch[1])) {
+    const agentName = agentMap.get(genericAgentMatch[1])?.name;
+    if (agentName) return raw.replace(genericAgentMatch[0], `Agente "${agentName}"`);
+  }
+
+  return raw;
+}
+
+function failedRecordAgentName(raw: string): string | null {
+  const quotedMatch = raw.match(/Step "([^"]+)"/);
+  return quotedMatch?.[1] ?? null;
+}
+
+export function resolveAgencyFlowActiveIdx(task: TaskLike | null, steps: StepResponse[]): number {
+  if (!task || steps.length === 0) return -1;
+
+  const executableSteps = steps.filter((step) => step.stepKind !== 'final' && step.name !== 'Finalizado');
+  if (executableSteps.length === 0) return -1;
+  if (task.status === 'completed') return executableSteps.length;
+
+  const currentStepId = pickTaskColumnStepId(task, steps);
+  if (!currentStepId) return -1;
+
+  const idx = executableSteps.findIndex((step) => step.id === currentStepId);
+  if (idx < 0) return -1;
+  if (task.status === 'failed' || task.status === 'cancelled') return idx;
+
+  const record = latestRecordForStep(task, currentStepId);
+  if (record?.status === 'completed') return Math.min(idx + 1, executableSteps.length);
+  return idx;
+}
+
+export function isStepCurrentForTask(task: TaskLike, stepId: string, steps: StepResponse[]): boolean {
+  return pickTaskColumnStepId(task, steps) === stepId;
+}
+
+export function buildCardForStep(
+  task: TaskLike,
+  step: StepResponse,
+  agent: AgentResponse | undefined,
+  agencyName: string,
+  allSteps?: StepResponse[],
+): StepExecutionCardData {
   const record = latestRecordForStep(task, step.id);
   const agentVersion = task.agentVersions?.find((item) => item.stepId === step.id);
   let status = record ? mapStepExecutionStatus(record.status) : 'queued';
+  const currentStepId = allSteps ? pickTaskColumnStepId(task, allSteps) : task.stepId ?? task.startStepId ?? null;
+  const isCurrentStep = currentStepId === step.id;
+  if (!record && (task.status === 'failed' || task.status === 'cancelled') && isCurrentStep) {
+    status = task.status === 'cancelled' ? 'skipped' : 'error';
+  }
   if (record?.status === 'completed' && isTaskLiveStatus(task.status)) {
     const hasLaterActivity = (task.stepExecutions ?? []).some((item) => {
       if (item.stepId === step.id) return false;
@@ -109,7 +283,7 @@ export function buildCardForStep(task: TaskLike, step: StepResponse, agent: Agen
     });
     if (!hasLaterActivity) status = 'running';
   }
-  const output = record?.output ?? (task.stepId === step.id ? (task.output ?? null) : null);
+  const output = record?.output ?? (isCurrentStep ? (task.output ?? null) : task.stepId === step.id ? (task.output ?? null) : null);
   const validationStatus = record?.validation?.status ?? 'pending';
 
   return {
@@ -190,7 +364,9 @@ export function buildColumns(tasks: TaskLike[], steps: StepResponse[], agentMap:
       order: step.order,
       agentName: agent?.name ?? null,
       agentId: step.agentId ?? null,
-      executions: sortedTasks.filter((task) => pickTaskColumnStepId(task, steps) === step.id).map((task) => buildCardForStep(task, step, agent, agencyName)),
+      executions: sortedTasks
+        .filter((task) => pickTaskColumnStepId(task, steps) === step.id)
+        .map((task) => buildCardForStep(task, step, agent, agencyName, steps)),
     };
   });
 }

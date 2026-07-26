@@ -339,7 +339,6 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   const chatPanel = coworkChatHidden ? null : (
     <CodeChatPanel
       dock={preferences.codeChatPlacement}
-      onClose={() => setCoworkChatHidden(true)}
       projectScope={projectScope}
       harnessConversationId={harnessConversationId}
       composeRequest={aiComposeRequest}

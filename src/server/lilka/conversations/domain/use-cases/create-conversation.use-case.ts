@@ -23,6 +23,7 @@ export class CreateConversationUseCase {
       targetId: data.targetId ?? null,
       targetName: data.targetName ?? null,
       projectId: data.projectId ?? null,
+      linkedTaskId: data.linkedTaskId ?? null,
     });
 
     this.logger.info(`Conversation with id ${conversation.id} created`);

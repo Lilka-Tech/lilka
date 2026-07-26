@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { sendTaskResponse, textResponse } from '../helpers/fixture-builders';
+import { finalizeAgencyTaskResponse, sendTaskResponse, textResponse } from '../helpers/fixture-builders';
 
 function allStepExecutions(tasks: Array<{ stepExecutions?: Array<{ stepName: string; status: string }> | null }>) {
   return tasks.flatMap((task) => task.stepExecutions ?? []);
@@ -26,7 +26,10 @@ test.describe('Agency: Dynamic routing skip paths', () => {
     await agencyApi.registerStepFixture(seed.stepIds.Plan, textResponse('Plan ready'));
     await agencyApi.registerStepFixture(seed.stepIds.Route, sendTaskResponse('Skip middle and finish', seed.stepIds.Finish));
     await agencyApi.registerStepFixture(seed.stepIds.Middle, textResponse('Should not run'));
-    await agencyApi.registerStepFixture(seed.stepIds.Finish, textResponse('Finished via dynamic route'));
+    await agencyApi.registerStepFixture(
+      seed.stepIds.Finish,
+      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Finished via dynamic route'),
+    );
 
     await agencyApi.createAndStartTask(seed.agencyId, 'Run skip flow');
     const tasks = await agencyApi.waitForAgencyWorkflow(seed.agencyId);

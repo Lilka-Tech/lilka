@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, type Ref, useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Dot, type DotStatus } from '@/client/lilka/components/atoms/Dot';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -38,6 +38,8 @@ export interface RunColumnData {
 
 export interface RunColumnProps {
   data: RunColumnData;
+  variant?: 'full' | 'monitor';
+  columnRef?: Ref<HTMLElement>;
   onOpenExecution?: (execution: StepExecutionCardData) => void;
   onRetry?: (taskId: string) => void;
   onCancel?: (taskId: string) => void;
@@ -65,9 +67,22 @@ const columnStyle: CSSProperties = {
   minWidth: 0,
 };
 
+const monitorColumnStyle: CSSProperties = {
+  ...columnStyle,
+  width: 'min(280px, calc(100vw - 48px))',
+  background: 'var(--lk-panel)',
+  border: '1px solid color-mix(in srgb, var(--lk-border) 70%, var(--lk-fg) 12%)',
+  boxShadow: '0 1px 0 color-mix(in srgb, var(--lk-fg) 6%, transparent), var(--lk-sh-2)',
+};
+
 const headerStyle: CSSProperties = {
   padding: '12px 12px 10px',
   borderBottom: '1px solid var(--lk-border)',
+};
+
+const monitorHeaderStyle: CSSProperties = {
+  padding: '11px 12px 10px',
+  borderBottom: '1px solid color-mix(in srgb, var(--lk-border) 82%, var(--lk-fg) 8%)',
 };
 
 const bodyStyle: CSSProperties = {
@@ -77,6 +92,13 @@ const bodyStyle: CSSProperties = {
   gap: 8,
   overflowY: 'auto',
   minHeight: 0,
+};
+
+const monitorBodyStyle: CSSProperties = {
+  ...bodyStyle,
+  padding: '10px 10px 12px',
+  gap: 6,
+  minHeight: 72,
 };
 
 const previewStyle: CSSProperties = {
@@ -110,70 +132,86 @@ function executionCountLabel(count: number): string {
   return count === 1 ? '1 execução' : `${count} execuções`;
 }
 
-export function RunColumn({ data, onOpenExecution, onRetry, onCancel, isActionPending }: RunColumnProps) {
+export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, onRetry, onCancel, isActionPending }: RunColumnProps) {
+  const isMonitor = variant === 'monitor';
   const color = pickAgentColor(data.agentId ?? data.stepId);
   const avatar = pickAgentAvatar(data.agentName ?? data.stepName);
   const titleId = `run-column-title-${data.stepId}`;
 
   return (
-    <section style={columnStyle} aria-labelledby={titleId}>
-      <div style={headerStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <section ref={columnRef} style={isMonitor ? monitorColumnStyle : columnStyle} aria-labelledby={titleId}>
+      {isMonitor ? (
+        <div style={monitorHeaderStyle}>
           <div
-            aria-hidden="true"
-            style={{
-              width: 26,
-              height: 26,
-              borderRadius: 6,
-              background: color,
-              color: '#fff',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: 13,
-              fontFamily: 'var(--lk-ff-mono)',
-              flexShrink: 0,
-            }}
+            id={titleId}
+            style={{ fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--lk-fg)' }}
+            title={data.stepName}
           >
-            {avatar}
+            {data.stepName}
           </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
+        </div>
+      ) : (
+        <div style={headerStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <div
-              id={titleId}
-              style={{ fontSize: 13, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              title={data.stepName}
+              aria-hidden="true"
+              style={{
+                width: 26,
+                height: 26,
+                borderRadius: 6,
+                background: color,
+                color: '#fff',
+                display: 'grid',
+                placeItems: 'center',
+                fontSize: 13,
+                fontFamily: 'var(--lk-ff-mono)',
+                flexShrink: 0,
+              }}
             >
-              {data.stepName}
+              {avatar}
             </div>
-            <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {data.agentName ?? 'Sem agente'}
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div
+                id={titleId}
+                style={{ fontSize: 13, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                title={data.stepName}
+              >
+                {data.stepName}
+              </div>
+              <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {data.agentName ?? 'Sem agente'}
+              </div>
             </div>
+            <span className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>
+              #{data.order}
+            </span>
           </div>
-          <span className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>
-            #{data.order}
-          </span>
+          <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+            <Icon name="List" size="sm" />
+            <span>{executionCountLabel(data.executions.length)}</span>
+          </div>
         </div>
-        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-          <Icon name="List" size="sm" />
-          <span>{executionCountLabel(data.executions.length)}</span>
-        </div>
-      </div>
-      <div style={bodyStyle}>
+      )}
+      <div style={isMonitor ? monitorBodyStyle : bodyStyle}>
         {data.executions.length === 0 ? (
-          <EmptyState
-            icon="List"
-            title="Sem execuções neste passo"
-            description="Rode uma tarefa da agência para acompanhar entradas, saída e falhas aqui."
-            density="inline"
-            role="status"
-          />
+          isMonitor ? null : (
+            <EmptyState
+              icon="List"
+              title="Sem execuções neste passo"
+              description="Rode uma tarefa da agência para acompanhar entradas, saída e falhas aqui."
+              density="inline"
+              role="status"
+            />
+          )
         ) : (
           data.executions.map((execution) => (
             <ExecutionCard
               key={execution.key}
               data={execution}
+              variant={variant}
               onOpen={onOpenExecution ? () => onOpenExecution(execution) : undefined}
-              onRetry={onRetry}
-              onCancel={onCancel}
+              onRetry={variant === 'full' ? onRetry : undefined}
+              onCancel={variant === 'full' ? onCancel : undefined}
               isActionPending={isActionPending}
             />
           ))
@@ -185,19 +223,60 @@ export function RunColumn({ data, onOpenExecution, onRetry, onCancel, isActionPe
 
 interface ExecutionCardProps {
   data: StepExecutionCardData;
+  variant?: 'full' | 'monitor';
   onOpen?: () => void;
   onRetry?: (taskId: string) => void;
   onCancel?: (taskId: string) => void;
   isActionPending?: boolean;
 }
 
-function ExecutionCard({ data, onOpen, onRetry, onCancel, isActionPending }: ExecutionCardProps) {
-  const canCancel = data.status === 'running' || data.status === 'queued';
-  const canRetry = data.status === 'error' || data.status === 'skipped';
+function ExecutionCard({ data, variant = 'full', onOpen, onRetry, onCancel, isActionPending }: ExecutionCardProps) {
+  const isMonitor = variant === 'monitor';
+  const canCancel = !isMonitor && (data.status === 'running' || data.status === 'queued');
+  const canRetry = !isMonitor && (data.status === 'error' || data.status === 'skipped');
   const validationLabel = data.validationStatus === 'approved' ? 'validado' : data.validationStatus === 'changes_requested' ? 'ajustes' : 'pendente';
-  const preview = data.output?.trim() ? data.output : data.input?.trim() ? data.input : null;
+  const preview = !isMonitor && (data.output?.trim() ? data.output : data.input?.trim() ? data.input : null);
   const previewLabel = data.output?.trim() ? 'Saída' : 'Entrada';
-  const openLabel = onOpen ? `Abrir execução ${data.taskLabel}` : `Execução ${data.taskLabel}`;
+  const statusLabel = data.status === 'running' ? 'em execução' : data.status === 'done' ? 'concluída' : data.status === 'error' ? 'com erro' : data.status;
+  const openLabel = onOpen
+    ? isMonitor
+      ? `Abrir histórico da task ${data.taskLabel}, passo ${data.stepName}, ${statusLabel}`
+      : `Abrir execução ${data.taskLabel}`
+    : `Execução ${data.taskLabel}`;
+
+  if (isMonitor) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={openLabel}
+        disabled={!onOpen}
+        style={{
+          width: '100%',
+          border: `1px solid ${data.status === 'error' ? 'color-mix(in srgb, var(--lk-err) 55%, var(--lk-border))' : 'var(--lk-border)'}`,
+          borderRadius: 8,
+          background: 'var(--lk-bg)',
+          color: 'inherit',
+          padding: '9px 10px',
+          cursor: onOpen ? 'pointer' : 'default',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          textAlign: 'left',
+          fontFamily: 'inherit',
+          boxShadow: data.status === 'running' ? '0 0 0 2px var(--lk-run-soft)' : 'none',
+        }}
+      >
+        <Dot status={STATUS_DOT[data.status]} ariaLabel={`Status ${data.status}`} />
+        <span
+          style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          title={data.taskLabel}
+        >
+          {data.taskLabel}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <div
@@ -321,6 +400,83 @@ function ExecutionCard({ data, onOpen, onRetry, onCancel, isActionPending }: Exe
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+interface TaskLaunchFlyAnimationProps {
+  text: string;
+  from: DOMRect;
+  to: DOMRect;
+  onDone: () => void;
+}
+
+export function TaskLaunchFlyAnimation({ text, from, to, onDone }: TaskLaunchFlyAnimationProps) {
+  const [style, setStyle] = useState<CSSProperties>(() => ({
+    position: 'fixed',
+    left: from.left,
+    top: from.top,
+    width: from.width,
+    zIndex: 200,
+    pointerEvents: 'none',
+    opacity: 1,
+    transform: 'translate(0, 0) scale(1)',
+    transition: 'none',
+  }));
+
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      onDone();
+      return;
+    }
+
+    const targetLeft = to.left + to.width * 0.08;
+    const targetTop = to.top + 28;
+    const deltaX = targetLeft - from.left;
+    const deltaY = targetTop - from.top;
+
+    const frame = window.requestAnimationFrame(() => {
+      setStyle({
+        position: 'fixed',
+        left: from.left,
+        top: from.top,
+        width: Math.min(from.width, 320),
+        zIndex: 200,
+        pointerEvents: 'none',
+        opacity: 0,
+        transform: `translate(${deltaX}px, ${deltaY}px) scale(0.82)`,
+        transition: 'transform 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 620ms ease',
+      });
+    });
+
+    const timer = window.setTimeout(onDone, 680);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [from.left, from.top, from.width, onDone, to.left, to.top, to.width]);
+
+  return (
+    <div style={style} aria-hidden="true">
+      <div
+        style={{
+          border: '1px solid var(--lk-border)',
+          borderRadius: 8,
+          background: 'var(--lk-panel)',
+          boxShadow: 'var(--lk-sh-2)',
+          padding: '8px 10px',
+          fontSize: 12,
+          lineHeight: 1.4,
+          color: 'var(--lk-fg)',
+          overflow: 'hidden',
+          display: '-webkit-box',
+          WebkitLineClamp: 3,
+          WebkitBoxOrient: 'vertical',
+        }}
+      >
+        {text}
+      </div>
     </div>
   );
 }

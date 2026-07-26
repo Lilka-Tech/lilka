@@ -83,17 +83,6 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   const fileIconFor = useFileSystemIconResolver('code');
   const tabIconTargets = useMemo<FileSystemIconTarget[]>(() => createCodeEditorTabIconTargets(openFiles, projectRoot), [openFiles, projectRoot]);
   const resolvedTabIcons = useResolvedFileSystemIcons('code', tabIconTargets);
-  const breadcrumbParts = useMemo(
-    () =>
-      activeFilePath
-        ? activeFilePath
-            .replace(projectRoot ? `${projectRoot}/` : '', '')
-            .replace(/^\/+/, '')
-            .split('/')
-            .filter(Boolean)
-        : [],
-    [activeFilePath, projectRoot],
-  );
 
   const onContentChange = useCallback(
     (path: string) => {
@@ -310,6 +299,17 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     [handleClosePaths],
   );
 
+  const handleTabMiddleClick = useCallback(
+    (e: MouseEvent, path: string) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleClosePaths([path]);
+      }
+    },
+    [handleClosePaths],
+  );
+
   const handleTabKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>, path: string) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -322,23 +322,32 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
 
   return (
     <div style={containerStyle}>
-      <div style={tabsBarStyle} role="tablist" aria-label="Open files">
+      <div style={{ ...tabsBarStyle, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none' }} role="tablist" aria-label="Open files">
         {openFiles.map((tab) => {
           const active = tab.path === activeFilePath;
           const ai = isAiSpecPath(tab.path);
+          const relativePath = projectRoot ? tab.path.replace(`${projectRoot}/`, '') : tab.path;
           return (
             <div
               key={tab.path}
               role="tab"
               aria-selected={active}
               tabIndex={0}
+              title={relativePath}
               onClick={() => setActiveFile(tab.path)}
+              onAuxClick={(e) => handleTabMiddleClick(e, tab.path)}
               onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
-                padding: '0 12px',
+                padding: '0 10px',
+                width: 150,
+                minWidth: 150,
+                maxWidth: 150,
+                height: 34,
+                boxSizing: 'border-box',
+                flexShrink: 0,
                 background: active ? 'var(--lk-bg)' : 'transparent',
                 borderRight: '1px solid var(--lk-border)',
                 borderTop: `2px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
@@ -348,6 +357,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
                 cursor: 'pointer',
                 userSelect: 'none',
                 outline: 'none',
+                overflow: 'hidden',
               }}
             >
               <FileSystemIconGlyph
@@ -356,8 +366,8 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
                 isDirectory={false}
                 color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
               />
-              <span>{basename(tab.path)}</span>
-              {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)' }} />}
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{basename(tab.path)}</span>
+              {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)', flexShrink: 0 }} />}
               {tab.changedOnDisk && (
                 <button
                   type="button"
@@ -374,12 +384,13 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
                     color: 'var(--lk-run)',
                     cursor: 'pointer',
                     borderRadius: 3,
+                    flexShrink: 0,
                   }}
                 >
                   <Icon name="Refresh" size="sm" style={{ width: 10, height: 10 }} />
                 </button>
               )}
-              {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10 }} />}
+              {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10, flexShrink: 0 }} />}
               <button
                 type="button"
                 aria-label={`Close ${basename(tab.path)}`}
@@ -395,6 +406,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
                   color: 'var(--lk-fg-4)',
                   cursor: 'pointer',
                   borderRadius: 3,
+                  flexShrink: 0,
                 }}
               >
                 <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
@@ -403,30 +415,6 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           );
         })}
         <div style={{ flex: 1 }} />
-      </div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          padding: '0 16px',
-          height: 24,
-          background: 'var(--lk-bg)',
-          color: 'var(--lk-fg-3)',
-          fontSize: 11,
-          fontFamily: 'var(--lk-ff-mono)',
-          borderBottom: '1px solid var(--lk-border)',
-          overflow: 'hidden',
-          whiteSpace: 'nowrap',
-          flexShrink: 0,
-        }}
-      >
-        {breadcrumbParts.map((part, i, arr) => (
-          <span key={arr.slice(0, i + 1).join('/')} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ color: i === arr.length - 1 ? 'var(--lk-fg)' : 'inherit' }}>{part}</span>
-            {i < arr.length - 1 && <Icon name="ChevR" size="sm" style={{ width: 10, height: 10, opacity: 0.5 }} />}
-          </span>
-        ))}
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
         <div ref={containerRef} style={{ flex: 1, minHeight: 0, display: openFiles.length === 0 || !activeIsMonaco ? 'none' : undefined }} />

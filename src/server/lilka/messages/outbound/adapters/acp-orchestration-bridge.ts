@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { join } from 'node:path';
 
 export type AcpOrchestrationIntent =
-  | { toolName: 'send_task'; input: { instruction: string; targetStepId?: string | null } }
+  | { toolName: 'send_task'; input: { instruction: string; targetStepId?: string | null; label?: string | null } }
   | { toolName: 'complete_subagency'; input: { output: string; targetStepId?: string | null } };
 
 export type AcpOrchestrationMcpConfig = {
@@ -82,8 +82,9 @@ export class AcpOrchestrationBridge {
     const intent = value as { toolName?: unknown; input?: Record<string, unknown> };
     if (!intent.input || typeof intent.input !== 'object') throw new Error('Orchestration intent input is required');
     const targetStepId = typeof intent.input.targetStepId === 'string' ? intent.input.targetStepId : null;
+    const label = typeof intent.input.label === 'string' ? intent.input.label : null;
     if (intent.toolName === 'send_task' && typeof intent.input.instruction === 'string' && intent.input.instruction.trim()) {
-      return { toolName: 'send_task', input: { instruction: intent.input.instruction, targetStepId } };
+      return { toolName: 'send_task', input: { instruction: intent.input.instruction, targetStepId, label } };
     }
     if (intent.toolName === 'complete_subagency' && this.canExitSubagency && typeof intent.input.output === 'string' && intent.input.output.trim()) {
       return { toolName: 'complete_subagency', input: { output: intent.input.output, targetStepId } };

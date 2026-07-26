@@ -1,8 +1,42 @@
 import { Injectable } from '@nestjs/common';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { TaskCancelledError } from '@/server/lilka/tasks/domain/errors/task-cancelled.error';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 
 export type MockFixture = MessageStreamChunk[];
+type MockDelayChunk = { type: 'mock-delay'; ms: number };
+
+function isMockDelayChunk(chunk: MessageStreamChunk): chunk is MockDelayChunk {
+  return typeof chunk === 'object' && chunk !== null && 'type' in chunk && chunk.type === 'mock-delay';
+}
+
+async function waitWithAbort(ms: number, abortSignal?: AbortSignal): Promise<void> {
+  if (!abortSignal) {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    return;
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      abortSignal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+
+    const onAbort = () => {
+      clearTimeout(timer);
+      abortSignal.removeEventListener('abort', onAbort);
+      reject(new TaskCancelledError());
+    };
+
+    if (abortSignal.aborted) {
+      clearTimeout(timer);
+      reject(new TaskCancelledError());
+      return;
+    }
+
+    abortSignal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 @Injectable()
 export class MockAiAdapter extends AiContract {
@@ -68,6 +102,7 @@ export class MockAiAdapter extends AiContract {
   async *generateStream(data: {
     agent: { name: string };
     taskContext?: { taskId: string; stepId: string | null; agencyId: string | null };
+    abortSignal?: AbortSignal;
     [key: string]: unknown;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     const chunks = this.resolveFixture(data);
@@ -81,6 +116,11 @@ export class MockAiAdapter extends AiContract {
 
     let text = '';
     for (const chunk of chunks) {
+      if (isMockDelayChunk(chunk)) {
+        await waitWithAbort(chunk.ms, data.abortSignal);
+        continue;
+      }
+
       if (chunk.type === 'text-delta') text += chunk.text;
       if (chunk.type === 'error') {
         throw new Error(typeof chunk.error === 'string' ? chunk.error : 'Mock AI error');

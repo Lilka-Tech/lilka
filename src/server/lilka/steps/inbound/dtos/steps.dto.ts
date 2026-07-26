@@ -66,6 +66,7 @@ export const StepResponseSchema: z.ZodType<{
   subAgencyId?: string | null;
   parentId?: string | null;
   allowedNextStepIds: string[];
+  stepKind?: 'normal' | 'final';
   maxRetries?: number;
   parallelChildren?: StepResponse[];
   executionContext?: {
@@ -87,6 +88,7 @@ export const StepResponseSchema: z.ZodType<{
     subAgencyId: UuidSchema.nullable().optional(),
     parentId: UuidSchema.nullable().optional(),
     allowedNextStepIds: z.array(z.string().uuid()).default([]),
+    stepKind: z.enum(['normal', 'final']).optional(),
     maxRetries: z.number().optional(),
     parallelChildren: z.array(z.lazy(() => StepResponseSchema)).optional(),
     executionContext: z
@@ -138,6 +140,7 @@ export function toStepResponse(entity: StepEntity): StepResponse {
     subAgencyId: entity.subAgencyId ?? null,
     parentId: entity.parentId ?? null,
     allowedNextStepIds: entity.allowedNextStepIds ?? [],
+    stepKind: entity.stepKind ?? 'normal',
     maxRetries: entity.maxRetries,
     parallelChildren: entity.parallelChildren?.map((child) => toStepResponse(child)),
     executionContext: entity.executionContext ?? null,

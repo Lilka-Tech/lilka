@@ -46,10 +46,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     Object.assign(tools, this.buildDirectTools(this.domainService.subagentOnlyToolNames(options), options));
 
     if (options?.taskContext?.agencyId) {
+      const finalStepId = options.taskContext.finalStepId ?? null;
       tools.send_task = tool({
         description:
-          'Continues the current agency task by routing a specific instruction or feedback to another team member inside the same task history. Use this to maintain continuity without creating a separate task. You can target specific members by their stepId from the Team Overview context.',
-        inputSchema: jsonSchema<{ instruction: string; targetStepId?: string | null }>({
+          'Continues the current agency task by routing a specific instruction or feedback to another team member inside the same task history. Use this to maintain continuity without creating a separate task. You can target specific members by their stepId from the Team Overview context. To finish the agency run, route to the mandatory Finalizado step with a required label.',
+        inputSchema: jsonSchema<{ instruction: string; targetStepId?: string | null; label?: 'cancelado' | 'concluído' | 'falha' | null }>({
           type: 'object',
           properties: {
             instruction: { type: 'string', description: 'The specific task, instruction or feedback to be processed by the recipient.' },
@@ -58,11 +59,17 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
               nullable: true,
               description: 'The stepId of the team member who should receive this task. If omitted, it will follow the default sequence.',
             },
+            label: {
+              type: 'string',
+              enum: ['cancelado', 'concluído', 'falha'],
+              nullable: true,
+              description: `Required when targetStepId is the Finalizado step (${finalStepId ?? 'see Team Overview'}).`,
+            },
           },
           required: ['instruction'],
         }),
-        execute: async ({ instruction, targetStepId }) =>
-          `Successfully routed this task to ${targetStepId ? `member ${targetStepId}` : 'the next member'} with instruction: ${instruction.slice(0, 50)}...`,
+        execute: async ({ instruction, targetStepId, label }) =>
+          `Successfully routed this task to ${targetStepId ? `member ${targetStepId}` : 'the next member'}${label ? ` with label ${label}` : ''} with instruction: ${instruction.slice(0, 50)}...`,
       }) as unknown as DomainToolSet[string];
 
       if (options.taskContext.canExitSubagency) {
