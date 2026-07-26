@@ -245,4 +245,38 @@ describe('TaskStepTraversalService', () => {
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'check', 'finalize']);
     expect(runtime.stepExecutions.find((record) => record.stepId === 'check')?.validation).toMatchObject({ status: 'pending' });
   });
+
+  it('completes through the mandatory final step when send_task includes a valid label', async () => {
+    const finalStep: ExecutableAgencyStep = {
+      id: 'final',
+      name: 'Finalizado',
+      order: 99,
+      stepKind: 'final',
+      allowedNextStepIds: [],
+    } as any;
+    const routeStep: ExecutableAgencyStep = {
+      id: 'route',
+      name: 'Route',
+      order: 1,
+      agent: { id: 'agent-route', name: 'Router' },
+      allowedNextStepIds: [],
+    } as any;
+    const { service } = createService({
+      implement: ['done work'],
+      route: [
+        {
+          output: 'ready to finish',
+          sendTasks: [{ instruction: 'Task approved', targetStepId: 'final', label: 'concluído' }],
+        },
+      ],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [implementStep, routeStep, finalStep], 'initial input', {
+      finalStepId: 'final',
+    });
+
+    expect(result.taskOutcome).toEqual({ label: 'concluído', output: 'Task approved' });
+    expect(result.output).toBe('[concluído] Task approved');
+  });
 });

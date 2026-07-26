@@ -1,3 +1,4 @@
+import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { MessageContract } from '../contracts/message.contract';
 import type { TaskEntity } from '../entities/task.entity';
@@ -26,12 +27,13 @@ export type QualityGateBypass = {
 export type StepRunResult = {
   output: string;
   attempt: number;
-  sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
+  sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
   subagencyExit?: { output: string; targetStepId?: string | null } | null;
+  taskOutcome?: { label: AgencyOutcomeLabel; output: string } | null;
 };
 
 export type ParallelBranchResult =
-  | { ok: true; step: ExecutableAgencyStep; output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null }> }
+  | { ok: true; step: ExecutableAgencyStep; output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }> }
   | { ok: false; step: ExecutableAgencyStep; error: unknown };
 
 export type ExecutionRuntime = {

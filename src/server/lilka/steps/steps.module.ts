@@ -12,6 +12,7 @@ import { QueryStepByIdUseCase } from './domain/use-cases/query-step-by-id.use-ca
 import { QueryStepsUseCase } from './domain/use-cases/query-steps.use-case';
 import { QueryStepsByAgencyUseCase } from './domain/use-cases/query-steps-by-agency.use-case';
 import { UpdateStepUseCase } from './domain/use-cases/update-step.use-case';
+import { AgencyFinalStepService } from './domain/services/agency-final-step.service';
 import { StepReferenceValidator } from './domain/validators/step-reference.validator';
 import { StepRouter } from './inbound/routers/step.router';
 
@@ -22,6 +23,7 @@ import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapt
   providers: [
     StepRouter,
     { provide: StepRepository, useClass: StepRepositoryAdapter },
+    AgencyFinalStepService,
     StepReferenceValidator,
     QueryStepsUseCase,
     QueryStepByIdUseCase,
@@ -39,6 +41,7 @@ import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapt
     DeleteStepUseCase,
     StepRepository,
     ApplyModelConfigToAgencyAgentsUseCase,
+    AgencyFinalStepService,
   ],
 })
 export class StepsModule {}

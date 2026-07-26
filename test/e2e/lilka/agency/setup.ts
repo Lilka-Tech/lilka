@@ -12,6 +12,7 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
@@ -78,6 +79,16 @@ export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
   });
 
   builder.overrideProvider(AiContract).useValue(mockAi);
+  builder.overrideProvider(AcpStreamAdapter).useFactory({
+    factory: () => ({
+      generateStream: (params: Parameters<AcpStreamAdapter['generateStream']>[0]) =>
+        mockAi.generateStream({
+          agent: params.agent,
+          taskContext: undefined,
+          abortSignal: params.abortSignal,
+        }),
+    }),
+  });
   builder.overrideProvider(ProvidersSeed).useClass(NoOpSeed);
   builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
   builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
@@ -155,6 +166,7 @@ export type SeedPayload = {
   agencyName: string;
   agencyDescription?: string;
   agents: string[];
+  acpAgents?: string[];
   steps: SeedStepInput[];
   subAgencies?: SeedPayload[];
 };
@@ -186,10 +198,36 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
   // Create agents
   const agentRepo = ds.getRepository('AgentEntity');
   const agentIds: Record<string, string> = {};
+  const acpAgentNames = new Set(seed.acpAgents ?? []);
+  let acpProvider: { id: string } | null = null;
+
   for (const agentName of seed.agents) {
     let agent = await agentRepo.findOne({ where: { name: agentName } });
     if (!agent) {
-      agent = await agentRepo.save({ name: agentName, description: `E2E agent: ${agentName}`, model: { id: model.id }, systemPrompt: `You are ${agentName}` });
+      if (acpAgentNames.has(agentName)) {
+        if (!acpProvider) {
+          const acpProviderRepo = ds.getRepository('AcpProviderEntity');
+          acpProvider = await acpProviderRepo.save({
+            name: 'e2e-acp-provider',
+            command: '/usr/bin/true',
+            args: ['acp'],
+          });
+        }
+        agent = await agentRepo.save({
+          name: agentName,
+          description: `E2E ACP agent: ${agentName}`,
+          type: 'acp',
+          acpProvider: { id: acpProvider.id },
+          systemPrompt: `You are ${agentName}`,
+        });
+      } else {
+        agent = await agentRepo.save({
+          name: agentName,
+          description: `E2E agent: ${agentName}`,
+          model: { id: model.id },
+          systemPrompt: `You are ${agentName}`,
+        });
+      }
     }
     agentIds[agentName] = agent.id;
   }
@@ -264,6 +302,10 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
       }
     }
   }
+
+  const { AgencyFinalStepService } = await import('@/server/lilka/steps/domain/services/agency-final-step.service');
+  const finalStep = await app.get(AgencyFinalStepService).ensureFinalStep(agency.id);
+  stepIds.Finalizado = finalStep.id;
 
   return { agencyId: agency.id, agentIds, stepIds, subAgencies: Object.keys(subAgencyResults).length ? subAgencyResults : undefined };
 }

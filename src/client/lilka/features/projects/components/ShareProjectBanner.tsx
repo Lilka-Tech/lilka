@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { projectSettingsPath } from '../projectWorkspaceStorage';
+import { projectHarnessPath } from '../projectWorkspaceStorage';
 
 const bannerStyle: CSSProperties = {
   display: 'flex',
@@ -39,7 +39,7 @@ export function ShareProjectBanner({ projectId, projectName }: ShareProjectBanne
         <strong style={{ color: 'var(--lk-fg)' }}>{projectName}</strong> ainda é local neste dispositivo. Compartilhe o projeto para distribuir providers para a
         equipe.
       </div>
-      <Button size="sm" variant="ghost" onClick={() => navigate(projectSettingsPath(projectId))}>
+      <Button size="sm" variant="ghost" onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-team' }))}>
         Configurar compartilhamento
       </Button>
     </div>

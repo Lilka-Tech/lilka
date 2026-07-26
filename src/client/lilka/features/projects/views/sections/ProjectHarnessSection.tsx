@@ -31,12 +31,15 @@ import {
   harnessScopeChipsStyle,
   harnessSectionActionsStyle,
 } from '../../harnessUiShared';
-import { projectWorkspacePath } from '../../projectWorkspaceStorage';
+import { projectAgenciesPath, projectWorkspacePath } from '../../projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '../../types';
 import { ProjectBrowserSessionsSection } from './ProjectBrowserSessionsSection';
+import { ProjectConfigSection } from './ProjectConfigSection';
+import { ProjectDangerSection } from './ProjectDangerSection';
 import { ProjectImprovementsSection } from './ProjectImprovementsSection';
 import { ProjectMemoriesSection } from './ProjectMemoriesSection';
 import { ProjectRecordingsSection } from './ProjectRecordingsSection';
+import { ProjectTeamSection } from './ProjectTeamSection';
 import { ProjectTriggersSection } from './ProjectTriggersSection';
 
 function formatDate(value: string) {
@@ -75,7 +78,21 @@ function HarnessPageGroup({ title, description, children }: { title: string; des
   );
 }
 
-function EntityRow({ emoji, name, description, onUnlink }: { emoji?: string | null; name: string; description?: string | null; onUnlink: () => void }) {
+function EntityRow({
+  emoji,
+  name,
+  description,
+  onUnlink,
+  onOpen,
+  openLabel = 'Abrir',
+}: {
+  emoji?: string | null;
+  name: string;
+  description?: string | null;
+  onUnlink: () => void;
+  onOpen?: () => void;
+  openLabel?: string;
+}) {
   return (
     <div style={harnessLinkedEntityStyle}>
       <div style={harnessLinkedEntityHeaderStyle}>
@@ -88,6 +105,11 @@ function EntityRow({ emoji, name, description, onUnlink }: { emoji?: string | nu
         </div>
       </div>
       <div style={harnessLinkedEntityActionsStyle}>
+        {onOpen && (
+          <Button variant="default" size="sm" onClick={onOpen}>
+            <Icon name="Grid" size="sm" /> {openLabel}
+          </Button>
+        )}
         <Button variant="default" size="sm" onClick={onUnlink} style={{ color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}>
           <Icon name="X" size="sm" /> Desvincular
         </Button>
@@ -159,7 +181,7 @@ export function ProjectHarnessSection() {
             <div style={{ maxWidth: 780, color: 'var(--lk-fg-2)', fontSize: 13, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{project.description}</div>
           ) : (
             <InlineStatus compact role="note">
-              Adicione uma descrição em Gerenciar para deixar claro o objetivo deste projeto.
+              Adicione uma descrição na seção de Configuração abaixo para deixar claro o objetivo deste projeto.
             </InlineStatus>
           )}
           <div>
@@ -261,9 +283,14 @@ export function ProjectHarnessSection() {
           id="harness-agencies"
           icon="Agency"
           title="Agências vinculadas"
-          description="Workflows de agência executados neste projeto. Conversas de agência usam o mesmo harness e pasta local do workspace."
+          description="Workflows executados neste projeto. Monitore tasks na aba Agências; o histórico detalhado fica no Chat."
           actions={
             <div style={harnessSectionActionsStyle}>
+              {linkedAgencies.length > 0 && (
+                <Button variant="default" size="sm" onClick={() => navigate(projectAgenciesPath(scope.projectId))}>
+                  <Icon name="Grid" size="sm" /> Abrir Agências
+                </Button>
+              )}
               <ActionMenu
                 ariaLabel="Agências disponíveis para vincular"
                 items={availableAgencies.map((agency) => ({
@@ -298,6 +325,8 @@ export function ProjectHarnessSection() {
                     'Erro ao desvincular agência',
                   )
                 }
+                onOpen={() => navigate(projectAgenciesPath(scope.projectId, agency.id))}
+                openLabel="Ver kanban"
               />
             ))}
           </div>
@@ -307,7 +336,7 @@ export function ProjectHarnessSection() {
               title="Nenhuma agência vinculada"
               description={
                 availableAgencies.length > 0
-                  ? 'Vincule uma agência para executar workflows neste projeto via Chat.'
+                  ? 'Vincule uma agência para executar e monitorar workflows na aba Agências.'
                   : 'Crie agências no Workshop antes de vinculá-las a este projeto.'
               }
               density="inline"
@@ -366,6 +395,12 @@ export function ProjectHarnessSection() {
         <ProjectBrowserSessionsSection />
         <ProjectImprovementsSection />
         <ProjectTriggersSection />
+      </HarnessPageGroup>
+
+      <HarnessPageGroup title="Configuração do projeto" description="Nome, pasta local, equipe e ações do projeto.">
+        <ProjectConfigSection />
+        <ProjectTeamSection />
+        <ProjectDangerSection />
       </HarnessPageGroup>
 
       <ToastRenderer toast={toast} hideToast={hideToast} />

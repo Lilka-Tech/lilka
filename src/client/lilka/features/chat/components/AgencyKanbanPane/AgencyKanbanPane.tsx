@@ -11,6 +11,7 @@ import {
   latestRecordForStep,
   type StepExecutionRecord,
   type StepExecutionStatus,
+  sortStepExecutions,
   type TaskLike,
   upsertTaskCache,
   type ValidationStatus,
@@ -20,6 +21,7 @@ import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView
 import { RunColumn, type StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { VersionsTab } from '@/client/lilka/features/console/views/AgenciesView/VersionsTab';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
+import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
@@ -660,7 +662,7 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
           </Section>
 
           <Section title="Histórico de passos">
-            <ExecutionHistory records={history} />
+            <TaskExecutionHistory records={history} />
           </Section>
 
           <Section title="Validação">
@@ -706,80 +708,6 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
-
-function sortStepExecutions(records: StepExecutionRecord[]): StepExecutionRecord[] {
-  return [...records].sort((a, b) => {
-    const aTime = new Date(a.startedAt ?? a.completedAt ?? 0).getTime();
-    const bTime = new Date(b.startedAt ?? b.completedAt ?? 0).getTime();
-    if (aTime !== bTime) return aTime - bTime;
-    return (a.attempt ?? 0) - (b.attempt ?? 0);
-  });
-}
-
-function formatDateTime(value: string | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
-}
-
-function ExecutionHistory({ records }: { records: StepExecutionRecord[] }) {
-  if (records.length === 0) {
-    return <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhum passo registrado para esta execução ainda.</div>;
-  }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {records.map((record, index) => {
-        const started = formatDateTime(record.startedAt);
-        const completed = formatDateTime(record.completedAt);
-        return (
-          <div
-            key={`${record.stepId}:${record.attempt ?? index}`}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              padding: 10,
-              border: '1px solid var(--lk-border)',
-              borderRadius: 8,
-              background: 'var(--lk-bg-2)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <StatusChip status={mapStepStatus(record.status)} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{record.stepName}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-                  {record.agentName ?? 'Sem agente'}
-                  {record.attempt ? ` · tentativa ${record.attempt}` : ''}
-                  {started ? ` · início ${started}` : ''}
-                  {completed ? ` · fim ${completed}` : ''}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8, minWidth: 0 }}>
-              <div>
-                <div style={{ fontSize: 10, color: 'var(--lk-fg-4)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0 }}>Input</div>
-                <div style={{ ...codeBlockStyle, minHeight: 72, maxHeight: 140 }}>{record.input || 'Sem input.'}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: 10, color: 'var(--lk-fg-4)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0 }}>Output</div>
-                <div style={{ ...codeBlockStyle, minHeight: 72, maxHeight: 140 }}>{record.output || 'Sem output.'}</div>
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

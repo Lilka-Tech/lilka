@@ -82,6 +82,7 @@ export class StepRepositoryAdapter implements StepRepository {
       numberOfReexecutions: data.numberOfReexecutions,
       allowedNextStepIds: data.allowedNextStepIds ?? [],
       maxRetries: data.maxRetries,
+      stepKind: data.stepKind ?? 'normal',
     });
     const result = this.repository.save(step);
     this.logger.info('completed');

@@ -2,6 +2,7 @@ export type SharedAgencyStep = {
   id: string;
   name: string;
   description?: string | null;
+  stepKind?: 'normal' | 'final';
   order: number;
   agent?: { id: string; name?: string | null } | null;
   subAgency?: { id: string; name?: string | null } | null;

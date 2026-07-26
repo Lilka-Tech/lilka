@@ -10,9 +10,7 @@ import {
   useState,
 } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
-import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLauncherMenu';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
@@ -21,15 +19,14 @@ import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachment
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { useCodeChatTarget } from '@/client/lilka/features/code/hooks/useCodeChatTarget';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
-import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { getFileContextDropResult } from '@/client/lilka/hooks/useAttachments';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
+import { trpc } from '@/client/lilka/service';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
-import type { EntitySelection } from '../../../types';
 
 const CODE_CHAT_SIDE_MIN_WIDTH = 320;
 const CODE_CHAT_SIDE_MAX_WIDTH = 680;
@@ -58,23 +55,6 @@ const asideStyle: CSSProperties = {
   minHeight: 0,
   position: 'relative',
   maxWidth: '100%',
-};
-
-const headerStyle: CSSProperties = {
-  padding: 10,
-  borderBottom: '1px solid var(--lk-border)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  minWidth: 0,
-  flexShrink: 0,
-  overflow: 'hidden',
-};
-
-const touchIconButtonStyle: CSSProperties = {
-  width: 44,
-  minWidth: 44,
-  height: 44,
 };
 
 const centeredHintStyle: CSSProperties = {
@@ -110,7 +90,6 @@ export interface CodeComposeRequest {
 
 export interface CodeChatPanelProps {
   onActiveTargetChange?: (name: string | null) => void;
-  onClose?: () => void;
   dock?: 'left' | 'right' | 'bottom';
   projectScope?: ProjectScope | null;
   harnessConversationId?: string | null;
@@ -122,15 +101,12 @@ export interface CodeChatPanelProps {
 /**
  * CodeChatPanel — right-hand dockable chat column. Agent conversations are
  * persisted rows shared with the main Chat (`useConversationStream` +
- * `MessagesList`, 04.2-T1/T2): picking an agent via `WorkLauncherMenu`
- * resolves (creates or reuses) a normal `AGENT`-kind conversation for the
- * current project scope, so it also appears in `ChatPage`/`ChatSidebar`'s
- * history. Agency selections keep rendering `AgencyTaskWorkspace`, which
- * already owns its own task-based history independently of this migration.
+ * `MessagesList`): picking an agent via the inline `AgentPicker` resolves
+ * (creates or reuses) a normal `AGENT`-kind conversation for the current
+ * project scope, so it also appears in `ChatPage`/`ChatSidebar`'s history.
  */
 export function CodeChatPanel({
   onActiveTargetChange,
-  onClose,
   dock = 'right',
   projectScope = null,
   harnessConversationId = null,
@@ -139,12 +115,8 @@ export function CodeChatPanel({
 }: CodeChatPanelProps) {
   const { projectRoot } = useProject();
   const workspaceContext = useMemo(() => (projectRoot ? { currentPath: projectRoot } : undefined), [projectRoot]);
-  const { selection, activeConversationId, isResolving, resolveError, startChat, startTask } = useCodeChatTarget(projectScope);
+  const { selection, activeConversationId, isResolving, resolveError, startChat } = useCodeChatTarget(projectScope);
   const allowedAgentIds = useMemo(() => (projectScope?.linkedAgents.length ? projectScope.linkedAgents.map((agent) => agent.id) : undefined), [projectScope]);
-  const allowedAgencyIds = useMemo(
-    () => (projectScope?.linkedAgencies.length ? projectScope.linkedAgencies.map((agency) => agency.id) : undefined),
-    [projectScope],
-  );
   const promptFileCandidates = useRootPromptFileCandidates('code', {
     includeGitIgnoredFilter: false,
     projectRoot: projectRoot || undefined,
@@ -153,10 +125,42 @@ export function CodeChatPanel({
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
   const [input, setInput] = useState('');
   const [composerAttachments, setComposerAttachments] = useState<ChatComposerAttachment[]>([]);
-  const [isChatStreaming, setIsChatStreaming] = useState(false);
+  const [_isChatStreaming, setIsChatStreaming] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [resizing, setResizing] = useState(false);
   const resizeStartRef = useRef<{ x: number; y: number; size: number } | null>(null);
+
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+
+  // Load agents for the picker
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
+
+  const agents = useMemo(() => {
+    const all = agentsQuery.data ?? [];
+    if (!allowedAgentIds) return all;
+    return all.filter((agent) => allowedAgentIds.includes(agent.id));
+  }, [agentsQuery.data, allowedAgentIds]);
+
+  // Resolve the selected agent for ACP
+  const selectedAgent = useMemo(() => {
+    if (!selectedAgentId) return null;
+    return agents.find((a) => a.id === selectedAgentId) ?? null;
+  }, [selectedAgentId, agents]);
+
+  const acpProvider = useMemo(() => {
+    const provider = (selectedAgent as { acpProvider?: { id: string; name: string; command: string } | null } | null)?.acpProvider;
+    return provider ?? null;
+  }, [selectedAgent]);
+
+  // When agent selection changes, start the chat
+  const handleAgentChange = useCallback(
+    (agentId: string) => {
+      setSelectedAgentId(agentId);
+      const agent = agents.find((a) => a.id === agentId);
+      if (agent) startChat(agent as never);
+    },
+    [agents, startChat],
+  );
 
   const sideWidth = clamp(panelSizes.codeChatSide ?? 400, CODE_CHAT_SIDE_MIN_WIDTH, CODE_CHAT_SIDE_MAX_WIDTH);
   const bottomHeight = clamp(panelSizes.codeChatBottom ?? 320, CODE_CHAT_BOTTOM_MIN_HEIGHT, CODE_CHAT_BOTTOM_MAX_HEIGHT);
@@ -300,14 +304,7 @@ export function CodeChatPanel({
     setDragActive(false);
   }, []);
 
-  const hasSelection = !!selection;
-  const isAgencySelection = selection?.type === 'agency';
   const resizeValueText = dock === 'bottom' ? `${bottomHeight} pixels de altura` : `${sideWidth} pixels de largura`;
-  const composerPlaceholder = isResolving
-    ? 'Preparando conversa...'
-    : hasSelection
-      ? 'Descreva a tarefa. Enter envia.'
-      : 'Escolha um agente ou agência no menu +.';
 
   return (
     <aside
@@ -370,35 +367,8 @@ export function CodeChatPanel({
           Conversa do projeto selecionada. O histórico completo está na aba Chat; aqui as próximas mensagens continuam com memória do projeto.
         </InlineStatus>
       )}
-      <div style={headerStyle}>
-        <TargetSummary selection={selection} />
-        <div style={{ flex: 1, minWidth: 0 }} />
-        <WorkLauncherMenu
-          onStartChat={startChat}
-          onStartTask={startTask}
-          disabled={isResolving || isChatStreaming}
-          allowedAgentIds={allowedAgentIds}
-          allowedAgencyIds={allowedAgencyIds}
-        />
-        {onClose && (
-          <button
-            type="button"
-            className="lk-btn lk-ghost lk-sm lk-icon"
-            title="Recolher chat"
-            aria-label="Recolher chat"
-            aria-controls="code-chat-panel"
-            aria-expanded={true}
-            onClick={onClose}
-            style={touchIconButtonStyle}
-          >
-            <Icon name={dock === 'left' ? 'PanelLeftClose' : dock === 'bottom' ? 'PanelBottomClose' : 'PanelRightClose'} size="sm" />
-          </button>
-        )}
-      </div>
 
-      {isAgencySelection && selection ? (
-        <AgencyTaskWorkspace agencyId={selection.id} />
-      ) : selection && activeConversationId ? (
+      {selection && activeConversationId ? (
         <ActiveAgentChat
           key={activeConversationId}
           conversationId={activeConversationId}
@@ -411,6 +381,11 @@ export function CodeChatPanel({
           attachments={composerAttachments}
           onAttachmentsChange={setComposerAttachments}
           onStreamingChange={setIsChatStreaming}
+          agents={agents}
+          selectedAgentId={selectedAgentId}
+          onAgentChange={handleAgentChange}
+          acpProvider={acpProvider}
+          acpAgentId={selectedAgent?.id ?? null}
         />
       ) : (
         <>
@@ -423,7 +398,7 @@ export function CodeChatPanel({
               <p style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
                 {isResolving
                   ? 'Preparando conversa...'
-                  : 'Escolha um agente ou agência no menu + para começar, ou arraste arquivos do projeto aqui para adicionar contexto.'}
+                  : 'Selecione um agente abaixo para começar, ou arraste arquivos do projeto aqui para adicionar contexto.'}
               </p>
             )}
           </div>
@@ -433,8 +408,12 @@ export function CodeChatPanel({
             attachments={composerAttachments}
             onAttachmentsChange={setComposerAttachments}
             onSend={() => {}}
-            disabled
-            placeholder={composerPlaceholder}
+            disabled={!selectedAgentId}
+            placeholder={isResolving ? 'Preparando conversa...' : 'Selecione um agente para começar'}
+            agents={agents}
+            selectedAgentId={selectedAgentId}
+            onAgentChange={handleAgentChange}
+            agentPickerLabel="Conversar com"
           />
         </>
       )}
@@ -453,6 +432,11 @@ interface ActiveAgentChatProps {
   attachments: ChatComposerAttachment[];
   onAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
   onStreamingChange: (isStreaming: boolean) => void;
+  agents: Array<{ id: string; name: string; description?: string | null; emoji?: string | null }>;
+  selectedAgentId: string | null;
+  onAgentChange: (agentId: string) => void;
+  acpProvider: { id: string; name: string; command: string } | null;
+  acpAgentId: string | null;
 }
 
 /**
@@ -472,6 +456,11 @@ function ActiveAgentChat({
   attachments,
   onAttachmentsChange,
   onStreamingChange,
+  agents,
+  selectedAgentId,
+  onAgentChange,
+  acpProvider,
+  acpAgentId,
 }: ActiveAgentChatProps) {
   const { messages, streaming, send, error, isLoading, cancel } = useConversationStream({ conversationId, agentId, context });
 
@@ -557,27 +546,13 @@ function ActiveAgentChat({
         disabled={isLoading || streaming !== null}
         placeholder="Descreva a tarefa. Enter envia."
         fileCandidates={fileCandidates}
+        agents={agents}
+        selectedAgentId={selectedAgentId}
+        onAgentChange={onAgentChange}
+        agentPickerLabel="Conversar com"
+        acpProvider={acpProvider}
+        acpAgentId={acpAgentId}
       />
     </>
-  );
-}
-
-function TargetSummary({ selection }: { selection: EntitySelection | null }) {
-  if (!selection) return null;
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-      <EntityIdentityBadge kind={selection.type} name={selection.name} size="sm" />
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div
-          title={selection.name}
-          style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-        >
-          {selection.name}
-        </div>
-        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {selection.type === 'agency' ? 'Fluxo de tarefa' : 'Chat com agente'}
-        </div>
-      </div>
-    </div>
   );
 }

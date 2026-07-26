@@ -9,6 +9,7 @@ type SharedStepSource = {
   id: string;
   name: string;
   description?: string | null;
+  stepKind?: 'normal' | 'final';
   order: number;
   agent?: { id: string; name: string } | null;
   subAgency?: { id: string; name: string } | null;
@@ -57,6 +58,7 @@ export class AgencyAdapter implements AgencyContract {
       subAgency: step.subAgency ? { id: step.subAgency.id, name: step.subAgency.name } : null,
       parentId: step.parentId ?? null,
       numberOfReexecutions: step.numberOfReexecutions ?? null,
+      stepKind: step.stepKind ?? 'normal',
       allowedNextStepIds: step.allowedNextStepIds ?? [],
       maxRetries: step.maxRetries,
       parallelChildren: step.parallelChildren?.map((child) => this.toSharedStep(child)),

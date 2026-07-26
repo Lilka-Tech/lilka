@@ -195,12 +195,17 @@ describe('Property 5: Task card displays complete information', () => {
     );
   });
 
-  it('status reflects the step execution record when present, otherwise queued', () => {
+  it('status reflects the step execution record when present, otherwise queued or error on failed task step', () => {
     fc.assert(
       fc.property(scenarioArb, ({ task, step, agent, agencyName }) => {
-        const card = buildCardForStep(task, step, agent, agencyName);
+        const card = buildCardForStep(task, step, agent, agencyName, [step]);
         const record = task.stepExecutions?.find((item) => item.stepId === step.id);
         let expectedStatus = record ? mapStepExecutionStatus(record.status) : 'queued';
+
+        const currentStepId = task.stepId ?? task.startStepId ?? null;
+        if (!record && (task.status === 'failed' || task.status === 'cancelled') && currentStepId === step.id) {
+          expectedStatus = task.status === 'cancelled' ? 'skipped' : 'error';
+        }
 
         // When the step is completed but the task is still live and no later activity exists, status becomes 'running'
         if (record?.status === 'completed' && (task.status === 'running' || task.status === 'pending')) {

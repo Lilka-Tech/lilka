@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { buildCardForStep, pickTaskColumnStepId, type TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { buildCardForStep, findAgencyConversationByTaskId, pickTaskColumnStepId, type TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 
 const steps = [
   { id: 'step-1', name: 'Draft', order: 1, agentId: null },
@@ -59,5 +59,40 @@ describe('execution-helpers kanban placement', () => {
     });
 
     expect(pickTaskColumnStepId(task, [...steps])).toBe('step-3');
+  });
+});
+
+describe('resolveLinkedTaskForConversation', () => {
+  it('returns stub task when linkedTaskId is set but kanban list is still loading', async () => {
+    const { resolveLinkedTaskForConversation } = await import('@/client/lilka/features/console/views/AgenciesView/execution-helpers');
+    const resolved = resolveLinkedTaskForConversation({ linkedTaskId: 'task-linked', title: 'Minha task' }, [], 'Agência');
+    expect(resolved?.id).toBe('task-linked');
+  });
+
+  it('matches tasks by truncated conversation title prefix', async () => {
+    const { resolveLinkedTaskForConversation } = await import('@/client/lilka/features/console/views/AgenciesView/execution-helpers');
+    const tasks = [
+      makeTask({
+        id: 'task-match',
+        input: 'Essa é uma tarefa de teste, caso você seja o agente executor, envie para o validador',
+      }),
+    ];
+    const resolved = resolveLinkedTaskForConversation(
+      { title: 'Essa é uma tarefa de teste, caso você seja o agente exe...' },
+      tasks,
+      'Agência',
+    );
+    expect(resolved?.id).toBe('task-match');
+  });
+});
+
+describe('findAgencyConversationByTaskId', () => {
+  it('finds agency conversation by linked task id', () => {
+    const conversations = [
+      { id: 'conv-1', kind: 'agent', linkedTaskId: null },
+      { id: 'conv-2', kind: 'agency', linkedTaskId: 'task-abc' },
+    ];
+    expect(findAgencyConversationByTaskId(conversations, 'task-abc')?.id).toBe('conv-2');
+    expect(findAgencyConversationByTaskId(conversations, 'missing')).toBeNull();
   });
 });

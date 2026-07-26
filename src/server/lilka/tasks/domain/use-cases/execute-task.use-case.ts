@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
+import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -20,6 +21,7 @@ import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
 import { accumulateStepUsage } from '../services/task-usage.helper';
 import type { AgentVersionSnapshot, TaskUpdatePayload } from '../types/task.types';
+import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
 type WorktreeExecutionInfo = { path: string; branch: string; repoPath: string };
@@ -42,6 +44,7 @@ export class ExecuteTaskUseCase {
     @Optional() private readonly taskDependencyService?: TaskDependencyService,
     @Optional() private readonly gitWorktreeService?: GitWorktreeService,
     @Optional() private readonly agentCapabilityResolver?: AgentCapabilityResolverService,
+    private readonly agencyFinalStepService: AgencyFinalStepService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -61,12 +64,13 @@ export class ExecuteTaskUseCase {
       const worktreeInfo = await this.prepareWorktree(task);
 
       let output = await this.runExecution(task, usage, abortController.signal, worktreeInfo);
+      const terminalStatus = output.terminalStatus;
 
       if (worktreeInfo) {
-        output = await this.finalizeWorktree(task, worktreeInfo, output, usage);
+        output = { ...output, text: await this.finalizeWorktree(task, worktreeInfo, output.text, usage) };
       }
 
-      await this.updateStatus(task, TaskStatus.COMPLETED, output);
+      await this.updateStatus(task, terminalStatus ?? TaskStatus.COMPLETED, output.text);
       await this.repo.updateExecutionMetrics(task.id, {
         tokensIn: usage.tokensIn || null,
         tokensOut: usage.tokensOut || null,
@@ -74,7 +78,13 @@ export class ExecuteTaskUseCase {
         durationMs: Date.now() - startedAt,
       });
 
-      void this.taskLifecycleNotifier.notifyCompleted(task.id, task.agencyId ?? null);
+      if (terminalStatus === TaskStatus.FAILED) {
+        void this.taskLifecycleNotifier.notifyFailed(task.id, task.agencyId ?? null);
+      } else if (terminalStatus === TaskStatus.CANCELLED) {
+        // cancelled tasks already publish lifecycle via updateStatus
+      } else {
+        void this.taskLifecycleNotifier.notifyCompleted(task.id, task.agencyId ?? null);
+      }
     } catch (err) {
       if (isTaskCancelledError(err)) {
         const refreshed = await this.repo.findById(task.id);
@@ -146,7 +156,7 @@ export class ExecuteTaskUseCase {
     usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
     abortSignal: AbortSignal,
     worktreeInfo?: WorktreeExecutionInfo | null,
-  ): Promise<string> {
+  ): Promise<{ text: string; terminalStatus?: TaskStatus }> {
     // When running inside an isolated worktree, every downstream read of
     // `task.context`/`runtime.task.context` (both here and inside
     // TaskStepTraversalService) must see the worktree path instead of the
@@ -157,9 +167,12 @@ export class ExecuteTaskUseCase {
     // reference/value, so downstream code is unaffected.
     const executionTask: TaskEntity = worktreeInfo ? ({ ...task, context: { ...(task.context ?? {}), currentPath: worktreeInfo.path } } as TaskEntity) : task;
 
-    if (executionTask.type === TaskType.AGENT) return this.runAgentExecution(executionTask, usage, abortSignal);
+    if (executionTask.type === TaskType.AGENT) {
+      return { text: await this.runAgentExecution(executionTask, usage, abortSignal) };
+    }
     if (!executionTask.agencyId) throw new Error(`Task ${executionTask.id} has no agencyId`);
 
+    await this.agencyFinalStepService.ensureFinalStep(executionTask.agencyId as UUID);
     const agency = await this.agencyService.queryAgencyById(executionTask.agencyId);
     if (!agency) throw new Error(`Agency ${executionTask.agencyId} not found`);
 
@@ -174,12 +187,13 @@ export class ExecuteTaskUseCase {
     };
 
     const steps = this.stepPrep.prepareExecutableSteps(agency.steps ?? []);
-    let rootSteps = this.stepPrep.rootExecutableSteps(steps);
+    let allRootSteps = steps.filter((step) => !step.parentId).sort((left, right) => left.order - right.order);
+    const finalStepId = this.agencyFinalStepService.resolveFinalStepId(allRootSteps);
 
     if (executionTask.startStepId) {
-      const startIndex = rootSteps.findIndex((s) => s.id === executionTask.startStepId);
+      const startIndex = allRootSteps.findIndex((s) => s.id === executionTask.startStepId);
       if (startIndex > 0) {
-        rootSteps = rootSteps.slice(startIndex);
+        allRootSteps = allRootSteps.slice(startIndex);
       }
     }
 
@@ -187,17 +201,18 @@ export class ExecuteTaskUseCase {
       `Agency execution prepared: ${JSON.stringify({
         taskId: executionTask.id,
         agencyId: agency.id,
-        rootStepCount: rootSteps.length,
-        rootSteps: rootSteps.map((step) => ({ id: step.id, name: step.name, order: step.order })),
+        rootStepCount: allRootSteps.length,
+        rootSteps: allRootSteps.map((step) => ({ id: step.id, name: step.name, order: step.order, stepKind: step.stepKind ?? 'normal' })),
         startStepId: executionTask.startStepId ?? null,
+        finalStepId,
       })}`,
     );
 
-    if (rootSteps.length === 0) {
+    if (allRootSteps.filter((step) => step.stepKind !== 'final' && this.stepPrep.isExecutableStep(step)).length === 0) {
       throw new Error(`Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before running tasks.`);
     }
 
-    await this.persistVersionSnapshot(executionTask.id, agency.id, this.stepPrep.flattenSteps(rootSteps));
+    await this.persistVersionSnapshot(executionTask.id, agency.id, this.stepPrep.flattenSteps(allRootSteps));
 
     const runtime: ExecutionRuntime = {
       task: executionTask,
@@ -212,7 +227,12 @@ export class ExecuteTaskUseCase {
       messageService: this.messageService,
     };
 
-    const { output, bypasses, routedToChildTasks } = await this.taskStepTraversal.executeStepSequence(runtime, rootSteps, executionTask.input);
+    const { output, bypasses, routedToChildTasks, taskOutcome } = await this.taskStepTraversal.executeStepSequence(
+      runtime,
+      allRootSteps,
+      executionTask.input,
+      { finalStepId },
+    );
 
     const completedExecutions = stepExecutions.filter((record) => record.status === 'completed');
     this.logger.info(
@@ -237,7 +257,18 @@ export class ExecuteTaskUseCase {
       this.qualityGateEvaluator.updateLastCompletedStepOutput(stepExecutions, finalOutput);
       await persist({ stepExecutions });
     }
-    return finalOutput;
+
+    if (taskOutcome) {
+      return { text: finalOutput, terminalStatus: this.mapOutcomeLabelToStatus(taskOutcome.label) };
+    }
+
+    return { text: finalOutput };
+  }
+
+  private mapOutcomeLabelToStatus(label: AgencyOutcomeLabel): TaskStatus {
+    if (label === 'falha') return TaskStatus.FAILED;
+    if (label === 'cancelado') return TaskStatus.CANCELLED;
+    return TaskStatus.COMPLETED;
   }
 
   private async runAgentExecution(

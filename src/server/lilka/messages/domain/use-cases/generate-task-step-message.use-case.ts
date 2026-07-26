@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { AGENCY_FINAL_STEP_NAME, AGENCY_OUTCOME_LABELS } from '@/server/shared/constants/agency-final-step.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
@@ -44,6 +45,7 @@ type AgencyWorkflowPromptContext = {
 type StepContextWithWorkflow = Awaited<ReturnType<StepContextContract['queryTaskStepContext']>> & {
   agencyWorkflow?: AgencyWorkflowPromptContext | null;
   allowedNextStepIds?: string[];
+  finalStepId?: string | null;
 };
 
 type SendTaskStreamPart = StoredStreamPart & {
@@ -52,6 +54,7 @@ type SendTaskStreamPart = StoredStreamPart & {
   input: {
     instruction?: unknown;
     targetStepId?: unknown;
+    label?: unknown;
   };
 };
 
@@ -104,7 +107,7 @@ export class GenerateTaskStepMessageUseCase {
     messageId: string;
     output: string;
     usage?: AssistantGenerationResult['usage'];
-    sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
+    sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: import('@/server/shared/constants/agency-final-step.constants').AgencyOutcomeLabel | null }>;
     subagencyExit?: { output: string; targetStepId?: string | null } | null;
   }> {
     this.logger.info(
@@ -140,6 +143,7 @@ export class GenerateTaskStepMessageUseCase {
       inputSource: input.inputSource,
       agencyWorkflow: step.agencyWorkflow,
       allowedNextStepIds: step.allowedNextStepIds,
+      finalStepId: step.finalStepId,
     });
 
     const model = agent.model;
@@ -177,21 +181,48 @@ export class GenerateTaskStepMessageUseCase {
     });
 
     try {
-      const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
+      const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && (agent.acpCommand || agent.acpProvider);
 
       if (isAcpAgent) {
         const { skills } = await this.capabilityResolver.resolve(step.agentId as UUID);
-        resultStream = this.acpStream.generateStream({
-          agent,
-          history: [],
-          userPrompt: input.input,
-          workspaceCwd: input.context?.currentPath,
-          abortSignal: input.abortSignal,
-          skills,
-          permittedMcps: this.resolvePermittedMcps(agent),
-          memoryContext,
-          orchestration: { canExitSubagency: input.canExitSubagency ?? false },
-        });
+        const acpProviders = this.resolveAcpProviderSequence(agent);
+        if (acpProviders.length === 0) {
+          throw new Error(`Agent ${agent.id} has no ACP provider configured`);
+        }
+
+        let lastAcpError: unknown;
+        for (const [acpIndex, acpProvider] of acpProviders.entries()) {
+          try {
+            resultStream = this.acpStream.generateStream({
+              agent,
+              history: [],
+              userPrompt: taskPrompt,
+              workspaceCwd: input.context?.currentPath,
+              abortSignal: input.abortSignal,
+              skills,
+              permittedMcps: this.resolvePermittedMcps(agent),
+              memoryContext,
+              orchestration: { canExitSubagency: input.canExitSubagency ?? false },
+              acpCommand: acpProvider.command,
+              acpArgs: acpProvider.args?.length ? JSON.stringify(acpProvider.args) : null,
+              acpEnv: acpProvider.envData ? JSON.stringify(acpProvider.envData) : null,
+            });
+            break;
+          } catch (error) {
+            lastAcpError = error;
+            if (acpIndex < acpProviders.length - 1 && this.isAcpRetryableError(error)) {
+              this.logger.warn(
+                `[task-step:acp-fallback] agent="${agent.name}" failedProvider="${acpProvider.name}" nextProvider="${acpProviders[acpIndex + 1]?.name ?? 'none'}" reason="${this.errorMessage(error)}"`,
+              );
+              continue;
+            }
+            throw error;
+          }
+        }
+
+        if (!resultStream) {
+          throw lastAcpError instanceof Error ? lastAcpError : new Error('All ACP providers failed');
+        }
       } else {
         if (!model) throw new Error(`Agent ${agent.id} has no model configured`);
         resultStream = this.aiContract.generateStream({
@@ -208,6 +239,7 @@ export class GenerateTaskStepMessageUseCase {
             stepId: step.id ?? null,
             agencyId: step.agencyId ?? null,
             canExitSubagency: input.canExitSubagency ?? false,
+            finalStepId: step.finalStepId ?? null,
           },
           abortSignal: input.abortSignal,
           onContextReady: async (contextSnapshot) => {
@@ -272,6 +304,7 @@ export class GenerateTaskStepMessageUseCase {
         .map((part) => ({
           instruction: typeof part.input.instruction === 'string' ? part.input.instruction : '',
           targetStepId: typeof part.input.targetStepId === 'string' ? part.input.targetStepId : null,
+          label: typeof part.input.label === 'string' ? part.input.label : null,
         }));
 
       const exitPart = generation.streamParts.find((part): part is CompleteSubagencyStreamPart => this.isCompleteSubagencyStreamPart(part));
@@ -303,6 +336,7 @@ export class GenerateTaskStepMessageUseCase {
     inputSource?: 'user-input' | 'previous-step-output';
     agencyWorkflow?: AgencyWorkflowPromptContext | null;
     allowedNextStepIds?: string[];
+    finalStepId?: string | null;
   }): string {
     const sections = [
       ['Task step', input.stepName ?? 'Unspecified step'],
@@ -330,6 +364,8 @@ export class GenerateTaskStepMessageUseCase {
             })
           : ['   - [Sequential Next Step] (If you omit targetStepId, it will automatically proceed to the next sequence)']),
         '4. If you do not specify a targetStepId in "send_task", the current task will automatically proceed to the next member in the sequence.',
+        `5. Every agency has a mandatory final step "${AGENCY_FINAL_STEP_NAME}" [stepId: ${input.finalStepId ?? 'unknown'}]. Any agent may route there using send_task, but you MUST include label as one of: ${AGENCY_OUTCOME_LABELS.join(', ')}.`,
+        '6. The agency task only completes after passing through the final step with a valid label.',
       ].join('\n');
       sections.push(['Team Overview', teamOverview]);
     }
@@ -361,6 +397,35 @@ export class GenerateTaskStepMessageUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private resolveAcpProviderSequence(agent: AgentEntity): Array<{ name: string; command: string; args?: string[]; envData?: Record<string, string> }> {
+    const providers: Array<{ name: string; command: string; args?: string[]; envData?: Record<string, string> }> = [];
+
+    if (agent.acpProvider) {
+      providers.push(agent.acpProvider);
+    } else if (agent.acpCommand) {
+      providers.push({
+        name: agent.name,
+        command: agent.acpCommand,
+        args: agent.acpArgs ? JSON.parse(agent.acpArgs) : undefined,
+        envData: agent.acpEnv ? JSON.parse(agent.acpEnv) : undefined,
+      });
+    }
+
+    if (agent.fallbackAcpProviders) {
+      providers.push(...agent.fallbackAcpProviders);
+    }
+
+    return providers;
+  }
+
+  private isAcpRetryableError(error: unknown): boolean {
+    if (error instanceof Error) {
+      const msg = error.message.toLowerCase();
+      return msg.includes('spawn') || msg.includes('enoent') || msg.includes('timeout') || msg.includes('exited') || msg.includes('killed') || msg.includes('process');
+    }
+    return false;
   }
 
   private resolvePermittedMcps(agent: AgentEntity): AcpPermittedMcp[] {

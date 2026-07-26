@@ -7,12 +7,15 @@ import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency
 
 type AgencySidebarItem = Pick<AgencyResponse, 'id' | 'name' | 'description' | 'emoji' | 'steps'>;
 
+export type AgenciesSidebarVariant = 'workshop' | 'project';
+
 export interface AgenciesSidebarProps {
   agencies: AgencySidebarItem[];
   activeAgencyId: string | null;
   onSelectAgency: (id: string) => void;
-  onNewAgency: () => void;
+  onNewAgency?: () => void;
   isLoading?: boolean;
+  variant?: AgenciesSidebarVariant;
 }
 
 type AgencyFilter = 'all' | 'configured' | 'empty';
@@ -45,7 +48,13 @@ function filterChipStyle(active: boolean) {
   };
 }
 
-export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLoading }: AgenciesSidebarProps) {
+function emptyListMessage(variant: AgenciesSidebarVariant, hasFilters: boolean): string {
+  if (hasFilters) return 'Nenhuma agência corresponde aos filtros.';
+  if (variant === 'project') return 'Nenhuma agência vinculada a este projeto. Vincule workflows no Harness.';
+  return 'Use o botão + no Workshop para criar o primeiro workflow.';
+}
+
+export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLoading, variant = 'workshop' }: AgenciesSidebarProps) {
   const [query, setQuery] = useState('');
   const [stepFilter, setStepFilter] = useState<AgencyFilter>('all');
 
@@ -61,6 +70,8 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
       return agency.name.toLowerCase().includes(q) || (agency.description ?? '').toLowerCase().includes(q);
     });
   }, [sorted, query, stepFilter]);
+
+  const hasFilters = Boolean(query.trim()) || stepFilter !== 'all';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
@@ -107,9 +118,7 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
         {isLoading && filtered.length === 0 && <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Carregando…</div>}
 
         {!isLoading && filtered.length === 0 && (
-          <div style={{ padding: 14, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query || stepFilter !== 'all' ? 'Nenhuma agência corresponde aos filtros.' : 'Use o botão + para criar o primeiro workflow.'}
-          </div>
+          <div style={{ padding: 14, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{emptyListMessage(variant, hasFilters)}</div>
         )}
       </div>
     </div>

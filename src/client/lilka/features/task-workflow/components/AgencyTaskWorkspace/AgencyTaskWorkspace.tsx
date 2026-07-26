@@ -13,6 +13,7 @@ import {
 import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { StepInspectorPanel } from '@/client/lilka/features/task-workflow/components/StepInspector';
+import { TaskWorkflowSteps } from '@/client/lilka/features/task-workflow/components/TaskWorkflowSteps';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
@@ -69,9 +70,15 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
     if (activeTaskId) return tasks.find((task) => task.id === activeTaskId) ?? null;
     return tasks[0] ?? null;
   }, [activeTaskId, tasks]);
-  const { lines: progressLines, reset: resetProgress } = useLiveTaskProgress({
+  const {
+    lines: progressLines,
+    reset: resetProgress,
+    status: progressStatus,
+    errorMessage,
+  } = useLiveTaskProgress({
     taskId: activeTask?.id,
-    subscribe: activeTask?.status === 'running',
+    subscribe: Boolean(activeTask),
+    enabled: Boolean(activeTask?.id),
   });
 
   const selectedStep = useMemo(() => steps.find((step) => step.id === selectedStepId) ?? null, [selectedStepId, steps]);
@@ -133,7 +140,25 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
                   {toShortId(activeTask.id)}
                 </span>
               </div>
-              {progressLines.length > 0 && (
+              {activeTask.status === 'failed' && (
+                <div
+                  role="alert"
+                  style={{
+                    border: '1px solid color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))',
+                    background: 'color-mix(in oklab, var(--lk-err) 10%, var(--lk-panel))',
+                    borderRadius: 8,
+                    padding: 10,
+                    fontSize: 12,
+                    lineHeight: 1.45,
+                    color: 'var(--lk-err)',
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {errorMessage ?? activeTask.stepExecutions?.find((record) => record.status === 'failed')?.output ?? 'A task falhou durante a execução.'}
+                </div>
+              )}
+              {(progressLines.length > 0 || activeTask.status === 'running' || activeTask.status === 'pending') && (
                 <LiveProgress
                   lines={progressLines}
                   records={(activeTask.stepExecutions ?? []).map((record) => ({
@@ -142,10 +167,29 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
                   }))}
                 />
               )}
+              {progressLines.length === 0 && (activeTask.status === 'running' || activeTask.status === 'pending') && (
+                <EmptyBlock text="Aguardando atividade dos agentes..." />
+              )}
+              {progressStatus === 'error' && activeTask.status !== 'failed' && errorMessage && <EmptyBlock text={errorMessage} />}
               {steps.length === 0 ? (
                 <EmptyBlock text="Esta agência ainda não tem etapas no fluxo." />
               ) : (
-                <TaskWorkflowSteps task={activeTask} columns={columns} onSelectStep={setSelectedStepId} activeStepId={selectedStepId} />
+                <TaskWorkflowSteps
+                  task={activeTask}
+                  steps={columns
+                    .filter((column) => {
+                      const step = steps.find((item) => item.id === column.stepId);
+                      return step?.stepKind !== 'final' && step?.name !== 'Finalizado';
+                    })
+                    .map((column) => ({
+                      stepId: column.stepId,
+                      stepName: column.stepName,
+                      order: column.order,
+                      agentName: column.agentName,
+                    }))}
+                  activeStepId={selectedStepId}
+                  onSelectStep={setSelectedStepId}
+                />
               )}
             </div>
           )}
@@ -247,100 +291,6 @@ function AgencyTaskTicketCard({
   );
 }
 
-function TaskWorkflowSteps({
-  task,
-  columns,
-  onSelectStep,
-  activeStepId,
-}: {
-  task: TaskLike;
-  columns: Array<{
-    stepId: string;
-    stepName: string;
-    order: number;
-    agentName: string | null;
-    executions: Array<{ taskId: string; status: StatusKind; output: string | null; input: string | null }>;
-  }>;
-  onSelectStep: (stepId: string) => void;
-  activeStepId: string | null;
-}) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
-      {columns.map((column) => {
-        const execution = column.executions.find((item) => item.taskId === task.id);
-        const status = execution?.status ?? 'queued';
-        return (
-          <div key={column.stepId} style={{ display: 'flex', gap: 8, minWidth: 0 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 2, flexShrink: 0 }}>
-              <span
-                style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 999,
-                  background: statusColor(status),
-                  boxShadow: status === 'running' ? '0 0 0 4px var(--lk-run-soft)' : undefined,
-                }}
-              />
-              <span style={{ width: 1, flex: 1, minHeight: 34, background: 'var(--lk-border)' }} />
-            </div>
-            <button
-              type="button"
-              onClick={() => onSelectStep(column.stepId)}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: `1px solid ${activeStepId === column.stepId ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                borderRadius: 8,
-                background: activeStepId === column.stepId ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
-                boxShadow: activeStepId === column.stepId ? '0 0 0 2px var(--lk-accent-ring)' : undefined,
-                padding: 9,
-                textAlign: 'left',
-                cursor: 'pointer',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                    title={column.stepName}
-                  >
-                    {column.stepName}
-                  </div>
-                  <div
-                    style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                    title={column.agentName ?? 'Sem agente'}
-                  >
-                    {column.agentName ?? 'Sem agente'} · #{column.order}
-                  </div>
-                </div>
-                <span style={{ flexShrink: 0 }}>
-                  <StatusChip status={status} />
-                </span>
-              </div>
-              {(execution?.input || execution?.output) && (
-                <div
-                  style={{
-                    marginTop: 7,
-                    fontSize: 11.5,
-                    lineHeight: 1.45,
-                    color: 'var(--lk-fg-2)',
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                    maxHeight: 86,
-                    overflow: 'auto',
-                  }}
-                >
-                  {execution.output ?? execution.input}
-                </div>
-              )}
-            </button>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 function EmptyBlock({ text }: { text: string }) {
   return (
     <div
@@ -366,3 +316,4 @@ function statusColor(status: StatusKind): string {
   if (status === 'error') return 'var(--lk-err)';
   return 'var(--lk-fg-4)';
 }
+

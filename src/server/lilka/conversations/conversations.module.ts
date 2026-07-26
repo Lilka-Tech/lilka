@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ConversationEntity } from './domain/entities/conversation.entity';
 import { ConversationRepository } from './domain/repositories/conversation.repository';
+import { ConversationLinkedTaskService } from './domain/services/conversation-linked-task.service';
 import { CreateConversationUseCase } from './domain/use-cases/create-conversation.use-case';
 import { DeleteConversationUseCase } from './domain/use-cases/delete-conversation.use-case';
 import { QueryConversationByIdUseCase } from './domain/use-cases/query-conversation-by-id.use-case';
@@ -11,10 +13,11 @@ import { ConversationRouter } from './inbound/routers/conversation.router';
 import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.repository.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ConversationEntity])],
+  imports: [TypeOrmModule.forFeature([ConversationEntity, TaskEntity])],
   providers: [
     ConversationRouter,
     { provide: ConversationRepository, useClass: ConversationRepositoryAdapter },
+    ConversationLinkedTaskService,
     QueryConversationsUseCase,
     QueryConversationByIdUseCase,
     CreateConversationUseCase,

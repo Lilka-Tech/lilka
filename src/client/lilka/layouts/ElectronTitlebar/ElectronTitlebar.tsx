@@ -37,8 +37,8 @@ interface ElectronTitlebarProps {
 
 const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
   { id: 'chat', label: 'Chat', icon: 'Chat' },
+  { id: 'agencies', label: 'Agências', icon: 'Agency' },
   { id: 'code', label: 'Cowork', icon: 'Code' },
-  { id: 'settings', label: 'Gerenciar', icon: 'Settings' },
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
 ];
 
@@ -91,9 +91,9 @@ function projectIdFromPath(pathname: string): string | null {
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
-  if (segment === 'chat' || segment === 'code' || segment === 'settings' || segment === 'harness') return segment;
+  if (segment === 'chat' || segment === 'code' || segment === 'agencies' || segment === 'harness') return segment;
   if (segment === 'cowork') return 'code';
-  if (segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
+  if (segment === 'settings' || segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
   return 'chat';
 }
 
@@ -158,6 +158,8 @@ function TitlebarToggles({
     toggleCodeSidebarHidden,
     chatSidebarHidden,
     toggleChatSidebarHidden,
+    agenciesSidebarHidden,
+    toggleAgenciesSidebarHidden,
     workshopSidebarHidden,
     toggleWorkshopSidebarHidden,
     consoleListSidebarHidden,
@@ -195,6 +197,17 @@ function TitlebarToggles({
         pressed={!chatSidebarHidden}
         icon={chatSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
         onToggle={toggleChatSidebarHidden}
+      />
+    );
+  }
+
+  if (activeTab === 'agencies') {
+    return (
+      <TitlebarToggle
+        label={agenciesSidebarHidden ? 'Mostrar lista de agências' : 'Ocultar lista de agências'}
+        pressed={!agenciesSidebarHidden}
+        icon={agenciesSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
+        onToggle={toggleAgenciesSidebarHidden}
       />
     );
   }

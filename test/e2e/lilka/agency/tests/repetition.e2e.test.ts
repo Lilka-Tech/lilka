@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { textResponse } from '../helpers/fixture-builders';
+import { finalizeAgencyTaskResponse, textResponse } from '../helpers/fixture-builders';
 
 test.describe('Agency: Step Repetition (numberOfReexecutions)', () => {
   test('step executes N times when numberOfReexecutions is set', async ({ agencyApi }) => {
@@ -12,7 +12,10 @@ test.describe('Agency: Step Repetition (numberOfReexecutions)', () => {
     // Register 3 sequential fixtures for the same step (one per execution)
     await agencyApi.registerStepFixture(seed.stepIds.Iterate, textResponse('Iteration 1: initial'));
     await agencyApi.registerStepFixture(seed.stepIds.Iterate, textResponse('Iteration 2: improved'));
-    await agencyApi.registerStepFixture(seed.stepIds.Iterate, textResponse('Iteration 3: final'));
+    await agencyApi.registerStepFixture(
+      seed.stepIds.Iterate,
+      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Iteration 3: final'),
+    );
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Iterate on this');
     const result = await agencyApi.waitForTask(taskId);
@@ -45,7 +48,10 @@ test.describe('Agency: Step Repetition (numberOfReexecutions)', () => {
 
     await agencyApi.registerStepFixture(seed.stepIds.Refine, textResponse('Refinement pass 1'));
     await agencyApi.registerStepFixture(seed.stepIds.Refine, textResponse('Refinement pass 2'));
-    await agencyApi.registerStepFixture(seed.stepIds.Summarize, textResponse('Summary done'));
+    await agencyApi.registerStepFixture(
+      seed.stepIds.Summarize,
+      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Summary done'),
+    );
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Refine and summarize');
     const result = await agencyApi.waitForTask(taskId);

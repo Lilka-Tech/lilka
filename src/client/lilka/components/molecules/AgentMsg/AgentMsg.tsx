@@ -662,3 +662,10 @@ function navigateWorkspace(path: string): void {
   if (typeof window === 'undefined') return;
   window.location.assign(path);
 }
+
+/** Renders ordered agent parts (text, reasoning, tool calls) without the full bubble chrome. */
+export function AgentMsgPartsList({ parts, compact = true }: { parts: AgentMsgPart[]; compact?: boolean }) {
+  const markdownComponents = useMemo(() => buildMarkdownComponents(compact), [compact]);
+  if (parts.length === 0) return null;
+  return <OrderedParts parts={parts} compact={compact} markdownComponents={markdownComponents} isStreaming={false} />;
+}
