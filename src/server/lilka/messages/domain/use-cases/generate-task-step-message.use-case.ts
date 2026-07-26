@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
-import { AGENCY_FINAL_STEP_NAME, AGENCY_OUTCOME_LABELS } from '@/server/shared/constants/agency-final-step.constants';
+import { AGENCY_FINAL_STEP_NAME, AGENCY_OUTCOME_LABELS, isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
@@ -181,7 +181,7 @@ export class GenerateTaskStepMessageUseCase {
     });
 
     try {
-      const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && (agent.acpCommand || agent.acpProvider);
+      const isAcpAgent = agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
 
       if (isAcpAgent) {
         const { skills } = await this.capabilityResolver.resolve(step.agentId as UUID);
@@ -304,7 +304,7 @@ export class GenerateTaskStepMessageUseCase {
         .map((part) => ({
           instruction: typeof part.input.instruction === 'string' ? part.input.instruction : '',
           targetStepId: typeof part.input.targetStepId === 'string' ? part.input.targetStepId : null,
-          label: typeof part.input.label === 'string' ? part.input.label : null,
+          label: isAgencyOutcomeLabel(part.input.label) ? part.input.label : null,
         }));
 
       const exitPart = generation.streamParts.find((part): part is CompleteSubagencyStreamPart => this.isCompleteSubagencyStreamPart(part));

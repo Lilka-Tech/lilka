@@ -77,7 +77,7 @@ export function AgencyConversationExecutionPanel({
   hideKanbanLink = false,
 }: AgencyConversationExecutionPanelProps) {
   const navigate = useNavigate();
-  const { tasks, isLoading, retryTask, cancelTask, isActionPending, agencyName: kanbanAgencyName } = useAgencyKanban(agencyId, {
+  const { tasks, isLoading, retryTask, cancelTask, deleteTask, isActionPending, agencyName: kanbanAgencyName } = useAgencyKanban(agencyId, {
     subscribeToVisibleTasks: true,
   });
   const resolvedAgencyName = agencyName ?? kanbanAgencyName ?? 'Agência';
@@ -124,7 +124,7 @@ export function AgencyConversationExecutionPanel({
   const resolvedErrorMessage = useMemo(() => {
     if (!hydratedTask) return null;
     if (hydratedTask.status !== 'failed') return null;
-    return resolveTaskErrorMessage(hydratedTask, null, agentMap);
+    return resolveTaskErrorMessage(hydratedTask, null, agentMap as never);
   }, [agentMap, hydratedTask]);
 
   const timelineMessages = useMemo(() => {
@@ -186,6 +186,18 @@ export function AgencyConversationExecutionPanel({
                 <Icon name="Refresh" size="sm" /> Executar novamente
               </Button>
             )}
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isActionPending || canCancel}
+              onClick={() => {
+                if (window.confirm('Tem certeza que deseja excluir esta task?')) {
+                  deleteTask(hydratedTask.id);
+                }
+              }}
+            >
+              <Icon name="Trash" size="sm" /> Excluir
+            </Button>
           </div>
         </div>
 
