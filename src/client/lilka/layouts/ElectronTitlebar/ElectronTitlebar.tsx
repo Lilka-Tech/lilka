@@ -37,8 +37,8 @@ interface ElectronTitlebarProps {
 
 const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
   { id: 'chat', label: 'Chat', icon: 'Chat' },
-  { id: 'agencies', label: 'Agências', icon: 'Agency' },
   { id: 'code', label: 'Cowork', icon: 'Code' },
+  { id: 'agencies', label: 'Agências', icon: 'Agency' },
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
 ];
 

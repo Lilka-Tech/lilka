@@ -8,6 +8,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -16,6 +17,7 @@ import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } 
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import { AcpOrchestrationBridge } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
+import { AcpWorkspaceBridge } from './acp-workspace-bridge';
 
 type JsonRpcRequest = {
   jsonrpc: '2.0';
@@ -111,6 +113,7 @@ export class AcpStreamAdapter {
   constructor(
     private readonly processManager: AcpProcessManager,
     private readonly fileValidator: FileValidationService,
+    private readonly workspaceDispatcher: WorkspaceToolDispatcher,
     @InjectPinoLogger(AcpStreamAdapter.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -177,6 +180,8 @@ export class AcpStreamAdapter {
       stderrOutput += chunk.toString();
     });
 
+    const workspaceBridge = this.createWorkspaceBridge(agent, clientCapabilities);
+
     try {
       const initializeRequest = writeRequest('initialize', {
         protocolVersion: 1,
@@ -190,9 +195,10 @@ export class AcpStreamAdapter {
       await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
 
       const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
+      const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
       const sessionRequest = writeRequest('session/new', {
         cwd: workspaceCwd || process.cwd(),
-        mcpServers: [...this.buildMcpServers(permittedMcps), ...(orchestrationMcp ? [orchestrationMcp] : [])],
+        mcpServers: [...this.buildMcpServers(permittedMcps), ...(orchestrationMcp ? [orchestrationMcp] : []), ...(workspaceMcp ? [workspaceMcp] : [])],
       });
       const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest);
       const sessionId = this.extractSessionId(sessionResult);
@@ -229,6 +235,7 @@ export class AcpStreamAdapter {
     } finally {
       this.cleanupTerminals(terminals);
       await orchestrationBridge?.close();
+      await workspaceBridge?.close();
       rl.close();
       acpProcess.kill();
     }
@@ -524,6 +531,23 @@ export class AcpStreamAdapter {
     if (hasFilesystem) capabilities.fs = { readTextFile: true, writeTextFile: true };
     if (hasTerminal) capabilities.terminal = true;
     return capabilities;
+  }
+
+  /**
+   * Creates an AcpWorkspaceBridge that exposes permitted workspace tools as an MCP server.
+   * Returns null if the agent has no TOOL permissions (only MCP/SKILL permissions are not
+   * relevant here since those go through their own channels).
+   */
+  private createWorkspaceBridge(agent: AgentEntity, capabilities: AcpClientCapabilities): AcpWorkspaceBridge | null {
+    const toolPermissions = agent.toolCallPermissions ?? [];
+    const permittedToolNames = toolPermissions
+      .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool?.name)
+      .map((permission) => permission.tool?.name)
+      .filter((name): name is string => Boolean(name));
+
+    if (permittedToolNames.length === 0) return null;
+
+    return new AcpWorkspaceBridge(permittedToolNames, this.workspaceDispatcher, capabilities);
   }
 
   private buildMcpServers(permittedMcps: AcpPermittedMcp[]): AcpMcpServerConfig[] {

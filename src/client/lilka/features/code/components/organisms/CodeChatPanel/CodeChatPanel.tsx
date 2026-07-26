@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import lilkaLogo from '@/client/lilka/assets/lilka-logo.png';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -136,7 +137,7 @@ export function CodeChatPanel({
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
 
   const agents = useMemo(() => {
-    const all = agentsQuery.data ?? [];
+    const all = (agentsQuery.data ?? []) as Array<{ id: string; name: string; description?: string | null; emoji?: string | null }>;
     if (!allowedAgentIds) return all;
     return all.filter((agent) => allowedAgentIds.includes(agent.id));
   }, [agentsQuery.data, allowedAgentIds]);
@@ -394,12 +395,12 @@ export function CodeChatPanel({
               <p role="alert" style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-err)', textAlign: 'center', lineHeight: 1.5 }}>
                 {resolveError}
               </p>
-            ) : (
+            ) : isResolving ? (
               <p style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
-                {isResolving
-                  ? 'Preparando conversa...'
-                  : 'Selecione um agente abaixo para começar, ou arraste arquivos do projeto aqui para adicionar contexto.'}
+                Preparando conversa...
               </p>
+            ) : (
+              <img src={lilkaLogo} alt="Lilka" style={{ width: 72, height: 72, borderRadius: 16, boxShadow: 'var(--lk-sh-2)', opacity: 0.9 }} />
             )}
           </div>
           <ChatComposer
@@ -413,7 +414,8 @@ export function CodeChatPanel({
             agents={agents}
             selectedAgentId={selectedAgentId}
             onAgentChange={handleAgentChange}
-            agentPickerLabel="Conversar com"
+            acpProvider={acpProvider}
+            acpAgentId={selectedAgent?.id ?? null}
           />
         </>
       )}
@@ -549,7 +551,6 @@ function ActiveAgentChat({
         agents={agents}
         selectedAgentId={selectedAgentId}
         onAgentChange={onAgentChange}
-        agentPickerLabel="Conversar com"
         acpProvider={acpProvider}
         acpAgentId={acpAgentId}
       />

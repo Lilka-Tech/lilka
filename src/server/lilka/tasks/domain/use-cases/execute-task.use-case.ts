@@ -41,10 +41,10 @@ export class ExecuteTaskUseCase {
     private readonly qualityGateEvaluator: QualityGateEvaluator,
     private readonly stepPrep: StepPreparationService,
     private readonly taskStepTraversal: TaskStepTraversalService,
+    private readonly agencyFinalStepService: AgencyFinalStepService,
     @Optional() private readonly taskDependencyService?: TaskDependencyService,
     @Optional() private readonly gitWorktreeService?: GitWorktreeService,
     @Optional() private readonly agentCapabilityResolver?: AgentCapabilityResolverService,
-    private readonly agencyFinalStepService: AgencyFinalStepService,
   ) {}
 
   async execute(taskId: string): Promise<void> {

@@ -27,7 +27,6 @@ export interface ChatComposerProps {
   agents?: AgentPickerItem[];
   selectedAgentId?: string | null;
   onAgentChange?: (agentId: string) => void;
-  agentPickerLabel?: string;
   value?: string;
   onValueChange?: (value: string) => void;
   attachments?: ChatComposerAttachment[];
@@ -50,7 +49,6 @@ export function ChatComposer({
   agents = [],
   selectedAgentId = null,
   onAgentChange,
-  agentPickerLabel = 'Responder com',
   value,
   onValueChange,
   attachments: controlledAttachments,
@@ -201,8 +199,7 @@ export function ChatComposer({
             <div style={{ flex: 1 }} />
             {showAgentPicker && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', whiteSpace: 'nowrap' }}>{agentPickerLabel}</span>
-                <AgentPicker agents={agents} value={selectedAgentId} onChange={(agentId) => onAgentChange?.(agentId)} disabled={disabled} compact />
+                <AgentPicker agents={agents} value={selectedAgentId} onChange={(agentId) => onAgentChange?.(agentId)} disabled={false} compact />
               </div>
             )}
             <Button

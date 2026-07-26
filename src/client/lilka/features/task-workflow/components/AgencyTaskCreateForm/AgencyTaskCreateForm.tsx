@@ -513,6 +513,7 @@ function AdvancedTaskOptions({
   steps,
   agentOptions,
   showGithubMcpWarning,
+  agencyName,
   dependencyHelpId,
   targetStepHelpId,
   initialStepHelpId,
@@ -553,7 +554,6 @@ function AdvancedTaskOptions({
   worktreeBaseBranchHelpId: string;
   worktreeCompletionHelpId: string;
   prAgentHelpId: string;
-  agencyName: string;
   includeDependencyToggle?: boolean;
 }) {
   return (
@@ -572,7 +572,7 @@ function AdvancedTaskOptions({
         <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência</legend>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <ModeButton label="Sem dependência" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
+            <ModeButton label="Sem dependência" active={(startMode as string) === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
             <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
           </div>
         </fieldset>
