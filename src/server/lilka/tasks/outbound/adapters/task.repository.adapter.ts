@@ -180,6 +180,17 @@ export class TaskRepositoryAdapter implements TaskRepository {
     this.logger.info('completed');
   }
 
+  async prepareForResume(id: string) {
+    this.logger.info(`input=${id}`);
+    const task = await this.findById(id);
+    const stepExecutions = (task?.stepExecutions ?? []).filter((record) => record.status !== 'running');
+    await this.repo.update(id as string, {
+      status: TaskStatus.PENDING,
+      stepExecutions,
+    });
+    this.logger.info('completed');
+  }
+
   async updateExecutionMetrics(
     id: string,
     metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null },

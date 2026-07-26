@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import { TaskBootstrapService } from '@/server/lilka/tasks/domain/services/task-bootstrap.service';
-import { TASK_INTERRUPTED_BY_RESTART_MESSAGE } from '@/server/lilka/tasks/domain/services/task-orphan.helper';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -21,6 +20,7 @@ describe('TaskBootstrapService', () => {
       resetForRetry: async () => {
         resetCalled = true;
       },
+      prepareForResume: async () => undefined,
       findById: async () => task,
       update: async () => undefined,
     };
@@ -38,7 +38,7 @@ describe('TaskBootstrapService', () => {
     expect(executeCalled).toBe(true);
   });
 
-  it('marks partially progressed running tasks as failed with restart guidance', async () => {
+  it('resumes partially progressed running tasks after restart instead of failing them', async () => {
     const task = {
       id: 'task-progress',
       status: TaskStatus.RUNNING,
@@ -47,29 +47,28 @@ describe('TaskBootstrapService', () => {
       stepExecutions: [{ stepId: 'step-2', stepName: 'Review', status: 'running', input: 'x' }],
     };
 
-    let updatedOutput: string | null = null;
+    let prepareCalled = false;
+    let executeCalled = false;
     const repo = {
       findByStatus: async (status: TaskStatus) => (status === TaskStatus.RUNNING ? [task] : []),
       resetForRetry: async () => undefined,
-      update: async (payload: { output?: string | null }) => {
-        updatedOutput = payload.output ?? null;
-        return task;
+      prepareForResume: async () => {
+        prepareCalled = true;
       },
-      findById: async () => ({ ...task, status: TaskStatus.FAILED, output: updatedOutput }),
+      update: async () => undefined,
+      findById: async () => task,
     };
-    const executeTaskUseCase = { execute: async () => undefined };
-    const published: Array<Record<string, unknown>> = [];
-    const liveEvents = {
-      publishTask: () => undefined,
-      publish: (_taskId: string, event: Record<string, unknown>) => {
-        published.push(event);
+    const executeTaskUseCase = {
+      execute: async () => {
+        executeCalled = true;
       },
     };
+    const liveEvents = { publishTask: () => undefined, publish: () => undefined };
 
     const service = new TaskBootstrapService(createPinoLoggerMock() as any, repo as any, liveEvents as any, executeTaskUseCase as any);
     await service.onApplicationBootstrap();
 
-    expect(updatedOutput).toBe(TASK_INTERRUPTED_BY_RESTART_MESSAGE);
-    expect(published.some((event) => event.error === TASK_INTERRUPTED_BY_RESTART_MESSAGE)).toBe(true);
+    expect(prepareCalled).toBe(true);
+    expect(executeCalled).toBe(true);
   });
 });

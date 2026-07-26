@@ -12,6 +12,7 @@ test.describe('Agency: Quality gate execution', () => {
           name: 'QA',
           order: 1,
           agentName: 'QA',
+          stepKind: 'quality_gate',
           allowedNextStepNames: ['Work'],
           maxRetries: 2,
         },

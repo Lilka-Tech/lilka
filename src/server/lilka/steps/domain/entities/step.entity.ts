@@ -5,6 +5,7 @@ import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { STEP_KINDS } from '@/server/shared/constants/step-kind.constants';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableNumberSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
@@ -42,8 +43,8 @@ export class StepEntity {
   @ZodColumn({ nullable: true }, NullableNumberSchema)
   numberOfReexecutions?: number | null;
 
-  @ZodColumn({ default: 'normal' }, z.enum(['normal', 'final']).default('normal'))
-  stepKind!: 'normal' | 'final';
+  @ZodColumn({ default: 'normal' }, z.enum(STEP_KINDS).default('normal'))
+  stepKind!: (typeof STEP_KINDS)[number];
 
   @ZodColumn({ type: 'json', default: '[]' }, z.array(z.string().uuid()).default([]))
   allowedNextStepIds!: string[];

@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { isFinalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -14,6 +15,7 @@ import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import { TaskRepository } from '../repositories/task.repository';
 import { GitWorktreeService } from '../services/git-worktree.service';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
+import { resolveExecutionCheckpoint } from '../services/task-execution-checkpoint.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskDependencyService } from '../services/task-dependency.service';
@@ -176,8 +178,11 @@ export class ExecuteTaskUseCase {
     const agency = await this.agencyService.queryAgencyById(executionTask.agencyId);
     if (!agency) throw new Error(`Agency ${executionTask.agencyId} not found`);
 
-    const completedStepIds = new Set<string>();
+    const completedStepIds = new Set(executionTask.completedStepIds ?? []);
     const stepExecutions = [...(executionTask.stepExecutions ?? [])];
+    for (const record of stepExecutions) {
+      if (record.status === 'completed') completedStepIds.add(record.stepId);
+    }
     let writeQueue = Promise.resolve<TaskEntity | null>(null);
     const persist = (input: Omit<TaskUpdatePayload, 'id'>): Promise<TaskEntity | null> => {
       const payload = this.snapshotTaskUpdatePayload(executionTask.id, input);
@@ -208,11 +213,13 @@ export class ExecuteTaskUseCase {
       })}`,
     );
 
-    if (allRootSteps.filter((step) => step.stepKind !== 'final' && this.stepPrep.isExecutableStep(step)).length === 0) {
+    if (allRootSteps.filter((step) => !isFinalStepKind(step.stepKind) && this.stepPrep.isExecutableStep(step)).length === 0) {
       throw new Error(`Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before running tasks.`);
     }
 
     await this.persistVersionSnapshot(executionTask.id, agency.id, this.stepPrep.flattenSteps(allRootSteps));
+
+    const checkpoint = resolveExecutionCheckpoint(allRootSteps, stepExecutions, executionTask.input ?? '', this.stepPrep);
 
     const runtime: ExecutionRuntime = {
       task: executionTask,
@@ -230,8 +237,8 @@ export class ExecuteTaskUseCase {
     const { output, bypasses, routedToChildTasks, taskOutcome } = await this.taskStepTraversal.executeStepSequence(
       runtime,
       allRootSteps,
-      executionTask.input,
-      { finalStepId },
+      checkpoint.input,
+      { finalStepId, initialStepIndex: checkpoint.stepIndex },
     );
 
     const completedExecutions = stepExecutions.filter((record) => record.status === 'completed');

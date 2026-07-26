@@ -1,6 +1,7 @@
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { STEP_KINDS, type StepKind } from '@/server/shared/constants/step-kind.constants';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 export const StepSchemas = createEntitySchemas(StepEntity, {
@@ -20,6 +21,7 @@ export const CreateStepSchema = z
     numberOfReexecutions: z.number().optional(),
     allowedNextStepIds: z.array(z.string().uuid()).optional(),
     maxRetries: z.number().int().min(1).max(10).optional(),
+    stepKind: z.enum(STEP_KINDS).optional(),
   })
   .strict();
 
@@ -35,6 +37,7 @@ export const UpdateStepSchema = z
     numberOfReexecutions: z.number().optional(),
     allowedNextStepIds: z.array(z.string().uuid()).optional(),
     maxRetries: z.number().int().min(1).max(10).optional(),
+    stepKind: z.enum(STEP_KINDS).optional(),
   })
   .strict();
 
@@ -66,7 +69,7 @@ export const StepResponseSchema: z.ZodType<{
   subAgencyId?: string | null;
   parentId?: string | null;
   allowedNextStepIds: string[];
-  stepKind?: 'normal' | 'final';
+  stepKind?: StepKind;
   maxRetries?: number;
   parallelChildren?: StepResponse[];
   executionContext?: {
@@ -88,7 +91,7 @@ export const StepResponseSchema: z.ZodType<{
     subAgencyId: UuidSchema.nullable().optional(),
     parentId: UuidSchema.nullable().optional(),
     allowedNextStepIds: z.array(z.string().uuid()).default([]),
-    stepKind: z.enum(['normal', 'final']).optional(),
+    stepKind: z.enum(STEP_KINDS).optional(),
     maxRetries: z.number().optional(),
     parallelChildren: z.array(z.lazy(() => StepResponseSchema)).optional(),
     executionContext: z

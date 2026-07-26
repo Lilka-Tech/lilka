@@ -1,5 +1,7 @@
 import { StepEntity } from '../entities/step.entity';
 
+import type { StepKind } from '@/server/shared/constants/step-kind.constants';
+
 export type StepCreateData = {
   agencyId: string;
   agentId?: string;
@@ -11,7 +13,7 @@ export type StepCreateData = {
   numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
   maxRetries?: number;
-  stepKind?: 'normal' | 'final';
+  stepKind?: StepKind;
 };
 
 export type StepUpdateData = {
@@ -25,7 +27,7 @@ export type StepUpdateData = {
   numberOfReexecutions?: number;
   allowedNextStepIds?: string[];
   maxRetries?: number;
-  stepKind?: 'normal' | 'final';
+  stepKind?: StepKind;
   executionContext?: Record<string, unknown>;
 };
 

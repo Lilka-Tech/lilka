@@ -1,8 +1,10 @@
+import type { StepKind } from '@/server/shared/constants/step-kind.constants';
+
 export type SharedAgencyStep = {
   id: string;
   name: string;
   description?: string | null;
-  stepKind?: 'normal' | 'final';
+  stepKind?: StepKind;
   order: number;
   agent?: { id: string; name?: string | null } | null;
   subAgency?: { id: string; name?: string | null } | null;

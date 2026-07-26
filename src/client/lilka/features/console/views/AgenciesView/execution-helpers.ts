@@ -112,6 +112,7 @@ export function sortStepExecutions(records: StepExecutionRecord[]): StepExecutio
 
 export interface TaskExecutionMessageLike {
   id?: string;
+  role?: string;
   stepId?: string | null;
   output?: string | null;
   input?: string | null;

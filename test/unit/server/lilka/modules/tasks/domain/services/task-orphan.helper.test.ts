@@ -6,7 +6,7 @@ import {
 } from '@/server/lilka/tasks/domain/services/task-orphan.helper';
 
 describe('task-orphan.helper', () => {
-  it('allows auto-resume for running tasks without completed steps', () => {
+  it('allows auto-resume for orphaned running tasks regardless of progress', () => {
     expect(canAutoResumeTaskAfterRestart({ stepExecutions: [], completedStepIds: [] })).toBe(true);
     expect(
       canAutoResumeTaskAfterRestart({
@@ -14,15 +14,12 @@ describe('task-orphan.helper', () => {
         stepExecutions: [{ stepId: 's1', stepName: 'Draft', status: 'running', input: 'x' }],
       }),
     ).toBe(true);
-  });
-
-  it('blocks auto-resume once the task has completed steps', () => {
     expect(
       canAutoResumeTaskAfterRestart({
         completedStepIds: ['s1'],
         stepExecutions: [{ stepId: 's1', stepName: 'Draft', status: 'completed', input: 'x', output: 'done' }],
       }),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it('uses actionable restart copy', () => {
