@@ -62,12 +62,16 @@ export class QueryTaskExecutionTimelineUseCase {
   }
 
   private sortStepExecutions(records: StepExecutionRecord[]): StepExecutionRecord[] {
-    return [...records].sort((left, right) => {
-      const leftDate = Date.parse(left.startedAt ?? left.completedAt ?? '');
-      const rightDate = Date.parse(right.startedAt ?? right.completedAt ?? '');
-      if (Number.isFinite(leftDate) && Number.isFinite(rightDate) && leftDate !== rightDate) return leftDate - rightDate;
-      return (left.attempt ?? 1) - (right.attempt ?? 1);
-    });
+    const indexed = records.map((record, idx) => ({ record, idx }));
+    return indexed
+      .sort((left, right) => {
+        const leftDate = Date.parse(left.record.startedAt ?? left.record.completedAt ?? '');
+        const rightDate = Date.parse(right.record.startedAt ?? right.record.completedAt ?? '');
+        if (Number.isFinite(leftDate) && Number.isFinite(rightDate) && leftDate !== rightDate) return leftDate - rightDate;
+        // Preserve original array order (insertion order = execution order)
+        return left.idx - right.idx;
+      })
+      .map(({ record }) => record);
   }
 
   private taskError(task: TaskEntity): string {

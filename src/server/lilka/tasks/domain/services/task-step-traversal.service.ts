@@ -47,6 +47,7 @@ export class TaskStepTraversalService {
   private async executeParallelStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
     const attempt = this.nextAttempt(runtime, step.id);
     this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
+    this.state.upsertStepExecution(runtime.stepExecutions, this.state.toRunningStepExecution(step, input, attempt));
     const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((a, b) => a.order - b.order);
     try {
       const results = await Promise.all(children.map((child) => this.executeParallelChild(runtime, input, child)));
@@ -107,6 +108,7 @@ export class TaskStepTraversalService {
 
     const attempt = this.nextAttempt(runtime, step.id);
     this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
+    this.state.upsertStepExecution(runtime.stepExecutions, this.state.toRunningStepExecution(step, input, attempt));
 
     try {
       const agency = await this.agencyService.queryAgencyById(subAgencyId);
@@ -142,6 +144,7 @@ export class TaskStepTraversalService {
       const attempt = this.nextAttempt(runtime, step.id);
       lastAttempt = attempt;
       this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
+      this.state.upsertStepExecution(runtime.stepExecutions, this.state.toRunningStepExecution(step, currentInput, attempt));
       try {
         const result = await this.executeAgentStep(
           runtime.task.id,
@@ -387,6 +390,7 @@ export class TaskStepTraversalService {
 
     const attempt = this.nextAttempt(runtime, step.id);
     this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
+    this.state.upsertStepExecution(runtime.stepExecutions, this.state.toRunningStepExecution(step, input, attempt));
     const output = `[${label}] ${input}`;
     await this.state.completeStep(runtime, step, input, output, attempt);
     return { output, attempt, taskOutcome: { label, output: input } };
