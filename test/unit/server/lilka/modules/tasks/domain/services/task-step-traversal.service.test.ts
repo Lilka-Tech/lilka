@@ -97,6 +97,7 @@ const qaStep: ExecutableAgencyStep = {
   id: 'qa',
   name: 'QA',
   order: 1,
+  stepKind: 'quality_gate',
   agent: { id: 'agent-qa', name: 'QA' },
   maxRetries: 2,
   allowedNextStepIds: ['implement'],
@@ -223,11 +224,12 @@ describe('TaskStepTraversalService', () => {
     expect(events.some((event) => event.kind === 'task.updated' && event.task?.dependsOnTaskId === runtime.task.id)).toBe(false);
   });
 
-  it('does not treat a generic Check step as a quality gate without explicit gate signals', async () => {
+  it('does not treat a generic Check step as a quality gate without stepKind quality_gate', async () => {
     const checkStep: ExecutableAgencyStep = {
       id: 'check',
       name: 'Check',
       order: 1,
+      stepKind: 'normal',
       agent: { id: 'agent-check', name: 'Checker' },
       allowedNextStepIds: ['implement'],
     } as any;

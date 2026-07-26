@@ -5,6 +5,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import type { TaskType } from '@/server/lilka/tasks/domain/types/task.types';
+import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
@@ -25,6 +26,7 @@ export class TaskTools {
   constructor(
     private readonly toolRegistry: ToolRegistry,
     private readonly taskRepository: TaskRepository,
+    private readonly createTaskUseCase: CreateTaskUseCase,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
     @InjectPinoLogger(TaskTools.name)
@@ -91,15 +93,57 @@ export class TaskTools {
             agencyId: { type: 'string', description: 'The unique ID of the agency to execute (required for type="agency").' },
             commandId: { type: 'string', description: 'The unique ID of the command to execute (required for type="command").' },
             input: { type: 'string', description: 'The initial prompt or data payload for the task.' },
+            useWorktree: {
+              type: 'boolean',
+              description:
+                'When true, isolates execution in a dedicated git worktree under .lilka-worktrees/<taskId> with a task branch.',
+            },
+            worktreeBaseBranch: {
+              type: 'string',
+              description: 'Base branch for the worktree (e.g. "dev" or "main"). Required when useWorktree is true unless inherited from a prior task in the same agency.',
+            },
+            worktreeCompletionAction: {
+              type: 'string',
+              enum: ['none', 'merge_local', 'open_pr'],
+              description: 'What to do with the worktree branch after the task completes. Defaults to "none".',
+            },
+            repositoryPath: {
+              type: 'string',
+              description:
+                'Absolute path to the git repository root (maps to task context.currentPath). Required when useWorktree is true unless inherited from a prior task in the same agency.',
+            },
           },
           required: ['type'],
         },
-        execute: async ({ type, agencyId, commandId, input }: { type: string; agencyId?: string; commandId?: string; input?: string }) => {
-          const task = await this.taskRepository.create({
+        execute: async ({
+          type,
+          agencyId,
+          commandId,
+          input,
+          useWorktree,
+          worktreeBaseBranch,
+          worktreeCompletionAction,
+          repositoryPath,
+        }: {
+          type: string;
+          agencyId?: string;
+          commandId?: string;
+          input?: string;
+          useWorktree?: boolean;
+          worktreeBaseBranch?: string;
+          worktreeCompletionAction?: 'none' | 'merge_local' | 'open_pr';
+          repositoryPath?: string;
+        }) => {
+          const task = await this.createTaskUseCase.execute({
             type: type as TaskType,
             agencyId,
             commandId,
             input,
+            useWorktree,
+            worktreeBaseBranch,
+            worktreeCompletionAction,
+            context: repositoryPath ? { currentPath: repositoryPath } : undefined,
+            autoStart: false,
           });
           return WorkspaceToolResultHelper.build('task', 'created', {
             id: task?.id,

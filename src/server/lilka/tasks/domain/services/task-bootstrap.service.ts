@@ -4,6 +4,7 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import type { StepExecutionRecord } from '../types/task.types';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
+import { shouldPreserveTaskProgress } from './task-execution-checkpoint.service';
 import { TaskLiveEventService } from './task-live-event.service';
 import { canAutoResumeTaskAfterRestart, TASK_INTERRUPTED_BY_RESTART_MESSAGE } from './task-orphan.helper';
 
@@ -37,7 +38,11 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
     for (const task of running) {
       if (canAutoResumeTaskAfterRestart(task)) {
         try {
-          await this.repo.resetForRetry(task.id);
+          if (shouldPreserveTaskProgress(task)) {
+            await this.repo.prepareForResume(task.id);
+          } else {
+            await this.repo.resetForRetry(task.id);
+          }
           this.logger.info(`resumed orphaned running task ${task.id} after restart`);
           this.executeTaskUseCase.execute(task.id).catch((err) => {
             const stack = err instanceof Error ? err.stack || err.message : String(err);

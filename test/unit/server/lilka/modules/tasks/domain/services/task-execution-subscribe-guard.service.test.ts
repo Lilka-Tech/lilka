@@ -5,7 +5,7 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TaskExecutionSubscribeGuardService', () => {
-  it('fails orphaned running tasks without an active executor', async () => {
+  it('auto-resumes orphaned running tasks with partial progress during subscription', async () => {
     const task = {
       id: 'task-1',
       status: TaskStatus.RUNNING,
@@ -16,14 +16,23 @@ describe('TaskExecutionSubscribeGuardService', () => {
       completedStepIds: ['step-1'],
     };
 
+    let prepareCalled = false;
+    let executeCalled = false;
     const repo = {
-      findById: async () => ({ ...task, status: TaskStatus.FAILED, output: TASK_INTERRUPTED_NO_EXECUTOR_MESSAGE }),
+      findById: async () => task,
       update: async () => undefined,
       resetForRetry: async () => undefined,
+      prepareForResume: async () => {
+        prepareCalled = true;
+      },
     };
     const abortRegistry = { isActive: () => false };
     const liveEvents = { publishTask: () => undefined, publish: () => undefined };
-    const executeTaskUseCase = { execute: async () => undefined };
+    const executeTaskUseCase = {
+      execute: async () => {
+        executeCalled = true;
+      },
+    };
 
     const service = new TaskExecutionSubscribeGuardService(
       createPinoLoggerMock() as any,
@@ -35,11 +44,10 @@ describe('TaskExecutionSubscribeGuardService', () => {
 
     const prepared = await service.prepare('task-1');
 
-    expect(prepared.continueLive).toBe(false);
-    expect(prepared.replay).toHaveLength(1);
-    expect(prepared.replay[0].type).toBe('error');
-    expect(prepared.replay[0].kind).toBe('task.failed');
-    expect(prepared.replay[0].error).toBe(TASK_INTERRUPTED_NO_EXECUTOR_MESSAGE);
+    expect(prepared.continueLive).toBe(true);
+    expect(prepared.replay).toHaveLength(0);
+    expect(prepareCalled).toBe(true);
+    expect(executeCalled).toBe(true);
   });
 
   it('auto-resumes fresh orphaned running tasks during subscription', async () => {
@@ -60,6 +68,7 @@ describe('TaskExecutionSubscribeGuardService', () => {
       resetForRetry: async () => {
         resetCalled = true;
       },
+      prepareForResume: async () => undefined,
       update: async () => undefined,
     };
     const abortRegistry = { isActive: () => false };

@@ -5,6 +5,7 @@ import {
   type AgencyOutcomeLabel,
   isAgencyOutcomeLabel,
 } from '@/server/shared/constants/agency-final-step.constants';
+import { isFinalStepKind, isQualityGateStepKind } from '@/server/shared/constants/step-kind.constants';
 import type { ExecutableAgencyStep, ExecutionRuntime, ParallelBranchResult, StepRunResult } from '../../domain/use-cases/types';
 import { AgencyContract } from '../contracts/agency.contract';
 import { MessageContract } from '../contracts/message.contract';
@@ -37,7 +38,7 @@ export class TaskStepTraversalService {
   ) {}
 
   async executePlannedStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep, routeLabel?: AgencyOutcomeLabel): Promise<StepRunResult> {
-    if (step.stepKind === 'final') return this.executeFinalStep(runtime, input, step, routeLabel);
+    if (isFinalStepKind(step.stepKind)) return this.executeFinalStep(runtime, input, step, routeLabel);
     if (step.parallelChildren?.length) return this.executeParallelStep(runtime, input, step);
     if (step.subAgency?.id) return this.executeSubAgencyStep(runtime, input, step);
     if (step.agent?.id) return this.executeAgentStepWithRepeats(runtime, input, step);
@@ -220,7 +221,7 @@ export class TaskStepTraversalService {
     runtime: ExecutionRuntime,
     steps: ExecutableAgencyStep[],
     initialInput: string,
-    options?: { finalStepId?: string | null },
+    options?: { finalStepId?: string | null; initialStepIndex?: number },
   ): Promise<{
     output: string;
     bypasses: import('../../domain/use-cases/types').QualityGateBypass[];
@@ -231,7 +232,7 @@ export class TaskStepTraversalService {
     const finalStepId = options?.finalStepId ?? null;
     const qualityGateBypasses: import('../../domain/use-cases/types').QualityGateBypass[] = [];
     let currentInput = initialInput;
-    let stepIndex = this.resolveInitialStepIndex(steps);
+    let stepIndex = options?.initialStepIndex ?? this.resolveInitialStepIndex(steps);
     let routedToChildTasks = false;
     let finalStepReached = false;
     const pendingRoutes: PendingStepRoute[] = [];
@@ -240,7 +241,7 @@ export class TaskStepTraversalService {
     while (stepIndex >= 0 && stepIndex < steps.length) {
       const step = steps[stepIndex];
       await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);
-      const routeLabel = step.stepKind === 'final' ? pendingFinalLabel : undefined;
+      const routeLabel = isFinalStepKind(step.stepKind) ? pendingFinalLabel : undefined;
       pendingFinalLabel = undefined;
       const result = await this.executePlannedStep(runtime, currentInput, step, routeLabel);
       currentInput = result.output;
@@ -250,7 +251,7 @@ export class TaskStepTraversalService {
         return { output: result.output, bypasses: qualityGateBypasses, routedToChildTasks, taskOutcome: result.taskOutcome };
       }
 
-      if (step.stepKind === 'final') {
+      if (isFinalStepKind(step.stepKind)) {
         finalStepReached = true;
       }
 
@@ -258,7 +259,7 @@ export class TaskStepTraversalService {
         return { output: result.subagencyExit.output, bypasses: qualityGateBypasses, routedToChildTasks, subagencyExit: result.subagencyExit };
       }
 
-      if (!result.sendTasks?.length && this.isQualityGateStep(step)) {
+      if (!result.sendTasks?.length && isQualityGateStepKind(step.stepKind)) {
         const gateResult = this.qualityGateEvaluator.evaluate(result.output);
         await this.state.markQualityGateValidation(runtime, step, result.attempt, gateResult.passed, gateResult.feedback);
         this.progressPublisher.publishQualityGateResult(runtime.task.id, step, gateResult, result.attempt);
@@ -358,12 +359,12 @@ export class TaskStepTraversalService {
   }
 
   private resolveInitialStepIndex(steps: ExecutableAgencyStep[]): number {
-    return steps.findIndex((step) => step.stepKind !== 'final' && this.prep.isExecutableStep(step));
+    return steps.findIndex((step) => !isFinalStepKind(step.stepKind) && this.prep.isExecutableStep(step));
   }
 
   private advanceStepIndex(steps: ExecutableAgencyStep[], stepIndex: number): number {
     let nextIndex = stepIndex + 1;
-    while (nextIndex < steps.length && (steps[nextIndex].stepKind === 'final' || !this.prep.isExecutableStep(steps[nextIndex]))) {
+    while (nextIndex < steps.length && (isFinalStepKind(steps[nextIndex].stepKind) || !this.prep.isExecutableStep(steps[nextIndex]))) {
       nextIndex += 1;
     }
     return nextIndex;
@@ -372,7 +373,7 @@ export class TaskStepTraversalService {
   private resolveSequentialTargetStepId(steps: ExecutableAgencyStep[], stepIndex: number, finalStepId: string | null): string | undefined {
     for (let index = stepIndex + 1; index < steps.length; index += 1) {
       const candidate = steps[index];
-      if (candidate.stepKind === 'final') continue;
+      if (isFinalStepKind(candidate.stepKind)) continue;
       if (this.prep.isExecutableStep(candidate)) return candidate.id;
     }
     return finalStepId ?? undefined;
@@ -396,17 +397,12 @@ export class TaskStepTraversalService {
     return { output, attempt, taskOutcome: { label, output: input } };
   }
 
-  private isQualityGateStep(step: ExecutableAgencyStep): boolean {
-    const signals = [step.name, step.description, step.agent?.name].filter(Boolean).join(' ').toLowerCase();
-    return /\b(qa|quality gate|review|reviewer)\b/.test(signals) || /valida(?:r|ção|cao)|aprova(?:r|ção|cao)|reprova(?:r|do|ção|cao)/i.test(signals);
-  }
-
   private resolveQualityGateRetryIndex(steps: ExecutableAgencyStep[], stepIndex: number, step: ExecutableAgencyStep): number {
     const allowedPrevious = (step.allowedNextStepIds ?? [])
       .map((stepId) => steps.findIndex((candidate) => candidate.id === stepId))
       .filter((index) => index >= 0 && index < stepIndex)
       .sort((left, right) => left - right);
 
-    return allowedPrevious.at(0) ?? Math.max(0, stepIndex - 1);
+    return allowedPrevious.at(0) ?? stepIndex;
   }
 }

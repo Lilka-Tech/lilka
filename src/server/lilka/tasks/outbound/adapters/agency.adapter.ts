@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
+import type { StepKind } from '@/server/shared/constants/step-kind.constants';
 import type { SharedAgency, SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyContract } from '../../domain/contracts/agency.contract';
@@ -9,7 +10,7 @@ type SharedStepSource = {
   id: string;
   name: string;
   description?: string | null;
-  stepKind?: 'normal' | 'final';
+  stepKind?: StepKind;
   order: number;
   agent?: { id: string; name: string } | null;
   subAgency?: { id: string; name: string } | null;

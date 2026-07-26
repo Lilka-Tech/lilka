@@ -151,7 +151,8 @@ function CollapsibleSection({
 }
 
 function StepActivityFeed({ messages }: { messages: TaskExecutionMessageLike[] }) {
-  const blocks = messages.flatMap((message) => {
+  const assistantMessages = messages.filter((message) => (message as { role?: string }).role === 'assistant');
+  const blocks = assistantMessages.flatMap((message) => {
     const parts = resolveTaskMessageParts(message);
     if (!parts?.length) return [];
     return [{ messageId: message.id ?? `${message.stepId}-activity`, parts }];
@@ -238,31 +239,7 @@ export function TaskExecutionHistory({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
               {hasInput && (
                 <CollapsibleSection title="Input (prompt completo)" defaultOpen>
-                  <div style={{ ...codeBlockStyle, minHeight: 80, maxHeight: 320 }}>
-                    {(() => {
-                      // Show full formatted prompt from messages if available (includes send_task, context, etc.)
-                      const userMsg = stepMessages.find((m) => {
-                        const content = m.content;
-                        if (typeof content === 'string' && content.trim()) return true;
-                        if (typeof (m as Record<string, unknown>).input === 'string') return true;
-                        if (Array.isArray(content)) return content.some((p: unknown) => p && typeof p === 'object' && (p as Record<string, unknown>).type === 'text');
-                        return false;
-                      });
-                      if (userMsg) {
-                        const input = (userMsg as Record<string, unknown>).input;
-                        if (typeof input === 'string' && input.trim()) return input;
-                        const content = userMsg.content;
-                        if (typeof content === 'string') return content;
-                        if (Array.isArray(content)) {
-                          return content
-                            .filter((p: unknown) => p && typeof p === 'object' && (p as Record<string, unknown>).type === 'text')
-                            .map((p: unknown) => (p as Record<string, string>).text)
-                            .join('\n');
-                        }
-                      }
-                      return record.input;
-                    })()}
-                  </div>
+                  <div style={{ ...codeBlockStyle, minHeight: 80, maxHeight: 320 }}>{record.input}</div>
                 </CollapsibleSection>
               )}
 

@@ -15,6 +15,7 @@ export abstract class TaskRepository {
   abstract updateStatus(id: string, status: TaskEntity['status']): Promise<void>;
   abstract updateExecutionState(id: string, status: TaskEntity['status'], output?: string | null): Promise<void>;
   abstract resetForRetry(id: string): Promise<void>;
+  abstract prepareForResume(id: string): Promise<void>;
   abstract updateExecutionMetrics(
     id: string,
     metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null },

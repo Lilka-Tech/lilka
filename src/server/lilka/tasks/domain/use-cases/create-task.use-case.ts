@@ -36,9 +36,11 @@ export class CreateTaskUseCase {
         await this.assertAgencyHasExecutableSteps(data.agencyId);
       }
 
+      const enriched = await this.enrichCreatePayload(data);
+
       const payload: CreateTaskInput = {
-        ...data,
-        startStepId: data.startStepId ?? data.stepId,
+        ...enriched,
+        startStepId: enriched.startStepId ?? enriched.stepId,
       };
 
       const task = await this.taskRepository.create(payload);
@@ -72,5 +74,33 @@ export class CreateTaskUseCase {
     if (rootSteps.length === 0) {
       throw new Error(`Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before creating tasks.`);
     }
+  }
+
+  private async enrichCreatePayload(data: CreateTaskInput): Promise<CreateTaskInput> {
+    if (data.type !== TaskType.AGENCY || !data.agencyId) return data;
+
+    const agency = await this.agencyService.queryAgencyById(data.agencyId);
+    const siblings = await this.taskRepository.findByAgencyId(data.agencyId);
+    const worktreeTemplate =
+      (data.dependsOnTaskId ? siblings.find((task) => task.id === data.dependsOnTaskId) : undefined) ??
+      siblings.find((task) => task.useWorktree && task.context?.currentPath);
+
+    let next: CreateTaskInput = { ...data };
+
+    if (agency?.name === 'Repo Improvement Loop' && next.useWorktree !== false) {
+      next.useWorktree = true;
+      next.worktreeBaseBranch = next.worktreeBaseBranch ?? 'dev';
+      next.worktreeCompletionAction = next.worktreeCompletionAction ?? 'none';
+    }
+
+    if (next.useWorktree) {
+      next.worktreeBaseBranch = next.worktreeBaseBranch ?? worktreeTemplate?.worktreeBaseBranch ?? 'dev';
+      next.worktreeCompletionAction = next.worktreeCompletionAction ?? worktreeTemplate?.worktreeCompletionAction ?? 'none';
+      if (!next.context?.currentPath && worktreeTemplate?.context?.currentPath) {
+        next.context = { ...(next.context ?? {}), currentPath: worktreeTemplate.context.currentPath };
+      }
+    }
+
+    return next;
   }
 }

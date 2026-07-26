@@ -160,6 +160,7 @@ export type SeedStepInput = {
   numberOfReexecutions?: number;
   parentStepName?: string;
   parallelChildren?: SeedStepInput[];
+  stepKind?: 'normal' | 'quality_gate' | 'final';
 };
 
 export type SeedPayload = {
@@ -278,6 +279,10 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
       if (allowedNextStepIds.length) {
         await stepRepo.update(stepIds[stepInput.name], { allowedNextStepIds });
       }
+    }
+
+    if (stepInput.stepKind) {
+      await stepRepo.update(stepIds[stepInput.name], { stepKind: stepInput.stepKind });
     }
 
     if (stepInput.parallelChildren?.length) {

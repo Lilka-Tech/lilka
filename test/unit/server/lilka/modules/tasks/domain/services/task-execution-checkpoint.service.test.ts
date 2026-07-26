@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'bun:test';
+import { StepPreparationService } from '@/server/lilka/tasks/domain/services/step-preparation.service';
+import { resolveExecutionCheckpoint } from '@/server/lilka/tasks/domain/services/task-execution-checkpoint.service';
+import type { ExecutableAgencyStep } from '@/server/lilka/tasks/domain/use-cases/types';
+
+const prep = new StepPreparationService();
+
+const steps: ExecutableAgencyStep[] = [
+  { id: 'plan', name: 'Plan', order: 0, stepKind: 'normal', agent: { id: 'a1' }, allowedNextStepIds: ['exec'] } as ExecutableAgencyStep,
+  { id: 'exec', name: 'Execute', order: 1, stepKind: 'normal', agent: { id: 'a2' }, allowedNextStepIds: ['review'] } as ExecutableAgencyStep,
+  { id: 'review', name: 'Review', order: 2, stepKind: 'normal', agent: { id: 'a3' }, allowedNextStepIds: [] } as ExecutableAgencyStep,
+  { id: 'final', name: 'Finalizado', order: 99, stepKind: 'final', allowedNextStepIds: [] } as ExecutableAgencyStep,
+];
+
+describe('resolveExecutionCheckpoint', () => {
+  it('starts from the first executable step on a fresh task', () => {
+    const checkpoint = resolveExecutionCheckpoint(steps, [], 'initial mission', prep);
+    expect(checkpoint).toEqual({ stepIndex: 0, input: 'initial mission' });
+  });
+
+  it('continues from the next step after the last completed execution', () => {
+    const checkpoint = resolveExecutionCheckpoint(
+      steps,
+      [
+        {
+          stepId: 'plan',
+          stepName: 'Plan',
+          input: 'initial mission',
+          output: 'plan output',
+          status: 'completed',
+          startedAt: '2026-01-01T00:00:00.000Z',
+          completedAt: '2026-01-01T00:01:00.000Z',
+        },
+      ],
+      'initial mission',
+      prep,
+    );
+
+    expect(checkpoint).toEqual({ stepIndex: 1, input: 'plan output' });
+  });
+
+  it('retries a stale running step in place', () => {
+    const checkpoint = resolveExecutionCheckpoint(
+      steps,
+      [
+        {
+          stepId: 'exec',
+          stepName: 'Execute',
+          input: 'plan output',
+          status: 'running',
+          startedAt: '2026-01-01T00:02:00.000Z',
+        },
+      ],
+      'initial mission',
+      prep,
+    );
+
+    expect(checkpoint).toEqual({ stepIndex: 1, input: 'plan output' });
+  });
+});

@@ -9,6 +9,7 @@ import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
 import { TaskAbortRegistryService } from './task-abort-registry.service';
 import { TaskLiveEventService } from './task-live-event.service';
 import { canAutoResumeTaskAfterRestart, delay, TASK_INTERRUPTED_NO_EXECUTOR_MESSAGE } from './task-orphan.helper';
+import { shouldPreserveTaskProgress } from './task-execution-checkpoint.service';
 
 export type TaskExecutionSubscribePrepareResult = {
   continueLive: boolean;
@@ -67,7 +68,11 @@ export class TaskExecutionSubscribeGuardService {
     }
 
     if (canAutoResumeTaskAfterRestart(task)) {
-      await this.repo.resetForRetry(task.id);
+      if (shouldPreserveTaskProgress(task)) {
+        await this.repo.prepareForResume(task.id);
+      } else {
+        await this.repo.resetForRetry(task.id);
+      }
       const resumed = await this.repo.findById(task.id);
       if (resumed) this.liveEvents.publishTask(resumed);
       this.logger.info(`auto-resumed orphaned running task ${task.id} during subscription`);
