@@ -106,8 +106,8 @@ export function AgencyTaskCreateForm({
   const [targetStepId, setTargetStepId] = useState('');
   const [startStepId, setStartStepId] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
-  const [useWorktree, setUseWorktree] = useState(() => agencyName === 'Repo Improvement Loop');
-  const [worktreeBaseBranch, setWorktreeBaseBranch] = useState(() => (agencyName === 'Repo Improvement Loop' ? 'dev' : ''));
+  const [useWorktree, setUseWorktree] = useState(false);
+  const [worktreeBaseBranch, setWorktreeBaseBranch] = useState('');
   const [worktreeCompletionAction, setWorktreeCompletionAction] = useState<WorktreeCompletionAction>('none');
   const [prAgentId, setPrAgentId] = useState('');
 
@@ -139,8 +139,8 @@ export function AgencyTaskCreateForm({
       setTargetStepId('');
       setStartStepId('');
       setLocalError(null);
-      setUseWorktree(agencyName === 'Repo Improvement Loop');
-      setWorktreeBaseBranch(agencyName === 'Repo Improvement Loop' ? 'dev' : '');
+      setUseWorktree(false);
+      setWorktreeBaseBranch('');
       setWorktreeCompletionAction('none');
       setPrAgentId('');
       void refetch();

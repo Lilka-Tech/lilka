@@ -77,26 +77,19 @@ export class CreateTaskUseCase {
   }
 
   private async enrichCreatePayload(data: CreateTaskInput): Promise<CreateTaskInput> {
-    if (data.type !== TaskType.AGENCY || !data.agencyId) return data;
+    if (data.type !== TaskType.AGENCY || !data.agencyId || !data.useWorktree) return data;
 
-    const agency = await this.agencyService.queryAgencyById(data.agencyId);
     const siblings = await this.taskRepository.findByAgencyId(data.agencyId);
     const worktreeTemplate =
       (data.dependsOnTaskId ? siblings.find((task) => task.id === data.dependsOnTaskId) : undefined) ??
       siblings.find((task) => task.useWorktree && task.context?.currentPath);
 
-    let next: CreateTaskInput = { ...data };
+    const next: CreateTaskInput = { ...data };
 
-    if (agency?.name === 'Repo Improvement Loop' && next.useWorktree !== false) {
-      next.useWorktree = true;
-      next.worktreeBaseBranch = next.worktreeBaseBranch ?? 'dev';
-      next.worktreeCompletionAction = next.worktreeCompletionAction ?? 'none';
-    }
-
-    if (next.useWorktree) {
-      next.worktreeBaseBranch = next.worktreeBaseBranch ?? worktreeTemplate?.worktreeBaseBranch ?? 'dev';
-      next.worktreeCompletionAction = next.worktreeCompletionAction ?? worktreeTemplate?.worktreeCompletionAction ?? 'none';
-      if (!next.context?.currentPath && worktreeTemplate?.context?.currentPath) {
+    if (worktreeTemplate) {
+      next.worktreeBaseBranch = next.worktreeBaseBranch ?? worktreeTemplate.worktreeBaseBranch ?? undefined;
+      next.worktreeCompletionAction = next.worktreeCompletionAction ?? worktreeTemplate.worktreeCompletionAction ?? 'none';
+      if (!next.context?.currentPath && worktreeTemplate.context?.currentPath) {
         next.context = { ...(next.context ?? {}), currentPath: worktreeTemplate.context.currentPath };
       }
     }
