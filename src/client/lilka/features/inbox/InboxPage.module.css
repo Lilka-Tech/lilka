@@ -1,0 +1,81 @@
+/* InboxPage styles extracted from inline attributes */
+
+.pageContainer {
+  display: flex;
+  flex-direction: column;
+  background: var(--lk-bg);
+  overflow: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 12px;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--lk-fg);
+  margin: 0;
+}
+
+.listContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px; /* Reduced gap slightly from the original implementation */
+  padding: 0 24px 24px;
+}
+
+.notificationCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 100ms ease;
+  width: 100%;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lk-accent);
+  flex-shrink: 0;
+  margin-top: 6px; /* Align with the top of the content */
+}
+
+.metaInfo {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.descriptionText {
+  font-size: 12px;
+  color: var(--lk-fg-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 420px;
+}
+
+.typeLabel {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--lk-fg-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+/* Specific card states */
+.card--read {
+  background: transparent;
+}
+
+.card--unread {
+  background: var(--lk-accent-soft);
+}
