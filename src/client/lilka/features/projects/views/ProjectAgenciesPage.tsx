@@ -45,6 +45,8 @@ interface TaskHistorySelection {
   agencyName: string;
 }
 
+const EMPTY_AGENCIES: never[] = [];
+
 function activeAgencyStorageKey(projectId: string): string {
   return `lilka:project:${projectId}:activeAgency`;
 }
@@ -73,38 +75,48 @@ export function ProjectAgenciesPage() {
   const { agenciesSidebarHidden } = useWorkspaceChrome();
   const { toast, hideToast } = useToast();
 
-  const linkedAgencies = scope?.linkedAgencies ?? [];
+  const linkedAgencies = scope?.linkedAgencies ?? EMPTY_AGENCIES;
   const [activeAgencyId, setActiveAgencyId] = useState<string | null>(null);
   const [historyTask, setHistoryTask] = useState<TaskHistorySelection | null>(null);
 
-  // Sync URL → local state (read searchParams only)
+  // Stable ID list to avoid re-triggering effects when the array reference changes
+  // but the actual agency IDs haven't changed.
+  const linkedAgencyIdsKey = linkedAgencies.map((a) => a.id).join(',');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally keyed on stringified IDs for stability
+  const linkedAgencyIds = useMemo(() => linkedAgencies.map((a) => a.id), [linkedAgencyIdsKey]);
+
+  // Keep refs for values we need to read in effects without depending on them.
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
+  const linkedAgenciesRef = useRef(linkedAgencies);
+  linkedAgenciesRef.current = linkedAgencies;
+
+  // Single effect: resolve which agency should be active based on URL, storage,
+  // or fallback — only when the available set of agencies or the project changes.
   useEffect(() => {
-    const requestedAgencyId = searchParams.get('agency');
-    if (requestedAgencyId && linkedAgencies.some((agency) => agency.id === requestedAgencyId)) {
-      if (activeAgencyId !== requestedAgencyId) setActiveAgencyId(requestedAgencyId);
+    const agencies = linkedAgenciesRef.current;
+    const requestedAgencyId = searchParamsRef.current.get('agency');
+
+    if (requestedAgencyId && linkedAgencyIds.includes(requestedAgencyId)) {
+      setActiveAgencyId(requestedAgencyId);
       return;
     }
 
-    if (linkedAgencies.length === 0) {
-      if (activeAgencyId) setActiveAgencyId(null);
+    if (linkedAgencyIds.length === 0) {
+      setActiveAgencyId(null);
       return;
     }
 
     const stored = readStoredActiveAgency(projectId);
-    if (stored && linkedAgencies.some((agency) => agency.id === stored)) {
-      if (activeAgencyId !== stored) setActiveAgencyId(stored);
+    if (stored && linkedAgencyIds.includes(stored)) {
+      setActiveAgencyId(stored);
       return;
     }
 
-    if (!activeAgencyId) setActiveAgencyId(linkedAgencies[0]?.id ?? null);
-  }, [activeAgencyId, linkedAgencies, projectId, searchParams]);
+    setActiveAgencyId(agencies[0]?.id ?? null);
+  }, [linkedAgencyIds, projectId]);
 
-  // Sync local state → URL (write searchParams only when activeAgencyId changes).
-  // Using a ref to avoid re-triggering when searchParams object reference changes,
-  // which could cause a render loop that freezes navigation away from this page.
-  const searchParamsRef = useRef(searchParams);
-  searchParamsRef.current = searchParams;
-
+  // Sync local state → URL when activeAgencyId changes.
   useEffect(() => {
     if (!activeAgencyId) return;
     writeStoredActiveAgency(projectId, activeAgencyId);
@@ -134,15 +146,18 @@ export function ProjectAgenciesPage() {
     [activeAgencyId, linkedAgencies],
   );
 
-  const sidebarAgencies = useMemo(
-    () => linkedAgencies.map((agency) => ({ id: agency.id, name: agency.name })),
-    [linkedAgencies],
-  );
+  const sidebarAgencies = useMemo(() => linkedAgencies.map((agency) => ({ id: agency.id, name: agency.name })), [linkedAgencies]);
 
   if (isLoading) {
     return (
       <div style={{ ...rootStyle, alignItems: 'center', justifyContent: 'center' }}>
-        <EmptyState icon="Refresh" title="Carregando agências do projeto" description="Preparando workflows vinculados ao harness." density="fill" role="status" />
+        <EmptyState
+          icon="Refresh"
+          title="Carregando agências do projeto"
+          description="Preparando workflows vinculados ao harness."
+          density="fill"
+          role="status"
+        />
       </div>
     );
   }
@@ -184,7 +199,13 @@ export function ProjectAgenciesPage() {
           <AgencyKanbanMonitorPane agencyId={activeAgencyId} onSelectTask={handleSelectTask} />
         ) : (
           <div style={emptyStyle}>
-            <EmptyState icon="Agency" title="Selecione uma agência" description="Escolha uma agência na sidebar para ver o kanban de tasks." density="fill" role="status" />
+            <EmptyState
+              icon="Agency"
+              title="Selecione uma agência"
+              description="Escolha uma agência na sidebar para ver o kanban de tasks."
+              density="fill"
+              role="status"
+            />
           </div>
         )}
       </main>

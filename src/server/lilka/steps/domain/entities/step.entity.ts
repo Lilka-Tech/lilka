@@ -43,7 +43,7 @@ export class StepEntity {
   @ZodColumn({ nullable: true }, NullableNumberSchema)
   numberOfReexecutions?: number | null;
 
-  @ZodColumn({ default: 'normal' }, z.enum(STEP_KINDS).default('normal'))
+  @ZodColumn({ type: 'text', default: 'normal' }, z.enum(STEP_KINDS).default('normal'))
   stepKind!: (typeof STEP_KINDS)[number];
 
   @ZodColumn({ type: 'json', default: '[]' }, z.array(z.string().uuid()).default([]))
