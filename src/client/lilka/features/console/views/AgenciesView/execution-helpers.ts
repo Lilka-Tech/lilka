@@ -96,12 +96,18 @@ export function mapStepExecutionStatus(status: StepExecutionStatus): StatusKind 
 }
 
 export function sortStepExecutions(records: StepExecutionRecord[]): StepExecutionRecord[] {
-  return [...records].sort((left, right) => {
-    const leftTime = new Date(left.startedAt ?? left.completedAt ?? 0).getTime();
-    const rightTime = new Date(right.startedAt ?? right.completedAt ?? 0).getTime();
-    if (leftTime !== rightTime) return leftTime - rightTime;
-    return (left.attempt ?? 0) - (right.attempt ?? 0);
-  });
+  // Records are stored in insertion order (chronological by execution).
+  // Only re-sort if timestamps are present and meaningful; otherwise preserve original order.
+  const indexed = records.map((record, idx) => ({ record, idx }));
+  return indexed
+    .sort((left, right) => {
+      const leftTime = new Date(left.record.startedAt ?? left.record.completedAt ?? '').getTime();
+      const rightTime = new Date(right.record.startedAt ?? right.record.completedAt ?? '').getTime();
+      if (Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime !== rightTime) return leftTime - rightTime;
+      // Fallback: preserve original array order (insertion order = execution order)
+      return left.idx - right.idx;
+    })
+    .map(({ record }) => record);
 }
 
 export interface TaskExecutionMessageLike {
