@@ -1,0 +1,53 @@
+import * as os from 'node:os';
+import * as path from 'node:path';
+import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
+import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
+import { API_MIGRATIONS } from '../database/migrations.registry';
+
+const DEFAULT_SQLITE_PATH = path.join(os.homedir(), '.lilka', 'lilka-api.db');
+
+export function isApiProductionEnv(nodeEnv = process.env.NODE_ENV): boolean {
+  return nodeEnv === AppEnv.PRD || nodeEnv === 'production';
+}
+
+export function isApiLocalOrTestEnv(nodeEnv = process.env.NODE_ENV): boolean {
+  return !nodeEnv || nodeEnv === AppEnv.DEV || nodeEnv === AppEnv.TEST;
+}
+
+export function createApiDatabaseOptions(nodeEnv = process.env.NODE_ENV): TypeOrmModuleOptions {
+  const isProduction = isApiProductionEnv(nodeEnv);
+  const databaseUrl = process.env.DATABASE_URL;
+
+  if (databaseUrl) {
+    return {
+      type: 'postgres',
+      url: databaseUrl,
+      autoLoadEntities: true,
+      synchronize: false,
+      migrations: API_MIGRATIONS,
+      migrationsRun: process.env.DATABASE_MIGRATE_ON_START === 'true',
+      ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+    };
+  }
+
+  return {
+    type: 'sqlite',
+    database: process.env.DATABASE_PATH ?? DEFAULT_SQLITE_PATH,
+    autoLoadEntities: true,
+    synchronize: !isProduction,
+  };
+}
+
+export function requireApiAuthSecrets(nodeEnv = process.env.NODE_ENV): void {
+  if (isApiProductionEnv(nodeEnv) || nodeEnv === AppEnv.STG) {
+    if (!process.env.API_JWT_SECRET || process.env.API_JWT_SECRET.length < 32) {
+      throw new Error('API_JWT_SECRET must be at least 32 characters outside local development and tests.');
+    }
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      throw new Error('GOOGLE_CLIENT_ID is required outside local development and tests.');
+    }
+    if (!process.env.DATABASE_URL) {
+      throw new Error('DATABASE_URL is required in staging/production (PostgreSQL).');
+    }
+  }
+}

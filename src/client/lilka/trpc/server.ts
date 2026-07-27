@@ -727,6 +727,7 @@ const appRouter = t.router({
   improvementProposal: z.boolean(),
   autoApplyImprovementProposals: z.boolean(),
   agencyCompleted: z.boolean(),
+  taskReportReady: z.boolean(),
 }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updatePreferences: publicProcedure
@@ -738,6 +739,7 @@ const appRouter = t.router({
   improvementProposal: z.boolean().optional(),
   autoApplyImprovementProposals: z.boolean().optional(),
   agencyCompleted: z.boolean().optional(),
+  taskReportReady: z.boolean().optional(),
 }))
       .output(z.object({
   id: z.string(),
@@ -748,6 +750,7 @@ const appRouter = t.router({
   improvementProposal: z.boolean(),
   autoApplyImprovementProposals: z.boolean(),
   agencyCompleted: z.boolean(),
+  taskReportReady: z.boolean(),
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),

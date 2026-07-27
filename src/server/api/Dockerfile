@@ -11,7 +11,8 @@ RUN bun build --target=bun --outdir=./dist \
     --external @nestjs/websockets \
     --external @nestjs/microservices \
     --external @fastify/view \
-    ./src/server/api/main.ts
+    ./src/server/api/main.ts \
+    ./src/server/api/migrate.ts
 
 FROM oven/bun:1
 WORKDIR /app
@@ -19,5 +20,4 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 ENV PORT=3001 NODE_ENV=PRD
 EXPOSE 3001
-VOLUME /root/.lilka
 CMD ["bun", "run", "dist/main.js"]

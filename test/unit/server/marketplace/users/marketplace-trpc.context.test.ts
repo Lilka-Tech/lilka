@@ -1,29 +1,21 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { UnauthorizedException } from '@nestjs/common';
 import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
 
-const jwtVerifyMock = mock(async (token: string) => {
+const verifyAccessTokenMock = mock(async (token: string) => {
   if (token === 'invalid.jwt.token') {
-    throw new Error('Invalid token');
+    throw new UnauthorizedException('Invalid bearer token');
   }
   if (token === 'wrong-audience') {
-    throw new Error('unexpected "aud" claim value');
+    throw new UnauthorizedException('Invalid bearer token');
   }
   return {
-    payload: {
-      sub: 'auth0|user-1',
-      name: 'Auth0 User',
-      email: 'user@example.com',
-      picture: 'https://example.com/avatar.png',
-    },
+    sub: 'google-user-1',
+    name: 'Google User',
+    email: 'user@example.com',
+    picture: 'https://example.com/avatar.png',
   };
 });
-
-const createRemoteJWKSetMock = mock(() => 'jwks');
-
-mock.module('jose', () => ({
-  createRemoteJWKSet: createRemoteJWKSetMock,
-  jwtVerify: jwtVerifyMock,
-}));
 
 let MarketplaceTrpcContext: any;
 
@@ -33,8 +25,7 @@ beforeAll(async () => {
 
 const ORIGINAL_ENV = {
   API_DEV_AUTH: process.env.API_DEV_AUTH,
-  AUTH0_AUDIENCE: process.env.AUTH0_AUDIENCE,
-  AUTH0_DOMAIN: process.env.AUTH0_DOMAIN,
+  API_JWT_SECRET: process.env.API_JWT_SECRET,
   NODE_ENV: process.env.NODE_ENV,
 };
 
@@ -55,7 +46,9 @@ function buildContext() {
   };
 
   return {
-    context: new MarketplaceTrpcContext(logger as any),
+    context: new MarketplaceTrpcContext(logger as any, {
+      verifyAccessToken: verifyAccessTokenMock,
+    }),
   };
 }
 
@@ -71,10 +64,8 @@ beforeEach(() => {
   restoreEnv();
   process.env.NODE_ENV = 'test';
   delete process.env.API_DEV_AUTH;
-  delete process.env.AUTH0_AUDIENCE;
-  delete process.env.AUTH0_DOMAIN;
-  jwtVerifyMock.mockClear();
-  createRemoteJWKSetMock.mockClear();
+  delete process.env.API_JWT_SECRET;
+  verifyAccessTokenMock.mockClear();
 });
 
 afterEach(() => {
@@ -101,68 +92,46 @@ describe('MarketplaceTrpcContext', () => {
     expect(result.externalIdentity).toBe('dev|local-dev-user');
   });
 
-  it('requires AUTH0_DOMAIN outside local development and tests', () => {
+  it('requires API_JWT_SECRET outside local development and tests', () => {
     process.env.NODE_ENV = AppEnv.STG;
 
-    expect(() => buildContext()).toThrow('AUTH0_DOMAIN is required outside local development and tests.');
+    expect(() => buildContext()).toThrow('API_JWT_SECRET is required outside local development and tests.');
   });
 
-  it('requires AUTH0_AUDIENCE when Auth0 is configured', () => {
-    process.env.AUTH0_DOMAIN = 'example.auth0.com';
-
-    expect(() => buildContext()).toThrow('AUTH0_AUDIENCE is required when AUTH0_DOMAIN is configured.');
-  });
-
-  it('verifies bearer tokens with the configured Auth0 audience', async () => {
-    process.env.AUTH0_DOMAIN = 'example.auth0.com';
-    process.env.AUTH0_AUDIENCE = 'https://api.lilka.test';
+  it('verifies bearer tokens with the configured API access token service', async () => {
+    process.env.API_JWT_SECRET = 'test-secret';
     const { context } = buildContext();
 
     const result = await context.create(createOptions('Bearer valid-token'));
 
     expect(result.userId).toBeNull();
-    expect(result.externalIdentity).toBe('auth0|user-1');
-    expect(jwtVerifyMock).toHaveBeenCalledWith('valid-token', 'jwks', {
-      issuer: 'https://example.auth0.com/',
-      audience: 'https://api.lilka.test',
-    });
+    expect(result.externalIdentity).toBe('google-user-1');
+    expect(verifyAccessTokenMock).toHaveBeenCalledWith('valid-token');
   });
 
-  it('ignores bearer tokens when Auth0 is not configured locally', async () => {
+  it('ignores bearer tokens when API JWT auth is not configured locally', async () => {
     const { context } = buildContext();
 
     const result = await context.create(createOptions('Bearer local-token'));
 
     expect(result.userId).toBeNull();
     expect(result.externalIdentity).toBeNull();
-    expect(jwtVerifyMock).not.toHaveBeenCalled();
+    expect(verifyAccessTokenMock).not.toHaveBeenCalled();
   });
 
-  it('rejects bearer tokens when JWT audience verification fails', async () => {
-    process.env.AUTH0_DOMAIN = 'example.auth0.com';
-    process.env.AUTH0_AUDIENCE = 'https://api.lilka.test';
+  it('treats invalid bearer tokens as anonymous instead of failing the request', async () => {
+    process.env.API_JWT_SECRET = 'test-secret';
     const { context } = buildContext();
 
-    await expect(context.create(createOptions('Bearer wrong-audience'))).rejects.toThrow('Invalid bearer token');
+    const result = await context.create(createOptions('Bearer invalid.jwt.token'));
 
-    expect(jwtVerifyMock).toHaveBeenCalledWith('wrong-audience', 'jwks', {
-      issuer: 'https://example.auth0.com/',
-      audience: 'https://api.lilka.test',
-    });
+    expect(result.externalIdentity).toBeNull();
+    expect(verifyAccessTokenMock).toHaveBeenCalledWith('invalid.jwt.token');
   });
 
   it('rejects API_DEV_AUTH outside local development and tests', () => {
     process.env.NODE_ENV = AppEnv.STG;
     process.env.API_DEV_AUTH = 'true';
-
-    expect(() => buildContext()).toThrow('API_DEV_AUTH is only allowed for local development and tests.');
-  });
-
-  it('rejects API_DEV_AUTH outside local development and tests even with Auth0 configured', () => {
-    process.env.NODE_ENV = AppEnv.STG;
-    process.env.API_DEV_AUTH = 'true';
-    process.env.AUTH0_DOMAIN = 'example.auth0.com';
-    process.env.AUTH0_AUDIENCE = 'https://api.lilka.test';
 
     expect(() => buildContext()).toThrow('API_DEV_AUTH is only allowed for local development and tests.');
   });

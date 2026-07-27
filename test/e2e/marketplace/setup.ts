@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
+import { AuthModule } from '@/server/api/auth/auth.module';
 import { UserEntity } from '@/server/api/users/domain/entities/user.entity';
 import { MarketplaceTrpcContext } from '@/server/api/users/inbound/middlewares/marketplace-trpc.context';
 
@@ -35,6 +36,7 @@ export async function createMarketplaceE2EApp(modules: any[] = [], options: Mark
           context: MarketplaceTrpcContext,
         }),
         LoggerModule.forRoot(),
+        AuthModule,
         TypeOrmModule.forFeature([UserEntity]),
 
         ...modules,

@@ -1,17 +1,25 @@
-import type { Auth0Client, User } from '@auth0/auth0-spa-js';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { type MockAuthProvider, type MockUser, mockUserForProvider, readMockUser, saveMockUser } from '../features/account/account-session';
+import {
+  type ApiSessionUser,
+  buildApiAuthSession,
+  clearApiAuthSession,
+  isAccessTokenExpired,
+  readStoredApiAuthSession,
+  saveApiAuthSession,
+} from '../features/account/api-auth-session';
 import { env } from '../lib/env';
-import { setApiTokenGetter } from '../service';
+import { apiTrpcClient, setApiTokenGetter } from '../service';
 
 interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
-  user: User | MockUser | null;
+  user: ApiSessionUser | MockUser | null;
   isAuthEnabled: boolean;
   isMockAuth: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
+  completeGoogleLogin: (credential: string) => Promise<void>;
   mockLogin: (input: { email: string; name: string }) => void;
   mockSocialLogin: (provider: Exclude<MockAuthProvider, 'email'>) => void;
   getAccessToken: () => Promise<string | null>;
@@ -19,17 +27,16 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const AUTH0_DOMAIN = env.VITE_AUTH0_DOMAIN;
-const AUTH0_CLIENT_ID = env.VITE_AUTH0_CLIENT_ID;
-const AUTH0_AUDIENCE = env.VITE_AUTH0_AUDIENCE;
+const GOOGLE_CLIENT_ID = env.VITE_GOOGLE_CLIENT_ID;
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [client, setClient] = useState<Auth0Client | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [user, setUser] = useState<User | MockUser | null>(null);
+  const [user, setUser] = useState<ApiSessionUser | MockUser | null>(null);
+  const sessionRef = useRef(readStoredApiAuthSession());
+  const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
 
-  const isAuthEnabled = Boolean(AUTH0_DOMAIN && AUTH0_CLIENT_ID);
+  const isAuthEnabled = Boolean(GOOGLE_CLIENT_ID);
   const isMockAuth = !isAuthEnabled;
 
   useEffect(() => {
@@ -43,38 +50,70 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return;
     }
 
-    const init = async () => {
-      if (!AUTH0_DOMAIN || !AUTH0_CLIENT_ID) {
-        setIsLoading(false);
-        return;
-      }
-      // Import dinâmico: só carrega @auth0/auth0-spa-js quando o auth real está
-      // habilitado, evitando inchar o bundle inicial (mock auth é o caminho comum em dev).
-      const { createAuth0Client } = await import('@auth0/auth0-spa-js');
-      const auth0 = await createAuth0Client({
-        domain: AUTH0_DOMAIN,
-        clientId: AUTH0_CLIENT_ID,
-        authorizationParams: AUTH0_AUDIENCE ? { audience: AUTH0_AUDIENCE } : undefined,
-      });
-      setClient(auth0);
-
-      const authenticated = await auth0.isAuthenticated();
-      if (authenticated) {
-        const auth0User = await auth0.getUser();
-        if (auth0User?.sub && auth0User.email && auth0User.name) {
-          setUser(auth0User);
-          setIsAuthenticated(true);
-        }
-      }
-      setIsLoading(false);
-    };
-
-    init();
+    const storedSession = readStoredApiAuthSession();
+    sessionRef.current = storedSession;
+    if (storedSession) {
+      setUser(storedSession.user);
+      setIsAuthenticated(true);
+    }
+    setIsLoading(false);
   }, [isAuthEnabled]);
 
   const applyMockUser = useCallback((next: MockUser) => {
     saveMockUser(next);
     setUser(next);
+    setIsAuthenticated(true);
+  }, []);
+
+  const refreshAccessToken = useCallback(async (): Promise<string | null> => {
+    const currentSession = sessionRef.current ?? readStoredApiAuthSession();
+    if (!currentSession) return null;
+
+    if (!refreshPromiseRef.current) {
+      refreshPromiseRef.current = (async () => {
+        try {
+          const refreshed = await apiTrpcClient.authRouter.refreshSession.mutate({
+            refreshToken: currentSession.refreshToken,
+          });
+          const nextSession = buildApiAuthSession({
+            accessToken: refreshed.accessToken,
+            refreshToken: refreshed.refreshToken,
+            expiresIn: refreshed.expiresIn,
+            refreshExpiresIn: refreshed.refreshExpiresIn,
+            user: refreshed.user,
+          });
+          sessionRef.current = nextSession;
+          saveApiAuthSession(nextSession);
+          setUser(nextSession.user);
+          setIsAuthenticated(true);
+          return nextSession.accessToken;
+        } catch {
+          clearApiAuthSession();
+          sessionRef.current = null;
+          setUser(null);
+          setIsAuthenticated(false);
+          return null;
+        } finally {
+          refreshPromiseRef.current = null;
+        }
+      })();
+    }
+
+    return refreshPromiseRef.current;
+  }, []);
+
+  const completeGoogleLogin = useCallback(async (credential: string) => {
+    const session = await apiTrpcClient.authRouter.signInWithGoogle.mutate({ idToken: credential });
+    const nextSession = buildApiAuthSession({
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      expiresIn: session.expiresIn,
+      refreshExpiresIn: session.refreshExpiresIn,
+      user: session.user,
+    });
+    sessionRef.current = nextSession;
+    saveApiAuthSession(nextSession);
+    setUser(nextSession.user);
     setIsAuthenticated(true);
   }, []);
 
@@ -95,15 +134,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   );
 
   const login = useCallback(async () => {
-    if (!client) return;
-    await client.loginWithPopup();
-
-    const auth0User = await client.getUser();
-    if (auth0User?.sub && auth0User.email && auth0User.name) {
-      setUser(auth0User);
-      setIsAuthenticated(true);
-    }
-  }, [client]);
+    // Google login is initiated from LoginPage via the GoogleLogin button.
+  }, []);
 
   const logout = useCallback(async () => {
     if (isMockAuth) {
@@ -113,20 +145,35 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return;
     }
 
-    if (!client) return;
-    await client.logout({ openUrl: false });
+    const refreshToken = sessionRef.current?.refreshToken ?? readStoredApiAuthSession()?.refreshToken;
+    clearApiAuthSession();
+    sessionRef.current = null;
+    refreshPromiseRef.current = null;
+
+    if (refreshToken) {
+      try {
+        await apiTrpcClient.authRouter.signOut.mutate({ refreshToken });
+      } catch {
+        /* best-effort revoke */
+      }
+    }
+
     setUser(null);
     setIsAuthenticated(false);
-  }, [client, isMockAuth]);
+  }, [isMockAuth]);
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
-    if (!client) return null;
-    try {
-      return await client.getTokenSilently();
-    } catch {
-      return null;
+    if (isMockAuth) return null;
+
+    const currentSession = sessionRef.current ?? readStoredApiAuthSession();
+    if (!currentSession) return null;
+
+    if (!isAccessTokenExpired(currentSession)) {
+      return currentSession.accessToken;
     }
-  }, [client]);
+
+    return refreshAccessToken();
+  }, [isMockAuth, refreshAccessToken]);
 
   useEffect(() => {
     setApiTokenGetter(getAccessToken);
@@ -141,11 +188,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       isMockAuth,
       login,
       logout,
+      completeGoogleLogin,
       mockLogin,
       mockSocialLogin,
       getAccessToken,
     }),
-    [isAuthenticated, isLoading, user, isAuthEnabled, isMockAuth, login, logout, mockLogin, mockSocialLogin, getAccessToken],
+    [isAuthenticated, isLoading, user, isAuthEnabled, isMockAuth, login, logout, completeGoogleLogin, mockLogin, mockSocialLogin, getAccessToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

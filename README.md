@@ -181,7 +181,6 @@ bun run start:all:dev
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3000` | Server port |
-| `AUTH0_DOMAIN` | — | Auth0 domain for JWT verification |
 | `STRIPE_SECRET_KEY` | — | Stripe API secret key |
 | `STRIPE_WEBHOOK_SECRET` | — | Stripe webhook signing secret |
 | `STRIPE_PRICE_PRO` | — | Stripe price ID for Pro plan |
@@ -192,7 +191,15 @@ bun run start:all:dev
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3001` | Server port |
-| `AUTH0_DOMAIN` | — | Auth0 domain for JWT verification |
+| `DATABASE_URL` | — | PostgreSQL connection string (required in staging/production) |
+| `DATABASE_SSL` | `false` | Enable SSL for PostgreSQL (`true` on managed providers) |
+| `GOOGLE_CLIENT_ID` | — | Google OAuth client ID for sign-in |
+| `API_JWT_SECRET` | — | Secret used to sign Lilka access tokens |
+| `API_ACCESS_TOKEN_TTL` | `15m` | Access token lifetime (`15m`, `1h`, etc.) |
+| `API_REFRESH_TOKEN_TTL_DAYS` | `7` | Refresh token lifetime in days |
+| `DATABASE_MIGRATE_ON_START` | `false` | Run migrations on API boot (use `bun run db:api:migrate` instead) |
+| `DATABASE_PATH` | `~/.lilka/lilka-api.db` | SQLite fallback path when `DATABASE_URL` is unset |
+| `API_DEV_AUTH` | — | Dev-only mock auth (`true` in local/test only) |
 
 ### Client
 
@@ -202,6 +209,7 @@ Client-side configuration uses Vite env files (`.env`, `.env.local`). See `src/c
 |---|---|---|
 | `VITE_TRPC_URL` | `/trpc` | Lilka server tRPC endpoint |
 | `VITE_API_URL` | `http://localhost:3001/trpc` | Marketplace API tRPC endpoint |
+| `VITE_GOOGLE_CLIENT_ID` | — | Google OAuth client ID (Web application) |
 
 ## Project Structure
 
