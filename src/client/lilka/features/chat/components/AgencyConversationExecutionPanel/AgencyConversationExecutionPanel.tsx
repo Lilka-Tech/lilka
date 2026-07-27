@@ -221,6 +221,7 @@ export function AgencyConversationExecutionPanel({
           <TaskExecutionHistory
             records={historyRecords}
             messages={timelineMessages}
+            originalTaskInput={hydratedTask.input}
             emptyText={
               hydratedTask.status === 'failed'
                 ? 'Nenhum passo chegou a ser registrado antes da falha.'
