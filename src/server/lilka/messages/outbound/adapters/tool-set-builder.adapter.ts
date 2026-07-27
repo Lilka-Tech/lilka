@@ -50,14 +50,13 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       tools.send_task = tool({
         description:
           'Continues the current agency task by routing a specific instruction or feedback to another team member inside the same task history. Use this to maintain continuity without creating a separate task. You can target specific members by their stepId from the Team Overview context. To finish the agency run, route to the mandatory Finalizado step with a required label.',
-        inputSchema: jsonSchema<{ instruction: string; targetStepId?: string | null; label?: 'cancelado' | 'concluído' | 'falha' | null }>({
+        inputSchema: jsonSchema<{ instruction: string; targetStepId: string; label?: 'cancelado' | 'concluído' | 'falha' | null }>({
           type: 'object',
           properties: {
             instruction: { type: 'string', description: 'The specific task, instruction or feedback to be processed by the recipient.' },
             targetStepId: {
               type: 'string',
-              nullable: true,
-              description: 'The stepId of the team member who should receive this task. If omitted, it will follow the default sequence.',
+              description: 'The stepId of the team member who should receive this task. Required — every agent must explicitly route the task forward.',
             },
             label: {
               type: 'string',
@@ -66,10 +65,78 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
               description: `Required when targetStepId is the Finalizado step (${finalStepId ?? 'see Team Overview'}).`,
             },
           },
-          required: ['instruction'],
+          required: ['instruction', 'targetStepId'],
         }),
         execute: async ({ instruction, targetStepId, label }) =>
-          `Successfully routed this task to ${targetStepId ? `member ${targetStepId}` : 'the next member'}${label ? ` with label ${label}` : ''} with instruction: ${instruction.slice(0, 50)}...`,
+          `Successfully routed this task to member ${targetStepId}${label ? ` with label ${label}` : ''} with instruction: ${instruction.slice(0, 50)}...`,
+      }) as unknown as DomainToolSet[string];
+
+      tools.list_executions = tool({
+        description:
+          'Lists the execution history of the current agency task. Returns a summary of each completed step including step name, agent name, status, and a truncated preview of the output. Use this to understand what previous agents have done before acting.',
+        inputSchema: jsonSchema<Record<string, never>>({
+          type: 'object',
+          properties: {},
+        }),
+        execute: async () => {
+          const resolveExecutions = options.taskContext?.resolveStepExecutions;
+          if (!resolveExecutions) return { executions: [], message: 'No execution history available.' };
+          const executions = await resolveExecutions();
+          if (!executions.length) return { executions: [], message: 'No step executions recorded yet.' };
+          return {
+            executions: executions.map((exec, index) => ({
+              index,
+              stepId: exec.stepId,
+              stepName: exec.stepName,
+              agentName: exec.agentName ?? null,
+              status: exec.status,
+              attempt: exec.attempt ?? 1,
+              outputPreview: exec.output ? exec.output.slice(0, 200) + (exec.output.length > 200 ? '...' : '') : null,
+              startedAt: exec.startedAt ?? null,
+              completedAt: exec.completedAt ?? null,
+            })),
+          };
+        },
+      }) as unknown as DomainToolSet[string];
+
+      tools.read_execution = tool({
+        description:
+          'Reads the full input and output of a specific step execution from the current task history. Use the index from list_executions or the stepId to identify which execution to read.',
+        inputSchema: jsonSchema<{ stepId?: string; index?: number }>({
+          type: 'object',
+          properties: {
+            stepId: { type: 'string', description: 'The stepId of the execution to read. Takes priority over index.' },
+            index: { type: 'number', description: 'The 0-based index of the execution in the list (from list_executions).' },
+          },
+        }),
+        execute: async ({ stepId, index }) => {
+          const resolveExecutions = options.taskContext?.resolveStepExecutions;
+          if (!resolveExecutions) return { error: 'No execution history available.' };
+          const executions = await resolveExecutions();
+          if (!executions.length) return { error: 'No step executions recorded.' };
+
+          let execution: (typeof executions)[number] | undefined;
+          if (stepId) {
+            execution = executions.find((e) => e.stepId === stepId);
+          } else if (index !== undefined && index >= 0 && index < executions.length) {
+            execution = executions[index];
+          }
+
+          if (!execution) return { error: `Execution not found for ${stepId ? `stepId=${stepId}` : `index=${index}`}` };
+
+          return {
+            stepId: execution.stepId,
+            stepName: execution.stepName,
+            agentName: execution.agentName ?? null,
+            status: execution.status,
+            attempt: execution.attempt ?? 1,
+            input: execution.input,
+            output: execution.output ?? null,
+            startedAt: execution.startedAt ?? null,
+            completedAt: execution.completedAt ?? null,
+            validation: execution.validation ?? null,
+          };
+        },
       }) as unknown as DomainToolSet[string];
 
       if (options.taskContext.canExitSubagency) {

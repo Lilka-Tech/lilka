@@ -96,6 +96,7 @@ export class GenerateTaskStepMessageUseCase {
     stepName?: string;
     stepDescription?: string | null;
     input: string;
+    originalTaskInput?: string;
     inputSource?: 'user-input' | 'previous-step-output';
     content?: StreamContentPart[];
     attachments?: LocalAttachmentRef[];
@@ -103,11 +104,29 @@ export class GenerateTaskStepMessageUseCase {
     abortSignal?: AbortSignal;
     canExitSubagency?: boolean;
     onChunk?: (chunk: MessageStreamChunk) => void;
+    resolveStepExecutions?: () => Promise<
+      Array<{
+        stepId: string;
+        stepName: string;
+        agentName?: string | null;
+        status: string;
+        attempt?: number;
+        input: string;
+        output?: string | null;
+        startedAt?: string;
+        completedAt?: string;
+        validation?: { status: string; feedback?: string } | null;
+      }>
+    >;
   }): Promise<{
     messageId: string;
     output: string;
     usage?: AssistantGenerationResult['usage'];
-    sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: import('@/server/shared/constants/agency-final-step.constants').AgencyOutcomeLabel | null }>;
+    sendTasks?: Array<{
+      instruction: string;
+      targetStepId?: string | null;
+      label?: import('@/server/shared/constants/agency-final-step.constants').AgencyOutcomeLabel | null;
+    }>;
     subagencyExit?: { output: string; targetStepId?: string | null } | null;
   }> {
     this.logger.info(
@@ -138,6 +157,7 @@ export class GenerateTaskStepMessageUseCase {
 
     const taskPrompt = this.formatTaskPrompt({
       userPrompt: resolvedPrompt.prompt,
+      originalTaskInput: input.originalTaskInput,
       stepName: step.name,
       stepDescription: step.description,
       inputSource: input.inputSource,
@@ -240,6 +260,7 @@ export class GenerateTaskStepMessageUseCase {
             agencyId: step.agencyId ?? null,
             canExitSubagency: input.canExitSubagency ?? false,
             finalStepId: step.finalStepId ?? null,
+            resolveStepExecutions: input.resolveStepExecutions,
           },
           abortSignal: input.abortSignal,
           onContextReady: async (contextSnapshot) => {
@@ -331,6 +352,7 @@ export class GenerateTaskStepMessageUseCase {
 
   private formatTaskPrompt(input: {
     userPrompt: string;
+    originalTaskInput?: string;
     stepName?: string;
     stepDescription?: string | null;
     inputSource?: 'user-input' | 'previous-step-output';
@@ -342,6 +364,11 @@ export class GenerateTaskStepMessageUseCase {
       ['Task step', input.stepName ?? 'Unspecified step'],
       ['Step description', input.stepDescription?.trim() || 'No step description provided.'],
     ];
+
+    // Original task input is always visible — like the card description in a project board
+    if (input.originalTaskInput && input.inputSource !== 'user-input') {
+      sections.push(['Original Task (your mission — do not modify)', input.originalTaskInput]);
+    }
 
     if (input.agencyWorkflow) {
       const teamOverview = [
@@ -355,17 +382,18 @@ export class GenerateTaskStepMessageUseCase {
         '',
         'GUIDELINES:',
         '1. You are part of this team. Collaborate effectively to achieve the overall goal.',
-        '2. You can use the "send_task" tool to route the current task to specific team members using their stepId. This keeps the full handoff history in the same task.',
+        '2. You MUST use the "send_task" tool to route the current task forward. The task will NOT advance automatically.',
         '3. Your allowed destinations are limited. You can only send tasks to the following stepIds:',
         ...(input.allowedNextStepIds?.length
           ? input.allowedNextStepIds.map((id) => {
               const member = input.agencyWorkflow?.members.find((m) => m.stepId === id);
               return `   - ${id} (${member?.stepName ?? 'Unknown step'})`;
             })
-          : ['   - [Sequential Next Step] (If you omit targetStepId, it will automatically proceed to the next sequence)']),
-        '4. If you do not specify a targetStepId in "send_task", the current task will automatically proceed to the next member in the sequence.',
-        `5. Every agency has a mandatory final step "${AGENCY_FINAL_STEP_NAME}" [stepId: ${input.finalStepId ?? 'unknown'}]. Any agent may route there using send_task, but you MUST include label as one of: ${AGENCY_OUTCOME_LABELS.join(', ')}.`,
-        '6. The agency task only completes after passing through the final step with a valid label.',
+          : ['   - (No explicit routing configured — check Team Members above for valid stepIds)']),
+        `4. Every agency has a mandatory final step "${AGENCY_FINAL_STEP_NAME}" [stepId: ${input.finalStepId ?? 'unknown'}]. Route there using send_task with label: ${AGENCY_OUTCOME_LABELS.join(', ')}.`,
+        '5. If you do NOT call send_task, the task will be automatically routed to the FAIL step. This is a hard requirement.',
+        '6. Use "list_executions" and "read_execution" tools to inspect what previous agents have done if you need context.',
+        '7. The agency task only completes after passing through the final step with a valid label.',
       ].join('\n');
       sections.push(['Team Overview', teamOverview]);
     }
@@ -423,7 +451,14 @@ export class GenerateTaskStepMessageUseCase {
   private isAcpRetryableError(error: unknown): boolean {
     if (error instanceof Error) {
       const msg = error.message.toLowerCase();
-      return msg.includes('spawn') || msg.includes('enoent') || msg.includes('timeout') || msg.includes('exited') || msg.includes('killed') || msg.includes('process');
+      return (
+        msg.includes('spawn') ||
+        msg.includes('enoent') ||
+        msg.includes('timeout') ||
+        msg.includes('exited') ||
+        msg.includes('killed') ||
+        msg.includes('process')
+      );
     }
     return false;
   }

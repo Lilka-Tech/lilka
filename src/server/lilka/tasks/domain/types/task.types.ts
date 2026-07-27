@@ -1,3 +1,4 @@
+import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { TaskStatus as TaskStatusValue } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskType as TaskTypeValue } from '@/server/shared/enums/workflows/task-type.enum';
 import type { DomainLanguageModelUsage, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
@@ -120,6 +121,7 @@ export type TaskStepMessageInput = {
   stepName?: string;
   stepDescription?: string | null;
   input: string;
+  originalTaskInput?: string;
   inputSource?: 'user-input' | 'previous-step-output';
   content?: TaskStepMessageContentPart[];
   attachments?: Array<{ path: string; mimeType?: string }>;
@@ -127,6 +129,7 @@ export type TaskStepMessageInput = {
   abortSignal?: AbortSignal;
   canExitSubagency?: boolean;
   onChunk?: (chunk: MessageStreamChunk) => void;
+  resolveStepExecutions?: () => Promise<StepExecutionRecord[]>;
 };
 
 export type TaskStepMessageContentPart =
@@ -147,6 +150,6 @@ export type TaskStepMessageResult = {
   messageId: string;
   output: string;
   usage?: DomainLanguageModelUsage;
-  sendTasks?: Array<{ instruction: string; targetStepId?: string | null }>;
+  sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
   subagencyExit?: { output: string; targetStepId?: string | null } | null;
 };

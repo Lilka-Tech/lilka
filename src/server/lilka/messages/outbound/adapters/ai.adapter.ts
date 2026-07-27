@@ -50,6 +50,21 @@ interface GenerateStreamParams {
     stepId: string | null;
     agencyId: string | null;
     canExitSubagency?: boolean;
+    finalStepId?: string | null;
+    resolveStepExecutions?: () => Promise<
+      Array<{
+        stepId: string;
+        stepName: string;
+        agentName?: string | null;
+        status: string;
+        attempt?: number;
+        input: string;
+        output?: string | null;
+        startedAt?: string;
+        completedAt?: string;
+        validation?: { status: string; feedback?: string } | null;
+      }>
+    >;
   };
   conversationId?: string;
   agentId?: string;
