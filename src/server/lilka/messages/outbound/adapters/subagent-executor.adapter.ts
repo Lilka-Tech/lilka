@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { type FinishReason, type LanguageModelUsage, type ProviderMetadata, stepCountIs, streamText, type ToolSet } from 'ai';
+import { type FinishReason, type LanguageModelUsage, type ProviderMetadata, streamText, type ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -28,7 +28,6 @@ import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capa
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { formatDirectMcpMetadata, formatDirectSkillMetadata, formatDirectToolMetadata } from '../../domain/services/capability-context.formatter';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
-import { MAX_AGENT_STREAM_STEPS } from '../mappers/ai-stream.mapper';
 
 type SubagentToolCallArgs = {
   prompt?: string;
@@ -209,7 +208,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       system: await this.buildSystemPrompt(systemPrompt, parentAgent, resolvedCapabilities),
       messages: [{ role: 'user', content: prompt }],
       tools,
-      stopWhen: stepCountIs(MAX_AGENT_STREAM_STEPS),
     });
   }
 

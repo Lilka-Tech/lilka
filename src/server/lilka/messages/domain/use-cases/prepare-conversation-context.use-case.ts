@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
+import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationCompactionEntity } from '../entities/conversation-compaction.entity';
@@ -20,6 +22,7 @@ export class PrepareConversationContextUseCase {
     private readonly messagesRepository: MessagesRepository,
     private readonly compactionRepository: ConversationCompactionRepository,
     private readonly compactionService: ConversationCompactionService,
+    private readonly aiPort: AiPort,
     @InjectPinoLogger(PrepareConversationContextUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -62,7 +65,7 @@ export class PrepareConversationContextUseCase {
       ...input,
       contextOverhead: [...(input.contextOverhead ?? []), activeCompaction?.summary ?? '', this.summaryReserve()],
     });
-    const compaction = await this.updateCompaction(input.conversationId, activeCompaction, window.excluded);
+    const compaction = await this.updateCompaction(input.conversationId, activeCompaction, window.excluded, input.model);
 
     await this.messagesRepository.markMessagesExcludedFromContext(
       window.excluded.map((message) => message.id),
@@ -88,9 +91,30 @@ export class PrepareConversationContextUseCase {
     conversationId: UUID,
     activeCompaction: ConversationCompactionEntity | null,
     excluded: MessageEntity[],
+    model: ModelEntity,
   ): Promise<ConversationCompactionEntity | null> {
     if (excluded.length === 0) return activeCompaction;
-    return this.compactionService.compact({ conversationId, existingCompaction: activeCompaction, messages: excluded });
+
+    let agentModel = null;
+    try {
+      agentModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+    } catch (error) {
+      this.logger.warn(`Failed to resolve agent model for compaction, falling back to Memory Manager: ${error}`);
+    }
+
+    return this.compactionService.compact({ conversationId, existingCompaction: activeCompaction, messages: excluded, agentModel });
+  }
+
+  private toAiModelConfig(model: ModelEntity): AiModelConfig {
+    return {
+      name: model.name,
+      provider: {
+        name: model.provider?.name ?? '',
+        apiKey: model.provider?.apiKey ?? '',
+        baseUrl: model.provider?.baseUrl ?? '',
+        authFields: (model.provider?.authFields ?? []) as AiModelConfig['provider']['authFields'],
+      },
+    };
   }
 
   private formatConversationContext(compaction: ConversationCompactionEntity): string {

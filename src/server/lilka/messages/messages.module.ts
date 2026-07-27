@@ -44,6 +44,7 @@ import { ConversationTitleService } from './domain/services/conversation-title.s
 import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
 import { MessageQueryService } from './domain/services/message-query.service';
 import { MessageStreamService } from './domain/services/message-stream.service';
+import { MidGenerationCompactionService } from './domain/services/mid-generation-compaction.service';
 import { PromptDirectiveResolverService } from './domain/services/prompt-directive-resolver.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
@@ -111,6 +112,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     ConversationTitleService,
     MessageQueryService,
     MessageStreamService,
+    MidGenerationCompactionService,
     LocalAttachmentResolverService,
     UserPromptParserService,
     PromptDirectiveResolverService,

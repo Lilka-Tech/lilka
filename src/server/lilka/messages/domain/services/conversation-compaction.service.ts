@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { generateText, type LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { MemoryManagementAiContract, MemoryManagementConfigContract } from '@/server/lilka/memories/domain/contracts/memory-management-ai.contract';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -25,6 +26,7 @@ export class ConversationCompactionService {
     conversationId: UUID;
     existingCompaction: ConversationCompactionEntity | null;
     messages: MessageEntity[];
+    agentModel?: LanguageModel | null;
   }): Promise<ConversationCompactionEntity | null> {
     if (input.messages.length === 0) return input.existingCompaction;
 
@@ -33,10 +35,11 @@ export class ConversationCompactionService {
         conversationId: input.conversationId,
         existing: Boolean(input.existingCompaction),
         messages: input.messages.length,
+        usingAgentModel: Boolean(input.agentModel),
       })}`,
     );
 
-    const summary = await this.generateSummary(input.existingCompaction?.summary ?? null, input.messages);
+    const summary = await this.generateSummary(input.existingCompaction?.summary ?? null, input.messages, input.agentModel ?? null);
     const sourceTokens = this.historyWindow.estimateMessagesTokens(input.messages);
     const compaction = await this.repository.upsertActive({
       conversationId: input.conversationId,
@@ -51,9 +54,25 @@ export class ConversationCompactionService {
     return compaction;
   }
 
-  private async generateSummary(existingSummary: string | null, messages: MessageEntity[]): Promise<string> {
-    const config = await this.managementConfig.query();
+  private async generateSummary(existingSummary: string | null, messages: MessageEntity[], agentModel: LanguageModel | null): Promise<string> {
     const userPrompt = this.buildPrompt(existingSummary, messages);
+
+    if (agentModel) {
+      try {
+        const result = await generateText({
+          model: agentModel,
+          messages: [{ role: 'user', content: userPrompt }],
+          maxTokens: SUMMARY_MAX_OUTPUT_TOKENS,
+          temperature: 0.2,
+        });
+        const trimmed = result.text.trim();
+        if (trimmed.length > 0) return trimmed;
+      } catch (error) {
+        this.logger.warn(`Conversation compaction with agent model failed, falling back: ${error}`);
+      }
+    }
+
+    const config = await this.managementConfig.query();
 
     if (!config) {
       this.logger.warn('Conversation compaction skipped AI summary because Memory Manager has no configured model');
@@ -75,14 +94,39 @@ export class ConversationCompactionService {
 
   private buildPrompt(existingSummary: string | null, messages: MessageEntity[]): string {
     return [
-      'Atualize o resumo compactado desta conversa do Lilka.',
-      'Preserve decisões, objetivos, restrições, nomes de arquivos, comandos, erros, validações, preferências explícitas do usuário e o estado atual do trabalho.',
-      'Remova cumprimentos, repetição, texto transitório e detalhes que não ajudam continuidade.',
-      'Não invente fatos. Se houver conflito, preserve a versão mais recente e diga que ela substitui a anterior.',
-      'Responda apenas com o resumo compactado em Markdown curto e denso.',
-      existingSummary ? `## Resumo compactado anterior\n${existingSummary}` : '## Resumo compactado anterior\nNenhum.',
-      `## Novas mensagens a incorporar\n${this.formatMessages(messages)}`,
-    ].join('\n\n');
+      'You are now performing a CONTEXT CHECKPOINT COMPACTION. Tools access is disabled for the duration of the compaction. Output nothing but the summary handoff contents.',
+      '',
+      'Write an executive summary handoff for the next LLM to continue seamlessly in your place. It will inherit the exact runtime state but will be unaware of it. It will forget all prior communication, including your own responses to the user!',
+      '',
+      'In the PREVIOUSLY section, include:',
+      '- Timeline overview of the communication, major turns, and key decisions.',
+      '- Work completed, including outcomes/evidence when available.',
+      '- Reasoning/tradeoffs behind the chosen approach.',
+      '- Key insights/findings and guiding feedback.',
+      '- Important context that constrains correctness.',
+      '',
+      'In the CURRENT TASK section, include:',
+      '- Current objective and the exact state and status of progress.',
+      '- What has been done and what still remains (immediate next steps).',
+      '- State snapshot (current task only; copy delicate information verbatim):',
+      '  - file paths, symbols, exact commands executed, error messages',
+      '  - tool call results that inform the next step',
+      '  - critical artifacts needed to continue safely',
+      '  - immediate re-validation checks to run on resume if state may be stale',
+      '- If there is nothing left to do, indicate that clearly.',
+      '',
+      'Rules:',
+      '- Prefer qualified references such as file:line-range.',
+      '- Critical or delicate information (e.g., exact commands/errors, file paths, decisions) should be copied verbatim.',
+      '- Do not invent facts. If there is a conflict, preserve the most recent version.',
+      '- If you yourself began from such a summary, integrate any still-relevant parts.',
+      '- Title it CONTEXT CHECKPOINT SUMMARY. Maximize information density; zero filler.',
+      '',
+      existingSummary ? `## Previous compaction summary (integrate still-relevant parts)\n${existingSummary}` : '',
+      `## Messages to incorporate into the new summary\n${this.formatMessages(messages)}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   private fallbackSummary(existingSummary: string | null, messages: MessageEntity[]): string {
