@@ -2,7 +2,8 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
-import { isFinalStepKind } from '@/server/shared/constants/step-kind.constants';
+import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
+import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -15,15 +16,14 @@ import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import { TaskRepository } from '../repositories/task.repository';
 import { GitWorktreeService } from '../services/git-worktree.service';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
-import { resolveExecutionCheckpoint } from '../services/task-execution-checkpoint.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskDependencyService } from '../services/task-dependency.service';
+import { resolveExecutionCheckpoint } from '../services/task-execution-checkpoint.service';
 import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
 import { accumulateStepUsage } from '../services/task-usage.helper';
 import type { AgentVersionSnapshot, TaskUpdatePayload } from '../types/task.types';
-import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
 type WorktreeExecutionInfo = { path: string; branch: string; repoPath: string };
@@ -174,7 +174,7 @@ export class ExecuteTaskUseCase {
     }
     if (!executionTask.agencyId) throw new Error(`Task ${executionTask.id} has no agencyId`);
 
-    await this.agencyFinalStepService.ensureFinalStep(executionTask.agencyId as UUID);
+    await this.agencyFinalStepService.ensureTerminalSteps(executionTask.agencyId as UUID);
     const agency = await this.agencyService.queryAgencyById(executionTask.agencyId);
     if (!agency) throw new Error(`Agency ${executionTask.agencyId} not found`);
 
@@ -194,6 +194,7 @@ export class ExecuteTaskUseCase {
     const steps = this.stepPrep.prepareExecutableSteps(agency.steps ?? []);
     let allRootSteps = steps.filter((step) => !step.parentId).sort((left, right) => left.order - right.order);
     const finalStepId = this.agencyFinalStepService.resolveFinalStepId(allRootSteps);
+    const failStepId = this.agencyFinalStepService.resolveFailStepId(allRootSteps);
 
     if (executionTask.startStepId) {
       const startIndex = allRootSteps.findIndex((s) => s.id === executionTask.startStepId);
@@ -210,10 +211,11 @@ export class ExecuteTaskUseCase {
         rootSteps: allRootSteps.map((step) => ({ id: step.id, name: step.name, order: step.order, stepKind: step.stepKind ?? 'normal' })),
         startStepId: executionTask.startStepId ?? null,
         finalStepId,
+        failStepId,
       })}`,
     );
 
-    if (allRootSteps.filter((step) => !isFinalStepKind(step.stepKind) && this.stepPrep.isExecutableStep(step)).length === 0) {
+    if (allRootSteps.filter((step) => !isTerminalStepKind(step.stepKind) && this.stepPrep.isExecutableStep(step)).length === 0) {
       throw new Error(`Agency "${agency.name}" has no executable steps. Assign agents, sub-agencies, or parallel branches before running tasks.`);
     }
 
@@ -234,12 +236,11 @@ export class ExecuteTaskUseCase {
       messageService: this.messageService,
     };
 
-    const { output, bypasses, routedToChildTasks, taskOutcome } = await this.taskStepTraversal.executeStepSequence(
-      runtime,
-      allRootSteps,
-      checkpoint.input,
-      { finalStepId, initialStepIndex: checkpoint.stepIndex },
-    );
+    const { output, bypasses, routedToChildTasks, taskOutcome } = await this.taskStepTraversal.executeStepSequence(runtime, allRootSteps, checkpoint.input, {
+      finalStepId,
+      failStepId,
+      initialStepIndex: checkpoint.stepIndex,
+    });
 
     const completedExecutions = stepExecutions.filter((record) => record.status === 'completed');
     this.logger.info(
