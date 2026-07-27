@@ -16,3 +16,8 @@ services:
       API_REFRESH_TOKEN_TTL_DAYS: ${API_REFRESH_TOKEN_TTL_DAYS:-7}
       API_ACCESS_TOKEN_TTL: ${API_ACCESS_TOKEN_TTL:-15m}
       DATABASE_MIGRATE_ON_START: ${DATABASE_MIGRATE_ON_START:-false}
+
+networks:
+  default:
+    external: true
+    name: ${LILKA_DOCKER_NETWORK:-cartorio_default}
