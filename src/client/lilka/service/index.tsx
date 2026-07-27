@@ -10,6 +10,12 @@ import { config } from '../config';
 // --- Token getter for API auth (set by AuthProvider) ---
 let _getAccessToken: (() => Promise<string | null>) | null = null;
 
+const PUBLIC_API_AUTH_OPERATIONS = new Set([
+  'authRouter.signInWithGoogle',
+  'authRouter.refreshSession',
+  'authRouter.signOut',
+]);
+
 export function setApiTokenGetter(getter: () => Promise<string | null>) {
   _getAccessToken = getter;
 }
@@ -40,7 +46,10 @@ export const apiTrpc = createTRPCReact<ApiRouter>({ context: apiTrpcContext });
 const createApiLinks = () => [
   httpLink({
     url: config.apiUrl,
-    async headers() {
+    async headers({ op }) {
+      if (PUBLIC_API_AUTH_OPERATIONS.has(op.path)) {
+        return {};
+      }
       const token = await _getAccessToken?.();
       return token ? { authorization: `Bearer ${token}` } : {};
     },
