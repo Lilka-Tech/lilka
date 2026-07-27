@@ -1,7 +1,9 @@
 import { expect, test } from '../agency-fixture';
 import { finalizeAgencyTaskResponse, sendTaskResponse, textResponse } from '../helpers/fixture-builders';
 
-function allStepExecutions(tasks: Array<{ stepExecutions?: Array<{ stepName: string; status: string; input?: string; output?: string | null; attempt?: number }> | null }>) {
+function allStepExecutions(
+  tasks: Array<{ stepExecutions?: Array<{ stepName: string; status: string; input?: string; output?: string | null; attempt?: number }> | null }>,
+) {
   return tasks.flatMap((task) => task.stepExecutions ?? []);
 }
 
@@ -46,16 +48,10 @@ test.describe('Agency: Executor - Validador (fluxo Lilka)', () => {
     );
 
     // 2) Validador (ACP via provider) devolve feedback ao Executor
-    await agencyApi.registerFixture(
-      'Validador',
-      sendTaskResponse('Encontrei melhorias: detalhar o fluxo esperado no artefato.', seed.stepIds.Executor),
-    );
+    await agencyApi.registerFixture('Validador', sendTaskResponse('Encontrei melhorias: detalhar o fluxo esperado no artefato.', seed.stepIds.Executor));
 
     // 3) Executor reenvia ao Validador após ajustes
-    await agencyApi.registerStepFixture(
-      seed.stepIds.Executor,
-      sendTaskResponse('Ajustes aplicados conforme feedback do Validador.', seed.stepIds.Validador),
-    );
+    await agencyApi.registerStepFixture(seed.stepIds.Executor, sendTaskResponse('Ajustes aplicados conforme feedback do Validador.', seed.stepIds.Validador));
 
     // 4) Validador aprova e finaliza a task pelo step Finalizado com label obrigatória
     await agencyApi.registerFixture(
@@ -63,10 +59,7 @@ test.describe('Agency: Executor - Validador (fluxo Lilka)', () => {
       finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Validação concluída. Fluxo de agência aprovado.', 'concluído'),
     );
 
-    const { id: taskId } = await agencyApi.createAndStartTask(
-      seed.agencyId,
-      'Teste E2E do fluxo Executor -> Validador -> Finalizado',
-    );
+    const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Teste E2E do fluxo Executor -> Validador -> Finalizado');
 
     const tasks = await agencyApi.waitForAgencyWorkflow(seed.agencyId);
     const rootTask = tasks.find((task) => task.id === taskId);
@@ -96,10 +89,7 @@ test.describe('Agency: Executor - Validador (fluxo Lilka)', () => {
     });
 
     await agencyApi.registerStepFixture(seed.stepIds.Executor, sendTaskResponse('Pronto para validação', seed.stepIds.Validador));
-    await agencyApi.registerFixture(
-      'Validador',
-      sendTaskResponse('Tentando finalizar sem label', seed.stepIds.Finalizado),
-    );
+    await agencyApi.registerFixture('Validador', sendTaskResponse('Tentando finalizar sem label', seed.stepIds.Finalizado));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Deve falhar sem label');
     const result = await agencyApi.waitForTask(taskId);

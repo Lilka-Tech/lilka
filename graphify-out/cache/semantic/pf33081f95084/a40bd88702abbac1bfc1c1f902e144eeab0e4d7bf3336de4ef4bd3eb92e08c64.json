@@ -1,1 +1,17 @@
-{"nodes": [{"id": "assets_ffc69df1_c576_42d3_95fb_3909719c48f9_png", "label": "Lilka Logo (Spiral)", "file_type": "image", "source_file": "assets/ffc69df1-c576-42d3-95fb-3909719c48f9.png", "source_location": null, "source_url": null, "captured_at": null, "author": null, "contributor": null}], "edges": [], "hyperedges": []}
+{
+  "nodes": [
+    {
+      "id": "assets_ffc69df1_c576_42d3_95fb_3909719c48f9_png",
+      "label": "Lilka Logo (Spiral)",
+      "file_type": "image",
+      "source_file": "assets/ffc69df1-c576-42d3-95fb-3909719c48f9.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [],
+  "hyperedges": []
+}

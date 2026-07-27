@@ -23,10 +23,7 @@ test.describe('Agency: Parallel Agents', () => {
     await agencyApi.registerStepFixture(seed.stepIds.Research, textResponse('Research findings: AI trends 2026'));
     await agencyApi.registerStepFixture(seed.stepIds.Design, textResponse('Design specs: modern UI'));
     await agencyApi.registerStepFixture(seed.stepIds.Develop, textResponse('Code: implementation complete'));
-    await agencyApi.registerStepFixture(
-      seed.stepIds.Close,
-      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Parallel work closed'),
-    );
+    await agencyApi.registerStepFixture(seed.stepIds.Close, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Parallel work closed'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Build a product');
     const result = await agencyApi.waitForTask(taskId);
@@ -68,10 +65,7 @@ test.describe('Agency: Parallel Agents', () => {
 
     await agencyApi.registerStepFixture(seed.stepIds['Source A'], textResponse('Data from A'));
     await agencyApi.registerStepFixture(seed.stepIds['Source B'], textResponse('Data from B'));
-    await agencyApi.registerStepFixture(
-      seed.stepIds.Combine,
-      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Combined result'),
-    );
+    await agencyApi.registerStepFixture(seed.stepIds.Combine, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Combined result'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Gather and combine');
     const result = await agencyApi.waitForTask(taskId);
@@ -104,10 +98,7 @@ test.describe('Agency: Parallel Agents', () => {
 
     await agencyApi.registerStepFixture(seed.stepIds['Source A'], sendTaskResponse('A is ready', seed.stepIds.Combine));
     await agencyApi.registerStepFixture(seed.stepIds['Source B'], sendTaskResponse('B is ready', seed.stepIds.Combine));
-    await agencyApi.registerStepFixture(
-      seed.stepIds.Combine,
-      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Combined after join'),
-    );
+    await agencyApi.registerStepFixture(seed.stepIds.Combine, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Combined after join'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Gather and combine');
     const result = await agencyApi.waitForTask(taskId);

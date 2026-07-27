@@ -246,7 +246,14 @@ export function AgencyTaskCreateForm({
         </div>
       )}
 
-      <label style={{ display: 'flex', flexDirection: isInlineDock ? 'row' : 'column', gap: isInlineDock ? 10 : 6, alignItems: isInlineDock ? 'stretch' : undefined }}>
+      <label
+        style={{
+          display: 'flex',
+          flexDirection: isInlineDock ? 'row' : 'column',
+          gap: isInlineDock ? 10 : 6,
+          alignItems: isInlineDock ? 'stretch' : undefined,
+        }}
+      >
         {!isInlineDock && <span style={labelTextStyle}>Entrada principal</span>}
         <textarea
           ref={textareaRef}
@@ -401,33 +408,33 @@ export function AgencyTaskCreateForm({
       )}
 
       {showPreviewCard && (
-      <div
-        style={{
-          border: '1px solid var(--lk-border)',
-          borderRadius: 8,
-          background: 'var(--lk-bg)',
-          boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 18%, transparent)',
-          padding: 10,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Icon name={startMode === 'dependency' ? 'Git' : 'Clock'} size="sm" />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {input.trim() || 'Tarefa sem entrada explícita'}
+        <div
+          style={{
+            border: '1px solid var(--lk-border)',
+            borderRadius: 8,
+            background: 'var(--lk-bg)',
+            boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 18%, transparent)',
+            padding: 10,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Icon name={startMode === 'dependency' ? 'Git' : 'Clock'} size="sm" />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {input.trim() || 'Tarefa sem entrada explícita'}
+              </div>
+              <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                <span>{startModeLabel(startMode)}</span>
+                {selectedDependency && <span>depende de {toShortId(selectedDependency.id)}</span>}
+                {selectedTargetStep && <span>até {selectedTargetStep.name}</span>}
+                {selectedInitialStep && <span>coluna {selectedInitialStep.name}</span>}
+              </div>
             </div>
-            <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-              <span>{startModeLabel(startMode)}</span>
-              {selectedDependency && <span>depende de {toShortId(selectedDependency.id)}</span>}
-              {selectedTargetStep && <span>até {selectedTargetStep.name}</span>}
-              {selectedInitialStep && <span>coluna {selectedInitialStep.name}</span>}
-            </div>
+            <span style={{ flexShrink: 0 }}>
+              <StatusChip status="queued" />
+            </span>
           </div>
-          <span style={{ flexShrink: 0 }}>
-            <StatusChip status="queued" />
-          </span>
         </div>
-      </div>
       )}
 
       {(localError || (startMode === 'dependency' && dependencyOptions.length === 0)) && (
@@ -441,53 +448,53 @@ export function AgencyTaskCreateForm({
       )}
 
       {!inline && (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isInlineDock ? 'flex-end' : 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        {showCostEstimate && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              fontSize: 11.5,
-              color: 'var(--lk-fg-3)',
-              background: 'var(--lk-bg)',
-              padding: '4px 8px',
-              borderRadius: 6,
-              border: '1px solid var(--lk-border)',
-            }}
-          >
-            <Icon name="Dollar" size="sm" style={{ marginRight: 4, opacity: 0.7 }} />
-            Est. Max Cost: <strong style={{ color: 'var(--lk-fg)', marginLeft: 4, fontWeight: 700 }}>{estimateCost(input.length, 'gpt-4o')}</strong>
-          </div>
-        )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-          {!isInlineDock && (
-            <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
-              Limpar
-            </Button>
-          )}
-          {!isInlineDock && (
-            <Button variant="ghost" size="sm" disabled={!canCreate} onClick={() => submit(false)} aria-describedby={localError ? errorId : undefined}>
-              <Icon name="Plus" size="sm" /> {createTask.isPending ? 'Criando...' : 'Criar task'}
-            </Button>
-          )}
-          {!isInlineDock && (
-            <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
-              <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
-            </Button>
-          )}
-          {isInlineDock && !inline && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={!canCreate}
-              onClick={() => submit(true, { openNewConversation: true })}
-              aria-describedby={localError ? errorId : undefined}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: isInlineDock ? 'flex-end' : 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          {showCostEstimate && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                fontSize: 11.5,
+                color: 'var(--lk-fg-3)',
+                background: 'var(--lk-bg)',
+                padding: '4px 8px',
+                borderRadius: 6,
+                border: '1px solid var(--lk-border)',
+              }}
             >
-              <Icon name="Refresh" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar e nova conversa'}
-            </Button>
+              <Icon name="Dollar" size="sm" style={{ marginRight: 4, opacity: 0.7 }} />
+              Est. Max Cost: <strong style={{ color: 'var(--lk-fg)', marginLeft: 4, fontWeight: 700 }}>{estimateCost(input.length, 'gpt-4o')}</strong>
+            </div>
           )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+            {!isInlineDock && (
+              <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
+                Limpar
+              </Button>
+            )}
+            {!isInlineDock && (
+              <Button variant="ghost" size="sm" disabled={!canCreate} onClick={() => submit(false)} aria-describedby={localError ? errorId : undefined}>
+                <Icon name="Plus" size="sm" /> {createTask.isPending ? 'Criando...' : 'Criar task'}
+              </Button>
+            )}
+            {!isInlineDock && (
+              <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => submit(true)} aria-describedby={localError ? errorId : undefined}>
+                <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
+              </Button>
+            )}
+            {isInlineDock && !inline && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!canCreate}
+                onClick={() => submit(true, { openNewConversation: true })}
+                aria-describedby={localError ? errorId : undefined}
+              >
+                <Icon name="Refresh" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar e nova conversa'}
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
       )}
     </div>
   );
@@ -576,7 +583,12 @@ function AdvancedTaskOptions({
         <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência</legend>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <ModeButton label="Sem dependência" active={(startMode as string) === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
+            <ModeButton
+              label="Sem dependência"
+              active={(startMode as string) === 'manual'}
+              disabled={controlsDisabled}
+              onClick={() => setStartMode('manual')}
+            />
             <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
           </div>
         </fieldset>
@@ -603,7 +615,12 @@ function AdvancedTaskOptions({
 
         {useWorktree && (
           <div style={fieldGridStyle}>
-            <Field label="Branch base" htmlFor={`${formId}-worktree-base-branch`} help="Branch de onde o worktree será criado. Deixe em branco para usar HEAD." helpId={worktreeBaseBranchHelpId}>
+            <Field
+              label="Branch base"
+              htmlFor={`${formId}-worktree-base-branch`}
+              help="Branch de onde o worktree será criado. Deixe em branco para usar HEAD."
+              helpId={worktreeBaseBranchHelpId}
+            >
               <input
                 id={`${formId}-worktree-base-branch`}
                 type="text"
@@ -615,7 +632,12 @@ function AdvancedTaskOptions({
                 style={inputStyle}
               />
             </Field>
-            <Field label="Ao concluir" htmlFor={`${formId}-worktree-completion`} help="O que fazer com as mudanças da branch isolada quando a tarefa terminar." helpId={worktreeCompletionHelpId}>
+            <Field
+              label="Ao concluir"
+              htmlFor={`${formId}-worktree-completion`}
+              help="O que fazer com as mudanças da branch isolada quando a tarefa terminar."
+              helpId={worktreeCompletionHelpId}
+            >
               <select
                 id={`${formId}-worktree-completion`}
                 value={worktreeCompletionAction}
@@ -630,7 +652,12 @@ function AdvancedTaskOptions({
               </select>
             </Field>
             {worktreeCompletionAction === 'open_pr' && (
-              <Field label="Agente responsável pelo PR" htmlFor={`${formId}-pr-agent`} help="Agente que fará commit, push e abertura do Pull Request via MCP do GitHub." helpId={prAgentHelpId}>
+              <Field
+                label="Agente responsável pelo PR"
+                htmlFor={`${formId}-pr-agent`}
+                help="Agente que fará commit, push e abertura do Pull Request via MCP do GitHub."
+                helpId={prAgentHelpId}
+              >
                 <select
                   id={`${formId}-pr-agent`}
                   value={effectivePrAgentId}
@@ -678,7 +705,12 @@ function AdvancedTaskOptions({
                 ))}
               </select>
             </Field>
-            <Field label="Condição" htmlFor={`${formId}-target-step`} help="Sem coluna marcada, a dependência espera a tarefa terminar." helpId={targetStepHelpId}>
+            <Field
+              label="Condição"
+              htmlFor={`${formId}-target-step`}
+              help="Sem coluna marcada, a dependência espera a tarefa terminar."
+              helpId={targetStepHelpId}
+            >
               <select
                 id={`${formId}-target-step`}
                 value={targetStepId}
@@ -697,7 +729,12 @@ function AdvancedTaskOptions({
             </Field>
           </>
         )}
-        <Field label="Coluna inicial" htmlFor={`${formId}-initial-step`} help="Escolha uma coluna para iniciar fora da primeira etapa." helpId={initialStepHelpId}>
+        <Field
+          label="Coluna inicial"
+          htmlFor={`${formId}-initial-step`}
+          help="Escolha uma coluna para iniciar fora da primeira etapa."
+          helpId={initialStepHelpId}
+        >
           <select
             id={`${formId}-initial-step`}
             value={startStepId}

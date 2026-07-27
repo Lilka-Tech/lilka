@@ -26,10 +26,7 @@ test.describe('Agency: Dynamic routing with send_task', () => {
     await agencyApi.registerStepFixture(seed.stepIds.Review, sendTaskResponse('Missing details, add more context', seed.stepIds.Execute));
     await agencyApi.registerStepFixture(seed.stepIds.Execute, textResponse('Second draft: complete with details'));
     await agencyApi.registerStepFixture(seed.stepIds.Review, textResponse('Good quality, approved'));
-    await agencyApi.registerStepFixture(
-      seed.stepIds.Finalize,
-      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Final output: published'),
-    );
+    await agencyApi.registerStepFixture(seed.stepIds.Finalize, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Final output: published'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Write an article');
     const tasks = await agencyApi.waitForAgencyWorkflow(seed.agencyId);
@@ -70,10 +67,7 @@ test.describe('Agency: Dynamic routing with send_task', () => {
 
     await agencyApi.registerStepFixture(seed.stepIds.Work, textResponse('Attempt 1 output'));
     await agencyApi.registerStepFixture(seed.stepIds.Check, sendTaskResponse('Needs more data', seed.stepIds.Work));
-    await agencyApi.registerStepFixture(
-      seed.stepIds.Work,
-      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Attempt 2 output with more data'),
-    );
+    await agencyApi.registerStepFixture(seed.stepIds.Work, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Attempt 2 output with more data'));
 
     await agencyApi.createAndStartTask(seed.agencyId, 'Do work');
     const tasks = await agencyApi.waitForAgencyWorkflow(seed.agencyId);

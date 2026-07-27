@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { projectAgenciesPath, projectWorkspacePath, readProjectLastTab, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { projectWorkspaceHeading, projectWorkspaceTabLabel } from '@/client/lilka/features/projects/projectWorkspacePresentation';
+import { projectAgenciesPath, projectWorkspacePath, readProjectLastTab, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 
 describe('project agencies workspace', () => {
   it('builds agencies tab paths with optional agency query', () => {

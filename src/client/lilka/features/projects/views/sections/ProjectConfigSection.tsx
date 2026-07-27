@@ -128,8 +128,7 @@ export function ProjectConfigSection() {
           ? 'saved'
           : 'idle';
 
-  const saveLabel =
-    saveStatus === 'saving' ? 'Salvando...' : saveStatus === 'saved' ? 'Salvo' : 'Salvar alterações';
+  const saveLabel = saveStatus === 'saving' ? 'Salvando...' : saveStatus === 'saved' ? 'Salvo' : 'Salvar alterações';
 
   const canSave = isDirty && saveStatus !== 'saving';
 

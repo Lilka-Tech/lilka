@@ -48,9 +48,7 @@ export function ProjectDangerSection() {
         <div style={dangerRowStyle}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Excluir projeto</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
-              Essa ação é irreversível. Todas as conversas e gravações do projeto serão perdidas.
-            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Essa ação é irreversível. Todas as conversas e gravações do projeto serão perdidas.</div>
           </div>
           <Button
             variant="default"

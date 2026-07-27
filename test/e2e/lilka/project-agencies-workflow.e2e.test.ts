@@ -8,14 +8,7 @@ let trpc: any;
 
 beforeAll(async () => {
   ({ app, baseUrl } = await createE2EApp(
-    [
-      e2eModules.agents,
-      e2eModules.agencies,
-      e2eModules.steps,
-      e2eModules.tasks,
-      e2eModules.projects,
-      e2eModules.conversations,
-    ],
+    [e2eModules.agents, e2eModules.agencies, e2eModules.steps, e2eModules.tasks, e2eModules.projects, e2eModules.conversations],
     { runToolBootstrap: false },
   ));
 

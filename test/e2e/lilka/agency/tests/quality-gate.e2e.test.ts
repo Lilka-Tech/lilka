@@ -24,10 +24,7 @@ test.describe('Agency: Quality gate execution', () => {
     await agencyApi.registerStepFixture(seed.stepIds.QA, qualityGateFail('Missing acceptance criteria'));
     await agencyApi.registerStepFixture(seed.stepIds.Work, textResponse('Attempt 2 output with acceptance criteria'));
     await agencyApi.registerStepFixture(seed.stepIds.QA, qualityGatePass('Approved after retry'));
-    await agencyApi.registerStepFixture(
-      seed.stepIds.Finalize,
-      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Final output after approval'),
-    );
+    await agencyApi.registerStepFixture(seed.stepIds.Finalize, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Final output after approval'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Build feature');
     const result = await agencyApi.waitForTask(taskId);

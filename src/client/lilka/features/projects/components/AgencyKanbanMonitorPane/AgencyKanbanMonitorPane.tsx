@@ -1,8 +1,8 @@
 import { type CSSProperties, useCallback, useRef, useState } from 'react';
+import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { RunColumn, TaskLaunchFlyAnimation } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
-import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 
 const rootStyle: CSSProperties = {
@@ -101,14 +101,7 @@ export function AgencyKanbanMonitorPane({ agencyId, onSelectTask, onTaskCreated 
         />
       </div>
 
-      {flyAnimation && (
-        <TaskLaunchFlyAnimation
-          text={flyAnimation.text}
-          from={flyAnimation.from}
-          to={flyAnimation.to}
-          onDone={() => setFlyAnimation(null)}
-        />
-      )}
+      {flyAnimation && <TaskLaunchFlyAnimation text={flyAnimation.text} from={flyAnimation.from} to={flyAnimation.to} onDone={() => setFlyAnimation(null)} />}
     </div>
   );
 }

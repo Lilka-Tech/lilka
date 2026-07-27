@@ -380,20 +380,34 @@ export class GenerateTaskStepMessageUseCase {
           (m) => `- ${m.agentName} (Role: ${m.stepName}${m.stepDescription ? ` - ${m.stepDescription}` : ''}) [stepId: ${m.stepId}]`,
         ),
         '',
-        'GUIDELINES:',
-        '1. You are part of this team. Collaborate effectively to achieve the overall goal.',
-        '2. You MUST use the "send_task" tool to route the current task forward. The task will NOT advance automatically.',
-        '3. Your allowed destinations are limited. You can only send tasks to the following stepIds:',
+        '╔══════════════════════════════════════════════════════════════════╗',
+        '║  CRITICAL: YOU MUST CALL send_task BEFORE YOUR TURN ENDS.      ║',
+        '║  IF YOU DO NOT CALL send_task, THE TASK WILL AUTOMATICALLY     ║',
+        '║  BE ROUTED TO THE FAIL STEP. THIS IS NOT OPTIONAL.             ║',
+        '╚══════════════════════════════════════════════════════════════════╝',
+        '',
+        'MANDATORY WORKFLOW RULES:',
+        '',
+        '1. You are part of a multi-agent team. Each agent completes their work and MUST route the task forward.',
+        '',
+        '2. ⚠️  AFTER COMPLETING YOUR WORK, YOU MUST CALL "send_task" WITH:',
+        '   - "instruction": your output/result/handoff message',
+        '   - "targetStepId": the stepId of the next team member',
+        '',
+        '3. Your allowed destinations:',
         ...(input.allowedNextStepIds?.length
           ? input.allowedNextStepIds.map((id) => {
               const member = input.agencyWorkflow?.members.find((m) => m.stepId === id);
-              return `   - ${id} (${member?.stepName ?? 'Unknown step'})`;
+              return `   → ${id} (${member?.stepName ?? 'Unknown step'})`;
             })
-          : ['   - (No explicit routing configured — check Team Members above for valid stepIds)']),
-        `4. Every agency has a mandatory final step "${AGENCY_FINAL_STEP_NAME}" [stepId: ${input.finalStepId ?? 'unknown'}]. Route there using send_task with label: ${AGENCY_OUTCOME_LABELS.join(', ')}.`,
-        '5. If you do NOT call send_task, the task will be automatically routed to the FAIL step. This is a hard requirement.',
-        '6. Use "list_executions" and "read_execution" tools to inspect what previous agents have done if you need context.',
-        '7. The agency task only completes after passing through the final step with a valid label.',
+          : ['   → (Check Team Members above for valid stepIds)']),
+        '',
+        `4. To FINISH the agency: route to "${AGENCY_FINAL_STEP_NAME}" [stepId: ${input.finalStepId ?? 'unknown'}] with label: ${AGENCY_OUTCOME_LABELS.join(', ')}.`,
+        '',
+        '5. Use "list_executions" and "read_execution" tools to inspect what previous agents have done.',
+        '',
+        '⛔ FAILURE CONDITION: If your response ends without a send_task call, the task FAILS IMMEDIATELY.',
+        '   There is NO automatic advancement. You MUST explicitly route with send_task.',
       ].join('\n');
       sections.push(['Team Overview', teamOverview]);
     }

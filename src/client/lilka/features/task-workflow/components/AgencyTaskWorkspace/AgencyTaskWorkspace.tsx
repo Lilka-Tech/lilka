@@ -316,4 +316,3 @@ function statusColor(status: StatusKind): string {
   if (status === 'error') return 'var(--lk-err)';
   return 'var(--lk-fg-4)';
 }
-

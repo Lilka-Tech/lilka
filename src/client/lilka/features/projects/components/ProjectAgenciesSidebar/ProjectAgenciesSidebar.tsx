@@ -47,11 +47,7 @@ const activeItemStyle: CSSProperties = {
 
 export function ProjectAgenciesSidebar({ agencies, activeAgencyId, onSelectAgency }: ProjectAgenciesSidebarProps) {
   if (agencies.length === 0) {
-    return (
-      <div style={{ ...listStyle, color: 'var(--lk-fg-3)', fontSize: 12.5, lineHeight: 1.45 }}>
-        Nenhuma agência vinculada ao projeto.
-      </div>
-    );
+    return <div style={{ ...listStyle, color: 'var(--lk-fg-3)', fontSize: 12.5, lineHeight: 1.45 }}>Nenhuma agência vinculada ao projeto.</div>;
   }
 
   return (

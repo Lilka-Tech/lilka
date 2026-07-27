@@ -56,10 +56,7 @@ function resolveTaskMessageParts(message: TaskExecutionMessageLike): AgentMsgPar
   } as ConversationResponse['messages'][number]);
 }
 
-function groupMessagesByStepAndAttempt(
-  messages: TaskExecutionMessageLike[],
-  records: StepExecutionRecord[],
-): Map<string, TaskExecutionMessageLike[]> {
+function groupMessagesByStepAndAttempt(messages: TaskExecutionMessageLike[], records: StepExecutionRecord[]): Map<string, TaskExecutionMessageLike[]> {
   // Build time windows for each step execution record (stepId:attempt)
   const windows: Array<{ key: string; stepId: string; start: number; end: number }> = [];
   for (const record of records) {
@@ -128,15 +125,7 @@ const toggleButtonStyle: CSSProperties = {
   textAlign: 'left',
 };
 
-function CollapsibleSection({
-  title,
-  defaultOpen = false,
-  children,
-}: {
-  title: string;
-  defaultOpen?: boolean;
-  children: ReactNode;
-}) {
+function CollapsibleSection({ title, defaultOpen = false, children }: { title: string; defaultOpen?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
 
   return (
@@ -184,11 +173,7 @@ function StepActivityFeed({ messages }: { messages: TaskExecutionMessageLike[] }
   );
 }
 
-export function TaskExecutionHistory({
-  records,
-  messages = [],
-  emptyText = 'Nenhum passo registrado para esta execução ainda.',
-}: TaskExecutionHistoryProps) {
+export function TaskExecutionHistory({ records, messages = [], emptyText = 'Nenhum passo registrado para esta execução ainda.' }: TaskExecutionHistoryProps) {
   const sorted = sortStepExecutions(records);
   const messagesByKey = groupMessagesByStepAndAttempt(messages, sorted);
 

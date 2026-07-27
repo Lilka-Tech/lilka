@@ -1,6 +1,5 @@
-import { StepEntity } from '../entities/step.entity';
-
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
+import { StepEntity } from '../entities/step.entity';
 
 export type StepCreateData = {
   agencyId: string;
