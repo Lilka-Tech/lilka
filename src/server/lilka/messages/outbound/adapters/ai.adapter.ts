@@ -71,6 +71,10 @@ interface GenerateStreamParams {
   agentId?: string;
   abortSignal?: AbortSignal;
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+  streamControls?: {
+    toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
+    activeTools?: string[];
+  };
 }
 
 type ToolContextSnapshot = {
@@ -164,6 +168,8 @@ export class AiAdapter implements AiContract {
             .join('\n')
             .trim(),
           useCompaction: Boolean(params.taskId),
+          toolChoice: params.streamControls?.toolChoice,
+          activeTools: params.streamControls?.activeTools,
         });
         this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
 
@@ -308,7 +314,13 @@ export class AiAdapter implements AiContract {
     tools: ToolSet,
     systemPrompt: string,
     providerOptions: Record<string, unknown>,
-    options?: { contextWindow?: number | null; userPrompt?: string; useCompaction?: boolean },
+    options?: {
+      contextWindow?: number | null;
+      userPrompt?: string;
+      useCompaction?: boolean;
+      toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
+      activeTools?: string[];
+    },
   ) {
     const modelInstance = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
     const buildInput = {
@@ -320,6 +332,8 @@ export class AiAdapter implements AiContract {
       messages: message,
       tools,
       contextWindow: options?.contextWindow,
+      toolChoice: options?.toolChoice,
+      activeTools: options?.activeTools,
     };
 
     if (options?.useCompaction && options.contextWindow && options.contextWindow > 0 && options.userPrompt) {

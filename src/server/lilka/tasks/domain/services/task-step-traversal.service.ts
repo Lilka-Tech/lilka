@@ -199,6 +199,7 @@ export class TaskStepTraversalService {
     canExitSubagency = false,
     stepExecutions?: import('../types/task.types').StepExecutionRecord[],
     originalTaskInput?: string,
+    forceSendTaskHandoff = false,
   ): Promise<{
     output: string;
     sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
@@ -217,6 +218,7 @@ export class TaskStepTraversalService {
         abortSignal,
         canExitSubagency,
         resolveStepExecutions: stepExecutions ? async () => [...stepExecutions] : undefined,
+        forceSendTaskHandoff,
       }),
       taskId,
       abortSignal,
@@ -392,7 +394,7 @@ export class TaskStepTraversalService {
           try {
             const nudgeResult = await this.executeAgentStep(
               runtime.task.id,
-              `⚠️ YOU DID NOT CALL send_task. YOUR TURN IS NOT COMPLETE.\n\nYou MUST call the "send_task" tool NOW to route this task forward. Your work output was:\n\n${currentInput.slice(0, 500)}\n\nCall send_task with:\n- "instruction": a summary of your work output above\n- "targetStepId": the stepId of the next team member\n\nIf you do not call send_task immediately, the task will FAIL.`,
+              `Your work is complete. Call send_task NOW to hand off.\n\nWork output to route:\n${currentInput.slice(0, 2000)}\n\nRequired send_task fields:\n- instruction: summary of your work output above\n- targetStepId: one of your allowed destinations from Team Overview`,
               step,
               runtime.usage,
               runtime.abortSignal,
@@ -402,6 +404,7 @@ export class TaskStepTraversalService {
               runtime.agencyStack.length > 1,
               runtime.stepExecutions,
               runtime.task.input ?? undefined,
+              true,
             );
             if (nudgeResult.sendTasks?.length) {
               // Success! The agent called send_task after the nudge

@@ -128,6 +128,7 @@ export type TaskStepMessageInput = {
   context?: { currentPath?: string };
   abortSignal?: AbortSignal;
   canExitSubagency?: boolean;
+  forceSendTaskHandoff?: boolean;
   onChunk?: (chunk: MessageStreamChunk) => void;
   resolveStepExecutions?: () => Promise<StepExecutionRecord[]>;
 };

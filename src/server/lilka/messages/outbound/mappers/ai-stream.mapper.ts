@@ -5,6 +5,7 @@ import {
   type LanguageModelUsage,
   type ModelMessage,
   type ProviderMetadata,
+  stepCountIs,
   streamText,
   type TextStreamPart,
   type ToolSet,
@@ -38,7 +39,12 @@ export type BuildStreamResultInput = {
   sendSystemPrompt?: boolean;
   providerOptions?: Record<string, unknown>;
   contextWindow?: number | null;
+  toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
+  activeTools?: string[];
 };
+
+/** Max LLM steps per streamText invocation. Compaction restarts the stream when context fills. */
+export const MAX_AGENT_STREAM_STEPS = 100;
 
 export type AiStreamResult = {
   readonly fullStream: AsyncIterable<TextStreamPart<ToolSet>>;
@@ -66,6 +72,9 @@ export class AiStreamMapper {
       ...((input.sendSystemPrompt ?? true) && input.systemPrompt ? { system: input.systemPrompt } : {}),
       messages: input.messages,
       tools: input.tools,
+      stopWhen: stepCountIs(MAX_AGENT_STREAM_STEPS),
+      ...(input.toolChoice ? { toolChoice: input.toolChoice } : {}),
+      ...(input.activeTools?.length ? { activeTools: input.activeTools } : {}),
     });
   }
 

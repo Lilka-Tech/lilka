@@ -103,6 +103,7 @@ export class GenerateTaskStepMessageUseCase {
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
     canExitSubagency?: boolean;
+    forceSendTaskHandoff?: boolean;
     onChunk?: (chunk: MessageStreamChunk) => void;
     resolveStepExecutions?: () => Promise<
       Array<{
@@ -263,6 +264,12 @@ export class GenerateTaskStepMessageUseCase {
             resolveStepExecutions: input.resolveStepExecutions,
           },
           abortSignal: input.abortSignal,
+          streamControls: input.forceSendTaskHandoff
+            ? {
+                toolChoice: { type: 'tool', toolName: 'send_task' },
+                activeTools: ['send_task'],
+              }
+            : undefined,
           onContextReady: async (contextSnapshot) => {
             if (persistedStepId) {
               try {
