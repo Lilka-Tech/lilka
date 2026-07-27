@@ -16,6 +16,7 @@ export interface TaskExecutionHistoryProps {
   records: StepExecutionRecord[];
   messages?: TaskExecutionMessageLike[];
   emptyText?: string;
+  originalTaskInput?: string | null;
 }
 
 const codeBlockStyle: CSSProperties = {
@@ -173,16 +174,47 @@ function StepActivityFeed({ messages }: { messages: TaskExecutionMessageLike[] }
   );
 }
 
-export function TaskExecutionHistory({ records, messages = [], emptyText = 'Nenhum passo registrado para esta execução ainda.' }: TaskExecutionHistoryProps) {
+export function TaskExecutionHistory({
+  records,
+  messages = [],
+  emptyText = 'Nenhum passo registrado para esta execução ainda.',
+  originalTaskInput,
+}: TaskExecutionHistoryProps) {
   const sorted = sortStepExecutions(records);
   const messagesByKey = groupMessagesByStepAndAttempt(messages, sorted);
 
-  if (sorted.length === 0) {
-    return <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.45 }}>{emptyText}</div>;
-  }
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {originalTaskInput && (
+        <div
+          style={{
+            padding: 12,
+            border: '1px solid color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border))',
+            borderRadius: 8,
+            background: 'color-mix(in oklab, var(--lk-accent) 6%, var(--lk-bg-2))',
+          }}
+        >
+          <div
+            style={{
+              fontSize: 10,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: 0.3,
+              color: 'var(--lk-accent)',
+              marginBottom: 8,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <Icon name="Edit" size="sm" />
+            Task Original (Missão)
+          </div>
+          <div style={{ ...codeBlockStyle, maxHeight: 200, background: 'transparent', border: 0, padding: 0, fontSize: 12 }}>{originalTaskInput}</div>
+        </div>
+      )}
+
+      {sorted.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.45 }}>{emptyText}</div>}
       {sorted.map((record, index) => {
         const started = formatDateTime(record.startedAt);
         const completed = formatDateTime(record.completedAt);
@@ -224,7 +256,20 @@ export function TaskExecutionHistory({ records, messages = [], emptyText = 'Nenh
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
               {hasInput && (
                 <CollapsibleSection title="Input (prompt completo)" defaultOpen>
-                  <div style={{ ...codeBlockStyle, minHeight: 80, maxHeight: 320 }}>{record.input}</div>
+                  <div style={{ ...codeBlockStyle, minHeight: 80, maxHeight: 320 }}>
+                    {(() => {
+                      const userMessage = stepMessages.find((m) => (m as { role?: string }).role === 'user');
+                      if (userMessage) {
+                        const content = userMessage.content;
+                        if (typeof content === 'string') return content;
+                        if (Array.isArray(content)) {
+                          const textPart = content.find((p: unknown) => (p as { type?: string }).type === 'text') as { text?: string } | undefined;
+                          if (textPart?.text) return textPart.text;
+                        }
+                      }
+                      return record.input;
+                    })()}
+                  </div>
                 </CollapsibleSection>
               )}
 
