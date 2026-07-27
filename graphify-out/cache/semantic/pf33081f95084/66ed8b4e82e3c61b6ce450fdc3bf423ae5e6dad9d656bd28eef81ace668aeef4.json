@@ -1,1 +1,17 @@
-{"nodes": [{"id": "src_client_website_public_images_lilka_logo_png", "label": "Lilka Logo", "file_type": "image", "source_file": "src/client/website/public/images/lilka-logo.png", "source_location": null, "source_url": null, "captured_at": null, "author": null, "contributor": null}], "edges": [], "hyperedges": []}
+{
+  "nodes": [
+    {
+      "id": "src_client_website_public_images_lilka_logo_png",
+      "label": "Lilka Logo",
+      "file_type": "image",
+      "source_file": "src/client/website/public/images/lilka-logo.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [],
+  "hyperedges": []
+}

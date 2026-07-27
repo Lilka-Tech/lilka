@@ -58,10 +58,7 @@ export function resolveExecutionCheckpoint(
   return { stepIndex: nextIndex, input: lastCompleted.output ?? taskInput };
 }
 
-export function shouldPreserveTaskProgress(task: {
-  completedStepIds?: string[] | null;
-  stepExecutions?: StepExecutionRecord[] | null;
-}): boolean {
+export function shouldPreserveTaskProgress(task: { completedStepIds?: string[] | null; stepExecutions?: StepExecutionRecord[] | null }): boolean {
   return (task.completedStepIds?.length ?? 0) > 0 || (task.stepExecutions?.length ?? 0) > 0;
 }
 

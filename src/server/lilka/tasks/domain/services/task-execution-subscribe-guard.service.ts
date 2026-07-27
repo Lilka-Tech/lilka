@@ -7,9 +7,9 @@ import { TaskRepository } from '../repositories/task.repository';
 import type { StepExecutionRecord } from '../types/task.types';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
 import { TaskAbortRegistryService } from './task-abort-registry.service';
+import { shouldPreserveTaskProgress } from './task-execution-checkpoint.service';
 import { TaskLiveEventService } from './task-live-event.service';
 import { canAutoResumeTaskAfterRestart, delay, TASK_INTERRUPTED_NO_EXECUTOR_MESSAGE } from './task-orphan.helper';
-import { shouldPreserveTaskProgress } from './task-execution-checkpoint.service';
 
 export type TaskExecutionSubscribePrepareResult = {
   continueLive: boolean;

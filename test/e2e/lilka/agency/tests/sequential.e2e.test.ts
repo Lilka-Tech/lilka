@@ -16,10 +16,7 @@ test.describe('Agency: Sequential Execution', () => {
     // Register step-level fixtures so each step gets a specific response
     await agencyApi.registerStepFixture(seed.stepIds.Draft, textResponse('Draft output: initial content'));
     await agencyApi.registerStepFixture(seed.stepIds.Edit, textResponse('Edited output: polished content'));
-    await agencyApi.registerStepFixture(
-      seed.stepIds.Publish,
-      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Published output: final version'),
-    );
+    await agencyApi.registerStepFixture(seed.stepIds.Publish, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Published output: final version'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Write about AI');
     const result = await agencyApi.waitForTask(taskId);

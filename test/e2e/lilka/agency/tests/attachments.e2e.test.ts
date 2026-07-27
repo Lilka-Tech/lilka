@@ -9,10 +9,7 @@ test.describe('Agency: Attachments', () => {
       steps: [{ name: 'Process', order: 0, agentName: 'Worker' }],
     });
 
-    await agencyApi.registerStepFixture(
-      seed.stepIds.Process,
-      finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Processed attachment'),
-    );
+    await agencyApi.registerStepFixture(seed.stepIds.Process, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Processed attachment'));
 
     // Creating a task simulating an attachment in the input or as part of the context
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Process this file [file: document.pdf]');

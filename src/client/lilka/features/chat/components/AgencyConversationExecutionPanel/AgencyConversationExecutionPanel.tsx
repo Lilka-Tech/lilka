@@ -10,8 +10,8 @@ import {
   resolveLinkedTaskForConversation,
   resolveTaskErrorMessage,
   sortStepExecutions,
-  type TaskLike,
   type TaskExecutionMessageLike,
+  type TaskLike,
   toShortId,
   toStartedLabel,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
@@ -77,17 +77,21 @@ export function AgencyConversationExecutionPanel({
   hideKanbanLink = false,
 }: AgencyConversationExecutionPanelProps) {
   const navigate = useNavigate();
-  const { tasks, isLoading, retryTask, cancelTask, deleteTask, isActionPending, agencyName: kanbanAgencyName } = useAgencyKanban(agencyId, {
+  const {
+    tasks,
+    isLoading,
+    retryTask,
+    cancelTask,
+    deleteTask,
+    isActionPending,
+    agencyName: kanbanAgencyName,
+  } = useAgencyKanban(agencyId, {
     subscribeToVisibleTasks: true,
   });
   const resolvedAgencyName = agencyName ?? kanbanAgencyName ?? 'Agência';
 
   const activeTask = useMemo(() => {
-    return resolveLinkedTaskForConversation(
-      { linkedTaskId, title: conversationTitle, createdAt: conversationCreatedAt },
-      tasks,
-      resolvedAgencyName,
-    );
+    return resolveLinkedTaskForConversation({ linkedTaskId, title: conversationTitle, createdAt: conversationCreatedAt }, tasks, resolvedAgencyName);
   }, [conversationCreatedAt, conversationTitle, linkedTaskId, resolvedAgencyName, tasks]);
 
   const resolvedTaskId = activeTask?.id ?? linkedTaskId ?? null;
@@ -107,10 +111,7 @@ export function AgencyConversationExecutionPanel({
   const isTaskLoading = Boolean(resolvedTaskId) && taskQuery.isLoading && !taskQuery.data;
   const taskStatus = hydratedTask ? mapTaskStatus(hydratedTask.status) : null;
 
-  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
-    { taskId: hydratedTask?.id ?? '' },
-    { enabled: Boolean(hydratedTask?.id) },
-  );
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: hydratedTask?.id ?? '' }, { enabled: Boolean(hydratedTask?.id) });
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agentMap = useMemo(() => {

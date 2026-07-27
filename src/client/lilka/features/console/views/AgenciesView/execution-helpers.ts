@@ -139,26 +139,18 @@ export function extractMessageText(message: TaskExecutionMessageLike): string | 
   return null;
 }
 
-export function enrichStepRecordsWithMessages(
-  records: StepExecutionRecord[],
-  messages: TaskExecutionMessageLike[],
-): StepExecutionRecord[] {
+export function enrichStepRecordsWithMessages(records: StepExecutionRecord[], messages: TaskExecutionMessageLike[]): StepExecutionRecord[] {
   if (messages.length === 0) return records;
 
   return records.map((record) => {
     if (record.output?.trim()) return record;
-    const match = [...messages]
-      .reverse()
-      .find((message) => message.stepId === record.stepId && extractMessageText(message));
+    const match = [...messages].reverse().find((message) => message.stepId === record.stepId && extractMessageText(message));
     const text = match ? extractMessageText(match) : null;
     return text ? { ...record, output: text } : record;
   });
 }
 
-export function findAgencyConversationByTaskId<T extends { kind: string; linkedTaskId?: string | null }>(
-  conversations: T[],
-  taskId: string,
-): T | null {
+export function findAgencyConversationByTaskId<T extends { kind: string; linkedTaskId?: string | null }>(conversations: T[], taskId: string): T | null {
   return conversations.find((conversation) => conversation.kind === 'agency' && conversation.linkedTaskId === taskId) ?? null;
 }
 
@@ -208,11 +200,7 @@ export function displayTaskLabel(task: TaskLike, agencyName: string, conversatio
   return label;
 }
 
-export function resolveTaskErrorMessage(
-  task: TaskLike,
-  fallback?: string | null,
-  agentMap?: Map<string, Pick<AgentResponse, 'id' | 'name'>>,
-): string {
+export function resolveTaskErrorMessage(task: TaskLike, fallback?: string | null, agentMap?: Map<string, Pick<AgentResponse, 'id' | 'name'>>): string {
   const failedRecord = [...(task.stepExecutions ?? [])].reverse().find((record) => record.status === 'failed');
   const raw = failedRecord?.output ?? task.output ?? fallback ?? 'A task falhou durante a execução.';
   return humanizeAgentErrorMessage(raw, agentMap);
@@ -275,7 +263,7 @@ export function buildCardForStep(
   const record = latestRecordForStep(task, step.id);
   const agentVersion = task.agentVersions?.find((item) => item.stepId === step.id);
   let status = record ? mapStepExecutionStatus(record.status) : 'queued';
-  const currentStepId = allSteps ? pickTaskColumnStepId(task, allSteps) : task.stepId ?? task.startStepId ?? null;
+  const currentStepId = allSteps ? pickTaskColumnStepId(task, allSteps) : (task.stepId ?? task.startStepId ?? null);
   const isCurrentStep = currentStepId === step.id;
   if (!record && (task.status === 'failed' || task.status === 'cancelled') && isCurrentStep) {
     status = task.status === 'cancelled' ? 'skipped' : 'error';

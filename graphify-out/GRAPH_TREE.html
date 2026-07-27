@@ -162,19 +162,19 @@
     const initialSvgWidth = +svgElement.attr("width");
     const initialSvgHeight = +svgElement.attr("height");
     const margin = { top: 40, right: 120, bottom: 80, left: 450 };
-    let width = initialSvgWidth - margin.left - margin.right;
-    let height = initialSvgHeight - margin.top - margin.bottom;
+    const width = initialSvgWidth - margin.left - margin.right;
+    const height = initialSvgHeight - margin.top - margin.bottom;
     const duration = 500;
     let nodeCounter = 0;
     const g = svgElement.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
     const treemap = d3.tree().nodeSize([40, 0]);
-    let rootNode = d3.hierarchy(treeData, d => d.children);
+    const rootNode = d3.hierarchy(treeData, d => d.children);
     rootNode.x0 = 0;
     rootNode.y0 = 0;
 
     if (rootNode.children) {
-      rootNode.children.forEach(d_child => {
-        if (d_child.children) { collapseBranch(d_child); }
+      rootNode.children.forEach(dChild => {
+        if (dChild.children) { collapseBranch(dChild); }
       });
     }
     updateTree(rootNode);
@@ -183,12 +183,12 @@
     function expandBranch(d) { if (d._children) { d.children = d._children; d._children = null; } if (d.children) { d.children.forEach(expandBranch); } }
     window.expandAll = () => { expandBranch(rootNode); updateTree(rootNode); };
     window.collapseAll = () => { if (rootNode.children) { rootNode.children.forEach(collapseBranch); } updateTree(rootNode); };
-    window.resetView = () => { if (rootNode.children) { rootNode.children.forEach(d_child => { if (d_child.children || d_child._children) { collapseBranch(d_child); } }); } if (rootNode._children && !rootNode.children) { rootNode.children = rootNode._children; rootNode._children = null; } updateTree(rootNode); };
+    window.resetView = () => { if (rootNode.children) { rootNode.children.forEach(dChild => { if (dChild.children || dChild._children) { collapseBranch(dChild); } }); } if (rootNode._children && !rootNode.children) { rootNode.children = rootNode._children; rootNode._children = null; } updateTree(rootNode); };
 
     function updateTree(source) {
       const treeLayoutData = treemap(rootNode);
-      let nodes = treeLayoutData.descendants();
-      let links = treeLayoutData.descendants().slice(1);
+      const nodes = treeLayoutData.descendants();
+      const links = treeLayoutData.descendants().slice(1);
 
       let minX = 0;
       let maxX = 0;
@@ -197,7 +197,7 @@
         maxX = d3.max(nodes, d => d.x);
       }
 
-      let neededHeight = Math.max(initialSvgHeight, maxX - minX + margin.top + margin.bottom + 100);
+      const neededHeight = Math.max(initialSvgHeight, maxX - minX + margin.top + margin.bottom + 100);
       svgElement.transition().duration(duration / 2).attr("height", neededHeight);
       g.transition().duration(duration / 2).attr("transform", `translate(${margin.left},${margin.top - minX + 40})`);
 
@@ -347,11 +347,11 @@
             });
 
             if (textD3.selectAll("tspan > tspan").empty() && textD3.select("tspan").text().length === 0 && originalNodeText) {
-                let t = textD3.select("tspan");
+                const t = textD3.select("tspan");
                 let displayText = originalNodeText;
                 t.text(displayText).style("fill", textPartColors.name);
                 if (t.node() && t.node().getComputedTextLength() > maxWidth && displayText.length > 20) {
-                    let estimatedChars = Math.floor(maxWidth / (t.node().getComputedTextLength()/displayText.length) );
+                    const estimatedChars = Math.floor(maxWidth / (t.node().getComputedTextLength()/displayText.length) );
                     displayText = displayText.substring(0, Math.max(0, estimatedChars - 3)) + "...";
                     t.text(displayText);
                 }

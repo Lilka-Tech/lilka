@@ -1,7 +1,7 @@
 import styles from './InboxPage.module.css';
 
 // Improvement 3: Isolate Lógica de Tempo e Metadados
-import { relativeTime, notificationMeta } from './utils'; 
+import { notificationMeta, relativeTime } from './utils';
 
 // --- Styles (Improvement 2: Placeholder for future extraction) ---
 // Removed inline styles and replaced them with className usage.
@@ -37,7 +37,7 @@ const useInboxData = () => {
     if (notification.type === 'improvement_proposal') {
       const proposalId = typeof notification.metadata?.proposalId === 'string' ? notification.metadata.proposalId : null;
       // Assuming AppMode context handles mode switching based on navigation needs
-      // setMode('projects'); 
+      // setMode('projects');
       const projectId = readLastActiveProjectId();
       if (projectId) {
         // navigate(projectHarnessPath(projectId, { section: 'harness-improvements', proposal: proposalId }));
@@ -62,11 +62,23 @@ export function InboxPage() {
       <header className={styles.header}>
         <h1 className={styles.title}>Inbox</h1>
         <div className={{ display: 'flex', gap: 8 }}>
-          <Button variant="default" size="sm" onClick={() => {/* Handle settings toggle if needed */}}>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => {
+              /* Handle settings toggle if needed */
+            }}
+          >
             <Icon name="Settings" size="sm" />
             Configurações
           </Button>
-          <Button variant="default" size="sm" onClick={() => {/* Mark all as read logic using markAllAsRead mutation */}}>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => {
+              /* Mark all as read logic using markAllAsRead mutation */
+            }}
+          >
             Marcar tudo como lido
           </Button>
         </div>
@@ -87,7 +99,7 @@ export function InboxPage() {
         <div className={styles.listContainer}>
           {notifications.map((n) => {
             // Improvement 3 applies: utilizing isolated utility function
-            const meta = notificationMeta(n.type); 
+            const meta = notificationMeta(n.type);
             return (
               <button
                 type="button"
@@ -97,13 +109,15 @@ export function InboxPage() {
               >
                 {!n.read && <span className={styles.dot} />}
                 <Icon name={meta.icon} size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-                <div className="flex flex-col overflow-hidden"> {/* Using generic class here for simplicity, matching CSS module structure */}
+                <div className="flex flex-col overflow-hidden">
+                  {' '}
+                  {/* Using generic class here for simplicity, matching CSS module structure */}
                   <div className={styles.typeLabel}>{meta.label}</div>
                   <div className="text-lg font-semibold text-[var(--lk-fg)]">{n.title}</div>
                   {n.description && <div className={styles.descriptionText}>{n.description}</div>}
                 </div>
                 {/* Improvement 3 applies: utilizing isolated utility function */}
-                <span className={styles.metaInfo}>{relativeTime(n.createdAt)}</span> 
+                <span className={styles.metaInfo}>{relativeTime(n.createdAt)}</span>
               </button>
             );
           })}

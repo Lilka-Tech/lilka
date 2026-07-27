@@ -33,7 +33,12 @@ export type StepRunResult = {
 };
 
 export type ParallelBranchResult =
-  | { ok: true; step: ExecutableAgencyStep; output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }> }
+  | {
+      ok: true;
+      step: ExecutableAgencyStep;
+      output: string;
+      sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
+    }
   | { ok: false; step: ExecutableAgencyStep; error: unknown };
 
 export type ExecutionRuntime = {

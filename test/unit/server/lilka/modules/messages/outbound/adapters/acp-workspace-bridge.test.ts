@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { AcpWorkspaceBridge } from '@/server/lilka/messages/outbound/adapters/acp-workspace-bridge';
 import type { AcpClientCapabilities } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { AcpWorkspaceBridge } from '@/server/lilka/messages/outbound/adapters/acp-workspace-bridge';
 
 function createMockDispatcher(tools: Array<{ name: string; group: string; description: string; parametersSchema: Record<string, unknown> }>) {
   const toolMap = new Map(tools.map((t) => [t.name, t]));

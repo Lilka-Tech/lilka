@@ -118,7 +118,9 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
         {isLoading && filtered.length === 0 && <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Carregando…</div>}
 
         {!isLoading && filtered.length === 0 && (
-          <div style={{ padding: 14, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{emptyListMessage(variant, hasFilters)}</div>
+          <div style={{ padding: 14, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
+            {emptyListMessage(variant, hasFilters)}
+          </div>
         )}
       </div>
     </div>

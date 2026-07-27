@@ -116,14 +116,9 @@ export function TaskWorkflowSteps({ task, steps, activeStepId = null, currentSte
   );
 }
 
-function resolveStepOverviewStatus(
-  task: TaskLike,
-  stepId: string,
-  record: StepExecutionRecord | undefined,
-  currentStepId: string | null,
-): StatusKind {
+function resolveStepOverviewStatus(task: TaskLike, stepId: string, record: StepExecutionRecord | undefined, currentStepId: string | null): StatusKind {
   if (record) {
-    let status = mapStepExecutionStatus(record.status);
+    const status = mapStepExecutionStatus(record.status);
     if (record.status === 'completed' && isTaskLiveStatus(task.status) && currentStepId === stepId) {
       return 'running';
     }

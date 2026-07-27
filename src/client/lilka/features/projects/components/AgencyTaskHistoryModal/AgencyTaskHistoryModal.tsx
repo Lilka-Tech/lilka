@@ -54,15 +54,7 @@ const bodyStyle: CSSProperties = {
   flexDirection: 'column',
 };
 
-export function AgencyTaskHistoryModal({
-  isOpen,
-  agencyId,
-  agencyName,
-  taskId,
-  taskLabel,
-  projectId,
-  onClose,
-}: AgencyTaskHistoryModalProps) {
+export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, taskLabel, projectId, onClose }: AgencyTaskHistoryModalProps) {
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
@@ -100,7 +92,10 @@ export function AgencyTaskHistoryModal({
       <section ref={dialogRef} style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div style={headerStyle}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div id={titleId} style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              id={titleId}
+              style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            >
               {taskLabel?.trim() || 'Histórico da task'}
             </div>
             {agencyName && (
@@ -114,13 +109,7 @@ export function AgencyTaskHistoryModal({
           </Button>
         </div>
         <div style={bodyStyle}>
-          <AgencyConversationExecutionPanel
-            agencyId={agencyId}
-            agencyName={agencyName}
-            linkedTaskId={taskId}
-            projectId={projectId}
-            hideKanbanLink
-          />
+          <AgencyConversationExecutionPanel agencyId={agencyId} agencyName={agencyName} linkedTaskId={taskId} projectId={projectId} hideKanbanLink />
         </div>
       </section>
     </div>

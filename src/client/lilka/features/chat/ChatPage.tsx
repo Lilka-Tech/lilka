@@ -7,8 +7,8 @@ import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/Globa
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
@@ -170,14 +170,14 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
   const scopedChatConversations = useMemo(
     () =>
       projectScopedConversations.filter(
-        (conversation) =>
-          (conversation.surface ?? ConversationSurface.CHAT) === ConversationSurface.CHAT &&
-          conversation.kind !== ConversationKind.AGENCY,
+        (conversation) => (conversation.surface ?? ConversationSurface.CHAT) === ConversationSurface.CHAT && conversation.kind !== ConversationKind.AGENCY,
       ) as unknown as ClientConversationListItem[],
     [projectScopedConversations],
   );
   const typedAllConversations = (
-    projectScope ? scopedChatConversations : (globalConversations as unknown as ClientConversationListItem[]).filter((conversation) => conversation.kind !== ConversationKind.AGENCY)
+    projectScope
+      ? scopedChatConversations
+      : (globalConversations as unknown as ClientConversationListItem[]).filter((conversation) => conversation.kind !== ConversationKind.AGENCY)
   ) as ClientConversationListItem[];
   const targetIdentity = useMemo(() => {
     const map = new Map<string, { name: string; emoji?: string | null }>();
@@ -575,10 +575,7 @@ function ActiveChatPane({
 
   const isAgencyConversation = conversation.kind === ConversationKind.AGENCY;
 
-  const conversationDetailQuery = trpc.conversationRouter.queryConversationById.useQuery(
-    { id: conversation.id },
-    { enabled: isAgencyConversation },
-  );
+  const conversationDetailQuery = trpc.conversationRouter.queryConversationById.useQuery({ id: conversation.id }, { enabled: isAgencyConversation });
 
   const resolvedLinkedTaskId =
     (conversationDetailQuery.data as { linkedTaskId?: string | null } | undefined)?.linkedTaskId ?? conversation.linkedTaskId ?? null;
@@ -760,7 +757,7 @@ function EmptyState({
   const allowedAgents = useMemo(() => (allowedAgentIds ? agents.filter((agent) => allowedAgentIds.includes(agent.id)) : agents), [agents, allowedAgentIds]);
   const selectedAgent = selectedAgentId ?? allowedAgents[0]?.id ?? null;
   const target: AgentAgencyPickerValue | null = selectedAgent ? { kind: 'agent', id: selectedAgent } : null;
-  const resolvedAgent = useMemo(() => (selectedAgent ? agents.find((a) => a.id === selectedAgent) ?? null : null), [agents, selectedAgent]);
+  const resolvedAgent = useMemo(() => (selectedAgent ? (agents.find((a) => a.id === selectedAgent) ?? null) : null), [agents, selectedAgent]);
   const acpProvider = resolvedAgent?.acpProvider ?? null;
 
   return (

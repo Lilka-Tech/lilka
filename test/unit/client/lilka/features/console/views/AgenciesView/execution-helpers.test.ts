@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { buildCardForStep, findAgencyConversationByTaskId, pickTaskColumnStepId, type TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import {
+  buildCardForStep,
+  findAgencyConversationByTaskId,
+  pickTaskColumnStepId,
+  type TaskLike,
+} from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 
 const steps = [
   { id: 'step-1', name: 'Draft', order: 1, agentId: null },
@@ -77,11 +82,7 @@ describe('resolveLinkedTaskForConversation', () => {
         input: 'Essa é uma tarefa de teste, caso você seja o agente executor, envie para o validador',
       }),
     ];
-    const resolved = resolveLinkedTaskForConversation(
-      { title: 'Essa é uma tarefa de teste, caso você seja o agente exe...' },
-      tasks,
-      'Agência',
-    );
+    const resolved = resolveLinkedTaskForConversation({ title: 'Essa é uma tarefa de teste, caso você seja o agente exe...' }, tasks, 'Agência');
     expect(resolved?.id).toBe('task-match');
   });
 });

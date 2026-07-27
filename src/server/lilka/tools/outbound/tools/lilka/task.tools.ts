@@ -95,12 +95,12 @@ export class TaskTools {
             input: { type: 'string', description: 'The initial prompt or data payload for the task.' },
             useWorktree: {
               type: 'boolean',
-              description:
-                'When true, isolates execution in a dedicated git worktree under .lilka-worktrees/<taskId> with a task branch.',
+              description: 'When true, isolates execution in a dedicated git worktree under .lilka-worktrees/<taskId> with a task branch.',
             },
             worktreeBaseBranch: {
               type: 'string',
-              description: 'Base branch for the worktree (e.g. "dev" or "main"). Required when useWorktree is true unless inherited from a prior task in the same agency.',
+              description:
+                'Base branch for the worktree (e.g. "dev" or "main"). Required when useWorktree is true unless inherited from a prior task in the same agency.',
             },
             worktreeCompletionAction: {
               type: 'string',

@@ -5,9 +5,9 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
+import { ProjectAgenciesPage } from './views/ProjectAgenciesPage';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
-import { ProjectAgenciesPage } from './views/ProjectAgenciesPage';
 import { ProjectHarnessPage } from './views/ProjectHarnessPage';
 
 const shellStyle: CSSProperties = {

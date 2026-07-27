@@ -396,9 +396,7 @@ export function CodeChatPanel({
                 {resolveError}
               </p>
             ) : isResolving ? (
-              <p style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
-                Preparando conversa...
-              </p>
+              <p style={{ maxWidth: 280, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>Preparando conversa...</p>
             ) : (
               <img src={lilkaLogo} alt="Lilka" style={{ width: 72, height: 72, borderRadius: 16, boxShadow: 'var(--lk-sh-2)', opacity: 0.9 }} />
             )}
