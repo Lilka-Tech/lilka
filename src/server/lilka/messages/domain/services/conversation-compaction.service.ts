@@ -79,17 +79,22 @@ export class ConversationCompactionService {
       return this.fallbackSummary(existingSummary, messages);
     }
 
-    const summary = await this.managementAi.generateText({
-      config: {
-        ...config,
-        temperature: 0.2,
-      },
-      userPrompt,
-      maxOutputTokens: SUMMARY_MAX_OUTPUT_TOKENS,
-    });
+    try {
+      const summary = await this.managementAi.generateText({
+        config: {
+          ...config,
+          temperature: 0.2,
+        },
+        userPrompt,
+        maxOutputTokens: SUMMARY_MAX_OUTPUT_TOKENS,
+      });
 
-    const trimmed = summary.trim();
-    return trimmed.length > 0 ? trimmed : this.fallbackSummary(existingSummary, messages);
+      const trimmed = summary.trim();
+      return trimmed.length > 0 ? trimmed : this.fallbackSummary(existingSummary, messages);
+    } catch (error) {
+      this.logger.error(`Conversation compaction with Memory Manager also failed: ${error}`);
+      return this.fallbackSummary(existingSummary, messages);
+    }
   }
 
   private buildPrompt(existingSummary: string | null, messages: MessageEntity[]): string {
