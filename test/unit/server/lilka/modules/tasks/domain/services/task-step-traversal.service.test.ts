@@ -48,7 +48,11 @@ function createRuntime(persisted: any[] = []): ExecutionRuntime {
   };
 }
 
-type MockStepOutput = string | { output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null }> };
+type MockStepOutput = string | { output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: string }> };
+
+function routeTo(targetStepId: string, output: string, label?: string): MockStepOutput {
+  return { output, sendTasks: [{ instruction: output, targetStepId, ...(label ? { label } : {}) }] };
+}
 
 function createService(outputs: Record<string, MockStepOutput[]>, events: any[] = []): { service: TaskStepTraversalService; calls: any[] } {
   const calls: any[] = [];
@@ -81,6 +85,11 @@ function createService(outputs: Record<string, MockStepOutput[]>, events: any[] 
     new StepPreparationService(),
     new StepStateManager(publisher, abortRegistry as any),
     new QualityGateEvaluator(),
+    {
+      ensureTerminalSteps: async () => {},
+      resolveFinalStepId: () => null,
+      resolveFailStepId: () => null,
+    } as any,
     logger,
   );
   return { service, calls };
@@ -91,6 +100,7 @@ const implementStep: ExecutableAgencyStep = {
   name: 'Implement',
   order: 0,
   agent: { id: 'agent-implement', name: 'Implementer' },
+  allowedNextStepIds: ['qa', 'route', 'check'],
 } as any;
 
 const qaStep: ExecutableAgencyStep = {
@@ -108,7 +118,27 @@ const finalizeStep: ExecutableAgencyStep = {
   name: 'Finalize',
   order: 2,
   agent: { id: 'agent-finalize', name: 'Finalizer' },
+  allowedNextStepIds: ['final'],
 } as any;
+
+const terminalFinalStep: ExecutableAgencyStep = {
+  id: 'final',
+  name: 'Finalizado',
+  order: 99,
+  stepKind: 'final',
+  allowedNextStepIds: [],
+} as any;
+
+const terminalFailStep: ExecutableAgencyStep = {
+  id: 'fail',
+  name: 'Falha',
+  order: 100,
+  stepKind: 'fail',
+  allowedNextStepIds: [],
+} as any;
+
+const defaultSequenceSteps = [implementStep, qaStep, finalizeStep, terminalFinalStep, terminalFailStep];
+const defaultSequenceOptions = { finalStepId: 'final', failStepId: 'fail' };
 
 describe('TaskStepTraversalService', () => {
   it('marks a passing quality gate as approved and continues', async () => {
@@ -116,17 +146,17 @@ describe('TaskStepTraversalService', () => {
     const events: any[] = [];
     const { service, calls } = createService(
       {
-        implement: ['implementation ready'],
+        implement: [routeTo('qa', 'implementation ready')],
         qa: ['{"passed":true,"feedback":"Approved by QA"}'],
-        finalize: ['final output'],
+        finalize: [routeTo('final', 'final output', 'concluído')],
       },
       events,
     );
     const runtime = createRuntime(persisted);
 
-    const result = await service.executeStepSequence(runtime, [implementStep, qaStep, finalizeStep], 'initial input');
+    const result = await service.executeStepSequence(runtime, defaultSequenceSteps, 'initial input', defaultSequenceOptions);
 
-    expect(result.output).toBe('final output');
+    expect(result.output).toBe('[concluído] final output');
     expect(result.bypasses).toHaveLength(0);
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa', 'finalize']);
     expect(runtime.stepExecutions.find((record) => record.stepId === 'qa')?.validation).toMatchObject({
@@ -134,24 +164,24 @@ describe('TaskStepTraversalService', () => {
       feedback: 'Approved by QA',
     });
     expect(events).toContainEqual(expect.objectContaining({ kind: 'step.quality_gate.result', stepId: 'qa', passed: true, attempt: 1 }));
-    expect(persisted.at(-1)?.stepId).toBe('finalize');
+    expect(persisted.at(-1)?.stepId).toBe('final');
   });
 
   it('routes a failed quality gate back to the allowed previous step and passes on retry', async () => {
     const events: any[] = [];
     const { service, calls } = createService(
       {
-        implement: ['implementation v1', 'implementation v2'],
+        implement: [routeTo('qa', 'implementation v1'), routeTo('qa', 'implementation v2')],
         qa: ['{"passed":false,"feedback":"Missing acceptance criteria"}', '{"passed":true,"feedback":"Approved after retry"}'],
-        finalize: ['final output after retry'],
+        finalize: [routeTo('final', 'final output after retry', 'concluído')],
       },
       events,
     );
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [implementStep, qaStep, finalizeStep], 'initial input');
+    const result = await service.executeStepSequence(runtime, defaultSequenceSteps, 'initial input', defaultSequenceOptions);
 
-    expect(result.output).toBe('final output after retry');
+    expect(result.output).toBe('[concluído] final output after retry');
     expect(result.bypasses).toHaveLength(0);
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa', 'implement', 'qa', 'finalize']);
     expect(calls[2].input).toContain('Missing acceptance criteria');
@@ -170,15 +200,20 @@ describe('TaskStepTraversalService', () => {
   it('continues with a bypass payload when the quality gate exhausts retries', async () => {
     const qaNoRetry = { ...qaStep, maxRetries: 1 };
     const { service, calls } = createService({
-      implement: ['implementation v1'],
+      implement: [routeTo('qa', 'implementation v1')],
       qa: ['{"passed":false,"feedback":"Still failing"}'],
-      finalize: ['final output with bypass'],
+      finalize: [routeTo('final', 'final output with bypass', 'concluído')],
     });
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [implementStep, qaNoRetry, finalizeStep], 'initial input');
+    const result = await service.executeStepSequence(
+      runtime,
+      [implementStep, qaNoRetry, finalizeStep, terminalFinalStep, terminalFailStep],
+      'initial input',
+      defaultSequenceOptions,
+    );
 
-    expect(result.output).toBe('final output with bypass');
+    expect(result.output).toBe('[concluído] final output with bypass');
     expect(result.bypasses).toEqual([{ stepName: 'QA', attempt: 1, maxRetries: 1, feedback: 'Still failing' }]);
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'qa', 'finalize']);
     expect(calls[2].input).toContain('liberada por bypass');
@@ -200,23 +235,28 @@ describe('TaskStepTraversalService', () => {
     const events: any[] = [];
     const { service, calls } = createService(
       {
-        implement: ['implementation v1', 'implementation v2'],
+        implement: [routeTo('route', 'implementation v1'), routeTo('route', 'implementation v2')],
         route: [
           {
             output: 'needs work',
             sendTasks: [{ instruction: 'Revise with more detail', targetStepId: 'implement' }],
           },
-          'approved',
+          routeTo('finalize', 'approved'),
         ],
-        finalize: ['final output'],
+        finalize: [routeTo('final', 'final output', 'concluído')],
       },
       events,
     );
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [implementStep, routeStep, finalizeStep], 'initial input');
+    const result = await service.executeStepSequence(
+      runtime,
+      [implementStep, routeStep, finalizeStep, terminalFinalStep, terminalFailStep],
+      'initial input',
+      defaultSequenceOptions,
+    );
 
-    expect(result.output).toBe('final output');
+    expect(result.output).toBe('[concluído] final output');
     expect(result.routedToChildTasks).toBe(true);
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'route', 'implement', 'route', 'finalize']);
     expect(calls[2].input).toBe('Revise with more detail');
@@ -231,18 +271,23 @@ describe('TaskStepTraversalService', () => {
       order: 1,
       stepKind: 'normal',
       agent: { id: 'agent-check', name: 'Checker' },
-      allowedNextStepIds: ['implement'],
+      allowedNextStepIds: ['implement', 'finalize'],
     } as any;
     const { service, calls } = createService({
-      implement: ['implementation v1'],
-      check: ['ordinary check output without approval language'],
-      finalize: ['final output'],
+      implement: [routeTo('check', 'implementation v1')],
+      check: [routeTo('finalize', 'ordinary check output without approval language')],
+      finalize: [routeTo('final', 'final output', 'concluído')],
     });
     const runtime = createRuntime();
 
-    const result = await service.executeStepSequence(runtime, [implementStep, checkStep, finalizeStep], 'initial input');
+    const result = await service.executeStepSequence(
+      runtime,
+      [implementStep, checkStep, finalizeStep, terminalFinalStep, terminalFailStep],
+      'initial input',
+      defaultSequenceOptions,
+    );
 
-    expect(result.output).toBe('final output');
+    expect(result.output).toBe('[concluído] final output');
     expect(result.bypasses).toHaveLength(0);
     expect(calls.map((call) => call.stepId)).toEqual(['implement', 'check', 'finalize']);
     expect(runtime.stepExecutions.find((record) => record.stepId === 'check')?.validation).toMatchObject({ status: 'pending' });
@@ -264,7 +309,7 @@ describe('TaskStepTraversalService', () => {
       allowedNextStepIds: [],
     } as any;
     const { service } = createService({
-      implement: ['done work'],
+      implement: [routeTo('route', 'done work')],
       route: [
         {
           output: 'ready to finish',

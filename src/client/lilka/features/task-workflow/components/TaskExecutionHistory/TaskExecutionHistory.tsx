@@ -207,7 +207,7 @@ export function TaskExecutionHistory({
               gap: 6,
             }}
           >
-            <Icon name="FileText" size="sm" />
+            <Icon name="File" size="sm" />
             Task Original (Missão)
           </div>
           <div style={{ ...codeBlockStyle, maxHeight: 200, background: 'transparent', border: 0, padding: 0, fontSize: 12 }}>{originalTaskInput}</div>
