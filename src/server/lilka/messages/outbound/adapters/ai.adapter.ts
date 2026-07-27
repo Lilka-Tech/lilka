@@ -30,6 +30,7 @@ import { AgentCapabilityResolverService } from '../../domain/services/agent-capa
 import { formatDirectMcpMetadata, formatDirectSkillMetadata, formatDirectToolMetadata } from '../../domain/services/capability-context.formatter';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { formatAssistantHistoryContent } from '../../domain/services/message-history-context.formatter';
+import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { AiStreamMapper, type AiStreamState } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
@@ -100,6 +101,7 @@ export class AiAdapter implements AiContract {
     private readonly conversationHistoryWindow: ConversationHistoryWindowService,
     private readonly logRedactor: AiStreamLogRedactorService,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
+    private readonly midGenerationCompaction: MidGenerationCompactionService,
   ) {}
 
   async *generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -155,7 +157,14 @@ export class AiAdapter implements AiContract {
         );
         const message = this.toModelMessages(parsedPrompt, historyWindow);
 
-        const result = await this.buildStreamResult(settings, message, model, tools, systemPrompt, providerOptions);
+        const result = await this.buildStreamResult(settings, message, model, tools, systemPrompt, providerOptions, {
+          contextWindow: model.contextWindow,
+          userPrompt: parsedPrompt
+            .map((p) => (p.type === 'text' ? p.text : ''))
+            .join('\n')
+            .trim(),
+          useCompaction: Boolean(params.taskId),
+        });
         this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
 
         if (index === 0 && params.onContextReady) {
@@ -299,16 +308,32 @@ export class AiAdapter implements AiContract {
     tools: ToolSet,
     systemPrompt: string,
     providerOptions: Record<string, unknown>,
+    options?: { contextWindow?: number | null; userPrompt?: string; useCompaction?: boolean },
   ) {
-    return this.aiStreamMapper.buildStreamResult({
+    const modelInstance = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+    const buildInput = {
       settings,
-      model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
+      model: modelInstance,
       providerOptions,
       systemPrompt,
       sendSystemPrompt: !this.usesOAuthAccountProvider(model),
       messages: message,
       tools,
-    });
+      contextWindow: options?.contextWindow,
+    };
+
+    if (options?.useCompaction && options.contextWindow && options.contextWindow > 0 && options.userPrompt) {
+      return {
+        fullStream: this.aiStreamMapper.streamWithCompaction({
+          buildInput,
+          compactionService: this.midGenerationCompaction,
+          userPrompt: options.userPrompt,
+        }),
+        text: Promise.resolve(''),
+      };
+    }
+
+    return this.aiStreamMapper.buildStreamResult(buildInput);
   }
 
   private async buildSystemPrompt(

@@ -5,11 +5,11 @@ import {
   type LanguageModelUsage,
   type ModelMessage,
   type ProviderMetadata,
-  stepCountIs,
   streamText,
   type TextStreamPart,
   type ToolSet,
 } from 'ai';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type {
   AssistantGenerationResult,
@@ -19,6 +19,7 @@ import type {
   StoredStreamPart,
   SubagentGenerationResult,
 } from '@/server/shared/types/message-generation.type';
+import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 
 export type AiStreamState = {
   accumulatedText: string;
@@ -36,6 +37,7 @@ export type BuildStreamResultInput = {
   systemPrompt?: string;
   sendSystemPrompt?: boolean;
   providerOptions?: Record<string, unknown>;
+  contextWindow?: number | null;
 };
 
 export type AiStreamResult = {
@@ -43,10 +45,15 @@ export type AiStreamResult = {
   readonly text: PromiseLike<string>;
 };
 
-export const MAX_AGENT_STREAM_STEPS = 100;
+const CONTEXT_WINDOW_THRESHOLD = 0.7;
 
 @Injectable()
 export class AiStreamMapper {
+  constructor(
+    @InjectPinoLogger(AiStreamMapper.name)
+    private readonly logger: PinoLogger,
+  ) {}
+
   createState(): AiStreamState {
     return { accumulatedText: '', streamParts: [] };
   }
@@ -59,8 +66,120 @@ export class AiStreamMapper {
       ...((input.sendSystemPrompt ?? true) && input.systemPrompt ? { system: input.systemPrompt } : {}),
       messages: input.messages,
       tools: input.tools,
-      stopWhen: stepCountIs(MAX_AGENT_STREAM_STEPS),
     });
+  }
+
+  async *streamWithCompaction(input: {
+    buildInput: BuildStreamResultInput;
+    compactionService: MidGenerationCompactionService;
+    userPrompt: string;
+  }): AsyncGenerator<TextStreamPart<ToolSet>> {
+    const { buildInput, compactionService, userPrompt } = input;
+    const contextWindow = buildInput.contextWindow;
+
+    if (!contextWindow || contextWindow <= 0) {
+      const result = this.buildStreamResult(buildInput);
+      yield* result.fullStream;
+      return;
+    }
+
+    const compactionThreshold = Math.floor(contextWindow * CONTEXT_WINDOW_THRESHOLD);
+    let currentMessages = buildInput.messages;
+    let currentSystemPrompt = buildInput.systemPrompt;
+
+    while (true) {
+      const result = this.buildStreamResult({
+        ...buildInput,
+        messages: currentMessages,
+        systemPrompt: currentSystemPrompt,
+      });
+
+      let shouldCompact = false;
+      const accumulatedSteps: StoredStreamPart[] = [];
+
+      for await (const chunk of result.fullStream) {
+        yield chunk;
+
+        if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error') {
+          accumulatedSteps.push(this.toStoredStreamPart(chunk));
+        }
+
+        if (chunk.type === 'finish-step') {
+          const inputTokens = chunk.usage?.inputTokens ?? 0;
+          if (inputTokens >= compactionThreshold && accumulatedSteps.length > 0) {
+            shouldCompact = true;
+          }
+        }
+
+        if (chunk.type === 'finish') {
+          if (chunk.finishReason === 'stop' || chunk.finishReason === 'end-turn') {
+            return;
+          }
+        }
+      }
+
+      if (!shouldCompact) return;
+
+      this.logger.info(
+        `Context window threshold reached, compacting: ${JSON.stringify({
+          threshold: compactionThreshold,
+          accumulatedSteps: accumulatedSteps.length,
+        })}`,
+      );
+
+      const compactionResult = await compactionService.compact({
+        model: buildInput.model,
+        systemPrompt: currentSystemPrompt ?? '',
+        userPrompt,
+        steps: accumulatedSteps,
+        contextWindow,
+      });
+
+      currentMessages = [
+        {
+          role: 'assistant',
+          content: compactionResult.summary,
+        } as ModelMessage,
+        ...this.stepsToMessages(compactionResult.retainedSteps),
+        {
+          role: 'user',
+          content: userPrompt,
+        } as ModelMessage,
+      ];
+      currentSystemPrompt = buildInput.systemPrompt;
+    }
+  }
+
+  private stepsToMessages(steps: StoredStreamPart[]): ModelMessage[] {
+    const messages: ModelMessage[] = [];
+    for (const step of steps) {
+      if (step.type === 'tool-call') {
+        messages.push({
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool-call',
+              toolCallId: (step as { toolCallId?: string }).toolCallId ?? '',
+              toolName: (step as { toolName?: string }).toolName ?? '',
+              args: (step as { input?: unknown }).input ?? {},
+            },
+          ],
+        } as ModelMessage);
+      } else if (step.type === 'tool-result') {
+        messages.push({
+          role: 'tool',
+          content: [
+            {
+              type: 'tool-result',
+              toolCallId: (step as { toolCallId?: string }).toolCallId ?? '',
+              toolName: (step as { toolName?: string }).toolName ?? '',
+              result: (step as { output?: unknown }).output ?? '',
+            },
+          ],
+        } as ModelMessage);
+      }
+    }
+    return messages;
   }
 
   normalizeChunk(chunk: TextStreamPart<ToolSet>): MessageStreamChunk {
