@@ -21,7 +21,10 @@ Rules:
 - Title it CHECKPOINT SUMMARY.`;
 
 const RETAINED_STEPS_CONTEXT_RATIO = 0.2;
-const SUMMARY_MAX_TOKENS = 2048;
+const SUMMARY_MAX_TOKENS_RATIO = 0.25;
+const SUMMARY_MAX_TOKENS_CAP = 2048;
+const TOOL_INPUT_MAX_CHARS = 4000;
+const TOOL_OUTPUT_MAX_CHARS = 4000;
 
 export type MidGenerationCompactionInput = {
   model: LanguageModel;
@@ -64,11 +67,12 @@ export class MidGenerationCompactionService {
     ].join('\n');
 
     try {
+      const summaryMaxTokens = Math.min(SUMMARY_MAX_TOKENS_CAP, Math.floor(contextWindow * SUMMARY_MAX_TOKENS_RATIO));
       const result = await generateText({
         model,
         system: input.systemPrompt,
         messages: [{ role: 'user', content: userPrompt }],
-        maxTokens: SUMMARY_MAX_TOKENS,
+        maxTokens: summaryMaxTokens,
         temperature: 0.2,
       });
 
@@ -123,13 +127,15 @@ export class MidGenerationCompactionService {
     if (step.type === 'tool-call') {
       const toolName = (step as { toolName?: string }).toolName ?? 'unknown';
       const input = (step as { input?: unknown }).input;
-      return `Tool call: ${toolName}\nInput: ${JSON.stringify(input, null, 2)}`;
+      const inputStr = JSON.stringify(input);
+      const truncatedInput = inputStr.length > TOOL_INPUT_MAX_CHARS ? `${inputStr.slice(0, TOOL_INPUT_MAX_CHARS)}\n[...truncated]` : inputStr;
+      return `Tool call: ${toolName}\nInput: ${truncatedInput}`;
     }
     if (step.type === 'tool-result') {
       const toolName = (step as { toolName?: string }).toolName ?? 'unknown';
       const output = (step as { output?: unknown }).output;
-      const outputStr = typeof output === 'string' ? output : JSON.stringify(output, null, 2);
-      const truncated = outputStr.length > 4000 ? `${outputStr.slice(0, 4000)}\n[...truncated]` : outputStr;
+      const outputStr = typeof output === 'string' ? output : JSON.stringify(output);
+      const truncated = outputStr.length > TOOL_OUTPUT_MAX_CHARS ? `${outputStr.slice(0, TOOL_OUTPUT_MAX_CHARS)}\n[...truncated]` : outputStr;
       return `Tool result: ${toolName}\nOutput: ${truncated}`;
     }
     if (step.type === 'text-delta') {
@@ -144,13 +150,14 @@ export class MidGenerationCompactionService {
   private fallbackSummary(steps: StoredStreamPart[]): string {
     const toolCalls = steps.filter((s) => s.type === 'tool-call');
     const toolResults = steps.filter((s) => s.type === 'tool-result');
+    const recentSteps = steps.slice(-10);
     return [
       'CHECKPOINT SUMMARY (fallback — AI summary unavailable)',
       '',
       `Completed ${toolCalls.length} tool calls with ${toolResults.length} results.`,
       '',
-      'Recent tool calls:',
-      ...toolCalls.slice(-5).map((tc) => `- ${(tc as { toolName?: string }).toolName ?? 'unknown'}`),
+      'Recent activity:',
+      ...recentSteps.map((s) => `- [${s.type}] ${this.stepToText(s).slice(0, 200)}`),
     ].join('\n');
   }
 }
