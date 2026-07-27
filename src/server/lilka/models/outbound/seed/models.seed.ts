@@ -10,6 +10,7 @@ import { StringHelper } from '@/server/shared/helpers/string.helper';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
 import type { Result } from '@/server/shared/types/result-helper.type';
+import { ModelsRepository } from '../../domain/repositories/models.repository';
 import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-models.use-case';
 
 type ModelExtractor = (payload: Record<string, unknown>) => string[];
@@ -21,6 +22,7 @@ export class ModelsSeed {
     private readonly logger: PinoLogger,
     private readonly httpPort: HttpPort,
     private readonly syncProviderModelsUseCase: SyncProviderModelsUseCase,
+    private readonly modelsRepository: ModelsRepository,
   ) {}
 
   async seedModels(providerId: string, providerConfig: ProviderSeedConfig, apiKey?: string): Promise<Result<void>> {
@@ -40,6 +42,9 @@ export class ModelsSeed {
       this.logger.info(
         `Synced ${providerConfig.name} models. created=${syncResult.created} removed=${syncResult.removed} deduplicated=${syncResult.deduplicated}`,
       );
+
+      // Enrich models with provider-specific metadata (context window, capabilities, etc.)
+      await this.enrichModelsMetadata(providerId, providerConfig);
     });
   }
 
@@ -233,9 +238,93 @@ export class ModelsSeed {
 
     return value as Record<string, unknown>;
   }
+
+  private async enrichModelsMetadata(providerId: string, providerConfig: ProviderSeedConfig): Promise<void> {
+    if (providerConfig.name === ProviderName.LMSTUDIO) {
+      await this.enrichLmStudioModels(providerId, providerConfig);
+    }
+    // Other local providers (ollama, etc.) can be added here in the future
+  }
+
+  private async enrichLmStudioModels(providerId: string, providerConfig: ProviderSeedConfig): Promise<void> {
+    const baseUrl = providerConfig.baseUrl.replace('/v1', '');
+    const nativeUrl = `${baseUrl}/api/v0/models`;
+
+    const [response] = await RetryHelper.withBackoff(
+      async () => {
+        const [httpResponse, httpError] = await this.httpPort.get<LmStudioModelsResponse>({
+          url: nativeUrl,
+          headers: {},
+          timeout: 5000,
+          failureLogLevel: 'debug',
+        });
+        if (httpError) throw httpError;
+        if (!httpResponse || httpResponse.statusCode !== 200) throw new Error(`LM Studio native API returned ${httpResponse?.statusCode ?? 'no response'}`);
+        return httpResponse;
+      },
+      { maxRetries: 0, initialDelayMs: 0 },
+    );
+
+    if (!response?.body?.data || !Array.isArray(response.body.data)) {
+      this.logger.debug('LM Studio native API (/api/v0/models) not available, skipping metadata enrichment');
+      return;
+    }
+
+    const existingModels = await this.modelsRepository.findByProvider(providerId);
+    const modelsByName = new Map(existingModels.map((model) => [model.name, model]));
+    let enriched = 0;
+
+    for (const lmModel of response.body.data as LmStudioModelEntry[]) {
+      if (!lmModel.id || typeof lmModel.id !== 'string') continue;
+      const existingModel = modelsByName.get(lmModel.id);
+      if (!existingModel) continue;
+
+      const contextWindow =
+        typeof lmModel.loaded_context_length === 'number'
+          ? lmModel.loaded_context_length
+          : typeof lmModel.max_context_length === 'number'
+            ? lmModel.max_context_length
+            : undefined;
+
+      const supportsTools = Array.isArray(lmModel.capabilities) && lmModel.capabilities.includes('tool_use');
+
+      const needsUpdate = (contextWindow !== undefined && existingModel.contextWindow !== contextWindow) || supportsTools !== existingModel.supportsTools;
+
+      if (needsUpdate) {
+        await this.modelsRepository.update(existingModel.id, {
+          ...(contextWindow !== undefined ? { contextWindow } : {}),
+          supportsTools,
+        });
+        enriched += 1;
+      }
+    }
+
+    if (enriched > 0) {
+      this.logger.info(`Enriched ${enriched} LM Studio models with native metadata (context window, capabilities)`);
+    }
+  }
 }
 
 interface ReplicateModelsResponse {
   next?: string | null;
   results?: Array<{ owner?: string; name?: string }>;
+}
+
+interface LmStudioModelsResponse {
+  data?: LmStudioModelEntry[];
+  object?: string;
+}
+
+interface LmStudioModelEntry {
+  id?: string;
+  object?: string;
+  type?: string;
+  publisher?: string;
+  arch?: string;
+  compatibility_type?: string;
+  quantization?: string;
+  state?: string;
+  max_context_length?: number;
+  loaded_context_length?: number;
+  capabilities?: string[];
 }

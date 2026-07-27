@@ -376,20 +376,88 @@ export class TaskStepTraversalService {
         continue;
       }
 
-      // NO send_task was returned by the agent — this is now a failure condition.
-      // Route to the fail step automatically.
+      // NO send_task was returned by the agent — nudge with a retry message before failing.
       if (!isTerminalStepKind(step.stepKind) && !isQualityGateStepKind(step.stepKind)) {
-        this.logger.warn(`Step "${step.name}" completed without calling send_task. Routing to "${AGENCY_FAIL_STEP_NAME}".`);
+        const nudgeKey = `nudge:${step.id}`;
+        const nudgeCount = (visitCounts.get(nudgeKey) ?? 0) + 1;
+        visitCounts.set(nudgeKey, nudgeCount);
+
+        if (nudgeCount <= 1) {
+          // First time: give the agent a second chance with an explicit nudge
+          this.logger.warn(`Step "${step.name}" completed without calling send_task. Sending handoff nudge (attempt ${nudgeCount}).`);
+          this.state.upsertStepExecution(
+            runtime.stepExecutions,
+            this.state.toRunningStepExecution(step, currentInput, (runtime.attemptsByStep.get(step.id) ?? 1) + 1),
+          );
+          try {
+            const nudgeResult = await this.executeAgentStep(
+              runtime.task.id,
+              `⚠️ YOU DID NOT CALL send_task. YOUR TURN IS NOT COMPLETE.\n\nYou MUST call the "send_task" tool NOW to route this task forward. Your work output was:\n\n${currentInput.slice(0, 500)}\n\nCall send_task with:\n- "instruction": a summary of your work output above\n- "targetStepId": the stepId of the next team member\n\nIf you do not call send_task immediately, the task will FAIL.`,
+              step,
+              runtime.usage,
+              runtime.abortSignal,
+              'previous-step-output',
+              runtime.task.context ?? undefined,
+              runtime.task.attachments ?? undefined,
+              runtime.agencyStack.length > 1,
+              runtime.stepExecutions,
+              runtime.task.input ?? undefined,
+            );
+            if (nudgeResult.sendTasks?.length) {
+              // Success! The agent called send_task after the nudge
+              currentInput = nudgeResult.output;
+              await this.state.completeStep(runtime, step, currentInput, nudgeResult.output, runtime.attemptsByStep.get(step.id) ?? 1);
+
+              // Process the send_task routes
+              const validRoutes: PendingStepRoute[] = [];
+              for (const sendTask of nudgeResult.sendTasks) {
+                const targetStepId = sendTask.targetStepId;
+                if (!targetStepId) continue;
+                if (finalStepId && targetStepId === finalStepId) {
+                  if (isAgencyOutcomeLabel(sendTask.label)) {
+                    validRoutes.push({ targetStepId, input: sendTask.instruction, label: sendTask.label });
+                  }
+                  continue;
+                }
+                if (failStepId && targetStepId === failStepId) {
+                  validRoutes.push({ targetStepId, input: sendTask.instruction, label: 'falha' });
+                  continue;
+                }
+                const allowed = step.allowedNextStepIds?.length > 0 ? step.allowedNextStepIds.includes(targetStepId) : true;
+                if (allowed) validRoutes.push({ targetStepId, input: sendTask.instruction });
+              }
+              if (validRoutes.length > 0) {
+                pendingRoutes.unshift(...validRoutes.slice(1));
+                const nextRoute = validRoutes[0];
+                const targetIndex = steps.findIndex((candidate) => candidate.id === nextRoute.targetStepId);
+                if (targetIndex >= 0) {
+                  routedToChildTasks = true;
+                  currentInput = nextRoute.input;
+                  pendingFinalLabel = nextRoute.label;
+                  stepIndex = targetIndex;
+                  continue;
+                }
+              }
+            }
+            // Nudge didn't work either — fall through to fail
+            currentInput = nudgeResult.output;
+          } catch (nudgeError) {
+            if (isTaskCancelledError(nudgeError)) throw nudgeError;
+            this.logger.error(`Nudge retry failed for step "${step.name}": ${nudgeError instanceof Error ? nudgeError.message : String(nudgeError)}`);
+          }
+        }
+
+        // Final failure: route to fail step
+        this.logger.warn(`Step "${step.name}" failed to call send_task after nudge. Routing to "${AGENCY_FAIL_STEP_NAME}".`);
         if (failStepId) {
           const failIndex = steps.findIndex((candidate) => candidate.id === failStepId);
           if (failIndex >= 0) {
-            currentInput = `Agent in step "${step.name}" did not use send_task to indicate the next step. The task is being routed to failure. Last output: ${currentInput}`;
+            currentInput = `Agent in step "${step.name}" did not use send_task to indicate the next step after being explicitly reminded. The task is being routed to failure. Last output: ${currentInput}`;
             pendingFinalLabel = 'falha';
             stepIndex = failIndex;
             continue;
           }
         }
-        // No fail step available — throw as before (backwards compat for sub-agencies without terminal steps)
         throw new Error(`Step "${step.name}" completed without calling send_task. Every agent must use send_task to route the task forward.`);
       }
 
