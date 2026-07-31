@@ -88,7 +88,7 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
   if (!isOpen) return null;
 
   return (
-    <div style={overlayStyle} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div style={overlayStyle}>
       <section ref={dialogRef} style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div style={headerStyle}>
           <div style={{ flex: 1, minWidth: 0 }}>

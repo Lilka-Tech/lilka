@@ -11,7 +11,8 @@ import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 @Index('idx_appearance_theme_marketplace_unique', ['marketplaceId'], { unique: true, where: '"marketplaceId" IS NOT NULL' })
 export class AppearanceThemeEntity {
   static readonly DEFAULT_NAME = 'Lilka Default';
-  static readonly DARK_NAME = 'Lilka Dark';
+  static readonly SOLARIZED_NAME = 'Solarized';
+  static readonly LEGACY_DARK_NAME = 'Lilka Dark';
 
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)

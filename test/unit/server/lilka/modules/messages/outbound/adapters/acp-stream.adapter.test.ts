@@ -85,6 +85,16 @@ function createWorkspaceDispatcher() {
   return { getSchema: () => null, execute: async () => ({}), listAll: () => [], has: () => false } as any;
 }
 
+function orchestration(overrides: Record<string, unknown> = {}) {
+  return {
+    canExitSubagency: false,
+    terminalStep: false,
+    postTaskComment: async () => ({ success: true }),
+    listTaskComments: async () => ({ comments: [], nextCursor: null }),
+    ...overrides,
+  } as any;
+}
+
 async function drain<T>(gen: AsyncGenerator<any, T, unknown>): Promise<{ chunks: any[]; result: T }> {
   const chunks: any[] = [];
   let result!: T;
@@ -200,7 +210,7 @@ describe('AcpStreamAdapter', () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
 
-    await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'go', orchestration: { canExitSubagency: true } }));
+    await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'go', orchestration: orchestration({ canExitSubagency: true }) }));
 
     const sessionNewRequest = received.find((message) => message.method === 'session/new');
     const orchestrationMcp = sessionNewRequest.params.mcpServers.find((server: { name?: string }) => server.name === 'lilka-orchestration');
@@ -232,9 +242,20 @@ describe('AcpStreamAdapter', () => {
     ]);
     const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
 
-    const { chunks } = await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'go', orchestration: { canExitSubagency: false } }));
+    const { chunks } = await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'go', orchestration: orchestration() }));
 
-    expect(chunks).toContainEqual({ type: 'tool-call', toolName: 'send_task', input: { instruction: 'Please review', targetStepId: 'review-step' } });
+    expect(chunks).toContainEqual({
+      type: 'tool-call',
+      toolCallId: expect.any(String),
+      toolName: 'send_task',
+      input: { instruction: 'Please review', targetStepId: 'review-step', label: null },
+    });
+    expect(chunks).toContainEqual({
+      type: 'tool-result',
+      toolCallId: expect.any(String),
+      toolName: 'send_task',
+      output: { success: true },
+    });
     expect(received.some((message) => message.method === 'session/close')).toBe(true);
   });
 

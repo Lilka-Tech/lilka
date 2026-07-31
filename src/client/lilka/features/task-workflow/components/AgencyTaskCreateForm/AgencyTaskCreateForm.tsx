@@ -18,6 +18,7 @@ type WorktreeCompletionAction = 'none' | 'merge_local' | 'open_pr';
 
 export interface AgencyTaskCreateFormProps {
   agencyId: string;
+  projectId?: string | null;
   /** Git repository root used when useWorktree is enabled (project local folder). */
   repositoryPath?: string | null;
   disabled?: boolean;
@@ -83,6 +84,7 @@ const modeButtonStyle: CSSProperties = {
 
 export function AgencyTaskCreateForm({
   agencyId,
+  projectId,
   repositoryPath,
   disabled = false,
   compact = false,
@@ -178,6 +180,7 @@ export function AgencyTaskCreateForm({
     createTask.mutate({
       type: TaskType.AGENCY,
       agencyId,
+      projectId: projectId || undefined,
       input: input.trim() || undefined,
       attachments: attachments.map((a) => ({ path: a.path || (a.file as { path?: string } | undefined)?.path || a.name, mimeType: a.mimeType })),
       autoStart,
@@ -341,7 +344,6 @@ export function AgencyTaskCreateForm({
               setWorktreeBaseBranch={setWorktreeBaseBranch}
               worktreeCompletionAction={worktreeCompletionAction}
               setWorktreeCompletionAction={setWorktreeCompletionAction}
-              prAgentId={prAgentId}
               setPrAgentId={setPrAgentId}
               effectivePrAgentId={effectivePrAgentId}
               controlsDisabled={controlsDisabled}
@@ -386,7 +388,6 @@ export function AgencyTaskCreateForm({
             setWorktreeBaseBranch={setWorktreeBaseBranch}
             worktreeCompletionAction={worktreeCompletionAction}
             setWorktreeCompletionAction={setWorktreeCompletionAction}
-            prAgentId={prAgentId}
             setPrAgentId={setPrAgentId}
             effectivePrAgentId={effectivePrAgentId}
             controlsDisabled={controlsDisabled}
@@ -516,7 +517,6 @@ function AdvancedTaskOptions({
   setWorktreeBaseBranch,
   worktreeCompletionAction,
   setWorktreeCompletionAction,
-  prAgentId,
   setPrAgentId,
   effectivePrAgentId,
   controlsDisabled,
@@ -549,7 +549,6 @@ function AdvancedTaskOptions({
   setWorktreeBaseBranch: (value: string) => void;
   worktreeCompletionAction: WorktreeCompletionAction;
   setWorktreeCompletionAction: (value: WorktreeCompletionAction) => void;
-  prAgentId: string;
   setPrAgentId: (value: string) => void;
   effectivePrAgentId: string;
   controlsDisabled: boolean;
@@ -608,7 +607,8 @@ function AdvancedTaskOptions({
           <span>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)' }}>Executar em worktree isolada</div>
             <span id={worktreeHelpId} style={helpTextStyle}>
-              Cria uma branch e um git worktree dedicados para esta execução, sem afetar o checkout atual do repositório.
+              Cria uma branch e um git worktree dedicados para esta execução. Ao concluir, o agente pode gerar um relatório final com o status das alterações,
+              sem afetar o checkout atual do repositório.
             </span>
           </span>
         </label>

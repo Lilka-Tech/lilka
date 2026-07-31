@@ -10,6 +10,7 @@ const defaultPrefs = {
   improvementProposal: true,
   autoApplyImprovementProposals: false,
   agencyCompleted: true,
+  taskReportReady: true,
 };
 
 describe('CreateNotificationUseCase', () => {
@@ -84,6 +85,19 @@ describe('CreateNotificationUseCase', () => {
     const useCase = new CreateNotificationUseCase(repository, getPreferences);
 
     const result = await useCase.execute({ type: NotificationType.AGENCY_COMPLETED, title: 'Agency done' });
+
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it('respects taskReportReady preference', async () => {
+    const repository = { create: mock(() => Promise.resolve(null)) } as any;
+    const getPreferences = {
+      execute: mock(() => Promise.resolve({ ...defaultPrefs, taskReportReady: false })),
+    } as any;
+    const useCase = new CreateNotificationUseCase(repository, getPreferences);
+
+    const result = await useCase.execute({ type: NotificationType.TASK_REPORT_READY, title: 'Relatório pronto' });
 
     expect(repository.create).not.toHaveBeenCalled();
     expect(result).toBeNull();

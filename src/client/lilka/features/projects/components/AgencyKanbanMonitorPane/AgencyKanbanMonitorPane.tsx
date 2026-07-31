@@ -35,11 +35,12 @@ const kanbanStyle: CSSProperties = {
 
 export interface AgencyKanbanMonitorPaneProps {
   agencyId: string;
+  projectId: string;
   onSelectTask: (taskId: string, card: StepExecutionCardData) => void;
   onTaskCreated?: (task: TaskLike) => void;
 }
 
-export function AgencyKanbanMonitorPane({ agencyId, onSelectTask, onTaskCreated }: AgencyKanbanMonitorPaneProps) {
+export function AgencyKanbanMonitorPane({ agencyId, projectId, onSelectTask, onTaskCreated }: AgencyKanbanMonitorPaneProps) {
   const { columns, steps, isLoading, refetch, agencyName } = useAgencyKanban(agencyId, { subscribeToVisibleTasks: true });
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -69,7 +70,7 @@ export function AgencyKanbanMonitorPane({ agencyId, onSelectTask, onTaskCreated 
   }, []);
 
   return (
-    <div style={rootStyle} aria-live="polite" aria-label={`Kanban da agência ${agencyName || 'Agência'}`}>
+    <section style={rootStyle} aria-live="polite" aria-label={`Kanban da agência ${agencyName || 'Agência'}`}>
       <div style={kanbanStyle}>
         {isLoading && steps.length === 0 && <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Carregando…</div>}
         {!isLoading && steps.length === 0 && (
@@ -91,6 +92,7 @@ export function AgencyKanbanMonitorPane({ agencyId, onSelectTask, onTaskCreated 
       <div style={taskFormBarStyle}>
         <AgencyTaskCreateForm
           agencyId={agencyId}
+          projectId={projectId}
           inline
           textareaRef={textareaRef}
           onLaunchAnimation={triggerLaunchAnimation}
@@ -102,6 +104,6 @@ export function AgencyKanbanMonitorPane({ agencyId, onSelectTask, onTaskCreated 
       </div>
 
       {flyAnimation && <TaskLaunchFlyAnimation text={flyAnimation.text} from={flyAnimation.from} to={flyAnimation.to} onDone={() => setFlyAnimation(null)} />}
-    </div>
+    </section>
   );
 }

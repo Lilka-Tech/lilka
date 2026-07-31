@@ -15,7 +15,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../../domain/entities/message.entity';
-import { AcpOrchestrationBridge } from './acp-orchestration-bridge';
+import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
 
@@ -127,7 +127,7 @@ export class AcpStreamAdapter {
     skills?: SkillWithFiles[];
     permittedMcps?: AcpPermittedMcp[];
     memoryContext?: string;
-    orchestration?: { canExitSubagency: boolean };
+    orchestration?: AcpOrchestrationSession;
     acpCommand?: string | null;
     acpArgs?: string | null;
     acpEnv?: string | null;
@@ -148,7 +148,7 @@ export class AcpStreamAdapter {
     const terminals = new Map<string, AcpTerminalHandle>();
     const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? []);
     const requestContext: AcpIncomingRequestContext = { clientCapabilities, workspaceCwd, terminals };
-    const orchestrationBridge = orchestration ? new AcpOrchestrationBridge(orchestration.canExitSubagency) : null;
+    const orchestrationBridge = orchestration ? new AcpOrchestrationBridge(orchestration) : null;
 
     const writeRequest = (method: string, requestParams: Record<string, unknown>): JsonRpcRequest => {
       const request: JsonRpcRequest = {
@@ -225,9 +225,17 @@ export class AcpStreamAdapter {
       }
 
       for (const intent of orchestrationBridge?.drain() ?? []) {
-        const chunk: MessageStreamChunk = { type: 'tool-call', toolName: intent.toolName, input: intent.input };
-        streamParts.push(chunk);
-        yield chunk;
+        const toolCallId = `acp-orchestration-${randomUUID()}`;
+        const callChunk: MessageStreamChunk = { type: 'tool-call', toolCallId, toolName: intent.toolName, input: intent.input };
+        const resultChunk: MessageStreamChunk = {
+          type: 'tool-result',
+          toolCallId,
+          toolName: intent.toolName,
+          output: intent.result,
+        };
+        streamParts.push(callChunk, resultChunk);
+        yield callChunk;
+        yield resultChunk;
       }
 
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: requestId++, method: 'session/close', params: { sessionId } })}\n`);

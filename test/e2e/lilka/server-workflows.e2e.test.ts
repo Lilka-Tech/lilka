@@ -99,13 +99,14 @@ describe('Lilka server workflows E2E', () => {
     expect(filesystemGroup?.slug).toBe('filesystem');
     expect(firstTool?.id).toBe(tools[0].id);
 
+    const commandProject = await trpc.projectRouter.createProject.mutate({ name: 'NVIDIA Commands E2E Project' });
     const command = await trpc.commandRouter.createCommand.mutate({
-      agentId: agent.id,
+      projectId: commandProject.id,
       name: 'NVIDIA Server E2E Command',
       description: 'Command endpoint coverage',
       inputTemplate: 'Validate {{input}} with NVIDIA model',
     });
-    const agentCommands = await trpc.commandRouter.queryCommandsByAgent.query({ agentId: agent.id });
+    const agentCommands = await trpc.commandRouter.queryCommands.query({ projectId: commandProject.id });
     const updatedCommand = await trpc.commandRouter.updateCommand.mutate({
       id: command.id,
       inputTemplate: 'Updated {{input}} with NVIDIA model',
@@ -222,7 +223,7 @@ describe('Lilka server workflows E2E', () => {
     expect(savedTheme.background?.texture).toBe('grid');
     expect(savedTheme.editor?.highlights?.cursor).toBe('#22c55e');
     expect(savedIcon.assets.ts).toBe('<svg />');
-    expect(savedCommand.agentId).toBe(agent.id);
+    expect(savedCommand.projectId).toBe(commandProject.id);
     expect(savedToolGroups.some((group) => group.slug === 'filesystem')).toBe(true);
     expect(savedTools.some((tool) => tool.group?.slug === 'filesystem')).toBe(true);
   });

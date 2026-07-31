@@ -1,141 +1,87 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { BrowseSessionEntity } from '@/server/lilka/browse-sessions/domain/entities/browse-session.entity';
+import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
+import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/memory.repository';
+import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import { TaskRevisionEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
-import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshotV2, ProjectSnapshotV2Schema } from '@/server/shared/schemas/project-snapshot.schema';
+import { redactProjectSnapshotText } from '@/server/shared/helpers/project-snapshot-security.helper';
+import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectRepository } from '../repositories/project.repository';
 import { HarnessRefResolverService } from '../services/harness-ref-resolver.service';
 
+const SECRET_PATTERN = /(?:api[_-]?key|secret|password|token|authorization|bearer|private[_-]?key|client[_-]?secret)\s*(?:=|:)/i;
+const isSafeText = (value: string) => !SECRET_PATTERN.test(value);
+const unique = <T>(items: T[]): T[] => [...new Set(items)];
+type PortableTaskEntity = TaskEntity & { status: TaskStatus.COMPLETED | TaskStatus.FAILED | TaskStatus.CANCELLED };
+
+/** Builds the portable, allowlisted V3 project package. Secret-bearing runtime configuration is intentionally absent. */
 @Injectable()
 export class BuildProjectSnapshotUseCase {
   constructor(
-    @InjectPinoLogger(BuildProjectSnapshotUseCase.name)
-    private readonly logger: PinoLogger,
+    @InjectPinoLogger(BuildProjectSnapshotUseCase.name) private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly agentRepository: AgentRepository,
     private readonly agencyRepository: AgencyRepository,
     private readonly memoryRepository: MemoryRepository,
     private readonly conversationRepository: ConversationRepository,
+    private readonly commandRepository: CommandRepository,
     private readonly mcpRepository: McpRepository,
     private readonly skillRepository: SkillRepository,
-    private readonly harnessRefResolver: HarnessRefResolverService,
+    private readonly harnessRefs: HarnessRefResolverService,
+    @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
+    @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
+    @InjectRepository(TaskRevisionEntity) private readonly revisions: Repository<TaskRevisionEntity>,
+    @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
+    @InjectRepository(BrowseSessionEntity) private readonly browserSessions: Repository<BrowseSessionEntity>,
+    @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
+    @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
+    @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
   ) {}
 
-  async execute(projectId: string): Promise<ProjectSnapshotV2> {
-    this.logger.info(`Building project snapshot V2 for ${projectId}`);
-
+  async execute(projectId: string): Promise<ProjectSnapshot> {
     const project = await this.projectRepository.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
-
-    const linkedAgentIds = project.linkedAgentIds ?? [];
-    const linkedAgencyIds = project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : []);
-
-    // --- Collect agents with full relations ---
-    const agentEntities = await this.agentRepository.findAgentsByIds(linkedAgentIds as UUID[]);
-
-    // --- Deduplicate providers & models from agents ---
-    const providerMap = new Map<string, { id: string; name: string; baseUrl: string; authFields?: Array<{ name: string }> }>();
-    const modelMap = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        providerId?: string;
-        provider?: { id: string };
-        supportsTools: boolean;
-        supportsStreaming: boolean;
-        contextWindow?: number | null;
-        inputModalities?: string[] | null;
-        outputModalities?: string[] | null;
-        openRouterId?: string | null;
-      }
-    >();
-
-    for (const agent of agentEntities) {
-      const model = agent.model;
-      if (!model) continue;
-      if (!modelMap.has(model.id)) {
-        modelMap.set(model.id, model);
-      }
-      const provider = model.provider;
-      if (provider && !providerMap.has(provider.id)) {
-        providerMap.set(provider.id, provider);
-      }
-    }
-
-    // --- Collect MCPs & Skills ---
-    const allMcps = await this.mcpRepository.findAll();
-    const allSkills = await this.skillRepository.findAll();
-
-    // --- Build refs ---
-    const providerRefs = new Map<string, string>();
-    const providers = await Promise.all(
-      [...providerMap.values()].map(async (p) => {
-        const ref = buildHarnessRef('provider', p.id);
-        providerRefs.set(p.id, ref);
-        return { ref, name: p.name, baseUrl: p.baseUrl, authFieldNames: (p.authFields ?? []).map((f) => f.name) };
-      }),
+    const agents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
+    const agencies = await this.agencyRepository.findAgenciesByIds(
+      (project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : [])) as UUID[],
     );
-
-    const modelRefs = new Map<string, string>();
-    const models = await Promise.all(
-      [...modelMap.values()].map(async (m) => {
-        const ref = buildHarnessRef('model', m.id);
-        modelRefs.set(m.id, ref);
-        const pid = m.providerId ?? m.provider?.id ?? '';
-        return {
-          ref,
-          name: m.name,
-          providerRef: providerRefs.get(pid) ?? '',
-          supportsTools: m.supportsTools,
-          supportsStreaming: m.supportsStreaming,
-          contextWindow: m.contextWindow ?? null,
-          inputModalities: m.inputModalities ?? null,
-          outputModalities: m.outputModalities ?? null,
-          openRouterId: m.openRouterId ?? null,
-        };
-      }),
+    const permittedMcpIds = unique(
+      agents.flatMap((agent) => (agent.toolCallPermissions ?? []).flatMap((permission) => (permission.mcpId ? [permission.mcpId] : []))),
     );
-
-    const mcpRefs = new Map<string, string>();
-    const mcps = allMcps.map((mcp) => {
-      const ref = buildHarnessRef('mcp', mcp.id);
-      mcpRefs.set(mcp.id, ref);
-      return {
-        ref,
-        name: mcp.name,
-        transport: mcp.transport,
-        command: mcp.command ?? null,
-        args: mcp.args ?? null,
-        url: mcp.url ?? null,
-        envKeys: Object.keys(mcp.envData ?? {}),
-        tools: (mcp.tools ?? []).map((t) => ({ name: t.name, description: t.description, parametersSchema: t.parametersSchema })),
-      };
-    });
-
-    const skillRefs = new Map<string, string>();
-    const skills = allSkills.map((skill) => {
-      const ref = buildHarnessRef('skill', skill.id);
-      skillRefs.set(skill.id, ref);
-      return { ref, name: skill.name, description: skill.description, files: (skill.files ?? []).map((f) => ({ path: f.path, content: f.content })) };
-    });
-
-    // --- Serialize agents V2 ---
-    const agents = await Promise.all(
-      agentEntities.map(async (agent) => {
-        const ref = await this.harnessRefResolver.getOrCreateHarnessRef(projectId, 'agent', agent.id);
-        const modelRef = agent.model ? (modelRefs.get(agent.model.id) ?? null) : null;
-        const toolPermissionRefs = (agent.toolCallPermissions ?? []).flatMap((p) => (p.toolId ? [buildHarnessRef('tool', p.toolId)] : []));
-        const agentMcpRefs = (agent.toolCallPermissions ?? []).flatMap((p) => (p.mcpId ? [mcpRefs.get(p.mcpId) ?? ''] : [])).filter(Boolean);
-
+    const permittedSkillIds = unique(
+      agents.flatMap((agent) => (agent.toolCallPermissions ?? []).flatMap((permission) => (permission.skillId ? [permission.skillId] : []))),
+    );
+    const [permittedMcps, projectMcps, permittedSkills, projectSkills] = await Promise.all([
+      this.mcpRepository.findByIds(permittedMcpIds),
+      this.mcpRepository.findByOriginProjectId(projectId as UUID),
+      this.skillRepository.findByIds(permittedSkillIds),
+      this.skillRepository.findByOriginProjectId(projectId),
+    ]);
+    const mcpsById = new Map([...permittedMcps, ...projectMcps].map((mcp) => [mcp.id, mcp]));
+    const skillsById = new Map([...permittedSkills, ...projectSkills].map((skill) => [skill.id, skill]));
+    const agentRefs = new Map<string, string>();
+    const serializedAgents = await Promise.all(
+      agents.map(async (agent) => {
+        const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'agent', agent.id);
+        agentRefs.set(agent.id, ref);
         return {
           ref,
           name: agent.name,
@@ -143,108 +89,257 @@ export class BuildProjectSnapshotUseCase {
           emoji: agent.emoji ?? null,
           type: agent.type,
           systemPrompt: agent.systemPrompt ?? null,
-          acpCommand: agent.acpCommand ?? null,
-          acpArgs: agent.acpArgs ?? null,
-          acpEnv: agent.acpEnv ?? null,
-          acpOptions: agent.acpOptions ?? null,
           toolUseMode: agent.toolUseMode,
           skillUseMode: agent.skillUseMode,
           mcpUseMode: agent.mcpUseMode,
-          modelRef,
+          modelRequirement: agent.model
+            ? {
+                displayName: agent.model.name,
+                supportsTools: agent.model.supportsTools,
+                supportsStreaming: agent.model.supportsStreaming,
+                minimumContextWindow: agent.model.contextWindow ?? null,
+                inputModalities: agent.model.inputModalities ?? [],
+                outputModalities: agent.model.outputModalities ?? [],
+              }
+            : null,
           temperature: agent.temperature ?? null,
           topP: agent.topP ?? null,
           presencePenalty: agent.presencePenalty ?? null,
           frequencyPenalty: agent.frequencyPenalty ?? null,
           reasoningEffort: agent.reasoningEffort ?? null,
-          toolPermissionRefs,
-          mcpRefs: agentMcpRefs,
-          skillRefs: [],
+          // Internal tools are process-local capabilities. They are deliberately not advertised as portable permissions.
+          toolPermissionRefs: [],
+          mcpRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
+            permission.mcpId && mcpsById.has(permission.mcpId) ? [buildHarnessRef('mcp', permission.mcpId)] : [],
+          ),
+          skillRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
+            permission.skillId && skillsById.has(permission.skillId) ? [buildHarnessRef('skill', permission.skillId)] : [],
+          ),
         };
       }),
     );
-
-    // --- Agencies ---
-    const agencyEntities = await this.agencyRepository.findAgenciesByIds(linkedAgencyIds as UUID[]);
-    const agencies = await Promise.all(
-      agencyEntities.map(async (agency) => {
-        const ref = await this.harnessRefResolver.getOrCreateHarnessRef(projectId, 'agency', agency.id);
-        return { ref, name: agency.name, description: agency.description, emoji: agency.emoji ?? null };
-      }),
-    );
-
-    // --- Memories ---
-    const memories = await this.memoryRepository.queryMemories({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
-    const scopeSetting = await this.memoryRepository.findScopeSetting({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
-    const memoryEntries = await Promise.all(
-      memories.map(async (m) => ({
-        ref: await this.harnessRefResolver.getOrCreateHarnessRef(projectId, 'memory', m.id),
-        title: m.title,
-        content: m.content,
-        tags: m.tags ?? null,
-        active: m.active,
-        source: m.source ?? null,
-        updatedAt: m.updatedAt.toISOString(),
+    const serializedCommands = await Promise.all(
+      (await this.commandRepository.findAllCommands(projectId)).map(async (command) => ({
+        ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'command', command.id),
+        name: command.name,
+        description: command.description,
+        inputTemplate: command.inputTemplate ? redactProjectSnapshotText(command.inputTemplate) : null,
       })),
     );
-
-    // --- Conversations ---
+    const agencyRefs = new Map<string, string>();
+    const serializedAgencies = await Promise.all(
+      agencies.map(async (agency) => {
+        const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'agency', agency.id);
+        agencyRefs.set(agency.id, ref);
+        const detailed = await this.agencyRepository.findById(agency.id);
+        const stepRefs = new Map((detailed.steps ?? []).map((s) => [s.id, buildHarnessRef('tool', s.id)]));
+        return {
+          ref,
+          name: detailed.name,
+          description: detailed.description,
+          emoji: detailed.emoji ?? null,
+          outputFormat: detailed.outputFormat,
+          steps: (detailed.steps ?? []).map((s) => ({
+            ref: stepRefs.get(s.id) ?? buildHarnessRef('tool', s.id),
+            name: s.name,
+            description: s.description ?? null,
+            order: s.order,
+            stepKind: s.stepKind,
+            agentRef: s.agentId ? (agentRefs.get(s.agentId) ?? null) : null,
+            subAgencyRef: s.subAgencyId ? (agencyRefs.get(s.subAgencyId) ?? null) : null,
+            allowedNextStepRefs: (s.allowedNextStepIds ?? []).map((id) => stepRefs.get(id as UUID)).filter((x): x is string => Boolean(x)),
+            maxRetries: s.maxRetries,
+            parentRef: s.parentId ? (stepRefs.get(s.parentId) ?? null) : null,
+          })),
+        };
+      }),
+    );
+    const mcps = [...mcpsById.values()].map((m) => ({
+      ref: buildHarnessRef('mcp', m.id),
+      name: m.name,
+      tools: (m.tools ?? []).map((t) => ({ name: t.name, description: t.description, parametersSchema: t.parametersSchema })),
+    }));
+    const skills = [...skillsById.values()].map((s) => ({
+      ref: buildHarnessRef('skill', s.id),
+      name: s.name,
+      description: s.description,
+      files: (s.files ?? []).filter((f) => isSafeText(f.content)).map((f) => ({ path: f.path, content: f.content })),
+    }));
+    const memories = await this.memoryRepository.queryMemories({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
+    const scopeSetting = await this.memoryRepository.findScopeSetting({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
     const conversations = await this.conversationRepository.findAllByProjectId(projectId as UUID);
     const conversationItems = await Promise.all(
       conversations.map(async (c) => {
         const full = await this.conversationRepository.findConversationById(c.id);
-        const cRef = await this.harnessRefResolver.getOrCreateHarnessRef(projectId, 'conversation', c.id);
-        const targetRef = full.targetId
-          ? full.kind === ConversationKind.AGENCY
-            ? await this.harnessRefResolver.getOrCreateHarnessRef(projectId, 'agency', full.targetId)
-            : await this.harnessRefResolver.getOrCreateHarnessRef(projectId, 'agent', full.targetId)
-          : null;
-        const messages = (full.messages ?? []).map((msg) => ({
-          ref: buildHarnessRef('message', msg.id),
-          role: msg.role,
-          content: msg.content,
-          input: msg.input ?? null,
-          output: msg.output ?? null,
-          createdAt: msg.createdAt.toISOString(),
-        }));
         return {
-          ref: cRef,
+          ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'conversation', c.id),
           title: full.title,
           kind: full.kind,
           surface: full.surface,
-          targetRef,
+          targetRef: full.targetId ? ((full.kind === ConversationKind.AGENCY ? agencyRefs.get(full.targetId) : agentRefs.get(full.targetId)) ?? null) : null,
           targetName: full.targetName ?? null,
           pinned: full.pinned ?? false,
           updatedAt: full.updatedAt.toISOString(),
-          messages,
+          messages: (full.messages ?? []).map((m) => ({
+            ref: buildHarnessRef('message', m.id),
+            role: m.role,
+            content: m.content,
+            input: m.input ?? null,
+            output: m.output ?? null,
+            createdAt: m.createdAt.toISOString(),
+          })),
         };
       }),
     );
-
-    const snapshot: ProjectSnapshotV2 = {
+    // Shared packages contain history only. Live/pending work must never be resumed on a recipient machine.
+    const tasks = (await this.tasks.find({ where: { projectId } })).filter(
+      (task): task is PortableTaskEntity => task.status === TaskStatus.COMPLETED || task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED,
+    );
+    const taskRefs = new Map(tasks.map((t) => [t.id, buildHarnessRef('tool', t.id)]));
+    const traces = await this.traces.find({ where: { projectId } });
+    const traceRefs = new Map(traces.map((t) => [t.id, buildHarnessRef('tool', t.id)]));
+    const taskIds = tasks.map((t) => t.id);
+    const comments = taskIds.length ? await this.comments.createQueryBuilder('comment').where('comment.taskId IN (:...taskIds)', { taskIds }).getMany() : [];
+    const revisions = taskIds.length
+      ? await this.revisions.createQueryBuilder('revision').where('revision.taskId IN (:...taskIds)', { taskIds }).getMany()
+      : [];
+    const snapshot: ProjectSnapshot = {
       schemaVersion: PROJECT_SNAPSHOT_VERSION,
       meta: {
         name: project.name,
         emoji: project.emoji ?? null,
         description: project.description ?? null,
         visibility: project.visibility,
-        linkedAgentRefs: agents.map((a) => a.ref),
-        linkedAgencyRefs: agencies.map((a) => a.ref),
+        linkedAgentRefs: serializedAgents.map((a) => a.ref),
+        linkedAgencyRefs: serializedAgencies.map((a) => a.ref),
         remoteVersion: project.remoteVersion,
       },
-      providers,
-      models,
-      mcps,
-      skills,
-      harness: { agents, agencies },
+      harness: { agents: serializedAgents, agencies: serializedAgencies, commands: serializedCommands, mcps, skills },
       memories: {
-        entries: memoryEntries,
+        entries: await Promise.all(
+          memories.map(async (m) => ({
+            ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'memory', m.id),
+            title: m.title,
+            content: m.content,
+            tags: m.tags ?? null,
+            active: m.active,
+            source: m.source ?? null,
+            updatedAt: m.updatedAt.toISOString(),
+          })),
+        ),
         scopeSetting: scopeSetting
-          ? { enabled: scopeSetting.enabled, maxContextEntries: scopeSetting.maxContextEntries, config: scopeSetting.config ?? null }
+          ? { enabled: scopeSetting.enabled, maxContextEntries: scopeSetting.maxContextEntries, config: sanitizeObject(scopeSetting.config) }
           : null,
       },
       conversations: { items: conversationItems },
+      tasks: {
+        items: tasks.map((t) => ({
+          ref: taskRefs.get(t.id) ?? buildHarnessRef('tool', t.id),
+          type: t.type,
+          status: t.status,
+          input: t.input ?? null,
+          output: t.output ?? null,
+          agencyRef: t.agencyId ? (agencyRefs.get(t.agencyId) ?? null) : null,
+          traceRef: t.debugTraceId ? (traceRefs.get(t.debugTraceId) ?? null) : null,
+          lineageRef: t.workspaceLineageId ? buildHarnessRef('tool', t.workspaceLineageId) : null,
+          revisionRef: t.taskRevisionId ? buildHarnessRef('tool', t.taskRevisionId) : null,
+          createdAt: t.createdAt.toISOString(),
+          updatedAt: t.updatedAt.toISOString(),
+        })),
+        revisions: revisions.map((r) => ({
+          ref: buildHarnessRef('tool', r.id),
+          taskRef: taskRefs.get(r.taskId) ?? buildHarnessRef('tool', r.taskId),
+          lineageRef: buildHarnessRef('tool', r.lineageId),
+          baseSha: r.baseSha,
+          headSha: r.headSha,
+          branch: r.branch,
+          changedFiles: r.changedFiles ?? [],
+          executionStatus: r.executionStatus,
+          reviewStatus: r.reviewStatus,
+          createdAt: r.createdAt.toISOString(),
+        })),
+        comments: comments.map((c) => ({
+          ref: buildHarnessRef('tool', c.id),
+          taskRef: taskRefs.get(c.taskId) ?? buildHarnessRef('tool', c.taskId),
+          lineageRef: c.lineageId ? buildHarnessRef('tool', c.lineageId) : null,
+          type: c.type,
+          authorType: c.authorType,
+          authorName: c.authorName ?? null,
+          body: c.body,
+          evidence: (c.evidence ?? []).map((e) => ({ kind: e.kind, ref: e.ref, label: e.label })),
+          createdAt: c.createdAt.toISOString(),
+        })),
+        traces: traces.map((t) => ({
+          ref: traceRefs.get(t.id) ?? buildHarnessRef('tool', t.id),
+          taskRef: t.taskId ? (taskRefs.get(t.taskId) ?? null) : null,
+          conversationRef: t.conversationId ? buildHarnessRef('conversation', t.conversationId) : null,
+          status: t.status,
+          createdAt: t.createdAt.toISOString(),
+          completedAt: t.completedAt?.toISOString() ?? null,
+        })),
+      },
+      browserSessions: (await this.browserSessions.find({ where: { projectId } })).map((s) => ({
+        ref: buildHarnessRef('tool', s.id),
+        name: s.name,
+        headless: s.headless,
+        defaultForProject: s.defaultForScope,
+        updatedAt: s.updatedAt.toISOString(),
+      })),
+      recordings: (await this.recordings.find({ where: { projectId } })).map((r) => ({
+        ref: buildHarnessRef('tool', r.id),
+        name: r.name,
+        filename: localFilename(r.filename),
+        durationMs: r.durationMs,
+        fileSize: r.fileSize,
+        sources: r.sources ?? [],
+        createdAt: r.createdAt.toISOString(),
+      })),
+      triggers: (await this.triggers.find())
+        .filter((t) => t.projectId === projectId || (t.agencyId && agencyRefs.has(t.agencyId)) || (t.agentId && agentRefs.has(t.agentId)))
+        .map((t) => ({
+          ref: buildHarnessRef('tool', t.id),
+          type: t.type,
+          name: t.name,
+          agencyRef: t.agencyId ? (agencyRefs.get(t.agencyId) ?? null) : null,
+          agentRef: t.agentId ? (agentRefs.get(t.agentId) ?? null) : null,
+          isActive: t.isActive,
+          filePattern: relativePattern(t.filePattern),
+          cronExpression: t.cronExpression,
+          timezone: t.timezone,
+          resumePrompt: t.resumePrompt,
+        })),
+      improvements: (await this.improvements.find())
+        .filter((i) => i.projectId === projectId || (i.targetId && (agentRefs.has(i.targetId) || agencyRefs.has(i.targetId))))
+        .map((i) => ({
+          ref: buildHarnessRef('tool', i.id),
+          targetType: i.targetType,
+          targetRef: i.targetId ? (agentRefs.get(i.targetId) ?? agencyRefs.get(i.targetId) ?? null) : null,
+          title: i.title,
+          rationale: i.rationale,
+          proposedChange: sanitizeObject(i.proposedChange),
+          validationPlan: i.validationPlan,
+          riskAssessment: i.riskAssessment,
+          status: i.status,
+          createdAt: i.createdAt.toISOString(),
+          updatedAt: i.updatedAt.toISOString(),
+        })),
     };
-
-    return ProjectSnapshotV2Schema.parse(snapshot);
+    this.logger.info(`Built safe V3 project snapshot for ${projectId}`);
+    return ProjectSnapshotSchema.parse(snapshot);
   }
+}
+
+function sanitizeObject(value: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+  if (!value) return null;
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      ([key, val]) => !/api[_-]?key|secret|token|password|authorization|credential/i.test(key) && (typeof val !== 'string' || isSafeText(val)),
+    ),
+  );
+}
+function relativePattern(pattern: string | null): string | null {
+  return pattern && !pattern.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(pattern) ? pattern : null;
+}
+function localFilename(value: string): string {
+  return value.split(/[\\/]/).filter(Boolean).at(-1) ?? 'recording';
 }

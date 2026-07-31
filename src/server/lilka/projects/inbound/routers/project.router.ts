@@ -34,7 +34,7 @@ import {
   type UpdateProjectInput,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { toProjectDetailResponse, toProjectListResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
-import { ProjectSnapshotV2Schema } from '@/server/shared/schemas/project-snapshot.schema';
+import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
 import { AddConversationToProjectUseCase } from '../../domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from '../../domain/use-cases/apply-project-snapshot.use-case';
@@ -162,7 +162,7 @@ export class ProjectRouter {
     return this.toProjectDetail(project);
   }
 
-  @Query({ input: BuildProjectSnapshotInputSchema, output: ProjectSnapshotV2Schema })
+  @Query({ input: BuildProjectSnapshotInputSchema, output: ProjectSnapshotSchema })
   async buildProjectSnapshot(@Input() data: { projectId: string }) {
     this.logger.info(`Building snapshot for project ${data.projectId}`);
     return this.buildProjectSnapshotUseCase.execute(data.projectId);

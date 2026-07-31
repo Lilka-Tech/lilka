@@ -16,7 +16,7 @@ const publicProcedure = t.procedure;
 import { BrowseAgencyCatalogInputSchema, BrowseAgencyCatalogOutputSchema, PublishAgencyInputSchema, AgencyCatalogEntryOutputSchema, AgencyCatalogEntryIdInputSchema } from "../../../server/api/agency-catalog/inbound/routers/../dtos/agency-catalog.dto";
 import { AppearanceThemePayloadSchema, AppearanceThemeResponseSchema, AppearanceIconPayloadSchema, AppearanceIconResponseSchema, BrowseAppearanceInputSchema, AppearanceCatalogListingOutputSchema } from "../../../server/api/appearance/inbound/routers/../dtos/appearance.dto";
 import { SignInWithGoogleInputSchema, AuthSessionResponseSchema, RefreshAuthSessionInputSchema, SignOutInputSchema, SignOutResponseSchema } from "../../../server/api/auth/inbound/routers/../dtos/auth.dto";
-import { CreateProjectInputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, DeleteProjectInputSchema, MutationSuccessResponseSchema, JoinByInviteInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
+import { CreateProjectInputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, DeleteProjectInputSchema, MutationSuccessResponseSchema, JoinByInviteInputSchema, ProjectIdInputSchema, CreatedProjectInviteOutputSchema, ProjectInviteOutputSchema, RevokeProjectInviteInputSchema, RotateProjectInviteInputSchema, ProjectMemberOutputSchema, ManageProjectMemberInputSchema, RemoveProjectMemberInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
 import { SearchSkillsInputSchema, SkillCatalogListingOutputSchema, PublishSkillInputSchema, SkillCatalogEntryOutputSchema, DownloadSkillInputSchema } from "../../../server/api/skill-catalog/inbound/routers/../dtos/skill-catalog.dto";
 import { UserResponseSchema, UpdateProfileInputSchema, SellerProfileInputSchema, SellerProfileResponseSchema, UserPreferencesResponseSchema, UpdatePreferencesInputSchema } from "../../../server/api/users/inbound/routers/../dtos/user.dto";
 
@@ -116,6 +116,34 @@ const appRouter = t.router({
     joinByInvite: publicProcedure
       .input(JoinByInviteInputSchema)
       .output(ProjectOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createProjectInvite: publicProcedure
+      .input(ProjectIdInputSchema)
+      .output(CreatedProjectInviteOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listProjectInvites: publicProcedure
+      .input(ProjectIdInputSchema)
+      .output(ProjectInviteOutputSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    revokeProjectInvite: publicProcedure
+      .input(RevokeProjectInviteInputSchema)
+      .output(MutationSuccessResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    rotateProjectInvite: publicProcedure
+      .input(RotateProjectInviteInputSchema)
+      .output(CreatedProjectInviteOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listProjectMembers: publicProcedure
+      .input(ProjectIdInputSchema)
+      .output(ProjectMemberOutputSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setProjectMemberRole: publicProcedure
+      .input(ManageProjectMemberInputSchema)
+      .output(MutationSuccessResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    removeProjectMember: publicProcedure
+      .input(RemoveProjectMemberInputSchema)
+      .output(MutationSuccessResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     syncProject: publicProcedure
       .input(SyncProjectInputSchema)

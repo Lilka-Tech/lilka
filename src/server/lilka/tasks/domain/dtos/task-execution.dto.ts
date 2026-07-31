@@ -35,6 +35,7 @@ export const TaskExecutionEventSchema = z.object({
   maxRetries: z.number().optional(),
   allowedNextStepIds: z.array(z.string()).optional(),
   task: z.unknown().optional(),
+  terminalOutcome: z.unknown().optional(),
   createdAt: z.string(),
 });
 

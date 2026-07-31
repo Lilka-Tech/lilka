@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'bun:test';
 import { AppearanceThemeEntity } from '@/server/lilka/appearance-themes/domain/entities/appearance-theme.entity';
-import { LilkaDarkAppearanceThemeData } from '@/server/lilka/appearance-themes/outbound/seed/lilka-dark-appearance-theme.data';
+import { SolarizedAppearanceThemeData } from '@/server/lilka/appearance-themes/outbound/seed/lilka-dark-appearance-theme.data';
 
-describe('LilkaDarkAppearanceThemeData', () => {
-  it('defines a Cursor/Vercel-inspired dark palette with full metadata', () => {
-    const theme = new LilkaDarkAppearanceThemeData().create();
+describe('SolarizedAppearanceThemeData', () => {
+  it('defines the purple Solarized palette with full metadata', () => {
+    const theme = new SolarizedAppearanceThemeData().create();
 
-    expect(theme.name).toBe(AppearanceThemeEntity.DARK_NAME);
-    expect(theme.tokens?.['--lk-bg']).toBe('#0a0a0a');
-    expect(theme.tokens?.['--lk-accent']).toBe('#0070f3');
+    expect(theme.name).toBe(AppearanceThemeEntity.SOLARIZED_NAME);
+    expect(theme.tokens?.['--lk-bg']).toBe('#282a36');
+    expect(theme.tokens?.['--lk-accent']).toBe('#bd93f9');
     expect(theme.editor?.colors).toMatchObject({
-      'editor.background': '#181818',
-      'editor.foreground': '#d4d4d4',
+      'editor.background': '#282a36',
+      'editor.foreground': '#f8f8f2',
     });
     expect(theme.preview).toEqual({
-      background: '#0a0a0a',
-      foreground: '#ededed',
-      accent: '#0070f3',
+      background: '#282a36',
+      foreground: '#f8f8f2',
+      accent: '#bd93f9',
     });
   });
 });

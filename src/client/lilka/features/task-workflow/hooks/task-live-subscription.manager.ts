@@ -14,6 +14,13 @@ type TaskSubscriptionEntry = {
   messageRetries?: number;
 };
 
+type AgencySubscriptionEntry = {
+  listeners: Set<EventListener>;
+  unsubscribe: (() => void) | null;
+  lastSequence: number;
+  retries: number;
+};
+
 export function isTaskLiveStatus(status: string | null | undefined): boolean {
   return status === 'running' || status === 'pending';
 }
@@ -26,6 +33,18 @@ export function isTerminalExecutionEvent(event: Record<string, unknown>): boolea
 
 class TaskLiveSubscriptionManager {
   private readonly entries = new Map<string, TaskSubscriptionEntry>();
+  private readonly agencyEntries = new Map<string, AgencySubscriptionEntry>();
+
+  subscribeAgencyExecution(agencyId: string, listener: EventListener): () => void {
+    const entry = this.ensureAgencyEntry(agencyId);
+    entry.listeners.add(listener);
+    this.ensureAgencySubscription(agencyId, entry);
+
+    return () => {
+      entry.listeners.delete(listener);
+      if (entry.listeners.size === 0) this.teardownAgencyEntry(agencyId);
+    };
+  }
 
   subscribeExecution(taskId: string, listener: EventListener): () => void {
     const entry = this.ensureEntry(taskId);
@@ -71,6 +90,39 @@ class TaskLiveSubscriptionManager {
     };
     this.entries.set(taskId, created);
     return created;
+  }
+
+  private ensureAgencyEntry(agencyId: string): AgencySubscriptionEntry {
+    const existing = this.agencyEntries.get(agencyId);
+    if (existing) return existing;
+    const created: AgencySubscriptionEntry = { listeners: new Set(), unsubscribe: null, lastSequence: 0, retries: 0 };
+    this.agencyEntries.set(agencyId, created);
+    return created;
+  }
+
+  private ensureAgencySubscription(agencyId: string, entry: AgencySubscriptionEntry): void {
+    if (entry.unsubscribe) return;
+    const subscription = trpcClient.taskRouter.subscribeAgencyTaskExecutionEvents.subscribe(
+      { agencyId, fromSequence: entry.lastSequence },
+      {
+        onData: (raw) => {
+          const event = raw as Record<string, unknown>;
+          entry.retries = 0;
+          const sequence = typeof event.sequence === 'number' ? event.sequence : null;
+          if (sequence !== null) entry.lastSequence = Math.max(entry.lastSequence, sequence);
+          for (const listener of entry.listeners) listener(event);
+        },
+        onError: () => {
+          entry.unsubscribe = null;
+          const delay = Math.min(1000 * 2 ** entry.retries, 30_000);
+          entry.retries += 1;
+          setTimeout(() => {
+            if (entry.listeners.size > 0) this.ensureAgencySubscription(agencyId, entry);
+          }, delay);
+        },
+      },
+    );
+    entry.unsubscribe = () => subscription.unsubscribe();
   }
 
   private ensureExecutionSubscription(taskId: string, entry: TaskSubscriptionEntry): void {
@@ -159,6 +211,13 @@ class TaskLiveSubscriptionManager {
     if (entry.executionListeners.size === 0 && entry.messageListeners.size === 0) {
       this.entries.delete(taskId);
     }
+  }
+
+  private teardownAgencyEntry(agencyId: string): void {
+    const entry = this.agencyEntries.get(agencyId);
+    if (!entry) return;
+    entry.unsubscribe?.();
+    this.agencyEntries.delete(agencyId);
   }
 }
 

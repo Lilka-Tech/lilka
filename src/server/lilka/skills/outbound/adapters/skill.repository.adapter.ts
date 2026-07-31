@@ -54,6 +54,11 @@ export class SkillRepositoryAdapter implements SkillRepository {
     return result;
   }
 
+  async findByOriginProjectId(projectId: string): Promise<SkillWithFiles[]> {
+    const skills = await this.repo.find({ where: { originProjectId: projectId }, relations: ['group'] });
+    return this.hydrateFilesForMany(skills);
+  }
+
   async findByName(name: string): Promise<SkillWithFiles | null> {
     this.logger.info(`input=${name}`);
     const skill = await this.repo.findOne({ where: { name }, relations: ['group'] });

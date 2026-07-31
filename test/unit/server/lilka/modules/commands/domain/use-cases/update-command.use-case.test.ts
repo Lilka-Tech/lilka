@@ -4,6 +4,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 
 const loggerStub = { info: () => {} } as any;
 const commandId = '00000000-0000-0000-0000-000000000205' as UUID;
+const projectId = '00000000-0000-0000-0000-000000000405' as UUID;
 
 describe('UpdateCommandUseCase', () => {
   it('updates a command via repository', async () => {
@@ -11,7 +12,8 @@ describe('UpdateCommandUseCase', () => {
     let updatedData: any;
 
     const repository = {
-      updateCommand: async (id: UUID, data: any) => {
+      updateCommand: async (scopeProjectId: UUID, id: UUID, data: any) => {
+        expect(scopeProjectId).toBe(projectId);
         updatedId = id;
         updatedData = data;
         return { id, ...data };
@@ -20,7 +22,7 @@ describe('UpdateCommandUseCase', () => {
 
     const useCase = new UpdateCommandUseCase(loggerStub, repository);
 
-    const result = await useCase.execute(commandId, { name: 'new' });
+    const result = await useCase.execute(projectId, commandId, { name: 'new' });
     expect(updatedId).toBe(commandId);
     expect(updatedData.name).toBe('new');
     expect(result.id).toBe(commandId);

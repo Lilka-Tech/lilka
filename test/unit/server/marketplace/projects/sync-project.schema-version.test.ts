@@ -34,7 +34,24 @@ describe('SyncProjectUseCase schemaVersion validation', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('syncs valid schemaVersion 1 snapshots for members', async () => {
+  it('rejects the removed V1 package format', async () => {
+    const repository = {
+      findById: async () => {
+        throw new Error('should not load project');
+      },
+    } as any;
+    const useCase = new SyncProjectUseCase(logger, repository);
+
+    await expect(
+      useCase.execute('user-1', {
+        id: 'project-1',
+        version: 1,
+        snapshot: { ...EMPTY_PROJECT_SNAPSHOT, schemaVersion: 1 } as any,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('syncs only the current snapshot schema for members', async () => {
     const repository = {
       findById: async () => ({ id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT }),
       findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),

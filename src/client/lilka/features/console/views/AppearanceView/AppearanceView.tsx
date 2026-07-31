@@ -23,7 +23,7 @@ const TABS: TopBarTabDef[] = [
 const responsiveManagerGridStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 14,
+  gap: 20,
   minWidth: 0,
 };
 
@@ -75,15 +75,15 @@ const colorTextInputStyle: CSSProperties = {
 const listBodyStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 6,
-  padding: 10,
+  gap: 8,
+  padding: 12,
   minWidth: 0,
 };
 
 const listItemStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
-  padding: 10,
+  padding: 12,
   minWidth: 0,
 };
 
@@ -257,10 +257,10 @@ function ThemeListItem({
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
         <ThemePreview theme={theme} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div title={theme.label} style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div title={theme.label} style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {theme.label}
           </div>
-          <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {sourceLabel(theme.sourceExtensionId)}
           </div>
         </div>
@@ -312,10 +312,10 @@ function IconThemeListItem({
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
         <Icon name="File" size="sm" style={{ color: 'var(--lk-accent)' }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div title={theme.label} style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div title={theme.label} style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {theme.label}
           </div>
-          <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {sourceLabel(theme.sourceExtensionId)}
           </div>
         </div>
@@ -380,7 +380,7 @@ function ThemeSurfaceEditorBody({
   const canSave = Boolean(draft.name.trim() && draft.semver.trim()) && !busy;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={helperTextStyle}>Edite o tema local que será salvo para Code e Cowork. Nome e versão são obrigatórios.</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
         <label style={fieldLabelStyle}>

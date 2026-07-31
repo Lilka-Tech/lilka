@@ -1,0 +1,26 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ProjectRepository } from '../repositories/project.repository';
+
+@Injectable()
+export class ManageProjectMemberUseCase {
+  constructor(private readonly repository: ProjectRepository) {}
+
+  private async assertOwner(ownerId: string, projectId: string) {
+    const project = await this.repository.findById(projectId);
+    if (!project) throw new NotFoundException('Project not found');
+    if (project.ownerId !== ownerId) throw new ForbiddenException('Only the owner can manage project members');
+    return project;
+  }
+
+  async setRole(ownerId: string, projectId: string, memberId: string, role: 'editor' | 'viewer'): Promise<void> {
+    await this.assertOwner(ownerId, projectId);
+    if (memberId === ownerId) throw new BadRequestException('The owner role cannot be changed');
+    if (!(await this.repository.updateMemberRole(projectId, memberId, role))) throw new NotFoundException('Member not found');
+  }
+
+  async remove(ownerId: string, projectId: string, memberId: string): Promise<void> {
+    await this.assertOwner(ownerId, projectId);
+    if (memberId === ownerId) throw new BadRequestException('The owner cannot be removed');
+    if (!(await this.repository.removeMember(projectId, memberId))) throw new NotFoundException('Member not found');
+  }
+}

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryDeepPartialEntity, Repository } from 'typeorm';
+import { IsNull, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { ProjectEntity } from '../../domain/entities/project.entity';
+import { ProjectInviteEntity } from '../../domain/entities/project-invite.entity';
 import { ProjectMemberEntity } from '../../domain/entities/project-member.entity';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
 
@@ -12,16 +13,14 @@ export class TypeOrmProjectRepository extends ProjectRepository {
     private readonly projectRepo: Repository<ProjectEntity>,
     @InjectRepository(ProjectMemberEntity)
     private readonly memberRepo: Repository<ProjectMemberEntity>,
+    @InjectRepository(ProjectInviteEntity)
+    private readonly inviteRepo: Repository<ProjectInviteEntity>,
   ) {
     super();
   }
 
   async findById(id: string): Promise<ProjectEntity | null> {
     return this.projectRepo.findOne({ where: { id } });
-  }
-
-  async findByInviteCode(code: string): Promise<ProjectEntity | null> {
-    return this.projectRepo.findOne({ where: { inviteCode: code } });
   }
 
   async findByOwnerId(ownerId: string): Promise<ProjectEntity[]> {
@@ -86,5 +85,53 @@ export class TypeOrmProjectRepository extends ProjectRepository {
 
   async findMembers(projectId: string): Promise<ProjectMemberEntity[]> {
     return this.memberRepo.find({ where: { projectId } });
+  }
+
+  async updateMemberRole(projectId: string, userId: string, role: 'editor' | 'viewer'): Promise<boolean> {
+    const result = await this.memberRepo.update({ projectId, userId }, { role });
+    return Boolean(result.affected);
+  }
+
+  async removeMember(projectId: string, userId: string): Promise<boolean> {
+    const result = await this.memberRepo.delete({ projectId, userId });
+    return Boolean(result.affected);
+  }
+
+  async createInvite(data: Partial<ProjectInviteEntity>): Promise<ProjectInviteEntity> {
+    return this.inviteRepo.save(this.inviteRepo.create(data));
+  }
+
+  async findInvites(projectId: string): Promise<ProjectInviteEntity[]> {
+    return this.inviteRepo.find({ where: { projectId }, order: { createdAt: 'DESC' } });
+  }
+
+  async revokeInvite(projectId: string, inviteId: string, revokedAt: Date): Promise<boolean> {
+    const result = await this.inviteRepo.update({ id: inviteId, projectId, revokedAt: IsNull() }, { revokedAt });
+    return Boolean(result.affected);
+  }
+
+  async joinByActiveInvite(
+    tokenHash: string,
+    userId: string,
+    now: Date,
+  ): Promise<{ status: 'joined'; project: ProjectEntity } | { status: 'already-member'; project: ProjectEntity } | { status: 'invalid' }> {
+    return this.projectRepo.manager.transaction(async (manager) => {
+      const inviteRepository = manager.getRepository(ProjectInviteEntity);
+      const memberRepository = manager.getRepository(ProjectMemberEntity);
+      const projectRepository = manager.getRepository(ProjectEntity);
+      const invite = await inviteRepository
+        .createQueryBuilder('invite')
+        .setLock('pessimistic_write')
+        .where('invite.tokenHash = :tokenHash', { tokenHash })
+        .getOne();
+      if (!invite || invite.revokedAt || invite.expiresAt <= now) return { status: 'invalid' as const };
+
+      const project = await projectRepository.findOne({ where: { id: invite.projectId } });
+      if (!project || project.visibility !== 'shared') return { status: 'invalid' as const };
+      const existing = await memberRepository.findOne({ where: { projectId: project.id, userId } });
+      if (existing) return { status: 'already-member' as const, project };
+      await memberRepository.save(memberRepository.create({ projectId: project.id, userId, role: invite.role }));
+      return { status: 'joined' as const, project };
+    });
   }
 }

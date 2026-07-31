@@ -15,25 +15,26 @@ export const CreateCommandSchema = CommandSchemas.create;
 export const UpdateCommandSchema = z
   .object({
     id: UuidSchema,
+    projectId: UuidSchema,
   })
   .and(
     CommandSchemas.patch.omit({
       id: true,
+      projectId: true,
     }),
   );
 
 export const QueryCommandByIdSchema = z.object({
   id: UuidSchema,
-});
-
-export const QueryCommandsByAgentSchema = z.object({
-  agentId: UuidSchema,
+  projectId: UuidSchema,
 });
 
 export const DeleteCommandSchema = z.object({
   id: UuidSchema,
+  projectId: UuidSchema,
 });
 
+export const QueryCommandsSchema = z.object({ projectId: UuidSchema });
 export const CommandResponseSchema = CommandSchemas.full;
 export const CommandListResponseSchema = z.array(CommandResponseSchema);
 
@@ -43,7 +44,7 @@ export type UpdateCommandInput = z.infer<typeof UpdateCommandSchema> &
     id: UUID;
   };
 export type QueryCommandByIdInput = z.infer<typeof QueryCommandByIdSchema>;
-export type QueryCommandsByAgentInput = z.infer<typeof QueryCommandsByAgentSchema>;
+export type QueryCommandsInput = z.infer<typeof QueryCommandsSchema>;
 export type DeleteCommandInput = z.infer<typeof DeleteCommandSchema>;
 export type CommandResponse = z.infer<typeof CommandResponseSchema>;
 export type CommandListResponse = z.infer<typeof CommandListResponseSchema>;

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { ConnectorRegistryService } from '@/server/lilka/connectors/domain/services/connector-registry.service';
 import type { ConnectorProviderContract, ConnectorProviderMeta } from '@/server/lilka/connectors/domain/contracts/connector-provider.interface';
+import { ConnectorRegistryService } from '@/server/lilka/connectors/domain/services/connector-registry.service';
 
 describe('ConnectorRegistryService', () => {
   let service: ConnectorRegistryService;

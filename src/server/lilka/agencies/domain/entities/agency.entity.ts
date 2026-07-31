@@ -35,6 +35,10 @@ export class AgencyEntity {
   @ZodColumn({ type: 'varchar', nullable: true }, NullableUuidSchema)
   parentAgencyId?: UUID | null;
 
+  /** Owning project for imported Harness agencies; null keeps intentionally global agencies explicit. */
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  originProjectId?: UUID | null;
+
   @ManyToOne(
     () => AgencyEntity,
     (agency) => agency.childAgencies,

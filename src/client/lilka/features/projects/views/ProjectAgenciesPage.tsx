@@ -196,7 +196,7 @@ export function ProjectAgenciesPage() {
             </EmptyState>
           </div>
         ) : activeAgencyId ? (
-          <AgencyKanbanMonitorPane agencyId={activeAgencyId} onSelectTask={handleSelectTask} />
+          <AgencyKanbanMonitorPane agencyId={activeAgencyId} projectId={projectId} onSelectTask={handleSelectTask} />
         ) : (
           <div style={emptyStyle}>
             <EmptyState

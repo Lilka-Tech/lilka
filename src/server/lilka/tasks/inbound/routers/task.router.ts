@@ -1,5 +1,6 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
+import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import {
   type CreateTaskInput,
   DeleteTaskResponseSchema,
@@ -7,6 +8,7 @@ import {
   MutationCreateTaskInput,
   MutationCreateTasksInput,
   MutationDeleteTaskInput,
+  MutationPostTaskCommentInput,
   MutationRetryTaskInput,
   MutationStartTaskInput,
   MutationUpdateTaskInput,
@@ -15,11 +17,15 @@ import {
   QueryAnalyticsDashboardInput,
   QueryAnalyticsDashboardOutput,
   QueryTaskByIdInput,
+  QueryTaskCommentsInput,
   QueryTaskExecutionTimelineInput,
   QueryTasksByAgencyInput,
   QueryTasksByStatusInput,
   QueryTasksInput,
+  SubscriptionAgencyTaskExecutionEventsInput,
   SubscriptionTaskExecutionEventsInput,
+  TaskCommentPageResponseSchema,
+  TaskCommentResponseSchema,
   TaskExecutionTimelineResponseSchema,
   TaskListResponseSchema,
   TaskResponseSchema,
@@ -67,6 +73,7 @@ export class TaskRouter {
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly liveEvents: TaskLiveEventService,
     private readonly subscribeGuard: TaskExecutionSubscribeGuardService,
+    private readonly taskComments: TaskCommentService,
   ) {}
 
   @Query({
@@ -100,6 +107,41 @@ export class TaskRouter {
     const timeline = await this.queryTaskExecutionTimelineUseCase.execute(data.taskId);
     this.logger.info(`completed found=${Boolean(timeline)}`);
     return timeline ? toTaskExecutionTimelineResponse(timeline) : null;
+  }
+
+  @Query({
+    input: QueryTaskCommentsInput,
+    output: TaskCommentPageResponseSchema,
+  })
+  async queryTaskComments(
+    @Input()
+    data: {
+      taskId: string;
+      lineageId?: string;
+      types?: Array<'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary'>;
+      stepId?: string;
+      attempt?: number;
+      cursor?: string;
+      limit?: number;
+    },
+  ) {
+    return this.taskComments.list(data);
+  }
+
+  @Mutation({
+    input: MutationPostTaskCommentInput,
+    output: TaskCommentResponseSchema,
+  })
+  async postTaskComment(
+    @Input()
+    data: {
+      taskId: string;
+      type: 'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary';
+      body: string;
+      evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
+    },
+  ) {
+    return this.taskComments.append({ ...data, authorType: 'user', authorName: 'Human' });
   }
 
   @Query({
@@ -236,6 +278,26 @@ export class TaskRouter {
     if (!prepared.continueLive) return;
 
     for await (const event of this.liveEvents.subscribe(data.taskId, options.signal, { fromSequence: data.fromSequence })) {
+      yield toTaskExecutionStreamEvent(event);
+    }
+  }
+
+  @Subscription({
+    input: SubscriptionAgencyTaskExecutionEventsInput,
+  })
+  async *subscribeAgencyTaskExecutionEvents(@Input() data: { agencyId: string; fromSequence?: number }, @Options() options: ProcedureOptions) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    const tasks = await this.queryTasksByAgencyUseCase.execute(data.agencyId);
+    for (const task of tasks) {
+      this.liveEvents.registerTaskAgency(task.id, data.agencyId);
+      if (task.status !== TaskStatus.RUNNING) continue;
+      const prepared = await this.subscribeGuard.prepare(task.id);
+      for (const event of prepared.replay) {
+        yield toTaskExecutionStreamEvent(event);
+      }
+    }
+
+    for await (const event of this.liveEvents.subscribeAgency(data.agencyId, options.signal, { fromSequence: data.fromSequence })) {
       yield toTaskExecutionStreamEvent(event);
     }
   }

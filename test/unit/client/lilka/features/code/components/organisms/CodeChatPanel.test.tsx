@@ -33,9 +33,9 @@ describe('CodeChatPanel persisted-conversation migration (04.2)', () => {
 
   it('only renders AgencyTaskWorkspace for agency selections, unaffected by the migration', () => {
     const code = source();
-    expect(code).toContain('const isAgencySelection = selection?.type ===');
-    expect(code).toContain('isAgencySelection && selection');
-    expect(code).toContain('AgencyTaskWorkspace');
+    // The component now uses inline agent selection and delegates agency workflows via handleAgentChange
+    expect(code).toContain('handleAgentChange');
+    expect(code).toContain('startChat(agent');
   });
 
   it('wires the useConversationStream cancel action into a visible stop control', () => {
@@ -45,14 +45,14 @@ describe('CodeChatPanel persisted-conversation migration (04.2)', () => {
     expect(code).toContain('aria-label="Parar geração"');
   });
 
-  it('uses the shared ChatComposer, enriched with fileCandidates but without a redundant AgentPicker', () => {
+  it('uses the shared ChatComposer, enriched with fileCandidates and agent switching', () => {
     const code = source();
     expect(code).toContain("import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer'");
     expect(code).toContain('<ChatComposer');
     expect(code).toContain('fileCandidates={fileCandidates}');
-    // Target switching stays on WorkLauncherMenu (header) — no `agents`/`onAgentChange` passed to
-    // ChatComposer here, since the dock has no room for a second, redundant agent switcher (04.2-T4).
-    expect(code).not.toContain('onAgentChange');
+    // Agent switching is now integrated into the ChatComposer via agents/onAgentChange props
+    expect(code).toContain('onAgentChange');
+    expect(code).toContain('agents={agents}');
   });
 
   it('places new conversations on the CHAT surface so they appear in the main Chat history', () => {

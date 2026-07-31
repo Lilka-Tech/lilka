@@ -1,5 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
@@ -27,6 +30,7 @@ export class CreateTaskUseCase {
     private readonly stepPrep: StepPreparationService,
     @InjectPinoLogger(CreateTaskUseCase.name)
     private readonly logger: PinoLogger,
+    @Optional() private readonly workspaceLineages?: WorkspaceLineageService,
   ) {}
 
   async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
@@ -43,11 +47,14 @@ export class CreateTaskUseCase {
         startStepId: enriched.startStepId ?? enriched.stepId,
       };
 
-      const task = await this.taskRepository.create(payload);
+      let task = await this.taskRepository.create(payload);
       if (!task) {
         this.logger.warn(`error=Failed to create task`);
         this.logger.info(`completed`);
         return task;
+      }
+      if (task.useWorktree && this.workspaceLineages) {
+        task = await this.workspaceLineages.initializeTask(task, payload.workspaceStrategy);
       }
 
       if (!task.dependsOnTaskId && data.autoStart !== false) {
@@ -77,14 +84,37 @@ export class CreateTaskUseCase {
   }
 
   private async enrichCreatePayload(data: CreateTaskInput): Promise<CreateTaskInput> {
-    if (data.type !== TaskType.AGENCY || !data.agencyId || !data.useWorktree) return data;
+    const next: CreateTaskInput = { ...data };
+    const parentTaskId = data.spawnedByTaskId ?? data.dependsOnTaskId;
+    const parentTask = parentTaskId ? await this.taskRepository.findById(parentTaskId) : null;
+    if (!next.projectId && parentTask?.projectId) next.projectId = parentTask.projectId;
+    const shouldUseWorktree = data.useWorktree ?? parentTask?.useWorktree ?? false;
+    if (shouldUseWorktree) {
+      next.useWorktree = true;
+      next.workspaceStrategy = data.workspaceStrategy ?? (parentTask ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);
+      if (parentTask) {
+        next.worktreeBaseBranch = next.worktreeBaseBranch ?? parentTask.worktreeBaseBranch ?? undefined;
+        next.worktreeCompletionAction = next.worktreeCompletionAction ?? parentTask.worktreeCompletionAction ?? 'none';
+        if (!next.context?.currentPath && parentTask.context?.currentPath) {
+          next.context = { ...(next.context ?? {}), currentPath: parentTask.context.currentPath };
+        }
+      }
+      if (
+        parentTask &&
+        next.workspaceStrategy !== WorkspaceStrategy.NEW &&
+        !next.dependsOnTaskId &&
+        (parentTask.status === TaskStatus.PENDING || parentTask.status === TaskStatus.RUNNING)
+      ) {
+        next.dependsOnTaskId = parentTask.id;
+      }
+    }
+
+    if (data.type !== TaskType.AGENCY || !data.agencyId || !data.useWorktree) return next;
 
     const siblings = await this.taskRepository.findByAgencyId(data.agencyId);
     const worktreeTemplate =
       (data.dependsOnTaskId ? siblings.find((task) => task.id === data.dependsOnTaskId) : undefined) ??
       siblings.find((task) => task.useWorktree && task.context?.currentPath);
-
-    const next: CreateTaskInput = { ...data };
 
     if (worktreeTemplate) {
       next.worktreeBaseBranch = next.worktreeBaseBranch ?? worktreeTemplate.worktreeBaseBranch ?? undefined;

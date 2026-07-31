@@ -48,7 +48,13 @@ function createRuntime(persisted: any[] = []): ExecutionRuntime {
   };
 }
 
-type MockStepOutput = string | { output: string; sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: string }> };
+type MockStepOutput =
+  | string
+  | {
+      output: string;
+      sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: string }>;
+      terminalOutcome?: { status: 'completed' | 'failed' | 'cancelled'; summary: string };
+    };
 
 function routeTo(targetStepId: string, output: string, label?: string): MockStepOutput {
   return { output, sendTasks: [{ instruction: output, targetStepId, ...(label ? { label } : {}) }] };
@@ -64,7 +70,8 @@ function createService(outputs: Record<string, MockStepOutput[]>, events: any[] 
       if (next === undefined) throw new Error(`No mocked output for step ${input.stepId}`);
       const output = typeof next === 'string' ? next : next.output;
       const sendTasks = typeof next === 'string' ? undefined : next.sendTasks;
-      return { messageId: `message-${input.stepId}-${calls.length}`, output, sendTasks, usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 } };
+      const terminalOutcome = typeof next === 'string' ? undefined : next.terminalOutcome;
+      return { messageId: `message-${input.stepId}-${calls.length}`, output, sendTasks, terminalOutcome, usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 } };
     },
   };
   const abortRegistry = {
@@ -141,6 +148,47 @@ const defaultSequenceSteps = [implementStep, qaStep, finalizeStep, terminalFinal
 const defaultSequenceOptions = { finalStepId: 'final', failStepId: 'fail' };
 
 describe('TaskStepTraversalService', () => {
+  it('lets the terminal-capable work step finish without send_task', async () => {
+    const { service, calls } = createService({
+      finalize: [{ output: 'tool acknowledged', terminalOutcome: { status: 'completed', summary: 'implementation validated' } }],
+    });
+    const runtime = createRuntime([]);
+
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'initial input', defaultSequenceOptions);
+
+    expect(result.taskOutcome).toMatchObject({
+      label: 'concluído',
+      output: 'implementation validated',
+      terminalOutcome: { status: 'completed', summary: 'implementation validated' },
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ terminalStep: true, workspaceLineageId: null });
+  });
+
+  it('treats the last executable step with no configured exits as terminal-capable', async () => {
+    const noExitStep = { ...finalizeStep, id: 'no-exit', allowedNextStepIds: [] };
+    const { service, calls } = createService({
+      'no-exit': [{ output: 'acknowledged', terminalOutcome: { status: 'completed', summary: 'done without a synthetic route' } }],
+    });
+
+    const result = await service.executeStepSequence(createRuntime(), [noExitStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+
+    expect(result.taskOutcome).toMatchObject({ label: 'concluído', output: 'done without a synthetic route' });
+    expect(calls[0]).toMatchObject({ terminalStep: true });
+  });
+
+  it('blocks final and fail send_task targets for collaboration protocol v2', async () => {
+    const { service } = createService({
+      finalize: [routeTo('final', 'legacy terminal route', 'concluído')],
+    });
+    const runtime = createRuntime();
+    runtime.task.collaborationProtocolVersion = 2;
+
+    await expect(service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions)).rejects.toThrow(
+      'SEND_TASK_TERMINAL_TARGET',
+    );
+  });
+
   it('marks a passing quality gate as approved and continues', async () => {
     const persisted: any[] = [];
     const events: any[] = [];

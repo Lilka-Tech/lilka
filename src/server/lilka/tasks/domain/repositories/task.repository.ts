@@ -7,6 +7,7 @@ export abstract class TaskRepository {
   abstract findByStatus(status: TaskEntity['status']): Promise<TaskEntity[]>;
   abstract findByAgencyId(agencyId: string): Promise<TaskEntity[]>;
   abstract findByDependsOnTaskId(dependsOnTaskId: string, statuses?: TaskEntity['status'][]): Promise<TaskEntity[]>;
+  abstract findBySpawnedByTaskId(spawnedByTaskId: string): Promise<TaskEntity[]>;
   abstract create(data: TaskCreateData): Promise<TaskEntity | null>;
   abstract createMany(inputs: TaskCreateData[]): Promise<TaskEntity[]>;
   abstract update(input: TaskUpdateData): Promise<TaskEntity | null>;
@@ -14,6 +15,11 @@ export abstract class TaskRepository {
   abstract save(task: TaskEntity): Promise<TaskEntity>;
   abstract updateStatus(id: string, status: TaskEntity['status']): Promise<void>;
   abstract updateExecutionState(id: string, status: TaskEntity['status'], output?: string | null): Promise<void>;
+  abstract claimPendingExecutionLease(id: string, runnerId: string, now: Date): Promise<boolean>;
+  abstract heartbeatExecutionLease(id: string, runnerId: string, now: Date): Promise<boolean>;
+  abstract releaseExecutionLease(id: string, runnerId: string): Promise<void>;
+  abstract findStaleRunningExecutions(staleBefore: Date): Promise<TaskEntity[]>;
+  abstract requeueStaleExecution(id: string, staleBefore: Date): Promise<boolean>;
   abstract resetForRetry(id: string): Promise<void>;
   abstract prepareForResume(id: string): Promise<void>;
   abstract updateExecutionMetrics(

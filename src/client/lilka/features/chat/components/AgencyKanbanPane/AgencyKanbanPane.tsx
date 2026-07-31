@@ -474,6 +474,8 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
         <StepExecutionDrawer
           key={openContext.task.id}
           context={openContext}
+          relatedTasks={tasks}
+          agencyName={agencyName}
           isSaving={updateTaskMutation.isPending}
           onSaveValidation={handleSaveValidation}
           onClose={() => setOpen(null)}
@@ -600,12 +602,14 @@ function findRecordIndex(records: StepExecutionRecord[], stepId: string, attempt
 
 interface StepExecutionDrawerProps {
   context: ResolvedExecutionContext;
+  relatedTasks: TaskLike[];
+  agencyName: string;
   isSaving: boolean;
   onSaveValidation: (card: StepExecutionCardData, task: TaskLike, status: ValidationStatus, feedback: string) => void;
   onClose: () => void;
 }
 
-function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: StepExecutionDrawerProps) {
+function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSaveValidation, onClose }: StepExecutionDrawerProps) {
   const record =
     context.card.attempt != null
       ? context.task.stepExecutions?.find((item) => item.stepId === context.card.stepId && (item.attempt ?? 1) === context.card.attempt)
@@ -662,7 +666,19 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
           </Section>
 
           <Section title="Histórico de passos">
-            <TaskExecutionHistory records={history} />
+            <TaskExecutionHistory
+              records={history}
+              task={liveTask}
+              relatedTasks={relatedTasks}
+              agencyName={agencyName}
+              originalTaskInput={liveTask.input}
+              agentFinalReport={liveTask.agentFinalReport}
+              worktreeBranch={liveTask.worktreeBranch}
+              worktreeHeadSha={liveTask.worktreeHeadSha}
+              worktreePersistedAt={liveTask.worktreePersistedAt}
+              worktreeCompletionAction={liveTask.worktreeCompletionAction}
+              useWorktree={liveTask.useWorktree}
+            />
           </Section>
 
           <Section title="Validação">

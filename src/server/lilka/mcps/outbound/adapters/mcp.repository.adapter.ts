@@ -31,6 +31,10 @@ export class McpRepositoryAdapter implements McpRepository {
     return this.repository.find({ where: { id: In(ids) } });
   }
 
+  async findByOriginProjectId(projectId: UUID): Promise<McpEntity[]> {
+    return this.repository.find({ where: { originProjectId: projectId } });
+  }
+
   async findProjectShadow(projectId: UUID, capabilityId: string): Promise<McpEntity | null> {
     return this.repository.findOne({
       where: {

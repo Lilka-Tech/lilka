@@ -21,15 +21,56 @@ export class GitWorktreeService {
 
     await this.bashAdapter.runBashWithArgs('mkdir', ['-p', worktreesDir], undefined, undefined, repoPath);
 
+    const registeredBranch = await this.findRegisteredWorktreeBranch(repoPath, path);
+    if (registeredBranch) {
+      if (registeredBranch !== branch) {
+        throw new Error(`Worktree path "${path}" is already registered for branch "${registeredBranch}", expected "${branch}".`);
+      }
+      this.logger.info(`reusing registered worktree path=${path} branch=${branch}`);
+      return { path, branch };
+    }
+
     try {
       await this.bashAdapter.runBashWithArgs('git', ['worktree', 'add', path, '-b', branch, baseBranch ?? 'HEAD'], undefined, undefined, repoPath);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`Failed to create git worktree for task ${taskId} at "${repoPath}": ${message}`);
+      const branchAlreadyExists = /already exists/i.test(message);
+      if (!branchAlreadyExists) {
+        throw new Error(`Failed to create git worktree for task ${taskId} at "${repoPath}": ${message}`);
+      }
+
+      // Retries reuse the persisted task branch after the prior worktree was removed.
+      try {
+        await this.bashAdapter.runBashWithArgs('git', ['worktree', 'add', path, branch], undefined, undefined, repoPath);
+      } catch (retryError) {
+        const retryMessage = retryError instanceof Error ? retryError.message : String(retryError);
+        throw new Error(`Failed to create git worktree for task ${taskId} at "${repoPath}": ${retryMessage}`);
+      }
     }
 
     this.logger.info(`completed path=${path} branch=${branch}`);
     return { path, branch };
+  }
+
+  private async findRegisteredWorktreeBranch(repoPath: string, targetPath: string): Promise<string | null> {
+    const output = await this.bashAdapter.runBashWithArgs('git', ['worktree', 'list', '--porcelain'], undefined, undefined, repoPath);
+    let currentPath: string | null = null;
+
+    for (const line of output.split('\n')) {
+      if (line.startsWith('worktree ')) {
+        currentPath = line.slice('worktree '.length);
+        continue;
+      }
+      if (currentPath !== targetPath) continue;
+      if (line.startsWith('branch refs/heads/')) {
+        return line.slice('branch refs/heads/'.length);
+      }
+      if (line === 'detached') {
+        throw new Error(`Worktree path "${targetPath}" is already registered in detached HEAD state.`);
+      }
+    }
+
+    return null;
   }
 
   async removeWorktree(repoPath: string, worktreePath: string): Promise<void> {
@@ -59,7 +100,35 @@ export class GitWorktreeService {
 
   async hasUncommittedChanges(worktreePath: string): Promise<boolean> {
     const output = await this.bashAdapter.runBashWithArgs('git', ['status', '--porcelain'], undefined, undefined, worktreePath);
-    return output.trim().length > 0;
+    return (
+      output
+        .split('\n')
+        .filter(Boolean)
+        // The task worktrees live below the repository root and must not make
+        // that root appear user-dirty when deciding whether a local merge is safe.
+        .some((line) => !line.endsWith(' .lilka-worktrees/') && !line.endsWith(' .lilka-worktrees'))
+    );
+  }
+
+  async persistBranchChanges(worktreePath: string, message: string): Promise<{ committed: boolean; headSha: string }> {
+    this.logger.info(`input=${JSON.stringify({ worktreePath, message })}`);
+    const hasChanges = await this.hasUncommittedChanges(worktreePath);
+    if (!hasChanges) {
+      const headSha = await this.headSha(worktreePath);
+      this.logger.info(`completed committed=false headSha=${headSha}`);
+      return { committed: false, headSha };
+    }
+
+    await this.bashAdapter.runBashWithArgs('git', ['add', '-A'], undefined, undefined, worktreePath);
+    await this.bashAdapter.runBashWithArgs('git', ['commit', '-m', message], undefined, undefined, worktreePath);
+    const headSha = await this.headSha(worktreePath);
+    this.logger.info(`completed committed=true headSha=${headSha}`);
+    return { committed: true, headSha };
+  }
+
+  private async headSha(worktreePath: string): Promise<string> {
+    const output = await this.bashAdapter.runBashWithArgs('git', ['rev-parse', 'HEAD'], undefined, undefined, worktreePath);
+    return output.trim();
   }
 
   private async currentBranch(repoPath: string): Promise<string> {

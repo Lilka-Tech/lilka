@@ -23,7 +23,7 @@ export interface UseAgencyKanbanReturn {
   refetch: () => void;
   retryTask: (taskId: string) => void;
   cancelTask: (taskId: string) => void;
-  deleteTask: (taskId: string) => void;
+  deleteTask: (taskId: string) => Promise<unknown>;
   isActionPending: boolean;
   currentVersionLabel: string;
   agencyName: string;
@@ -34,10 +34,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const utils = trpc.useUtils();
 
   // --- Queries ---
-  const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery(
-    { agencyId },
-    { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: options.subscribeToVisibleTasks ? 10_000 : false },
-  );
+  const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery({ agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: false });
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
@@ -47,22 +44,30 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const retryMutation = trpc.taskRouter.retryTask.useMutation({
     onSuccess: (task) => {
       if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
+      void utils.taskRouter.queryTasksByAgency.invalidate({ agencyId });
     },
   });
   const cancelMutation = trpc.taskRouter.cancelTask.useMutation({
     onSuccess: (task) => {
       if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
+      void utils.taskRouter.queryTasksByAgency.invalidate({ agencyId });
     },
   });
   const deleteMutation = trpc.taskRouter.deleteTask.useMutation({
-    onSuccess: () => {
+    onSuccess: (task) => {
+      if (task) {
+        utils.taskRouter.queryTasksByAgency.setData({ agencyId }, (old) => {
+          const current = (old ?? []) as TaskLike[];
+          return current.filter((currentTask) => currentTask.id !== task.id) as never;
+        });
+      }
       void utils.taskRouter.queryTasksByAgency.invalidate({ agencyId });
     },
   });
 
   const tasks = (tasksQuery.data ?? []) as unknown as TaskLike[];
 
-  useAgencyTaskLiveSync(agencyId, tasks, options.subscribeToVisibleTasks ?? false);
+  useAgencyTaskLiveSync(agencyId, options.subscribeToVisibleTasks ?? false);
 
   // --- Derived data ---
   const agentMap = useMemo(() => {
@@ -100,7 +105,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     refetch: () => tasksQuery.refetch(),
     retryTask: (taskId: string) => retryMutation.mutate({ id: taskId }),
     cancelTask: (taskId: string) => cancelMutation.mutate({ id: taskId }),
-    deleteTask: (taskId: string) => deleteMutation.mutate({ id: taskId }),
+    deleteTask: (taskId: string) => deleteMutation.mutateAsync({ id: taskId }),
     isActionPending: retryMutation.isPending || cancelMutation.isPending || deleteMutation.isPending,
     currentVersionLabel,
     agencyName,

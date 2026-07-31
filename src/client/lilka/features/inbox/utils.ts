@@ -13,13 +13,10 @@ export const NOTIFICATION_TYPE_META = new Map<string, { icon: IconName; label: s
   ['agent_message', { icon: 'Prompt', label: 'Mensagem do agente' }],
   ['improvement_proposal', { icon: 'Sparkles', label: 'Proposta de melhoria' }],
   ['agency_completed', { icon: 'Agency', label: 'Agência concluída' }],
+  ['task_report_ready', { icon: 'File', label: 'Relatório pronto' }],
 ]);
 
-/**
- * @typedef {object} NotificationMetadata
- * @property {IconName} icon - Ícone a ser usado para representar o tipo de notificação.
- * @property {string} label - Rótulo exibido para o tipo de notificação.
- */
+export type NotificationMetadata = { icon: IconName; label: string };
 
 /**
  * Obtém os metadados de uma notificação com base no seu tipo.
@@ -46,4 +43,80 @@ export function relativeTime(dateString: string): string {
   if (hrs < 24) return `${hrs}h`;
 
   return `${Math.floor(hrs / 24)}d`;
+}
+
+export type NotificationMetadataChip = {
+  key: string;
+  label: string;
+  value: string;
+};
+
+function readMetadataString(metadata: Record<string, unknown> | null | undefined, key: string): string | null {
+  const value = metadata?.[key];
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function readMetadataStringArray(metadata: Record<string, unknown> | null | undefined, key: string): string[] {
+  const value = metadata?.[key];
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+}
+
+function shortId(id: string): string {
+  return `t_${id.slice(0, 6)}`;
+}
+
+/**
+ * Extrai chips legíveis a partir dos metadados estruturados da notificação.
+ */
+export function notificationMetadataChips(type: string, metadata: Record<string, unknown> | null | undefined): NotificationMetadataChip[] {
+  if (!metadata) return [];
+
+  const chips: NotificationMetadataChip[] = [];
+  const taskId = readMetadataString(metadata, 'taskId');
+  const agencyId = readMetadataString(metadata, 'agencyId');
+  const agencyName = readMetadataString(metadata, 'agencyName');
+  const worktreeBranch = readMetadataString(metadata, 'worktreeBranch');
+  const worktreeHeadSha = readMetadataString(metadata, 'worktreeHeadSha');
+  const worktreePersistedAt = readMetadataString(metadata, 'worktreePersistedAt');
+  const worktreeCompletionAction = readMetadataString(metadata, 'worktreeCompletionAction');
+  const proposalId = readMetadataString(metadata, 'proposalId');
+  const spawnedTaskIds = readMetadataStringArray(metadata, 'spawnedTaskIds');
+
+  if (agencyName) chips.push({ key: 'agencyName', label: 'Agência', value: agencyName });
+  if (taskId) chips.push({ key: 'taskId', label: 'Task', value: shortId(taskId) });
+  if (agencyId && !agencyName) chips.push({ key: 'agencyId', label: 'Agência ID', value: shortId(agencyId) });
+  if (worktreeBranch) chips.push({ key: 'worktreeBranch', label: 'Branch', value: worktreeBranch });
+  if (worktreeHeadSha) chips.push({ key: 'worktreeHeadSha', label: 'Commit', value: worktreeHeadSha.slice(0, 8) });
+  if (worktreePersistedAt) {
+    const date = new Date(worktreePersistedAt);
+    if (!Number.isNaN(date.getTime())) {
+      chips.push({
+        key: 'worktreePersistedAt',
+        label: 'Persistido',
+        value: new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date),
+      });
+    }
+  }
+  if (worktreeCompletionAction && worktreeCompletionAction !== 'none') {
+    const actionLabels: Record<string, string> = {
+      merge_local: 'Merge local',
+      open_pr: 'Abrir PR',
+    };
+    chips.push({ key: 'worktreeCompletionAction', label: 'Pós-exec', value: actionLabels[worktreeCompletionAction] ?? worktreeCompletionAction });
+  }
+  if (spawnedTaskIds.length > 0) {
+    chips.push({
+      key: 'spawnedTaskIds',
+      label: spawnedTaskIds.length === 1 ? 'Task criada' : 'Tasks criadas',
+      value: spawnedTaskIds.map(shortId).join(', '),
+    });
+  }
+  if (proposalId) chips.push({ key: 'proposalId', label: 'Proposta', value: shortId(proposalId) });
+
+  if (type === 'task_report_ready' && chips.length === 0 && taskId) {
+    chips.push({ key: 'taskId', label: 'Task', value: shortId(taskId) });
+  }
+
+  return chips;
 }

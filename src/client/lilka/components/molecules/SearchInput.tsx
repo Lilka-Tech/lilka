@@ -39,11 +39,7 @@ export function SearchInput({
 }: SearchInputProps) {
   return (
     <div style={{ position: 'relative', ...wrapperStyle }}>
-      <Icon
-        name="Search"
-        size="sm"
-        style={{ position: 'absolute', left: iconLeft, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }}
-      />
+      <Icon name="Search" size="sm" style={{ position: 'absolute', left: iconLeft, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}

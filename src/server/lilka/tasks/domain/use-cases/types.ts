@@ -2,7 +2,7 @@ import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { MessageContract } from '../contracts/message.contract';
 import type { TaskEntity } from '../entities/task.entity';
-import type { StepExecutionRecord, TaskUpdatePayload } from '../types/task.types';
+import type { StepExecutionRecord, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
 
 export type ExecutableAgencyStep = SharedAgencyStep & {
   agent?: { id: string; name?: string | null } | null;
@@ -10,6 +10,7 @@ export type ExecutableAgencyStep = SharedAgencyStep & {
   parentId?: string | null;
   numberOfReexecutions?: number | null;
   parallelChildren?: ExecutableAgencyStep[];
+  terminalCapable?: boolean;
 };
 
 export type QualityGateResult = {
@@ -29,7 +30,7 @@ export type StepRunResult = {
   attempt: number;
   sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
   subagencyExit?: { output: string; targetStepId?: string | null } | null;
-  taskOutcome?: { label: AgencyOutcomeLabel; output: string } | null;
+  taskOutcome?: { label: AgencyOutcomeLabel; output: string; terminalOutcome?: TaskTerminalOutcome } | null;
 };
 
 export type ParallelBranchResult =

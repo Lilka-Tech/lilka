@@ -25,4 +25,7 @@ export class NotificationPreferencesEntity {
 
   @Column({ default: true })
   agencyCompleted!: boolean;
+
+  @Column({ default: true })
+  taskReportReady!: boolean;
 }

@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { CreateProjectCommand } from '../dtos/project.commands';
@@ -15,7 +14,6 @@ export class CreateProjectUseCase {
 
   async execute(ownerId: string, input: CreateProjectCommand): Promise<ProjectEntity> {
     this.logger.info(`Creating project name="${input.name}" owner=${ownerId}`);
-    const inviteCode = input.visibility === 'shared' ? randomBytes(8).toString('hex') : null;
     const project = await this.repository.createWithOwnerMember(
       {
         name: input.name,
@@ -23,7 +21,6 @@ export class CreateProjectUseCase {
         description: input.description ?? null,
         visibility: input.visibility,
         ownerId,
-        inviteCode,
         snapshot: input.snapshot,
         version: 1,
       },

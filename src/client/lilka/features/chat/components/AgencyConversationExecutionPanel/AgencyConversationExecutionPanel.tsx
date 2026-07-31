@@ -100,10 +100,7 @@ export function AgencyConversationExecutionPanel({
     { id: resolvedTaskId ?? '' },
     {
       enabled: Boolean(resolvedTaskId),
-      refetchInterval: (query) => {
-        const status = (query.state.data as TaskLike | undefined)?.status;
-        return status === 'running' || status === 'pending' ? 5_000 : false;
-      },
+      refetchInterval: false,
     },
   );
 
@@ -177,6 +174,16 @@ export function AgencyConversationExecutionPanel({
                 Ver no kanban
               </Button>
             )}
+            {projectId && hydratedTask.debugTraceId && (
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<Icon name="Console" size="sm" />}
+                onClick={() => navigate(`/projects/${projectId}/debug/runs/${hydratedTask.debugTraceId}`)}
+              >
+                Abrir debug
+              </Button>
+            )}
             {canCancel && (
               <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => cancelTask(hydratedTask.id)}>
                 <Icon name="X" size="sm" /> Cancelar
@@ -191,13 +198,17 @@ export function AgencyConversationExecutionPanel({
               variant="ghost"
               size="sm"
               disabled={isActionPending || canCancel}
-              onClick={() => {
+              onClick={async () => {
                 if (window.confirm('Tem certeza que deseja excluir esta task?')) {
-                  deleteTask(hydratedTask.id);
-                  if (projectId) {
-                    navigate(projectAgenciesPath(projectId, agencyId));
-                  } else {
-                    navigate(-1);
+                  try {
+                    await deleteTask(hydratedTask.id);
+                    if (projectId) {
+                      navigate(projectAgenciesPath(projectId, agencyId));
+                    } else {
+                      navigate(-1);
+                    }
+                  } catch {
+                    // Keep this task view open when deletion fails so its execution details remain available.
                   }
                 }
               }}
@@ -222,6 +233,15 @@ export function AgencyConversationExecutionPanel({
             records={historyRecords}
             messages={timelineMessages}
             originalTaskInput={hydratedTask.input}
+            task={hydratedTask}
+            relatedTasks={tasks}
+            agencyName={resolvedAgencyName}
+            agentFinalReport={hydratedTask.agentFinalReport}
+            worktreeBranch={hydratedTask.worktreeBranch}
+            worktreeHeadSha={hydratedTask.worktreeHeadSha}
+            worktreePersistedAt={hydratedTask.worktreePersistedAt}
+            worktreeCompletionAction={hydratedTask.worktreeCompletionAction}
+            useWorktree={hydratedTask.useWorktree}
             emptyText={
               hydratedTask.status === 'failed'
                 ? 'Nenhum passo chegou a ser registrado antes da falha.'

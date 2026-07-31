@@ -66,6 +66,33 @@ describe('GitWorktreeService', () => {
         await rm(notARepo, { recursive: true, force: true });
       }
     });
+
+    it('reattaches a worktree when the task branch already exists from a prior run', async () => {
+      const service = buildService();
+      const taskId = 'retry-task-id';
+
+      const first = await service.createWorktree(repoPath, taskId, 'main');
+      await service.removeWorktree(repoPath, first.path);
+
+      const second = await service.createWorktree(repoPath, taskId, 'main');
+
+      expect(second.branch).toBe(first.branch);
+      expect(second.path).toBe(first.path);
+
+      const bash = new BashAdapter(createPinoLoggerMock() as never);
+      const branchOutput = await bash.runBashWithArgs('git', ['rev-parse', '--abbrev-ref', 'HEAD'], undefined, undefined, second.path);
+      expect(branchOutput.trim()).toBe(second.branch);
+    });
+
+    it('reuses the registered worktree when an orphaned execution is retried', async () => {
+      const service = buildService();
+      const taskId = 'active-retry-task-id';
+
+      const first = await service.createWorktree(repoPath, taskId, 'main');
+      const second = await service.createWorktree(repoPath, taskId, 'main');
+
+      expect(second).toEqual(first);
+    });
   });
 
   describe('removeWorktree', () => {
@@ -131,6 +158,36 @@ describe('GitWorktreeService', () => {
       const service = buildService();
       await writeFile(join(repoPath, 'README.md'), '# changed\n');
       expect(await service.hasUncommittedChanges(repoPath)).toBe(true);
+    });
+  });
+
+  describe('persistBranchChanges', () => {
+    it('returns current HEAD without committing when the worktree is clean', async () => {
+      const service = buildService();
+      const { path } = await service.createWorktree(repoPath, 'persist-clean-task-id', 'main');
+      const bash = new BashAdapter(createPinoLoggerMock() as never);
+      const initialHead = (await bash.runBashWithArgs('git', ['rev-parse', 'HEAD'], undefined, undefined, path)).trim();
+
+      const result = await service.persistBranchChanges(path, 'should not commit');
+
+      expect(result).toEqual({ committed: false, headSha: initialHead });
+      const log = await bash.runBashWithArgs('git', ['log', '--oneline', '-3'], undefined, undefined, path);
+      expect(log).not.toContain('should not commit');
+    });
+
+    it('commits all pending changes and returns the new HEAD', async () => {
+      const service = buildService();
+      const { path } = await service.createWorktree(repoPath, 'persist-dirty-task-id', 'main');
+      await writeFile(join(path, 'pending.txt'), 'pending content\n');
+
+      const result = await service.persistBranchChanges(path, 'persist pending changes');
+
+      expect(result.committed).toBe(true);
+      const bash = new BashAdapter(createPinoLoggerMock() as never);
+      const head = (await bash.runBashWithArgs('git', ['rev-parse', 'HEAD'], undefined, undefined, path)).trim();
+      expect(result.headSha).toBe(head);
+      const log = await bash.runBashWithArgs('git', ['log', '-1', '--format=%s'], undefined, undefined, path);
+      expect(log.trim()).toBe('persist pending changes');
     });
   });
 });

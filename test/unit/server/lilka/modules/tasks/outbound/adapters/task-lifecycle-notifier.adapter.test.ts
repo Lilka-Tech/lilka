@@ -51,6 +51,46 @@ describe('TaskLifecycleNotifierAdapter', () => {
     });
   });
 
+  it('creates a task report notification for worktree tasks with final report', async () => {
+    const logger = createLogger();
+    const createNotification = { execute: mock(async () => ({ id: 'n-3' })) };
+    const taskRepository = {
+      findById: mock(async () => ({
+        id: 'task-3',
+        agencyId: 'agency-1',
+        useWorktree: true,
+        worktreeBranch: 'lilka/task-task-3',
+        worktreeHeadSha: 'abc123def456',
+        worktreePersistedAt: new Date('2026-07-27T12:00:00.000Z'),
+        worktreeCompletionAction: 'merge_local',
+        agentFinalReport: '## Resumo\n\nImplementação concluída com testes.',
+        agency: { name: 'Dev Agency' },
+      })),
+      findBySpawnedByTaskId: mock(async () => [{ id: 'child-task-1' }]),
+    };
+    const notifier = new TaskLifecycleNotifierAdapter(logger, createNotification as any, taskRepository as any);
+
+    await notifier.notifyCompleted('task-3', 'agency-1');
+
+    expect(createNotification.execute).toHaveBeenCalledWith({
+      type: NotificationType.TASK_REPORT_READY,
+      title: 'Relatório pronto — Dev Agency',
+      description: '## Resumo',
+      metadata: {
+        taskId: 'task-3',
+        agencyId: 'agency-1',
+        agencyName: 'Dev Agency',
+        worktreeBranch: 'lilka/task-task-3',
+        worktreeHeadSha: 'abc123def456',
+        worktreePersistedAt: '2026-07-27T12:00:00.000Z',
+        worktreeCompletionAction: 'merge_local',
+        spawnedTaskIds: ['child-task-1'],
+        notificationKind: 'final_report',
+      },
+    });
+    expect(createNotification.execute).not.toHaveBeenCalledWith(expect.objectContaining({ type: NotificationType.AGENCY_COMPLETED }));
+  });
+
   it('allows deployments without a notification handler', async () => {
     const logger = createLogger();
     const notifier = new TaskLifecycleNotifierAdapter(logger);

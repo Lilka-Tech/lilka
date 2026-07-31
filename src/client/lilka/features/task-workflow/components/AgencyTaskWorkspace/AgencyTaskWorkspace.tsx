@@ -12,7 +12,9 @@ import {
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
+import { AgentFinalReportPanel } from '@/client/lilka/features/task-workflow/components/AgentFinalReportPanel';
 import { StepInspectorPanel } from '@/client/lilka/features/task-workflow/components/StepInspector';
+import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
 import { TaskWorkflowSteps } from '@/client/lilka/features/task-workflow/components/TaskWorkflowSteps';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
@@ -20,6 +22,7 @@ import { trpc } from '@/client/lilka/service';
 
 export interface AgencyTaskWorkspaceProps {
   agencyId: string;
+  projectId?: string | null;
 }
 
 const rootStyle: CSSProperties = {
@@ -58,7 +61,7 @@ const workflowStyle: CSSProperties = {
   minWidth: 0,
 };
 
-export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
+export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspaceProps) {
   const utils = trpc.useUtils();
   const { columns, tasks, steps, isLoading, retryTask, cancelTask, isActionPending, agencyName } = useAgencyKanban(agencyId, {
     subscribeToVisibleTasks: true,
@@ -90,6 +93,7 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
           <div style={formStyle}>
             <AgencyTaskCreateForm
               agencyId={agencyId}
+              projectId={projectId}
               onCreated={(task) => {
                 const nextTask = task as unknown as TaskLike;
                 upsertTaskCache(utils, agencyId, nextTask);
@@ -171,6 +175,26 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
                 <EmptyBlock text="Aguardando atividade dos agentes..." />
               )}
               {progressStatus === 'error' && activeTask.status !== 'failed' && errorMessage && <EmptyBlock text={errorMessage} />}
+              <TaskRelationChain
+                task={activeTask}
+                relatedTasks={tasks}
+                agencyName={agencyName}
+                onSelectTask={(taskId) => {
+                  setActiveTaskId(taskId);
+                  resetProgress();
+                }}
+              />
+              {(activeTask.useWorktree || activeTask.agentFinalReport?.trim()) && (
+                <AgentFinalReportPanel
+                  taskId={activeTask.id}
+                  report={activeTask.agentFinalReport ?? ''}
+                  worktreeBranch={activeTask.worktreeBranch}
+                  worktreeHeadSha={activeTask.worktreeHeadSha}
+                  worktreePersistedAt={activeTask.worktreePersistedAt}
+                  worktreeCompletionAction={activeTask.worktreeCompletionAction}
+                  emptyWhenMissing={Boolean(activeTask.useWorktree)}
+                />
+              )}
               {steps.length === 0 ? (
                 <EmptyBlock text="Esta agência ainda não tem etapas no fluxo." />
               ) : (
@@ -260,6 +284,24 @@ function AgencyTaskTicketCard({
               <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(task.id)}</span>
               <span>{toStartedLabel(task.createdAt)}</span>
               {task.agencyVersionLabel && <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{task.agencyVersionLabel}</span>}
+              {task.agentFinalReport?.trim() && (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    padding: '1px 6px',
+                    borderRadius: 999,
+                    border: '1px solid color-mix(in oklab, var(--lk-accent) 35%, var(--lk-border))',
+                    background: 'color-mix(in oklab, var(--lk-accent) 10%, var(--lk-panel))',
+                    color: 'var(--lk-accent)',
+                    fontWeight: 700,
+                  }}
+                >
+                  <Icon name="File" size="sm" />
+                  Relatório
+                </span>
+              )}
             </div>
           </div>
           <span style={{ flexShrink: 0 }}>

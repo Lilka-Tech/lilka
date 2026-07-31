@@ -7,6 +7,7 @@ import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.re
 import type { TaskType } from '@/server/lilka/tasks/domain/types/task.types';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
+import type { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';
@@ -112,6 +113,15 @@ export class TaskTools {
               description:
                 'Absolute path to the git repository root (maps to task context.currentPath). Required when useWorktree is true unless inherited from a prior task in the same agency.',
             },
+            spawnedByTaskId: {
+              type: 'string',
+              description: 'Optional parent task ID when this task was spawned during another task execution. Usually injected automatically.',
+            },
+            workspaceStrategy: {
+              type: 'string',
+              enum: ['new', 'inherit', 'fork'],
+              description: 'Workspace lineage behavior. Defaults to inherit for a child task and new otherwise; use fork for parallel descendants.',
+            },
           },
           required: ['type'],
         },
@@ -124,6 +134,9 @@ export class TaskTools {
           worktreeBaseBranch,
           worktreeCompletionAction,
           repositoryPath,
+          spawnedByTaskId,
+          projectId,
+          workspaceStrategy,
         }: {
           type: string;
           agencyId?: string;
@@ -133,6 +146,9 @@ export class TaskTools {
           worktreeBaseBranch?: string;
           worktreeCompletionAction?: 'none' | 'merge_local' | 'open_pr';
           repositoryPath?: string;
+          spawnedByTaskId?: string;
+          projectId?: string;
+          workspaceStrategy?: WorkspaceStrategy;
         }) => {
           const task = await this.createTaskUseCase.execute({
             type: type as TaskType,
@@ -142,13 +158,16 @@ export class TaskTools {
             useWorktree,
             worktreeBaseBranch,
             worktreeCompletionAction,
+            spawnedByTaskId,
+            projectId,
+            workspaceStrategy,
             context: repositoryPath ? { currentPath: repositoryPath } : undefined,
             autoStart: false,
           });
           return WorkspaceToolResultHelper.build('task', 'created', {
             id: task?.id,
             navigateTo: { panel: 'TASKS_DASHBOARD' },
-            extra: { status: task?.status },
+            extra: { status: task?.status, spawnedByTaskId: task?.spawnedByTaskId ?? null },
           });
         },
       },

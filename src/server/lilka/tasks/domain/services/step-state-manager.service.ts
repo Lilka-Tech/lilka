@@ -20,7 +20,7 @@ export class StepStateManager {
       status: 'completed',
       completedAt: new Date().toISOString(),
     });
-    this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
+    await this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
     this.abortRegistry.refreshTimeout(runtime.task.id);
     await runtime.persist({
       completedStepIds: [...runtime.completedStepIds],
@@ -38,7 +38,7 @@ export class StepStateManager {
       completedAt: new Date().toISOString(),
     });
     await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
-    this.progressPublisher.publishStepFailed(runtime.task.id, step, attempt, error);
+    await this.progressPublisher.publishStepFailed(runtime.task.id, step, attempt, error);
   }
 
   async markQualityGateValidation(runtime: ExecutionRuntime, step: ExecutableAgencyStep, attempt: number, passed: boolean, feedback: string): Promise<void> {

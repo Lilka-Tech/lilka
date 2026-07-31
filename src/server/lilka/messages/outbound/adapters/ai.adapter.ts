@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
@@ -50,8 +51,11 @@ interface GenerateStreamParams {
     taskId: string;
     stepId: string | null;
     agencyId: string | null;
+    lineageId?: string | null;
+    terminalStep?: boolean;
     canExitSubagency?: boolean;
     finalStepId?: string | null;
+    failStepId?: string | null;
     resolveStepExecutions?: () => Promise<
       Array<{
         stepId: string;
@@ -71,6 +75,11 @@ interface GenerateStreamParams {
   agentId?: string;
   abortSignal?: AbortSignal;
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+  onStreamPart?: (
+    part: MessageStreamChunk,
+    sourceReference: string,
+    modelAttempt: { attempt: number; modelId: string; modelName: string; parentSpanId?: string | null },
+  ) => Promise<void> | void;
   streamControls?: {
     toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
     activeTools?: string[];
@@ -138,6 +147,7 @@ export class AiAdapter implements AiContract {
       }) as Promise<ToolSet>,
     ]);
     let lastError: unknown;
+    let streamPartIndex = 0;
 
     for (const [index, model] of models.entries()) {
       const state = this.aiStreamMapper.createState();
@@ -168,12 +178,14 @@ export class AiAdapter implements AiContract {
             .join('\n')
             .trim(),
           useCompaction: Boolean(params.taskId),
+          taskId: params.taskId,
+          stepId: params.taskContext?.stepId,
           toolChoice: params.streamControls?.toolChoice,
           activeTools: params.streamControls?.activeTools,
         });
         this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
 
-        if (index === 0 && params.onContextReady) {
+        if (params.onContextReady) {
           try {
             await params.onContextReady({
               systemPrompt,
@@ -182,6 +194,29 @@ export class AiAdapter implements AiContract {
                 const t = tools[name] as ToolContextSnapshot;
                 return { name, description: t.description || '', parameters: t.parameters || t.inputSchema || {} };
               }),
+              model: {
+                id: model.id,
+                name: model.name,
+                contextWindow: model.contextWindow ?? null,
+                supportsTools: model.supportsTools,
+                supportsStreaming: model.supportsStreaming,
+              },
+              callSettings: this.snapshotCallSettings(settings),
+              providerEnvelope: {
+                providerName: model.provider?.name ?? null,
+                baseUrl: model.provider?.baseUrl ?? null,
+                sendSystemPrompt: !this.usesOAuthAccountProvider(model),
+                providerOptions,
+                toolChoice: params.streamControls?.toolChoice ?? 'auto',
+                activeTools: params.streamControls?.activeTools ?? Object.keys(tools),
+              },
+              effectivePermissions: {
+                toolUseMode: agent.toolUseMode,
+                skillUseMode: agent.skillUseMode,
+                mcpUseMode: agent.mcpUseMode,
+                toolPermissionCount: resolvedCapabilities.toolPermissions.length,
+              },
+              attempt: index + 1,
               modelConfig: providerOptions,
               timestamp: new Date().toISOString(),
             });
@@ -190,7 +225,10 @@ export class AiAdapter implements AiContract {
           }
         }
 
-        yield* this.processStream(agent, model, params.userSettings, result, state, params.abortSignal);
+        const modelAttempt = { attempt: index + 1, modelId: model.id, modelName: model.name };
+        yield* this.processStream(agent, model, params.userSettings, result, state, params.abortSignal, async (part) => {
+          await params.onStreamPart?.(part, traceSourceReference(part, streamPartIndex++), modelAttempt);
+        });
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
 
@@ -204,7 +242,13 @@ export class AiAdapter implements AiContract {
               lastError,
             )}"`,
           );
-          yield { type: 'provider-fallback' as const, from: model.name, to: models[index + 1].name, providerType: 'model' as const };
+          const fallback = { type: 'provider-fallback' as const, from: model.name, to: models[index + 1].name, providerType: 'model' as const };
+          await params.onStreamPart?.(fallback, traceSourceReference(fallback, streamPartIndex++), {
+            attempt: index + 1,
+            modelId: model.id,
+            modelName: model.name,
+          });
+          yield fallback;
           continue;
         }
         throw lastError;
@@ -248,10 +292,12 @@ export class AiAdapter implements AiContract {
     result: ReturnType<AiStreamMapper['buildStreamResult']>,
     state: AiStreamState,
     abortSignal?: AbortSignal,
+    onStreamPart?: (part: MessageStreamChunk) => Promise<void>,
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
       this.logChunk(chunk);
       if (chunk.type === 'error' && !this.hasMeaningfulStreamOutput(state) && !this.isAbortError(chunk.error)) {
+        await onStreamPart?.(this.aiStreamMapper.normalizeChunk(chunk));
         throw new AiModelFallbackError(chunk.error);
       }
       this.aiStreamMapper.captureChunk(chunk, state);
@@ -262,7 +308,9 @@ export class AiAdapter implements AiContract {
         continue;
       }
 
-      yield this.aiStreamMapper.normalizeChunk(chunk);
+      const normalized = this.aiStreamMapper.normalizeChunk(chunk);
+      await onStreamPart?.(normalized);
+      yield normalized;
     }
   }
 
@@ -320,6 +368,8 @@ export class AiAdapter implements AiContract {
       useCompaction?: boolean;
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
+      taskId?: string;
+      stepId?: string | null;
     },
   ) {
     const modelInstance = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
@@ -342,6 +392,14 @@ export class AiAdapter implements AiContract {
           buildInput,
           compactionService: this.midGenerationCompaction,
           userPrompt: options.userPrompt,
+          taskId: options.taskId,
+          stepId: options.stepId,
+          modelMetadata: {
+            modelId: model.id,
+            modelName: model.name,
+            provider: model.provider?.name ?? null,
+            contextWindow: model.contextWindow ?? null,
+          },
         }),
         text: Promise.resolve(''),
       };
@@ -469,6 +527,14 @@ export class AiAdapter implements AiContract {
     } catch {
       return '';
     }
+  }
+
+  private snapshotCallSettings(settings: CallSettings): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(settings)
+        .filter(([key, value]) => key !== 'abortSignal' && typeof value !== 'function')
+        .map(([key, value]) => [key, value]),
+    );
   }
 
   private toCallSettings(
@@ -709,8 +775,23 @@ export class AiAdapter implements AiContract {
   }
 
   private formatWorkspaceContext(context?: WorkspaceContext): string {
-    if (!context?.currentPath) return '';
-    return `\n\nContexto do workspace:\n- Diretório atual do usuário: ${context.currentPath}`;
+    if (!context?.currentPath && !context?.worktree) return '';
+
+    const lines = ['\n\nContexto do workspace:'];
+    if (context.currentPath) {
+      lines.push(`- Diretório atual do usuário: ${context.currentPath}`);
+    }
+    if (context.worktree) {
+      lines.push(
+        '- Git worktree ativo:',
+        `  - Repositório: ${context.worktree.repoPath}`,
+        `  - Worktree: ${context.worktree.worktreePath}`,
+        `  - Branch: ${context.worktree.branch}`,
+        `  - Branch base: ${context.worktree.baseBranch}`,
+        `  - Task ID: ${context.worktree.taskId}`,
+      );
+    }
+    return lines.join('\n');
   }
 
   private formatMemoryContext(memoryContext?: string): string {

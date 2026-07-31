@@ -195,7 +195,7 @@ describe('Property 9: Task is placed in the correct column based on execution st
     );
   });
 
-  it('every task is placed in exactly one column via buildColumns', () => {
+  it('places every non-cancelled task in exactly one workflow column', () => {
     fc.assert(
       fc.property(stepsArb, fc.array(bareTaskArb(), { minLength: 0, maxLength: 8 }), (steps, baseTasks) => {
         // Assign each task a random stepId from the available steps
@@ -207,14 +207,17 @@ describe('Property 9: Task is placed in the correct column based on execution st
         const agentMap = new Map<string, AgentResponse>();
         const columns = buildColumns(tasks, steps, agentMap, 'Test Agency');
 
-        // Total executions across all columns should equal total tasks
+        const visibleTasks = tasks.filter((task) => task.status !== 'cancelled');
+
+        // Cancelled tasks deliberately leave the active workflow so they do
+        // not look like they are still queued in the first column.
         const totalExecutions = columns.reduce((sum, col) => sum + col.executions.length, 0);
-        expect(totalExecutions).toBe(tasks.length);
+        expect(totalExecutions).toBe(visibleTasks.length);
 
         // Each task ID should appear exactly once across all columns
         const allTaskIds = columns.flatMap((col) => col.executions.map((e) => e.taskId));
         const uniqueTaskIds = new Set(allTaskIds);
-        expect(uniqueTaskIds.size).toBe(tasks.length);
+        expect(uniqueTaskIds.size).toBe(visibleTasks.length);
       }),
       { numRuns: 100 },
     );

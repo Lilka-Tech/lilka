@@ -12,9 +12,13 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import {
   consoleBodyStyle,
+  consoleLabelStyle,
   consoleMainStyle,
   consolePanelContentStyle,
   consolePanelStyle,
+  consoleSectionBodyStyle,
+  consoleSidebarItemDescStyle,
+  consoleSidebarItemNameStyle,
   consoleTabSectionsCss,
   consoleViewRootStyle,
 } from '@/client/lilka/features/console/consoleViewLayout';
@@ -57,11 +61,7 @@ const emptyDraft = (): McpDraft => ({
   env: '',
 });
 
-const sectionBodyStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-};
+const sectionBodyStyle = consoleSectionBodyStyle;
 
 const labelStyle: CSSProperties = {
   display: 'flex',
@@ -69,13 +69,7 @@ const labelStyle: CSSProperties = {
   gap: 6,
 };
 
-const labelTextStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  fontWeight: 600,
-};
+const labelTextStyle = consoleLabelStyle;
 
 function parseArgs(raw: string): string[] {
   return raw
@@ -364,29 +358,14 @@ export function McpView() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                           style={{
-                            fontWeight: 500,
-                            fontSize: 13,
-                            lineHeight: 1.35,
+                            ...consoleSidebarItemNameStyle,
                             color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
                           }}
                         >
                           {mcp.name}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <div
-                            className="lk-mono"
-                            style={{
-                              fontSize: 11.5,
-                              lineHeight: 1.35,
-                              color: 'var(--lk-fg-3)',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
+                          <div className="lk-mono" style={consoleSidebarItemDescStyle}>
                             {endpointLabel(mcp)} · {status === 'idle' ? 'não testado' : status}
                           </div>
                           {mcp.isProjectShadow ? <Chip tone="accent">Projeto</Chip> : null}

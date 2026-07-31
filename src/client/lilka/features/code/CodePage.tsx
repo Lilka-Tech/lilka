@@ -265,7 +265,10 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   }, [setCoworkChatHidden]);
 
   const workspaceWatcherInput = useMemo(
-    () => ({ path: projectRoot, recursive: true, projectRoot: workspaceBoundaryRoot }),
+    // The explorer loads nested directories only after expansion. Matching the
+    // watcher to that boundary avoids registering a whole-home recursive watch
+    // merely by opening Cowork; explicit refresh still remains available.
+    () => ({ path: projectRoot, recursive: false, projectRoot: workspaceBoundaryRoot }),
     [projectRoot, workspaceBoundaryRoot],
   );
   const workspaceWatcherEnabled = !!projectRoot && pageVisible && !codeSidebarHidden && projectRootStatus === 'ready';

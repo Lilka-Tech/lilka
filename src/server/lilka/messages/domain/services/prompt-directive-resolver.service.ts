@@ -89,10 +89,10 @@ export class PromptDirectiveResolverService {
     private readonly fileContentContract: FileContentContract,
   ) {}
 
-  async resolve(prompt: string, commandId?: UUID | null): Promise<PromptDirectiveResolution> {
-    this.logger.info(`Resolving prompt directives: ${JSON.stringify({ promptLength: prompt.length, commandId })}`);
+  async resolve(prompt: string, projectId?: UUID | null, commandId?: UUID | null): Promise<PromptDirectiveResolution> {
+    this.logger.info(`Resolving prompt directives: ${JSON.stringify({ promptLength: prompt.length, projectId, commandId })}`);
 
-    const commandResolved = await this.resolveCommandDirective(prompt, commandId);
+    const commandResolved = await this.resolveCommandDirective(prompt, projectId, commandId);
     const skillsResolved = await this.resolveSkillDirectives(commandResolved.prompt);
     const filesResolved = await this.resolveFileDirectives(skillsResolved.prompt);
 
@@ -116,11 +116,17 @@ export class PromptDirectiveResolverService {
     return result;
   }
 
-  private async resolveCommandDirective(prompt: string, commandId?: UUID | null): Promise<{ prompt: string; command?: CommandEntity }> {
+  private async resolveCommandDirective(
+    prompt: string,
+    projectId?: UUID | null,
+    commandId?: UUID | null,
+  ): Promise<{ prompt: string; command?: CommandEntity }> {
+    // Commands are project-owned. Outside a project, slash text remains ordinary user input.
+    if (!projectId) return { prompt };
     if (commandId) {
       this.logger.info(`Resolving command by id: ${commandId}`);
 
-      const command = await this.commandContract.queryCommandById(commandId);
+      const command = await this.commandContract.queryCommandById(projectId, commandId);
 
       this.logger.info(`Resolved command by id: ${command.name}`);
 
@@ -131,7 +137,7 @@ export class PromptDirectiveResolverService {
     if (!slash) return { prompt };
 
     this.logger.info('Resolving leading slash command');
-    const commands = await this.commandContract.queryCommands();
+    const commands = await this.commandContract.queryCommands(projectId);
     const command = this.matchDirectiveName(slash.nameAndBody, commands)?.candidate ?? null;
     if (!command) return { prompt };
 

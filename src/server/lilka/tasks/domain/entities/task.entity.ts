@@ -2,6 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
 import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType, WorktreeCompletionAction } from '../types/task.types';
@@ -17,6 +18,23 @@ export class TaskEntity {
   @Column('text', { default: TaskStatusEnum.PENDING })
   status!: TaskStatus;
 
+  /** Durable ownership of an in-process execution. Never expose this as product state. */
+  @Column('text', { nullable: true })
+  executionRunnerId?: string | null;
+
+  /** Last successful runner heartbeat; a stale value makes the task recoverable. */
+  @Column({ type: 'datetime', nullable: true })
+  executionHeartbeatAt?: Date | null;
+
+  /**
+   * Collaboration protocol used by this task execution.
+   *
+   * Null identifies rows created before ADR-0004 and keeps their historical
+   * send_task-to-terminal traversal readable. New tasks are always version 2.
+   */
+  @Column('integer', { nullable: true })
+  collaborationProtocolVersion?: number | null;
+
   @Column('text', { nullable: true })
   input!: string;
 
@@ -28,6 +46,14 @@ export class TaskEntity {
 
   @Column({ nullable: true })
   agencyId?: string | null;
+
+  /** Owning project for authorization and project-scoped diagnostics. */
+  @Column({ nullable: true })
+  projectId?: string | null;
+
+  /** Latest durable execution trace. Nullable for legacy tasks. */
+  @Column({ nullable: true })
+  debugTraceId?: string | null;
 
   @ManyToOne(() => AgencyEntity, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'agencyId' })
@@ -55,6 +81,10 @@ export class TaskEntity {
 
   @Column({ nullable: true })
   dependsOnTaskId?: string;
+
+  /** Task that was running when an agent invoked create_task (provenance chain). */
+  @Column({ nullable: true })
+  spawnedByTaskId?: string | null;
 
   @Column('simple-array', { nullable: true })
   completedStepIds?: string[];
@@ -88,6 +118,43 @@ export class TaskEntity {
 
   @Column('text', { nullable: true })
   worktreePath?: string | null;
+
+  @Column('text', { nullable: true })
+  worktreeHeadSha?: string | null;
+
+  @Column('text', { nullable: true })
+  workspaceLineageId?: string | null;
+
+  @Column('text', { nullable: true })
+  workspaceStrategy?: WorkspaceStrategy | null;
+
+  @Column('text', { nullable: true })
+  workspaceBaseSha?: string | null;
+
+  @Column('text', { nullable: true })
+  parentRevisionId?: string | null;
+
+  @Column('text', { nullable: true })
+  taskRevisionId?: string | null;
+
+  @Column('text', { nullable: true })
+  agentFinalReport?: string | null;
+
+  @Column('simple-json', { nullable: true })
+  terminalOutcome?: {
+    status: 'completed' | 'failed' | 'cancelled';
+    summary: string | null;
+    validation?: string | null;
+    revisionId?: string | null;
+    failureCode?: string | null;
+    failureMessage?: string | null;
+    evidence?: Array<{ kind: string; ref: string; label?: string }>;
+    reason?: string | null;
+    executionAttemptId?: string | null;
+  } | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  worktreePersistedAt?: Date | null;
 
   @Column({ nullable: true })
   prAgentId?: string | null;

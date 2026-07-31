@@ -16,6 +16,29 @@ function createService(fileContentOverrides: Record<string, any> = {}) {
 }
 
 describe('PromptDirectiveResolverService', () => {
+  it('does not query slash commands outside a project', async () => {
+    let queried = false;
+    const service = new PromptDirectiveResolverService(
+      createPinoLoggerMock() as any,
+      {
+        queryCommandById: async () => {
+          queried = true;
+          return null;
+        },
+        queryCommands: async () => {
+          queried = true;
+          return [];
+        },
+      } as any,
+      { querySkills: async () => [] } as any,
+      { stat: async () => ({ size: 0, isFile: true }), readText: async () => '' } as any,
+    );
+
+    const result = await service.resolve('/deploy production');
+    expect(queried).toBe(false);
+    expect(result.prompt).toBe('/deploy production');
+  });
+
   it('rejects too many file mentions before reading file contents', async () => {
     const readPaths: string[] = [];
     const service = createService({

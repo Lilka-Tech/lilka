@@ -20,6 +20,7 @@ import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DapModule } from './dap/dap.module';
+import { ExecutionTracesModule } from './execution-traces/execution-traces.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
@@ -46,6 +47,7 @@ import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
+import { WorkspaceLineagesModule } from './workspace-lineages/workspace-lineages.module';
 
 const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
@@ -104,8 +106,10 @@ const DomainModules = [
   TriggersModule,
   UserSettingsModule,
   DapModule,
+  ExecutionTracesModule,
   ConnectorsModule,
   AppleIntelligenceModule,
+  WorkspaceLineagesModule,
 ];
 
 function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {

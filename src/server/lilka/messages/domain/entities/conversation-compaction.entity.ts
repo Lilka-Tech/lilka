@@ -36,6 +36,12 @@ export class ConversationCompactionEntity {
   @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
   active!: boolean;
 
+  @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
+  activeCheckpointId?: UUID | null;
+
+  @ZodColumn({ type: 'int', nullable: true }, z.number().int().positive().nullable().optional())
+  activeCheckpointVersion?: number | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

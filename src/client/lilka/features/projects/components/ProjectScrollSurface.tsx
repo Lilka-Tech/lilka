@@ -10,7 +10,7 @@ interface ProjectScrollSurfaceProps {
 /** Scrollable project surface that always opens at the top instead of restoring an old offset. */
 export function ProjectScrollSurface({ children, surfaceKey }: ProjectScrollSurfaceProps) {
   return (
-    <div key={surfaceKey} style={projectSurfaceContainerStyle}>
+    <div key={surfaceKey} className="lk-project-scroll-surface" style={projectSurfaceContainerStyle}>
       <div style={projectSurfaceContentStyle}>{children}</div>
     </div>
   );

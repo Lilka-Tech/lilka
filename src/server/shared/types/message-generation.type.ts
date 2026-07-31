@@ -21,6 +21,13 @@ export type LocalAttachmentRef = {
 
 export type WorkspaceContext = {
   currentPath?: string;
+  worktree?: {
+    repoPath: string;
+    worktreePath: string;
+    branch: string;
+    baseBranch: string;
+    taskId: string;
+  };
 };
 
 export type ParsedUserPrompt = Extract<MessageContentPart, { type: 'text' | 'file' }>;
@@ -56,8 +63,11 @@ export type ToolSetBuildOptions = {
     taskId: string;
     stepId: string | null;
     agencyId: string | null;
+    lineageId?: string | null;
+    terminalStep?: boolean;
     canExitSubagency?: boolean;
     finalStepId?: string | null;
+    failStepId?: string | null;
     resolveStepExecutions?: () => Promise<
       Array<{
         stepId: string;

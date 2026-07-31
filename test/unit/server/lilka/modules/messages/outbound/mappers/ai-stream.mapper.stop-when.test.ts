@@ -32,6 +32,24 @@ describe('AiStreamMapper buildStreamResult', () => {
     expect(call.stopWhen).toEqual({ kind: 'step-count-is', count: MAX_AGENT_STREAM_STEPS });
     expect(call.experimental_continueSteps).toBeUndefined();
     expect(call.maxSteps).toBeUndefined();
-    expect(MAX_AGENT_STREAM_STEPS).toBe(100);
+    expect(MAX_AGENT_STREAM_STEPS).toBe(1_000);
+  });
+
+  it('forwards a portable required tool choice with the active tool restriction', async () => {
+    const { AiStreamMapper } = await import('@/server/lilka/messages/outbound/mappers/ai-stream.mapper');
+    const mapper = new AiStreamMapper();
+
+    mapper.buildStreamResult({
+      settings: { temperature: 0.2 },
+      model: { modelId: 'test-model' } as never,
+      messages: [{ role: 'user', content: 'handoff' }],
+      tools: { send_task: {} as never },
+      toolChoice: 'required',
+      activeTools: ['send_task'],
+    });
+
+    const call = streamTextMock.mock.calls.at(-1)?.[0] as { toolChoice?: string; activeTools?: string[] };
+    expect(call.toolChoice).toBe('required');
+    expect(call.activeTools).toEqual(['send_task']);
   });
 });

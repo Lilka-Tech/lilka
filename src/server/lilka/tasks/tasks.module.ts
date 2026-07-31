@@ -3,12 +3,19 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
+import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
+import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
+import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { WorkspaceLineagesModule } from '@/server/lilka/workspace-lineages/workspace-lineages.module';
+import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
+import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
@@ -28,10 +35,13 @@ import { TaskBootstrapService } from './domain/services/task-bootstrap.service';
 import { TaskCancellationHandler } from './domain/services/task-cancellation-handler.service';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
 import { TaskExecutionEventMapper } from './domain/services/task-execution-event-mapper.service';
+import { TaskExecutionRecoveryService } from './domain/services/task-execution-recovery.service';
 import { TaskExecutionSubscribeGuardService } from './domain/services/task-execution-subscribe-guard.service';
+import { TaskFinalReportService } from './domain/services/task-final-report.service';
 import { TaskLiveEventService } from './domain/services/task-live-event.service';
 import { TaskProgressPublisher } from './domain/services/task-progress-publisher.service';
 import { TaskStepTraversalService } from './domain/services/task-step-traversal.service';
+import { TaskTerminalService } from './domain/services/task-terminal.service';
 import { CancelTaskUseCase } from './domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from './domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from './domain/use-cases/create-tasks.use-case';
@@ -62,18 +72,26 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     AgencyVersionsModule,
     MessagesModule,
     NotificationsModule,
+    OAuthConnectionsModule,
     ToolsModule,
     UserSettingsModule,
     StepsModule,
+    ExecutionTracesModule,
+    WorkspaceLineagesModule,
+    TaskCommentsModule,
   ],
 
   providers: [
+    AiPort,
+    CustomOpenAiCompatibleProviderFactory,
+    { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
     TaskRouter,
     TaskAbortRegistryService,
     TaskDependencyService,
     ExecuteTaskUseCase,
     { provide: TaskRepository, useClass: TaskRepositoryAdapter },
     TaskLiveEventService,
+    TaskTerminalService,
     TaskExecutionEventMapper,
     QueryTasksUseCase,
     QueryTaskByIdUseCase,
@@ -89,8 +107,10 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     RetryTaskUseCase,
     CancelTaskUseCase,
     TaskBootstrapService,
+    TaskExecutionRecoveryService,
     TaskExecutionSubscribeGuardService,
     GitWorktreeService,
+    TaskFinalReportService,
 
     AgencyVersionQueryAdapter,
     QualityGateEvaluator,

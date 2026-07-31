@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CreateProjectUseCase } from '@server/api/projects/domain/use-cases/create-project.use-case';
+import {
+  CreateProjectInviteUseCase,
+  hashProjectInviteToken,
+  PROJECT_INVITE_TTL_MS,
+} from '@server/api/projects/domain/use-cases/create-project-invite.use-case';
 import { DeleteProjectUseCase } from '@server/api/projects/domain/use-cases/delete-project.use-case';
 import { JoinProjectByInviteUseCase } from '@server/api/projects/domain/use-cases/join-project-by-invite.use-case';
 import { SyncProjectUseCase } from '@server/api/projects/domain/use-cases/sync-project.use-case';
@@ -11,7 +16,7 @@ const logger = {
 } as any;
 
 describe('Project membership use-cases', () => {
-  it('creates a shared project with owner membership and invite code', async () => {
+  it('creates a shared project with owner membership but no persistent invite secret', async () => {
     const createdProjects: any[] = [];
     const repository = {
       createWithOwnerMember: async (project: any, ownerId: string) => {
@@ -41,10 +46,10 @@ describe('Project membership use-cases', () => {
       snapshot: EMPTY_PROJECT_SNAPSHOT,
       version: 1,
     });
-    expect(createdProjects[0].project.inviteCode).toMatch(/^[a-f0-9]{16}$/);
+    expect(createdProjects[0].project).not.toHaveProperty('inviteCode');
   });
 
-  it('creates a private project without an invite code', async () => {
+  it('creates a private project without an invite secret', async () => {
     const createdProjects: any[] = [];
     const repository = {
       createWithOwnerMember: async (project: any, ownerId: string) => {
@@ -64,10 +69,30 @@ describe('Project membership use-cases', () => {
     expect(createdProjects[0].project).toMatchObject({
       emoji: null,
       description: null,
-      inviteCode: null,
       ownerId: 'owner-1',
       version: 1,
     });
+  });
+
+  it('creates a one-time-revealed 256-bit invite token with a seven day expiry', async () => {
+    const now = new Date('2026-07-29T12:00:00.000Z');
+    let saved: any;
+    const repository = {
+      findById: async () => ({ id: 'project-1', ownerId: 'owner-1', visibility: 'shared' }),
+      createInvite: async (invite: any) => {
+        saved = { id: 'invite-1', createdAt: now, ...invite };
+        return saved;
+      },
+    } as any;
+    const useCase = new CreateProjectInviteUseCase(logger, repository);
+
+    const result = await useCase.execute('owner-1', 'project-1', now);
+
+    expect(result.token).toHaveLength(43);
+    expect(saved.tokenHash).toBe(hashProjectInviteToken(result.token));
+    expect(saved.tokenHash).not.toBe(result.token);
+    expect(saved.expiresAt).toEqual(new Date(now.getTime() + PROJECT_INVITE_TTL_MS));
+    expect(saved.role).toBe('editor');
   });
 
   it('blocks sync for users outside the project membership', async () => {
@@ -82,6 +107,15 @@ describe('Project membership use-cases', () => {
     const useCase = new SyncProjectUseCase(logger, repository);
 
     await expect(useCase.execute('user-2', { id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT })).rejects.toThrow(NotFoundException);
+  });
+
+  it('blocks viewers from changing a project snapshot', async () => {
+    const repository = {
+      findById: async () => ({ id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT }),
+      findMember: async () => ({ projectId: 'project-1', userId: 'viewer-1', role: 'viewer' }),
+    } as any;
+    const useCase = new SyncProjectUseCase(logger, repository);
+    await expect(useCase.execute('viewer-1', { id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT })).rejects.toThrow(ForbiddenException);
   });
 
   it('returns a conflict when a member syncs with a stale version', async () => {
@@ -245,28 +279,25 @@ describe('Project membership use-cases', () => {
     await expect(useCase.execute('user-2', 'project-1')).rejects.toThrow(ForbiddenException);
   });
 
-  it('joins a shared project by invite as editor', async () => {
-    const addedMembers: any[] = [];
+  it('joins a shared project through an active hashed invite as editor', async () => {
+    let receivedHash = '';
     const repository = {
-      findByInviteCode: async () => ({ id: 'project-1', inviteCode: 'abc' }),
-      findMember: async () => null,
-      addMember: async (member: any) => addedMembers.push(member),
+      joinByActiveInvite: async (tokenHash: string) => {
+        receivedHash = tokenHash;
+        return { status: 'joined', project: { id: 'project-1' } };
+      },
     } as any;
     const useCase = new JoinProjectByInviteUseCase(logger, repository);
 
-    const project = await useCase.execute('user-2', 'abc');
+    const project = await useCase.execute('user-2', 'a'.repeat(43));
 
     expect(project.id).toBe('project-1');
-    expect(addedMembers).toEqual([{ projectId: 'project-1', userId: 'user-2', role: 'editor' }]);
+    expect(receivedHash).toBe(hashProjectInviteToken('a'.repeat(43)));
   });
 
   it('rejects duplicate invite joins', async () => {
     const repository = {
-      findByInviteCode: async () => ({ id: 'project-1', inviteCode: 'abc' }),
-      findMember: async () => ({ projectId: 'project-1', userId: 'user-2', role: 'editor' }),
-      addMember: async () => {
-        throw new Error('should not add member');
-      },
+      joinByActiveInvite: async () => ({ status: 'already-member', project: { id: 'project-1' } }),
     } as any;
     const useCase = new JoinProjectByInviteUseCase(logger, repository);
 

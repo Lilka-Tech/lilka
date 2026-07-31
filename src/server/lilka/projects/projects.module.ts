@@ -2,13 +2,25 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { AgentsModule } from '../agents/agents.module';
+import { BrowseSessionEntity } from '../browse-sessions/domain/entities/browse-session.entity';
+import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
+import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
+import { ImprovementProposalEntity } from '../improvements/domain/entities/improvement-proposal.entity';
 import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
 import { ProvidersModule } from '../providers/providers.module';
+import { RecordingEntity } from '../recordings/domain/entities/recording.entity';
+import { SkillEntity } from '../skills/domain/entities/skill.entity';
+import { SkillFileEntity } from '../skills/domain/entities/skill-file.entity';
 import { SkillsModule } from '../skills/skills.module';
+import { StepsModule } from '../steps/steps.module';
+import { TaskCommentEntity } from '../task-comments/domain/entities/task-comment.entity';
+import { TaskEntity } from '../tasks/domain/entities/task.entity';
+import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
+import { TaskRevisionEntity } from '../workspace-lineages/domain/entities/task-revision.entity';
 import { AgencyLookupContract } from './domain/contracts/agency-lookup.contract';
 import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
 import { ConversationProjectContract } from './domain/contracts/conversation-project.contract';
@@ -44,14 +56,30 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ProjectEntity, ProjectSyncMappingEntity, MessageEntity]),
+    TypeOrmModule.forFeature([
+      ProjectEntity,
+      ProjectSyncMappingEntity,
+      MessageEntity,
+      TaskEntity,
+      TaskCommentEntity,
+      TaskRevisionEntity,
+      ExecutionTraceEntity,
+      BrowseSessionEntity,
+      RecordingEntity,
+      TriggerEntity,
+      ImprovementProposalEntity,
+      SkillEntity,
+      SkillFileEntity,
+    ]),
     AgencyCoreModule,
     AgentsModule,
     ConversationsModule,
+    CommandsModule,
     McpsModule,
     ModelsModule,
     ProvidersModule,
     SkillsModule,
+    StepsModule,
     MemoriesModule,
   ],
   providers: [

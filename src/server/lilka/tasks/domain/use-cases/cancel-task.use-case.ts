@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notifier.contract';
@@ -6,6 +6,7 @@ import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskLiveEventService } from '../services/task-live-event.service';
+import { TaskTerminalService } from '../services/task-terminal.service';
 
 /**
  * Soft-cancels a task. For `pending` tasks this is effectively authoritative —
@@ -23,6 +24,7 @@ export class CancelTaskUseCase {
     private readonly taskLifecycleNotifier: TaskLifecycleNotifierContract,
     @InjectPinoLogger(CancelTaskUseCase.name)
     private readonly logger: PinoLogger,
+    @Optional() private readonly terminal?: TaskTerminalService,
   ) {}
 
   async execute(id: string): Promise<TaskEntity | null> {
@@ -39,18 +41,31 @@ export class CancelTaskUseCase {
         return task;
       }
 
-      await this.repo.updateExecutionState(task.id, TaskStatus.CANCELLED, task.output ?? 'Cancelada pelo usuário');
-      this.abortRegistry.abort(task.id);
-      const refreshed = await this.repo.findById(task.id);
-      if (refreshed) {
-        this.liveEvents.publishTask(refreshed);
-        this.liveEvents.publish(task.id, {
-          source: 'task',
-          kind: 'task.cancelled',
-          type: 'done',
+      let terminal: { task: TaskEntity | null };
+      if (this.terminal) {
+        terminal = await this.terminal.finalize({
           taskId: task.id,
           status: TaskStatus.CANCELLED,
+          summary: task.output ?? 'Cancelada pelo usuário',
+          actorType: 'user',
         });
+      } else {
+        await this.repo.updateExecutionState(task.id, TaskStatus.CANCELLED, task.output ?? 'Cancelada pelo usuário');
+        terminal = { task: await this.repo.findById(task.id) };
+      }
+      this.abortRegistry.abort(task.id);
+      const refreshed = terminal.task ?? (await this.repo.findById(task.id));
+      if (refreshed) {
+        if (!this.terminal) {
+          this.liveEvents.publishTask(refreshed);
+          this.liveEvents.publish(task.id, {
+            source: 'task',
+            kind: 'task.cancelled',
+            type: 'done',
+            taskId: task.id,
+            status: TaskStatus.CANCELLED,
+          });
+        }
         this.taskLifecycleNotifier.notifyUpdated(refreshed);
       }
 

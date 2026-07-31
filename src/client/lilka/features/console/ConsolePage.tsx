@@ -11,7 +11,6 @@ import {
 import { AcpView } from './views/AcpView/AcpView';
 import { AiView } from './views/AiView';
 import { AppearanceView } from './views/AppearanceView';
-import { CommandsView } from './views/CommandsView';
 import { McpView } from './views/McpView/McpView';
 import { SkillsView } from './views/SkillsView';
 
@@ -49,7 +48,6 @@ const CONSOLE_NAV_LABELS: Record<ConsoleNavId, string> = {
   skills: 'Skills',
   mcp: 'MCP',
   acp: 'ACP',
-  commands: 'Commands',
   appearance: 'Appearance',
   ai: 'AI',
 };
@@ -62,8 +60,6 @@ function renderConsoleView(nav: ConsoleNavId): ReactNode {
       return <McpView />;
     case 'acp':
       return <AcpView />;
-    case 'commands':
-      return <CommandsView />;
     case 'appearance':
       return <AppearanceView />;
     case 'ai':

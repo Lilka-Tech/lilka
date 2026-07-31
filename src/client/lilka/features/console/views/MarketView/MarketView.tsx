@@ -16,7 +16,7 @@ import { buildMarketItems } from './marketView.mappers';
 import type { ListingSummary, MarketFilterId, MarketItem, MarketSortId } from './types';
 
 const heroStyle: CSSProperties = {
-  padding: '18px 22px 14px',
+  padding: '16px 20px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
   display: 'flex',
@@ -28,8 +28,8 @@ const heroStyle: CSSProperties = {
 const filterBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  gap: 12,
-  padding: '12px 22px',
+  gap: 10,
+  padding: '10px 20px',
   borderBottom: '1px solid var(--lk-border)',
   flexWrap: 'wrap',
 };
@@ -53,13 +53,14 @@ const featuredRowStyle: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 272px), 1fr))',
   gap: 12,
-  marginBottom: 24,
+  marginBottom: 16,
 };
 
 const sectionLabelStyle: CSSProperties = {
   fontSize: 12,
   color: 'var(--lk-fg-3)',
   fontWeight: 600,
+  marginTop: 4,
   marginBottom: 10,
   display: 'flex',
   alignItems: 'center',
@@ -82,7 +83,7 @@ const workflowStepStyle: CSSProperties = {
   minHeight: 28,
   padding: '0 10px',
   border: '1px solid var(--lk-border)',
-  borderRadius: 6,
+  borderRadius: 8,
   background: 'var(--lk-panel)',
   color: 'var(--lk-fg-2)',
   fontSize: 11.5,
@@ -399,8 +400,8 @@ export function MarketView() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 280px' }}>
           <Icon name="Market" size="md" />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h1 style={{ fontSize: 16, fontWeight: 650, margin: 0 }}>Marketplace</h1>
-            <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 1, lineHeight: 1.35 }}>
+            <h1 style={{ fontSize: 15, fontWeight: 700, color: 'var(--lk-fg-2)', margin: 0 }}>Marketplace</h1>
+            <div style={{ fontSize: 13, color: 'var(--lk-fg-3)', marginTop: 2, lineHeight: 1.45 }}>
               Encontre pacotes, avalie o preview público e instale, aplique ou publique sem sair do console.
             </div>
           </div>
@@ -441,12 +442,12 @@ export function MarketView() {
                 aria-pressed={active}
                 style={{
                   padding: '4px 14px',
-                  minHeight: 44,
-                  borderRadius: 4,
+                  minHeight: 32,
+                  borderRadius: 6,
                   background: active ? 'var(--lk-panel)' : 'transparent',
                   border: 0,
                   color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: active ? 600 : 500,
                   cursor: 'pointer',
                   boxShadow: active ? 'var(--lk-sh-1)' : 'none',
@@ -469,7 +470,7 @@ export function MarketView() {
             placeholder="Buscar pacote"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ ...inputStyle, minHeight: 44, paddingLeft: 30 }}
+            style={{ ...inputStyle, minHeight: 36, paddingLeft: 30 }}
           />
         </div>
         <div style={sortBoxStyle}>
@@ -485,7 +486,7 @@ export function MarketView() {
             id="marketplace-sort"
             value={sort}
             onChange={(event) => setSort(event.target.value as MarketSortId)}
-            style={{ ...sortSelectStyle, minHeight: 44 }}
+            style={{ ...sortSelectStyle, minHeight: 36 }}
           >
             {sortOptions.map((option) => (
               <option key={option.id} value={option.id}>
@@ -501,7 +502,7 @@ export function MarketView() {
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: 20, background: 'var(--lk-bg-2)', minWidth: 0 }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '20px 20px 32px', background: 'var(--lk-bg-2)', minWidth: 0 }}>
         {isLoading && (
           <InlineStatus compact icon="Refresh" style={{ marginBottom: 16 }}>
             Carregando catálogo do marketplace.
