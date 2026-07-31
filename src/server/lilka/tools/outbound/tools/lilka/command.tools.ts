@@ -21,7 +21,7 @@ export class CommandTools {
         name: 'create_command',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Define a new command (parameterized shortcut) for an agent. ' +
+          'Define a new command (parameterized shortcut) for a project. ' +
           'Commands allow users to trigger specific agent behaviors using a pre-defined input template. ' +
           'Templates utilize the {{input}} syntax as a placeholder for user-provided data at runtime. ' +
           'Use commands to standardize repetitive tasks such as "Refactor Code", "Generate Unit Tests", or "Summarize Meeting Notes" ' +
@@ -31,19 +31,19 @@ export class CommandTools {
           properties: {
             name: { type: 'string', description: 'Unique and actionable command label (e.g., "SummarizeText", "ExportToMarkdown").' },
             description: { type: 'string', description: 'Summary of the transformation or action performed by this command.' },
-            agentId: { type: 'string', description: 'The unique identifier (UUID) of the agent responsible for executing this command.' },
+            projectId: { type: 'string', description: 'The project UUID that owns this command.' },
             inputTemplate: {
               type: 'string',
               description: 'The template string containing {{input}}. Example: "Analyze the following logs for errors: {{input}}"',
             },
           },
-          required: ['name', 'description', 'agentId'],
+          required: ['name', 'description', 'projectId'],
         },
-        execute: async ({ name, description, agentId, inputTemplate }: { name: string; description: string; agentId: string; inputTemplate?: string }) => {
+        execute: async ({ name, description, projectId, inputTemplate }: { name: string; description: string; projectId: string; inputTemplate?: string }) => {
           const command = await this.createCommandUseCase.execute({
             name,
             description,
-            agentId: agentId as UUID,
+            projectId: projectId as UUID,
             inputTemplate,
           });
           return WorkspaceToolResultHelper.build('command', 'created', {

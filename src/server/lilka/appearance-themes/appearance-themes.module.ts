@@ -10,7 +10,7 @@ import { SaveAppearanceThemeUseCase } from './domain/use-cases/save-appearance-t
 import { AppearanceThemeRouter } from './inbound/routers/appearance-theme.router';
 import { AppearanceThemeSeed } from './outbound/seed/appearance-theme.seed';
 import { DefaultAppearanceThemeData } from './outbound/seed/default-appearance-theme.data';
-import { LilkaDarkAppearanceThemeData } from './outbound/seed/lilka-dark-appearance-theme.data';
+import { SolarizedAppearanceThemeData } from './outbound/seed/lilka-dark-appearance-theme.data';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AppearanceThemeEntity])],
@@ -23,7 +23,7 @@ import { LilkaDarkAppearanceThemeData } from './outbound/seed/lilka-dark-appeara
     DeleteAppearanceThemeUseCase,
     SaveAppearanceThemeUseCase,
     DefaultAppearanceThemeData,
-    LilkaDarkAppearanceThemeData,
+    SolarizedAppearanceThemeData,
     AppearanceThemeSeed,
   ],
 })

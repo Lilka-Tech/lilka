@@ -14,9 +14,15 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import {
   consoleBodyStyle,
+  consoleLabelStyle,
   consoleMainStyle,
   consolePanelContentStyle,
   consolePanelStyle,
+  consoleSectionBodyStyle,
+  consoleSectionCardStyle,
+  consoleSidebarItemDescStyle,
+  consoleSidebarItemNameStyle,
+  consoleSidebarItemStyle,
   consoleTabSectionsCss,
   consoleViewRootStyle,
 } from '@/client/lilka/features/console/consoleViewLayout';
@@ -25,6 +31,8 @@ import { trpc } from '@/client/lilka/service';
 import type { SkillFileResponse, SkillGroupResponse, SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 
 type SkillMode = 'local' | 'groups';
+
+const sectionBodyStyle = consoleSectionBodyStyle;
 
 const railStyle: CSSProperties = {
   borderRight: '1px solid var(--lk-border)',
@@ -50,26 +58,6 @@ const sectionHeaderStyle: CSSProperties = {
   alignItems: 'center',
   gap: 8,
   padding: '8px 4px 2px',
-};
-
-const skillButtonStyle: CSSProperties = {
-  width: '100%',
-  border: '1px solid transparent',
-  borderRadius: 8,
-  padding: '11px 12px',
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: 12,
-  cursor: 'pointer',
-  textAlign: 'left',
-  fontFamily: 'var(--lk-ff)',
-  color: 'var(--lk-fg)',
-};
-
-const sectionBodyStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
 };
 
 const fileListStyle: CSSProperties = {
@@ -490,33 +478,12 @@ export function SkillsView() {
                               setFileError(null);
                               setFormError(null);
                             }}
-                            style={{
-                              ...skillButtonStyle,
-                              background: active ? 'var(--lk-panel)' : 'transparent',
-                              borderColor: active ? 'var(--lk-border)' : 'transparent',
-                              boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                            }}
+                            style={consoleSidebarItemStyle(active)}
                           >
                             <Icon name="Sparkles" size="sm" style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <div
-                                style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                              >
-                                {skill.name}
-                              </div>
-                              <div
-                                style={{
-                                  fontSize: 11.5,
-                                  lineHeight: 1.35,
-                                  color: 'var(--lk-fg-3)',
-                                  marginTop: 2,
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {skill.description}
-                              </div>
+                              <div style={consoleSidebarItemNameStyle}>{skill.name}</div>
+                              <div style={consoleSidebarItemDescStyle}>{skill.description}</div>
                             </div>
                           </button>
                         );
@@ -825,13 +792,7 @@ export function SkillsView() {
   );
 }
 
-const labelStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  fontWeight: 600,
-};
+const labelStyle = consoleLabelStyle;
 
 interface GroupsPanelProps {
   listSidebarHidden: boolean;
@@ -900,23 +861,11 @@ function GroupsPanel({
               {groups.map((group) => {
                 const active = group.id === selectedGroupId;
                 return (
-                  <button
-                    key={group.id}
-                    type="button"
-                    onClick={() => onSelectGroup(group.id)}
-                    style={{
-                      ...skillButtonStyle,
-                      background: active ? 'var(--lk-panel)' : 'transparent',
-                      borderColor: active ? 'var(--lk-border)' : 'transparent',
-                      boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                    }}
-                  >
+                  <button key={group.id} type="button" onClick={() => onSelectGroup(group.id)} style={consoleSidebarItemStyle(active)}>
                     <Icon name="Layers" size="sm" style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {group.name}
-                      </div>
-                      <div style={{ fontSize: 11.5, lineHeight: 1.35, color: 'var(--lk-fg-3)', marginTop: 2 }}>{group.skills.length} skills</div>
+                      <div style={consoleSidebarItemNameStyle}>{group.name}</div>
+                      <div style={consoleSidebarItemDescStyle}>{group.skills.length} skills</div>
                     </div>
                   </button>
                 );
@@ -1080,7 +1029,7 @@ function GroupsPanel({
 
 function Summary({ label, value }: { label: string; value: number }) {
   return (
-    <div style={{ border: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)', borderRadius: 8, padding: 12 }}>
+    <div style={{ ...consoleSectionCardStyle, padding: 12 }}>
       <div className="lk-mono" style={{ fontSize: 18, fontWeight: 700 }}>
         {value}
       </div>

@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+
+function matches(record: Record<string, unknown>, where: Record<string, unknown> | undefined): boolean {
+  return !where || Object.entries(where).every(([key, value]) => record[key] === value);
+}
+
+function fakeRepository<T extends Record<string, any>>(seed: T[] = []) {
+  const rows = [...seed];
+  return {
+    rows,
+    create: (value: Partial<T>) => ({ ...value }) as T,
+    save: async (value: T) => {
+      const now = new Date();
+      const saved = { id: value.id ?? randomUUID(), createdAt: value.createdAt ?? now, updatedAt: now, ...value } as T;
+      const index = rows.findIndex((item) => item.id === saved.id);
+      if (index >= 0) rows[index] = saved;
+      else rows.push(saved);
+      return saved;
+    },
+    update: async (id: string, patch: Partial<T>) => {
+      const record = rows.find((item) => item.id === id);
+      if (record) Object.assign(record, patch, { updatedAt: new Date() });
+    },
+    upsert: async (value: T, conflictPaths: string[]) => {
+      const existing = rows.find((item) => conflictPaths.every((key) => item[key] === value[key]));
+      if (existing) Object.assign(existing, value);
+      else rows.push(value);
+    },
+    findBy: async (where: Record<string, unknown>) =>
+      rows.filter((item) =>
+        Object.entries(where).every(([key, value]) => {
+          if (value && typeof value === 'object' && '_value' in value) return (value as { _value: unknown[] })._value.includes(item[key]);
+          return item[key] === value;
+        }),
+      ),
+    findOne: async ({ where, order }: { where?: Record<string, unknown>; order?: Record<string, 'ASC' | 'DESC'> }) => {
+      const found = rows.filter((item) => matches(item, where));
+      if (order) {
+        const [key, direction] = Object.entries(order)[0] ?? [];
+        if (key) found.sort((left, right) => (left[key] > right[key] ? 1 : -1) * (direction === 'DESC' ? -1 : 1));
+      }
+      return found[0] ?? null;
+    },
+    find: async ({ where, order }: { where?: Record<string, unknown>; order?: Record<string, 'ASC' | 'DESC'> }) => {
+      const found = rows.filter((item) => matches(item, where));
+      if (order) {
+        const [key, direction] = Object.entries(order)[0] ?? [];
+        if (key) found.sort((left, right) => (left[key] > right[key] ? 1 : -1) * (direction === 'DESC' ? -1 : 1));
+      }
+      return found;
+    },
+  };
+}
+
+describe('ExecutionTraceService', () => {
+  it('persists monotonic events and enforces project scope when reading', async () => {
+    const projectId = randomUUID();
+    const taskId = randomUUID();
+    const traces = fakeRepository();
+    const events = fakeRepository();
+    const snapshots = fakeRepository();
+    const tasks = fakeRepository([{ id: taskId, projectId, agencyId: randomUUID(), debugTraceId: null }]);
+    const projects = fakeRepository([{ id: projectId }, { id: randomUUID() }]);
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      traces as any,
+      events as any,
+      snapshots as any,
+      fakeRepository() as any,
+      tasks as any,
+      projects as any,
+      new TraceRedactionService(),
+    );
+
+    const trace = await service.startTask(taskId);
+    expect(trace?.projectId).toBe(projectId);
+
+    await Promise.all([
+      service.appendTaskEvent(taskId, { type: 'step.started', payload: { stepId: 'one' } }),
+      service.appendTaskEvent(taskId, { type: 'step.completed', payload: { stepId: 'one' } }),
+      service.captureTaskContext(taskId, {
+        stepId: 'one',
+        context: { systemPrompt: 'safe', modelConfig: { apiKey: 'sk-never-persist-this' } },
+      }),
+    ]);
+
+    const detail = await service.queryTrace(projectId, trace!.id);
+    expect(detail?.events.map((event) => event.sequence)).toEqual([1, 2, 3, 4]);
+    expect(JSON.stringify(detail?.snapshots)).not.toContain('sk-never-persist-this');
+    expect(await service.queryTrace(randomUUID(), trace!.id)).toBeNull();
+  });
+
+  it('keeps legacy tasks executable without fabricating an unauthorized trace', async () => {
+    const taskId = randomUUID();
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository([{ id: taskId, projectId: null }]) as any,
+      fakeRepository() as any,
+      new TraceRedactionService(),
+    );
+
+    expect(await service.startTask(taskId)).toBeNull();
+    expect(await service.appendTaskEvent(taskId, { type: 'task.started' })).toBeNull();
+  });
+
+  it('creates a new immutable trace when a completed task is retried', async () => {
+    const projectId = randomUUID();
+    const taskId = randomUUID();
+    const traces = fakeRepository();
+    const tasks = fakeRepository([{ id: taskId, projectId, debugTraceId: null }]);
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      traces as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      tasks as any,
+      fakeRepository([{ id: projectId }]) as any,
+      new TraceRedactionService(),
+    );
+
+    const first = await service.startTask(taskId);
+    await service.finishTask(taskId, 'completed');
+    const second = await service.startTask(taskId);
+
+    expect(second?.id).not.toBe(first?.id);
+    expect(traces.rows).toHaveLength(2);
+    expect(tasks.rows[0].debugTraceId).toBe(second?.id);
+  });
+
+  it('reconstructs an exact redacted snapshot larger than the inline envelope', async () => {
+    const projectId = randomUUID();
+    const taskId = randomUUID();
+    const traces = fakeRepository();
+    const snapshots = fakeRepository();
+    const bodies = fakeRepository();
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      traces as any,
+      fakeRepository() as any,
+      snapshots as any,
+      fakeRepository() as any,
+      fakeRepository([{ id: taskId, projectId, debugTraceId: null }]) as any,
+      fakeRepository([{ id: projectId }]) as any,
+      new TraceRedactionService(),
+      bodies as any,
+    );
+    const largeMessage = 'context-body-'.repeat(20_000);
+
+    const trace = await service.startTask(taskId);
+    const snapshot = await service.captureTaskContext(taskId, {
+      context: {
+        messages: [{ role: 'user', content: largeMessage }],
+        providerEnvelope: { apiKey: 'sk-do-not-store-this' },
+      },
+    });
+    const detail = await service.queryTrace(projectId, trace!.id);
+
+    expect(snapshot?.context).toBeNull();
+    expect(snapshot?.bodyDigest).toBeString();
+    expect(bodies.rows).toHaveLength(1);
+    expect((detail?.snapshots[0].context.messages as Array<{ content: string }>)[0].content).toBe(largeMessage);
+    expect(JSON.stringify(detail?.snapshots[0].context)).not.toContain('sk-do-not-store-this');
+  });
+});

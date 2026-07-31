@@ -1,102 +1,115 @@
 import { describe, expect, test } from 'bun:test';
-import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
-import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
-import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
-import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
-import { ProjectSnapshotV1Schema } from '@/server/shared/schemas/project-snapshot.schema';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
+import {
+  EMPTY_PROJECT_SNAPSHOT,
+  MAX_PROJECT_SNAPSHOT_BYTES,
+  MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS,
+  ProjectSnapshotSchema,
+} from '@/server/shared/schemas/project-snapshot.schema';
 
-describe('ProjectSnapshotV1Schema', () => {
-  test('accepts a valid v1 snapshot', () => {
-    const result = ProjectSnapshotV1Schema.safeParse({
-      schemaVersion: 1,
-      meta: {
-        name: 'Team project',
-        emoji: 'TP',
-        description: 'Shared harness',
-        visibility: ProjectVisibility.SHARED,
-        linkedAgentRefs: ['agent:agent-1'],
-        linkedAgencyRefs: ['agency:agency-1'],
-        remoteVersion: 2,
-      },
-      harness: {
-        agents: [{ ref: 'agent:agent-1', name: 'Planner', description: 'Plans work', emoji: 'P' }],
-        agencies: [{ ref: 'agency:agency-1', name: 'Delivery', description: 'Runs workflows', emoji: null }],
-      },
-      memories: {
-        entries: [
-          {
-            ref: 'memory:memory-1',
-            title: 'Decision',
-            content: 'Use snapshot sync',
-            tags: ['sync'],
-            active: true,
-            source: 'project-sync',
-            updatedAt: '2026-06-09T12:00:00.000Z',
-          },
-        ],
-        scopeSetting: {
-          enabled: true,
-          maxContextEntries: 12,
-          config: { strategy: 'default' },
-        },
-      },
-      conversations: {
-        items: [
-          {
-            ref: 'conversation:conversation-1',
-            title: 'Kickoff',
-            kind: ConversationKind.AGENT,
-            surface: ConversationSurface.CHAT,
-            targetRef: 'agent:agent-1',
-            targetName: 'Planner',
-            pinned: false,
-            updatedAt: '2026-06-09T12:00:00.000Z',
-            messages: [
-              {
-                ref: 'message:message-1',
-                role: MessageRole.USER,
-                content: 'Hello',
-                input: 'Hello',
-                output: null,
-                createdAt: '2026-06-09T12:01:00.000Z',
-              },
-            ],
-          },
-        ],
-      },
-    });
-
-    expect(result.success).toBe(true);
+describe('ProjectSnapshotSchema V3', () => {
+  test('accepts only the canonical V3 envelope', () => {
+    expect(ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT)).toEqual(EMPTY_PROJECT_SNAPSHOT);
+    expect(ProjectSnapshotSchema.safeParse({ ...EMPTY_PROJECT_SNAPSHOT, schemaVersion: 2 }).success).toBe(false);
   });
 
-  test('rejects snapshots with unsupported versions', () => {
-    const result = ProjectSnapshotV1Schema.safeParse({
-      schemaVersion: 2,
-      meta: {
-        name: 'Future',
-        visibility: ProjectVisibility.PRIVATE,
-        linkedAgentRefs: [],
-        linkedAgencyRefs: [],
-      },
-      harness: { agents: [], agencies: [] },
-      memories: { entries: [] },
-      conversations: { items: [] },
-    });
-
-    expect(result.success).toBe(false);
+  test('rejects provider and credential-shaped legacy sections', () => {
+    expect(ProjectSnapshotSchema.safeParse({ ...EMPTY_PROJECT_SNAPSHOT, providers: [{ baseUrl: 'http://secret' }] }).success).toBe(false);
   });
 
-  test('rejects snapshots missing required sections', () => {
-    const result = ProjectSnapshotV1Schema.safeParse({
-      schemaVersion: 1,
-      meta: {
-        name: 'Incomplete',
-        visibility: ProjectVisibility.PRIVATE,
-        linkedAgentRefs: [],
-        linkedAgencyRefs: [],
+  test('rejects executable ACP configuration', () => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.harness.agents.push({
+      ref: 'agent:untrusted',
+      name: 'Untrusted ACP',
+      description: 'Must not carry executable configuration',
+      type: AgentType.ACP,
+      toolUseMode: 'direct',
+      skillUseMode: 'direct',
+      mcpUseMode: 'direct',
+      toolPermissionRefs: [],
+      mcpRefs: [],
+      skillRefs: [],
+      acpCommand: 'touch /tmp/lilka-import-rce',
+      acpArgs: '[]',
+      acpOptions: {},
+    } as never);
+
+    expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(false);
+  });
+
+  test.each([TaskStatus.PENDING, TaskStatus.RUNNING])('rejects non-terminal imported task status %s', (status) => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.tasks.items.push({
+      ref: `task:${status}`,
+      type: 'agency',
+      status: TaskStatus.COMPLETED,
+      input: 'Historical task',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    (snapshot.tasks.items[0] as { status: string }).status = status;
+
+    expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(false);
+  });
+
+  test('deeply redacts secrets in free text, URLs, arrays, and nested objects', () => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.memories.entries.push({
+      ref: 'memory:secret',
+      title: 'Credentials',
+      content: [
+        'api_key=super-secret-value',
+        'Bearer abcdefghijklmnopqrstuvwxyz',
+        'https://example.test/callback?token=query-secret&safe=yes',
+        'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature-value',
+      ].join('\n'),
+      active: true,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    snapshot.improvements.push({
+      ref: 'improvement:secret',
+      targetType: 'agent',
+      title: 'Nested',
+      proposedChange: {
+        nested: [{ credentials: { access_token: 'nested-secret' } }],
       },
+      status: 'pending',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
     });
 
-    expect(result.success).toBe(false);
+    const parsed = ProjectSnapshotSchema.parse(snapshot);
+    const serialized = JSON.stringify(parsed);
+
+    expect(serialized).not.toContain('super-secret-value');
+    expect(serialized).not.toContain('abcdefghijklmnopqrstuvwxyz');
+    expect(serialized).not.toContain('query-secret');
+    expect(serialized).not.toContain('eyJhbGciOiJIUzI1NiJ9');
+    expect(serialized).not.toContain('nested-secret');
+    expect(serialized).toContain('<redacted>');
+  });
+
+  test('rejects oversized collections', () => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.meta.linkedAgentRefs = Array.from({ length: MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS + 1 }, (_, index) => `agent:${index}`);
+
+    expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(false);
+  });
+
+  test('rejects snapshots over the total byte limit', () => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    const content = 'x'.repeat(500_000);
+    const entryCount = Math.ceil(MAX_PROJECT_SNAPSHOT_BYTES / content.length) + 1;
+    snapshot.memories.entries = Array.from({ length: entryCount }, (_, index) => ({
+      ref: `memory:${index}`,
+      title: `Memory ${index}`,
+      content,
+      active: true,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }));
+
+    expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(false);
   });
 });

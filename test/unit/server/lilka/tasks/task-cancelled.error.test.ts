@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { isTaskCancelledError, TaskCancelledError, TASK_CANCELLED_ERROR_CODE, TASK_CANCELLED_ERROR_MESSAGE } from '@/server/lilka/tasks/domain/errors/task-cancelled.error';
+import {
+  isTaskCancelledError,
+  TASK_CANCELLED_ERROR_CODE,
+  TASK_CANCELLED_ERROR_MESSAGE,
+  TaskCancelledError,
+} from '@/server/lilka/tasks/domain/errors/task-cancelled.error';
 
 describe('TaskCancelledError', () => {
   it('should have the correct error name', () => {

@@ -59,9 +59,9 @@ function readStoredEditorState(): StoredEditorState {
           .filter((file) => typeof file.path === 'string')
           .map((file) => ({ ...file, language: file.language || detectLanguage(file.path), isDirty: false, changedOnDisk: false }))
       : [];
-    const activeFilePath =
-      typeof parsed.activeFilePath === 'string' && openFiles.some((file) => file.path === parsed.activeFilePath) ? parsed.activeFilePath : null;
-    return { openFiles, activeFilePath };
+    // Restore tab labels only. Content must remain lazy: reopening Cowork must
+    // never read a previously selected file until the user selects its tab.
+    return { openFiles, activeFilePath: null };
   } catch {
     return { openFiles: [], activeFilePath: null };
   }

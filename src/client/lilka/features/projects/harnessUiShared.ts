@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 
 export const HARNESS_SECTION_GAP = 20;
-export const HARNESS_PAGE_GROUP_GAP = 28;
+export const HARNESS_PAGE_GROUP_GAP = 32;
 export const HARNESS_PANEL_MIN_HEIGHT = 480;
 
 // Shared frame for sibling project surfaces (Harness) so their
@@ -39,21 +39,20 @@ export const harnessPageGroupStyle: CSSProperties = {
 export const harnessPageGroupHeaderStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 4,
+  gap: 8,
 };
 
 export const harnessPageGroupTitleStyle: CSSProperties = {
   margin: 0,
-  fontSize: 11.5,
+  fontSize: 15,
   fontWeight: 700,
-  letterSpacing: '0.05em',
-  textTransform: 'uppercase',
-  color: 'var(--lk-fg-3)',
+  letterSpacing: '-0.01em',
+  color: 'var(--lk-fg-2)',
 };
 
 export const harnessPageGroupDescStyle: CSSProperties = {
   margin: 0,
-  fontSize: 12.5,
+  fontSize: 13,
   color: 'var(--lk-fg-3)',
   lineHeight: 1.45,
   maxWidth: 780,
@@ -83,6 +82,7 @@ export const harnessSectionCardStyle: CSSProperties = {
   flexDirection: 'column',
   minWidth: 0,
   overflow: 'hidden',
+  scrollMarginTop: 20,
 };
 
 export const harnessSectionHeaderStyle: CSSProperties = {
@@ -91,7 +91,7 @@ export const harnessSectionHeaderStyle: CSSProperties = {
   justifyContent: 'space-between',
   gap: 12,
   flexWrap: 'wrap',
-  padding: '14px 16px 0',
+  padding: '20px 20px 0',
   minWidth: 0,
 };
 
@@ -105,7 +105,7 @@ export const harnessSectionTitleRowStyle: CSSProperties = {
 
 export const harnessSectionTitleStyle: CSSProperties = {
   margin: 0,
-  fontSize: 15,
+  fontSize: 18,
   fontWeight: 700,
   color: 'var(--lk-fg)',
   lineHeight: 1.3,
@@ -113,7 +113,7 @@ export const harnessSectionTitleStyle: CSSProperties = {
 
 export const harnessSectionDescStyle: CSSProperties = {
   margin: '2px 0 0',
-  fontSize: 12,
+  fontSize: 13,
   color: 'var(--lk-fg-3)',
   lineHeight: 1.45,
   overflowWrap: 'anywhere',
@@ -132,7 +132,7 @@ export const harnessSectionTabsStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 4,
-  padding: '0 16px',
+  padding: '0 20px',
   borderTop: '1px solid var(--lk-border)',
   borderBottom: '1px solid var(--lk-border)',
   minWidth: 0,
@@ -266,4 +266,43 @@ export const harnessRecordingSecondaryActionsStyle: CSSProperties = {
   flexWrap: 'wrap',
   paddingLeft: 8,
   borderLeft: '1px solid var(--lk-border)',
+};
+
+export const harnessPageGroupSeparatorStyle: CSSProperties = {
+  width: '60%',
+  height: 1,
+  margin: '0 auto',
+  background: 'var(--lk-border)',
+  border: 'none',
+};
+
+export const harnessMetricIconColors = {
+  conversations: 'var(--lk-accent)',
+  agents: 'var(--lk-ok)',
+  agencies: 'var(--lk-info)',
+  tasks: '#f59e0b',
+  browser: '#a855f7',
+  commands: '#14b8a6',
+} as const;
+
+export const harnessMetricValueStyle: CSSProperties = {
+  fontSize: 18,
+  fontWeight: 700,
+  color: 'var(--lk-fg)',
+  fontVariantNumeric: 'tabular-nums',
+};
+
+export const harnessMetricIconStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+};
+
+export const harnessTocLineStyle: CSSProperties = {
+  position: 'absolute',
+  left: 7,
+  top: 0,
+  bottom: 0,
+  width: 1,
+  background: 'var(--lk-border)',
 };

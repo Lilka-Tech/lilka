@@ -23,10 +23,34 @@ const mockQualityGateEvaluator = {
 
 const mockStepPrep = {
   prepareExecutableSteps: (steps: any[]) => steps,
-  rootExecutableSteps: (steps: any[]) => steps,
+  rootExecutableSteps: (steps: any[]) => steps.filter((step) => !step.parentId).sort((a: any, b: any) => a.order - b.order),
   flattenSteps: (steps: any[]) => steps,
   initializeAttemptCounters: (_stepExecutions: any[]) => new Map(),
+  isExecutableStep: (step: any) => Boolean(step.agent?.id || step.subAgency?.id || step.parallelChildren?.length),
+  executionCount: (step: any) => Math.max(1, step.numberOfReexecutions ?? 1),
+  combineParallelOutputs: (_step: any, results: any[]) => results.map((r) => r.output).join('\n'),
 };
+
+const TERMINAL_STEPS = [
+  { id: 'final', stepKind: 'final', order: 99 },
+  { id: 'fail', stepKind: 'fail', order: 100 },
+];
+
+const withTerminalSteps = (steps: any[]) => [...steps, ...TERMINAL_STEPS];
+
+const mockAgencyFinalStepService = {
+  ensureTerminalSteps: async () => {},
+  resolveFinalStepId: (steps: any[]) => steps.find((s) => s.stepKind === 'final')?.id ?? null,
+  resolveFailStepId: (steps: any[]) => steps.find((s) => s.stepKind === 'fail')?.id ?? null,
+} as any;
+
+function routeTo(targetStepId: string, output: string, label?: string) {
+  return {
+    messageId: `m-${targetStepId}`,
+    output,
+    sendTasks: [{ instruction: output, targetStepId, ...(label ? { label } : {}) }],
+  };
+}
 
 import { QualityGateEvaluator } from '@/server/lilka/tasks/domain/services/quality-gate-evaluator.service';
 import { StepPreparationService } from '@/server/lilka/tasks/domain/services/step-preparation.service';
@@ -38,6 +62,7 @@ import { TaskStepTraversalService } from '@/server/lilka/tasks/domain/services/t
 const logger = createPinoLoggerMock() as any;
 const createLiveEvents = (events: any[] = []) =>
   ({
+    registerTaskAgency: () => undefined,
     publishTask: (task: any) => events.push({ kind: 'task.updated', taskId: task.id, task }),
     publish: (_taskId: string, event: any) => events.push(event),
   }) as any;
@@ -71,7 +96,17 @@ const createTaskStepTraversal = (messageService: any, agencyService: any, option
   const liveEvents = options?.terminalPublisher || createLiveEvents();
   const publisher = new TaskProgressPublisher(liveEvents, eventMapper);
   const state = new StepStateManager(publisher, currentAbortRegistry as any);
-  return new TaskStepTraversalService(messageService, agencyService, currentCancellationHandler, publisher, stepPrep, state, qualityGateEvaluator, logger);
+  return new TaskStepTraversalService(
+    messageService,
+    agencyService,
+    currentCancellationHandler,
+    publisher,
+    stepPrep,
+    state,
+    qualityGateEvaluator,
+    mockAgencyFinalStepService,
+    logger,
+  );
 };
 
 describe('ExecuteTaskUseCase', () => {
@@ -112,6 +147,7 @@ describe('ExecuteTaskUseCase', () => {
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute('t-1');
@@ -122,9 +158,10 @@ describe('ExecuteTaskUseCase', () => {
     const task = {
       id: 't-1',
       status: 'pending' as any,
+      type: 'agent',
+      agentId: 'agent-1',
+      input: 'hello',
       output: null,
-      agencyId: 'a-1',
-      agency: { id: 'a-1' },
     } as any;
     const persistedStates: Array<{ status: string; output: string | null }> = [];
     msgService = {
@@ -133,10 +170,7 @@ describe('ExecuteTaskUseCase', () => {
       },
     };
     agencyService = {
-      queryAgencyById: async () => ({
-        id: 'a-1',
-        steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
-      }),
+      queryAgencyById: async () => null,
     };
 
     const useCase = new ExecuteTaskUseCase(
@@ -164,6 +198,7 @@ describe('ExecuteTaskUseCase', () => {
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
@@ -186,16 +221,20 @@ describe('ExecuteTaskUseCase', () => {
     msgService = {
       generateStepMessage: async (input: any) => {
         streamCalls.push(input);
-        return { messageId: `m-${input.stepId}`, output: `output-from-${input.stepId}` };
+        const output = `output-from-${input.stepId}`;
+        if (input.stepId === 's-1') {
+          return routeTo('s-2', output);
+        }
+        return routeTo('final', output, 'concluído');
       },
     };
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
-        steps: [
+        steps: withTerminalSteps([
           { id: 's-1', order: 0, agent: { id: 'agent-1' } },
           { id: 's-2', order: 1, agent: { id: 'agent-2' } },
-        ],
+        ]),
       }),
     };
 
@@ -223,6 +262,7 @@ describe('ExecuteTaskUseCase', () => {
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
@@ -234,7 +274,7 @@ describe('ExecuteTaskUseCase', () => {
     expect(streamCalls[1].taskId).toBe('t-1');
     // Second step receives output of first step as input
     expect(streamCalls[1].input).toBe('output-from-s-1');
-    expect(task.output).toBe('output-from-s-2');
+    expect(task.output).toBe('[concluído] output-from-s-2');
   });
 
   it('records every loop iteration as a distinct step attempt', async () => {
@@ -253,13 +293,16 @@ describe('ExecuteTaskUseCase', () => {
       generateStepMessage: async (input: any) => {
         streamCalls.push(input);
         const output = `${input.input} -> refinado ${streamCalls.length}`;
-        return { messageId: `m-${input.stepId}`, output };
+        if (streamCalls.length < 3) {
+          return { messageId: `m-${input.stepId}`, output };
+        }
+        return routeTo('final', output, 'concluído');
       },
     };
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
-        steps: [{ id: 'refine', name: 'Refinar ideia', order: 0, numberOfReexecutions: 3, agent: { id: 'refiner-agent', name: 'Refiner' } }],
+        steps: withTerminalSteps([{ id: 'refine', name: 'Refinar ideia', order: 0, numberOfReexecutions: 3, agent: { id: 'refiner-agent', name: 'Refiner' } }]),
       }),
     };
 
@@ -290,6 +333,7 @@ describe('ExecuteTaskUseCase', () => {
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
@@ -321,17 +365,18 @@ describe('ExecuteTaskUseCase', () => {
     const agencies: Record<string, any> = {
       'root-agency': {
         id: 'root-agency',
-        steps: [{ id: 'delegate', name: 'Delegar', order: 0, subAgency: { id: 'sub-agency', name: 'Sub agência' } }],
+        steps: withTerminalSteps([{ id: 'delegate', name: 'Delegar', order: 0, subAgency: { id: 'sub-agency', name: 'Sub agência' } }]),
       },
       'sub-agency': {
         id: 'sub-agency',
-        steps: [{ id: 'sub-step', name: 'Executar subagência', order: 0, agent: { id: 'sub-agent', name: 'Sub Agent' } }],
+        steps: withTerminalSteps([{ id: 'sub-step', name: 'Executar subagência', order: 0, agent: { id: 'sub-agent', name: 'Sub Agent' } }]),
       },
     };
     msgService = {
       generateStepMessage: async (input: any) => {
         streamCalls.push(input);
-        return { messageId: `m-${input.stepId}`, output: `sub output: ${input.input}` };
+        const output = `sub output: ${input.input}`;
+        return routeTo('final', output, 'concluído');
       },
     };
     agencyService = {
@@ -365,14 +410,15 @@ describe('ExecuteTaskUseCase', () => {
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
 
     expect(streamCalls.map((call) => call.stepId)).toEqual(['sub-step']);
-    expect(task.output).toBe('sub output: briefing');
+    expect(task.output).toBe('[concluído] sub output: briefing');
     expect(task.stepExecutions.map((record: any) => record.stepId)).toEqual(expect.arrayContaining(['delegate', 'sub-step']));
-    expect(task.stepExecutions.find((record: any) => record.stepId === 'delegate')?.output).toBe('sub output: briefing');
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'delegate')?.output).toBe('[concluído] sub output: briefing');
   });
 
   it('runs parallel child agents concurrently and combines their outputs', async () => {
@@ -401,13 +447,13 @@ describe('ExecuteTaskUseCase', () => {
         started.push(agentId);
         await waitForBothBranches();
         const output = `out:${agentId}`;
-        return { messageId: `m-${input.stepId}`, output };
+        return routeTo('final', output, 'concluído');
       },
     };
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
-        steps: [
+        steps: withTerminalSteps([
           {
             id: 'parallel',
             name: 'Paralelo',
@@ -417,7 +463,7 @@ describe('ExecuteTaskUseCase', () => {
               { id: 'branch-b', name: 'Branch B', order: 1, parentId: 'parallel', agent: { id: 'agent-b', name: 'B' } },
             ],
           },
-        ],
+        ]),
       }),
     };
 
@@ -448,6 +494,7 @@ describe('ExecuteTaskUseCase', () => {
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
@@ -506,7 +553,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
-        steps: [
+        steps: withTerminalSteps([
           {
             id: 'parallel',
             name: 'Paralelo',
@@ -516,7 +563,7 @@ describe('ExecuteTaskUseCase', () => {
               { id: 'branch-slow', name: 'Branch Slow', order: 1, parentId: 'parallel', agent: { id: 'agent-slow', name: 'Slow' } },
             ],
           },
-        ],
+        ]),
       }),
     };
 
@@ -547,15 +594,16 @@ describe('ExecuteTaskUseCase', () => {
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, { abortRegistry: registry }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
 
     expect(task.status).toBe('failed');
-    expect(task.output).toBeNull();
+    expect(task.output).toBe('branch exploded');
     expect(slowBranchSawAbort).toBe(true);
     expect(task.stepExecutions.find((record: any) => record.stepId === 'branch-fail')?.status).toBe('failed');
-    expect(task.stepExecutions.find((record: any) => record.stepId === 'branch-slow')?.status).toBeUndefined();
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'branch-slow')?.status).toBe('running');
     expect(task.stepExecutions.find((record: any) => record.stepId === 'parallel')?.status).toBe('failed');
   });
 
@@ -564,13 +612,13 @@ describe('ExecuteTaskUseCase', () => {
     const emittedEvents: string[] = [];
     msgService = {
       generateStepMessage: async () => {
-        return { messageId: 'm-1', output: 'Hi' };
+        return routeTo('final', 'Hi', 'concluído');
       },
     };
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
-        steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+        steps: withTerminalSteps([{ id: 's-1', order: 0, agent: { id: 'agent-1' } }]),
       }),
     };
 
@@ -603,6 +651,7 @@ describe('ExecuteTaskUseCase', () => {
       createTaskStepTraversal(msgService, agencyService, {
         terminalPublisher: createLiveEvents(),
       }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
@@ -639,13 +688,13 @@ describe('ExecuteTaskUseCase', () => {
       generateStepMessage: async (input: any) => {
         input.onChunk?.({ type: 'text-delta', text: 'leak' });
         input.onChunk?.({ type: 'tool-call', toolName: 'read_file', input: { path: 'a.ts' } });
-        return { messageId: 'm-1', output: 'done' };
+        return routeTo('final', 'done', 'concluído');
       },
     };
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
-        steps: [{ id: 's-1', name: 'Draft', order: 0, agent: { id: 'agent-1' } }],
+        steps: withTerminalSteps([{ id: 's-1', name: 'Draft', order: 0, agent: { id: 'agent-1' } }]),
       }),
     };
 
@@ -666,6 +715,7 @@ describe('ExecuteTaskUseCase', () => {
       createTaskStepTraversal(msgService, agencyService, {
         terminalPublisher: liveEvents,
       }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
@@ -729,7 +779,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
-        steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+        steps: withTerminalSteps([{ id: 's-1', order: 0, agent: { id: 'agent-1' } }]),
       }),
     };
 
@@ -748,13 +798,16 @@ describe('ExecuteTaskUseCase', () => {
         abortRegistry: registry,
         terminalPublisher: liveEvents,
       }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
 
     expect(task.status).toBe('cancelled');
     expect(task.output).toBe('Cancelada pelo usuário');
-    expect(statusWrites.map((write) => write.status)).toEqual(['running', 'cancelled']);
+    // In production the atomic lease claim performs the pending → running
+    // transition; this unit double intentionally exercises the legacy fallback.
+    expect(statusWrites.map((write) => write.status)).toEqual(['cancelled']);
     expect(events).toContainEqual({
       source: 'task',
       kind: 'task.cancelled',
@@ -786,7 +839,7 @@ describe('ExecuteTaskUseCase', () => {
     agencyService = {
       queryAgencyById: async () => ({
         id: 'a-1',
-        steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+        steps: withTerminalSteps([{ id: 's-1', order: 0, agent: { id: 'agent-1' } }]),
       }),
     };
 
@@ -813,11 +866,49 @@ describe('ExecuteTaskUseCase', () => {
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, { abortRegistry: registry }),
+      mockAgencyFinalStepService,
     );
 
     await useCase.execute(task.id);
 
     expect(task.status).toBe('failed');
-    expect(terminalChunks).toContainEqual({ taskId: task.id, source: 'task', kind: 'task.failed', type: 'error', error: 'Task execution timed out' });
+    expect(terminalChunks).toContainEqual(
+      expect.objectContaining({ taskId: task.id, source: 'task', kind: 'task.failed', type: 'error', error: 'Task execution timed out' }),
+    );
+  });
+
+  it('keeps a dependent task pending without acquiring a lease until its dependency completes', async () => {
+    const task = {
+      id: 'dependent',
+      status: 'pending',
+      dependsOnTaskId: 'upstream',
+      agencyId: 'a-1',
+    } as any;
+    let leaseClaims = 0;
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async (id: string) => (id === task.id ? { ...task } : { id: 'upstream', status: 'running' }),
+        claimPendingExecutionLease: async () => {
+          leaseClaims += 1;
+          return true;
+        },
+      } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      createLiveEvents([]),
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      {} as any,
+      mockAgencyFinalStepService,
+    );
+
+    await useCase.execute(task.id);
+
+    expect(task.status).toBe('pending');
+    expect(leaseClaims).toBe(0);
   });
 });

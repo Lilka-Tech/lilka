@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import type { CreateTaskInput } from '../types/task.types';
@@ -17,12 +18,18 @@ export class CreateTasksUseCase {
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
     @InjectPinoLogger(CreateTasksUseCase.name)
     private readonly logger: PinoLogger,
+    @Optional() private readonly workspaceLineages?: WorkspaceLineageService,
   ) {}
 
   async execute(data: CreateTaskInput[]): Promise<TaskEntity[]> {
     this.logger.info(`input=${JSON.stringify({ count: data.length })}`);
     try {
-      const tasks = await this.taskRepository.createMany(data);
+      const createdTasks = await this.taskRepository.createMany(data);
+      const tasks = await Promise.all(
+        createdTasks.map((task, index) =>
+          task.useWorktree && this.workspaceLineages ? this.workspaceLineages.initializeTask(task, data[index]?.workspaceStrategy) : Promise.resolve(task),
+        ),
+      );
       for (const task of tasks) {
         if (task.dependsOnTaskId) continue;
         this.executeTaskUseCase.execute(task.id).catch((err) => {

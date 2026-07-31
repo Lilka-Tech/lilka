@@ -3,7 +3,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '../../domain/repositories/appearance-theme.repository';
 import { DefaultAppearanceThemeData } from './default-appearance-theme.data';
-import { LilkaDarkAppearanceThemeData } from './lilka-dark-appearance-theme.data';
+import { SolarizedAppearanceThemeData } from './lilka-dark-appearance-theme.data';
 
 type SeededThemeData = {
   readonly name: string;
@@ -15,13 +15,45 @@ export class AppearanceThemeSeed implements OnApplicationBootstrap {
   constructor(
     private readonly themeRepository: AppearanceThemeRepository,
     private readonly defaultThemeData: DefaultAppearanceThemeData,
-    private readonly darkThemeData: LilkaDarkAppearanceThemeData,
+    private readonly solarizedThemeData: SolarizedAppearanceThemeData,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    await this.migrateLegacyLilkaDarkTheme();
     const defaultTheme = await this.upsertTheme(this.defaultThemeData);
-    await this.upsertTheme(this.darkThemeData);
+    await this.upsertTheme(this.solarizedThemeData);
     await this.activateDefaultWhenNoThemeIsActive(defaultTheme.id);
+  }
+
+  /**
+   * v0 renamed the shipped themes instead of keeping a compatibility duplicate:
+   * the previous "Lilka Dark" palette is now the product default, while the
+   * former purple default becomes "Solarized". Preserve a user's active choice
+   * by moving an active legacy theme to the new default before its old record is
+   * repurposed as Solarized.
+   */
+  private async migrateLegacyLilkaDarkTheme(): Promise<void> {
+    const legacyDark = await this.themeRepository.findAppearanceThemeByName(AppearanceThemeEntity.LEGACY_DARK_NAME);
+    if (!legacyDark) return;
+
+    const [defaultTheme, solarizedTheme] = await Promise.all([
+      this.themeRepository.findAppearanceThemeByName(AppearanceThemeEntity.DEFAULT_NAME),
+      this.themeRepository.findAppearanceThemeByName(AppearanceThemeEntity.SOLARIZED_NAME),
+    ]);
+
+    if (legacyDark.isActive && defaultTheme) {
+      await this.themeRepository.activateAppearanceTheme(defaultTheme.id);
+    }
+
+    if (solarizedTheme) {
+      await this.themeRepository.deleteAppearanceTheme(legacyDark.id);
+      return;
+    }
+
+    await this.themeRepository.updateAppearanceTheme(legacyDark.id, {
+      ...this.solarizedThemeData.create(),
+      isActive: false,
+    });
   }
 
   private async upsertTheme(themeData: SeededThemeData): Promise<AppearanceThemeEntity> {

@@ -50,13 +50,11 @@ export class InitialApiSchema1730000000000 implements MigrationInterface {
         "description" text,
         "visibility" character varying NOT NULL DEFAULT 'private',
         "ownerId" uuid NOT NULL,
-        "inviteCode" character varying,
         "snapshot" text NOT NULL,
         "version" integer NOT NULL DEFAULT 1,
         "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         CONSTRAINT "PK_api_project" PRIMARY KEY ("id"),
-        CONSTRAINT "UQ_api_project_inviteCode" UNIQUE ("inviteCode"),
         CONSTRAINT "FK_api_project_owner" FOREIGN KEY ("ownerId") REFERENCES "marketplace_user_entity"("id")
       )
     `);
@@ -75,6 +73,24 @@ export class InitialApiSchema1730000000000 implements MigrationInterface {
         CONSTRAINT "FK_api_project_member_user" FOREIGN KEY ("userId") REFERENCES "marketplace_user_entity"("id")
       )
     `);
+
+    await queryRunner.query(`
+      CREATE TABLE "api_project_invite" (
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+        "projectId" uuid NOT NULL,
+        "tokenHash" character varying NOT NULL,
+        "createdById" uuid NOT NULL,
+        "role" character varying NOT NULL DEFAULT 'editor',
+        "expiresAt" TIMESTAMPTZ NOT NULL,
+        "revokedAt" TIMESTAMPTZ,
+        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT "PK_api_project_invite" PRIMARY KEY ("id"),
+        CONSTRAINT "UQ_api_project_invite_tokenHash" UNIQUE ("tokenHash"),
+        CONSTRAINT "FK_api_project_invite_project" FOREIGN KEY ("projectId") REFERENCES "api_project"("id") ON DELETE CASCADE,
+        CONSTRAINT "FK_api_project_invite_creator" FOREIGN KEY ("createdById") REFERENCES "marketplace_user_entity"("id")
+      )
+    `);
+    await queryRunner.query(`CREATE INDEX "IDX_api_project_invite_projectId" ON "api_project_invite" ("projectId")`);
 
     await queryRunner.query(`
       CREATE TABLE "agency_catalog_entry_entity" (
@@ -216,6 +232,7 @@ export class InitialApiSchema1730000000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE IF EXISTS "published_catalog_artifact_entity"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "skill_catalog_entry_entity"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "agency_catalog_entry_entity"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "api_project_invite"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "api_project_member"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "api_project"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "api_auth_session"`);

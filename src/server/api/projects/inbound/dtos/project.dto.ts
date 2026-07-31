@@ -34,7 +34,6 @@ export const ProjectOutputSchema = z.object({
   description: z.string().nullable(),
   visibility: z.string(),
   ownerId: z.string(),
-  inviteCode: z.string().nullable(),
   snapshot: z.record(z.string(), z.unknown()),
   version: z.number(),
   createdAt: z.string(),
@@ -54,13 +53,43 @@ export const ProjectMemberOutputSchema = z.object({
   joinedAt: z.string(),
 });
 
+export const ManageProjectMemberInputSchema = z.object({
+  projectId: z.string(),
+  userId: z.string(),
+  role: z.enum(['editor', 'viewer']),
+});
+export type ManageProjectMemberInput = z.infer<typeof ManageProjectMemberInputSchema>;
+
+export const RemoveProjectMemberInputSchema = z.object({ projectId: z.string(), userId: z.string() });
+export type RemoveProjectMemberInput = z.infer<typeof RemoveProjectMemberInputSchema>;
+
 export const JoinByInviteInputSchema = z.object({
-  inviteCode: z.string().min(1),
+  token: z.string().min(40).max(200),
 });
 export type JoinByInviteInput = z.infer<typeof JoinByInviteInputSchema>;
 
 export const DeleteProjectInputSchema = z.string();
 export type DeleteProjectInput = z.infer<typeof DeleteProjectInputSchema>;
+
+export const ProjectIdInputSchema = z.string();
+export type ProjectIdInput = z.infer<typeof ProjectIdInputSchema>;
+
+export const RevokeProjectInviteInputSchema = z.object({ projectId: z.string(), inviteId: z.string() });
+export type RevokeProjectInviteInput = z.infer<typeof RevokeProjectInviteInputSchema>;
+
+export const RotateProjectInviteInputSchema = RevokeProjectInviteInputSchema;
+export type RotateProjectInviteInput = z.infer<typeof RotateProjectInviteInputSchema>;
+
+export const ProjectInviteOutputSchema = z.object({
+  id: z.string(),
+  role: z.literal('editor'),
+  expiresAt: z.string(),
+  revokedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+/** Raw token exists only in this response, immediately after owner creation/rotation. */
+export const CreatedProjectInviteOutputSchema = ProjectInviteOutputSchema.extend({ token: z.string().min(1) });
 
 export const MutationSuccessResponseSchema = z.object({
   success: z.boolean(),

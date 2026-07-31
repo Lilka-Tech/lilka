@@ -18,7 +18,7 @@ export function createApiDatabaseOptions(nodeEnv = process.env.NODE_ENV): TypeOr
   const isProduction = isApiProductionEnv(nodeEnv);
   const databaseUrl = process.env.DATABASE_URL;
 
-  if (databaseUrl) {
+  if (databaseUrl?.startsWith('postgres://') || databaseUrl?.startsWith('postgresql://')) {
     return {
       type: 'postgres',
       url: databaseUrl,

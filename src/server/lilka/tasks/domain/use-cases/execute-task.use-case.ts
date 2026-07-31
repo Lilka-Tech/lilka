@@ -1,11 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { TaskRevisionExecutionStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import type { WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyContract } from '../contracts/agency.contract';
 import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
@@ -20,13 +25,23 @@ import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskDependencyService } from '../services/task-dependency.service';
 import { resolveExecutionCheckpoint } from '../services/task-execution-checkpoint.service';
+import { TASK_EXECUTION_HEARTBEAT_INTERVAL_MS } from '../services/task-execution-lease.constants';
+import { buildTaskFinalReportFallback, TaskFinalReportService } from '../services/task-final-report.service';
 import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
+import { TaskTerminalService } from '../services/task-terminal.service';
 import { accumulateStepUsage } from '../services/task-usage.helper';
-import type { AgentVersionSnapshot, TaskUpdatePayload } from '../types/task.types';
+import type { AgentVersionSnapshot, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
-type WorktreeExecutionInfo = { path: string; branch: string; repoPath: string };
+type WorktreeExecutionInfo = {
+  path: string;
+  branch: string;
+  repoPath: string;
+  baseBranch: string;
+  lineageId?: string;
+  baseSha?: string;
+};
 
 @Injectable()
 export class ExecuteTaskUseCase {
@@ -46,7 +61,11 @@ export class ExecuteTaskUseCase {
     private readonly agencyFinalStepService: AgencyFinalStepService,
     @Optional() private readonly taskDependencyService?: TaskDependencyService,
     @Optional() private readonly gitWorktreeService?: GitWorktreeService,
+    @Optional() private readonly taskFinalReportService?: TaskFinalReportService,
     @Optional() private readonly agentCapabilityResolver?: AgentCapabilityResolverService,
+    @Optional() private readonly executionTraces?: ExecutionTraceService,
+    @Optional() private readonly workspaceLineages?: WorkspaceLineageService,
+    @Optional() private readonly taskTerminal?: TaskTerminalService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -56,23 +75,108 @@ export class ExecuteTaskUseCase {
       this.logger.info(`completed`);
       return;
     }
+    if (!(await this.isDependencyReady(task))) {
+      this.logger.info(`taskId="${task.id}" remains pending because dependency "${task.dependsOnTaskId}" is not completed`);
+      return;
+    }
 
+    const runnerId = randomUUID();
+    const claimed = await this.claimExecutionLease(task.id, runnerId);
+    if (!claimed) {
+      this.logger.info(`taskId="${task.id}" already claimed by another executor`);
+      return;
+    }
+    await this.traceSafely(task.id, () => this.executionTraces?.startTask(task.id));
+
+    this.liveEvents.registerTaskAgency(task.id, task.agencyId);
     const abortController = this.abortRegistry.register(task.id, TaskAbortRegistryService.DEFAULT_STEP_TIMEOUT_MS);
-    await this.updateStatus(task, TaskStatus.RUNNING);
+    task.status = TaskStatus.RUNNING;
+    task.executionRunnerId = runnerId;
+    task.executionHeartbeatAt = new Date();
+    await this.notifyUpdated(task);
+    this.liveEvents.publishTask(task);
+    const stopLeaseHeartbeat = this.startLeaseHeartbeat(task.id, runnerId, abortController);
     const startedAt = Date.now();
     const usage = { tokensIn: 0, tokensOut: 0, costUsd: null as number | null };
+    let worktreeInfo: WorktreeExecutionInfo | null = null;
+    let executionResult: { text: string; terminalStatus?: TaskStatus; terminalOutcome?: TaskTerminalOutcome } | null = null;
+    let terminalStatus: TaskStatus = TaskStatus.COMPLETED;
+    let outputSuffix = '';
+    let caughtError: unknown = null;
 
     try {
-      const worktreeInfo = await this.prepareWorktree(task);
-
-      let output = await this.runExecution(task, usage, abortController.signal, worktreeInfo);
-      const terminalStatus = output.terminalStatus;
-
-      if (worktreeInfo) {
-        output = { ...output, text: await this.finalizeWorktree(task, worktreeInfo, output.text, usage) };
+      worktreeInfo = await this.prepareWorktree(task);
+      executionResult = await this.runExecution(task, usage, abortController.signal, worktreeInfo);
+      terminalStatus = executionResult.terminalStatus ?? TaskStatus.COMPLETED;
+    } catch (err) {
+      caughtError = err;
+      if (isTaskCancelledError(err)) {
+        terminalStatus = TaskStatus.CANCELLED;
+      } else {
+        terminalStatus = TaskStatus.FAILED;
       }
+    } finally {
+      if (worktreeInfo) {
+        try {
+          await this.assertExecutionLease(task.id, runnerId);
+          const finalized = await this.finalizeWorktreeExecution(task, worktreeInfo, {
+            executionAttemptId: runnerId,
+            executionOutput: executionResult?.text ?? '',
+            terminalStatus,
+            usage,
+          });
+          outputSuffix = finalized.outputSuffix;
+          if (executionResult?.terminalOutcome && finalized.taskRevisionId) {
+            executionResult.terminalOutcome.revisionId = finalized.taskRevisionId;
+          }
+        } catch (finalizeErr) {
+          this.logger.error(`Task ${task.id} worktree finalization failed: ${finalizeErr}`);
+          const finalizeMessage = finalizeErr instanceof Error ? finalizeErr.message : String(finalizeErr);
+          outputSuffix += `\n\n[Lilka] Falha na finalização do worktree: ${finalizeMessage}`;
+          if (!caughtError) {
+            terminalStatus = TaskStatus.FAILED;
+          }
+        }
+      }
+      this.abortRegistry.unregister(task.id);
+      stopLeaseHeartbeat();
+    }
 
-      await this.updateStatus(task, terminalStatus ?? TaskStatus.COMPLETED, output.text);
+    if (caughtError) {
+      const failureMessage = caughtError instanceof Error ? caughtError.message : String(caughtError);
+      if (isTaskCancelledError(caughtError)) {
+        const refreshed = await this.repo.findById(task.id);
+        if (refreshed) {
+          await this.notifyUpdated(refreshed);
+          this.liveEvents.publishTask(refreshed);
+        }
+        this.logger.info(`Task ${task.id} cancelled`);
+      } else {
+        const errorMessage = caughtError instanceof Error ? caughtError.stack || caughtError.message : String(caughtError);
+        this.logger.error(`Task ${task.id} failed: ${errorMessage}`);
+
+        try {
+          await this.updateStatus(task, TaskStatus.FAILED, `${failureMessage}${outputSuffix}`, {
+            executionAttemptId: runnerId,
+            reason: failureMessage,
+            failureMessage,
+            failureCode: caughtError instanceof Error ? caughtError.name : 'TASK_EXECUTION_ERROR',
+          });
+          void this.taskLifecycleNotifier.notifyFailed(task.id, task.agencyId ?? null);
+        } catch (updateErr) {
+          this.logger.error(`Failed to update task ${task.id} status to failed: ${updateErr}`);
+        }
+      }
+      await this.releaseExecutionLease(task.id, runnerId);
+      this.logger.info(`completed`);
+      return;
+    }
+
+    try {
+      await this.updateStatus(task, terminalStatus, (executionResult?.text ?? '') + outputSuffix, {
+        executionAttemptId: runnerId,
+        ...executionResult?.terminalOutcome,
+      });
       await this.repo.updateExecutionMetrics(task.id, {
         tokensIn: usage.tokensIn || null,
         tokensOut: usage.tokensOut || null,
@@ -100,55 +204,125 @@ export class ExecuteTaskUseCase {
         this.logger.error(`Task ${task.id} failed: ${errorMessage}`);
 
         try {
-          await this.updateStatus(task, TaskStatus.FAILED);
+          const failureMessage = err instanceof Error ? err.message : String(err);
+          await this.updateStatus(task, TaskStatus.FAILED, failureMessage, {
+            executionAttemptId: runnerId,
+            reason: failureMessage,
+            failureMessage,
+            failureCode: err instanceof Error ? err.name : 'TASK_FINALIZATION_ERROR',
+          });
           void this.taskLifecycleNotifier.notifyFailed(task.id, task.agencyId ?? null);
         } catch (updateErr) {
           this.logger.error(`Failed to update task ${task.id} status to failed: ${updateErr}`);
         }
-
-        this.liveEvents.publish(task.id, {
-          source: 'task',
-          kind: 'task.failed',
-          type: 'error',
-          taskId: task.id,
-          error: err instanceof Error ? err.message : String(err),
-        });
       }
     } finally {
-      this.abortRegistry.unregister(task.id);
+      await this.releaseExecutionLease(task.id, runnerId);
     }
     this.logger.info(`completed`);
   }
 
-  private async updateStatus(task: TaskEntity, status: TaskEntity['status'], output?: string | null): Promise<void> {
+  private async claimExecutionLease(taskId: string, runnerId: string): Promise<boolean> {
+    // The optional branch keeps legacy unit doubles focused on orchestration;
+    // production always supplies the repository's atomic conditional update.
+    const leaseRepository = this.repo as TaskRepository & {
+      claimPendingExecutionLease?: (id: string, runner: string, now: Date) => Promise<boolean>;
+    };
+    return leaseRepository.claimPendingExecutionLease ? leaseRepository.claimPendingExecutionLease(taskId, runnerId, new Date()) : true;
+  }
+
+  private async isDependencyReady(task: TaskEntity): Promise<boolean> {
+    if (!task.dependsOnTaskId) return true;
+    const dependency = await this.repo.findById(task.dependsOnTaskId);
+    return dependency?.status === TaskStatus.COMPLETED;
+  }
+
+  private startLeaseHeartbeat(taskId: string, runnerId: string, abortController: AbortController): () => void {
+    const leaseRepository = this.repo as TaskRepository & {
+      heartbeatExecutionLease?: (id: string, runner: string, now: Date) => Promise<boolean>;
+    };
+    if (!leaseRepository.heartbeatExecutionLease) return () => undefined;
+
+    const heartbeat = async () => {
+      try {
+        const retained = await leaseRepository.heartbeatExecutionLease?.(taskId, runnerId, new Date());
+        if (retained === false && !abortController.signal.aborted) {
+          abortController.abort(new Error('Task execution lease was lost'));
+        }
+      } catch (error) {
+        this.logger.warn(`taskId="${taskId}" failed to persist execution heartbeat: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    };
+    const timer = setInterval(() => void heartbeat(), TASK_EXECUTION_HEARTBEAT_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }
+
+  private async releaseExecutionLease(taskId: string, runnerId: string): Promise<void> {
+    const leaseRepository = this.repo as TaskRepository & {
+      releaseExecutionLease?: (id: string, runner: string) => Promise<void>;
+    };
+    try {
+      await leaseRepository.releaseExecutionLease?.(taskId, runnerId);
+    } catch (error) {
+      this.logger.warn(`taskId="${taskId}" failed to release execution lease: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private async assertExecutionLease(taskId: string, runnerId: string): Promise<void> {
+    const leaseRepository = this.repo as TaskRepository & {
+      heartbeatExecutionLease?: (id: string, runner: string, now: Date) => Promise<boolean>;
+    };
+    if (!leaseRepository.heartbeatExecutionLease) return;
+    const retained = await leaseRepository.heartbeatExecutionLease(taskId, runnerId, new Date());
+    if (!retained) throw new Error(`TASK_EXECUTION_LEASE_LOST: stale attempt "${runnerId}" cannot finalize task "${taskId}".`);
+  }
+
+  private async updateStatus(
+    task: TaskEntity,
+    status: TaskEntity['status'],
+    output?: string | null,
+    terminal?: Partial<TaskTerminalOutcome> & { executionAttemptId?: string | null },
+  ): Promise<void> {
     this.logger.info(`input=taskId="${task.id}", status="${status}"`);
     task.status = status;
     if (output !== undefined) {
       task.output = output;
     }
-    await this.repo.updateExecutionState(task.id, status, output);
+    if (status === TaskStatus.COMPLETED || status === TaskStatus.FAILED || status === TaskStatus.CANCELLED) {
+      if (this.taskTerminal) {
+        await this.taskTerminal.finalize({
+          taskId: task.id,
+          status,
+          summary: output,
+          executionAttemptId: terminal?.executionAttemptId,
+          validation: terminal?.validation,
+          revisionId: terminal?.revisionId,
+          failureCode: terminal?.failureCode,
+          failureMessage: terminal?.failureMessage,
+          evidence: terminal?.evidence,
+          actorType: 'system',
+          reason: terminal?.reason ?? (status === TaskStatus.FAILED ? (output ?? null) : null),
+        });
+      } else {
+        await this.repo.updateExecutionState(task.id, status, output);
+        if (status === TaskStatus.COMPLETED || status === TaskStatus.FAILED || status === TaskStatus.CANCELLED) {
+          this.liveEvents.publish(task.id, {
+            source: 'task',
+            kind: `task.${status}`,
+            type: status === TaskStatus.FAILED ? 'error' : 'done',
+            taskId: task.id,
+            status,
+            ...(terminal?.reason ? { error: terminal.reason } : {}),
+          });
+        }
+      }
+    } else {
+      await this.repo.updateExecutionState(task.id, status, output);
+    }
 
     const refreshed = await this.repo.findById(task.id);
     if (refreshed) {
       await this.notifyUpdated(refreshed);
-      this.liveEvents.publishTask(refreshed);
-      if (status === TaskStatus.COMPLETED) {
-        this.liveEvents.publish(task.id, {
-          source: 'task',
-          kind: 'task.completed',
-          type: 'done',
-          taskId: task.id,
-          status,
-        });
-      } else if (status === TaskStatus.CANCELLED) {
-        this.liveEvents.publish(task.id, {
-          source: 'task',
-          kind: 'task.cancelled',
-          type: 'done',
-          taskId: task.id,
-          status,
-        });
-      }
     }
     this.logger.info(`completed`);
   }
@@ -158,7 +332,7 @@ export class ExecuteTaskUseCase {
     usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
     abortSignal: AbortSignal,
     worktreeInfo?: WorktreeExecutionInfo | null,
-  ): Promise<{ text: string; terminalStatus?: TaskStatus }> {
+  ): Promise<{ text: string; terminalStatus?: TaskStatus; terminalOutcome?: TaskTerminalOutcome }> {
     // When running inside an isolated worktree, every downstream read of
     // `task.context`/`runtime.task.context` (both here and inside
     // TaskStepTraversalService) must see the worktree path instead of the
@@ -167,7 +341,7 @@ export class ExecuteTaskUseCase {
     // `context.currentPath` points at the worktree — everything else
     // (`id`, `stepExecutions`, `attachments`, ...) stays identical by
     // reference/value, so downstream code is unaffected.
-    const executionTask: TaskEntity = worktreeInfo ? ({ ...task, context: { ...(task.context ?? {}), currentPath: worktreeInfo.path } } as TaskEntity) : task;
+    const executionTask: TaskEntity = worktreeInfo ? ({ ...task, context: this.buildExecutionContext(task, worktreeInfo) } as TaskEntity) : task;
 
     if (executionTask.type === TaskType.AGENT) {
       return { text: await this.runAgentExecution(executionTask, usage, abortSignal) };
@@ -267,7 +441,7 @@ export class ExecuteTaskUseCase {
     }
 
     if (taskOutcome) {
-      return { text: finalOutput, terminalStatus: this.mapOutcomeLabelToStatus(taskOutcome.label) };
+      return { text: finalOutput, terminalStatus: this.mapOutcomeLabelToStatus(taskOutcome.label), terminalOutcome: taskOutcome.terminalOutcome };
     }
 
     return { text: finalOutput };
@@ -305,6 +479,7 @@ export class ExecuteTaskUseCase {
     try {
       const result = await this.messageService.generateStepMessage({
         taskId: task.id,
+        projectId: task.projectId,
         stepId: null,
         agentId: task.agentId,
         stepName: 'Agent task',
@@ -346,54 +521,188 @@ export class ExecuteTaskUseCase {
     // from the owning project's `localFolderPath` (see WorkspaceContext),
     // so it doubles as the repo root we branch/worktree off of — no extra
     // project lookup/relation is needed here.
-    const repoPath = task.context?.currentPath;
-    if (!repoPath) {
+    const configuredRepoPath = task.context?.currentPath;
+    if (!configuredRepoPath) {
       throw new Error(`Task ${task.id} has useWorktree enabled, but no repository path is configured (task.context.currentPath is empty).`);
     }
 
-    const { path, branch } = await this.gitWorktreeService.createWorktree(repoPath, task.id, task.worktreeBaseBranch ?? undefined);
-    await this.repo.update({ id: task.id, worktreeBranch: branch, worktreePath: path });
-    return { path, branch, repoPath };
+    const prepared = this.workspaceLineages ? await this.workspaceLineages.prepareTaskWorkspace(task) : null;
+    const repoPath = prepared?.lineage.repositoryPath ?? configuredRepoPath;
+    const baseRef = prepared?.baseSha ?? task.worktreeBaseBranch ?? undefined;
+    const { path, branch } = await this.gitWorktreeService.createWorktree(repoPath, task.id, baseRef);
+    await this.repo.update({
+      id: task.id,
+      worktreeBranch: branch,
+      worktreePath: path,
+      workspaceLineageId: prepared?.lineage.id,
+      workspaceStrategy: prepared?.strategy,
+      workspaceBaseSha: prepared?.baseSha,
+    });
+    if (prepared) {
+      await this.workspaceLineages?.registerWorktree(task.id, prepared.lineage.id, path, branch);
+    }
+    await this.traceSafely(task.id, () =>
+      this.executionTraces?.appendTaskEvent(task.id, {
+        type: 'workspace.created',
+        source: 'workspace',
+        payload: {
+          repoPath,
+          worktreePath: path,
+          branch,
+          baseBranch: prepared?.destinationBranch ?? (task.worktreeBaseBranch?.trim() || 'main'),
+          baseSha: prepared?.baseSha ?? null,
+          lineageId: prepared?.lineage.id ?? null,
+          strategy: prepared?.strategy ?? null,
+        },
+      }),
+    );
+    return {
+      path,
+      branch,
+      repoPath,
+      baseBranch: prepared?.destinationBranch ?? (task.worktreeBaseBranch?.trim() || 'main'),
+      lineageId: prepared?.lineage.id,
+      baseSha: prepared?.baseSha,
+    };
   }
 
-  private async finalizeWorktree(
+  private async traceSafely(taskId: string, operation: () => Promise<unknown> | undefined): Promise<void> {
+    try {
+      await operation();
+    } catch (error) {
+      this.logger.warn(`taskId="${taskId}" diagnostic trace failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private buildExecutionContext(task: TaskEntity, worktreeInfo: WorktreeExecutionInfo): WorkspaceContext {
+    return {
+      ...(task.context ?? {}),
+      currentPath: worktreeInfo.path,
+      worktree: {
+        repoPath: worktreeInfo.repoPath,
+        worktreePath: worktreeInfo.path,
+        branch: worktreeInfo.branch,
+        baseBranch: worktreeInfo.baseBranch,
+        taskId: task.id,
+      },
+    };
+  }
+
+  private async finalizeWorktreeExecution(
     task: TaskEntity,
     worktreeInfo: WorktreeExecutionInfo,
-    output: string,
-    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
-  ): Promise<string> {
-    if (!this.gitWorktreeService) return output;
+    input: {
+      executionAttemptId: string;
+      executionOutput: string;
+      terminalStatus: TaskStatus;
+      usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
+    },
+  ): Promise<{ outputSuffix: string; agentFinalReport: string; worktreeHeadSha: string; worktreePersistedAt: Date; taskRevisionId: string | null }> {
+    if (!this.gitWorktreeService) {
+      return { outputSuffix: '', agentFinalReport: '', worktreeHeadSha: '', worktreePersistedAt: new Date(), taskRevisionId: null };
+    }
 
-    let finalOutput = output;
+    let outputSuffix = '';
+    const commitMessage = `Lilka task ${task.id.slice(0, 8)}: persist uncommitted changes`;
+    const gitState = await this.gitWorktreeService.persistBranchChanges(worktreeInfo.path, commitMessage);
+    const worktreePersistedAt = new Date();
+
+    const refreshedTask = (await this.repo.findById(task.id)) ?? task;
+    const reportInput = {
+      task: refreshedTask,
+      worktreeInfo,
+      terminalStatus: input.terminalStatus,
+      gitState,
+      executionOutput: input.executionOutput,
+    };
+    const agentFinalReport = this.taskFinalReportService
+      ? await this.taskFinalReportService.generateFinalReport(reportInput)
+      : buildTaskFinalReportFallback(reportInput);
+
+    const revision = worktreeInfo.lineageId
+      ? await this.workspaceLineages?.recordRevision({
+          task,
+          executionAttemptId: input.executionAttemptId,
+          lineageId: worktreeInfo.lineageId,
+          baseSha: worktreeInfo.baseSha ?? worktreeInfo.baseBranch,
+          headSha: gitState.headSha,
+          branch: worktreeInfo.branch,
+          worktreePath: worktreeInfo.path,
+          executionStatus:
+            input.terminalStatus === TaskStatus.FAILED
+              ? TaskRevisionExecutionStatus.FAILED
+              : input.terminalStatus === TaskStatus.CANCELLED
+                ? TaskRevisionExecutionStatus.CANCELLED
+                : TaskRevisionExecutionStatus.COMPLETED,
+          validationSummary: agentFinalReport,
+        })
+      : null;
+    const retainsWorkspace = Boolean(revision);
+
     try {
-      if (task.worktreeCompletionAction === 'merge_local') {
-        await this.gitWorktreeService.mergeLocal(worktreeInfo.repoPath, worktreeInfo.branch, task.worktreeBaseBranch ?? '');
+      if (retainsWorkspace) {
+        outputSuffix += `\n\n[Lilka] Revisão imutável ${revision?.id.slice(0, 8)} criada em ${gitState.headSha.slice(0, 8)}. O worktree foi preservado para continuidade autônoma; revisão e promoção são assíncronas.`;
+      } else if (task.worktreeCompletionAction === 'merge_local') {
+        const destinationIsDirty = await this.gitWorktreeService.hasUncommittedChanges(worktreeInfo.repoPath);
+        if (destinationIsDirty) {
+          outputSuffix += `\n\n[Lilka] A árvore de destino tem alterações locais. A branch "${worktreeInfo.branch}" foi preservada sem merge para evitar sobrescrever trabalho local.`;
+        } else {
+          await this.gitWorktreeService.mergeLocal(worktreeInfo.repoPath, worktreeInfo.branch, worktreeInfo.baseBranch);
+        }
       } else if (task.worktreeCompletionAction === 'open_pr') {
         const prAgentId = task.prAgentId ?? (await this.resolveLastStepAgentId(task.id)) ?? task.agentId ?? null;
         const hasGithubMcp = prAgentId && this.agentCapabilityResolver ? await this.agentCapabilityResolver.hasGithubPrCapableMcp(prAgentId as UUID) : false;
 
         if (hasGithubMcp && prAgentId) {
-          const baseBranch = task.worktreeBaseBranch || 'main';
           const result = await this.messageService.generateStepMessage({
             taskId: task.id,
+            projectId: task.projectId,
             stepId: null,
             agentId: prAgentId,
             stepName: 'Abrir Pull Request',
-            input: `Faça commit de quaisquer mudanças pendentes, push da branch "${worktreeInfo.branch}" para o remote, e abra um Pull Request para a branch "${baseBranch}" usando suas ferramentas MCP do GitHub disponíveis. Título e corpo devem resumir o seguinte resultado da task:\n\n${output}`,
+            input: `Faça commit de quaisquer mudanças pendentes, push da branch "${worktreeInfo.branch}" para o remote, e abra um Pull Request para a branch "${worktreeInfo.baseBranch}" usando suas ferramentas MCP do GitHub disponíveis. Título e corpo devem resumir o seguinte resultado da task:\n\n${input.executionOutput}`,
             inputSource: 'previous-step-output',
-            context: { ...(task.context ?? {}), currentPath: worktreeInfo.path },
+            context: this.buildExecutionContext(task, worktreeInfo),
           });
-          accumulateStepUsage(result.usage, usage);
+          accumulateStepUsage(result.usage, input.usage);
         } else {
-          finalOutput += `\n\n[Lilka] Worktree "${worktreeInfo.branch}" criada mas nenhum agente com MCP de GitHub disponível foi encontrado para abrir o PR automaticamente. Abra manualmente a partir dessa branch.`;
+          outputSuffix += `\n\n[Lilka] Worktree "${worktreeInfo.branch}" criada mas nenhum agente com MCP de GitHub disponível foi encontrado para abrir o PR automaticamente. Abra manualmente a partir dessa branch.`;
         }
       } else {
-        finalOutput += `\n\n[Lilka] Alterações disponíveis na branch "${worktreeInfo.branch}" (worktree removida ao final da execução).`;
+        outputSuffix += `\n\n[Lilka] Alterações disponíveis na branch "${worktreeInfo.branch}" (worktree removida ao final da execução).`;
       }
     } finally {
-      await this.gitWorktreeService.removeWorktree(worktreeInfo.repoPath, worktreeInfo.path);
+      if (!retainsWorkspace) {
+        await this.gitWorktreeService.removeWorktree(worktreeInfo.repoPath, worktreeInfo.path);
+      }
     }
-    return finalOutput;
+
+    await this.repo.update({
+      id: task.id,
+      agentFinalReport,
+      worktreeHeadSha: gitState.headSha,
+      worktreePersistedAt,
+      worktreePath: retainsWorkspace ? worktreeInfo.path : null,
+      taskRevisionId: revision?.id,
+    });
+    await this.traceSafely(task.id, () =>
+      this.executionTraces?.appendTaskEvent(task.id, {
+        type: 'workspace.persisted',
+        source: 'workspace',
+        payload: {
+          branch: worktreeInfo.branch,
+          baseBranch: worktreeInfo.baseBranch,
+          headSha: gitState.headSha,
+          completionAction: task.worktreeCompletionAction,
+          lineageId: worktreeInfo.lineageId ?? null,
+          revisionId: revision?.id ?? null,
+          worktreeRemoved: !retainsWorkspace,
+          persistedAt: worktreePersistedAt,
+        },
+      }),
+    );
+
+    return { outputSuffix, agentFinalReport, worktreeHeadSha: gitState.headSha, worktreePersistedAt, taskRevisionId: revision?.id ?? null };
   }
 
   private async resolveLastStepAgentId(taskId: string): Promise<string | null> {

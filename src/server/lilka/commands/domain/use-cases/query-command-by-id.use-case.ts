@@ -11,10 +11,10 @@ export class QueryCommandByIdUseCase {
     private readonly commandsRepository: CommandRepository,
   ) {}
 
-  async execute(id: string): Promise<CommandEntity> {
+  async execute(projectId: string, id: string): Promise<CommandEntity> {
     this.logger.info(`Querying command with id ${id}`);
 
-    const command = await this.commandsRepository.findCommandById(id);
+    const command = await this.commandsRepository.findCommandById(projectId, id);
 
     this.logger.info(`Command with id ${id} found`);
 

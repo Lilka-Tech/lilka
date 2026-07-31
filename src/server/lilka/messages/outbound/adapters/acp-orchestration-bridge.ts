@@ -4,7 +4,46 @@ import { join } from 'node:path';
 
 export type AcpOrchestrationIntent =
   | { toolName: 'send_task'; input: { instruction: string; targetStepId?: string | null; label?: string | null } }
-  | { toolName: 'complete_subagency'; input: { output: string; targetStepId?: string | null } };
+  | { toolName: 'complete_subagency'; input: { output: string; targetStepId?: string | null } }
+  | {
+      toolName: 'post_task_comment';
+      input: {
+        type: 'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary';
+        body: string;
+        evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
+      };
+    }
+  | {
+      toolName: 'list_task_comments';
+      input: {
+        types?: Array<'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary'>;
+        stepId?: string;
+        attempt?: number;
+        cursor?: string;
+        limit?: number;
+      };
+    }
+  | {
+      toolName: 'finish_task_with_status';
+      input: {
+        status: 'completed' | 'failed' | 'cancelled';
+        summary: string;
+        validation?: string;
+        revisionId?: string;
+        failureCode?: string;
+        failureMessage?: string;
+        evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
+      };
+    };
+
+type RecordedAcpOrchestrationIntent = AcpOrchestrationIntent & { result: unknown };
+
+export type AcpOrchestrationSession = {
+  canExitSubagency: boolean;
+  terminalStep: boolean;
+  postTaskComment(input: Extract<AcpOrchestrationIntent, { toolName: 'post_task_comment' }>['input']): Promise<unknown>;
+  listTaskComments(input: Extract<AcpOrchestrationIntent, { toolName: 'list_task_comments' }>['input']): Promise<unknown>;
+};
 
 export type AcpOrchestrationMcpConfig = {
   type: 'stdio';
@@ -21,10 +60,10 @@ export type AcpOrchestrationMcpConfig = {
  */
 export class AcpOrchestrationBridge {
   private readonly token = randomUUID();
-  private readonly intents: AcpOrchestrationIntent[] = [];
+  private readonly intents: RecordedAcpOrchestrationIntent[] = [];
   private server: Server | null = null;
 
-  constructor(private readonly canExitSubagency: boolean) {}
+  constructor(private readonly session: AcpOrchestrationSession) {}
 
   async open(): Promise<AcpOrchestrationMcpConfig> {
     if (this.server) throw new Error('ACP orchestration bridge is already open');
@@ -44,12 +83,13 @@ export class AcpOrchestrationBridge {
       env: [
         { name: 'LILKA_ORCHESTRATION_URL', value: `http://127.0.0.1:${address.port}` },
         { name: 'LILKA_ORCHESTRATION_TOKEN', value: this.token },
-        { name: 'LILKA_ORCHESTRATION_CAN_EXIT_SUBAGENCY', value: String(this.canExitSubagency) },
+        { name: 'LILKA_ORCHESTRATION_CAN_EXIT_SUBAGENCY', value: String(this.session.canExitSubagency) },
+        { name: 'LILKA_ORCHESTRATION_TERMINAL_STEP', value: String(this.session.terminalStep) },
       ],
     };
   }
 
-  drain(): AcpOrchestrationIntent[] {
+  drain(): RecordedAcpOrchestrationIntent[] {
     const drained = [...this.intents];
     this.intents.length = 0;
     return drained;
@@ -69,27 +109,98 @@ export class AcpOrchestrationBridge {
     }
     try {
       const raw = await this.readBody(request);
-      const intent = this.parseIntent(JSON.parse(raw));
-      this.intents.push(intent);
-      this.respond(response, 200, { accepted: true });
+      const recorded = await this.parseIntent(JSON.parse(raw));
+      this.intents.push(recorded);
+      this.respond(response, 200, { accepted: true, result: recorded.result });
     } catch (error) {
       this.respond(response, 400, { error: error instanceof Error ? error.message : String(error) });
     }
   }
 
-  private parseIntent(value: unknown): AcpOrchestrationIntent {
+  private async parseIntent(value: unknown): Promise<RecordedAcpOrchestrationIntent> {
     if (!value || typeof value !== 'object') throw new Error('Invalid orchestration intent');
     const intent = value as { toolName?: unknown; input?: Record<string, unknown> };
     if (!intent.input || typeof intent.input !== 'object') throw new Error('Orchestration intent input is required');
     const targetStepId = typeof intent.input.targetStepId === 'string' ? intent.input.targetStepId : null;
     const label = typeof intent.input.label === 'string' ? intent.input.label : null;
     if (intent.toolName === 'send_task' && typeof intent.input.instruction === 'string' && intent.input.instruction.trim()) {
-      return { toolName: 'send_task', input: { instruction: intent.input.instruction, targetStepId, label } };
+      return { toolName: 'send_task', input: { instruction: intent.input.instruction, targetStepId, label }, result: { success: true } };
     }
-    if (intent.toolName === 'complete_subagency' && this.canExitSubagency && typeof intent.input.output === 'string' && intent.input.output.trim()) {
-      return { toolName: 'complete_subagency', input: { output: intent.input.output, targetStepId } };
+    if (intent.toolName === 'complete_subagency' && this.session.canExitSubagency && typeof intent.input.output === 'string' && intent.input.output.trim()) {
+      return { toolName: 'complete_subagency', input: { output: intent.input.output, targetStepId }, result: { success: true } };
+    }
+    if (intent.toolName === 'post_task_comment') {
+      const type = this.commentType(intent.input.type);
+      const body = this.requiredString(intent.input.body, 'Comment body');
+      const input = { type, body, evidence: this.evidence(intent.input.evidence) };
+      return { toolName: 'post_task_comment', input, result: await this.session.postTaskComment(input) };
+    }
+    if (intent.toolName === 'list_task_comments') {
+      const input = {
+        ...(Array.isArray(intent.input.types) ? { types: intent.input.types.map((value) => this.commentType(value)) } : {}),
+        ...(typeof intent.input.stepId === 'string' ? { stepId: intent.input.stepId } : {}),
+        ...(typeof intent.input.attempt === 'number' ? { attempt: intent.input.attempt } : {}),
+        ...(typeof intent.input.cursor === 'string' ? { cursor: intent.input.cursor } : {}),
+        ...(typeof intent.input.limit === 'number' ? { limit: intent.input.limit } : {}),
+      };
+      return { toolName: 'list_task_comments', input, result: await this.session.listTaskComments(input) };
+    }
+    if (intent.toolName === 'finish_task_with_status') {
+      if (!this.session.terminalStep) throw new Error('TASK_STEP_NOT_TERMINAL: call send_task with an allowed nonterminal destination.');
+      const status = intent.input.status;
+      if (status !== 'completed' && status !== 'failed' && status !== 'cancelled') throw new Error('Invalid terminal task status');
+      const input: Extract<AcpOrchestrationIntent, { toolName: 'finish_task_with_status' }>['input'] = {
+        status,
+        summary: this.requiredString(intent.input.summary, 'Terminal summary'),
+        ...(typeof intent.input.validation === 'string' ? { validation: intent.input.validation } : {}),
+        ...(typeof intent.input.revisionId === 'string' ? { revisionId: intent.input.revisionId } : {}),
+        ...(typeof intent.input.failureCode === 'string' ? { failureCode: intent.input.failureCode } : {}),
+        ...(typeof intent.input.failureMessage === 'string' ? { failureMessage: intent.input.failureMessage } : {}),
+        evidence: this.evidence(intent.input.evidence),
+      };
+      return { toolName: 'finish_task_with_status', input, result: { success: true, ...input } };
     }
     throw new Error(`Unsupported orchestration tool "${String(intent.toolName ?? '')}"`);
+  }
+
+  private requiredString(value: unknown, label: string): string {
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required`);
+    return value;
+  }
+
+  private commentType(value: unknown): Extract<AcpOrchestrationIntent, { toolName: 'post_task_comment' }>['input']['type'] {
+    if (
+      value === 'handoff' ||
+      value === 'finding' ||
+      value === 'decision' ||
+      value === 'risk' ||
+      value === 'question' ||
+      value === 'validation' ||
+      value === 'summary'
+    ) {
+      return value;
+    }
+    throw new Error('Invalid task comment type');
+  }
+
+  private evidence(value: unknown): Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }> {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const record = item as Record<string, unknown>;
+      if (
+        (record.kind !== 'message' &&
+          record.kind !== 'trace_event' &&
+          record.kind !== 'tool_event' &&
+          record.kind !== 'file' &&
+          record.kind !== 'revision' &&
+          record.kind !== 'comment') ||
+        typeof record.ref !== 'string'
+      ) {
+        return [];
+      }
+      return [{ kind: record.kind, ref: record.ref, ...(typeof record.label === 'string' ? { label: record.label } : {}) }];
+    });
   }
 
   private readBody(request: IncomingMessage): Promise<string> {

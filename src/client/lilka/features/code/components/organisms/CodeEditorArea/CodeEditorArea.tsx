@@ -8,6 +8,7 @@ import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { filesystemContent } from '../../../documents/filesystemContent';
 import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
+import { buildWorkspaceAssetUrl } from '../../../documents/useWorkspaceAssetUrl';
 import { DocumentViewerHost } from '../DocumentViewerHost/DocumentViewerHost';
 import { createCodeEditorTabIconTargets } from './codeEditorTabIconTargets';
 
@@ -27,6 +28,10 @@ const tabsBarStyle: CSSProperties = {
   borderBottom: '1px solid var(--lk-border)',
   minHeight: 34,
 };
+
+const MAX_AUTOMATIC_TEXT_BYTES = 10 * 1024 * 1024;
+
+type LargeTextFile = { path: string; sizeBytes: number };
 
 function isAiSpecPath(path: string): boolean {
   return path.includes('/.specs/') && /\.(md|mdx)$/i.test(path);
@@ -61,6 +66,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   const { openFiles, activeFilePath, setActiveFile, closeFiles, markDirty, markChangedOnDisk } = useEditorTabs();
   const { projectRoot, workspaceBoundaryRoot, isProjectScoped } = useProject();
   const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
+  const [largeTextFile, setLargeTextFile] = useState<LargeTextFile | null>(null);
   const isMonacoPath = useCallback(
     (path: string) => forcedTextPaths.has(path) || resolveViewerStrategy(buildDocumentDescriptor(path)).loadMode === 'monaco-text',
     [forcedTextPaths],
@@ -113,9 +119,19 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       return;
     }
 
-    trpcClient.filesystemRouter.readFile
+    trpcClient.filesystemRouter.getFileStat
       .query({ path: activeFilePath, projectRoot: workspaceBoundaryRoot })
+      .then((stat) => {
+        const sizeBytes = typeof stat?.size === 'number' ? stat.size : 0;
+        if (sizeBytes > MAX_AUTOMATIC_TEXT_BYTES) {
+          setLargeTextFile({ path: activeFilePath, sizeBytes });
+          return null;
+        }
+        return trpcClient.filesystemRouter.readFile.query({ path: activeFilePath, projectRoot: workspaceBoundaryRoot });
+      })
       .then((content) => {
+        if (content === null) return;
+        setLargeTextFile((current) => (current?.path === activeFilePath ? null : current));
         monacoOpen(activeFilePath, filesystemContent(content), file.language);
       })
       .catch((error) => {
@@ -129,15 +145,26 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     processedWorkspaceVersionRef.current = workspaceChange.version;
     const changedPaths = new Set(workspaceChange.changedPaths);
     for (const file of openFiles) {
+      // Inactive tabs are labels only. A filesystem change must not turn them
+      // into background file reads after Cowork is opened.
+      if (file.path !== activeFilePath) continue;
       if (changedPaths.size > 0 && !changedPaths.has(file.path)) continue;
       if (!isMonacoPath(file.path)) continue;
       if (file.isDirty) {
         if (!file.changedOnDisk) markChangedOnDisk(file.path, true);
         continue;
       }
-      trpcClient.filesystemRouter.readFile
+      trpcClient.filesystemRouter.getFileStat
         .query({ path: file.path, projectRoot: workspaceBoundaryRoot })
+        .then((stat) => {
+          if (typeof stat?.size === 'number' && stat.size > MAX_AUTOMATIC_TEXT_BYTES) {
+            setLargeTextFile({ path: file.path, sizeBytes: stat.size });
+            return null;
+          }
+          return trpcClient.filesystemRouter.readFile.query({ path: file.path, projectRoot: workspaceBoundaryRoot });
+        })
         .then((content) => {
+          if (content === null) return;
           replaceFileContent(file.path, filesystemContent(content), file.language);
           markDirty(file.path, false);
           markChangedOnDisk(file.path, false);
@@ -146,14 +173,22 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           markChangedOnDisk(file.path, true);
         });
     }
-  }, [isMonacoPath, markChangedOnDisk, markDirty, openFiles, replaceFileContent, workspaceBoundaryRoot, workspaceChange]);
+  }, [activeFilePath, isMonacoPath, markChangedOnDisk, markDirty, openFiles, replaceFileContent, workspaceBoundaryRoot, workspaceChange]);
 
   const handleReloadFromDisk = useCallback(
     (e: MouseEvent, path: string, language: string) => {
       e.stopPropagation();
-      trpcClient.filesystemRouter.readFile
+      trpcClient.filesystemRouter.getFileStat
         .query({ path, projectRoot: workspaceBoundaryRoot })
+        .then((stat) => {
+          if (typeof stat?.size === 'number' && stat.size > MAX_AUTOMATIC_TEXT_BYTES) {
+            setLargeTextFile({ path, sizeBytes: stat.size });
+            return null;
+          }
+          return trpcClient.filesystemRouter.readFile.query({ path, projectRoot: workspaceBoundaryRoot });
+        })
         .then((content) => {
+          if (content === null) return;
           replaceFileContent(path, filesystemContent(content), language);
           markDirty(path, false);
           markChangedOnDisk(path, false);
@@ -429,6 +464,42 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
             onDirtyChange={(dirty) => markDirty(activeFilePath, dirty)}
             onOpenAsText={() => handleOpenAsText(activeFilePath)}
           />
+        )}
+        {largeTextFile?.path === activeFilePath && (
+          <div
+            role="status"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              padding: 24,
+              textAlign: 'center',
+              background: 'var(--lk-bg)',
+              color: 'var(--lk-fg-2)',
+            }}
+          >
+            <Icon name="HardDrive" size="lg" style={{ color: 'var(--lk-run)' }} />
+            <strong style={{ color: 'var(--lk-fg)' }}>Arquivo muito grande para o editor</strong>
+            <span style={{ maxWidth: 420, fontSize: 12.5, lineHeight: 1.45 }}>
+              {basename(largeTextFile.path)} tem {(largeTextFile.sizeBytes / (1024 * 1024)).toFixed(1)} MB. O conteúdo não foi lido para não travar o Cowork.
+            </span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="lk-btn lk-ghost lk-sm"
+                onClick={() => window.open(buildWorkspaceAssetUrl(largeTextFile.path, workspaceBoundaryRoot, { download: true }), '_blank')}
+              >
+                <Icon name="Download" size="sm" /> Baixar
+              </button>
+              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => handleClosePaths([largeTextFile.path])}>
+                <Icon name="X" size="sm" /> Fechar aba
+              </button>
+            </div>
+          </div>
         )}
         {openFiles.length === 0 && (
           <div

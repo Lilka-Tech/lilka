@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { jsonSchema, tool } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
@@ -24,6 +25,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly workspaceDispatcher: WorkspaceToolDispatcher,
     private readonly discoveryService: ToolDiscoveryService,
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
+    @Optional() private readonly taskComments?: TaskCommentService,
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -47,28 +49,184 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     if (options?.taskContext?.agencyId) {
       const finalStepId = options.taskContext.finalStepId ?? null;
+      const failStepId = options.taskContext.failStepId ?? null;
       tools.send_task = tool({
         description:
-          'Continues the current agency task by routing a specific instruction or feedback to another team member inside the same task history. Use this to maintain continuity without creating a separate task. You can target specific members by their stepId from the Team Overview context. To finish the agency run, route to the mandatory Finalizado step with a required label.',
-        inputSchema: jsonSchema<{ instruction: string; targetStepId: string; label?: 'cancelado' | 'concluído' | 'falha' | null }>({
+          'Routes unfinished work to another nonterminal agency step. Never use send_task to finish, fail, or cancel a task; terminal-capable steps use finish_task_with_status.',
+        inputSchema: jsonSchema<{ instruction: string; targetStepId: string }>({
           type: 'object',
           properties: {
             instruction: { type: 'string', description: 'The specific task, instruction or feedback to be processed by the recipient.' },
             targetStepId: {
               type: 'string',
-              description: 'The stepId of the team member who should receive this task. Required — every agent must explicitly route the task forward.',
-            },
-            label: {
-              type: 'string',
-              enum: ['cancelado', 'concluído', 'falha'],
-              nullable: true,
-              description: `Required when targetStepId is the Finalizado step (${finalStepId ?? 'see Team Overview'}).`,
+              description: `A nonterminal destination stepId. The terminal step (${finalStepId ?? 'see Team Overview'}) is not a valid send_task target.`,
             },
           },
           required: ['instruction', 'targetStepId'],
         }),
-        execute: async ({ instruction, targetStepId, label }) =>
-          `Successfully routed this task to member ${targetStepId}${label ? ` with label ${label}` : ''} with instruction: ${instruction.slice(0, 50)}...`,
+        execute: async ({ instruction, targetStepId }) => {
+          if ((finalStepId && targetStepId === finalStepId) || (failStepId && targetStepId === failStepId)) {
+            return {
+              success: false,
+              code: 'SEND_TASK_TERMINAL_TARGET',
+              error: 'send_task accepts only nonterminal destinations; final and fail steps are server-owned.',
+              nextStep: 'Call finish_task_with_status instead.',
+            };
+          }
+          return { success: true, targetStepId, instructionPreview: instruction.slice(0, 120) };
+        },
+      }) as unknown as DomainToolSet[string];
+
+      tools.post_task_comment = tool({
+        description:
+          'Appends a durable collaboration note for later agents and human readers. Keep it concise. Claims about actions should include evidence references.',
+        inputSchema: jsonSchema<{
+          type: 'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary';
+          body: string;
+          evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
+        }>({
+          type: 'object',
+          properties: {
+            type: { type: 'string', enum: ['handoff', 'finding', 'decision', 'risk', 'question', 'validation', 'summary'] },
+            body: { type: 'string', description: 'A concise durable note, at most 8000 characters.' },
+            evidence: {
+              type: 'array',
+              maxItems: 20,
+              items: {
+                type: 'object',
+                properties: {
+                  kind: { type: 'string', enum: ['message', 'trace_event', 'tool_event', 'file', 'revision', 'comment'] },
+                  ref: { type: 'string' },
+                  label: { type: 'string' },
+                },
+                required: ['kind', 'ref'],
+              },
+            },
+          },
+          required: ['type', 'body'],
+        }),
+        execute: async ({ type, body, evidence }) => {
+          if (!this.taskComments) return { success: false, code: 'TASK_COMMENTS_UNAVAILABLE', error: 'Task comments are unavailable.' };
+          const comment = await this.taskComments.append({
+            taskId: options.taskContext?.taskId ?? '',
+            lineageId: options.taskContext?.lineageId ?? null,
+            stepId: options.taskContext?.stepId ?? null,
+            type,
+            body,
+            evidence: evidence ?? null,
+            authorType: 'agent',
+            authorId: options.agentId ?? null,
+          });
+          return { success: true, commentId: comment.id, createdAt: comment.createdAt.toISOString() };
+        },
+      }) as unknown as DomainToolSet[string];
+
+      tools.list_task_comments = tool({
+        description: 'Reads a bounded page of durable task comments. Filter by type when you need only handoffs, decisions, risks, or validation.',
+        inputSchema: jsonSchema<{
+          types?: Array<'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary'>;
+          stepId?: string;
+          attempt?: number;
+          cursor?: string;
+          limit?: number;
+        }>({
+          type: 'object',
+          properties: {
+            types: {
+              type: 'array',
+              maxItems: 7,
+              items: { type: 'string', enum: ['handoff', 'finding', 'decision', 'risk', 'question', 'validation', 'summary'] },
+            },
+            stepId: { type: 'string' },
+            attempt: { type: 'integer', minimum: 1 },
+            cursor: { type: 'string', description: 'Opaque cursor returned by the previous page.' },
+            limit: { type: 'integer', minimum: 1, maximum: 100 },
+          },
+        }),
+        execute: async ({ types, stepId, attempt, cursor, limit }) => {
+          if (!this.taskComments) return { comments: [], nextCursor: null, error: 'Task comments are unavailable.' };
+          const page = await this.taskComments.list({
+            taskId: options.taskContext?.taskId,
+            lineageId: options.taskContext?.lineageId ?? undefined,
+            types,
+            stepId,
+            attempt,
+            cursor,
+            limit,
+          });
+          return {
+            comments: page.comments.map((comment) => ({
+              id: comment.id,
+              taskId: comment.taskId,
+              stepId: comment.stepId ?? null,
+              attempt: comment.attempt ?? null,
+              type: comment.type,
+              authorType: comment.authorType,
+              authorName: comment.authorName ?? null,
+              body: comment.body,
+              evidence: comment.evidence ?? [],
+              createdAt: comment.createdAt.toISOString(),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      }) as unknown as DomainToolSet[string];
+
+      tools.finish_task_with_status = tool({
+        description: options.taskContext.terminalStep
+          ? 'Finishes the current task. Use exactly once after the terminal work is complete.'
+          : 'Terminal completion tool. This step is nonterminal, so calling it returns a typed error; use send_task.',
+        inputSchema: jsonSchema<{
+          status: 'completed' | 'failed' | 'cancelled';
+          summary: string;
+          validation?: string;
+          revisionId?: string;
+          failureCode?: string;
+          failureMessage?: string;
+          evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
+        }>({
+          type: 'object',
+          properties: {
+            status: { type: 'string', enum: ['completed', 'failed', 'cancelled'] },
+            summary: { type: 'string', description: 'Concise terminal summary.' },
+            validation: { type: 'string' },
+            revisionId: { type: 'string' },
+            failureCode: { type: 'string' },
+            failureMessage: { type: 'string' },
+            evidence: {
+              type: 'array',
+              maxItems: 20,
+              items: {
+                type: 'object',
+                properties: {
+                  kind: { type: 'string', enum: ['message', 'trace_event', 'tool_event', 'file', 'revision', 'comment'] },
+                  ref: { type: 'string' },
+                  label: { type: 'string' },
+                },
+                required: ['kind', 'ref'],
+              },
+            },
+          },
+          required: ['status', 'summary'],
+        }),
+        execute: async ({ status, summary, validation, revisionId, failureCode, failureMessage, evidence }) =>
+          options.taskContext?.terminalStep
+            ? {
+                success: true,
+                status,
+                summary,
+                validation: validation ?? null,
+                revisionId: revisionId ?? null,
+                failureCode: failureCode ?? null,
+                failureMessage: failureMessage ?? null,
+                evidence: evidence ?? [],
+              }
+            : {
+                success: false,
+                code: 'TASK_STEP_NOT_TERMINAL',
+                error: 'This step cannot finish the task.',
+                nextStep: 'Call send_task with an allowed nonterminal destination.',
+              },
       }) as unknown as DomainToolSet[string];
 
       tools.list_executions = tool({
@@ -216,6 +374,12 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   if (options?.agentId && !args.agentId) args.agentId = options.agentId;
                   if (options?.taskContext?.agencyId && !args.agencyId) args.agencyId = options.taskContext.agencyId;
                 }
+                if (definition.name === 'create_task' && options?.taskContext?.taskId && !args.spawnedByTaskId) {
+                  args.spawnedByTaskId = options.taskContext.taskId;
+                }
+                if (definition.name === 'create_task' && options?.projectId && !args.projectId) {
+                  args.projectId = options.projectId;
+                }
 
                 return this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal);
               }
@@ -241,6 +405,12 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     if (options?.projectId && !args.projectId) args.projectId = options.projectId;
                     if (options?.agentId && !args.agentId) args.agentId = options.agentId;
                     if (options?.taskContext?.agencyId && !args.agencyId) args.agencyId = options.taskContext.agencyId;
+                  }
+                  if (definition.name === 'create_task' && options?.taskContext?.taskId && !args.spawnedByTaskId) {
+                    args.spawnedByTaskId = options.taskContext.taskId;
+                  }
+                  if (definition.name === 'create_task' && options?.projectId && !args.projectId) {
+                    args.projectId = options.projectId;
                   }
                   try {
                     return await definition.execute?.(args, signal ?? abortSignal);

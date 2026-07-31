@@ -1,4 +1,4 @@
-export const HARNESS_REF_TYPES = ['agent', 'agency', 'conversation', 'memory', 'message', 'provider', 'model', 'mcp', 'skill', 'tool'] as const;
+export const HARNESS_REF_TYPES = ['agent', 'agency', 'command', 'conversation', 'memory', 'message', 'provider', 'model', 'mcp', 'skill', 'tool'] as const;
 
 export type HarnessRefType = (typeof HARNESS_REF_TYPES)[number];
 

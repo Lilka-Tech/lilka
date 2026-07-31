@@ -13,6 +13,9 @@ export class TriggerEntity {
   name!: string | null;
 
   @Column({ nullable: true })
+  projectId!: string | null;
+
+  @Column({ nullable: true })
   folderPath!: string | null;
 
   @Column({ nullable: true })

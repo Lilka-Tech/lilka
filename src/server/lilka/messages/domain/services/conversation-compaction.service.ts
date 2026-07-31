@@ -1,73 +1,110 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { generateText, type LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
+import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
 import { MemoryManagementAiContract, MemoryManagementConfigContract } from '@/server/lilka/memories/domain/contracts/memory-management-ai.contract';
 import type { UUID } from '@/server/shared/types/uuid';
-import { ConversationCompactionEntity } from '../entities/conversation-compaction.entity';
 import type { MessageEntity } from '../entities/message.entity';
-import { ConversationCompactionRepository } from '../repositories/conversation-compaction.repository';
 import { ConversationHistoryWindowService } from './conversation-history-window.service';
 
 const SUMMARY_MAX_OUTPUT_TOKENS = 1600;
 const FALLBACK_SUMMARY_MAX_CHARS = 6000;
 
+type SummaryAttemptFailure = {
+  provider: 'agent-model' | 'memory-manager';
+  error: unknown;
+};
+
+type SummaryResult = {
+  summary: string;
+  fallbackUsed: boolean;
+  failures: SummaryAttemptFailure[];
+};
+
 @Injectable()
 export class ConversationCompactionService {
   constructor(
-    private readonly repository: ConversationCompactionRepository,
     private readonly managementConfig: MemoryManagementConfigContract,
     private readonly managementAi: MemoryManagementAiContract,
     private readonly historyWindow: ConversationHistoryWindowService,
+    private readonly checkpoints: ContextCheckpointService,
     @InjectPinoLogger(ConversationCompactionService.name)
     private readonly logger: PinoLogger,
   ) {}
 
   async compact(input: {
     conversationId: UUID;
-    existingCompaction: ConversationCompactionEntity | null;
+    existingCheckpoint: ContextCheckpointEntity | null;
     messages: MessageEntity[];
     agentModel?: LanguageModel | null;
-  }): Promise<ConversationCompactionEntity | null> {
-    if (input.messages.length === 0) return input.existingCompaction;
+    modelMetadata?: Record<string, unknown> | null;
+  }): Promise<ContextCheckpointEntity | null> {
+    if (input.messages.length === 0) return input.existingCheckpoint;
 
     this.logger.info(
       `Compacting conversation context: ${JSON.stringify({
         conversationId: input.conversationId,
-        existing: Boolean(input.existingCompaction),
+        existing: Boolean(input.existingCheckpoint),
         messages: input.messages.length,
         usingAgentModel: Boolean(input.agentModel),
       })}`,
     );
 
-    const summary = await this.generateSummary(input.existingCompaction?.summary ?? null, input.messages, input.agentModel ?? null);
+    const summaryResult = await this.generateSummary(input.existingCheckpoint?.summary ?? null, input.messages, input.agentModel ?? null);
+    const summary = summaryResult.summary;
     const sourceTokens = this.historyWindow.estimateMessagesTokens(input.messages);
-    const compaction = await this.repository.upsertActive({
-      conversationId: input.conversationId,
+    const sourceReferences = input.messages.map((message) => `message:${message.id}`);
+    const summaryTokenEstimate = this.historyWindow.estimateTextTokens(summary);
+    const rangeKey = createHash('sha256').update(JSON.stringify(sourceReferences)).digest('hex');
+    const tokensBefore = (input.existingCheckpoint?.tokensBefore ?? 0) + sourceTokens;
+    for (const [attempt, failure] of summaryResult.failures.entries()) {
+      await this.checkpoints.append({
+        ownerType: 'conversation',
+        ownerId: input.conversationId,
+        idempotencyKey: `${rangeKey}:failed:${attempt}:${failure.provider}`,
+        reason: `conversation-summary-${failure.provider}-failed`,
+        status: 'failed',
+        sourceReferences,
+        tokensBefore,
+        modelMetadata: { ...(input.modelMetadata ?? {}), summaryProvider: failure.provider },
+        policyVersion: 'conversation-compaction/v1',
+        failure: failure.error,
+      });
+    }
+    return this.checkpoints.append({
+      ownerType: 'conversation',
+      ownerId: input.conversationId,
+      idempotencyKey: rangeKey,
+      reason: summaryResult.fallbackUsed ? 'conversation-context-window-fallback' : 'conversation-context-window',
+      sourceReferences,
       summary,
-      coveredUntilMessageId: input.messages.at(-1)?.id ?? input.existingCompaction?.coveredUntilMessageId ?? null,
-      sourceMessageCount: (input.existingCompaction?.sourceMessageCount ?? 0) + input.messages.length,
-      sourceTokenEstimate: (input.existingCompaction?.sourceTokenEstimate ?? 0) + sourceTokens,
-      summaryTokenEstimate: this.historyWindow.estimateTextTokens(summary),
+      tokensBefore,
+      summaryTokens: summaryTokenEstimate,
+      tokensAfter: summaryTokenEstimate,
+      modelMetadata: input.modelMetadata,
+      policyVersion: 'conversation-compaction/v1',
     });
-
-    this.logger.info(`Compacted conversation context ${compaction.id}: summaryTokens=${compaction.summaryTokenEstimate}`);
-    return compaction;
   }
 
-  private async generateSummary(existingSummary: string | null, messages: MessageEntity[], agentModel: LanguageModel | null): Promise<string> {
+  private async generateSummary(existingSummary: string | null, messages: MessageEntity[], agentModel: LanguageModel | null): Promise<SummaryResult> {
     const userPrompt = this.buildPrompt(existingSummary, messages);
+    const failures: SummaryAttemptFailure[] = [];
 
     if (agentModel) {
       try {
         const result = await generateText({
           model: agentModel,
           messages: [{ role: 'user', content: userPrompt }],
-          maxTokens: SUMMARY_MAX_OUTPUT_TOKENS,
+          maxOutputTokens: SUMMARY_MAX_OUTPUT_TOKENS,
           temperature: 0.2,
         });
         const trimmed = result.text.trim();
-        if (trimmed.length > 0) return trimmed;
+        if (trimmed.length > 0) return { summary: trimmed, fallbackUsed: false, failures };
+        failures.push({ provider: 'agent-model', error: new Error('Agent compaction model returned an empty summary') });
       } catch (error) {
+        failures.push({ provider: 'agent-model', error });
         this.logger.warn(`Conversation compaction with agent model failed, falling back: ${error}`);
       }
     }
@@ -76,7 +113,8 @@ export class ConversationCompactionService {
 
     if (!config) {
       this.logger.warn('Conversation compaction skipped AI summary because Memory Manager has no configured model');
-      return this.fallbackSummary(existingSummary, messages);
+      failures.push({ provider: 'memory-manager', error: new Error('Memory Manager has no configured model') });
+      return { summary: this.fallbackSummary(existingSummary, messages), fallbackUsed: true, failures };
     }
 
     try {
@@ -90,10 +128,13 @@ export class ConversationCompactionService {
       });
 
       const trimmed = summary.trim();
-      return trimmed.length > 0 ? trimmed : this.fallbackSummary(existingSummary, messages);
+      if (trimmed.length > 0) return { summary: trimmed, fallbackUsed: false, failures };
+      failures.push({ provider: 'memory-manager', error: new Error('Memory Manager compaction model returned an empty summary') });
+      return { summary: this.fallbackSummary(existingSummary, messages), fallbackUsed: true, failures };
     } catch (error) {
+      failures.push({ provider: 'memory-manager', error });
       this.logger.error(`Conversation compaction with Memory Manager also failed: ${error}`);
-      return this.fallbackSummary(existingSummary, messages);
+      return { summary: this.fallbackSummary(existingSummary, messages), fallbackUsed: true, failures };
     }
   }
 

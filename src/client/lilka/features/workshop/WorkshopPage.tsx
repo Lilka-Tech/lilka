@@ -9,41 +9,17 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { AgenciesSidebar } from '@/client/lilka/features/chat/components/AgenciesSidebar';
 import { AgentsSidebar } from '@/client/lilka/features/chat/components/AgentsSidebar';
+import { consoleBodyStyle, consoleMainStyle, consoleViewRootStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { AgentConfigView } from '@/client/lilka/features/console/views/AgentsView/AgentConfigView';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
 import { AgencyWorkshopView } from '@/client/lilka/features/workshop/AgencyWorkshopView';
+import { WorkshopCommandsPanel } from '@/client/lilka/features/workshop/WorkshopCommandsPanel';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
-type WorkshopTab = 'agents' | 'agencies';
-
-const rootStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  height: '100%',
-  background: 'var(--lk-bg)',
-};
-
-const bodyStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'row',
-  overflow: 'hidden',
-};
-
-const mainStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-};
+type WorkshopTab = 'agents' | 'agencies' | 'commands';
 
 const emptyStyle: CSSProperties = {
   flex: 1,
@@ -54,12 +30,14 @@ const emptyStyle: CSSProperties = {
 };
 
 const statusBarStyle: CSSProperties = {
-  margin: '10px 14px 0',
+  margin: '10px 16px 0',
+  flexShrink: 0,
 };
 
 function getTabFromPath(pathname: string): WorkshopTab {
   const segments = pathname.split('/').filter(Boolean);
   if (segments[1] === 'agencies') return 'agencies';
+  if (segments[1] === 'commands') return 'commands';
   return 'agents';
 }
 
@@ -84,8 +62,14 @@ export function WorkshopPage() {
   }, [location.pathname, activeTab]);
 
   return (
-    <div style={rootStyle}>
-      {activeTab === 'agents' ? <AgentsPanel toast={{ showSuccess, showInfo }} /> : <AgenciesPanel toast={{ showSuccess }} />}
+    <div style={consoleViewRootStyle}>
+      {activeTab === 'agents' ? (
+        <AgentsPanel toast={{ showSuccess, showInfo }} />
+      ) : activeTab === 'agencies' ? (
+        <AgenciesPanel toast={{ showSuccess }} />
+      ) : (
+        <WorkshopCommandsPanel showSuccess={showSuccess} />
+      )}
       <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
@@ -128,7 +112,7 @@ function AgentsPanel({ toast }: { toast: { showSuccess: (msg: string) => void; s
 
   return (
     <>
-      <div style={bodyStyle}>
+      <div style={consoleBodyStyle}>
         {!workshopSidebarHidden ? (
           <WorkspaceSidebar
             title={`Agentes · ${agents.length}`}
@@ -153,7 +137,7 @@ function AgentsPanel({ toast }: { toast: { showSuccess: (msg: string) => void; s
           </WorkspaceSidebar>
         ) : null}
 
-        <main style={mainStyle} aria-label="Configuração do agente">
+        <main style={consoleMainStyle} aria-label="Configuração do agente">
           {agentsQuery.isLoading && !hasAgents ? (
             <div style={emptyStyle}>
               <EmptyState
@@ -254,7 +238,7 @@ function AgenciesPanel({ toast }: { toast: { showSuccess: (msg: string) => void 
 
   return (
     <>
-      <div style={bodyStyle}>
+      <div style={consoleBodyStyle}>
         {!workshopSidebarHidden ? (
           <WorkspaceSidebar
             title={`Agências · ${agencies.length}`}
@@ -279,7 +263,7 @@ function AgenciesPanel({ toast }: { toast: { showSuccess: (msg: string) => void 
           </WorkspaceSidebar>
         ) : null}
 
-        <main style={mainStyle} aria-label="Configuração da agência">
+        <main style={consoleMainStyle} aria-label="Configuração da agência">
           {activeAgencyId ? (
             <AgencyWorkshopView agencyId={activeAgencyId} onAgencyDeleted={() => setActiveAgencyId(null)} />
           ) : (

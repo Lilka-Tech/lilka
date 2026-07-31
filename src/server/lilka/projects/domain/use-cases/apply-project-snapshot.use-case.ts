@@ -4,421 +4,369 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { BrowseSessionEntity } from '@/server/lilka/browse-sessions/domain/entities/browse-session.entity';
+import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
+import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/memory.repository';
 import { CreateMemoryUseCase } from '@/server/lilka/memories/domain/use-cases/create-memory.use-case';
-import { UpdateMemoryUseCase } from '@/server/lilka/memories/domain/use-cases/update-memory.use-case';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
-import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
-import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
-import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
+import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
+import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import { TaskRevisionEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision.entity';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
-import { parseHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
-import {
-  type ProjectSnapshot,
-  type ProjectSnapshotV1,
-  ProjectSnapshotV1Schema,
-  type ProjectSnapshotV2,
-  ProjectSnapshotV2Schema,
-} from '@/server/shared/schemas/project-snapshot.schema';
+import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { HarnessRefResolverService } from '../services/harness-ref-resolver.service';
 
+/** Imports V3 as fresh project-owned resources. Name lookup is deliberately forbidden. */
 @Injectable()
 export class ApplyProjectSnapshotUseCase {
   constructor(
-    @InjectPinoLogger(ApplyProjectSnapshotUseCase.name)
-    private readonly logger: PinoLogger,
-    private readonly projectRepository: ProjectRepository,
-    private readonly agentRepository: AgentRepository,
-    private readonly agencyRepository: AgencyRepository,
-    private readonly memoryRepository: MemoryRepository,
-    private readonly conversationRepository: ConversationRepository,
-    private readonly createMemoryUseCase: CreateMemoryUseCase,
-    private readonly updateMemoryUseCase: UpdateMemoryUseCase,
-    private readonly harnessRefResolver: HarnessRefResolverService,
-    @InjectRepository(MessageEntity)
-    private readonly messageRepository: Repository<MessageEntity>,
-    private readonly providersRepository: ProvidersRepository,
-    private readonly modelsRepository: ModelsRepository,
-    private readonly mcpRepository: McpRepository,
-    private readonly skillRepository: SkillRepository,
+    @InjectPinoLogger(ApplyProjectSnapshotUseCase.name) readonly _logger: PinoLogger,
+    private readonly projects: ProjectRepository,
+    private readonly agents: AgentRepository,
+    private readonly agencies: AgencyRepository,
+    private readonly steps: StepRepository,
+    private readonly memories: MemoryRepository,
+    private readonly createMemory: CreateMemoryUseCase,
+    private readonly conversations: ConversationRepository,
+    private readonly commands: CommandRepository,
+    private readonly mcps: McpRepository,
+    private readonly refs: HarnessRefResolverService,
+    @InjectRepository(MessageEntity) private readonly messages: Repository<MessageEntity>,
+    @InjectRepository(SkillEntity) private readonly skills: Repository<SkillEntity>,
+    @InjectRepository(SkillFileEntity) private readonly skillFiles: Repository<SkillFileEntity>,
+    @InjectRepository(BrowseSessionEntity) private readonly browserSessions: Repository<BrowseSessionEntity>,
+    @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
+    @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
+    @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
+    @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
+    @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
+    @InjectRepository(TaskRevisionEntity) private readonly revisions: Repository<TaskRevisionEntity>,
+    @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
   ) {}
 
-  async execute(projectId: string, snapshotInput: ProjectSnapshot): Promise<ProjectEntity> {
-    this.logger.info(`Applying project snapshot for ${projectId}`);
-
-    const project = await this.projectRepository.findById(projectId);
-    if (!project) {
-      throw new NotFoundException(`Project not found: ${projectId}`);
-    }
-
-    await this.projectRepository.update(projectId, { lastSyncStatus: ProjectSyncStatus.SYNCING, lastSyncError: null });
-
+  async execute(projectId: string, input: ProjectSnapshot): Promise<ProjectEntity> {
+    const project = await this.projects.findById(projectId);
+    if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
+    const snapshot = ProjectSnapshotSchema.parse(input);
+    await this.projects.update(projectId, { lastSyncStatus: ProjectSyncStatus.SYNCING, lastSyncError: null });
     try {
-      // Detect version and parse
-      const isV2 = (snapshotInput as Record<string, unknown>).schemaVersion === 2;
-      const snapshot = isV2 ? ProjectSnapshotV2Schema.parse(snapshotInput) : ProjectSnapshotV1Schema.parse(snapshotInput);
-
-      // --- V2: Apply resources ---
-      const refToLocalId = new Map<string, string>();
-
-      if (isV2) {
-        const v2 = snapshot as ProjectSnapshotV2;
-        await this.applyProviders(v2, refToLocalId);
-        await this.applyModels(v2, refToLocalId);
-        await this.applyMcps(v2, refToLocalId, projectId);
-        await this.applySkills(v2, refToLocalId, projectId);
+      const ids = new Map<string, string>();
+      // The recipient selects a compatible local model after import: model/provider and all credentials are absent from V3.
+      for (const item of snapshot.harness.agents) {
+        const created = await this.agents.createAgent({
+          name: item.name,
+          description: item.description,
+          emoji: item.emoji ?? null,
+          type: item.type,
+          systemPrompt: item.systemPrompt ?? null,
+          toolUseMode: item.toolUseMode,
+          skillUseMode: item.skillUseMode,
+          mcpUseMode: item.mcpUseMode,
+          scopeType: AgentScopeType.PROJECT,
+          scopeProjectId: projectId as UUID,
+          temperature: item.temperature ?? null,
+          topP: item.topP ?? null,
+          presencePenalty: item.presencePenalty ?? null,
+          frequencyPenalty: item.frequencyPenalty ?? null,
+          reasoningEffort: item.reasoningEffort ?? null,
+        });
+        ids.set(item.ref, created.id);
+        await this.refs.registerMapping({ projectId, entityType: 'agent', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
       }
-      const linkedAgentIds: string[] = [];
-      for (const agentSnapshot of snapshot.harness.agents) {
-        const localId = await this.resolveAgent(projectId, agentSnapshot.ref, agentSnapshot.name);
-        if (localId) linkedAgentIds.push(localId);
+      for (const item of snapshot.harness.commands) {
+        const created = await this.commands.createCommand({
+          projectId: projectId as UUID,
+          name: item.name,
+          description: item.description,
+          inputTemplate: item.inputTemplate ?? null,
+        });
+        ids.set(item.ref, created.id);
+        await this.refs.registerMapping({ projectId, entityType: 'command', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
       }
-
-      const linkedAgencyIds: string[] = [];
-      for (const agencySnapshot of snapshot.harness.agencies) {
-        const localId = await this.resolveAgency(projectId, agencySnapshot.ref, agencySnapshot.name);
-        if (localId) linkedAgencyIds.push(localId);
+      for (const item of snapshot.harness.mcps) {
+        const created = await this.mcps.create({
+          name: item.name,
+          transport: McpTransport.STDIO,
+          isProjectShadow: true,
+          originProjectId: projectId as UUID,
+        });
+        await this.mcps.update(created.id, {
+          tools: item.tools.map((tool) => ({ ...tool, mcpId: created.id as UUID, sourceName: item.name, group: item.name })) as never,
+        });
+        ids.set(item.ref, created.id);
+        await this.refs.registerMapping({ projectId, entityType: 'mcp', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
       }
-
-      await this.projectRepository.update(projectId, {
+      for (const item of snapshot.harness.skills) {
+        const skill = await this.skills.save(this.skills.create({ name: item.name, description: item.description, originProjectId: projectId }));
+        await this.skillFiles.save(item.files.map((file) => this.skillFiles.create({ skill, path: file.path, content: file.content })));
+        ids.set(item.ref, skill.id);
+        await this.refs.registerMapping({ projectId, entityType: 'skill', harnessRef: item.ref, localId: skill.id, remoteRef: item.ref });
+      }
+      for (const item of snapshot.harness.agents) {
+        const agentId = ids.get(item.ref);
+        if (!agentId) throw new NotFoundException(`Imported agent mapping is missing: ${item.ref}`);
+        const toolCallPermissions = [
+          ...item.mcpRefs.flatMap((ref) => {
+            const mcpId = ids.get(ref);
+            return mcpId ? [{ kind: ToolCallPermissionKind.MCP, mcpId }] : [];
+          }),
+          ...item.skillRefs.flatMap((ref) => {
+            const skillId = ids.get(ref);
+            return skillId ? [{ kind: ToolCallPermissionKind.SKILL, skillId }] : [];
+          }),
+        ];
+        // Internal tool permissions are intentionally absent from the portable package.
+        await this.agents.updateAgent(agentId as UUID, { toolCallPermissions: toolCallPermissions as never });
+      }
+      const agencyIds: string[] = [];
+      for (const item of snapshot.harness.agencies) {
+        const agency = await this.agencies.create({
+          name: item.name,
+          description: item.description,
+          emoji: item.emoji ?? null,
+          outputFormat: item.outputFormat ? (item.outputFormat as OutputFormat) : undefined,
+          originProjectId: projectId as UUID,
+        });
+        ids.set(item.ref, agency.id);
+        agencyIds.push(agency.id);
+        await this.refs.registerMapping({ projectId, entityType: 'agency', harnessRef: item.ref, localId: agency.id, remoteRef: item.ref });
+      }
+      for (const agency of snapshot.harness.agencies) {
+        const agencyId = ids.get(agency.ref);
+        if (!agencyId) throw new NotFoundException(`Imported agency mapping is missing: ${agency.ref}`);
+        const stepIds = new Map<string, string>();
+        for (const step of agency.steps) {
+          const created = await this.steps.create({
+            agencyId,
+            name: step.name,
+            description: step.description ?? undefined,
+            order: step.order,
+            stepKind: step.stepKind as never,
+            maxRetries: step.maxRetries,
+            agentId: step.agentRef ? ids.get(step.agentRef) : undefined,
+          });
+          stepIds.set(step.ref, created.id);
+        }
+        for (const step of agency.steps) {
+          const id = stepIds.get(step.ref);
+          if (!id) throw new NotFoundException(`Imported step mapping is missing: ${step.ref}`);
+          await this.steps.update({
+            id,
+            allowedNextStepIds: step.allowedNextStepRefs.map((ref) => stepIds.get(ref)).filter((x): x is string => Boolean(x)),
+            parentId: step.parentRef ? (stepIds.get(step.parentRef) ?? null) : null,
+            subAgencyId: step.subAgencyRef ? (ids.get(step.subAgencyRef) ?? null) : null,
+          });
+        }
+      }
+      for (const memory of snapshot.memories.entries) {
+        const created = await this.createMemory.execute({
+          scopeType: MemoryScopeType.PROJECT,
+          scopeId: projectId,
+          title: memory.title,
+          content: memory.content,
+          tags: memory.tags ?? null,
+          active: memory.active,
+          source: memory.source ?? null,
+        });
+        ids.set(memory.ref, created.id);
+        await this.refs.registerMapping({ projectId, entityType: 'memory', harnessRef: memory.ref, localId: created.id, remoteRef: memory.ref });
+      }
+      if (snapshot.memories.scopeSetting)
+        await this.memories.upsertScopeSetting({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId, ...snapshot.memories.scopeSetting });
+      for (const conversation of snapshot.conversations.items) await this.importConversation(projectId, conversation, ids);
+      for (const item of snapshot.tasks.items) {
+        const created = await this.tasks.save(
+          this.tasks.create({
+            projectId,
+            type: item.type as never,
+            status: item.status as never,
+            input: item.input ?? '',
+            output: item.output ?? null,
+            agencyId: item.agencyRef ? (ids.get(item.agencyRef) ?? null) : null,
+          }),
+        );
+        ids.set(item.ref, created.id);
+      }
+      for (const item of snapshot.tasks.traces) {
+        const created = await this.traces.save(
+          this.traces.create({
+            projectId,
+            taskId: item.taskRef ? (ids.get(item.taskRef) ?? null) : null,
+            status: item.status as never,
+            completedAt: item.completedAt ? new Date(item.completedAt) : null,
+          }),
+        );
+        ids.set(item.ref, created.id);
+      }
+      for (const item of snapshot.tasks.revisions) {
+        const taskId = ids.get(item.taskRef);
+        if (!taskId) continue;
+        const created = await this.revisions.save(
+          this.revisions.create({
+            taskId,
+            lineageId: item.lineageRef,
+            baseSha: item.baseSha,
+            headSha: item.headSha,
+            branch: item.branch,
+            changedFiles: item.changedFiles,
+            executionStatus: item.executionStatus as never,
+            reviewStatus: item.reviewStatus as never,
+            attempt: 1,
+          }),
+        );
+        ids.set(item.ref, created.id);
+      }
+      await this.comments.save(
+        snapshot.tasks.comments.flatMap((item) => {
+          const taskId = ids.get(item.taskRef);
+          return taskId
+            ? [
+                this.comments.create({
+                  taskId,
+                  lineageId: item.lineageRef ?? null,
+                  type: item.type as never,
+                  authorType: item.authorType as never,
+                  authorName: item.authorName ?? null,
+                  body: item.body,
+                  evidence: item.evidence as never,
+                }),
+              ]
+            : [];
+        }),
+      );
+      await this.browserSessions.save(
+        snapshot.browserSessions.map((item) =>
+          this.browserSessions.create({
+            name: item.name,
+            cliSessionName: `project-${projectId}-${crypto.randomUUID()}`,
+            scope: 'project',
+            projectId,
+            target: 'local',
+            headless: item.headless,
+            defaultForScope: item.defaultForProject,
+            status: 'created',
+            refreshEnabled: false,
+            metadata: null,
+          }),
+        ),
+      );
+      // Recordings are metadata only: a recipient never receives a source path or media file.
+      await this.recordings.save(
+        snapshot.recordings.map((item) =>
+          this.recordings.create({
+            projectId,
+            name: item.name,
+            filename: localFilename(item.filename),
+            durationMs: item.durationMs,
+            fileSize: item.fileSize,
+            sources: item.sources,
+          }),
+        ),
+      );
+      // Imported triggers are inert until their destination-specific folder and schedule are reviewed.
+      await this.triggers.save(
+        snapshot.triggers.map((item) =>
+          this.triggers.create({
+            type: item.type as TriggerEntity['type'],
+            name: item.name ?? undefined,
+            projectId,
+            agencyId: item.agencyRef ? ids.get(item.agencyRef) : undefined,
+            agentId: item.agentRef ? ids.get(item.agentRef) : undefined,
+            isActive: false,
+            filePattern: item.filePattern ?? undefined,
+            cronExpression: item.cronExpression ?? undefined,
+            timezone: item.timezone ?? undefined,
+            resumePrompt: item.resumePrompt ?? undefined,
+          }),
+        ),
+      );
+      // Crossing machines never carries permission to apply a proposal automatically.
+      await this.improvements.save(
+        snapshot.improvements.map((item) =>
+          this.improvements.create({
+            projectId,
+            targetType: item.targetType as never,
+            targetId: item.targetRef ? (ids.get(item.targetRef) ?? null) : null,
+            title: item.title,
+            rationale: item.rationale ?? null,
+            proposedChange: item.proposedChange ?? null,
+            validationPlan: item.validationPlan ?? null,
+            riskAssessment: item.riskAssessment ?? null,
+            status: ImprovementProposalStatus.PENDING,
+            metadata: { sharedImport: { sourceRef: item.ref, originalStatus: item.status, requiresReview: true } },
+          }),
+        ),
+      );
+      await this.projects.update(projectId, {
         name: snapshot.meta.name,
         emoji: snapshot.meta.emoji ?? null,
         description: snapshot.meta.description ?? null,
         visibility: snapshot.meta.visibility,
-        linkedAgentIds,
-        linkedAgencyIds,
-        linkedAgencyId: linkedAgencyIds[0] ?? null,
+        linkedAgentIds: snapshot.meta.linkedAgentRefs.map((ref) => ids.get(ref)).filter((x): x is string => Boolean(x)),
+        linkedAgencyIds: agencyIds,
+        linkedAgencyId: agencyIds[0] ?? null,
         remoteVersion: snapshot.meta.remoteVersion ?? project.remoteVersion,
-      });
-
-      if (snapshot.memories.scopeSetting) {
-        await this.memoryRepository.upsertScopeSetting({
-          scopeType: MemoryScopeType.PROJECT,
-          scopeId: projectId,
-          enabled: snapshot.memories.scopeSetting.enabled,
-          maxContextEntries: snapshot.memories.scopeSetting.maxContextEntries,
-          config: snapshot.memories.scopeSetting.config ?? null,
-        });
-      }
-
-      for (const memorySnapshot of snapshot.memories.entries) {
-        await this.mergeMemory(projectId, memorySnapshot);
-      }
-
-      for (const conversationSnapshot of snapshot.conversations.items) {
-        await this.mergeConversation(projectId, conversationSnapshot);
-      }
-
-      const syncedAt = new Date();
-      await this.projectRepository.update(projectId, {
-        lastSyncedAt: syncedAt,
+        lastSyncedAt: new Date(),
         lastSyncStatus: ProjectSyncStatus.SUCCESS,
         lastSyncError: null,
         pendingSyncPush: false,
       });
-
-      const updated = await this.projectRepository.findById(projectId);
-      if (!updated) {
-        throw new NotFoundException(`Project not found after sync: ${projectId}`);
-      }
+      const updated = await this.projects.findById(projectId);
+      if (!updated) throw new NotFoundException(`Project not found after snapshot import: ${projectId}`);
       return updated;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown sync error';
-      await this.projectRepository.update(projectId, {
-        lastSyncStatus: ProjectSyncStatus.ERROR,
-        lastSyncError: message,
-      });
+      await this.projects.update(projectId, { lastSyncStatus: ProjectSyncStatus.ERROR, lastSyncError: message });
       throw error;
     }
   }
 
-  private async resolveAgent(projectId: string, harnessRef: string, name: string): Promise<string | null> {
-    const mappedId = await this.harnessRefResolver.resolveLocalId(projectId, harnessRef);
-    if (mappedId) {
-      try {
-        await this.agentRepository.findAgentById(mappedId as UUID);
-        await this.harnessRefResolver.registerMapping({
-          projectId,
-          entityType: 'agent',
-          harnessRef,
-          localId: mappedId,
-          remoteRef: harnessRef,
-        });
-        return mappedId;
-      } catch {
-        // fall through to name match
-      }
-    }
-
-    const agents = await this.agentRepository.findAllAgents();
-    const matched = agents.find((agent) => agent.name === name);
-    if (!matched) {
-      return null;
-    }
-
-    await this.harnessRefResolver.registerMapping({
+  private async importConversation(projectId: string, source: ProjectSnapshot['conversations']['items'][number], ids: Map<string, string>) {
+    const targetId = source.targetRef ? (ids.get(source.targetRef) ?? null) : null;
+    const conversation = await this.conversations.createConversation({
+      title: source.title,
+      kind: source.kind,
+      surface: source.surface,
+      targetId,
+      targetName: source.targetName ?? null,
       projectId,
-      entityType: 'agent',
-      harnessRef,
-      localId: matched.id,
-      remoteRef: harnessRef,
+      pinned: source.pinned ?? false,
     });
-    return matched.id;
-  }
-
-  private async resolveAgency(projectId: string, harnessRef: string, name: string): Promise<string | null> {
-    const mappedId = await this.harnessRefResolver.resolveLocalId(projectId, harnessRef);
-    if (mappedId) {
-      try {
-        await this.agencyRepository.findById(mappedId as UUID);
-        await this.harnessRefResolver.registerMapping({
-          projectId,
-          entityType: 'agency',
-          harnessRef,
-          localId: mappedId,
-          remoteRef: harnessRef,
-        });
-        return mappedId;
-      } catch {
-        // fall through to name match
-      }
-    }
-
-    const agencies = await this.agencyRepository.findAll();
-    const matched = agencies.find((agency) => agency.name === name);
-    if (!matched) {
-      return null;
-    }
-
-    await this.harnessRefResolver.registerMapping({
-      projectId,
-      entityType: 'agency',
-      harnessRef,
-      localId: matched.id,
-      remoteRef: harnessRef,
-    });
-    return matched.id;
-  }
-
-  private async mergeMemory(projectId: string, memorySnapshot: ProjectSnapshotV1['memories']['entries'][number]): Promise<void> {
-    const mappedId = await this.harnessRefResolver.resolveLocalId(projectId, memorySnapshot.ref);
-    const existing = mappedId ? await this.memoryRepository.findMemoryById(mappedId as UUID) : null;
-
-    if (existing && existing.scopeType === MemoryScopeType.PROJECT && existing.scopeId === projectId) {
-      const incomingUpdatedAt = new Date(memorySnapshot.updatedAt).getTime();
-      const existingUpdatedAt = existing.updatedAt.getTime();
-      if (incomingUpdatedAt <= existingUpdatedAt) {
-        return;
-      }
-
-      await this.updateMemoryUseCase.execute({
-        id: existing.id,
-        title: memorySnapshot.title,
-        content: memorySnapshot.content,
-        tags: memorySnapshot.tags ?? null,
-        active: memorySnapshot.active,
-        source: memorySnapshot.source ?? null,
-      });
-      return;
-    }
-
-    const created = await this.createMemoryUseCase.execute({
-      scopeType: MemoryScopeType.PROJECT,
-      scopeId: projectId,
-      title: memorySnapshot.title,
-      content: memorySnapshot.content,
-      tags: memorySnapshot.tags ?? null,
-      active: memorySnapshot.active,
-      source: memorySnapshot.source ?? null,
-    });
-
-    await this.harnessRefResolver.registerMapping({
-      projectId,
-      entityType: 'memory',
-      harnessRef: memorySnapshot.ref,
-      localId: created.id,
-      remoteRef: memorySnapshot.ref,
-    });
-  }
-
-  private async mergeConversation(projectId: string, conversationSnapshot: ProjectSnapshotV1['conversations']['items'][number]): Promise<void> {
-    let conversationId = await this.harnessRefResolver.resolveLocalId(projectId, conversationSnapshot.ref);
-    let conversation = conversationId ? await this.conversationRepository.findConversationById(conversationId as UUID).catch(() => null) : null;
-
-    const targetId = conversationSnapshot.targetRef ? await this.resolveTarget(projectId, conversationSnapshot.targetRef, conversationSnapshot.kind) : null;
-
-    if (!conversation) {
-      conversation = await this.conversationRepository.createConversation({
-        title: conversationSnapshot.title,
-        kind: conversationSnapshot.kind,
-        surface: conversationSnapshot.surface,
-        targetId,
-        targetName: conversationSnapshot.targetName ?? null,
-        projectId,
-        pinned: conversationSnapshot.pinned ?? false,
-      });
-      conversationId = conversation.id;
-    } else {
-      const incomingUpdatedAt = new Date(conversationSnapshot.updatedAt).getTime();
-      const existingUpdatedAt = conversation.updatedAt.getTime();
-      if (incomingUpdatedAt > existingUpdatedAt) {
-        conversation = await this.conversationRepository.updateConversation(conversation.id, {
-          title: conversationSnapshot.title,
-          kind: conversationSnapshot.kind,
-          surface: conversationSnapshot.surface,
-          targetId,
-          targetName: conversationSnapshot.targetName ?? null,
-          pinned: conversationSnapshot.pinned ?? false,
-          projectId,
-        });
-      }
-    }
-
-    await this.harnessRefResolver.registerMapping({
-      projectId,
-      entityType: 'conversation',
-      harnessRef: conversationSnapshot.ref,
-      localId: conversation.id,
-      remoteRef: conversationSnapshot.ref,
-    });
-
-    for (const messageSnapshot of conversationSnapshot.messages) {
-      await this.mergeMessage(conversation.id, messageSnapshot);
-    }
-  }
-
-  private async resolveTarget(projectId: string, targetRef: string, kind: ConversationKind): Promise<string | null> {
-    const mappedId = await this.harnessRefResolver.resolveLocalId(projectId, targetRef);
-    if (mappedId) {
-      return mappedId;
-    }
-
-    try {
-      const parsed = parseHarnessRef(targetRef);
-      if (kind === ConversationKind.AGENCY && parsed.type === 'agency') {
-        await this.agencyRepository.findById(parsed.id as UUID);
-        return parsed.id;
-      }
-      if (kind === ConversationKind.AGENT && parsed.type === 'agent') {
-        await this.agentRepository.findAgentById(parsed.id as UUID);
-        return parsed.id;
-      }
-    } catch {
-      return null;
-    }
-
-    return null;
-  }
-
-  private async mergeMessage(conversationId: string, messageSnapshot: ProjectSnapshotV1['conversations']['items'][number]['messages'][number]): Promise<void> {
-    let messageId: string | null = null;
-    try {
-      const parsed = parseHarnessRef(messageSnapshot.ref);
-      if (parsed.type === 'message') {
-        messageId = parsed.id;
-      }
-    } catch {
-      messageId = null;
-    }
-
-    const existing = messageId ? await this.messageRepository.findOne({ where: { id: messageId as UUID } }) : null;
-    const content = messageSnapshot.content as string | MessageContentPart[];
-    if (existing) {
-      const incomingUpdatedAt = new Date(messageSnapshot.createdAt).getTime();
-      const existingUpdatedAt = existing.createdAt.getTime();
-      if (incomingUpdatedAt <= existingUpdatedAt) {
-        return;
-      }
-
-      existing.role = messageSnapshot.role;
-      existing.content = content;
-      existing.input = messageSnapshot.input ?? null;
-      existing.output = messageSnapshot.output ?? null;
-      await this.messageRepository.save(existing);
-      return;
-    }
-
-    await this.messageRepository.save(
-      this.messageRepository.create({
-        ...(messageId ? { id: messageId as UUID } : {}),
-        conversationId: conversationId as UUID,
-        role: messageSnapshot.role,
-        content,
-        input: messageSnapshot.input ?? null,
-        output: messageSnapshot.output ?? null,
-        createdAt: new Date(messageSnapshot.createdAt),
-      }),
+    await this.refs.registerMapping({ projectId, entityType: 'conversation', harnessRef: source.ref, localId: conversation.id, remoteRef: source.ref });
+    await this.messages.save(
+      source.messages.map((m) =>
+        this.messages.create({
+          conversationId: conversation.id as UUID,
+          role: m.role,
+          content: m.content as string | MessageContentPart[],
+          input: m.input ?? null,
+          output: m.output ?? null,
+          createdAt: new Date(m.createdAt),
+        }),
+      ),
     );
   }
+}
 
-  // --- V2 Resource Apply Methods ---
-
-  private async applyProviders(snapshot: ProjectSnapshotV2, refMap: Map<string, string>): Promise<void> {
-    const allProviders = await this.providersRepository.findAll();
-    for (const p of snapshot.providers) {
-      const existing = allProviders.find((local) => local.name === p.name && local.baseUrl === p.baseUrl);
-      if (existing) {
-        refMap.set(p.ref, existing.id);
-      } else {
-        const created = await this.providersRepository.create({ name: p.name, baseUrl: p.baseUrl });
-        refMap.set(p.ref, created.id);
-      }
-    }
-  }
-
-  private async applyModels(snapshot: ProjectSnapshotV2, refMap: Map<string, string>): Promise<void> {
-    for (const m of snapshot.models) {
-      const providerId = refMap.get(m.providerRef);
-      if (!providerId) continue;
-      const providerModels = await this.modelsRepository.findByProvider(providerId);
-      const existing = providerModels.find((local) => local.name === m.name);
-      if (existing) {
-        refMap.set(m.ref, existing.id);
-      } else {
-        this.logger.warn(`Model "${m.name}" not found locally for provider ${providerId}, skipping`);
-      }
-    }
-  }
-
-  private async applyMcps(snapshot: ProjectSnapshotV2, refMap: Map<string, string>, projectId: string): Promise<void> {
-    const allMcps = await this.mcpRepository.findAll();
-    for (const m of snapshot.mcps) {
-      const existing = allMcps.find((local) => local.name === m.name);
-      if (existing) {
-        refMap.set(m.ref, existing.id);
-      } else {
-        const created = await this.mcpRepository.create({
-          name: m.name,
-          transport: m.transport as never,
-          command: m.command ?? undefined,
-          args: m.args ?? undefined,
-          url: m.url ?? undefined,
-          isProjectShadow: true,
-          originProjectId: projectId as UUID,
-        });
-        refMap.set(m.ref, created.id);
-      }
-    }
-  }
-
-  private async applySkills(snapshot: ProjectSnapshotV2, refMap: Map<string, string>, _projectId: string): Promise<void> {
-    for (const s of snapshot.skills) {
-      const existing = await this.skillRepository.findByName(s.name);
-      if (existing) {
-        refMap.set(s.ref, existing.id);
-      } else {
-        const created = await this.skillRepository.create({ name: s.name, description: s.description });
-        refMap.set(s.ref, created.id);
-        // Files will need to be added through the skill file mechanism — skipped for now as it requires the file sync service
-      }
-    }
-  }
+function localFilename(value: string): string {
+  return value.split(/[\\/]/).filter(Boolean).at(-1) ?? 'recording';
 }

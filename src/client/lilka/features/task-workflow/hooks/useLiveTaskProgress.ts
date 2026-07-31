@@ -166,10 +166,7 @@ export function useLiveTaskProgress<Task = unknown>({
     { taskId: resolvedTaskId },
     {
       enabled: isEnabled,
-      refetchInterval: (query) => {
-        const taskStatus = readTaskStatus((query.state.data as LiveTaskProgressTimeline | undefined)?.task);
-        return taskStatus === 'running' ? 5_000 : false;
-      },
+      refetchInterval: false,
     },
   );
 
@@ -273,66 +270,74 @@ export function useLiveTaskProgress<Task = unknown>({
   );
 }
 
-export function useAgencyTaskLiveSync(agencyId: string, tasks: Array<{ id: string; status: string }>, enabled = true): void {
+export function useAgencyTaskLiveSync(agencyId: string, enabled = true): void {
   const utils = trpc.useUtils();
   const utilsRef = useRef(utils);
   utilsRef.current = utils;
 
-  const runningTaskIds = useMemo(
-    () =>
-      tasks
-        .filter((task) => task.status === 'running')
-        .map((task) => task.id)
-        .sort()
-        .join(','),
-    [tasks],
-  );
+  useEffect(() => {
+    if (!enabled) return;
 
-  const patchTaskStatus = useCallback(
-    (taskId: string, status: string) => {
+    return taskLiveSubscriptionManager.subscribeAgencyExecution(agencyId, (raw) => {
+      const event = raw as Record<string, unknown>;
+      const taskId = typeof event.taskId === 'string' ? event.taskId : null;
+      if (!taskId) return;
+
       utilsRef.current.taskRouter.queryTasksByAgency.setData({ agencyId }, (old) => {
-        const current = (old ?? []) as Array<{ id: string; status: string }>;
-        const index = current.findIndex((item) => item.id === taskId);
+        const current = (old ?? []) as Array<Record<string, unknown>>;
+        const index = current.findIndex((task) => task.id === taskId);
+        if (event.type === 'task-updated' && event.task && typeof event.task === 'object') {
+          const updated = event.task as Record<string, unknown>;
+          return index === -1 ? ([updated, ...current] as never) : (current.map((task, i) => (i === index ? updated : task)) as never);
+        }
         if (index === -1) return old;
+
+        const task = current[index];
+        const stepId = typeof event.stepId === 'string' ? event.stepId : null;
+        const attempt = typeof event.attempt === 'number' ? event.attempt : 1;
+        const records = Array.isArray(task.stepExecutions) ? [...task.stepExecutions] : [];
+        if (stepId && event.type === 'step-start') {
+          const recordIndex = records.findIndex(
+            (record) =>
+              record &&
+              typeof record === 'object' &&
+              (record as { stepId?: unknown }).stepId === stepId &&
+              (record as { attempt?: unknown }).attempt === attempt,
+          );
+          const record = {
+            ...(recordIndex >= 0 && records[recordIndex] && typeof records[recordIndex] === 'object' ? (records[recordIndex] as Record<string, unknown>) : {}),
+            stepId,
+            stepName: typeof event.stepName === 'string' ? event.stepName : 'Etapa',
+            agentName: typeof event.agentName === 'string' ? event.agentName : null,
+            status: 'running',
+            attempt,
+            startedAt: event.createdAt,
+          };
+          if (recordIndex >= 0) records[recordIndex] = record;
+          else records.push(record);
+        }
+        if (stepId && event.type === 'step-done') {
+          const recordIndex = records.findIndex(
+            (record) =>
+              record &&
+              typeof record === 'object' &&
+              (record as { stepId?: unknown }).stepId === stepId &&
+              (record as { attempt?: unknown }).attempt === attempt,
+          );
+          if (recordIndex >= 0)
+            records[recordIndex] = { ...(records[recordIndex] as Record<string, unknown>), status: 'completed', completedAt: event.createdAt };
+        }
+        const status = isTerminalExecutionEvent(event)
+          ? event.type === 'error' || event.kind === 'task.failed'
+            ? 'failed'
+            : event.kind === 'task.cancelled'
+              ? 'cancelled'
+              : 'completed'
+          : task.status;
         const next = [...current];
-        next[index] = { ...next[index], status };
+        next[index] = { ...task, status, stepExecutions: records };
         return next as never;
       });
-    },
-    [agencyId],
-  );
-
-  useEffect(() => {
-    if (!enabled || !runningTaskIds) return;
-
-    const unsubscribes = runningTaskIds.split(',').map((taskId) =>
-      taskLiveSubscriptionManager.subscribeExecution(taskId, (raw) => {
-        const event = raw as Record<string, unknown>;
-
-        if (event.type === 'task-updated' && event.task && typeof event.task === 'object') {
-          utilsRef.current.taskRouter.queryTasksByAgency.setData({ agencyId }, (old) => {
-            const updated = event.task as { id?: string };
-            if (!updated.id) return old;
-            const current = ((old ?? []) as Array<{ id: string }>).filter((item) => item.id !== updated.id);
-            return [event.task, ...current] as never;
-          });
-          return;
-        }
-
-        if (isTerminalExecutionEvent(event)) {
-          const terminalStatus =
-            event.type === 'error' || event.kind === 'task.failed' ? 'failed' : event.kind === 'task.cancelled' ? 'cancelled' : 'completed';
-          patchTaskStatus(taskId, terminalStatus);
-          taskLiveSubscriptionManager.markTerminal(taskId);
-          void utilsRef.current.taskRouter.queryTasksByAgency.invalidate({ agencyId });
-        }
-      }),
-    );
-
-    return () => {
-      for (const unsubscribe of unsubscribes) {
-        unsubscribe();
-      }
-    };
-  }, [agencyId, enabled, patchTaskStatus, runningTaskIds]);
+    });
+  }, [agencyId, enabled]);
 }

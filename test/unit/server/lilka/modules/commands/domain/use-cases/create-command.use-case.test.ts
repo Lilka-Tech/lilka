@@ -4,7 +4,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 
 const loggerStub = { info: () => {} } as any;
 const commandId = '00000000-0000-0000-0000-000000000201' as UUID;
-const agentId = '00000000-0000-0000-0000-000000000301' as UUID;
+const projectId = '00000000-0000-0000-0000-000000000401' as UUID;
 
 describe('CreateCommandUseCase', () => {
   it('creates a command via repository', async () => {
@@ -20,11 +20,11 @@ describe('CreateCommandUseCase', () => {
     const result = await useCase.execute({
       name: 'Test',
       description: 'A test command',
-      agentId,
+      projectId,
     });
 
     expect(savedData.name).toBe('Test');
-    expect(savedData.agentId).toBe(agentId);
+    expect(savedData.projectId).toBe(projectId);
     expect(result.id).toBe(commandId);
   });
 });

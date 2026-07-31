@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
-import { AGENCY_FINAL_STEP_NAME, AGENCY_OUTCOME_LABELS, isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
+import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
+import { isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
@@ -28,6 +30,7 @@ import { AssistantStreamCollectorService } from '../services/assistant-stream-co
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
+import { hasSuccessfulCorrelatedToolResult } from '../services/task-control-tool-result';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 
 type AgencyWorkflowPromptContext = {
@@ -46,6 +49,7 @@ type StepContextWithWorkflow = Awaited<ReturnType<StepContextContract['queryTask
   agencyWorkflow?: AgencyWorkflowPromptContext | null;
   allowedNextStepIds?: string[];
   finalStepId?: string | null;
+  failStepId?: string | null;
 };
 
 type SendTaskStreamPart = StoredStreamPart & {
@@ -64,6 +68,21 @@ type CompleteSubagencyStreamPart = StoredStreamPart & {
   input: {
     output?: unknown;
     targetStepId?: unknown;
+  };
+};
+
+type FinishTaskStreamPart = StoredStreamPart & {
+  type: 'tool-call';
+  toolCallId?: string;
+  toolName: 'finish_task_with_status';
+  input: {
+    status?: unknown;
+    summary?: unknown;
+    validation?: unknown;
+    revisionId?: unknown;
+    failureCode?: unknown;
+    failureMessage?: unknown;
+    evidence?: unknown;
   };
 };
 
@@ -86,10 +105,13 @@ export class GenerateTaskStepMessageUseCase {
     private readonly capabilityResolver: AgentCapabilityResolverService,
     @InjectPinoLogger(GenerateTaskStepMessageUseCase.name)
     private readonly logger: PinoLogger,
+    @Optional() private readonly executionTraces?: ExecutionTraceService,
+    @Optional() private readonly taskComments?: TaskCommentService,
   ) {}
 
   async execute(input: {
     taskId: string;
+    projectId?: string | null;
     stepId?: string | null;
     agentId?: string | null;
     agencyId?: string | null;
@@ -103,7 +125,10 @@ export class GenerateTaskStepMessageUseCase {
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
     canExitSubagency?: boolean;
+    workspaceLineageId?: string | null;
+    terminalStep?: boolean;
     forceSendTaskHandoff?: boolean;
+    forceTerminalFinish?: boolean;
     onChunk?: (chunk: MessageStreamChunk) => void;
     resolveStepExecutions?: () => Promise<
       Array<{
@@ -129,6 +154,15 @@ export class GenerateTaskStepMessageUseCase {
       label?: import('@/server/shared/constants/agency-final-step.constants').AgencyOutcomeLabel | null;
     }>;
     subagencyExit?: { output: string; targetStepId?: string | null } | null;
+    terminalOutcome?: {
+      status: 'completed' | 'failed' | 'cancelled';
+      summary: string;
+      validation?: string | null;
+      revisionId?: string | null;
+      failureCode?: string | null;
+      failureMessage?: string | null;
+      evidence?: Array<{ kind: string; ref: string; label?: string }>;
+    } | null;
   }> {
     this.logger.info(
       `Generating task message stream: ${JSON.stringify({
@@ -154,8 +188,9 @@ export class GenerateTaskStepMessageUseCase {
       `Loaded agent for task step message: ${JSON.stringify({ taskId: input.taskId, stepId: step.id, agentId: step.agentId, model: agent.model?.name })}`,
     );
 
-    const resolvedPrompt = await this.promptDirectiveResolver.resolve(input.input);
+    const resolvedPrompt = await this.promptDirectiveResolver.resolve(input.input, input.projectId as UUID | null | undefined);
 
+    const collaborationComments = await this.resolveCollaborationComments(input.taskId, input.workspaceLineageId);
     const taskPrompt = this.formatTaskPrompt({
       userPrompt: resolvedPrompt.prompt,
       originalTaskInput: input.originalTaskInput,
@@ -165,6 +200,9 @@ export class GenerateTaskStepMessageUseCase {
       agencyWorkflow: step.agencyWorkflow,
       allowedNextStepIds: step.allowedNextStepIds,
       finalStepId: step.finalStepId,
+      failStepId: step.failStepId,
+      terminalStep: input.terminalStep ?? false,
+      collaborationComments,
     });
 
     const model = agent.model;
@@ -178,7 +216,7 @@ export class GenerateTaskStepMessageUseCase {
       ...attachmentParts,
     ];
 
-    await this.messagesRepository.createUserTaskMessage(input.taskId as UUID, persistedStepId, parsedPrompt);
+    const userTaskMessage = await this.messagesRepository.createUserTaskMessage(input.taskId as UUID, persistedStepId, parsedPrompt);
 
     this.logger.info(
       `Prepared task prompt: ${JSON.stringify({
@@ -214,6 +252,23 @@ export class GenerateTaskStepMessageUseCase {
         let lastAcpError: unknown;
         for (const [acpIndex, acpProvider] of acpProviders.entries()) {
           try {
+            await this.captureTraceContext(input.taskId, persistedStepId, {
+              systemPrompt,
+              messages: [{ role: 'user', content: taskPrompt }],
+              canonicalMessageIds: [userTaskMessage.id],
+              memoryContext,
+              skills,
+              tools: this.resolvePermittedMcps(agent),
+              modelConfig: {
+                provider: acpProvider.name,
+                command: acpProvider.command,
+                args: acpProvider.args ?? [],
+                workspaceCwd: input.context?.currentPath ?? null,
+              },
+              workspace: input.context ?? null,
+              attachments: input.attachments ?? [],
+              timestamp: new Date().toISOString(),
+            });
             resultStream = this.acpStream.generateStream({
               agent,
               history: [],
@@ -223,7 +278,48 @@ export class GenerateTaskStepMessageUseCase {
               skills,
               permittedMcps: this.resolvePermittedMcps(agent),
               memoryContext,
-              orchestration: { canExitSubagency: input.canExitSubagency ?? false },
+              orchestration: {
+                canExitSubagency: input.canExitSubagency ?? false,
+                terminalStep: input.terminalStep ?? false,
+                postTaskComment: async (commentInput) => {
+                  if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
+                  const comment = await this.taskComments.append({
+                    taskId: input.taskId,
+                    lineageId: input.workspaceLineageId ?? null,
+                    stepId: persistedStepId,
+                    type: commentInput.type,
+                    body: commentInput.body,
+                    evidence: commentInput.evidence,
+                    authorType: 'agent',
+                    authorId: step.agentId,
+                    authorName: agent.name,
+                  });
+                  return { success: true, commentId: comment.id, createdAt: comment.createdAt.toISOString() };
+                },
+                listTaskComments: async (commentInput) => {
+                  if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
+                  const page = await this.taskComments.list({
+                    taskId: input.taskId,
+                    lineageId: input.workspaceLineageId ?? undefined,
+                    ...commentInput,
+                  });
+                  return {
+                    comments: page.comments.map((comment) => ({
+                      id: comment.id,
+                      taskId: comment.taskId,
+                      stepId: comment.stepId ?? null,
+                      attempt: comment.attempt ?? null,
+                      type: comment.type,
+                      authorType: comment.authorType,
+                      authorName: comment.authorName ?? null,
+                      body: comment.body,
+                      evidence: comment.evidence ?? [],
+                      createdAt: comment.createdAt.toISOString(),
+                    })),
+                    nextCursor: page.nextCursor,
+                  };
+                },
+              },
               acpCommand: acpProvider.command,
               acpArgs: acpProvider.args?.length ? JSON.stringify(acpProvider.args) : null,
               acpEnv: acpProvider.envData ? JSON.stringify(acpProvider.envData) : null,
@@ -261,16 +357,32 @@ export class GenerateTaskStepMessageUseCase {
             agencyId: step.agencyId ?? null,
             canExitSubagency: input.canExitSubagency ?? false,
             finalStepId: step.finalStepId ?? null,
+            failStepId: step.failStepId ?? null,
+            lineageId: input.workspaceLineageId ?? null,
+            terminalStep: input.terminalStep ?? false,
             resolveStepExecutions: input.resolveStepExecutions,
           },
           abortSignal: input.abortSignal,
-          streamControls: input.forceSendTaskHandoff
-            ? {
-                toolChoice: { type: 'tool', toolName: 'send_task' },
-                activeTools: ['send_task'],
-              }
-            : undefined,
+          streamControls:
+            input.forceSendTaskHandoff || input.forceTerminalFinish
+              ? {
+                  // `activeTools` leaves send_task as the only callable tool, so
+                  // `required` is equivalent to a named choice while also working
+                  // with OpenAI-compatible local servers such as LM Studio.
+                  // Some of those servers reject the named-object form even though
+                  // they support function calling.
+                  toolChoice: 'required',
+                  activeTools: [input.forceTerminalFinish ? 'finish_task_with_status' : 'send_task'],
+                }
+              : undefined,
           onContextReady: async (contextSnapshot) => {
+            await this.captureTraceContext(input.taskId, persistedStepId, {
+              ...contextSnapshot,
+              canonicalMessageIds: [userTaskMessage.id],
+              memoryContext,
+              workspace: input.context ?? null,
+              attachments: input.attachments ?? [],
+            });
             if (persistedStepId) {
               try {
                 await this.updateStepUseCase.execute({
@@ -281,6 +393,10 @@ export class GenerateTaskStepMessageUseCase {
                 this.logger.error(`Failed to update execution context for step ${persistedStepId}: ${updateErr}`);
               }
             }
+          },
+          onStreamPart: async (part, sourceReference, modelAttempt) => {
+            if (!this.executionTraces) return;
+            await this.executionTraces.recordGenerationPart(input.taskId, persistedStepId, part, sourceReference, modelAttempt);
           },
         });
       }
@@ -295,6 +411,7 @@ export class GenerateTaskStepMessageUseCase {
           partialText += text;
         },
       );
+      await this.recordTraceParts(input.taskId, persistedStepId, generation.streamParts);
 
       const streamError = generation.streamParts.find((part) => part.type === 'error') as { error?: unknown } | undefined;
       if (!generation.text.trim() && streamError) {
@@ -328,7 +445,9 @@ export class GenerateTaskStepMessageUseCase {
       );
 
       const sendTasks = generation.streamParts
-        .filter((part): part is SendTaskStreamPart => this.isSendTaskStreamPart(part))
+        .filter(
+          (part): part is SendTaskStreamPart => this.isSendTaskStreamPart(part) && hasSuccessfulCorrelatedToolResult(generation.streamParts, part, 'send_task'),
+        )
         .map((part) => ({
           instruction: typeof part.input.instruction === 'string' ? part.input.instruction : '',
           targetStepId: typeof part.input.targetStepId === 'string' ? part.input.targetStepId : null,
@@ -343,8 +462,26 @@ export class GenerateTaskStepMessageUseCase {
           }
         : null;
 
-      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, sendTasks, subagencyExit };
+      const finishPart = generation.streamParts.find(
+        (part): part is FinishTaskStreamPart =>
+          this.isFinishTaskStreamPart(part) && hasSuccessfulCorrelatedToolResult(generation.streamParts, part, 'finish_task_with_status'),
+      );
+      const terminalOutcome =
+        finishPart && this.isTerminalStatus(finishPart.input.status)
+          ? {
+              status: finishPart.input.status,
+              summary: typeof finishPart.input.summary === 'string' ? finishPart.input.summary : generation.text,
+              validation: typeof finishPart.input.validation === 'string' ? finishPart.input.validation : null,
+              revisionId: typeof finishPart.input.revisionId === 'string' ? finishPart.input.revisionId : null,
+              failureCode: typeof finishPart.input.failureCode === 'string' ? finishPart.input.failureCode : null,
+              failureMessage: typeof finishPart.input.failureMessage === 'string' ? finishPart.input.failureMessage : null,
+              evidence: this.parseEvidence(finishPart.input.evidence),
+            }
+          : null;
+
+      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, sendTasks, subagencyExit, terminalOutcome };
     } catch (error) {
+      await this.recordTraceFailure(input.taskId, persistedStepId, error);
       if (!assistantPersisted && partialText.trim().length > 0) {
         await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, { text: partialText, streamParts: [] });
       }
@@ -357,6 +494,37 @@ export class GenerateTaskStepMessageUseCase {
     }
   }
 
+  private async captureTraceContext(taskId: string, stepId: UUID | null, context: unknown): Promise<void> {
+    if (!this.executionTraces) return;
+    try {
+      await this.executionTraces.captureTaskContext(taskId, { stepId, context });
+    } catch (error) {
+      this.logger.warn(`Failed to persist context snapshot for task ${taskId}: ${this.errorMessage(error)}`);
+    }
+  }
+
+  private async recordTraceParts(taskId: string, stepId: UUID | null, parts: StoredStreamPart[]): Promise<void> {
+    if (!this.executionTraces) return;
+    try {
+      await this.executionTraces.recordGenerationParts(taskId, stepId, parts);
+    } catch (error) {
+      this.logger.warn(`Failed to persist generation trace for task ${taskId}: ${this.errorMessage(error)}`);
+    }
+  }
+
+  private async recordTraceFailure(taskId: string, stepId: UUID | null, error: unknown): Promise<void> {
+    if (!this.executionTraces) return;
+    try {
+      await this.executionTraces.appendTaskEvent(taskId, {
+        type: 'model.failed',
+        source: 'model',
+        payload: { taskId, stepId, error },
+      });
+    } catch (traceError) {
+      this.logger.warn(`Failed to persist model failure trace for task ${taskId}: ${this.errorMessage(traceError)}`);
+    }
+  }
+
   private formatTaskPrompt(input: {
     userPrompt: string;
     originalTaskInput?: string;
@@ -366,6 +534,9 @@ export class GenerateTaskStepMessageUseCase {
     agencyWorkflow?: AgencyWorkflowPromptContext | null;
     allowedNextStepIds?: string[];
     finalStepId?: string | null;
+    failStepId?: string | null;
+    terminalStep?: boolean;
+    collaborationComments?: Array<{ type: string; body: string; authorName?: string | null; createdAt: Date }>;
   }): string {
     const sections = [
       ['Task step', input.stepName ?? 'Unspecified step'],
@@ -375,6 +546,13 @@ export class GenerateTaskStepMessageUseCase {
     // Original task input is always visible — like the card description in a project board
     if (input.originalTaskInput && input.inputSource !== 'user-input') {
       sections.push(['Original Task (your mission — do not modify)', input.originalTaskInput]);
+    }
+
+    if (input.collaborationComments?.length) {
+      sections.push([
+        'Relevant collaboration notes',
+        input.collaborationComments.map((comment) => `- [${comment.type}]${comment.authorName ? ` ${comment.authorName}:` : ''} ${comment.body}`).join('\n'),
+      ]);
     }
 
     if (input.agencyWorkflow) {
@@ -387,19 +565,13 @@ export class GenerateTaskStepMessageUseCase {
           (m) => `- ${m.agentName} (Role: ${m.stepName}${m.stepDescription ? ` - ${m.stepDescription}` : ''}) [stepId: ${m.stepId}]`,
         ),
         '',
-        '╔══════════════════════════════════════════════════════════════════╗',
-        '║  CRITICAL: YOU MUST CALL send_task BEFORE YOUR TURN ENDS.      ║',
-        '║  IF YOU DO NOT CALL send_task, THE TASK WILL AUTOMATICALLY     ║',
-        '║  BE ROUTED TO THE FAIL STEP. THIS IS NOT OPTIONAL.             ║',
-        '╚══════════════════════════════════════════════════════════════════╝',
+        'WORKFLOW RULES:',
         '',
-        'MANDATORY WORKFLOW RULES:',
+        '1. Use post_task_comment for durable findings, decisions, risks, validation, summaries, and handoffs.',
         '',
-        '1. You are part of a multi-agent team. Each agent completes their work and MUST route the task forward.',
-        '',
-        '2. ⚠️  AFTER COMPLETING YOUR WORK, YOU MUST CALL "send_task" WITH:',
-        '   - "instruction": your output/result/handoff message',
-        '   - "targetStepId": the stepId of the next team member',
+        input.terminalStep
+          ? '2. This is the terminal-capable work step. Finish with finish_task_with_status using completed, failed, or cancelled. Do not route to Finalizado with send_task.'
+          : '2. This is a nonterminal work step. Continue with send_task using an allowed nonterminal targetStepId. Do not call finish_task_with_status.',
         '',
         '3. Your allowed destinations:',
         ...(input.allowedNextStepIds?.length
@@ -409,12 +581,13 @@ export class GenerateTaskStepMessageUseCase {
             })
           : ['   → (Check Team Members above for valid stepIds)']),
         '',
-        `4. To FINISH the agency: route to "${AGENCY_FINAL_STEP_NAME}" [stepId: ${input.finalStepId ?? 'unknown'}] with label: ${AGENCY_OUTCOME_LABELS.join(', ')}.`,
+        `4. The server-owned terminal stepIds are final=${input.finalStepId ?? 'unknown'} and fail=${input.failStepId ?? 'unknown'}; neither is a send_task destination in protocol v2.`,
         '',
-        '5. Use "list_executions" and "read_execution" tools to inspect what previous agents have done.',
+        '5. Use list_task_comments, list_executions, and read_execution when the concise injected context is insufficient.',
         '',
-        '⛔ FAILURE CONDITION: If your response ends without a send_task call, the task FAILS IMMEDIATELY.',
-        '   There is NO automatic advancement. You MUST explicitly route with send_task.',
+        input.terminalStep
+          ? 'Your turn must report its terminal outcome with finish_task_with_status. The server records unhandled runtime failures automatically.'
+          : 'Your turn must end with send_task to continue the workflow.',
       ].join('\n');
       sections.push(['Team Overview', teamOverview]);
     }
@@ -500,6 +673,34 @@ export class GenerateTaskStepMessageUseCase {
   private isCompleteSubagencyStreamPart(part: StoredStreamPart): part is CompleteSubagencyStreamPart {
     if (part.type !== 'tool-call' || part.toolName !== 'complete_subagency') return false;
     return Boolean(part.input && typeof part.input === 'object');
+  }
+
+  private async resolveCollaborationComments(taskId: string, lineageId?: string | null) {
+    try {
+      if (!this.taskComments) return [];
+      return await this.taskComments.collaborationContext({ taskId, lineageId, limit: 12 });
+    } catch (error) {
+      this.logger.warn(`Failed to load collaboration comments for task ${taskId}: ${this.errorMessage(error)}`);
+      return [];
+    }
+  }
+
+  private isFinishTaskStreamPart(part: StoredStreamPart): part is FinishTaskStreamPart {
+    return part.type === 'tool-call' && part.toolName === 'finish_task_with_status' && Boolean(part.input && typeof part.input === 'object');
+  }
+
+  private isTerminalStatus(value: unknown): value is 'completed' | 'failed' | 'cancelled' {
+    return value === 'completed' || value === 'failed' || value === 'cancelled';
+  }
+
+  private parseEvidence(value: unknown): Array<{ kind: string; ref: string; label?: string }> {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const record = item as Record<string, unknown>;
+      if (typeof record.kind !== 'string' || typeof record.ref !== 'string') return [];
+      return [{ kind: record.kind, ref: record.ref, ...(typeof record.label === 'string' ? { label: record.label } : {}) }];
+    });
   }
 
   private parseContentParts(content: StreamContentPart[], textOverride: string): ParsedUserPrompt[] {

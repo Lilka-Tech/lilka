@@ -15,6 +15,10 @@ export class TaskLiveEventService implements OnModuleDestroy {
   private readonly sequences = new Map<string, number>();
   private readonly buffers = new Map<string, TaskExecutionEvent[]>();
   private readonly lastActivity = new Map<string, number>();
+  private readonly taskAgencies = new Map<string, string>();
+  private readonly agencySequences = new Map<string, number>();
+  private readonly agencyBuffers = new Map<string, TaskExecutionEvent[]>();
+  private readonly agencyLastActivity = new Map<string, number>();
   private cleanupTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -36,7 +40,12 @@ export class TaskLiveEventService implements OnModuleDestroy {
     this.emitter.removeAllListeners(this.eventName(taskId));
   }
 
+  registerTaskAgency(taskId: string, agencyId: string | null | undefined): void {
+    if (agencyId) this.taskAgencies.set(taskId, agencyId);
+  }
+
   publishTask(task: TaskEntity): void {
+    this.registerTaskAgency(task.id, task.agencyId);
     this.lastActivity.set(task.id, Date.now());
     this.publish(task.id, {
       source: 'task',
@@ -56,6 +65,8 @@ export class TaskLiveEventService implements OnModuleDestroy {
     this.logger.info(`taskId="${taskId}", kind="${next.kind}", type="${next.type}"`);
     this.appendBuffer(taskId, next);
     this.emitter.emit(this.eventName(taskId), next);
+    const agencyId = this.taskAgencies.get(taskId);
+    if (agencyId) this.publishAgency(agencyId, next);
   }
 
   async *subscribe(taskId: string, signal?: AbortSignal, options?: { fromSequence?: number }): AsyncIterable<TaskExecutionEvent> {
@@ -89,8 +100,40 @@ export class TaskLiveEventService implements OnModuleDestroy {
     }
   }
 
+  async *subscribeAgency(agencyId: string, signal?: AbortSignal, options?: { fromSequence?: number }): AsyncIterable<TaskExecutionEvent> {
+    const fromSequence = Math.max(0, options?.fromSequence ?? 0);
+    this.logger.info(`agencyId="${agencyId}", fromSequence=${fromSequence}`);
+    let lastSequence = fromSequence;
+
+    for (const event of this.agencyBufferedEventsAfter(agencyId, fromSequence)) {
+      yield event;
+      lastSequence = Math.max(lastSequence, event.sequence);
+    }
+
+    const iterator = on(this.emitter, this.agencyEventName(agencyId)) as AsyncIterableIterator<[TaskExecutionEvent]>;
+    const abortCleanup = () => {
+      iterator.return?.();
+    };
+    signal?.addEventListener('abort', abortCleanup);
+
+    try {
+      for await (const [event] of iterator) {
+        if (event.sequence <= lastSequence) continue;
+        yield event;
+        lastSequence = event.sequence;
+      }
+    } finally {
+      signal?.removeEventListener('abort', abortCleanup);
+      await iterator.return?.(undefined);
+    }
+  }
+
   private bufferedEventsAfter(taskId: string, fromSequence: number): TaskExecutionEvent[] {
     return (this.buffers.get(taskId) ?? []).filter((event) => event.sequence > fromSequence);
+  }
+
+  private agencyBufferedEventsAfter(agencyId: string, fromSequence: number): TaskExecutionEvent[] {
+    return (this.agencyBuffers.get(agencyId) ?? []).filter((event) => event.sequence > fromSequence);
   }
 
   private appendBuffer(taskId: string, event: TaskExecutionEvent): void {
@@ -100,6 +143,18 @@ export class TaskLiveEventService implements OnModuleDestroy {
       buffer.splice(0, buffer.length - TaskLiveEventService.MAX_BUFFER_SIZE);
     }
     this.buffers.set(taskId, buffer);
+  }
+
+  private publishAgency(agencyId: string, event: TaskExecutionEvent): void {
+    const agencyEvent = { ...event, id: randomUUID(), sequence: this.nextAgencySequence(agencyId) };
+    const buffer = this.agencyBuffers.get(agencyId) ?? [];
+    buffer.push(agencyEvent);
+    if (buffer.length > TaskLiveEventService.MAX_BUFFER_SIZE) {
+      buffer.splice(0, buffer.length - TaskLiveEventService.MAX_BUFFER_SIZE);
+    }
+    this.agencyBuffers.set(agencyId, buffer);
+    this.agencyLastActivity.set(agencyId, Date.now());
+    this.emitter.emit(this.agencyEventName(agencyId), agencyEvent);
   }
 
   private withEnvelope(
@@ -127,6 +182,12 @@ export class TaskLiveEventService implements OnModuleDestroy {
     return next;
   }
 
+  private nextAgencySequence(agencyId: string): number {
+    const next = (this.agencySequences.get(agencyId) ?? 0) + 1;
+    this.agencySequences.set(agencyId, next);
+    return next;
+  }
+
   private isTerminal(event: TaskExecutionEvent): boolean {
     return event.kind === 'task.completed' || event.kind === 'task.failed' || event.kind === 'task.cancelled';
   }
@@ -135,11 +196,23 @@ export class TaskLiveEventService implements OnModuleDestroy {
     return `task.execution.${taskId}`;
   }
 
+  private agencyEventName(agencyId: string): string {
+    return `agency.execution.${agencyId}`;
+  }
+
   private evictStaleBuffers(): void {
     const now = Date.now();
     for (const [taskId, lastTime] of this.lastActivity) {
       if (now - lastTime > TaskLiveEventService.BUFFER_TTL_MS) {
         this.releaseTask(taskId);
+      }
+    }
+    for (const [agencyId, lastTime] of this.agencyLastActivity) {
+      if (now - lastTime > TaskLiveEventService.BUFFER_TTL_MS) {
+        this.agencyBuffers.delete(agencyId);
+        this.agencySequences.delete(agencyId);
+        this.agencyLastActivity.delete(agencyId);
+        this.emitter.removeAllListeners(this.agencyEventName(agencyId));
       }
     }
   }

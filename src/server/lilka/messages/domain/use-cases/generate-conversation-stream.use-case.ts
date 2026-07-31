@@ -100,7 +100,7 @@ export class GenerateConversationStreamUseCase {
     const conversation = await this.conversationService.touch(conversationId);
 
     const [resolvedPrompt, attachmentParts, userSettings] = await Promise.all([
-      this.promptDirectiveResolver.resolve(input.userPrompt),
+      this.promptDirectiveResolver.resolve(input.userPrompt, (conversation.projectId ?? input.projectId) as UUID | null | undefined),
       agent.model ? this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model) : Promise.resolve([]),
       this.userSettingsService.getOrCreateDefault(),
     ]);

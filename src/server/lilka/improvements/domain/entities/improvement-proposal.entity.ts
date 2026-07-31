@@ -14,6 +14,9 @@ export class ImprovementProposalEntity {
   targetId!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
+  projectId!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
   targetName!: string | null;
 
   @Column()

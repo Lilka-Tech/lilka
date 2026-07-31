@@ -278,6 +278,87 @@ describe('AiAdapter', () => {
     expect(infoLogs).not.toContain('raw command stderr');
   });
 
+  it('captures the exact model envelope and incrementally reports causal stream parts', async () => {
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = () =>
+      ({
+        fullStream: (async function* () {
+          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: 'a.ts' } };
+          yield { type: 'tool-error', toolCallId: 'call-1', toolName: 'read_file', error: new Error('not found') };
+          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
+        })(),
+        text: Promise.resolve(''),
+      }) as any;
+    const adapter = createAdapter({
+      mapper,
+      toolSetBuilder: {
+        buildToolSet: () => ({
+          read_file: {
+            description: 'Read a file',
+            inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+          },
+        }),
+      },
+    });
+    let context: Record<string, unknown> | null = null;
+    const parts: Array<{ type: string; reference: string; attempt: number }> = [];
+    const stream = adapter.generateStream({
+      agent: {
+        id: 'agent-1',
+        name: 'Agent',
+        systemPrompt: 'System',
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        skillUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DIRECT,
+        temperature: 0.25,
+      },
+      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
+      parsedPrompt: [{ type: 'text', text: 'hello' }],
+      history: [],
+      model: {
+        id: 'model-1',
+        name: 'test-model',
+        contextWindow: 16_000,
+        provider: { name: 'lmstudio', baseUrl: 'http://127.0.0.1:1234/v1', apiKey: 'secret-not-in-envelope' },
+      },
+      taskId: 'task-1',
+      onContextReady: (snapshot) => {
+        context = snapshot;
+      },
+      onStreamPart: (part, reference, attempt) => {
+        parts.push({ type: part.type, reference, attempt: attempt.attempt });
+      },
+    } as any);
+
+    try {
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+    } catch (error) {
+      expect((error as Error).message).toContain('read_file');
+    }
+
+    expect(context).toMatchObject({
+      callSettings: { temperature: 0.25 },
+      providerEnvelope: {
+        providerName: 'lmstudio',
+        baseUrl: 'http://127.0.0.1:1234/v1',
+        sendSystemPrompt: true,
+        toolChoice: 'auto',
+      },
+      effectivePermissions: {
+        toolUseMode: AgentCapabilityMode.DIRECT,
+      },
+    });
+    expect((context as any).tools[0]).toMatchObject({
+      name: 'read_file',
+      description: 'Read a file',
+      parameters: { type: 'object', required: ['path'] },
+    });
+    expect(JSON.stringify(context)).not.toContain('secret-not-in-envelope');
+    expect(parts).toContainEqual({ type: 'tool-call', reference: 'stream:tool-call:call-1', attempt: 1 });
+    expect(parts).toContainEqual({ type: 'tool-error', reference: 'stream:tool-error:call-1', attempt: 1 });
+  });
+
   it('includes persisted reasoning from assistant stream parts in continuation history', async () => {
     let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
     const mapper = new AiStreamMapper();

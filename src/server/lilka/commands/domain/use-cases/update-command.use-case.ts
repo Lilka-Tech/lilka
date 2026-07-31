@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
-import type { UUID } from '@/server/shared/types/uuid';
 import type { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
 
@@ -13,15 +12,10 @@ export class UpdateCommandUseCase {
     private readonly commandsRepository: CommandRepository,
   ) {}
 
-  async execute(id: string, data: DeepPartial<CommandEntity>): Promise<CommandEntity> {
+  async execute(projectId: string, id: string, data: DeepPartial<CommandEntity>): Promise<CommandEntity> {
     this.logger.info(`Updating command with id ${id}`);
 
-    const payload: DeepPartial<CommandEntity> = {
-      ...data,
-      agentId: data.agentId as UUID | undefined,
-    };
-
-    const command = await this.commandsRepository.updateCommand(id, payload);
+    const command = await this.commandsRepository.updateCommand(projectId, id, data);
 
     this.logger.info(`Command with id ${id} updated`);
 

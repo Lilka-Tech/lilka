@@ -20,12 +20,14 @@ export class StepContextAdapter implements StepContextContract {
 
     let agencyWorkflow: TaskStepMessageContext['agencyWorkflow'] = null;
     let finalStepId: string | null = null;
+    let failStepId: string | null = null;
 
     if (step.agencyId) {
       try {
         const agency = await this.queryAgencyByIdUseCase.execute(step.agencyId);
         if (agency) {
           finalStepId = this.agencyFinalStepService.resolveFinalStepId(agency.steps ?? []);
+          failStepId = this.agencyFinalStepService.resolveFailStepId(agency.steps ?? []);
           agencyWorkflow = {
             name: agency.name,
             description: agency.description,
@@ -54,6 +56,7 @@ export class StepContextAdapter implements StepContextContract {
       agencyId: step.agencyId ?? null,
       allowedNextStepIds: step.allowedNextStepIds ?? [],
       finalStepId,
+      failStepId,
       agencyWorkflow,
     };
   }

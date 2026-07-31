@@ -1,7 +1,8 @@
+import type { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { TaskStatus as TaskStatusValue } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskType as TaskTypeValue } from '@/server/shared/enums/workflows/task-type.enum';
-import type { DomainLanguageModelUsage, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { DomainLanguageModelUsage, MessageStreamChunk, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 
 export type TaskStatus = TaskStatusValue;
 export type TaskType = TaskTypeValue;
@@ -49,12 +50,14 @@ export type CreateTaskInput = {
   type: TaskType;
   input?: string;
   agencyId?: string;
+  projectId?: string;
   agentId?: string;
   stepId?: string;
   commandId?: string;
   targetStepId?: string;
   startStepId?: string;
   dependsOnTaskId?: string;
+  spawnedByTaskId?: string;
   attachments?: Array<{ path: string; mimeType?: string }>;
   context?: { currentPath?: string };
   autoStart?: boolean;
@@ -62,6 +65,7 @@ export type CreateTaskInput = {
   worktreeBaseBranch?: string | null;
   worktreeCompletionAction?: WorktreeCompletionAction;
   prAgentId?: string | null;
+  workspaceStrategy?: WorkspaceStrategy;
 };
 
 export type UpdateTaskInput = {
@@ -111,10 +115,32 @@ export type TaskUpdatePayload = {
   status?: TaskStatus;
   worktreeBranch?: string | null;
   worktreePath?: string | null;
+  worktreeHeadSha?: string | null;
+  agentFinalReport?: string | null;
+  worktreePersistedAt?: Date | null;
+  workspaceLineageId?: string | null;
+  workspaceStrategy?: WorkspaceStrategy | null;
+  workspaceBaseSha?: string | null;
+  parentRevisionId?: string | null;
+  taskRevisionId?: string | null;
+  terminalOutcome?: TaskTerminalOutcome | null;
+};
+
+export type TaskTerminalOutcome = {
+  status: 'completed' | 'failed' | 'cancelled';
+  summary: string | null;
+  validation?: string | null;
+  revisionId?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  evidence?: Array<{ kind: string; ref: string; label?: string }>;
+  reason?: string | null;
+  executionAttemptId?: string | null;
 };
 
 export type TaskStepMessageInput = {
   taskId: string;
+  projectId?: string | null;
   stepId?: string | null;
   agentId?: string | null;
   agencyId?: string | null;
@@ -125,10 +151,13 @@ export type TaskStepMessageInput = {
   inputSource?: 'user-input' | 'previous-step-output';
   content?: TaskStepMessageContentPart[];
   attachments?: Array<{ path: string; mimeType?: string }>;
-  context?: { currentPath?: string };
+  context?: WorkspaceContext;
   abortSignal?: AbortSignal;
   canExitSubagency?: boolean;
+  workspaceLineageId?: string | null;
+  terminalStep?: boolean;
   forceSendTaskHandoff?: boolean;
+  forceTerminalFinish?: boolean;
   onChunk?: (chunk: MessageStreamChunk) => void;
   resolveStepExecutions?: () => Promise<StepExecutionRecord[]>;
 };
@@ -152,5 +181,14 @@ export type TaskStepMessageResult = {
   output: string;
   usage?: DomainLanguageModelUsage;
   sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
+  terminalOutcome?: {
+    status: 'completed' | 'failed' | 'cancelled';
+    summary: string;
+    validation?: string | null;
+    revisionId?: string | null;
+    failureCode?: string | null;
+    failureMessage?: string | null;
+    evidence?: Array<{ kind: string; ref: string; label?: string }>;
+  } | null;
   subagencyExit?: { output: string; targetStepId?: string | null } | null;
 };

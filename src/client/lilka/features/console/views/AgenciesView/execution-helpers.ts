@@ -43,6 +43,9 @@ export interface TaskLike {
   input: string | null;
   output?: string | null;
   agencyId?: string | null;
+  projectId?: string | null;
+  debugTraceId?: string | null;
+  workspaceLineageId?: string | null;
   stepId?: string | null;
   startStepId?: string | null;
   targetStepId?: string | null;
@@ -51,6 +54,15 @@ export interface TaskLike {
   agencyVersionId?: string | null;
   agencyVersionLabel?: string | null;
   agentVersions?: AgentVersionSnapshot[] | null | undefined;
+  useWorktree?: boolean;
+  worktreeBaseBranch?: string | null;
+  worktreeBranch?: string | null;
+  worktreeHeadSha?: string | null;
+  worktreePersistedAt?: string | Date | null;
+  worktreeCompletionAction?: 'none' | 'merge_local' | 'open_pr' | null;
+  agentFinalReport?: string | null;
+  dependsOnTaskId?: string | null;
+  spawnedByTaskId?: string | null;
   createdAt: string | Date;
 }
 
@@ -350,7 +362,9 @@ export function upsertTaskCache(utils: ReturnType<typeof trpc.useUtils>, agencyI
 }
 
 export function buildColumns(tasks: TaskLike[], steps: StepResponse[], agentMap: Map<string, AgentResponse>, agencyName: string): RunColumnData[] {
-  const sortedTasks = [...tasks].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  // A cancelled run is no longer part of the workflow. Keeping it in the
+  // fallback first column makes it look as if the planner is still working.
+  const sortedTasks = tasks.filter((task) => task.status !== 'cancelled').sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   return steps.map((step) => {
     const agent = step.agentId ? agentMap.get(step.agentId) : undefined;
     return {

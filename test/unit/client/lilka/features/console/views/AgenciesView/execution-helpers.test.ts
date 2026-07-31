@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   buildCardForStep,
+  buildColumns,
   findAgencyConversationByTaskId,
   pickTaskColumnStepId,
   type TaskLike,
@@ -23,6 +24,11 @@ function makeTask(overrides: Partial<TaskLike> = {}): TaskLike {
 }
 
 describe('execution-helpers kanban placement', () => {
+  it('keeps cancelled tasks out of workflow columns', () => {
+    const columns = buildColumns([makeTask({ status: 'cancelled', stepId: 'step-1' })], [...steps], new Map(), 'Agency');
+    expect(columns.every((column) => column.executions.length === 0)).toBe(true);
+  });
+
   it('places running tasks on the next pending step after completed executions', () => {
     const fourSteps = [...steps, { id: 'step-4', name: 'Ship', order: 4, agentId: null }] as const;
 

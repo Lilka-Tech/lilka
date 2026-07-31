@@ -398,5 +398,42 @@ describe('ToolSetBuilderAdapter', () => {
       expect(receivedExecutionSignal).toBe(childController.signal);
       expect(receivedExecutionSignal).not.toBe(parentController.signal);
     });
+
+    it('exposes provider-neutral collaboration schemas for local and hosted models', async () => {
+      const tools = (await createAdapter().buildToolSet([], {
+        agentId: 'agent-1',
+        taskContext: {
+          taskId: 'task-1',
+          stepId: 'step-1',
+          agencyId: 'agency-1',
+          finalStepId: 'final',
+          terminalStep: true,
+        },
+      })) as Record<string, any>;
+
+      expect(['send_task', 'post_task_comment', 'list_task_comments', 'finish_task_with_status'].every((name) => Boolean(tools[name]))).toBe(true);
+      for (const name of ['send_task', 'post_task_comment', 'list_task_comments', 'finish_task_with_status']) {
+        const schema = JSON.stringify(tools[name].inputSchema);
+        expect(schema).not.toContain('"oneOf"');
+        expect(schema).not.toContain('"anyOf"');
+        expect(schema).not.toContain('"$ref"');
+      }
+      expect(await tools.finish_task_with_status.execute({ status: 'completed', summary: 'Validated on LM Studio.' })).toMatchObject({
+        success: true,
+        status: 'completed',
+        summary: 'Validated on LM Studio.',
+      });
+    });
+
+    it('returns an actionable finish error from nonterminal steps', async () => {
+      const tools = (await createAdapter().buildToolSet([], {
+        taskContext: { taskId: 'task-1', stepId: 'step-1', agencyId: 'agency-1', terminalStep: false },
+      })) as Record<string, any>;
+
+      expect(await tools.finish_task_with_status.execute({ status: 'completed', summary: 'too early' })).toMatchObject({
+        success: false,
+        code: 'TASK_STEP_NOT_TERMINAL',
+      });
+    });
   });
 });

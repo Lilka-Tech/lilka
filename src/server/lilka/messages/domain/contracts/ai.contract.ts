@@ -20,8 +20,11 @@ export abstract class AiContract {
       taskId: string;
       stepId: string | null;
       agencyId: string | null;
+      lineageId?: string | null;
+      terminalStep?: boolean;
       canExitSubagency?: boolean;
       finalStepId?: string | null;
+      failStepId?: string | null;
       resolveStepExecutions?: () => Promise<
         Array<{
           stepId: string;
@@ -41,6 +44,11 @@ export abstract class AiContract {
     agentId?: string;
     abortSignal?: AbortSignal;
     onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+    onStreamPart?: (
+      part: MessageStreamChunk,
+      sourceReference: string,
+      modelAttempt: { attempt: number; modelId: string; modelName: string; parentSpanId?: string | null },
+    ) => Promise<void> | void;
     streamControls?: {
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];

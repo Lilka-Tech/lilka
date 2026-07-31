@@ -5,14 +5,18 @@ import type { UUID } from '@/server/shared/types/uuid';
 const loggerStub = { info: () => {} } as any;
 const commandId = '00000000-0000-0000-0000-000000000203' as UUID;
 const missingCommandId = '00000000-0000-0000-0000-000000000204' as UUID;
+const projectId = '00000000-0000-0000-0000-000000000403' as UUID;
 
 describe('QueryCommandByIdUseCase', () => {
   it('queries a command by id', async () => {
     const useCase = new QueryCommandByIdUseCase(loggerStub, {
-      findCommandById: async (id: UUID) => ({ id, name: 'c' }),
+      findCommandById: async (scopeProjectId: UUID, id: UUID) => {
+        expect(scopeProjectId).toBe(projectId);
+        return { id, name: 'c' };
+      },
     } as any);
 
-    const command = await useCase.execute(commandId);
+    const command = await useCase.execute(projectId, commandId);
     expect(command?.id).toBe(commandId);
   });
 
@@ -23,6 +27,6 @@ describe('QueryCommandByIdUseCase', () => {
       },
     } as any);
 
-    expect(useCase.execute(missingCommandId)).rejects.toThrow();
+    expect(useCase.execute(projectId, missingCommandId)).rejects.toThrow();
   });
 });

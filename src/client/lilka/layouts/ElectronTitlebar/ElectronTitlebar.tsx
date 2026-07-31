@@ -23,7 +23,7 @@ export const OPEN_RECORDING_MODAL_EVENT = 'lilka:open-recording-modal';
 
 import { trpc } from '@/client/lilka/service';
 
-type WorkshopTab = 'agents' | 'agencies';
+type WorkshopTab = 'agents' | 'agencies' | 'commands';
 
 interface ElectronTitlebarProps {
   activeMode: AppMode;
@@ -45,6 +45,7 @@ const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconNa
 const WORKSHOP_TABS: Array<{ id: WorkshopTab; label: string; icon: IconName }> = [
   { id: 'agents', label: 'Agentes', icon: 'Agents' },
   { id: 'agencies', label: 'Agências', icon: 'Agency' },
+  { id: 'commands', label: 'Comandos', icon: 'Terminal' },
 ];
 
 const CONSOLE_LIST_NAV_IDS = new Set<ConsoleNavId>(['skills', 'mcp', 'acp']);
@@ -100,6 +101,7 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
 function workshopTabFromPath(pathname: string): WorkshopTab {
   const segment = pathname.split('/').filter(Boolean)[1];
   if (segment === 'agencies') return 'agencies';
+  if (segment === 'commands') return 'commands';
   return 'agents';
 }
 

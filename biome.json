@@ -68,7 +68,8 @@
       "!src/client/website/globals.css",
       "!src/client/lilka/trpc",
       "!.agents",
-      "!test-results"
+      "!test-results",
+      "!graphify-out"
     ]
   },
   "overrides": [

@@ -16,7 +16,8 @@ export type MergeProjectSnapshotsResult = {
   conflicts: SnapshotSectionConflict[];
 };
 
-type HarnessEntity = ProjectSnapshot['harness']['agents'][number];
+type HarnessEntity = ProjectSnapshot['harness']['agents'][number] | ProjectSnapshot['harness']['agencies'][number];
+type RefEntity = { ref: string };
 
 function stableJson(value: unknown): string {
   return JSON.stringify(value);
@@ -37,8 +38,14 @@ function pickNewerMessage(
   return remoteTime >= localTime ? remote : local;
 }
 
-function mergeHarnessEntities(localItems: HarnessEntity[], remoteItems: HarnessEntity[], entityLabel: string, conflicts: SnapshotSectionConflict[]) {
-  const byRef = new Map<string, HarnessEntity>();
+function mergeByRef<T extends RefEntity>(localItems: T[], remoteItems: T[]): T[] {
+  const byRef = new Map<string, T>(remoteItems.map((item) => [item.ref, item]));
+  for (const item of localItems) if (!byRef.has(item.ref)) byRef.set(item.ref, item);
+  return [...byRef.values()];
+}
+
+function mergeHarnessEntities<T extends HarnessEntity>(localItems: T[], remoteItems: T[], entityLabel: string, conflicts: SnapshotSectionConflict[]): T[] {
+  const byRef = new Map<string, T>();
 
   for (const item of remoteItems) {
     byRef.set(item.ref, item);
@@ -51,8 +58,7 @@ function mergeHarnessEntities(localItems: HarnessEntity[], remoteItems: HarnessE
       continue;
     }
 
-    const sameContent =
-      localItem.name === remoteItem.name && localItem.description === remoteItem.description && (localItem.emoji ?? null) === (remoteItem.emoji ?? null);
+    const sameContent = stableJson(localItem) === stableJson(remoteItem);
 
     if (!sameContent) {
       conflicts.push({
@@ -157,20 +163,29 @@ function mergeConversations(local: ProjectSnapshot, remote: ProjectSnapshot): Pr
 export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSnapshot): MergeProjectSnapshotsResult {
   const conflicts: SnapshotSectionConflict[] = [];
 
-  const merged = {
+  const merged: ProjectSnapshot = {
     schemaVersion: PROJECT_SNAPSHOT_VERSION,
     meta: mergeMeta(local, remote, conflicts),
-    providers: ('providers' in remote ? remote.providers : []) as never[],
-    models: ('models' in remote ? remote.models : []) as never[],
-    mcps: ('mcps' in remote ? remote.mcps : []) as never[],
-    skills: ('skills' in remote ? remote.skills : []) as never[],
     harness: {
       agents: mergeHarnessEntities(local.harness.agents, remote.harness.agents, 'Agente', conflicts),
       agencies: mergeHarnessEntities(local.harness.agencies, remote.harness.agencies, 'Agência', conflicts),
+      commands: mergeByRef(local.harness.commands, remote.harness.commands),
+      mcps: mergeByRef(local.harness.mcps, remote.harness.mcps),
+      skills: mergeByRef(local.harness.skills, remote.harness.skills),
     },
     memories: mergeMemories(local, remote),
     conversations: mergeConversations(local, remote),
-  } as ProjectSnapshot;
+    tasks: {
+      items: mergeByRef(local.tasks.items, remote.tasks.items),
+      revisions: mergeByRef(local.tasks.revisions, remote.tasks.revisions),
+      comments: mergeByRef(local.tasks.comments, remote.tasks.comments),
+      traces: mergeByRef(local.tasks.traces, remote.tasks.traces),
+    },
+    browserSessions: mergeByRef(local.browserSessions, remote.browserSessions),
+    recordings: mergeByRef(local.recordings, remote.recordings),
+    triggers: mergeByRef(local.triggers, remote.triggers),
+    improvements: mergeByRef(local.improvements, remote.improvements),
+  };
 
   return { merged, conflicts };
 }
@@ -198,12 +213,16 @@ export function applyConflictResolutions(
     if (conflict.section === 'harness' && typeof value === 'object' && value && 'ref' in value) {
       const entity = value as HarnessEntity;
       const isAgent = conflict.key.startsWith('Agente:');
-      const collection = isAgent ? next.harness.agents : next.harness.agencies;
-      const index = collection.findIndex((item) => item.ref === entity.ref);
-      if (index >= 0) {
-        collection[index] = entity;
+      if (isAgent) {
+        const agent = entity as ProjectSnapshot['harness']['agents'][number];
+        const index = next.harness.agents.findIndex((item) => item.ref === agent.ref);
+        if (index >= 0) next.harness.agents[index] = agent;
+        else next.harness.agents.push(agent);
       } else {
-        collection.push(entity);
+        const agency = entity as ProjectSnapshot['harness']['agencies'][number];
+        const index = next.harness.agencies.findIndex((item) => item.ref === agency.ref);
+        if (index >= 0) next.harness.agencies[index] = agency;
+        else next.harness.agencies.push(agency);
       }
     }
   }

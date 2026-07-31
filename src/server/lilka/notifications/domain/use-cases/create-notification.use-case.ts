@@ -33,6 +33,7 @@ export class CreateNotificationUseCase {
       [NotificationType.AGENT_MESSAGE]: prefs.agentMessage,
       [NotificationType.IMPROVEMENT_PROPOSAL]: prefs.improvementProposal,
       [NotificationType.AGENCY_COMPLETED]: prefs.agencyCompleted,
+      [NotificationType.TASK_REPORT_READY]: prefs.taskReportReady,
     };
     return map[type] ?? true;
   }

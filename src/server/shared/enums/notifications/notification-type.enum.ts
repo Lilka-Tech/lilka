@@ -5,4 +5,5 @@ export enum NotificationType {
   AGENT_MESSAGE = 'agent_message',
   IMPROVEMENT_PROPOSAL = 'improvement_proposal',
   AGENCY_COMPLETED = 'agency_completed',
+  TASK_REPORT_READY = 'task_report_ready',
 }

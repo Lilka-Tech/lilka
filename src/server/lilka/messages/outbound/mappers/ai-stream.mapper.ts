@@ -44,7 +44,7 @@ export type BuildStreamResultInput = {
 };
 
 /** Max LLM steps per streamText invocation. Compaction restarts the stream when context fills. */
-export const MAX_AGENT_STREAM_STEPS = 100;
+export const MAX_AGENT_STREAM_STEPS = 1_000;
 
 export type AiStreamResult = {
   readonly fullStream: AsyncIterable<TextStreamPart<ToolSet>>;
@@ -82,6 +82,9 @@ export class AiStreamMapper {
     buildInput: BuildStreamResultInput;
     compactionService: MidGenerationCompactionService;
     userPrompt: string;
+    taskId?: string;
+    stepId?: string | null;
+    modelMetadata?: Record<string, unknown> | null;
   }): AsyncGenerator<TextStreamPart<ToolSet>> {
     const { buildInput, compactionService, userPrompt } = input;
     const contextWindow = buildInput.contextWindow;
@@ -95,6 +98,7 @@ export class AiStreamMapper {
     const compactionThreshold = Math.floor(contextWindow * CONTEXT_WINDOW_THRESHOLD);
     let currentMessages = buildInput.messages;
     let currentSystemPrompt = buildInput.systemPrompt;
+    let compactionIteration = 0;
 
     while (true) {
       const result = this.buildStreamResult({
@@ -121,7 +125,7 @@ export class AiStreamMapper {
         }
 
         if (chunk.type === 'finish') {
-          if (chunk.finishReason === 'stop' || chunk.finishReason === 'end-turn') {
+          if (chunk.finishReason === 'stop') {
             return;
           }
         }
@@ -142,6 +146,10 @@ export class AiStreamMapper {
         userPrompt,
         steps: accumulatedSteps,
         contextWindow,
+        taskId: input.taskId,
+        stepId: input.stepId,
+        modelMetadata: input.modelMetadata,
+        compactionIteration: ++compactionIteration,
       });
 
       currentMessages = [
@@ -173,7 +181,7 @@ export class AiStreamMapper {
               args: (step as { input?: unknown }).input ?? {},
             },
           ],
-        } as ModelMessage);
+        } as unknown as ModelMessage);
       } else if (step.type === 'tool-result') {
         messages.push({
           role: 'tool',
@@ -185,7 +193,7 @@ export class AiStreamMapper {
               result: (step as { output?: unknown }).output ?? '',
             },
           ],
-        } as ModelMessage);
+        } as unknown as ModelMessage);
       }
     }
     return messages;

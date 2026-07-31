@@ -36,6 +36,7 @@ export interface PromptAssistState {
 
 export interface UsePromptAssistOptions {
   value: string;
+  projectId?: string | null;
   fileCandidates?: PromptFileCandidate[];
   limit?: number;
 }
@@ -173,8 +174,8 @@ function formatFileReplacement(path: string): string {
   return `@"${path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" `;
 }
 
-export function usePromptAssist({ value, fileCandidates = [], limit = 8 }: UsePromptAssistOptions): PromptAssistState {
-  const commandsQuery = trpc.commandRouter.queryCommands.useQuery(undefined, { staleTime: 30_000 });
+export function usePromptAssist({ value, projectId, fileCandidates = [], limit = 8 }: UsePromptAssistOptions): PromptAssistState {
+  const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery(undefined, { staleTime: 30_000 });
   const trigger = getTrailingTrigger(value);
   const optionLimit = normalizeLimit(limit);

@@ -176,7 +176,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
 
     expect(result.output).toBe('ok');
     expect(captured.parsedPrompt[0].text).toContain('Task step:\nDraft');
-    expect(captured.parsedPrompt[0].text).toContain('Input:\nSummarize this:\nkeep this concise');
+    expect(captured.parsedPrompt[0].text).toContain('Input:\n/Summarize keep this concise');
     expect(captured.parsedPrompt).toContainEqual({
       type: 'file',
       mediaType: 'text/markdown',

@@ -214,7 +214,7 @@ test.describe('Workspace Tools - Commands', () => {
   test('create_command', async ({ page, mockApi }) => {
     await mockApi.registerFixture(
       AGENT_NAME,
-      toolCallFixture('create_command', { name: 'Summarize', description: 'Summarize text', agentId: '1' }, { id: '1', name: 'Summarize' }),
+      toolCallFixture('create_command', { name: 'Summarize', description: 'Summarize text', projectId: '1' }, { id: '1', name: 'Summarize' }),
     );
     await page.fill('textarea', 'Create command');
     await page.press('textarea', 'Enter');

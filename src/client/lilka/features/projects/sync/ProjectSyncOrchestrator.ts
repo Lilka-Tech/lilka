@@ -314,7 +314,8 @@ class ProjectSyncOrchestrator {
     }
   }
 
-  async enableSharing(projectId: string): Promise<{ remoteId: string; inviteCode: string | null }> {
+  /** Publishes the v0 project package and returns the invite secret exactly once. */
+  async enableSharing(projectId: string): Promise<{ remoteId: string; inviteToken: string }> {
     const project = await trpcClient.projectRouter.queryProjectById.query({ id: projectId });
     if (!project) {
       throw new Error('Projeto local não encontrado');
@@ -336,12 +337,13 @@ class ProjectSyncOrchestrator {
       visibility: 'shared',
       snapshot,
     });
-
+    // Persist the remote link first. If invite creation fails, the owner can retry from Harness instead of leaving an unreachable remote project.
     await trpcClient.projectRouter.linkProjectToRemote.mutate({
       projectId,
       remoteId: remote.id,
       remoteVersion: remote.version,
     });
+    const invite = await apiTrpcClient.projectRouter.createProjectInvite.mutate(remote.id);
 
     projectSyncDirtyTracker.clearDirty(projectId);
     this.patchState(projectId, {
@@ -350,11 +352,11 @@ class ProjectSyncOrchestrator {
       lastSyncedAt: new Date().toISOString(),
     });
 
-    return { remoteId: remote.id, inviteCode: remote.inviteCode };
+    return { remoteId: remote.id, inviteToken: invite.token };
   }
 
-  async joinByInvite(inviteCode: string) {
-    const remote = await apiTrpcClient.projectRouter.joinByInvite.mutate({ inviteCode });
+  async joinByInvite(token: string) {
+    const remote = await apiTrpcClient.projectRouter.joinByInvite.mutate({ token });
     await this.importRemoteProjectsFromApi([remote]);
     return remote;
   }
@@ -371,7 +373,6 @@ class ProjectSyncOrchestrator {
       emoji: string | null;
       description: string | null;
       visibility: string;
-      inviteCode?: string | null;
       version: number;
       snapshot: Record<string, unknown>;
     }>,
@@ -385,7 +386,7 @@ class ProjectSyncOrchestrator {
         emoji: remote.emoji,
         description: remote.description,
         visibility: remote.visibility as ProjectVisibility,
-        inviteCode: remote.inviteCode ?? null,
+        inviteCode: null,
         version: remote.version,
         snapshot: toSnapshot(remote.snapshot),
       })),

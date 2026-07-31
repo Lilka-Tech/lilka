@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'bun:test';
+import { MidGenerationCompactionService } from '@/server/lilka/messages/domain/services/mid-generation-compaction.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+
+describe('MidGenerationCompactionService checkpoints', () => {
+  it('persists the failed model attempt, fallback checkpoint, trace event and resumed snapshot', async () => {
+    const appended: Array<Record<string, unknown>> = [];
+    const traceEvents: Array<Record<string, unknown>> = [];
+    const snapshots: Array<Record<string, unknown>> = [];
+    const checkpoints = {
+      append: async (input: Record<string, unknown>) => {
+        appended.push(input);
+        return { id: `checkpoint-${appended.length}`, version: appended.length, ...input };
+      },
+    };
+    const traces = {
+      ensureTaskTrace: async () => ({ id: 'trace-id' }),
+      appendTaskEvent: async (_taskId: string, event: Record<string, unknown>) => {
+        traceEvents.push(event);
+        return { id: `event-${traceEvents.length}` };
+      },
+      captureTaskContext: async (_taskId: string, snapshot: Record<string, unknown>) => {
+        snapshots.push(snapshot);
+        return { id: `snapshot-${snapshots.length}` };
+      },
+    };
+    const service = new MidGenerationCompactionService(createPinoLoggerMock() as any, checkpoints as any, traces as any);
+
+    const result = await service.compact({
+      model: {} as any,
+      systemPrompt: 'system',
+      userPrompt: 'finish the task',
+      steps: [
+        { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: '/safe/file' } },
+        { type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: 'contents' },
+      ] as any,
+      contextWindow: 100,
+      taskId: 'task-id',
+      stepId: 'step-id',
+      modelMetadata: { modelName: 'local-qwen', apiKey: 'must-not-reach-storage-unredacted' },
+    });
+
+    expect(result.summary).toContain('CHECKPOINT SUMMARY');
+    expect(appended).toHaveLength(2);
+    expect(appended[0]).toMatchObject({ status: 'failed', reason: 'mid-generation-summary-failed' });
+    expect(appended[1]).toMatchObject({ reason: 'mid-generation-context-window-fallback', traceId: 'trace-id' });
+    expect(traceEvents.map((event) => event.type)).toEqual(['context.compaction_failed', 'context.compacted']);
+    expect(snapshots[0]).toMatchObject({
+      stepId: 'step-id',
+      context: { kind: 'mid-generation-resume', activeCheckpointId: 'checkpoint-2' },
+    });
+  });
+
+  it('aborts compaction when the active checkpoint cannot be persisted', async () => {
+    const service = new MidGenerationCompactionService(
+      createPinoLoggerMock() as any,
+      {
+        append: async (input: Record<string, unknown>) => {
+          if (input.status === 'failed') return { id: 'failed-checkpoint', version: 1, ...input };
+          throw new Error('checkpoint storage unavailable');
+        },
+      } as any,
+      {
+        ensureTaskTrace: async () => ({ id: 'trace-id' }),
+        appendTaskEvent: async () => ({ id: 'event-id' }),
+        captureTaskContext: async () => ({ id: 'snapshot-id' }),
+        recordGenerationPart: async () => undefined,
+      } as any,
+    );
+
+    await expect(
+      service.compact({
+        model: {} as any,
+        systemPrompt: 'system',
+        userPrompt: 'finish the task',
+        steps: [{ type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: '/safe/file' } }] as any,
+        contextWindow: 100,
+        taskId: 'task-id',
+      }),
+    ).rejects.toThrow('checkpoint storage unavailable');
+  });
+});

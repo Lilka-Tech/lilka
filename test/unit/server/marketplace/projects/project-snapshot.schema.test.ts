@@ -19,13 +19,18 @@ describe('ProjectSnapshotSchema', () => {
         linkedAgencyRefs: ['agency:agency-1'],
         remoteVersion: 2,
       },
-      providers: [],
-      models: [],
-      mcps: [],
-      skills: [],
       harness: {
-        agents: [{ ref: 'agent:agent-1', name: 'Planner', description: 'Plans work' }],
-        agencies: [{ ref: 'agency:agency-1', name: 'Delivery', description: 'Ships work' }],
+        agents: [
+          {
+            ref: 'agent:agent-1',
+            name: 'Planner',
+            description: 'Plans work',
+            modelRequirement: { supportsTools: true, supportsStreaming: true, inputModalities: [], outputModalities: [] },
+          },
+        ],
+        agencies: [{ ref: 'agency:agency-1', name: 'Delivery', description: 'Ships work', steps: [] }],
+        mcps: [],
+        skills: [],
       },
       memories: {
         entries: [
@@ -62,6 +67,11 @@ describe('ProjectSnapshotSchema', () => {
           },
         ],
       },
+      tasks: { items: [], revisions: [], comments: [], traces: [] },
+      browserSessions: [],
+      recordings: [],
+      triggers: [],
+      improvements: [],
     };
 
     const parsed = ProjectSnapshotSchema.parse(snapshot);

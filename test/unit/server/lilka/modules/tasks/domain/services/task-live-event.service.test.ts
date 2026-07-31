@@ -37,4 +37,18 @@ describe('TaskLiveEventService', () => {
     expect(events[0]).toMatchObject({ sequence: 2, type: 'step-done' });
     expect(events[1]).toMatchObject({ sequence: 3, type: 'done' });
   });
+
+  it('multiplexes registered task events through a single agency subscription', async () => {
+    const service = new TaskLiveEventService(createPinoLoggerMock() as any);
+    service.registerTaskAgency('task-1', 'agency-1');
+    const iterator = service.subscribeAgency('agency-1') as unknown as AsyncIterator<unknown>;
+
+    setTimeout(() => {
+      service.publish('task-1', { taskId: 'task-1', source: 'step', kind: 'step.started', type: 'step-start', stepId: 'step-1' });
+    }, 10);
+
+    const event = await iterator.next();
+    expect(event.value).toMatchObject({ sequence: 1, taskId: 'task-1', type: 'step-start', stepId: 'step-1' });
+    await iterator.return?.();
+  });
 });

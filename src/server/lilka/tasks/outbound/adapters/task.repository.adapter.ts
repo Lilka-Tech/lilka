@@ -60,28 +60,43 @@ export class TaskRepositoryAdapter implements TaskRepository {
     return result;
   }
 
+  async findBySpawnedByTaskId(spawnedByTaskId: string) {
+    this.logger.info(`input=${spawnedByTaskId}`);
+    const result = await this.repo.find({
+      where: { spawnedByTaskId },
+      relations: ['agency'],
+      order: { createdAt: 'ASC' },
+    });
+    this.logger.info('completed');
+    return result;
+  }
+
   async create(data: TaskCreateData) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     const task = this.repo.create({
       type: data.type,
       input: data.input ?? '',
       agencyId: data.agencyId as string,
+      projectId: data.projectId ?? null,
       stepId: data.stepId as string,
       commandId: data.commandId as string,
       targetStepId: data.targetStepId as string,
       startStepId: data.startStepId as string,
       dependsOnTaskId: data.dependsOnTaskId as string,
+      spawnedByTaskId: data.spawnedByTaskId as string,
       context: data.context,
       attachments: data.attachments ?? null,
       userProfileId: data.userProfileId,
       agentId: data.agentId,
       status: TaskStatus.PENDING,
+      collaborationProtocolVersion: 2,
       completedStepIds: [],
       stepExecutions: [],
       useWorktree: data.useWorktree ?? false,
       worktreeBaseBranch: data.worktreeBaseBranch ?? null,
       worktreeCompletionAction: data.worktreeCompletionAction ?? 'none',
       prAgentId: data.prAgentId ?? null,
+      workspaceStrategy: data.workspaceStrategy ?? null,
     });
     const saved = await this.repo.save(task);
     const result = await this.findById(saved.id);
@@ -96,22 +111,26 @@ export class TaskRepositoryAdapter implements TaskRepository {
         type: input.type,
         input: input.input ?? '',
         agencyId: input.agencyId as string,
+        projectId: input.projectId ?? null,
         stepId: input.stepId as string,
         commandId: input.commandId as string,
         targetStepId: input.targetStepId as string,
         startStepId: input.startStepId as string,
         dependsOnTaskId: input.dependsOnTaskId as string,
+        spawnedByTaskId: input.spawnedByTaskId as string,
         context: input.context,
         attachments: input.attachments ?? null,
         userProfileId: input.userProfileId,
         agentId: input.agentId,
         status: TaskStatus.PENDING,
+        collaborationProtocolVersion: 2,
         completedStepIds: [],
         stepExecutions: [],
         useWorktree: input.useWorktree ?? false,
         worktreeBaseBranch: input.worktreeBaseBranch ?? null,
         worktreeCompletionAction: input.worktreeCompletionAction ?? 'none',
         prAgentId: input.prAgentId ?? null,
+        workspaceStrategy: input.workspaceStrategy ?? null,
       }),
     );
     const saved = await this.repo.save(tasks);
@@ -165,8 +184,61 @@ export class TaskRepositoryAdapter implements TaskRepository {
     await this.repo.update(id as string, {
       status,
       ...(output !== undefined ? { output } : {}),
+      ...(status === TaskStatus.COMPLETED || status === TaskStatus.FAILED || status === TaskStatus.CANCELLED
+        ? { executionRunnerId: null, executionHeartbeatAt: null }
+        : {}),
     });
     this.logger.info('completed');
+  }
+
+  async claimPendingExecutionLease(id: string, runnerId: string, now: Date): Promise<boolean> {
+    const result = await this.repo
+      .createQueryBuilder()
+      .update(TaskEntity)
+      .set({ status: TaskStatus.RUNNING, executionRunnerId: runnerId, executionHeartbeatAt: now })
+      .where('id = :id AND status = :status', { id, status: TaskStatus.PENDING })
+      .execute();
+    return (result.affected ?? 0) === 1;
+  }
+
+  async heartbeatExecutionLease(id: string, runnerId: string, now: Date): Promise<boolean> {
+    const result = await this.repo
+      .createQueryBuilder()
+      .update(TaskEntity)
+      .set({ executionHeartbeatAt: now })
+      .where('id = :id AND status = :status AND executionRunnerId = :runnerId', { id, status: TaskStatus.RUNNING, runnerId })
+      .execute();
+    return (result.affected ?? 0) === 1;
+  }
+
+  async releaseExecutionLease(id: string, runnerId: string): Promise<void> {
+    await this.repo
+      .createQueryBuilder()
+      .update(TaskEntity)
+      .set({ executionRunnerId: null, executionHeartbeatAt: null })
+      .where('id = :id AND executionRunnerId = :runnerId', { id, runnerId })
+      .execute();
+  }
+
+  async findStaleRunningExecutions(staleBefore: Date): Promise<TaskEntity[]> {
+    return this.repo
+      .createQueryBuilder('task')
+      .leftJoinAndSelect('task.agency', 'agency')
+      .where('task.status = :status', { status: TaskStatus.RUNNING })
+      .andWhere('(task.executionHeartbeatAt IS NULL OR task.executionHeartbeatAt <= :staleBefore)', { staleBefore })
+      .orderBy('task.updatedAt', 'ASC')
+      .getMany();
+  }
+
+  async requeueStaleExecution(id: string, staleBefore: Date): Promise<boolean> {
+    const result = await this.repo
+      .createQueryBuilder()
+      .update(TaskEntity)
+      .set({ status: TaskStatus.PENDING, executionRunnerId: null, executionHeartbeatAt: null })
+      .where('id = :id AND status = :status', { id, status: TaskStatus.RUNNING })
+      .andWhere('(executionHeartbeatAt IS NULL OR executionHeartbeatAt <= :staleBefore)', { staleBefore })
+      .execute();
+    return (result.affected ?? 0) === 1;
   }
 
   async resetForRetry(id: string) {
@@ -176,6 +248,12 @@ export class TaskRepositoryAdapter implements TaskRepository {
       completedStepIds: [],
       stepExecutions: [],
       output: null,
+      agentFinalReport: null,
+      worktreeHeadSha: null,
+      worktreePersistedAt: null,
+      worktreePath: null,
+      executionRunnerId: null,
+      executionHeartbeatAt: null,
     });
     this.logger.info('completed');
   }
@@ -187,6 +265,8 @@ export class TaskRepositoryAdapter implements TaskRepository {
     await this.repo.update(id as string, {
       status: TaskStatus.PENDING,
       stepExecutions,
+      executionRunnerId: null,
+      executionHeartbeatAt: null,
     });
     this.logger.info('completed');
   }

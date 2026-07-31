@@ -8,6 +8,7 @@ import type { ProjectWorkspaceTab } from './types';
 import { ProjectAgenciesPage } from './views/ProjectAgenciesPage';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
+import { ProjectExecutionDebugPage } from './views/ProjectExecutionDebugPage';
 import { ProjectHarnessPage } from './views/ProjectHarnessPage';
 
 const shellStyle: CSSProperties = {
@@ -99,6 +100,7 @@ function TransientRoutes() {
       <Route path="recordings" element={<Navigate to="../harness" replace />} />
       <Route path="providers/*" element={<Navigate to="../harness" replace />} />
       <Route path="browser" element={<Navigate to="../harness" replace />} />
+      <Route path="debug/runs/:traceId" element={<ProjectExecutionDebugPage />} />
     </Routes>
   );
 }
@@ -107,13 +109,14 @@ function ProjectWorkspaceShell() {
   const location = useLocation();
   const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
   const activeTab = activeTabFromPath(location.pathname);
-  const isPersistentTab = PERSISTENT_TABS.has(activeTab);
+  const isDebugRoute = location.pathname.split('/').filter(Boolean)[2] === 'debug';
+  const isPersistentTab = !isDebugRoute && PERSISTENT_TABS.has(activeTab);
 
   // Persist last visited tab and active project for global navigation.
   useEffect(() => {
-    writeProjectLastTab(projectId, activeTab);
+    if (!isDebugRoute) writeProjectLastTab(projectId, activeTab);
     writeLastActiveProjectId(projectId);
-  }, [projectId, activeTab]);
+  }, [projectId, activeTab, isDebugRoute]);
 
   if (isLoading) {
     return (

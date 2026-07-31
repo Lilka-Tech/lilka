@@ -12,10 +12,10 @@ export class DeleteCommandUseCase {
     private readonly commandsRepository: CommandRepository,
   ) {}
 
-  async execute(id: string): Promise<CommandEntity> {
+  async execute(projectId: string, id: string): Promise<CommandEntity> {
     this.logger.info(`Deleting command with id ${id}`);
 
-    const command = await this.commandsRepository.deleteCommand(id);
+    const command = await this.commandsRepository.deleteCommand(projectId, id);
 
     this.logger.info(`Command with id ${id} deleted`);
 

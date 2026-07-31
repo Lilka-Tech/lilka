@@ -51,6 +51,59 @@ describe('CreateTaskUseCase', () => {
     expect(captured?.startStepId).toBe('step-2');
   });
 
+  it('inherits project scope from the parent task for autonomous child tasks', async () => {
+    let captured: Record<string, unknown> | null = null;
+    const useCase = new CreateTaskUseCase(
+      {
+        findById: async () => ({ id: 'parent-task', projectId: 'project-1' }),
+        create: async (data: Record<string, unknown>) => {
+          captured = data;
+          return { id: 'child-task', ...data };
+        },
+      } as any,
+      executeStub,
+      agencyServiceStub,
+      stepPrepStub,
+      loggerStub,
+    );
+
+    await useCase.execute({ type: TaskType.RAW, spawnedByTaskId: 'parent-task' } as any);
+    expect(captured?.projectId).toBe('project-1');
+  });
+
+  it('inherits worktree continuity from a parent even when the child omits worktree flags', async () => {
+    let captured: Record<string, any> | null = null;
+    const useCase = new CreateTaskUseCase(
+      {
+        findById: async () => ({
+          id: 'parent-task',
+          status: 'completed',
+          useWorktree: true,
+          context: { currentPath: '/repo' },
+          worktreeBaseBranch: 'main',
+          worktreeCompletionAction: 'none',
+        }),
+        create: async (data: Record<string, unknown>) => {
+          captured = data;
+          return { id: 'child-task', ...data };
+        },
+      } as any,
+      executeStub,
+      agencyServiceStub,
+      stepPrepStub,
+      loggerStub,
+    );
+
+    await useCase.execute({ type: TaskType.RAW, spawnedByTaskId: 'parent-task', autoStart: false } as any);
+
+    expect(captured).toMatchObject({
+      useWorktree: true,
+      workspaceStrategy: 'inherit',
+      context: { currentPath: '/repo' },
+      worktreeBaseBranch: 'main',
+    });
+  });
+
   it('rejects agency tasks without executable steps', async () => {
     const useCase = new CreateTaskUseCase(
       { create: async () => ({ id: 't-1' }) } as any,

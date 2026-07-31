@@ -1,4 +1,5 @@
 import type { ProjectEntity } from '../../domain/entities/project.entity';
+import type { ProjectInviteEntity } from '../../domain/entities/project-invite.entity';
 
 export function toProjectOutput(project: ProjectEntity) {
   return {
@@ -8,11 +9,20 @@ export function toProjectOutput(project: ProjectEntity) {
     description: project.description,
     visibility: project.visibility,
     ownerId: project.ownerId,
-    inviteCode: project.inviteCode,
     snapshot: project.snapshot,
     version: project.version,
     createdAt: project.createdAt instanceof Date ? project.createdAt.toISOString() : String(project.createdAt),
     updatedAt: project.updatedAt instanceof Date ? project.updatedAt.toISOString() : String(project.updatedAt),
+  };
+}
+
+export function toProjectInviteOutput(invite: ProjectInviteEntity) {
+  return {
+    id: invite.id,
+    role: invite.role,
+    expiresAt: invite.expiresAt.toISOString(),
+    revokedAt: invite.revokedAt?.toISOString() ?? null,
+    createdAt: invite.createdAt.toISOString(),
   };
 }
 

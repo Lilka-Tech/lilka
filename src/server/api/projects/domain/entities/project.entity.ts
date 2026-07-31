@@ -24,9 +24,6 @@ export class ProjectEntity {
   @Column()
   ownerId!: string;
 
-  @Column({ nullable: true, unique: true })
-  inviteCode!: string | null;
-
   @Column({ type: 'simple-json' })
   snapshot!: Record<string, unknown>;
 

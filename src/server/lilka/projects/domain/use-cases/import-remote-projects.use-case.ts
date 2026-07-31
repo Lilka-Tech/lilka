@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
-import type { ProjectSnapshotV1 } from '@/server/shared/schemas/project-snapshot.schema';
+import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ApplyProjectSnapshotUseCase } from './apply-project-snapshot.use-case';
@@ -15,7 +15,7 @@ export type ImportRemoteProjectInput = {
   visibility: ProjectVisibility;
   inviteCode?: string | null;
   version: number;
-  snapshot?: ProjectSnapshotV1;
+  snapshot?: ProjectSnapshot;
 };
 
 @Injectable()

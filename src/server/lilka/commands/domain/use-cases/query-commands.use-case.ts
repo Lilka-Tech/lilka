@@ -11,10 +11,10 @@ export class QueryCommandsUseCase {
     private readonly commandsRepository: CommandRepository,
   ) {}
 
-  async execute(): Promise<CommandEntity[]> {
-    this.logger.info('Querying commands');
+  async execute(projectId: string): Promise<CommandEntity[]> {
+    this.logger.info(`Querying commands for project ${projectId}`);
 
-    const commands = await this.commandsRepository.findAllCommands();
+    const commands = await this.commandsRepository.findAllCommands(projectId);
 
     this.logger.info(`Commands queried count=${commands.length}`);
 

@@ -1,16 +1,46 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { trpc } from '@/client/lilka/service';
 import styles from './InboxPage.module.css';
+import { notificationMeta, notificationMetadataChips, relativeTime } from './utils';
 
-// Improvement 3: Isolate Lógica de Tempo e Metadados
-import { notificationMeta, relativeTime } from './utils';
+const PREF_TOGGLES = [
+  { key: 'taskCompleted', label: 'Task concluída' },
+  { key: 'taskFailed', label: 'Task falhou' },
+  { key: 'triggerFailed', label: 'Trigger falhou' },
+  { key: 'agentMessage', label: 'Mensagem do agente' },
+  { key: 'improvementProposal', label: 'Proposta de melhoria' },
+  { key: 'autoApplyImprovementProposals', label: 'Aplicar propostas automaticamente' },
+  { key: 'agencyCompleted', label: 'Agência concluída' },
+  { key: 'taskReportReady', label: 'Relatório de worktree pronto' },
+] as const;
 
-// --- Styles (Improvement 2: Placeholder for future extraction) ---
-// Removed inline styles and replaced them with className usage.
+function navigateToAgencyTask(
+  navigate: ReturnType<typeof useNavigate>,
+  setMode: ReturnType<typeof useAppMode>['setMode'],
+  agencyId: string,
+  taskId?: string | null,
+) {
+  setMode('projects');
+  const projectId = readLastActiveProjectId();
+  if (projectId) {
+    const base = projectAgenciesPath(projectId, agencyId);
+    navigate(taskId ? `${base}&task=${encodeURIComponent(taskId)}` : base);
+    return;
+  }
+  navigate('/projects');
+}
 
-// Improvement 1: Encapsulate data fetching and business logic in a custom hook.
-const useInboxData = () => {
-  // ... (useInboxData remains unchanged)
+export function InboxPage() {
+  const navigate = useNavigate();
+  const { setMode } = useAppMode();
+  const [showPrefs, setShowPrefs] = useState(false);
   const utils = trpc.useUtils();
-  // Data fetching remains here (in the hook) - SRP achieved for InboxPage component.
   const { data, isLoading } = trpc.notificationRouter.queryNotifications.useQuery({ limit: 50 });
   const { data: prefs } = trpc.notificationRouter.getPreferences.useQuery();
   const updatePreferences = trpc.notificationRouter.updatePreferences.useMutation({
@@ -34,57 +64,81 @@ const useInboxData = () => {
 
   const openNotification = (notification: (typeof notifications)[number]) => {
     if (!notification.read) markAsRead.mutate({ id: notification.id });
+
     if (notification.type === 'improvement_proposal') {
       const proposalId = typeof notification.metadata?.proposalId === 'string' ? notification.metadata.proposalId : null;
-      // Assuming AppMode context handles mode switching based on navigation needs
-      // setMode('projects');
+      setMode('projects');
       const projectId = readLastActiveProjectId();
       if (projectId) {
-        // navigate(projectHarnessPath(projectId, { section: 'harness-improvements', proposal: proposalId }));
-        console.log(`Navigating to project ${projectId} with proposal ${proposalId}`); // Placeholder for navigation
+        navigate(projectHarnessPath(projectId, { section: 'harness-improvements', proposal: proposalId }));
       } else {
-        // navigate('/projects');
+        navigate('/projects');
+      }
+      return;
+    }
+
+    if (notification.type === 'task_report_ready' || notification.type === 'agency_completed') {
+      const agencyId = typeof notification.metadata?.agencyId === 'string' ? notification.metadata.agencyId : null;
+      const taskId = typeof notification.metadata?.taskId === 'string' ? notification.metadata.taskId : null;
+      if (agencyId) {
+        navigateToAgencyTask(navigate, setMode, agencyId, taskId);
+      }
+      return;
+    }
+
+    if (notification.type === 'task_completed' || notification.type === 'task_failed') {
+      const taskId = typeof notification.metadata?.taskId === 'string' ? notification.metadata.taskId : null;
+      const agencyId = typeof notification.metadata?.agencyId === 'string' ? notification.metadata.agencyId : null;
+      if (agencyId) {
+        navigateToAgencyTask(navigate, setMode, agencyId, taskId);
       }
     }
   };
-
-  return { notifications, unreadCount, isLoading, openNotification, prefs, updatePreferences };
-};
-
-// --- Main Component Render Logic ---
-export function InboxPage() {
-  const navigate = useNavigate();
-  // const { setMode } = useAppMode(); // Keeping the original context usage commented for safety
-  const { notifications, unreadCount, isLoading, openNotification, prefs, updatePreferences } = useInboxData();
 
   return (
     <div className={styles.pageContainer}>
       <header className={styles.header}>
         <h1 className={styles.title}>Inbox</h1>
-        <div className={{ display: 'flex', gap: 8 }}>
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => {
-              /* Handle settings toggle if needed */
-            }}
-          >
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button variant="default" size="sm" onClick={() => setShowPrefs((value) => !value)}>
             <Icon name="Settings" size="sm" />
             Configurações
           </Button>
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => {
-              /* Mark all as read logic using markAllAsRead mutation */
-            }}
-          >
+          <Button variant="default" size="sm" onClick={() => markAllAsRead.mutate()} disabled={markAllAsRead.isPending || unreadCount === 0}>
             Marcar tudo como lido
           </Button>
         </div>
       </header>
-      {/* Preferences UI remains largely the same */}
-      {/* ... (Preferences UI implementation based on `prefs`) ... */}
+
+      {showPrefs && prefs && (
+        <div style={{ padding: '0 24px' }}>
+          <div
+            style={{
+              background: 'var(--lk-panel)',
+              border: '1px solid var(--lk-border)',
+              borderRadius: 8,
+              padding: 16,
+              marginBottom: 16,
+            }}
+          >
+            {PREF_TOGGLES.map(({ key, label }, index) => (
+              <div
+                key={key}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '8px 0',
+                  borderBottom: index < PREF_TOGGLES.length - 1 ? '1px solid var(--lk-border)' : 'none',
+                }}
+              >
+                <span style={{ fontSize: 13, color: 'var(--lk-fg)' }}>{label}</span>
+                <input type="checkbox" checked={prefs[key]} onChange={(event) => updatePreferences.mutate({ [key]: event.target.checked })} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {isLoading ? (
         <EmptyState icon="Bell" title="Carregando…" description="Buscando suas notificações." density="fill" />
@@ -98,25 +152,32 @@ export function InboxPage() {
       ) : (
         <div className={styles.listContainer}>
           {notifications.map((n) => {
-            // Improvement 3 applies: utilizing isolated utility function
             const meta = notificationMeta(n.type);
+            const metadataChips = notificationMetadataChips(n.type, n.metadata);
             return (
               <button
                 type="button"
                 key={n.id}
-                className={`${styles.notificationCard} ${n.read ? 'card--read' : 'card--unread'}`}
+                className={`${styles.notificationCard} ${n.read ? styles['card--read'] : styles['card--unread']}`}
                 onClick={() => openNotification(n)}
               >
                 {!n.read && <span className={styles.dot} />}
                 <Icon name={meta.icon} size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-                <div className="flex flex-col overflow-hidden">
-                  {' '}
-                  {/* Using generic class here for simplicity, matching CSS module structure */}
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div className={styles.typeLabel}>{meta.label}</div>
-                  <div className="text-lg font-semibold text-[var(--lk-fg)]">{n.title}</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{n.title}</div>
                   {n.description && <div className={styles.descriptionText}>{n.description}</div>}
+                  {metadataChips.length > 0 && (
+                    <div className={styles.metadataRow}>
+                      {metadataChips.map((chip) => (
+                        <span key={`${n.id}-${chip.key}`} className={styles.metadataChip} title={`${chip.label}: ${chip.value}`}>
+                          <span className={styles.metadataChipLabel}>{chip.label}</span>
+                          <span className={styles.metadataChipValue}>{chip.value}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                {/* Improvement 3 applies: utilizing isolated utility function */}
                 <span className={styles.metaInfo}>{relativeTime(n.createdAt)}</span>
               </button>
             );

@@ -14,10 +14,10 @@ export class CommandAdapter implements CommandContract {
     private readonly queryCommandsUseCase: QueryCommandsUseCase,
   ) {}
 
-  async queryCommandById(id: string): Promise<CommandEntity> {
+  async queryCommandById(projectId: string, id: string): Promise<CommandEntity> {
     this.logger.info(`id=${id}`);
     try {
-      const result = await this.queryCommandByIdUseCase.execute(id);
+      const result = await this.queryCommandByIdUseCase.execute(projectId, id);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -27,10 +27,10 @@ export class CommandAdapter implements CommandContract {
     }
   }
 
-  async queryCommands(): Promise<CommandEntity[]> {
-    this.logger.info('input={}');
+  async queryCommands(projectId: string): Promise<CommandEntity[]> {
+    this.logger.info(`projectId=${projectId}`);
     try {
-      const result = await this.queryCommandsUseCase.execute();
+      const result = await this.queryCommandsUseCase.execute(projectId);
       this.logger.info(`completed`);
       return result;
     } catch (err) {

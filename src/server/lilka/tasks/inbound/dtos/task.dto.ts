@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import { TASK_COMMENT_AUTHOR_TYPES, TASK_COMMENT_TYPES } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
+import {
+  TaskRevisionExecutionStatus,
+  TaskRevisionReviewStatus,
+  WorkspaceLineageStatus,
+  WorkspaceStrategy,
+} from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../domain/dtos/task-execution.dto';
@@ -50,9 +57,19 @@ export namespace TaskDto {
   export const WorkspaceContext = z
     .object({
       currentPath: z.string().optional(),
+      worktree: z
+        .object({
+          repoPath: z.string(),
+          worktreePath: z.string(),
+          branch: z.string(),
+          baseBranch: z.string(),
+          taskId: z.string(),
+        })
+        .optional(),
     })
     .strict();
   export const WorktreeCompletionActionEnum = z.enum(['none', 'merge_local', 'open_pr']);
+  export const WorkspaceStrategyEnum = z.enum(WorkspaceStrategy);
   export const CreateInput = z.object({
     type: TaskTypeEnum,
     input: z.string().optional(),
@@ -65,18 +82,21 @@ export namespace TaskDto {
       )
       .optional(),
     agencyId: z.uuid().optional(),
+    projectId: z.uuid().optional(),
     agentId: z.uuid().optional(),
     stepId: z.uuid().optional(),
     commandId: z.uuid().optional(),
     targetStepId: z.uuid().optional(),
     startStepId: z.uuid().optional(),
     dependsOnTaskId: z.uuid().optional(),
+    spawnedByTaskId: z.uuid().optional(),
     context: WorkspaceContext.optional(),
     autoStart: z.boolean().optional(),
     useWorktree: z.boolean().optional(),
     worktreeBaseBranch: z.string().nullable().optional(),
     worktreeCompletionAction: WorktreeCompletionActionEnum.optional(),
     prAgentId: z.uuid().nullable().optional(),
+    workspaceStrategy: WorkspaceStrategyEnum.optional(),
   });
   export const UpdateInput = z.object({
     id: z.uuid(),
@@ -107,8 +127,62 @@ export namespace TaskDto {
   export const QueryTasksByStatusInput = z.object({ status: TaskStatusEnum });
   export const MutationCancelTaskInput = z.object({ id: z.uuid() });
   export const QueryTaskExecutionTimelineInput = z.object({ taskId: z.uuid() });
+  export const TaskCommentTypeEnum = z.enum(TASK_COMMENT_TYPES);
+  export const TaskCommentAuthorTypeEnum = z.enum(TASK_COMMENT_AUTHOR_TYPES);
+  export const TaskCommentEvidence = z
+    .object({
+      kind: z.enum(['message', 'trace_event', 'tool_event', 'file', 'revision', 'comment']),
+      ref: z.string().min(1).max(2_000),
+      label: z.string().max(240).optional(),
+    })
+    .strict();
+  export const TaskCommentResponse = z
+    .object({
+      id: z.string(),
+      taskId: z.string(),
+      lineageId: z.string().nullable().optional(),
+      stepId: z.string().nullable().optional(),
+      attempt: z.number().int().positive().nullable().optional(),
+      type: TaskCommentTypeEnum,
+      authorType: TaskCommentAuthorTypeEnum,
+      authorId: z.string().nullable().optional(),
+      authorName: z.string().nullable().optional(),
+      body: z.string(),
+      evidence: z.array(TaskCommentEvidence).nullable().optional(),
+      createdAt: z.coerce.date(),
+    })
+    .strict();
+  export const QueryTaskCommentsInput = z
+    .object({
+      taskId: z.uuid(),
+      lineageId: z.uuid().optional(),
+      types: z.array(TaskCommentTypeEnum).max(TASK_COMMENT_TYPES.length).optional(),
+      stepId: z.uuid().optional(),
+      attempt: z.number().int().positive().optional(),
+      cursor: z.string().min(1).max(1_000).optional(),
+      limit: z.number().int().min(1).max(100).default(30),
+    })
+    .strict();
+  export const TaskCommentPageResponse = z
+    .object({
+      comments: z.array(TaskCommentResponse),
+      nextCursor: z.string().nullable(),
+    })
+    .strict();
+  export const MutationPostTaskCommentInput = z
+    .object({
+      taskId: z.uuid(),
+      type: TaskCommentTypeEnum,
+      body: z.string().trim().min(1).max(8_000),
+      evidence: z.array(TaskCommentEvidence).max(20).optional(),
+    })
+    .strict();
   export const SubscriptionTaskExecutionEventsInput = z.object({
     taskId: z.uuid(),
+    fromSequence: z.number().int().nonnegative().optional(),
+  });
+  export const SubscriptionAgencyTaskExecutionEventsInput = z.object({
+    agencyId: z.uuid(),
     fromSequence: z.number().int().nonnegative().optional(),
   });
   export const QueryAgentUsageInput = z.object({
@@ -152,12 +226,16 @@ export namespace TaskDto {
         .optional(),
       output: z.string().nullable().optional(),
       agencyId: z.string().nullable().optional(),
+      projectId: z.string().nullable().optional(),
+      debugTraceId: z.string().nullable().optional(),
+      collaborationProtocolVersion: z.number().int().nullable().optional(),
       stepId: z.string().nullable().optional(),
       commandId: z.string().nullable().optional(),
       agentId: z.string().nullable().optional(),
       targetStepId: z.string().nullable().optional(),
       startStepId: z.string().nullable().optional(),
       dependsOnTaskId: z.string().nullable().optional(),
+      spawnedByTaskId: z.string().nullable().optional(),
       completedStepIds: z.string().array().nullish(),
       stepExecutions: StepExecutionRecord.array().nullish(),
       agencyVersionId: z.string().nullable().optional(),
@@ -169,6 +247,29 @@ export namespace TaskDto {
       worktreeCompletionAction: WorktreeCompletionActionEnum.optional(),
       worktreeBranch: z.string().nullable().optional(),
       worktreePath: z.string().nullable().optional(),
+      worktreeHeadSha: z.string().nullable().optional(),
+      workspaceLineageId: z.string().nullable().optional(),
+      workspaceStrategy: WorkspaceStrategyEnum.nullable().optional(),
+      workspaceBaseSha: z.string().nullable().optional(),
+      parentRevisionId: z.string().nullable().optional(),
+      taskRevisionId: z.string().nullable().optional(),
+      agentFinalReport: z.string().nullable().optional(),
+      terminalOutcome: z
+        .object({
+          status: z.enum(['completed', 'failed', 'cancelled']),
+          summary: z.string().nullable(),
+          validation: z.string().nullable().optional(),
+          revisionId: z.string().nullable().optional(),
+          failureCode: z.string().nullable().optional(),
+          failureMessage: z.string().nullable().optional(),
+          evidence: z.array(z.object({ kind: z.string(), ref: z.string(), label: z.string().optional() }).strict()).optional(),
+          reason: z.string().nullable().optional(),
+          executionAttemptId: z.string().nullable().optional(),
+        })
+        .strict()
+        .nullable()
+        .optional(),
+      worktreePersistedAt: z.coerce.date().nullable().optional(),
       prAgentId: z.string().nullable().optional(),
       tokensIn: z.number().nullable().optional(),
       tokensOut: z.number().nullable().optional(),
@@ -178,6 +279,9 @@ export namespace TaskDto {
       updatedAt: z.coerce.date().optional(),
     })
     .strict();
+  export const WorkspaceLineageStatusEnum = z.enum(WorkspaceLineageStatus);
+  export const TaskRevisionReviewStatusEnum = z.enum(TaskRevisionReviewStatus);
+  export const TaskRevisionExecutionStatusEnum = z.enum(TaskRevisionExecutionStatus);
   export const TaskExecutionTimeline = z
     .object({
       task: TaskResponse,
@@ -208,7 +312,12 @@ export const QueryTaskByIdInput = TaskDto.QueryTaskByIdInput;
 export const QueryTasksByAgencyInput = TaskDto.QueryTasksByAgencyInput;
 export const QueryTasksByStatusInput = TaskDto.QueryTasksByStatusInput;
 export const QueryTaskExecutionTimelineInput = TaskDto.QueryTaskExecutionTimelineInput;
+export const QueryTaskCommentsInput = TaskDto.QueryTaskCommentsInput;
+export const TaskCommentPageResponseSchema = TaskDto.TaskCommentPageResponse;
+export const MutationPostTaskCommentInput = TaskDto.MutationPostTaskCommentInput;
+export const TaskCommentResponseSchema = TaskDto.TaskCommentResponse;
 export const SubscriptionTaskExecutionEventsInput = TaskDto.SubscriptionTaskExecutionEventsInput;
+export const SubscriptionAgencyTaskExecutionEventsInput = TaskDto.SubscriptionAgencyTaskExecutionEventsInput;
 export const QueryTasksInput = TaskDto.QueryTasksInput;
 export const QueryAgentUsageInput = TaskDto.QueryAgentUsageInput;
 export const QueryAgentUsageOutput = TaskDto.QueryAgentUsageOutput;
