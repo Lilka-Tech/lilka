@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { isPortOpen, isServerReady } from '../../scripts/wait-for-dev-server';
+import { isApiReady, isDevStackReady, isPortOpen, isServerReady } from '../../scripts/wait-for-dev-server';
 
 describe('wait-for-dev-server', () => {
   test('isPortOpen returns false when nothing is listening', async () => {
@@ -17,6 +17,44 @@ describe('wait-for-dev-server', () => {
         delete process.env.LILKA_DEV_SERVER_PORT;
       } else {
         process.env.LILKA_DEV_SERVER_PORT = previousPort;
+      }
+    }
+  });
+
+  test('isApiReady returns false when the API port is closed', async () => {
+    const previousPort = process.env.LILKA_DEV_API_PORT;
+    process.env.LILKA_DEV_API_PORT = '39998';
+
+    try {
+      await expect(isApiReady()).resolves.toBe(false);
+    } finally {
+      if (previousPort === undefined) {
+        delete process.env.LILKA_DEV_API_PORT;
+      } else {
+        process.env.LILKA_DEV_API_PORT = previousPort;
+      }
+    }
+  });
+
+  test('isDevStackReady returns false when only the lilka port is configured closed', async () => {
+    const previousServerPort = process.env.LILKA_DEV_SERVER_PORT;
+    const previousApiPort = process.env.LILKA_DEV_API_PORT;
+    process.env.LILKA_DEV_SERVER_PORT = '39997';
+    process.env.LILKA_DEV_API_PORT = '39996';
+
+    try {
+      await expect(isDevStackReady()).resolves.toBe(false);
+    } finally {
+      if (previousServerPort === undefined) {
+        delete process.env.LILKA_DEV_SERVER_PORT;
+      } else {
+        process.env.LILKA_DEV_SERVER_PORT = previousServerPort;
+      }
+
+      if (previousApiPort === undefined) {
+        delete process.env.LILKA_DEV_API_PORT;
+      } else {
+        process.env.LILKA_DEV_API_PORT = previousApiPort;
       }
     }
   });
