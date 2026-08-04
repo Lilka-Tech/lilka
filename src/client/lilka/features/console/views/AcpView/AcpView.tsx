@@ -389,7 +389,7 @@ export function AcpView() {
                         width: '100%',
                       }}
                     >
-                      <Icon name="Model" size="sm" style={{ marginTop: 2, flexShrink: 0 }} />
+                      <Icon name="Model" size="sm" style={{ marginTop: 2, flexShrink: 0, color: 'var(--lk-fg-2)' }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <div
