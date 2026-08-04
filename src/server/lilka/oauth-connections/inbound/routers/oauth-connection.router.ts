@@ -1,6 +1,6 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { OAUTH_PROVIDER_CONFIGS } from '../../domain/config/oauth-providers.config';
+import { listLlmSubscriptionOAuthProviders } from '../../domain/config/oauth-providers.config';
 import { OAuthConnectionsRepository } from '../../domain/repositories/oauth-connections.repository';
 import { ConnectOAuthUseCase } from '../../domain/use-cases/connect-oauth.use-case';
 import { DisconnectOAuthUseCase } from '../../domain/use-cases/disconnect-oauth.use-case';
@@ -28,7 +28,7 @@ export class OAuthConnectionRouter {
 
   @Query({ output: OAuthSupportedProvidersSchema })
   async oauthSupportedProviders() {
-    return Object.values(OAUTH_PROVIDER_CONFIGS).map((c) => ({
+    return listLlmSubscriptionOAuthProviders().map((c) => ({
       name: c.name.replace('-account', ''),
       displayName: c.displayName,
     }));

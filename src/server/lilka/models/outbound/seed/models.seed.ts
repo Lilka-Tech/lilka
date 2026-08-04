@@ -48,6 +48,27 @@ export class ModelsSeed {
     });
   }
 
+  async testProviderConnection(
+    providerConfig: ProviderSeedConfig,
+    apiKey?: string,
+  ): Promise<{ ok: true; modelCount: number } | { ok: false; error: string }> {
+    const hasConfiguredAuth = Boolean(apiKey?.trim()) || (providerConfig.authFields?.some((field) => field.value.trim()) ?? false);
+    const isLocal = ProviderClassifier.isLocal(providerConfig.name);
+
+    if (!hasConfiguredAuth && !isLocal && ProviderClassifier.needsApiKey(providerConfig.name)) {
+      return { ok: false, error: 'Configure uma API key ou campos de autenticação antes de testar.' };
+    }
+
+    const authConfig = this.buildProviderAuth(providerConfig, apiKey);
+    const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, authConfig.headers, authConfig.query, apiKey);
+
+    if (discoveredModelNames === null) {
+      return { ok: false, error: 'Não foi possível autenticar ou acessar o endpoint de modelos do provider.' };
+    }
+
+    return { ok: true, modelCount: discoveredModelNames.length };
+  }
+
   private buildProviderAuth(providerConfig: ProviderSeedConfig, apiKey?: string): { headers: Record<string, string>; query?: Record<string, string> } {
     const customAuth = this.buildCustomAuth(providerConfig.authFields);
     if (Object.keys(customAuth.headers).length || customAuth.query) return customAuth;

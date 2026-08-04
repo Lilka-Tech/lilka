@@ -26,6 +26,13 @@ export const UpdateProviderSchema = z.object({
 
 export const QueryProviderByIdSchema = z.uuid();
 export const DeleteProviderSchema = z.uuid();
+export const TestProviderSchema = z.uuid();
+
+export const TestProviderResponseSchema = z.object({
+  ok: z.boolean(),
+  error: z.string().nullable().optional(),
+  modelCount: z.number().optional(),
+});
 
 export const ProviderAuthFieldResponseSchema = z.object({
   target: z.enum(AuthFieldTarget),
@@ -56,6 +63,7 @@ export type CreateProviderInput = z.infer<typeof CreateProviderSchema>;
 export type UpdateProviderInput = z.infer<typeof UpdateProviderSchema>;
 export type ProviderResponse = z.infer<typeof ProviderResponseSchema>;
 export type SyncAllModelsResult = z.infer<typeof SyncAllModelsResultSchema>;
+export type TestProviderResponse = z.infer<typeof TestProviderResponseSchema>;
 
 export function toProviderResponse(entity: ProviderEntity): ProviderResponse {
   return {

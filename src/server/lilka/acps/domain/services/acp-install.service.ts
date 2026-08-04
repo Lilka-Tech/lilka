@@ -1,0 +1,118 @@
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { chmod, mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { AcpRegistryBinaryPlatform } from '../types/acp-registry.types';
+
+export type InstalledBinarySpec = {
+  command: string;
+  args: string[];
+  envData: Record<string, string>;
+};
+
+@Injectable()
+export class AcpInstallService {
+  constructor(
+    @InjectPinoLogger(AcpInstallService.name)
+    private readonly logger: PinoLogger,
+  ) {}
+
+  getInstallRoot(registryId: string): string {
+    return join(homedir(), '.lilka', 'acp', registryId);
+  }
+
+  async removeInstall(registryId: string): Promise<void> {
+    const installRoot = this.getInstallRoot(registryId);
+    await rm(installRoot, { recursive: true, force: true });
+    this.logger.info(`Removed ACP install directory for ${registryId} at ${installRoot}`);
+  }
+
+  async installBinary(registryId: string, platformSpec: AcpRegistryBinaryPlatform): Promise<InstalledBinarySpec> {
+    const installRoot = this.getInstallRoot(registryId);
+    await rm(installRoot, { recursive: true, force: true });
+    await mkdir(installRoot, { recursive: true });
+
+    const archivePath = join(installRoot, basename(new URL(platformSpec.archive).pathname) || 'archive.bin');
+    this.logger.info(`Downloading ACP binary for ${registryId} from ${platformSpec.archive}`);
+
+    const response = await fetch(platformSpec.archive, { signal: AbortSignal.timeout(120_000) });
+    if (!response.ok || !response.body) {
+      throw new Error(`Falha ao baixar binário ACP (${response.status}).`);
+    }
+
+    await pipeline(response.body, createWriteStream(archivePath));
+    await this.verifySha256(archivePath, platformSpec.sha256);
+    await this.extractArchive(archivePath, installRoot);
+
+    const commandPath = resolve(installRoot, platformSpec.cmd);
+    if (!(await this.pathExists(commandPath))) {
+      throw new Error(`Comando esperado não encontrado após extração: ${platformSpec.cmd}`);
+    }
+
+    if (process.platform !== 'win32') {
+      await chmod(commandPath, 0o755);
+    }
+
+    return {
+      command: commandPath,
+      args: platformSpec.args ?? [],
+      envData: platformSpec.env ?? {},
+    };
+  }
+
+  private async verifySha256(filePath: string, expected: string): Promise<void> {
+    const hash = createHash('sha256');
+    hash.update(await readFile(filePath));
+    const actual = hash.digest('hex');
+    if (actual !== expected) {
+      throw new Error(`Checksum inválido para binário ACP (esperado ${expected}, recebido ${actual}).`);
+    }
+  }
+
+  private async extractArchive(archivePath: string, installRoot: string): Promise<void> {
+    const lower = archivePath.toLowerCase();
+    if (lower.endsWith('.zip')) {
+      const unzipResult = spawnSync('unzip', ['-o', archivePath, '-d', installRoot], {
+        stdio: 'pipe',
+        encoding: 'utf8',
+      });
+      if (unzipResult.status === 0) {
+        return;
+      }
+
+      if (process.platform === 'win32') {
+        const psPath = archivePath.replace(/'/g, "''");
+        const psDest = installRoot.replace(/'/g, "''");
+        const psResult = spawnSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -Path '${psPath}' -DestinationPath '${psDest}' -Force`], {
+          stdio: 'pipe',
+          encoding: 'utf8',
+        });
+        if (psResult.status !== 0) {
+          throw new Error(psResult.stderr || unzipResult.stderr || 'Falha ao extrair arquivo ZIP.');
+        }
+        return;
+      }
+
+      throw new Error(unzipResult.stderr || 'Falha ao extrair arquivo ZIP.');
+    }
+
+    const result = spawnSync('tar', ['-xf', archivePath, '-C', installRoot], { stdio: 'pipe', encoding: 'utf8' });
+    if (result.status !== 0) {
+      throw new Error(result.stderr || 'Falha ao extrair arquivo TAR.');
+    }
+  }
+
+  private async pathExists(targetPath: string): Promise<boolean> {
+    try {
+      await stat(targetPath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}

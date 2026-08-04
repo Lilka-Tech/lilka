@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
+import { AcpsModule } from '@/server/lilka/acps/acps.module';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
@@ -82,6 +83,7 @@ export const modules = {
   models: ModelsModule,
   'user-settings': UserSettingsModule,
   agents: AgentsModule,
+  acps: AcpsModule,
   commands: CommandsModule,
   steps: StepsModule,
   skills: SkillsModule,

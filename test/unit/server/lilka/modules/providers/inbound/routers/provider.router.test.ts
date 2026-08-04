@@ -26,6 +26,9 @@ describe('ProviderRouter', () => {
       } as any,
       null as any,
       null as any,
+      null as any,
+      null as any,
+      null as any,
     );
 
     const result = await router.queryProviders();
@@ -45,9 +48,12 @@ describe('ProviderRouter', () => {
       null as any,
       null as any,
       null as any,
+      null as any,
       {
         execute: async (data: any) => ({ ...data, baseUrl: 'https://api.openai.com' }),
       } as any,
+      null as any,
+      null as any,
     );
 
     await router.createProvider({

@@ -66,6 +66,10 @@ export class AcpProviderRepositoryAdapter implements AcpProviderRepository {
     return this.findById(id);
   }
 
+  async findByRegistryId(registryId: string): Promise<AcpProviderEntity | null> {
+    return (await this.repository.findOne({ where: { registryId } })) ?? null;
+  }
+
   async delete(id: UUID): Promise<AcpProviderEntity> {
     this.logger.info(`Deleting ACP provider with id ${id}`);
 

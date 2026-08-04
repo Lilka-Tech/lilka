@@ -3,13 +3,11 @@ import { OAuthConnectionRouter } from '@/server/lilka/oauth-connections/inbound/
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('OAuthConnectionRouter', () => {
-  it('oauthSupportedProviders returns provider list', async () => {
+  it('oauthSupportedProviders returns only LLM subscription providers', async () => {
     const router = new OAuthConnectionRouter(createPinoLoggerMock() as any, {} as any, {} as any, {} as any, {} as any);
 
     const result = await router.oauthSupportedProviders();
-    expect(result).toBeArray();
-    expect(result[0]).toHaveProperty('name');
-    expect(result[0]).toHaveProperty('displayName');
+    expect(result).toEqual([{ name: 'openai', displayName: 'OpenAI (assinatura ChatGPT)' }]);
   });
 
   it('disconnectOAuth delegates to DisconnectOAuthUseCase', async () => {

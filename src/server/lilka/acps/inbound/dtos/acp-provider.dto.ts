@@ -15,6 +15,36 @@ export const CreateAcpProviderSchema = z.object({
   command: z.string().min(1),
   args: z.array(z.string()).optional(),
   envData: z.record(z.string(), z.string()).optional(),
+  registryId: z.string().optional(),
+  installedVersion: z.string().optional(),
+});
+
+export const InstallFromRegistrySchema = z.object({
+  registryId: z.string().min(1),
+});
+
+export const TestAcpProviderSchema = z.object({
+  id: UuidSchema,
+});
+
+export const AcpRegistryCatalogEntrySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  version: z.string(),
+  description: z.string(),
+  repository: z.string().optional(),
+  website: z.string().optional(),
+  authors: z.array(z.string()).optional(),
+  license: z.string().optional(),
+  icon: z.string().optional(),
+  featured: z.boolean(),
+  distributionType: z.enum(['npx', 'binary', 'path', 'unsupported']),
+  installedProviderId: z.string().optional(),
+});
+
+export const AcpRegistryCatalogResponseSchema = z.object({
+  version: z.string(),
+  agents: AcpRegistryCatalogEntrySchema.array(),
 });
 
 export const UpdateAcpProviderSchema = z
@@ -34,6 +64,11 @@ export const DeleteAcpProviderSchema = z.object({
 export const AcpProviderResponseSchema = AcpProviderSchemas.full.extend({
   args: z.array(z.string()).nullable().optional(),
   envData: z.record(z.string(), z.string()).nullable().optional(),
+  registryId: z.string().nullable().optional(),
+  lastTestStatus: z.enum(['ok', 'error']).nullable().optional(),
+  lastTestError: z.string().nullable().optional(),
+  lastTestedAt: z.coerce.date().nullable().optional(),
+  installedVersion: z.string().nullable().optional(),
 });
 export const AcpProviderListResponseSchema = z.array(AcpProviderResponseSchema);
 
@@ -80,6 +115,10 @@ export const AcpDiscoveryResultResponseSchema = z.object({
   modes: AcpSessionModeStateResponseSchema.nullable(),
 });
 
+export const TestAcpProviderResponseSchema = AcpDiscoveryResultResponseSchema.extend({
+  provider: AcpProviderResponseSchema,
+});
+
 export type CreateAcpProviderInput = z.infer<typeof CreateAcpProviderSchema>;
 export type UpdateAcpProviderInput = z.infer<typeof UpdateAcpProviderSchema> &
   DeepPartial<AcpProviderEntity> & {
@@ -91,3 +130,7 @@ export type AcpProviderResponse = z.infer<typeof AcpProviderResponseSchema>;
 export type AcpProviderListResponse = z.infer<typeof AcpProviderListResponseSchema>;
 export type DiscoverAcpOptionsInput = z.infer<typeof DiscoverAcpOptionsSchema>;
 export type AcpDiscoveryResultResponse = z.infer<typeof AcpDiscoveryResultResponseSchema>;
+export type InstallFromRegistryInput = z.infer<typeof InstallFromRegistrySchema>;
+export type TestAcpProviderInput = z.infer<typeof TestAcpProviderSchema>;
+export type AcpRegistryCatalogResponse = z.infer<typeof AcpRegistryCatalogResponseSchema>;
+export type TestAcpProviderResponse = z.infer<typeof TestAcpProviderResponseSchema>;

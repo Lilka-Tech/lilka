@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { AcpsModule } from '@/server/lilka/acps/acps.module';
 import { AppearanceIconsModule } from '@/server/lilka/appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from '@/server/lilka/appearance-themes/appearance-themes.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
@@ -89,6 +90,7 @@ export async function createE2EApp(modules: any[] = [], options: E2EAppOptions =
 }
 
 export const e2eModules = {
+  acps: AcpsModule,
   providers: ProvidersModule,
   models: ModelsModule,
   'user-settings': UserSettingsModule,

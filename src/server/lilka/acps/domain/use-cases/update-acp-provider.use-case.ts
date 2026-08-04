@@ -16,7 +16,17 @@ export class UpdateAcpProviderUseCase {
   async execute(id: UUID, data: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity> {
     this.logger.info(`Updating ACP provider with id ${id}`);
 
-    const updated = await this.acpProviderRepository.update(id, data);
+    const shouldResetTestStatus = data.command !== undefined || data.args !== undefined || data.envData !== undefined;
+    const payload = shouldResetTestStatus
+      ? {
+          ...data,
+          lastTestStatus: null,
+          lastTestError: null,
+          lastTestedAt: null,
+        }
+      : data;
+
+    const updated = await this.acpProviderRepository.update(id, payload);
 
     this.logger.info(`ACP provider with id ${id} updated`);
 

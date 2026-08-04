@@ -9,6 +9,8 @@ import {
   ProviderResponseSchema,
   QueryProviderByIdSchema,
   SyncAllModelsResultSchema,
+  TestProviderResponseSchema,
+  TestProviderSchema,
   toProviderListResponse,
   toProviderResponse,
   type UpdateProviderInput,
@@ -22,6 +24,7 @@ import { DeleteProviderUseCase } from '../../domain/use-cases/delete-provider.us
 import { QueryProviderByIdUseCase } from '../../domain/use-cases/query-provider-by-id.use-case';
 import { QueryProvidersUseCase } from '../../domain/use-cases/query-providers.use-case';
 import { SyncAllModelsUseCase } from '../../domain/use-cases/sync-all-models.use-case';
+import { TestProviderUseCase } from '../../domain/use-cases/test-provider.use-case';
 import { UpdateProviderUseCase } from '../../domain/use-cases/update-provider.use-case';
 
 @Router()
@@ -34,6 +37,7 @@ export class ProviderRouter {
     private readonly queryProviderByIdUseCase: QueryProviderByIdUseCase,
     private readonly queryProvidersUseCase: QueryProvidersUseCase,
     private readonly syncAllModelsUseCase: SyncAllModelsUseCase,
+    private readonly testProviderUseCase: TestProviderUseCase,
     private readonly updateProviderUseCase: UpdateProviderUseCase,
     private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase,
     private readonly userSettingsRepository: UserSettingsRepository,
@@ -115,6 +119,22 @@ export class ProviderRouter {
     try {
       const result = await this.deleteProviderUseCase.execute(id);
       this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Mutation({
+    input: TestProviderSchema,
+    output: TestProviderResponseSchema,
+  })
+  async testProvider(@Input() id: string) {
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const result = await this.testProviderUseCase.execute(id);
+      this.logger.info(`completed ok=${result.ok}`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
