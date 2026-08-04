@@ -460,7 +460,7 @@ describe('AcpStreamAdapter', () => {
       await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
 
       const setConfigOptionRequest = received.find((m) => m.method === 'session/set_config_option');
-      expect(setConfigOptionRequest.params).toEqual({ sessionId: 's1', id: 'model', type: 'select', value: 'gpt-5' });
+      expect(setConfigOptionRequest.params).toEqual({ sessionId: 's1', configId: 'model', type: 'id', value: 'gpt-5' });
 
       const setModeRequest = received.find((m) => m.method === 'session/set_mode');
       expect(setModeRequest.params).toEqual({ sessionId: 's1', modeId: 'code' });
@@ -485,6 +485,38 @@ describe('AcpStreamAdapter', () => {
       await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
 
       expect(received.some((m) => m.method?.startsWith('session/set_'))).toBe(false);
+    });
+
+    it('parses v2 configOptions that use configId instead of id', async () => {
+      const respondSessionNewWithV2Options = (): ScriptStep => (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            sessionId: 's1',
+            configOptions: [
+              {
+                configId: 'model',
+                name: 'Model',
+                category: 'model',
+                type: 'select',
+                currentValue: 'gpt-4',
+                options: [
+                  { value: 'gpt-4', name: 'GPT-4' },
+                  { value: 'gpt-5', name: 'GPT-5' },
+                ],
+              },
+            ],
+          },
+        });
+      const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithV2Options(), respondOk(), respondOk()]);
+      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const agent = createAgent({ acpOptions: { model: 'gpt-5' } });
+
+      await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
+
+      const setConfigOptionRequest = received.find((m) => m.method === 'session/set_config_option');
+      expect(setConfigOptionRequest.params).toEqual({ sessionId: 's1', configId: 'model', type: 'id', value: 'gpt-5' });
     });
   });
 

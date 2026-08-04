@@ -643,12 +643,7 @@ export class AcpStreamAdapter {
       const savedValue = acpOptions[option.id];
       if (savedValue === undefined || savedValue === null || savedValue === option.currentValue) continue;
       try {
-        const request = writeRequest('session/set_config_option', {
-          sessionId,
-          id: option.id,
-          type: option.type,
-          value: savedValue,
-        });
+        const request = writeRequest('session/set_config_option', this.buildSetConfigOptionParams(sessionId, option, savedValue));
         await readUntilResponse(request);
       } catch (error) {
         this.logger.warn(`ACP session/set_config_option("${option.id}") failed: ${this.errorMessage(error)}`);
@@ -758,9 +753,18 @@ export class AcpStreamAdapter {
     return raw.flatMap((item) => this.parseConfigOption(item));
   }
 
+  private buildSetConfigOptionParams(sessionId: string, option: AcpConfigOption, value: unknown): Record<string, unknown> {
+    return {
+      sessionId,
+      configId: option.id,
+      type: option.type === 'boolean' ? 'boolean' : 'id',
+      value,
+    };
+  }
+
   private parseConfigOption(item: unknown): AcpConfigOption[] {
     const record = this.asRecord(item);
-    const id = typeof record?.id === 'string' ? record.id : null;
+    const id = typeof record?.id === 'string' ? record.id : typeof record?.configId === 'string' ? record.configId : null;
     if (!record || !id) return [];
 
     const type: AcpConfigOption['type'] = record.type === 'boolean' ? 'boolean' : 'select';
