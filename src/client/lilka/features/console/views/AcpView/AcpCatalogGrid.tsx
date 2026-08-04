@@ -71,18 +71,6 @@ const cardFooterStyle: CSSProperties = {
   marginTop: 'auto',
 };
 
-const iconWrapStyle: CSSProperties = {
-  width: 32,
-  height: 32,
-  borderRadius: 8,
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  display: 'grid',
-  placeItems: 'center',
-  flexShrink: 0,
-  overflow: 'hidden',
-};
-
 function distributionLabel(type: AcpCatalogAgent['distributionType']): string {
   switch (type) {
     case 'npx':
@@ -120,8 +108,8 @@ export function AcpCatalogGrid({ agents, isLoading, errorMessage, installingId, 
     return (
       <article key={agent.id} style={cardStyle} aria-label={agent.name}>
         <div style={cardHeaderStyle}>
-          <div style={iconWrapStyle}>
-            {agent.icon ? <img src={agent.icon} alt="" width={20} height={20} style={{ display: 'block' }} /> : <Icon name="Model" size="sm" />}
+          <div className="lk-acp-brand-icon" aria-hidden="true">
+            {agent.icon ? <img src={agent.icon} alt="" /> : <Icon name="Model" size="sm" />}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
