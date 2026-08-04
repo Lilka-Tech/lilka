@@ -1,7 +1,7 @@
 import { Cpu } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
@@ -22,7 +22,9 @@ import {
   consoleViewRootStyle,
 } from '@/client/lilka/features/console/consoleViewLayout';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
-import { trpc, trpcClient } from '@/client/lilka/service';
+import { trpc } from '@/client/lilka/service';
+import { type AcpCatalogAgent, AcpCatalogGrid } from './AcpCatalogGrid';
+import { AcpConnectionChip, type AcpConnectStatus, providerConnectStatus } from './AcpConnectionChip';
 
 type AcpProvider = {
   id: string;
@@ -30,15 +32,11 @@ type AcpProvider = {
   command: string;
   args?: string[] | null;
   envData?: Record<string, string> | null;
-};
-
-type AcpDynamicOption = {
-  name: string;
-  type: 'select' | 'toggle';
-  label?: string;
-  description?: string;
-  values?: string[];
-  defaultValue?: string | boolean;
+  registryId?: string | null;
+  lastTestStatus?: 'ok' | 'error' | null;
+  lastTestError?: string | null;
+  lastTestedAt?: Date | string | null;
+  installedVersion?: string | null;
 };
 
 type AcpDraft = {
@@ -47,6 +45,8 @@ type AcpDraft = {
   args: string;
   env: string;
 };
+
+type PanelMode = 'catalog' | 'detail' | 'create';
 
 const emptyDraft = (): AcpDraft => ({
   name: '',
@@ -64,23 +64,6 @@ const labelStyle: CSSProperties = {
 };
 
 const labelTextStyle = consoleLabelStyle;
-
-const optionsSectionStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  padding: 12,
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-};
-
-const optionRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '6px 0',
-};
 
 function parseArgs(raw: string): string[] {
   return raw
@@ -126,46 +109,78 @@ function commandPreview(provider: AcpProvider): string {
   return [provider.command, ...(provider.args ?? [])].filter(Boolean).join(' ') || 'Comando não configurado';
 }
 
+type StatusNotice = { text: string; tone: 'success' | 'error' | 'info' };
+
+function StatusBanner({ notice }: { notice: StatusNotice }) {
+  return (
+    <InlineStatus tone={notice.tone === 'error' ? 'error' : notice.tone === 'info' ? 'info' : 'success'} compact>
+      {notice.text}
+    </InlineStatus>
+  );
+}
+
+function resolvePanelStatus(provider: AcpProvider | null, testingIds: Set<string>): AcpConnectStatus {
+  if (!provider) return 'idle';
+  if (testingIds.has(provider.id)) return 'testing';
+  return providerConnectStatus(provider);
+}
+
 /**
- * AcpView — Console CRUD surface for ACP (Agent Communication Protocol) providers.
+ * AcpView — Console surface for ACP providers with registry gallery and connection testing.
  */
 export function AcpView() {
   const { consoleListSidebarHidden } = useWorkspaceChrome();
+  const [searchParams, setSearchParams] = useSearchParams();
   const utils = trpc.useUtils();
   const providersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
+  const registryQuery = trpc.acpRouter.queryAcpRegistry.useQuery();
   const providers = (providersQuery.data ?? []) as unknown as AcpProvider[];
 
   const [search, setSearch] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
+  const [panelMode, setPanelMode] = useState<PanelMode>(() => (searchParams.get('install') === '1' ? 'catalog' : 'detail'));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<AcpDraft>(emptyDraft());
   const [formError, setFormError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<StatusNotice | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AcpProvider | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [discoveredOptions, setDiscoveredOptions] = useState<AcpDynamicOption[]>([]);
-  const [isDiscovering, setIsDiscovering] = useState(false);
-  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+  const [installingRegistryId, setInstallingRegistryId] = useState<string | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
+  const [testingIds, setTestingIds] = useState<Set<string>>(() => new Set());
+  const [expandedErrorId, setExpandedErrorId] = useState<string | null>(null);
+
+  const showStatus = (text: string, tone: StatusNotice['tone'] = 'success') => setStatusNotice({ text, tone });
+  const clearStatus = () => setStatusNotice(null);
 
   const selected = useMemo(() => providers.find((item) => item.id === selectedId) ?? null, [selectedId, providers]);
 
   useEffect(() => {
-    if (selectedId || isCreating) return;
+    if (selectedId || panelMode === 'create' || panelMode === 'catalog') return;
     const first = providers[0];
     if (first) {
       setSelectedId(first.id);
       setDraft(draftFromProvider(first));
     }
-  }, [isCreating, selectedId, providers]);
+  }, [panelMode, selectedId, providers]);
 
   useEffect(() => {
-    if (!selected || isCreating) return;
+    if (!selected || panelMode === 'create' || panelMode === 'catalog') return;
     setDraft(draftFromProvider(selected));
-  }, [isCreating, selected]);
+  }, [panelMode, selected]);
+
+  useEffect(() => {
+    if (searchParams.get('install') === '1') {
+      setPanelMode('catalog');
+      const next = new URLSearchParams(searchParams);
+      next.delete('install');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const createMutation = trpc.acpRouter.createAcpProvider.useMutation({
     onSuccess: () => {
       void utils.acpRouter.queryAcpProviders.invalidate();
+      void utils.acpRouter.queryAcpRegistry.invalidate();
     },
   });
 
@@ -178,15 +193,60 @@ export function AcpView() {
   const deleteMutation = trpc.acpRouter.deleteAcpProvider.useMutation({
     onSuccess: async (_, variables) => {
       await utils.acpRouter.queryAcpProviders.invalidate();
+      await utils.acpRouter.queryAcpRegistry.invalidate();
       setPendingDelete(null);
       setDeleteError(null);
-      setStatusMessage('Provedor ACP excluído.');
+      showStatus('Provedor ACP excluído.');
       if (selectedId === variables.id) {
         setSelectedId(null);
         setDraft(emptyDraft());
+        setPanelMode(providers.length <= 1 ? 'catalog' : 'detail');
       }
     },
     onError: (err) => setDeleteError(err.message || 'Falha ao excluir provedor ACP.'),
+  });
+
+  const installMutation = trpc.acpRouter.installFromRegistry.useMutation({
+    onSuccess: async (provider) => {
+      await utils.acpRouter.queryAcpProviders.invalidate();
+      await utils.acpRouter.queryAcpRegistry.invalidate();
+      const installed = provider as unknown as AcpProvider;
+      setSelectedId(installed.id);
+      setDraft(draftFromProvider(installed));
+      setPanelMode('detail');
+      if (installed.lastTestStatus === 'ok') {
+        showStatus(`Provedor "${installed.name}" instalado e conectado.`);
+      } else {
+        showStatus(`Provedor "${installed.name}" instalado, mas o teste de conexão falhou.`, 'error');
+      }
+      setInstallError(installed.lastTestError ?? null);
+    },
+    onError: (err) => setInstallError(err.message || 'Falha ao instalar agente ACP.'),
+    onSettled: () => setInstallingRegistryId(null),
+  });
+
+  const testMutation = trpc.acpRouter.testAcpProvider.useMutation({
+    onMutate: (variables) => {
+      setTestingIds((current) => new Set(current).add(String(variables.id)));
+    },
+    onSuccess: async (result) => {
+      await utils.acpRouter.queryAcpProviders.invalidate();
+      const provider = result.provider as unknown as AcpProvider;
+      if (provider.lastTestStatus === 'ok') {
+        showStatus(`Conexão com "${provider.name}" validada.`);
+        setInstallError(null);
+      } else {
+        showStatus(`Falha ao testar conexão com "${provider.name}".`, 'error');
+        setInstallError(provider.lastTestError ?? result.error ?? 'Handshake ACP falhou.');
+      }
+    },
+    onSettled: (_result, _error, variables) => {
+      setTestingIds((current) => {
+        const next = new Set(current);
+        next.delete(String(variables.id));
+        return next;
+      });
+    },
   });
 
   const filteredProviders = useMemo(() => {
@@ -196,26 +256,30 @@ export function AcpView() {
   }, [search, providers]);
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isTesting = testMutation.isPending;
   const canSave = draft.name.trim().length > 0 && draft.command.trim().length > 0 && !isSaving;
 
   const selectProvider = (provider: AcpProvider) => {
     setSelectedId(provider.id);
     setDraft(draftFromProvider(provider));
-    setIsCreating(false);
+    setPanelMode('detail');
     setFormError(null);
-    setStatusMessage(null);
-    setDiscoveredOptions([]);
-    setDiscoveryError(null);
+    clearStatus();
+  };
+
+  const openCatalog = () => {
+    setPanelMode('catalog');
+    setFormError(null);
+    clearStatus();
+    setInstallError(null);
   };
 
   const startCreate = () => {
     setSelectedId(null);
     setDraft(emptyDraft());
-    setIsCreating(true);
+    setPanelMode('create');
     setFormError(null);
-    setStatusMessage(null);
-    setDiscoveredOptions([]);
-    setDiscoveryError(null);
+    clearStatus();
   };
 
   const save = async () => {
@@ -224,7 +288,7 @@ export function AcpView() {
     if (!name || !command) return;
 
     setFormError(null);
-    setStatusMessage(null);
+    clearStatus();
 
     const payload = {
       name,
@@ -234,41 +298,31 @@ export function AcpView() {
     };
 
     try {
-      const result = (isCreating || !selected
+      const result = (panelMode === 'create' || !selected
         ? await createMutation.mutateAsync(payload)
         : await updateMutation.mutateAsync({ id: selected.id, ...payload })) as unknown as AcpProvider;
       setSelectedId(result.id);
       setDraft(draftFromProvider(result));
-      setIsCreating(false);
-      setStatusMessage('Provedor ACP salvo.');
+      setPanelMode('detail');
+      showStatus('Provedor ACP salvo.');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err));
     }
   };
 
-  const discoverOptions = async () => {
-    if (!selected) return;
-    setIsDiscovering(true);
-    setDiscoveryError(null);
-    setDiscoveredOptions([]);
-
-    try {
-      const result = await trpcClient.acpRouter.discoverOptions.mutate({
-        acpCommand: selected.command,
-        acpArgs: selected.args?.length ? JSON.stringify(selected.args) : null,
-        acpEnv: selected.envData ? JSON.stringify(selected.envData) : null,
-      });
-      const options = (result as { options?: AcpDynamicOption[] })?.options ?? [];
-      setDiscoveredOptions(options);
-      if (options.length === 0) {
-        setDiscoveryError('Nenhuma opção dinâmica foi encontrada neste provedor.');
-      }
-    } catch (err) {
-      setDiscoveryError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setIsDiscovering(false);
-    }
+  const installFromRegistry = (registryId: string) => {
+    setInstallingRegistryId(registryId);
+    setInstallError(null);
+    clearStatus();
+    installMutation.mutate({ registryId });
   };
+
+  const testConnection = () => {
+    if (!selected) return;
+    testMutation.mutate({ id: selected.id });
+  };
+
+  const selectedStatus = resolvePanelStatus(selected, testingIds);
 
   return (
     <section style={consoleViewRootStyle} aria-label="ACP">
@@ -282,18 +336,19 @@ export function AcpView() {
             maxWidth={400}
             hideCollapseToggle
             headerAccessory={
-              <Button variant="ghost" size="sm" iconOnly onClick={startCreate} aria-label="New ACP provider" style={{ height: 28, width: 28 }}>
-                <Icon name="Plus" size="sm" />
-              </Button>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <Button variant="ghost" size="sm" iconOnly onClick={openCatalog} aria-label="Abrir catálogo ACP" style={{ height: 28, width: 28 }}>
+                  <Icon name="Search" size="sm" />
+                </Button>
+                <Button variant="ghost" size="sm" iconOnly onClick={startCreate} aria-label="New ACP provider" style={{ height: 28, width: 28 }}>
+                  <Icon name="Plus" size="sm" />
+                </Button>
+              </div>
             }
           >
             <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
               <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0 }}>
-                {statusMessage ? (
-                  <InlineStatus tone="success" compact>
-                    {statusMessage}
-                  </InlineStatus>
-                ) : null}
+                {statusNotice ? <StatusBanner notice={statusNotice} /> : null}
                 <div style={{ position: 'relative' }}>
                   <Icon
                     name="Search"
@@ -312,7 +367,8 @@ export function AcpView() {
 
               <div style={{ display: 'flex', flexDirection: 'column', padding: '0 10px 12px', gap: 6, flex: 1, minHeight: 0, overflowY: 'auto' }}>
                 {filteredProviders.map((provider) => {
-                  const active = !isCreating && provider.id === selectedId;
+                  const active = panelMode === 'detail' && provider.id === selectedId;
+                  const status = resolvePanelStatus(provider, testingIds);
                   return (
                     <button
                       key={provider.id}
@@ -335,13 +391,16 @@ export function AcpView() {
                     >
                       <Icon name="Model" size="sm" style={{ marginTop: 2, flexShrink: 0 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            ...consoleSidebarItemNameStyle,
-                            color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
-                          }}
-                        >
-                          {provider.name}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <div
+                            style={{
+                              ...consoleSidebarItemNameStyle,
+                              color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
+                            }}
+                          >
+                            {provider.name}
+                          </div>
+                          <AcpConnectionChip status={status} />
                         </div>
                         <div className="lk-mono" style={consoleSidebarItemDescStyle}>
                           {commandPreview(provider)}
@@ -359,7 +418,7 @@ export function AcpView() {
                 {filteredProviders.length === 0 && !providersQuery.isLoading && !providersQuery.isError && (
                   <InlineStatus compact>
                     {providers.length === 0
-                      ? 'Cadastre um provedor ACP para habilitar execução de agentes via protocolo.'
+                      ? 'Instale um agente do catálogo para habilitar execução ACP.'
                       : 'A busca não encontrou provedores. Limpe o filtro para voltar à lista.'}
                   </InlineStatus>
                 )}
@@ -370,15 +429,39 @@ export function AcpView() {
 
         <main style={consoleMainStyle} aria-label="ACP configuration">
           <div style={consolePanelStyle} role="tabpanel">
-            {isCreating || selected ? (
+            {consoleListSidebarHidden && statusNotice ? (
+              <div style={{ padding: '12px 16px 0' }}>
+                <StatusBanner notice={statusNotice} />
+              </div>
+            ) : null}
+            {panelMode === 'catalog' ? (
+              <div style={{ ...consolePanelContentStyle, overflowY: 'auto' }}>
+                <AcpCatalogGrid
+                  agents={(registryQuery.data?.agents ?? []) as AcpCatalogAgent[]}
+                  isLoading={registryQuery.isLoading}
+                  errorMessage={installError ?? (registryQuery.isError ? 'Não foi possível carregar o catálogo ACP.' : null)}
+                  installingId={installingRegistryId}
+                  onInstall={installFromRegistry}
+                  onCustomAgent={startCreate}
+                />
+              </div>
+            ) : panelMode === 'create' || selected ? (
               <div className="lk-console-tab-sections" style={consolePanelContentStyle}>
                 <style>{consoleTabSectionsCss}</style>
                 <CollapsibleCard
                   defaultExpanded
-                  title={isCreating ? 'Novo provedor ACP' : 'Configuração'}
+                  title={panelMode === 'create' ? 'Novo provedor ACP' : 'Configuração'}
                   subtitle="Comando, argumentos e variáveis de ambiente do provedor"
+                  right={selected ? <AcpConnectionChip status={selectedStatus} /> : undefined}
                 >
                   <div style={sectionBodyStyle}>
+                    {selected?.registryId ? (
+                      <InlineStatus compact>
+                        Instalado do registry: {selected.registryId}
+                        {selected.installedVersion ? ` · v${selected.installedVersion}` : ''}
+                      </InlineStatus>
+                    ) : null}
+
                     <label style={labelStyle}>
                       <span style={labelTextStyle}>Nome</span>
                       <input
@@ -427,6 +510,44 @@ export function AcpView() {
                       </InlineStatus>
                     )}
 
+                    {selected?.lastTestError ? (
+                      <div style={{ padding: '8px 10px', border: '1px solid var(--lk-divider)', borderRadius: 8, background: 'var(--lk-bg-2)' }}>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedErrorId((current) => (current === selected.id ? null : selected.id))}
+                          aria-expanded={expandedErrorId === selected.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            background: 'none',
+                            border: 0,
+                            padding: 0,
+                            color: 'var(--lk-fg-2)',
+                            cursor: 'pointer',
+                            fontSize: 12,
+                          }}
+                        >
+                          <Icon name="ChevR" size="sm" style={{ transform: expandedErrorId === selected.id ? 'rotate(90deg)' : undefined }} />
+                          {expandedErrorId === selected.id ? 'Esconder log' : 'Falha no teste - ver log'}
+                        </button>
+                        {expandedErrorId === selected.id ? (
+                          <pre
+                            style={{
+                              margin: '8px 0 0',
+                              whiteSpace: 'pre-wrap',
+                              wordBreak: 'break-word',
+                              fontSize: 10.5,
+                              color: 'var(--lk-fg-3)',
+                              fontFamily: 'var(--lk-ff-mono)',
+                            }}
+                          >
+                            {selected.lastTestError}
+                          </pre>
+                        ) : null}
+                      </div>
+                    ) : null}
+
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                       {selected ? (
                         <Button
@@ -445,6 +566,14 @@ export function AcpView() {
                         <div />
                       )}
                       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {selected ? (
+                          <Button variant="ghost" size="sm" disabled={isTesting || isSaving} onClick={testConnection}>
+                            {isTesting ? 'Testando...' : 'Testar conexão'}
+                          </Button>
+                        ) : null}
+                        <Button variant="ghost" size="sm" disabled={isSaving} onClick={openCatalog}>
+                          Catálogo
+                        </Button>
                         <Button
                           variant="ghost"
                           size="sm"
@@ -463,60 +592,17 @@ export function AcpView() {
                     </div>
                   </div>
                 </CollapsibleCard>
-
-                {selected && (
-                  <CollapsibleCard
-                    defaultExpanded={false}
-                    title="Opções dinâmicas"
-                    subtitle="Modos e modelos expostos pelo processo ACP"
-                    right={
-                      <Button variant="ghost" size="sm" disabled={isDiscovering} onClick={discoverOptions}>
-                        {isDiscovering ? 'Descobrindo...' : 'Descobrir opções'}
-                      </Button>
-                    }
-                  >
-                    <div style={sectionBodyStyle}>
-                      {discoveryError && (
-                        <InlineStatus tone="info" compact>
-                          {discoveryError}
-                        </InlineStatus>
-                      )}
-
-                      {discoveredOptions.length > 0 && (
-                        <div style={optionsSectionStyle}>
-                          {discoveredOptions.map((option) => (
-                            <div key={option.name} style={optionRowStyle}>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--lk-fg)' }}>{option.label ?? option.name}</div>
-                                {option.description && <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{option.description}</div>}
-                              </div>
-                              {option.type === 'select' && option.values ? (
-                                <select style={{ ...inputStyle, width: 'auto', minWidth: 120 }} defaultValue={(option.defaultValue as string) ?? ''} disabled>
-                                  {option.values.map((val) => (
-                                    <option key={val} value={val}>
-                                      {val}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : option.type === 'toggle' ? (
-                                <Chip tone={option.defaultValue === true ? 'ok' : 'default'}>{option.defaultValue === true ? 'Ativado' : 'Desativado'}</Chip>
-                              ) : null}
-                            </div>
-                          ))}
-                          <InlineStatus compact>Estas opções são apenas uma prévia. Configure os valores no painel do agente.</InlineStatus>
-                        </div>
-                      )}
-                    </div>
-                  </CollapsibleCard>
-                )}
               </div>
             ) : (
               <div style={{ ...consolePanelContentStyle, flex: 1, display: 'grid', placeItems: 'center' }}>
                 <EmptyState
                   icon={Cpu}
-                  title="Configure an ACP provider"
-                  description="ACP providers let agents run via Agent Communication Protocol. Create a provider or select an existing one to review command, args and environment."
-                  actions={[{ label: 'New ACP provider', variant: 'primary', onClick: startCreate }]}
+                  title="Instale um agente ACP"
+                  description="Escolha um agente do registry oficial (Claude, Codex, Kiro, Cursor...) ou configure um provedor personalizado."
+                  actions={[
+                    { label: 'Abrir catálogo', variant: 'primary', onClick: openCatalog },
+                    { label: 'Agente personalizado', variant: 'secondary', onClick: startCreate },
+                  ]}
                 />
               </div>
             )}

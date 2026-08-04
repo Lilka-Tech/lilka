@@ -1,6 +1,9 @@
+export type OAuthProviderKind = 'llm_subscription' | 'connector';
+
 export type OAuthProviderConfig = {
   name: string;
   displayName: string;
+  kind: OAuthProviderKind;
   authorizeUrl: string;
   tokenUrl: string;
   clientId: string;
@@ -10,7 +13,8 @@ export type OAuthProviderConfig = {
 
 export const OPENAI_OAUTH_CONFIG: OAuthProviderConfig = {
   name: 'openai-account',
-  displayName: 'OpenAI (Account)',
+  displayName: 'OpenAI (assinatura ChatGPT)',
+  kind: 'llm_subscription',
   authorizeUrl: 'https://auth.openai.com/oauth/authorize',
   tokenUrl: 'https://auth.openai.com/oauth/token',
   clientId: 'app_EMoamEEZ73f0CkXaXp7hrann',
@@ -21,6 +25,7 @@ export const OPENAI_OAUTH_CONFIG: OAuthProviderConfig = {
 export const GOOGLE_OAUTH_CONFIG: OAuthProviderConfig = {
   name: 'google',
   displayName: 'Google',
+  kind: 'connector',
   authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
   tokenUrl: 'https://oauth2.googleapis.com/token',
   clientId: '', // Configured by user
@@ -31,6 +36,7 @@ export const GOOGLE_OAUTH_CONFIG: OAuthProviderConfig = {
 export const SLACK_OAUTH_CONFIG: OAuthProviderConfig = {
   name: 'slack',
   displayName: 'Slack',
+  kind: 'connector',
   authorizeUrl: 'https://slack.com/oauth/v2/authorize',
   tokenUrl: 'https://slack.com/api/oauth.v2.access',
   clientId: '', // Configured by user
@@ -41,6 +47,7 @@ export const SLACK_OAUTH_CONFIG: OAuthProviderConfig = {
 export const NOTION_OAUTH_CONFIG: OAuthProviderConfig = {
   name: 'notion',
   displayName: 'Notion',
+  kind: 'connector',
   authorizeUrl: 'https://api.notion.com/v1/oauth/authorize',
   tokenUrl: 'https://api.notion.com/v1/oauth/token',
   clientId: '', // Configured by user
@@ -51,6 +58,7 @@ export const NOTION_OAUTH_CONFIG: OAuthProviderConfig = {
 export const MICROSOFT_OAUTH_CONFIG: OAuthProviderConfig = {
   name: 'microsoft',
   displayName: 'Microsoft 365',
+  kind: 'connector',
   authorizeUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
   tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
   clientId: '', // Configured by user
@@ -61,6 +69,7 @@ export const MICROSOFT_OAUTH_CONFIG: OAuthProviderConfig = {
 export const TRELLO_OAUTH_CONFIG: OAuthProviderConfig = {
   name: 'trello',
   displayName: 'Trello',
+  kind: 'connector',
   authorizeUrl: 'https://trello.com/1/Authorize',
   tokenUrl: '', // Trello OAuth 1.0a or Client Token flow. We will use Client Token or OAuth 2.0 via Atlassian
   clientId: '',
@@ -71,6 +80,7 @@ export const TRELLO_OAUTH_CONFIG: OAuthProviderConfig = {
 export const JIRA_OAUTH_CONFIG: OAuthProviderConfig = {
   name: 'jira',
   displayName: 'Jira',
+  kind: 'connector',
   authorizeUrl: 'https://auth.atlassian.com/authorize',
   tokenUrl: 'https://auth.atlassian.com/oauth/token',
   clientId: '', // Configured by user
@@ -81,6 +91,7 @@ export const JIRA_OAUTH_CONFIG: OAuthProviderConfig = {
 export const ASANA_OAUTH_CONFIG: OAuthProviderConfig = {
   name: 'asana',
   displayName: 'Asana',
+  kind: 'connector',
   authorizeUrl: 'https://app.asana.com/-/oauth_authorize',
   tokenUrl: 'https://app.asana.com/-/oauth_token',
   clientId: '', // Configured by user
@@ -100,3 +111,7 @@ export const OAUTH_PROVIDER_CONFIGS: Record<string, OAuthProviderConfig> = {
 };
 
 export const getOAuthConfig = (provider: string): OAuthProviderConfig | undefined => OAUTH_PROVIDER_CONFIGS[provider];
+
+export const isLlmSubscriptionOAuthProvider = (config: OAuthProviderConfig): boolean => config.kind === 'llm_subscription';
+
+export const listLlmSubscriptionOAuthProviders = (): OAuthProviderConfig[] => Object.values(OAUTH_PROVIDER_CONFIGS).filter(isLlmSubscriptionOAuthProvider);

@@ -351,22 +351,40 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
                       </option>
                     ))}
                   </select>
+                ) : acpProvidersQuery.isLoading ? (
+                  <span style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: '6px 0' }}>Carregando provedores ACP…</span>
                 ) : (
-                  <span style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: '6px 0' }}>Nenhum provedor ACP configurado.</span>
+                  <>
+                    <span style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: '6px 0' }}>Nenhum provedor ACP configurado.</span>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        navigate(`${consoleSectionPath('acp')}&install=1`);
+                      }}
+                      style={{ alignSelf: 'flex-start', fontSize: 11 }}
+                    >
+                      Instalar agente ACP
+                    </Button>
+                  </>
                 )}
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                onClick={() => {
-                  onClose();
-                  navigate(consoleSectionPath('acp'));
-                }}
-                style={{ alignSelf: 'flex-start', fontSize: 11 }}
-              >
-                Gerenciar ACPs →
-              </Button>
+              {acpProviders.length > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigate(consoleSectionPath('acp'));
+                  }}
+                  style={{ alignSelf: 'flex-start', fontSize: 11 }}
+                >
+                  Gerenciar ACPs →
+                </Button>
+              ) : null}
             </>
           ) : (
             <label style={fieldStyle}>

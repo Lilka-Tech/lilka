@@ -8,5 +8,6 @@ export abstract class AcpProviderRepository {
   abstract findById(id: UUID): Promise<AcpProviderEntity>;
   abstract create(data: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity>;
   abstract update(id: UUID, data: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity>;
+  abstract findByRegistryId(registryId: string): Promise<AcpProviderEntity | null>;
   abstract delete(id: UUID): Promise<AcpProviderEntity>;
 }

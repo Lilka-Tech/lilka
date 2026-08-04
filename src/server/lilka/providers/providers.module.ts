@@ -11,6 +11,7 @@ import { DeleteProviderUseCase } from './domain/use-cases/delete-provider.use-ca
 import { QueryProviderByIdUseCase } from './domain/use-cases/query-provider-by-id.use-case';
 import { QueryProvidersUseCase } from './domain/use-cases/query-providers.use-case';
 import { SyncAllModelsUseCase } from './domain/use-cases/sync-all-models.use-case';
+import { TestProviderUseCase } from './domain/use-cases/test-provider.use-case';
 import { UpdateProviderUseCase } from './domain/use-cases/update-provider.use-case';
 import { ProviderRouter } from './inbound/routers/provider.router';
 import { ModelSyncAdapter } from './outbound/adapters/model-sync.adapter';
@@ -31,6 +32,7 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
     UpdateProviderUseCase,
     DeleteProviderUseCase,
     SyncAllModelsUseCase,
+    TestProviderUseCase,
     {
       provide: ModelSyncContract,
       useClass: ModelSyncAdapter,

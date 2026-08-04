@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { getOAuthConfig } from '../config/oauth-providers.config';
+import { getOAuthConfig, isLlmSubscriptionOAuthProvider } from '../config/oauth-providers.config';
 import type { OAuthConnectionEntity } from '../entities/oauth-connection.entity';
 import { OAuthTokenRefreshService } from './oauth-token-refresh.service';
 
@@ -33,7 +33,7 @@ export class OAuthModelDiscoveryService {
   async discoverModels(connection: OAuthConnectionEntity): Promise<OAuthModel[]> {
     const providerKey = connection.providerName.replace('-account', '');
     const config = getOAuthConfig(providerKey);
-    if (!config) return FALLBACK_CODEX_MODELS;
+    if (!config || !isLlmSubscriptionOAuthProvider(config) || !config.codexBaseUrl.trim()) return [];
 
     try {
       const token = await this.tokenRefresh.getValidToken(connection);

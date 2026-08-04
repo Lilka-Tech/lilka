@@ -23,6 +23,21 @@ export class AcpProviderEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, z.record(z.string(), z.string()).optional())
   envData?: Record<string, string>;
 
+  @ZodColumn({ nullable: true }, z.string().optional())
+  registryId?: string;
+
+  @ZodColumn({ nullable: true }, z.enum(['ok', 'error']).nullable().optional())
+  lastTestStatus?: 'ok' | 'error' | null;
+
+  @ZodColumn({ nullable: true }, z.string().nullable().optional())
+  lastTestError?: string | null;
+
+  @ZodColumn({ nullable: true, type: 'datetime' }, z.coerce.date().nullable().optional())
+  lastTestedAt?: Date | null;
+
+  @ZodColumn({ nullable: true }, z.string().optional())
+  installedVersion?: string;
+
   @CreateDateColumn()
   createdAt!: Date;
 

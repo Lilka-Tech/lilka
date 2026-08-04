@@ -37,6 +37,11 @@
 - When validating agency step failures, check whether a step truly ended without `send_task` after the nudge retry path before routing to the fail step. The traversal service intentionally gives one explicit nudge, then processes any resulting `send_task` routes or fails with the agent's last output.
 - The task history panel should preserve both the original mission and per-step prompt/input. `AgencyConversationExecutionPanel` passes `hydratedTask.input` as `originalTaskInput`; `TaskExecutionHistory` renders it separately from each step input so agents/debuggers can compare the mission against transformed handoff instructions.
 
+## Agency Execution ADRs
+
+- For durable trace/debug, compaction, worktree lineage, task revision, or terminal tool semantics, read the proposed architecture ADRs in `docs/adr/` before changing prompts or task execution state. The current set is `0001-durable-execution-traces-and-debug-surface.md`, `0002-append-only-context-checkpoints.md`, `0003-workspace-lineage-and-asynchronous-promotion.md`, and `0004-autonomous-task-collaboration-protocol.md`.
+- Treat the ADRs as proposed architecture, not proof of current implementation. Verify the live source before claiming that `ExecutionTrace`, `ContextCheckpoint`, `WorkspaceLineage`, `TaskRevision`, `post_task_comment`, `list_task_comments`, or `finish_task_with_status` already exists.
+
 ## Apple Intelligence And apfel
 
 - For Apple Intelligence provider work, inspect the live source under `src/server/lilka/apple-intelligence/` and `src/server/shared/modules/ai/` before changing seed or model-call behavior.

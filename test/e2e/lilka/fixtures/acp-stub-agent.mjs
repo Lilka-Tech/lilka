@@ -1,0 +1,34 @@
+import readline from 'node:readline';
+
+const rl = readline.createInterface({ input: process.stdin });
+
+rl.on('line', (line) => {
+  if (!line.trim()) return;
+
+  const msg = JSON.parse(line);
+
+  if (msg.method === 'initialize') {
+    process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: {} })}\n`);
+    return;
+  }
+
+  if (msg.method === 'session/new') {
+    process.stdout.write(
+      `${JSON.stringify({
+        jsonrpc: '2.0',
+        id: msg.id,
+        result: {
+          sessionId: 'e2e-stub-session',
+          configOptions: [],
+          modes: { currentModeId: 'default', availableModes: [{ id: 'default', name: 'Default' }] },
+        },
+      })}\n`,
+    );
+    return;
+  }
+
+  if (msg.method === 'session/close') {
+    rl.close();
+    process.exit(0);
+  }
+});

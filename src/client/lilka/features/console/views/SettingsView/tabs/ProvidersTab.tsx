@@ -83,6 +83,16 @@ const createAuthFieldDraft = (field?: Partial<AuthFieldDraft>): AuthFieldDraft =
 
 const isSystemProvider = (name: string) => SYSTEM_PROVIDER_NAMES.has(name.toLowerCase());
 
+const LOCAL_PROVIDER_NAMES = new Set(['ollama', 'lmstudio', 'llamacpp', 'vllm']);
+
+const isLocalProvider = (name: string) => LOCAL_PROVIDER_NAMES.has(name.toLowerCase());
+
+const providerHasAuth = (provider: { hasApiKey?: boolean; authFields?: Array<{ configured?: boolean }> | null }) =>
+  Boolean(provider.hasApiKey || provider.authFields?.some((field) => field.configured));
+
+const canTestProvider = (provider: { name: string; hasApiKey?: boolean; authFields?: Array<{ configured?: boolean }> | null }) =>
+  providerHasAuth(provider) || isLocalProvider(provider.name);
+
 export function ProvidersTab() {
   const utils = trpc.useUtils();
   const providers = trpc.providerRouter.queryProviders.useQuery();
@@ -137,10 +147,13 @@ export function ProvidersTab() {
       void utils.userSettingsRouter.queryUserSettings.invalidate();
     },
   });
+  const testProvider = trpc.providerRouter.testProvider.useMutation();
 
   const [draft, setDraft] = useState<ProviderDraft>(emptyDraft());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingDraft, setEditingDraft] = useState<ProviderDraft | null>(null);
+  const [testingProviderId, setTestingProviderId] = useState<string | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, { ok: boolean; error?: string | null; modelCount?: number }>>({});
 
   const saveNew = async () => {
     const authFields = normalizeAuthFields(draft.authFields);
@@ -194,6 +207,21 @@ export function ProvidersTab() {
 
   const canCreate = draft.name.trim() && draft.baseUrl.trim() && !create.isPending;
   const providerList = providers.data ?? [];
+
+  const handleTestProvider = async (providerId: string) => {
+    setTestingProviderId(providerId);
+    try {
+      const result = await testProvider.mutateAsync(providerId);
+      setTestResults((current) => ({ ...current, [providerId]: result }));
+    } catch (error) {
+      setTestResults((current) => ({
+        ...current,
+        [providerId]: { ok: false, error: error instanceof Error ? error.message : 'Falha ao testar provider.' },
+      }));
+    } finally {
+      setTestingProviderId(null);
+    }
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -261,109 +289,132 @@ export function ProvidersTab() {
         </div>
       ) : null}
 
-      <ProviderForm draft={draft} onChange={setDraft} title="Novo provider customizado" />
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => void saveNew()} leftIcon={<Icon name="Plus" size="sm" />}>
-          {create.isPending ? 'Criando provider' : 'Criar provider'}
-        </Button>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 12, fontWeight: 600 }}>Provedores</div>
+        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Endpoints nativos e customizados com API key ou campos de autenticação.</div>
+
+        {providers.isLoading ? <InlineStatus compact>Carregando providers configurados.</InlineStatus> : null}
+        {providers.isError ? (
+          <EmptyState
+            icon="Flag"
+            title="Não foi possível carregar providers"
+            description={providers.error?.message ?? 'Atualize a Console antes de criar, editar ou remover providers.'}
+            tone="error"
+            density="inline"
+            role="alert"
+          />
+        ) : null}
+        {!providers.isLoading && !providers.isError && providerList.length === 0 ? (
+          <EmptyState
+            icon="Tool"
+            title="Nenhum provider configurado"
+            description="Aguarde os providers nativos aparecerem quando o serviço local responder, ou crie um provider customizado abaixo."
+            density="inline"
+          />
+        ) : null}
+
+        {update.isPending ? <InlineStatus compact>Salvando alterações do provider.</InlineStatus> : null}
+        {update.isError ? <InlineStatus tone="error">{update.error?.message ?? 'Não foi possível salvar o provider.'}</InlineStatus> : null}
+        {remove.isPending ? <InlineStatus compact>Removendo provider customizado.</InlineStatus> : null}
+        {remove.isError ? <InlineStatus tone="error">{remove.error?.message ?? 'Não foi possível remover o provider.'}</InlineStatus> : null}
+
+        {providerList.map((p) => {
+          const isEditing = editingId === p.id && editingDraft;
+          const hasAuth = providerHasAuth(p);
+          const systemProvider = isSystemProvider(p.name);
+          const showTest = canTestProvider(p);
+          const testResult = testResults[p.id];
+          const isTesting = testingProviderId === p.id;
+          return (
+            <div
+              key={p.id}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                padding: '10px 12px',
+                background: 'var(--lk-bg-2)',
+                border: '1px solid var(--lk-border)',
+                borderRadius: 'var(--lk-r-sm)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <Icon name="Tool" size="sm" />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 500, overflowWrap: 'anywhere' }}>{p.name}</div>
+                  <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
+                    {p.baseUrl}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, flexWrap: 'wrap' }}>
+                  <Chip tone={systemProvider ? 'default' : 'ok'}>{systemProvider ? 'sistema' : 'custom'}</Chip>
+                  {hasAuth ? <Chip tone="ok">auth configurada</Chip> : null}
+                  {showTest ? (
+                    <Button variant="default" size="sm" disabled={isTesting} onClick={() => void handleTestProvider(p.id)}>
+                      {isTesting ? 'Testando...' : 'Testar'}
+                    </Button>
+                  ) : null}
+                  <Button variant={hasAuth ? 'ghost' : 'default'} size="sm" onClick={() => startEdit(p)}>
+                    {hasAuth ? 'Editar' : 'Adicionar API key'}
+                  </Button>
+                  {systemProvider ? null : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      aria-label={`Excluir provider ${p.name}`}
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(p.id)}
+                    >
+                      <Icon name="Trash" size="sm" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {testResult ? (
+                <InlineStatus tone={testResult.ok ? 'success' : 'error'} compact>
+                  {testResult.ok
+                    ? `Autenticação válida. ${testResult.modelCount ?? 0} modelos acessíveis.`
+                    : (testResult.error ?? 'Não foi possível validar a autenticação do provider.')}
+                </InlineStatus>
+              ) : null}
+
+              {isEditing ? (
+                <>
+                  <ProviderForm draft={editingDraft} onChange={setEditingDraft} title="Editar provider" />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setEditingId(null);
+                        setEditingDraft(null);
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button variant="primary" size="sm" disabled={update.isPending} onClick={() => void saveEdit(p.id)}>
+                      {update.isPending ? 'Salvando provider' : 'Salvar provider'}
+                    </Button>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
 
-      {create.isPending ? <InlineStatus compact>Criando provider e atualizando a lista.</InlineStatus> : null}
-      {create.isError ? <InlineStatus tone="error">{create.error?.message ?? 'Não foi possível criar o provider.'}</InlineStatus> : null}
-      {update.isPending ? <InlineStatus compact>Salvando alterações do provider.</InlineStatus> : null}
-      {update.isError ? <InlineStatus tone="error">{update.error?.message ?? 'Não foi possível salvar o provider.'}</InlineStatus> : null}
-      {remove.isPending ? <InlineStatus compact>Removendo provider customizado.</InlineStatus> : null}
-      {remove.isError ? <InlineStatus tone="error">{remove.error?.message ?? 'Não foi possível remover o provider.'}</InlineStatus> : null}
-
-      {providers.isLoading ? <InlineStatus compact>Carregando providers configurados.</InlineStatus> : null}
-      {providers.isError ? (
-        <EmptyState
-          icon="Flag"
-          title="Não foi possível carregar providers"
-          description={providers.error?.message ?? 'Atualize a Console antes de criar, editar ou remover providers.'}
-          tone="error"
-          density="inline"
-          role="alert"
-        />
-      ) : null}
-      {!providers.isLoading && !providers.isError && providerList.length === 0 ? (
-        <EmptyState
-          icon="Tool"
-          title="Nenhum provider configurado"
-          description="Crie um provider customizado acima ou aguarde os providers nativos aparecerem quando o serviço local responder."
-          density="inline"
-        />
-      ) : null}
-
-      {providerList.map((p) => {
-        const isEditing = editingId === p.id && editingDraft;
-        const hasAuth = Boolean(p.hasApiKey || p.authFields?.some((field) => field.configured));
-        const systemProvider = isSystemProvider(p.name);
-        return (
-          <div
-            key={p.id}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              padding: '10px 12px',
-              background: 'var(--lk-bg-2)',
-              border: '1px solid var(--lk-border)',
-              borderRadius: 'var(--lk-r-sm)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <Icon name="Tool" size="sm" />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 500, overflowWrap: 'anywhere' }}>{p.name}</div>
-                <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-                  {p.baseUrl}
-                </div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, flexWrap: 'wrap' }}>
-                <Chip tone={systemProvider ? 'default' : 'ok'}>{systemProvider ? 'sistema' : 'custom'}</Chip>
-                <Chip tone={hasAuth ? 'ok' : 'default'}>{hasAuth ? 'auth configurada' : 'sem auth'}</Chip>
-                <Button variant="default" size="sm" onClick={() => startEdit(p)}>
-                  Editar provider
-                </Button>
-                {systemProvider ? null : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    aria-label={`Excluir provider ${p.name}`}
-                    disabled={remove.isPending}
-                    onClick={() => remove.mutate(p.id)}
-                  >
-                    <Icon name="Trash" size="sm" />
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {isEditing ? (
-              <>
-                <ProviderForm draft={editingDraft} onChange={setEditingDraft} title="Editar provider" />
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setEditingId(null);
-                      setEditingDraft(null);
-                    }}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button variant="primary" size="sm" disabled={update.isPending} onClick={() => void saveEdit(p.id)}>
-                    {update.isPending ? 'Salvando provider' : 'Salvar provider'}
-                  </Button>
-                </div>
-              </>
-            ) : null}
-          </div>
-        );
-      })}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <ProviderForm draft={draft} onChange={setDraft} title="Novo provider customizado" />
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button variant="primary" size="sm" disabled={!canCreate} onClick={() => void saveNew()} leftIcon={<Icon name="Plus" size="sm" />}>
+            {create.isPending ? 'Criando provider' : 'Criar provider'}
+          </Button>
+        </div>
+        {create.isPending ? <InlineStatus compact>Criando provider e atualizando a lista.</InlineStatus> : null}
+        {create.isError ? <InlineStatus tone="error">{create.error?.message ?? 'Não foi possível criar o provider.'}</InlineStatus> : null}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
-import { type ReactNode, useState } from 'react';
-import { Toggle } from '@/client/lilka/components/molecules/Toggle';
+import { type CSSProperties, type ReactNode, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 
 export interface CardProps {
   title?: ReactNode;
@@ -9,22 +9,22 @@ export interface CardProps {
   children: ReactNode;
 }
 
+const cardShellStyle: CSSProperties = {
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 'var(--lk-r-lg)',
+  boxShadow: 'var(--lk-sh-1)',
+  minWidth: 0,
+  overflow: 'visible',
+};
+
 /**
  * Card — bordered panel with optional title/subtitle/right header slot.
  * Mirrors mock `Card` (agent-config.jsx:80-95).
  */
 export function Card({ title, subtitle, right, pad = true, children }: CardProps) {
   return (
-    <div
-      style={{
-        background: 'var(--lk-panel)',
-        border: '1px solid var(--lk-border)',
-        borderRadius: 'var(--lk-r-lg)',
-        boxShadow: 'var(--lk-sh-1)',
-        minWidth: 0,
-        overflow: 'visible',
-      }}
-    >
+    <div style={cardShellStyle}>
       {title && (
         <div
           style={{
@@ -57,28 +57,80 @@ export interface CollapsibleCardProps extends CardProps {
   defaultExpanded?: boolean;
 }
 
-/**
- * CollapsibleCard — Card with a header toggle to show or hide section content.
- */
-export function CollapsibleCard({ defaultExpanded = true, right, children, pad, ...cardProps }: CollapsibleCardProps) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
-  const titleText = typeof cardProps.title === 'string' ? cardProps.title : 'esta seção';
+const chevronButtonStyle: CSSProperties = {
+  width: 28,
+  height: 28,
+  borderRadius: 6,
+  border: 0,
+  padding: 0,
+  background: 'transparent',
+  color: 'var(--lk-fg-3)',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+  flexShrink: 0,
+};
 
-  const headerRight: ReactNode = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-      {right}
-      <Toggle
-        on={expanded}
-        onChange={setExpanded}
-        label={expanded ? 'Ocultar' : 'Mostrar'}
-        ariaLabel={`${expanded ? 'Ocultar' : 'Mostrar'} seção ${titleText}`}
-      />
-    </div>
-  );
+const titleButtonStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  border: 0,
+  padding: 0,
+  background: 'transparent',
+  textAlign: 'left',
+  cursor: 'pointer',
+  color: 'inherit',
+};
+
+/**
+ * CollapsibleCard — Card with a minimal chevron control to expand or collapse the section.
+ */
+export function CollapsibleCard({ defaultExpanded = true, right, children, pad, title, subtitle }: CollapsibleCardProps) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const titleText = typeof title === 'string' ? title : 'esta seção';
+
+  const toggleExpanded = () => setExpanded((current) => !current);
 
   return (
-    <Card {...cardProps} right={headerRight} pad={expanded ? pad : false}>
-      {expanded ? children : null}
-    </Card>
+    <div style={cardShellStyle}>
+      <div
+        style={{
+          padding: '12px 16px',
+          borderBottom: expanded ? '1px solid var(--lk-divider)' : 'none',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          minWidth: 0,
+        }}
+      >
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={`${expanded ? 'Recolher' : 'Expandir'} seção ${titleText}`}
+          onClick={toggleExpanded}
+          style={chevronButtonStyle}
+        >
+          <Icon
+            name="ChevR"
+            size="sm"
+            style={{
+              transform: expanded ? 'rotate(90deg)' : undefined,
+              transition: 'transform .15s ease',
+            }}
+          />
+        </button>
+        <button type="button" onClick={toggleExpanded} style={titleButtonStyle}>
+          {title ? <div style={{ fontSize: 13, fontWeight: 600, overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</div> : null}
+          {subtitle ? (
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: title ? 2 : 0, lineHeight: 1.45, overflowWrap: 'anywhere', textWrap: 'pretty' }}>
+              {subtitle}
+            </div>
+          ) : null}
+        </button>
+        {right ? <div style={{ flexShrink: 0, minWidth: 0, marginLeft: 'auto' }}>{right}</div> : null}
+      </div>
+      {expanded && children != null && children !== false ? <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div> : null}
+    </div>
   );
 }

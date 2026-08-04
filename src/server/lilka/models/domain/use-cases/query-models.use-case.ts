@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { getOAuthConfig } from '@/server/lilka/oauth-connections/domain/config/oauth-providers.config';
+import { getOAuthConfig, isLlmSubscriptionOAuthProvider } from '@/server/lilka/oauth-connections/domain/config/oauth-providers.config';
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
 import { OAuthModelDiscoveryService } from '@/server/lilka/oauth-connections/domain/services/oauth-model-discovery.service';
 import { ModelEntity } from '../entities/model.entity';
@@ -41,7 +41,7 @@ export class QueryModelsUseCase {
 
       const providerKey = connection.providerName.replace('-account', '');
       const config = getOAuthConfig(providerKey);
-      if (!config) continue;
+      if (!config || !isLlmSubscriptionOAuthProvider(config)) continue;
 
       const lastSyncAt = this.lastAccountModelSyncByProvider.get(connection.providerName) ?? 0;
       if (now - lastSyncAt < ACCOUNT_MODEL_SYNC_TTL_MS) continue;
