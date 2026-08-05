@@ -36,6 +36,7 @@ import { ConversationCompactionRepository } from './domain/repositories/conversa
 import { ConversationGenerationRunRepository } from './domain/repositories/conversation-generation-run.repository';
 import { MessagesRepository } from './domain/repositories/messages.repository';
 import { AgentCapabilityResolverService } from './domain/services/agent-capability-resolver.service';
+import { AcpWarmSessionService } from './domain/services/acp-warm-session.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
 import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
 import { ConversationGenerationBootstrapService } from './domain/services/conversation-generation-bootstrap.service';
@@ -122,6 +123,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     PromptDirectiveResolverService,
     ToolSetBuilderService,
     AgentCapabilityResolverService,
+    AcpWarmSessionService,
     AiStreamMapper,
     AiStreamLogRedactorService,
     MessageRouter,
@@ -139,6 +141,6 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
   ],
-  exports: [GenerateTaskStepMessageUseCase, MessageQueryService, ConversationGenerationRunService, AgentCapabilityResolverService],
+  exports: [GenerateTaskStepMessageUseCase, MessageQueryService, ConversationGenerationRunService, AgentCapabilityResolverService, AcpWarmSessionService],
 })
 export class MessagesModule {}

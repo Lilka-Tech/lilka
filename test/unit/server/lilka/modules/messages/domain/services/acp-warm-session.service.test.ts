@@ -1,0 +1,77 @@
+import { describe, expect, it, mock } from 'bun:test';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
+import type { AcpLiveConnection } from '@/server/lilka/messages/outbound/adapters/acp-live-connection.type';
+import type { AcpDiscoveryResult } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+
+const projectId = '11111111-1111-4111-8111-111111111111' as const;
+const conversationId = '22222222-2222-4222-8222-222222222222' as const;
+const agentId = '33333333-3333-4333-8333-333333333333' as const;
+
+function createPinoLoggerMock() {
+  return {
+    info: mock(() => {}),
+    warn: mock(() => {}),
+    error: mock(() => {}),
+  };
+}
+
+function createFakeConnection(discovery: AcpDiscoveryResult): AcpLiveConnection {
+  return {
+    acpProcess: { kill: mock(() => {}) } as AcpLiveConnection['acpProcess'],
+    rl: { close: mock(() => {}) } as AcpLiveConnection['rl'],
+    iterator: (async function* () {})(),
+    sessionId: 'sess-1',
+    requestId: { current: 0 },
+    terminals: new Map(),
+    requestContext: { clientCapabilities: {}, terminals: new Map() },
+    orchestrationBridge: null,
+    workspaceBridge: null,
+    stderrOutput: '',
+    discovery,
+    writeRequest: mock(() => ({ jsonrpc: '2.0', id: 0, method: 'noop' })),
+    handleClientRequest: mock(async () => {}),
+  };
+}
+
+describe('AcpWarmSessionService', () => {
+  it('ensure creates a ready warm session and reuses it for the same key', async () => {
+    const discovery: AcpDiscoveryResult = {
+      ok: true,
+      configOptions: [{ id: 'model', name: 'Model', type: 'select', currentValue: 'gpt-4', options: [{ value: 'gpt-4', name: 'GPT-4' }] }],
+      modes: null,
+    };
+    const connection = createFakeConnection(discovery);
+    const openConnection = mock(async () => connection);
+    const closeConnection = mock(async () => {});
+
+    const agent = {
+      id: agentId,
+      acpProvider: { id: 'prov-1', name: 'OpenCode', command: 'opencode', args: [], envData: {} },
+      acpOptions: { model: 'gpt-4' },
+      toolCallPermissions: [],
+    } as unknown as AgentEntity;
+
+    const service = new AcpWarmSessionService(
+      { openConnection, closeConnection, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } as never,
+      { queryAgentById: mock(async () => agent) } as never,
+      { resolve: mock(async () => ({ skills: [] })) } as never,
+      createPinoLoggerMock() as never,
+    );
+
+    const first = await service.ensure({ projectId, conversationId, agentId });
+    const second = await service.ensure({ projectId, conversationId, agentId });
+
+    expect(first.ok).toBe(true);
+    expect(first.status).toBe('ready');
+    expect(first.warmSessionId).toBe(second.warmSessionId);
+    expect(openConnection).toHaveBeenCalledTimes(1);
+
+    const acquired = service.acquire(first.warmSessionId);
+    expect(acquired.sessionId).toBe('sess-1');
+    service.releaseAcquire(first.warmSessionId);
+
+    await service.release(first.warmSessionId);
+    expect(closeConnection).toHaveBeenCalledTimes(1);
+  });
+});

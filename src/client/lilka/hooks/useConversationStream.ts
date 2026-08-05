@@ -56,6 +56,8 @@ export interface UseConversationStreamOptions {
    * remains the history container; this controls which assistant answers now.
    */
   agentId?: string;
+  /** Reuse a server-side warm ACP session for faster time-to-first-token. */
+  warmSessionId?: string | null;
   /** Legacy prop kept optional for older call sites; conversation streams do not use it. */
   taskId?: string;
   /** Workspace context sent to the model and used as default cwd for workspace tools. */
@@ -90,7 +92,7 @@ export interface UseConversationStreamReturn {
  * Tool-call events are displayed in-flight and persisted by the backend on the
  * final assistant message.
  */
-export function useConversationStream({ conversationId, agentId, context }: UseConversationStreamOptions): UseConversationStreamReturn {
+export function useConversationStream({ conversationId, agentId, warmSessionId, context }: UseConversationStreamOptions): UseConversationStreamReturn {
   const utils = trpc.useUtils();
   const conversation = trpc.conversationRouter.queryConversationById.useQuery({ id: conversationId });
 
@@ -131,6 +133,10 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
   const conversationAgentId =
     conversation.data?.kind === ConversationKind.AGENT && typeof conversation.data.targetId === 'string' ? conversation.data.targetId : undefined;
   const resolvedAgentId = agentId ?? conversationAgentId;
+  const warmSessionIdRef = useRef(warmSessionId ?? null);
+  useEffect(() => {
+    warmSessionIdRef.current = warmSessionId ?? null;
+  }, [warmSessionId]);
 
   useEffect(() => {
     projectIdRef.current = typeof conversation.data?.projectId === 'string' ? conversation.data.projectId : null;
@@ -314,6 +320,7 @@ export function useConversationStream({ conversationId, agentId, context }: UseC
             attachments,
             ...(resolvedAgentId ? { agentId: resolvedAgentId } : {}),
             ...(context ? { context } : {}),
+            ...(warmSessionIdRef.current ? { warmSessionId: warmSessionIdRef.current } : {}),
           })
           .then((run) => {
             if (settled) return;

@@ -1,14 +1,18 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
+import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 
 export interface AcpOptionsBarProps {
   agentId: string;
   acpProvider: { id: string; name: string; command: string };
+  discovery: AcpDiscoveryResultResponse | null;
+  warmStatus: AcpWarmSessionStatus;
+  onRefresh: () => void;
 }
 
 const barStyle: CSSProperties = {
@@ -41,70 +45,36 @@ const selectStyle: CSSProperties = {
   maxWidth: 180,
 };
 
+function warmStatusLabel(status: AcpWarmSessionStatus): string {
+  if (status === 'warming') return 'Aquecendo sessão…';
+  if (status === 'ready') return 'Sessão pronta';
+  if (status === 'busy') return 'Gerando resposta…';
+  if (status === 'error') return 'Sessão indisponível';
+  return 'Aguardando sessão…';
+}
+
 /**
- * Renders discovered ACP options (mode/model selects, toggles) inline in the chat space,
- * above the composer. Options are discovered from the ACP provider's handshake and persisted
- * to the agent's `acpOptions` field.
+ * Renders discovered ACP options inline in the chat composer.
+ * Options come from the unified warm session handshake (not ephemeral discover).
  */
-export function AcpOptionsBar({ agentId, acpProvider }: AcpOptionsBarProps) {
+export function AcpOptionsBar({ agentId, acpProvider, discovery, warmStatus, onRefresh }: AcpOptionsBarProps) {
   const utils = trpc.useUtils();
-  const [discovery, setDiscovery] = useState<AcpDiscoveryResultResponse | null>(null);
-  const [isDiscovering, setIsDiscovering] = useState(false);
-  const [options, setOptions] = useState<Record<string, unknown>>({});
-  const discoveredForRef = useRef<string | null>(null);
-
-  // Query the full provider to get args/envData
-  const providerQuery = trpc.acpRouter.queryAcpProviderById.useQuery({ id: acpProvider.id });
-  const fullProvider = providerQuery.data as
-    | { id: string; name: string; command: string; args?: string[]; envData?: Record<string, string> | null }
-    | undefined;
-
-  // Auto-discover on mount / provider change
-  useEffect(() => {
-    if (!fullProvider) return;
-    const key = `${agentId}:${fullProvider.id}`;
-    if (discoveredForRef.current === key) return;
-    discoveredForRef.current = key;
-
-    setIsDiscovering(true);
-    trpcClient.acpRouter.discoverOptions
-      .mutate({
-        acpCommand: fullProvider.command,
-        acpArgs: fullProvider.args?.length ? JSON.stringify(fullProvider.args) : null,
-        acpEnv: fullProvider.envData ? JSON.stringify(fullProvider.envData) : null,
-      })
-      .then((result) => {
-        setDiscovery(result);
-        setIsDiscovering(false);
-      })
-      .catch(() => {
-        setIsDiscovering(false);
-      });
-  }, [agentId, fullProvider]);
-
-  // Load current agent options
   const agentQuery = trpc.agentRouter.queryAgentById.useQuery({ id: agentId });
-  useEffect(() => {
-    if (agentQuery.data?.acpOptions) {
-      setOptions(agentQuery.data.acpOptions as Record<string, unknown>);
-    }
-  }, [agentQuery.data?.acpOptions]);
+  const options = (agentQuery.data?.acpOptions ?? {}) as Record<string, unknown>;
 
   const updateOption = (fieldId: string, value: unknown) => {
     const next = { ...options, [fieldId]: value };
-    setOptions(next);
-    // Persist to agent
     trpcClient.agentRouter.updateAgent
       .mutate({ id: agentId, acpOptions: next })
       .then(() => void utils.agentRouter.queryAgentById.invalidate({ id: agentId }))
       .catch(() => {});
   };
 
-  if (isDiscovering || !fullProvider) {
+  if (warmStatus === 'warming' || warmStatus === 'idle') {
     return (
       <div style={barStyle}>
         <span style={labelStyle}>{acpProvider.name}</span>
-        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Carregando opções…</span>
+        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{warmStatusLabel(warmStatus)}</span>
       </div>
     );
   }
@@ -113,7 +83,7 @@ export function AcpOptionsBar({ agentId, acpProvider }: AcpOptionsBarProps) {
     return (
       <div style={barStyle}>
         <span style={labelStyle}>{acpProvider.name}</span>
-        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Aguardando descoberta de opções…</span>
+        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Aguardando opções…</span>
       </div>
     );
   }
@@ -122,23 +92,21 @@ export function AcpOptionsBar({ agentId, acpProvider }: AcpOptionsBarProps) {
     return (
       <div style={barStyle}>
         <span style={labelStyle}>{acpProvider.name}</span>
-        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Opções indisponíveis</span>
+        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{warmStatusLabel('error')}</span>
+        <Button variant="ghost" size="sm" onClick={onRefresh}>
+          Tentar novamente
+        </Button>
       </div>
     );
   }
 
   const hasOptions = discovery.configOptions.length > 0 || discovery.modes;
-  if (!hasOptions) {
-    return (
-      <div style={barStyle}>
-        <span style={labelStyle}>{acpProvider.name}</span>
-      </div>
-    );
-  }
 
   return (
     <div style={barStyle}>
       <span style={labelStyle}>{acpProvider.name}</span>
+      <span style={{ fontSize: 10, color: 'var(--lk-fg-3)' }}>{warmStatusLabel(warmStatus)}</span>
+      {!hasOptions && null}
       {discovery.modes && (
         <select
           aria-label="Modo da sessão"
@@ -183,30 +151,7 @@ export function AcpOptionsBar({ agentId, acpProvider }: AcpOptionsBarProps) {
           </select>
         );
       })}
-      <Button
-        variant="ghost"
-        size="sm"
-        iconOnly
-        leftIcon={<Icon name="Refresh" size="sm" />}
-        title="Redescobrir opções do ACP"
-        onClick={() => {
-          if (!fullProvider) return;
-          discoveredForRef.current = null;
-          setDiscovery(null);
-          setIsDiscovering(true);
-          trpcClient.acpRouter.discoverOptions
-            .mutate({
-              acpCommand: fullProvider.command,
-              acpArgs: fullProvider.args?.length ? JSON.stringify(fullProvider.args) : null,
-              acpEnv: fullProvider.envData ? JSON.stringify(fullProvider.envData) : null,
-            })
-            .then((result) => {
-              setDiscovery(result);
-              setIsDiscovering(false);
-            })
-            .catch(() => setIsDiscovering(false));
-        }}
-      />
+      <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="Refresh" size="sm" />} title="Reconectar sessão ACP" onClick={onRefresh} />
     </div>
   );
 }

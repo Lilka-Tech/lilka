@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -15,8 +15,10 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../../domain/entities/message.entity';
+import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
+import { AcpSessionUpdateMapper } from './acp-session-update.mapper';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
 
 type JsonRpcRequest = {
@@ -26,14 +28,7 @@ type JsonRpcRequest = {
   params?: Record<string, unknown>;
 };
 
-type JsonRpcMessage = {
-  jsonrpc?: string;
-  id?: number;
-  method?: string;
-  params?: Record<string, unknown>;
-  result?: unknown;
-  error?: unknown;
-};
+type JsonRpcMessage = JsonRpcMessageType;
 
 export type AcpClientCapabilities = {
   fs?: { readTextFile?: boolean; writeTextFile?: boolean };
@@ -91,22 +86,19 @@ export type AcpDiscoveryResult = {
 
 type AcpTerminalExitStatus = { exitCode: number | null; signal: string | null };
 
-type AcpTerminalHandle = {
-  child: ChildProcess;
-  output: string[];
-  truncated: boolean;
-  exitStatus: AcpTerminalExitStatus | null;
-  outputByteLimit: number;
-};
-
-type AcpIncomingRequestContext = {
-  clientCapabilities: AcpClientCapabilities;
-  workspaceCwd?: string;
-  sessionId?: string;
-  terminals: Map<string, AcpTerminalHandle>;
-};
-
 const TERMINAL_METHODS = new Set(['terminal/create', 'terminal/output', 'terminal/wait_for_exit', 'terminal/kill', 'terminal/release']);
+
+export type OpenAcpConnectionParams = {
+  agent: AgentEntity;
+  workspaceCwd?: string;
+  abortSignal?: AbortSignal;
+  skills?: SkillWithFiles[];
+  permittedMcps?: AcpPermittedMcp[];
+  orchestration?: AcpOrchestrationSession;
+  acpCommand?: string | null;
+  acpArgs?: string | null;
+  acpEnv?: string | null;
+};
 
 @Injectable()
 export class AcpStreamAdapter {
@@ -131,8 +123,89 @@ export class AcpStreamAdapter {
     acpCommand?: string | null;
     acpArgs?: string | null;
     acpEnv?: string | null;
+    connection?: AcpLiveConnection;
+    keepAlive?: boolean;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    const { agent, history, userPrompt, workspaceCwd, abortSignal, skills = [], permittedMcps = [], memoryContext = '', orchestration } = params;
+    const {
+      agent,
+      history,
+      userPrompt,
+      abortSignal,
+      skills = [],
+      memoryContext = '',
+      orchestration,
+      connection: existingConnection,
+      keepAlive = false,
+    } = params;
+
+    const connection =
+      existingConnection ??
+      (await this.openConnection({
+        agent,
+        workspaceCwd: params.workspaceCwd,
+        abortSignal,
+        skills,
+        permittedMcps: params.permittedMcps ?? [],
+        orchestration,
+        acpCommand: params.acpCommand,
+        acpArgs: params.acpArgs,
+        acpEnv: params.acpEnv,
+      }));
+
+    const streamParts: StoredStreamPart[] = [];
+    let accumulatedText = '';
+
+    try {
+      const promptText = `${this.buildSystemPreamble(agent, skills, memoryContext, Boolean(connection.orchestrationBridge))}${this.buildPrompt(history, userPrompt)}`;
+      const promptRequest = connection.writeRequest('session/prompt', {
+        sessionId: connection.sessionId,
+        prompt: [{ type: 'text', text: promptText }],
+      });
+
+      for await (const chunk of this.readPromptTurn(connection.iterator, promptRequest, connection.handleClientRequest)) {
+        streamParts.push(chunk);
+        if (chunk.type === 'text-delta') accumulatedText += chunk.text;
+        yield chunk;
+      }
+
+      for (const intent of connection.orchestrationBridge?.drain() ?? []) {
+        const toolCallId = `acp-orchestration-${randomUUID()}`;
+        const callChunk: MessageStreamChunk = { type: 'tool-call', toolCallId, toolName: intent.toolName, input: intent.input };
+        const resultChunk: MessageStreamChunk = {
+          type: 'tool-result',
+          toolCallId,
+          toolName: intent.toolName,
+          output: intent.result,
+        };
+        streamParts.push(callChunk, resultChunk);
+        yield callChunk;
+        yield resultChunk;
+      }
+
+      if (!keepAlive) {
+        connection.writeRequest('session/close', { sessionId: connection.sessionId });
+      }
+      yield { type: 'finish', finishReason: 'stop' };
+    } finally {
+      this.cleanupTerminals(connection.terminals);
+      if (!keepAlive) {
+        await this.closeConnection(connection, { closeSession: false, killProcess: true });
+      }
+    }
+
+    if (connection.stderrOutput.trim()) {
+      this.logger.warn(`ACP stderr: ${connection.stderrOutput.trim()}`);
+    }
+
+    return {
+      text: accumulatedText,
+      streamParts,
+      finishReason: 'stop',
+    };
+  }
+
+  async openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
+    const { agent, workspaceCwd, abortSignal, permittedMcps = [], orchestration } = params;
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
       command: params.acpCommand ?? undefined,
       args: params.acpArgs ?? undefined,
@@ -140,20 +213,18 @@ export class AcpStreamAdapter {
     });
     const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
     const iterator = rl[Symbol.asyncIterator]();
-    const streamParts: StoredStreamPart[] = [];
-    let requestId = 0;
-    let accumulatedText = '';
-    let stderrOutput = '';
-
+    const requestId = { current: 0 };
+    const stderrOutput = { value: '' };
     const terminals = new Map<string, AcpTerminalHandle>();
     const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? []);
     const requestContext: AcpIncomingRequestContext = { clientCapabilities, workspaceCwd, terminals };
     const orchestrationBridge = orchestration ? new AcpOrchestrationBridge(orchestration) : null;
+    const workspaceBridge = this.createWorkspaceBridge(agent, clientCapabilities);
 
     const writeRequest = (method: string, requestParams: Record<string, unknown>): JsonRpcRequest => {
       const request: JsonRpcRequest = {
         jsonrpc: '2.0',
-        id: requestId++,
+        id: requestId.current++,
         method,
         params: requestParams,
       };
@@ -177,86 +248,85 @@ export class AcpStreamAdapter {
       this.handleIncomingClientRequest(message, requestContext, writeResult, writeMethodNotFound, writeError);
 
     acpProcess.stderr.on('data', (chunk: Buffer) => {
-      stderrOutput += chunk.toString();
+      stderrOutput.value += chunk.toString();
     });
 
-    const workspaceBridge = this.createWorkspaceBridge(agent, clientCapabilities);
+    const initializeRequest = writeRequest('initialize', {
+      protocolVersion: 1,
+      clientCapabilities,
+      clientInfo: {
+        name: 'lilka',
+        title: 'Lilka',
+        version: '0.0.0',
+      },
+    });
+    await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
 
-    try {
-      const initializeRequest = writeRequest('initialize', {
-        protocolVersion: 1,
-        clientCapabilities,
-        clientInfo: {
-          name: 'lilka',
-          title: 'Lilka',
-          version: '0.0.0',
-        },
-      });
-      await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
+    const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
+    const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
+    const sessionRequest = writeRequest('session/new', {
+      cwd: workspaceCwd || process.cwd(),
+      mcpServers: [...this.buildMcpServers(permittedMcps), ...(orchestrationMcp ? [orchestrationMcp] : []), ...(workspaceMcp ? [workspaceMcp] : [])],
+    });
+    const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest);
+    const sessionId = this.extractSessionId(sessionResult);
+    requestContext.sessionId = sessionId;
 
-      const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
-      const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
-      const sessionRequest = writeRequest('session/new', {
-        cwd: workspaceCwd || process.cwd(),
-        mcpServers: [...this.buildMcpServers(permittedMcps), ...(orchestrationMcp ? [orchestrationMcp] : []), ...(workspaceMcp ? [workspaceMcp] : [])],
-      });
-      const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest);
-      const sessionId = this.extractSessionId(sessionResult);
-      requestContext.sessionId = sessionId;
+    await this.applySavedAcpOptions({
+      sessionId,
+      sessionResult,
+      acpOptions: agent.acpOptions,
+      writeRequest,
+      readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
+    });
 
-      await this.applySavedAcpOptions({
-        sessionId,
-        sessionResult,
-        acpOptions: agent.acpOptions,
-        writeRequest,
-        readUntilResponse: (request) => this.readUntilResponse(iterator, request, handleClientRequest),
-      });
-
-      const promptText = `${this.buildSystemPreamble(agent, skills, memoryContext, Boolean(orchestrationBridge))}${this.buildPrompt(history, userPrompt)}`;
-      const promptRequest = writeRequest('session/prompt', {
-        sessionId,
-        prompt: [{ type: 'text', text: promptText }],
-      });
-
-      for await (const chunk of this.readPromptTurn(iterator, promptRequest, handleClientRequest)) {
-        streamParts.push(chunk);
-        if (chunk.type === 'text-delta') accumulatedText += chunk.text;
-        yield chunk;
-      }
-
-      for (const intent of orchestrationBridge?.drain() ?? []) {
-        const toolCallId = `acp-orchestration-${randomUUID()}`;
-        const callChunk: MessageStreamChunk = { type: 'tool-call', toolCallId, toolName: intent.toolName, input: intent.input };
-        const resultChunk: MessageStreamChunk = {
-          type: 'tool-result',
-          toolCallId,
-          toolName: intent.toolName,
-          output: intent.result,
-        };
-        streamParts.push(callChunk, resultChunk);
-        yield callChunk;
-        yield resultChunk;
-      }
-
-      acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: requestId++, method: 'session/close', params: { sessionId } })}\n`);
-      yield { type: 'finish', finishReason: 'stop' };
-    } finally {
-      this.cleanupTerminals(terminals);
-      await orchestrationBridge?.close();
-      await workspaceBridge?.close();
-      rl.close();
-      acpProcess.kill();
-    }
-
-    if (stderrOutput.trim()) {
-      this.logger.warn(`ACP stderr: ${stderrOutput.trim()}`);
-    }
+    const discovery: AcpDiscoveryResult = {
+      ok: true,
+      error: null,
+      configOptions: this.parseConfigOptions(sessionResult),
+      modes: this.parseSessionModes(sessionResult),
+    };
 
     return {
-      text: accumulatedText,
-      streamParts,
-      finishReason: 'stop',
+      acpProcess,
+      rl,
+      iterator,
+      sessionId,
+      requestId,
+      terminals,
+      requestContext,
+      orchestrationBridge,
+      workspaceBridge,
+      stderrOutput: stderrOutput.value,
+      discovery,
+      writeRequest,
+      handleClientRequest,
     };
+  }
+
+  async closeConnection(connection: AcpLiveConnection, options: { closeSession?: boolean; killProcess?: boolean } = {}): Promise<void> {
+    const closeSession = options.closeSession ?? true;
+    const killProcess = options.killProcess ?? true;
+
+    if (closeSession) {
+      try {
+        connection.writeRequest('session/close', { sessionId: connection.sessionId });
+      } catch {
+        /* process may already be gone */
+      }
+    }
+
+    this.cleanupTerminals(connection.terminals);
+    await connection.orchestrationBridge?.close();
+    await connection.workspaceBridge?.close();
+    connection.rl.close();
+    if (killProcess) {
+      connection.acpProcess.kill();
+    }
+  }
+
+  toDiscoveryResult(connection: AcpLiveConnection): AcpDiscoveryResult {
+    return connection.discovery;
   }
 
   private async readUntilResponse(
@@ -287,6 +357,8 @@ export class AcpStreamAdapter {
     request: JsonRpcRequest,
     handleClientRequest: (message: JsonRpcMessage) => Promise<void>,
   ): AsyncGenerator<MessageStreamChunk> {
+    const sessionUpdateMapper = new AcpSessionUpdateMapper((value) => this.extractText(value));
+
     while (true) {
       const next = await iterator.next();
       if (next.done) throw new Error('ACP process exited before session/prompt completed');
@@ -299,8 +371,9 @@ export class AcpStreamAdapter {
       }
 
       if (message.method === 'session/update') {
-        const text = this.extractTextDelta(message.params?.update);
-        if (text) yield { type: 'text-delta', text };
+        for (const chunk of sessionUpdateMapper.map(message.params?.update)) {
+          yield chunk;
+        }
         continue;
       }
 
@@ -825,16 +898,8 @@ export class AcpStreamAdapter {
     try {
       return JSON.parse(line) as JsonRpcMessage;
     } catch {
-      return {
-        jsonrpc: '2.0',
-        method: 'session/update',
-        params: {
-          update: {
-            sessionUpdate: 'agent_message_chunk',
-            content: { type: 'text', text: line },
-          },
-        },
-      };
+      this.logger.debug(`ACP stdout non-JSON line ignored: ${line.slice(0, 200)}`);
+      return null;
     }
   }
 
@@ -843,13 +908,6 @@ export class AcpStreamAdapter {
       return result.sessionId;
     }
     throw new Error(`ACP session/new response did not include sessionId: ${JSON.stringify(result)}`);
-  }
-
-  private extractTextDelta(update: unknown): string {
-    if (!update || typeof update !== 'object') return '';
-    const candidate = update as Record<string, unknown>;
-    if (candidate.sessionUpdate !== 'agent_message_chunk' && candidate.sessionUpdate !== 'agent_message_delta') return '';
-    return this.extractText(candidate.content);
   }
 
   private extractText(value: unknown): string {

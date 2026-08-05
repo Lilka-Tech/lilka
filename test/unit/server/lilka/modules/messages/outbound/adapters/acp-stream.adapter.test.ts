@@ -407,6 +407,47 @@ describe('AcpStreamAdapter', () => {
     expect(text.indexOf('[Memory context]')).toBeLessThan(text.indexOf('user: go'));
   });
 
+  it('maps agent_thought and agent_message session updates to separate stream chunk types', async () => {
+    const { process } = createScriptedAgent([
+      respondOk(),
+      respondSessionNew(),
+      (msg, write, ctx) => {
+        ctx.promptId = msg.id;
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: 's1',
+            update: {
+              sessionUpdate: 'agent_thought_chunk',
+              messageId: 'thought-1',
+              content: { type: 'text', text: 'Vou verificar os MCPs disponíveis via' },
+            },
+          },
+        });
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: 's1',
+            update: {
+              sessionUpdate: 'agent_message_chunk',
+              messageId: 'msg-1',
+              content: { type: 'text', text: 'Aqui estão os MCPs disponíveis:' },
+            },
+          },
+        });
+        write({ jsonrpc: '2.0', id: ctx.promptId, result: {} });
+      },
+    ]);
+    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+
+    const { chunks } = await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'list mcps' }));
+
+    expect(chunks).toContainEqual({ type: 'reasoning-delta', text: 'Vou verificar os MCPs disponíveis via' });
+    expect(chunks).toContainEqual({ type: 'text-delta', text: 'Aqui estão os MCPs disponíveis:' });
+  });
+
   it('omits the [Memory context] section entirely when no memory context is provided', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);

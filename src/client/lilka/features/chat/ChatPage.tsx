@@ -7,9 +7,11 @@ import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/Globa
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
+import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
@@ -549,9 +551,21 @@ function ActiveChatPane({
         agent ??
         (conversationTargetId ? { id: conversationTargetId, name: resolvedAgentName ?? 'Agente' } : null))
       : null;
+  const acpProvider = selectedAssistant && isAcpAgent(selectedAssistant as ChatAgent) ? ((selectedAssistant as ChatAgent).acpProvider ?? null) : null;
+  const warmAgentId = selectedAssistant?.id ?? null;
+  const projectId = projectScope?.projectId ?? conversation.projectId ?? null;
+  const workspaceCwd = projectScope?.project.localFolderPath ?? undefined;
+  const acpWarm = useAcpWarmSession({
+    projectId,
+    conversationId: conversation.id,
+    agentId: warmAgentId,
+    workspaceCwd,
+    enabled: Boolean(acpProvider && warmAgentId && projectId),
+  });
   const { messages, streaming, send, error, isLoading } = useConversationStream({
     conversationId: conversation.id,
     agentId: conversation.kind === ConversationKind.AGENT ? selectedAssistant?.id : conversationTargetId,
+    warmSessionId: acpWarm.warmSessionId,
     taskId,
   });
   const canManageAgent = conversation.kind === ConversationKind.AGENT && agent ? !isBuiltInChatAgent(agent) : false;
@@ -723,8 +737,11 @@ function ActiveChatPane({
         agents={agents}
         selectedAgentId={selectedAgentId}
         onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
-        acpProvider={(selectedAssistant as ChatAgent)?.acpProvider ?? null}
-        acpAgentId={selectedAssistant?.id ?? null}
+        acpProvider={acpProvider}
+        acpAgentId={warmAgentId}
+        acpDiscovery={acpWarm.discovery}
+        acpWarmStatus={streaming ? 'busy' : acpWarm.status}
+        onAcpRefresh={acpWarm.refresh}
       />
     </div>
   );

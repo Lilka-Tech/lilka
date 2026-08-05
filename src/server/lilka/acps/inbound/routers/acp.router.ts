@@ -1,5 +1,6 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import type { AcpProviderEntity } from '../../domain/entities/acp-provider.entity';
 import { CreateAcpProviderUseCase } from '../../domain/use-cases/create-acp-provider.use-case';
@@ -13,9 +14,12 @@ import { UpdateAcpProviderUseCase } from '../../domain/use-cases/update-acp-prov
 import type {
   AcpDiscoveryResultResponse,
   AcpRegistryCatalogResponse,
+  AcpWarmSessionIdInput,
+  AcpWarmSessionResponse,
   CreateAcpProviderInput,
   DeleteAcpProviderInput,
   DiscoverAcpOptionsInput,
+  EnsureAcpWarmSessionInput,
   InstallFromRegistryInput,
   QueryAcpProviderByIdInput,
   TestAcpProviderInput,
@@ -27,11 +31,15 @@ import {
   AcpProviderListResponseSchema,
   AcpProviderResponseSchema,
   AcpRegistryCatalogResponseSchema,
+  AcpWarmSessionIdSchema,
+  AcpWarmSessionResponseSchema,
   CreateAcpProviderSchema,
   DeleteAcpProviderSchema,
   DiscoverAcpOptionsSchema,
+  EnsureAcpWarmSessionSchema,
   InstallFromRegistrySchema,
   QueryAcpProviderByIdSchema,
+  ReleaseAcpWarmSessionResponseSchema,
   TestAcpProviderResponseSchema,
   TestAcpProviderSchema,
   UpdateAcpProviderSchema,
@@ -51,6 +59,7 @@ export class AcpRouter {
     private readonly installFromRegistryUseCase: InstallFromRegistryUseCase,
     private readonly testAcpProviderUseCase: TestAcpProviderUseCase,
     private readonly acpStream: AcpStreamAdapter,
+    private readonly acpWarmSession: AcpWarmSessionService,
   ) {}
 
   @Query({
@@ -147,5 +156,33 @@ export class AcpRouter {
     );
 
     return result;
+  }
+
+  @Mutation({
+    input: EnsureAcpWarmSessionSchema,
+    output: AcpWarmSessionResponseSchema,
+  })
+  async ensureWarmSession(@Input() data: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionResponse> {
+    this.logger.info(`Ensuring ACP warm session: ${JSON.stringify({ projectId: data.projectId, conversationId: data.conversationId, agentId: data.agentId })}`);
+    return this.acpWarmSession.ensure(data);
+  }
+
+  @Mutation({
+    input: AcpWarmSessionIdSchema,
+    output: ReleaseAcpWarmSessionResponseSchema,
+  })
+  async releaseWarmSession(@Input() data: AcpWarmSessionIdInput): Promise<{ ok: boolean }> {
+    this.logger.info(`Releasing ACP warm session warmSessionId="${data.warmSessionId}"`);
+    await this.acpWarmSession.release(data.warmSessionId);
+    return { ok: true };
+  }
+
+  @Mutation({
+    input: AcpWarmSessionIdSchema,
+    output: ReleaseAcpWarmSessionResponseSchema,
+  })
+  async heartbeatWarmSession(@Input() data: AcpWarmSessionIdInput): Promise<{ ok: boolean }> {
+    this.acpWarmSession.heartbeat(data.warmSessionId);
+    return { ok: true };
   }
 }

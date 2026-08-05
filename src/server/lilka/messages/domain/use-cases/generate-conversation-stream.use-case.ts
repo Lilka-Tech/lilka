@@ -25,6 +25,7 @@ import { ConversationContract } from '../contracts/conversation.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
+import { AcpWarmSessionService } from '../services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
@@ -53,6 +54,7 @@ export class GenerateConversationStreamUseCase {
     private readonly memoryContext: MemoryContextContract,
     private readonly moduleRef: ModuleRef,
     private readonly capabilityResolver: AgentCapabilityResolverService,
+    private readonly acpWarmSession: AcpWarmSessionService,
     @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -69,6 +71,7 @@ export class GenerateConversationStreamUseCase {
     uploadedAttachmentParts?: ParsedUserPrompt[];
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
+    warmSessionId?: UUID;
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
     this.logger.info(
       `Generating conversation message stream: ${JSON.stringify({
@@ -194,41 +197,108 @@ export class GenerateConversationStreamUseCase {
         }
 
         let lastAcpError: unknown;
-        for (const [acpIndex, acpProvider] of acpProviders.entries()) {
+        let warmConnection: ReturnType<AcpWarmSessionService['acquire']> | undefined;
+        let warmSessionHeld = false;
+        if (input.warmSessionId) {
           try {
-            if (acpIndex > 0) {
-              // Emit fallback notification
-              yield { type: 'provider-fallback' as const, from: acpProviders[acpIndex - 1].name, to: acpProvider.name, providerType: 'acp' as const };
-            }
-            resultStream = this.acpStream.generateStream({
-              agent,
-              history,
-              userPrompt: input.userPrompt,
-              workspaceCwd: input.context?.currentPath,
-              abortSignal: input.abortSignal,
-              skills,
-              permittedMcps: this.resolvePermittedMcps(agent),
-              memoryContext,
-              // Override the ACP command/args/env from the provider
-              acpCommand: acpProvider.command,
-              acpArgs: acpProvider.args?.length ? JSON.stringify(acpProvider.args) : null,
-              acpEnv: acpProvider.envData ? JSON.stringify(acpProvider.envData) : null,
-            });
-            break; // success — exit the loop
+            warmConnection = this.acpWarmSession.acquire(input.warmSessionId);
+            warmSessionHeld = true;
           } catch (error) {
-            lastAcpError = error;
-            if (acpIndex < acpProviders.length - 1 && this.isAcpRetryableError(error)) {
-              this.logger.warn(
-                `[stream:acp-fallback] agent="${agent.name}" failedProvider="${acpProvider.name}" nextProvider="${acpProviders[acpIndex + 1].name}" reason="${error instanceof Error ? error.message : String(error)}"`,
-              );
-              continue;
-            }
-            throw error;
+            this.logger.warn(`ACP warm session unavailable, falling back to ephemeral spawn: ${this.errorMessage(error)}`);
           }
         }
 
-        if (!resultStream) {
-          throw lastAcpError instanceof Error ? lastAcpError : new Error('All ACP providers failed');
+        try {
+          for (const [acpIndex, acpProvider] of acpProviders.entries()) {
+            try {
+              if (acpIndex > 0) {
+                yield { type: 'provider-fallback' as const, from: acpProviders[acpIndex - 1].name, to: acpProvider.name, providerType: 'acp' as const };
+              }
+              resultStream = this.acpStream.generateStream({
+                agent,
+                history,
+                userPrompt: input.userPrompt,
+                workspaceCwd: input.context?.currentPath,
+                abortSignal: input.abortSignal,
+                skills,
+                permittedMcps: this.resolvePermittedMcps(agent),
+                memoryContext,
+                acpCommand: acpProvider.command,
+                acpArgs: acpProvider.args?.length ? JSON.stringify(acpProvider.args) : null,
+                acpEnv: acpProvider.envData ? JSON.stringify(acpProvider.envData) : null,
+                connection: warmConnection,
+                keepAlive: Boolean(warmConnection),
+              });
+              break;
+            } catch (error) {
+              lastAcpError = error;
+              if (input.warmSessionId && warmSessionHeld) {
+                this.acpWarmSession.invalidate(input.warmSessionId, this.errorMessage(error));
+                warmSessionHeld = false;
+                warmConnection = undefined;
+              }
+              if (acpIndex < acpProviders.length - 1 && this.isAcpRetryableError(error)) {
+                this.logger.warn(
+                  `[stream:acp-fallback] agent="${agent.name}" failedProvider="${acpProvider.name}" nextProvider="${acpProviders[acpIndex + 1].name}" reason="${error instanceof Error ? error.message : String(error)}"`,
+                );
+                continue;
+              }
+              throw error;
+            }
+          }
+
+          if (!resultStream) {
+            throw lastAcpError instanceof Error ? lastAcpError : new Error('All ACP providers failed');
+          }
+
+          const generation = yield* this.streamCollector.forward(
+            resultStream,
+            (chunk) => {
+              if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error' || chunk.type === 'reasoning-delta') {
+                partialStreamParts.push(chunk as StoredStreamPart);
+              }
+            },
+            (text) => {
+              partialText += text;
+            },
+          );
+
+          if (generation.usage && agent.model) {
+            generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
+              inputTokens: generation.usage.inputTokens,
+              outputTokens: generation.usage.outputTokens,
+              pricePerMTokensIn: agent.model.pricePerMTokensIn,
+              pricePerMTokensOut: agent.model.pricePerMTokensOut,
+            });
+            generation.usage.contextWindow = agent.model.contextWindow ?? undefined;
+          }
+
+          await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
+          assistantPersisted = true;
+
+          this.fireConversationEndTrigger(conversationId);
+
+          await this.conversationService.touch(conversationId);
+
+          const generatedTitle = await titlePromise;
+
+          if (generatedTitle) {
+            yield { type: 'conversation-title-updated', conversationId, title: generatedTitle };
+          }
+
+          this.logger.info(
+            `Generated conversation message stream: ${JSON.stringify({
+              conversationId,
+              textLength: generation.text.length,
+              streamParts: generation.streamParts.length,
+            })}`,
+          );
+
+          return generation.text;
+        } finally {
+          if (input.warmSessionId && warmSessionHeld) {
+            this.acpWarmSession.releaseAcquire(input.warmSessionId);
+          }
         }
       } else {
         if (!agent.model) throw new Error(`Agent ${agent.id} has no model configured`);
