@@ -13,7 +13,7 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-import { AcpProviderListResponseSchema, AcpRegistryCatalogResponseSchema, QueryAcpProviderByIdSchema, AcpProviderResponseSchema, CreateAcpProviderSchema, UpdateAcpProviderSchema, DeleteAcpProviderSchema, InstallFromRegistrySchema, TestAcpProviderSchema, TestAcpProviderResponseSchema, DiscoverAcpOptionsSchema, AcpDiscoveryResultResponseSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
+import { AcpProviderListResponseSchema, AcpRegistryCatalogResponseSchema, QueryAcpProviderByIdSchema, AcpProviderResponseSchema, CreateAcpProviderSchema, UpdateAcpProviderSchema, DeleteAcpProviderSchema, InstallFromRegistrySchema, TestAcpProviderSchema, TestAcpProviderResponseSchema, DiscoverAcpOptionsSchema, AcpDiscoveryResultResponseSchema, EnsureAcpWarmSessionSchema, AcpWarmSessionResponseSchema, AcpWarmSessionIdSchema, ReleaseAcpWarmSessionResponseSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
 import { AgencyListResponseSchema, QueryAgencyByIdSchema, AgencyResponseSchema, UpdateAgencySchema, DeleteAgencySchema, DeleteAgencyResponseSchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { QueryAgencyVersionsByAgencyIdSchema, AgencyVersionListResponseSchema, QueryAgencyVersionByIdSchema, AgencyVersionResponseSchema, SetCurrentAgencyVersionSchema, SaveAsNewAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
@@ -89,6 +89,18 @@ const appRouter = t.router({
     discoverOptions: publicProcedure
       .input(DiscoverAcpOptionsSchema)
       .output(AcpDiscoveryResultResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    ensureWarmSession: publicProcedure
+      .input(EnsureAcpWarmSessionSchema)
+      .output(AcpWarmSessionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    releaseWarmSession: publicProcedure
+      .input(AcpWarmSessionIdSchema)
+      .output(ReleaseAcpWarmSessionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    heartbeatWarmSession: publicProcedure
+      .input(AcpWarmSessionIdSchema)
+      .output(ReleaseAcpWarmSessionResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   agencyRouter: t.router({

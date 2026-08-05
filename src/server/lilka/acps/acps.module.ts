@@ -1,5 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { AcpProcessManager } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
@@ -19,7 +20,7 @@ import { AcpRouter } from './inbound/routers/acp.router';
 import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.repository.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AcpProviderEntity]), ToolsModule],
+  imports: [TypeOrmModule.forFeature([AcpProviderEntity]), ToolsModule, forwardRef(() => MessagesModule)],
   providers: [
     AcpRouter,
     { provide: AcpProviderRepository, useClass: AcpProviderRepositoryAdapter },

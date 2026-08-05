@@ -7,7 +7,9 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
+import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
+import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 
 export interface ChatComposerAttachment {
   id: string;
@@ -33,6 +35,9 @@ export interface ChatComposerProps {
   onAttachmentsChange?: (attachments: ChatComposerAttachment[]) => void;
   acpProvider?: { id: string; name: string; command: string } | null;
   acpAgentId?: string | null;
+  acpDiscovery?: AcpDiscoveryResultResponse | null;
+  acpWarmStatus?: AcpWarmSessionStatus;
+  onAcpRefresh?: () => void;
 }
 
 function _extractExtension(name: string): string {
@@ -55,6 +60,9 @@ export function ChatComposer({
   onAttachmentsChange,
   acpProvider = null,
   acpAgentId = null,
+  acpDiscovery = null,
+  acpWarmStatus = 'idle',
+  onAcpRefresh,
 }: ChatComposerProps) {
   const [internalText, setInternalText] = useState('');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
@@ -163,7 +171,13 @@ export function ChatComposer({
           )}
           {acpProvider && acpAgentId && (
             <div style={{ marginBottom: 6 }}>
-              <AcpOptionsBar agentId={acpAgentId} acpProvider={acpProvider} />
+              <AcpOptionsBar
+                agentId={acpAgentId}
+                acpProvider={acpProvider}
+                discovery={acpDiscovery}
+                warmStatus={acpWarmStatus}
+                onRefresh={() => onAcpRefresh?.()}
+              />
             </div>
           )}
           <textarea

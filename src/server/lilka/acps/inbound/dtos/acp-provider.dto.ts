@@ -134,3 +134,35 @@ export type InstallFromRegistryInput = z.infer<typeof InstallFromRegistrySchema>
 export type TestAcpProviderInput = z.infer<typeof TestAcpProviderSchema>;
 export type AcpRegistryCatalogResponse = z.infer<typeof AcpRegistryCatalogResponseSchema>;
 export type TestAcpProviderResponse = z.infer<typeof TestAcpProviderResponseSchema>;
+
+// --- ACP warm session (chat surface) ---
+
+export const EnsureAcpWarmSessionSchema = z.object({
+  projectId: UuidSchema,
+  conversationId: UuidSchema,
+  agentId: UuidSchema,
+  workspaceCwd: z.string().optional(),
+});
+
+export const AcpWarmSessionIdSchema = z.object({
+  warmSessionId: UuidSchema,
+});
+
+export const AcpWarmSessionStatusSchema = z.enum(['warming', 'ready', 'busy', 'error']);
+
+export const AcpWarmSessionResponseSchema = z.object({
+  warmSessionId: UuidSchema,
+  status: AcpWarmSessionStatusSchema,
+  ok: z.boolean(),
+  error: z.string().nullable().optional(),
+  configOptions: AcpConfigOptionResponseSchema.array(),
+  modes: AcpSessionModeStateResponseSchema.nullable(),
+});
+
+export const ReleaseAcpWarmSessionResponseSchema = z.object({
+  ok: z.boolean(),
+});
+
+export type EnsureAcpWarmSessionInput = z.infer<typeof EnsureAcpWarmSessionSchema>;
+export type AcpWarmSessionIdInput = z.infer<typeof AcpWarmSessionIdSchema>;
+export type AcpWarmSessionResponse = z.infer<typeof AcpWarmSessionResponseSchema>;

@@ -64,6 +64,7 @@ export const ConversationStreamInputSchema = z.object({
   projectId: UuidSchema.optional(),
   context: WorkspaceContextSchema.optional(),
   attachments: z.array(ConversationStreamAttachmentSchema).max(10).optional(),
+  warmSessionId: UuidSchema.optional(),
 });
 
 export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'completed', 'error', 'cancelled']);

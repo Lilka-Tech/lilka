@@ -95,10 +95,12 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
 
 export function reduceStreamTextDelta(state: StreamUiState, text: string, rawEvent?: Record<string, unknown>): StreamUiState {
   if (!text) return state;
-  state.rawText += text;
+  const delta = extractTextDelta(state, text);
+  if (!delta) return state;
+  state.rawText += delta;
 
   // Incremental strip: only re-process if text contains tag markers, otherwise just append
-  if (text.includes('<') || state.rawText.includes('<think')) {
+  if (delta.includes('<') || state.rawText.includes('<think')) {
     const previousLength = state.text.length;
     state.text = stripInlineReasoningTags(state.rawText);
     appendTextPart(
@@ -108,8 +110,8 @@ export function reduceStreamTextDelta(state: StreamUiState, text: string, rawEve
       getPartStepName(rawEvent) ?? state.currentStepName,
     );
   } else {
-    state.text += text;
-    appendTextPart(state, text, getPartAgentName(rawEvent) ?? state.currentAgentName, getPartStepName(rawEvent) ?? state.currentStepName);
+    state.text += delta;
+    appendTextPart(state, delta, getPartAgentName(rawEvent) ?? state.currentAgentName, getPartStepName(rawEvent) ?? state.currentStepName);
   }
   return state;
 }
@@ -291,6 +293,14 @@ function closeReasoningPart(state: StreamUiState): void {
   state.currentReasoningPart.isActive = false;
   if (state.currentReasoningPart.text) state.completedReasoning += state.currentReasoningPart.text;
   state.currentReasoningPart = null;
+}
+
+function extractTextDelta(state: StreamUiState, text: string): string {
+  if (!text) return '';
+  const currentText = state.currentTextPart?.text ?? state.text;
+  if (currentText && text.startsWith(currentText)) return text.slice(currentText.length);
+  if (state.text && text.startsWith(state.text)) return text.slice(state.text.length);
+  return text;
 }
 
 function extractReasoningDelta(state: StreamUiState, text: string): string {
