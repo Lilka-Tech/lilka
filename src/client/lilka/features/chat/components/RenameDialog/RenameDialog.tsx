@@ -8,6 +8,11 @@ export interface RenameDialogProps {
   initialValue: string;
   isPending?: boolean;
   errorMessage?: string | null;
+  title?: string;
+  description?: string;
+  inputLabel?: string;
+  cancelLabel?: string;
+  confirmLabel?: string;
   onCancel: () => void;
   onConfirm: (nextTitle: string) => void;
 }
@@ -92,7 +97,19 @@ const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTML
  * conversation. Kept local to the chat feature (the shared ConfirmDialog does
  * not accept a free-form input).
  */
-export function RenameDialog({ isOpen, initialValue, isPending = false, errorMessage = null, onCancel, onConfirm }: RenameDialogProps) {
+export function RenameDialog({
+  isOpen,
+  initialValue,
+  isPending = false,
+  errorMessage = null,
+  title = 'Renomear conversa',
+  description = 'Escolha um título curto para encontrar esta conversa na lista.',
+  inputLabel = 'Novo título da conversa',
+  cancelLabel = 'Manter título atual',
+  confirmLabel = 'Salvar título',
+  onCancel,
+  onConfirm,
+}: RenameDialogProps) {
   const [value, setValue] = useState(initialValue);
   const dialogRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -159,10 +176,10 @@ export function RenameDialog({ isOpen, initialValue, isPending = false, errorMes
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div id="rename-dialog-title" style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)' }}>
-              Renomear conversa
+              {title}
             </div>
             <div id="rename-dialog-help" style={{ marginTop: 3, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
-              Escolha um título curto para encontrar esta conversa na lista.
+              {description}
             </div>
           </div>
           <Button
@@ -183,7 +200,7 @@ export function RenameDialog({ isOpen, initialValue, isPending = false, errorMes
           value={value}
           onChange={(e) => setValue(e.target.value)}
           disabled={isPending}
-          aria-label="Novo título da conversa"
+          aria-label={inputLabel}
           aria-describedby={errorMessage ? 'rename-dialog-error' : 'rename-dialog-help'}
           aria-invalid={errorMessage ? true : undefined}
           style={inputStyle}
@@ -198,10 +215,10 @@ export function RenameDialog({ isOpen, initialValue, isPending = false, errorMes
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
           <Button variant="ghost" size="sm" onClick={onCancel} disabled={isPending} type="button" style={dialogButtonStyle}>
-            Manter título atual
+            {cancelLabel}
           </Button>
           <Button variant="primary" size="sm" disabled={!canConfirm} type="submit" style={dialogButtonStyle}>
-            {isPending ? 'Salvando...' : 'Salvar título'}
+            {isPending ? 'Salvando...' : confirmLabel}
           </Button>
         </div>
       </form>

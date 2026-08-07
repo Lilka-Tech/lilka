@@ -76,7 +76,7 @@ export function ImprovementTriggerInfoCard() {
             <InfoTile
               label="Status do trigger"
               value={automation.cronTrigger ? (automation.triggerActive ? 'Ativo' : 'Pausado') : 'Ausente'}
-              hint={automation.agency ? `Agência ${automation.agency.emoji ?? '✨'} ${automation.agency.name}` : 'Agência não encontrada'}
+              hint={automation.agency ? `Agência ${automation.agency.name}` : 'Agência não encontrada'}
             />
           </div>
 

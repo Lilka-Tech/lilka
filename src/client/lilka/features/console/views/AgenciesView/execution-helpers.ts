@@ -64,6 +64,7 @@ export interface TaskLike {
   dependsOnTaskId?: string | null;
   spawnedByTaskId?: string | null;
   createdAt: string | Date;
+  updatedAt?: string | Date;
 }
 
 export function mapTaskStatus(status: TaskStatus): StatusKind {

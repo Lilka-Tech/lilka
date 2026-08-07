@@ -70,6 +70,7 @@ export interface ContextNavItem {
 
 export interface ContextNavProps {
   items: ContextNavItem[];
+  footerItems?: ContextNavItem[];
   activeId: string;
   onSelect: (id: string) => void;
   ariaLabel?: string;
@@ -79,45 +80,48 @@ export interface ContextNavProps {
 
 // --- Component ---
 
-export function ContextNav({ items, activeId, onSelect, ariaLabel = 'Navegação contextual', footer }: ContextNavProps) {
+export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLabel = 'Navegação contextual', footer }: ContextNavProps) {
+  const renderItem = (item: ContextNavItem) => {
+    const isActive = activeId === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => onSelect(item.id)}
+        style={{ ...itemStyle, ...(isActive ? itemActiveStyle : {}) }}
+        aria-current={isActive ? 'page' : undefined}
+        title={item.label}
+      >
+        <Icon name={item.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+        <span style={{ ...itemLabelStyle, ...(isActive ? itemLabelActiveStyle : {}) }} data-label>
+          {item.label}
+        </span>
+        {item.count !== undefined && item.count > 0 && (
+          <span style={countStyle} data-count>
+            {item.count}
+          </span>
+        )}
+        {item.status === 'running' && (
+          <span role="img" aria-label="Em andamento" title="Em andamento" style={{ display: 'inline-flex', color: 'var(--lk-run)' }}>
+            <Icon name="Refresh" size="sm" style={{ width: 11, height: 11, animation: 'lk-context-nav-spin 0.9s linear infinite' }} />
+          </span>
+        )}
+        {item.status === 'unread' && (
+          <span
+            role="img"
+            aria-label="Atualização não visualizada"
+            title="Atualização não visualizada"
+            style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--lk-info)', flexShrink: 0 }}
+          />
+        )}
+      </button>
+    );
+  };
+
   return (
     <nav style={navStyle} aria-label={ariaLabel} data-context-nav>
-      {items.map((item) => {
-        const isActive = activeId === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelect(item.id)}
-            style={{ ...itemStyle, ...(isActive ? itemActiveStyle : {}) }}
-            aria-current={isActive ? 'page' : undefined}
-            title={item.label}
-          >
-            <Icon name={item.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
-            <span style={{ ...itemLabelStyle, ...(isActive ? itemLabelActiveStyle : {}) }} data-label>
-              {item.label}
-            </span>
-            {item.count !== undefined && item.count > 0 && (
-              <span style={countStyle} data-count>
-                {item.count}
-              </span>
-            )}
-            {item.status === 'running' && (
-              <span role="img" aria-label="Em andamento" title="Em andamento" style={{ display: 'inline-flex', color: 'var(--lk-run)' }}>
-                <Icon name="Refresh" size="sm" style={{ width: 11, height: 11, animation: 'lk-context-nav-spin 0.9s linear infinite' }} />
-              </span>
-            )}
-            {item.status === 'unread' && (
-              <span
-                role="img"
-                aria-label="Atualização não visualizada"
-                title="Atualização não visualizada"
-                style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--lk-info)', flexShrink: 0 }}
-              />
-            )}
-          </button>
-        );
-      })}
+      {items.map(renderItem)}
+      {footerItems.length > 0 && <div style={{ marginTop: 'auto', width: '100%' }}>{footerItems.map(renderItem)}</div>}
       {footer && <div style={{ marginTop: 'auto', width: '100%' }}>{footer}</div>}
     </nav>
   );

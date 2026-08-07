@@ -243,22 +243,8 @@ interface ResolvedExecutionContext {
 
 export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar, onAgencyDeleted }: AgencyKanbanPaneProps) {
   const utils = trpc.useUtils();
-  const {
-    columns,
-    tasks,
-    steps,
-    running,
-    done,
-    errored,
-    isLoading,
-    refetch,
-    retryTask,
-    cancelTask,
-    isActionPending,
-    currentVersionLabel,
-    agencyName,
-    agencyEmoji,
-  } = useAgencyKanban(agencyId, { subscribeToVisibleTasks: true });
+  const { columns, tasks, steps, running, done, errored, isLoading, refetch, retryTask, cancelTask, isActionPending, currentVersionLabel, agencyName } =
+    useAgencyKanban(agencyId, { subscribeToVisibleTasks: true });
 
   const [open, setOpen] = useState<OpenExecutionContext | null>(null);
   const [paneTab, setPaneTab] = useState<AgencyPaneTab>(() => readStoredPaneTab(agencyId));
@@ -350,7 +336,6 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
             <Icon name="Menu" size="sm" />
           </Button>
         )}
-        {agencyEmoji && <span style={{ fontSize: 18 }}>{agencyEmoji}</span>}
         <span
           style={{
             fontSize: 13,

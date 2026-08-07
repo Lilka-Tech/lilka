@@ -2,7 +2,6 @@ import { type CSSProperties, type ReactNode, type RefObject, useId, useMemo, use
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components/molecules/AttachmentPicker';
-import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
@@ -98,7 +97,7 @@ export function AgencyTaskCreateForm({
   const isInlineDock = chatDock || inline;
   const formId = useId();
   const utils = trpc.useUtils();
-  const { agencyName, agencyEmoji, currentVersionLabel, tasks, steps, running, done, errored, refetch } = useAgencyKanban(agencyId, {
+  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored, refetch } = useAgencyKanban(agencyId, {
     subscribeToVisibleTasks: false,
   });
   const [input, setInput] = useState('');
@@ -230,7 +229,6 @@ export function AgencyTaskCreateForm({
     >
       {!isInlineDock && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <EntityIdentityBadge kind="agency" name={agencyName || 'Agência'} emoji={agencyEmoji} size="sm" />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {agencyName || 'Agência'}

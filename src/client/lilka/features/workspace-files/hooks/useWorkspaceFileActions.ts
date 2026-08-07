@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { WorkspaceFileActionSettledHandler, WorkspaceFileEntry } from '../types';
 import { joinWorkspacePath, suggestedDuplicatePath, workspaceFileName, workspaceFileParentPath } from '../workspaceFilePath.helpers';
@@ -42,12 +42,7 @@ async function nextAvailableDuplicatePath(path: string, projectRoot?: string): P
 export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions = {}) {
   const { projectRoot } = options;
   const utils = trpc.useUtils();
-  const writeFileMutation = trpc.filesystemRouter.writeFile.useMutation();
-  const createDirectoryMutation = trpc.filesystemRouter.createDirectory.useMutation();
-  const movePathMutation = trpc.filesystemRouter.movePath.useMutation();
-  const deleteFileMutation = trpc.filesystemRouter.deleteFile.useMutation();
-  const deleteDirectoryMutation = trpc.filesystemRouter.deleteDirectory.useMutation();
-  const copyPathMutation = trpc.filesystemRouter.copyPath.useMutation();
+  const [isRunning, setIsRunning] = useState(false);
 
   const alertUser = useCallback(
     (message: string) => {
@@ -85,50 +80,53 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
   const run = useCallback(
     async (operation: () => Promise<void>) => {
       try {
+        setIsRunning(true);
         await operation();
         await settle();
       } catch (error) {
         alertUser(error instanceof Error ? error.message : String(error));
+      } finally {
+        setIsRunning(false);
       }
     },
     [alertUser, settle],
   );
 
   const rename = useCallback(
-    async (entry: WorkspaceFileEntry) => {
-      const nextName = promptUser('Novo nome', entry.name)?.trim();
+    async (entry: WorkspaceFileEntry, providedName?: string) => {
+      const nextName = (providedName ?? promptUser('Novo nome', entry.name))?.trim();
       if (!nextName || nextName === entry.name) return;
       const destination = joinWorkspacePath(workspaceFileParentPath(entry.path), nextName);
       await run(async () => {
-        await movePathMutation.mutateAsync({ sourcePath: entry.path, destinationPath: destination, projectRoot });
+        await trpcClient.filesystemRouter.movePath.mutate({ sourcePath: entry.path, destinationPath: destination, projectRoot });
         options.onPathMoved?.(entry.path, destination, entry.isDirectory);
       });
     },
-    [movePathMutation, options, promptUser, run, projectRoot],
+    [options, promptUser, run, projectRoot],
   );
 
   const deleteEntry = useCallback(
-    async (entry: WorkspaceFileEntry) => {
+    async (entry: WorkspaceFileEntry, confirmed = false) => {
       const label = entry.isDirectory ? 'pasta' : 'arquivo';
-      if (!confirmUser(`Excluir ${label} "${entry.name}"? Esta ação não pode ser desfeita.`)) return;
+      if (!confirmed && !confirmUser(`Excluir ${label} "${entry.name}"? Esta ação não pode ser desfeita.`)) return;
       await run(async () => {
-        if (entry.isDirectory) await deleteDirectoryMutation.mutateAsync({ path: entry.path, projectRoot });
-        else await deleteFileMutation.mutateAsync({ path: entry.path, projectRoot });
+        if (entry.isDirectory) await trpcClient.filesystemRouter.deleteDirectory.mutate({ path: entry.path, projectRoot });
+        else await trpcClient.filesystemRouter.deleteFile.mutate({ path: entry.path, projectRoot });
         options.onPathDeleted?.(entry.path);
       });
     },
-    [confirmUser, deleteDirectoryMutation, deleteFileMutation, options, run, projectRoot],
+    [confirmUser, options, run, projectRoot],
   );
 
   const duplicate = useCallback(
     async (entry: WorkspaceFileEntry) => {
       const destination = await nextAvailableDuplicatePath(entry.path, projectRoot);
       await run(async () => {
-        await copyPathMutation.mutateAsync({ sourcePath: entry.path, destinationPath: destination, projectRoot });
+        await trpcClient.filesystemRouter.copyPath.mutate({ sourcePath: entry.path, destinationPath: destination, projectRoot });
         options.onPathCreated?.(destination, entry.isDirectory);
       });
     },
-    [copyPathMutation, options, run, projectRoot],
+    [options, run, projectRoot],
   );
 
   const createFile = useCallback(
@@ -138,11 +136,11 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
       if (!name) return;
       const path = joinWorkspacePath(directory.path, name);
       await run(async () => {
-        await writeFileMutation.mutateAsync({ path, content: '', projectRoot });
+        await trpcClient.filesystemRouter.writeFile.mutate({ path, content: '', projectRoot });
         options.onPathCreated?.(path, false);
       });
     },
-    [options, promptUser, run, writeFileMutation, projectRoot],
+    [options, promptUser, run, projectRoot],
   );
 
   const createFolder = useCallback(
@@ -152,11 +150,11 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
       if (!name) return;
       const path = joinWorkspacePath(directory.path, name);
       await run(async () => {
-        await createDirectoryMutation.mutateAsync({ path, projectRoot });
+        await trpcClient.filesystemRouter.createDirectory.mutate({ path, projectRoot });
         options.onPathCreated?.(path, true);
       });
     },
-    [createDirectoryMutation, options, promptUser, run, projectRoot],
+    [options, promptUser, run, projectRoot],
   );
 
   const copyPath = useCallback(
@@ -185,12 +183,6 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
     createFolder,
     copyPath,
     copyName,
-    isRunning:
-      writeFileMutation.isPending ||
-      createDirectoryMutation.isPending ||
-      movePathMutation.isPending ||
-      deleteFileMutation.isPending ||
-      deleteDirectoryMutation.isPending ||
-      copyPathMutation.isPending,
+    isRunning,
   };
 }

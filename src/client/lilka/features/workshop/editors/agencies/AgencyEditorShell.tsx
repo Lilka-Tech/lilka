@@ -62,7 +62,6 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
       resourceType="agencies"
       resourceName={agency.name}
       resourceDescription={agency.description}
-      resourceEmoji={agency.emoji}
       sections={AGENCY_SECTIONS}
       activeSection={validSection}
       onSectionChange={onSectionChange}
