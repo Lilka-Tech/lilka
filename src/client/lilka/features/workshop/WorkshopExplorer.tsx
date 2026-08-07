@@ -8,7 +8,6 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
 import { trpc } from '@/client/lilka/service';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
 const explorerStyle: CSSProperties = {
@@ -422,7 +421,6 @@ function AgencyExplorerList({
           isActive={agency.id === activeResourceId}
           onSelect={onSelectResource}
           badges={[]}
-          emoji={(agency as AgencyResponse & { emoji?: string | null }).emoji}
         />
       ))}
     </div>

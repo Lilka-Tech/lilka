@@ -36,12 +36,13 @@ const kanbanStyle: CSSProperties = {
 export interface AgencyKanbanMonitorPaneProps {
   agencyId: string;
   projectId: string;
+  archived?: boolean;
   onSelectTask: (taskId: string, card: StepExecutionCardData) => void;
   onTaskCreated?: (task: TaskLike) => void;
 }
 
-export function AgencyKanbanMonitorPane({ agencyId, projectId, onSelectTask, onTaskCreated }: AgencyKanbanMonitorPaneProps) {
-  const { columns, steps, isLoading, refetch, agencyName } = useAgencyKanban(agencyId, { subscribeToVisibleTasks: true });
+export function AgencyKanbanMonitorPane({ agencyId, projectId, archived = false, onSelectTask, onTaskCreated }: AgencyKanbanMonitorPaneProps) {
+  const { columns, steps, isLoading, refetch, agencyName } = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived });
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const firstColumnRef = useRef<HTMLElement>(null);
@@ -89,19 +90,21 @@ export function AgencyKanbanMonitorPane({ agencyId, projectId, onSelectTask, onT
         ))}
       </div>
 
-      <div style={taskFormBarStyle}>
-        <AgencyTaskCreateForm
-          agencyId={agencyId}
-          projectId={projectId}
-          inline
-          textareaRef={textareaRef}
-          onLaunchAnimation={triggerLaunchAnimation}
-          onCreated={(task) => {
-            refetch();
-            onTaskCreated?.(task);
-          }}
-        />
-      </div>
+      {!archived && (
+        <div style={taskFormBarStyle}>
+          <AgencyTaskCreateForm
+            agencyId={agencyId}
+            projectId={projectId}
+            inline
+            textareaRef={textareaRef}
+            onLaunchAnimation={triggerLaunchAnimation}
+            onCreated={(task) => {
+              refetch();
+              onTaskCreated?.(task);
+            }}
+          />
+        </div>
+      )}
 
       {flyAnimation && <TaskLaunchFlyAnimation text={flyAnimation.text} from={flyAnimation.from} to={flyAnimation.to} onDone={() => setFlyAnimation(null)} />}
     </section>

@@ -40,7 +40,7 @@ function toHarnessAgency(agency: AgencyResponse): ProjectHarnessAgency {
     id: agency.id,
     name: agency.name,
     description: agency.description ?? null,
-    emoji: agency.emoji ?? null,
+    emoji: null,
     steps: Array.isArray(agency.steps) ? agency.steps : [],
   };
 }

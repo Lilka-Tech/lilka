@@ -21,7 +21,7 @@ export interface AgencyConfigDrawerProps {
 
 /**
  * AgencyConfigDrawer — right-side drawer with the agency config form
- * (name, emoji, description). Reuses the same form logic as
+ * (name and description). Reuses the same form logic as
  * `AgencyConfigTab` from `AgenciesView.tsx`.
  *
  * Requirements: 2.3, 2.4
@@ -49,7 +49,6 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
   const agency = (agencyQuery.data ?? null) as AgencyResponse | null;
 
   const [name, setName] = useState('');
-  const [emoji, setEmoji] = useState('');
   const [description, setDescription] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -66,7 +65,6 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
   useEffect(() => {
     if (!agency) return;
     setName(agency.name);
-    setEmoji(agency.emoji ?? '');
     setDescription(agency.description);
     setErrorMessage(null);
     setSavedMessage(null);
@@ -75,7 +73,6 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
   const handleDiscard = () => {
     if (!agency) return;
     setName(agency.name);
-    setEmoji(agency.emoji ?? '');
     setDescription(agency.description);
     setErrorMessage(null);
     setSavedMessage(null);
@@ -97,7 +94,6 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
     updateAgency.mutate({
       id: agencyId,
       name: trimmedName,
-      emoji: emoji.trim() || null,
       description: trimmedDescription,
     });
   };
@@ -142,11 +138,6 @@ export function AgencyConfigPanel({ agencyId, onSaved, onClose: _onClose, onRequ
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome da agência</span>
               <input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} aria-invalid={errorMessage === 'Nome é obrigatório.'} />
-            </label>
-
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Ícone opcional</span>
-              <input value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={16} style={inputStyle} placeholder="Emoji ou símbolo curto" />
             </label>
 
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

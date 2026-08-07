@@ -11,11 +11,13 @@ import {
 import { type GitStatusEntry, type GitTreeStatus, toRelativePath, useGitStatusDecorations } from '@client/lilka/features/code/hooks/useGitStatusDecorations';
 import { type CSSProperties, type DragEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
+import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import {
   useWorkspaceFileActions,
   WorkspaceFileContextMenu,
@@ -296,6 +298,8 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
   const { preferences, updatePreferences } = useWorkspacePreferences();
   const [pendingHiddenPatterns, setPendingHiddenPatterns] = useState<string[]>([]);
   const [contextMenu, setContextMenu] = useState<{ node: FileNode; x: number; y: number } | null>(null);
+  const [renameTarget, setRenameTarget] = useState<FileNode | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<FileNode | null>(null);
   const codeHiddenFilePatterns = useMemo(
     () => Array.from(new Set([...DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS, ...(preferences.codeHiddenFilePatterns ?? []), ...pendingHiddenPatterns])),
     [pendingHiddenPatterns, preferences.codeHiddenFilePatterns],
@@ -561,10 +565,40 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
             fileActions,
             onHide: hideNode,
             onUnhide: unhideNode,
+            onOpenHtmlInBrowser: (path) => window.dispatchEvent(new CustomEvent('lilka:code:open-html-browser', { detail: { path } })),
+            onRename: setRenameTarget,
+            onDelete: setDeleteTarget,
           })}
           onClose={() => setContextMenu(null)}
         />
       )}
+      <RenameDialog
+        isOpen={Boolean(renameTarget)}
+        initialValue={renameTarget?.name ?? ''}
+        title="Renomear arquivo"
+        description="Informe o novo nome para este arquivo ou pasta."
+        inputLabel="Novo nome"
+        cancelLabel="Cancelar"
+        confirmLabel="Renomear"
+        isPending={fileActions.isRunning}
+        onCancel={() => setRenameTarget(null)}
+        onConfirm={(name) => {
+          if (!renameTarget) return;
+          void fileActions.rename(renameTarget, name).finally(() => setRenameTarget(null));
+        }}
+      />
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        title={`Excluir ${deleteTarget?.isDirectory ? 'pasta' : 'arquivo'}?`}
+        message={deleteTarget ? `“${deleteTarget.name}” será removido permanentemente.` : ''}
+        confirmLabel="Excluir"
+        isPending={fileActions.isRunning}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          void fileActions.deleteEntry(deleteTarget, true).finally(() => setDeleteTarget(null));
+        }}
+      />
     </aside>
   );
 }
@@ -576,9 +610,22 @@ interface CodeExplorerMenuOptions {
   fileActions: ReturnType<typeof useWorkspaceFileActions>;
   onHide: (node: FileNode) => void;
   onUnhide: (node: FileNode) => void;
+  onOpenHtmlInBrowser: (path: string) => void;
+  onRename: (node: FileNode) => void;
+  onDelete: (node: FileNode) => void;
 }
 
-function codeExplorerMenuActions({ node, relativePath, hidden, fileActions, onHide, onUnhide }: CodeExplorerMenuOptions): WorkspaceFileContextMenuAction[] {
+function codeExplorerMenuActions({
+  node,
+  relativePath,
+  hidden,
+  fileActions,
+  onHide,
+  onUnhide,
+  onOpenHtmlInBrowser,
+  onRename,
+  onDelete,
+}: CodeExplorerMenuOptions): WorkspaceFileContextMenuAction[] {
   const actions: WorkspaceFileContextMenuAction[] = [];
   if (node.isDirectory) {
     actions.push(
@@ -587,7 +634,7 @@ function codeExplorerMenuActions({ node, relativePath, hidden, fileActions, onHi
     );
   }
   actions.push(
-    { id: 'rename', label: 'Renomear', icon: 'File', separatorBefore: actions.length > 0, onSelect: () => void fileActions.rename(node) },
+    { id: 'rename', label: 'Renomear', icon: 'File', separatorBefore: actions.length > 0, onSelect: () => onRename(node) },
     { id: 'duplicate', label: 'Duplicar', icon: 'Copy', onSelect: () => void fileActions.duplicate(node) },
     {
       id: hidden ? 'unhide' : 'hide',
@@ -603,7 +650,10 @@ function codeExplorerMenuActions({ node, relativePath, hidden, fileActions, onHi
       disabled: !relativePath,
       onSelect: () => void fileActions.copyPath(relativePath),
     },
-    { id: 'delete', label: 'Excluir', icon: 'Trash', danger: true, separatorBefore: true, onSelect: () => void fileActions.deleteEntry(node) },
+    { id: 'delete', label: 'Excluir', icon: 'Trash', danger: true, separatorBefore: true, onSelect: () => onDelete(node) },
   );
+  if (!node.isDirectory && /\.html?$/i.test(node.name)) {
+    actions.push({ id: 'open-browser', label: 'Abrir como navegador', icon: 'Web', onSelect: () => onOpenHtmlInBrowser(node.path) });
+  }
   return actions;
 }

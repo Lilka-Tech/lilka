@@ -9,6 +9,7 @@ import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { filesystemContent } from '../../../documents/filesystemContent';
 import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
+import { htmlBrowserStrategy } from '../../../documents/strategies/html/html-browser.strategy';
 import { buildWorkspaceAssetUrl } from '../../../documents/useWorkspaceAssetUrl';
 import { DocumentViewerHost } from '../DocumentViewerHost/DocumentViewerHost';
 import { TerminalView } from '../TerminalView/TerminalView';
@@ -69,6 +70,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     openTabs,
     activeTabKey,
     openFiles,
+    openFile,
     activeFilePath,
     setActiveFile,
     closeFiles,
@@ -81,16 +83,26 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   } = useEditorTabs();
   const { projectRoot, workspaceBoundaryRoot, isProjectScoped } = useProject();
   const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
+  const [htmlBrowserPaths, setHtmlBrowserPaths] = useState<Set<string>>(() => new Set());
   const [largeTextFile, setLargeTextFile] = useState<LargeTextFile | null>(null);
   const isMonacoPath = useCallback(
     (path: string) => forcedTextPaths.has(path) || resolveViewerStrategy(buildDocumentDescriptor(path)).loadMode === 'monaco-text',
     [forcedTextPaths],
   );
   const activeDescriptor = useMemo(() => (activeFilePath ? buildDocumentDescriptor(activeFilePath) : null), [activeFilePath]);
-  const activeStrategy = useMemo(() => (activeDescriptor ? resolveViewerStrategy(activeDescriptor) : null), [activeDescriptor]);
+  const activeStrategy = useMemo(
+    () => (activeDescriptor ? (htmlBrowserPaths.has(activeDescriptor.path) ? htmlBrowserStrategy : resolveViewerStrategy(activeDescriptor)) : null),
+    [activeDescriptor, htmlBrowserPaths],
+  );
   const activeIsMonaco = !activeFilePath || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath);
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
   const handleOpenAsText = useCallback((path: string) => {
+    setHtmlBrowserPaths((current) => {
+      if (!current.has(path)) return current;
+      const next = new Set(current);
+      next.delete(path);
+      return next;
+    });
     setForcedTextPaths((current) => {
       if (current.has(path)) return current;
       const next = new Set(current);
@@ -98,6 +110,26 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       return next;
     });
   }, []);
+  const handleOpenHtmlInBrowser = useCallback(
+    (event: Event) => {
+      const path = (event as CustomEvent<{ path?: unknown }>).detail?.path;
+      if (typeof path !== 'string' || !/\.html?$/i.test(path)) return;
+      setForcedTextPaths((current) => {
+        if (!current.has(path)) return current;
+        const next = new Set(current);
+        next.delete(path);
+        return next;
+      });
+      setHtmlBrowserPaths((current) => new Set(current).add(path));
+      openFile(path);
+    },
+    [openFile],
+  );
+
+  useEffect(() => {
+    window.addEventListener('lilka:code:open-html-browser', handleOpenHtmlInBrowser);
+    return () => window.removeEventListener('lilka:code:open-html-browser', handleOpenHtmlInBrowser);
+  }, [handleOpenHtmlInBrowser]);
   const processedWorkspaceVersionRef = useRef<number | null>(null);
   const closeAllChordPendingRef = useRef(false);
   const closeAllChordTimerRef = useRef<number | null>(null);

@@ -10,10 +10,6 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
 import { projectAgenciesPath, projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
 
-function entityGlyph(emoji: unknown): string {
-  return typeof emoji === 'string' && emoji ? emoji : '•';
-}
-
 interface HarnessAgenciesContentProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
 }
@@ -62,7 +58,6 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
           items={availableAgencies.map((agency) => ({
             action: agency.id,
             label: agency.name,
-            icon: <span style={{ width: 18, flexShrink: 0, textAlign: 'center' }}>{entityGlyph(agency.emoji)}</span>,
           }))}
           onAction={(agencyId) => mutateProjectRelation(linkAgency, { projectId, agencyId }, 'Agência vinculada ao projeto', 'Erro ao vincular agência')}
           trigger={(open, toggle) => (
@@ -77,7 +72,6 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
         {linkedAgencies.map((agency) => (
           <div key={agency.id} style={harnessLinkedEntityStyle}>
             <div style={harnessLinkedEntityHeaderStyle}>
-              <span style={{ width: 22, flexShrink: 0, textAlign: 'center' }}>{agency.emoji || '•'}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {agency.name}

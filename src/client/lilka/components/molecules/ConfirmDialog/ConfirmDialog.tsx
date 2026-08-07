@@ -44,13 +44,38 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   const confirmButtonStyle: CSSProperties =
     variant === 'danger'
       ? {
-          minHeight: 32,
-          height: 32,
+          minHeight: 36,
+          height: 36,
           color: '#fff',
           background: 'var(--lk-err)',
           borderColor: 'var(--lk-err)',
         }
-      : { minHeight: 32, height: 32 };
+      : { minHeight: 36, height: 36 };
+  const overlayStyle: CSSProperties = {
+    position: 'fixed',
+    inset: 0,
+    zIndex: 300,
+    display: 'grid',
+    placeItems: 'center',
+    overflow: 'auto',
+    padding: 16,
+    background: 'oklch(0.12 0.01 300 / 0.62)',
+  };
+  const dialogStyle: CSSProperties = {
+    position: 'relative',
+    zIndex: 1,
+    display: 'flex',
+    flexDirection: 'column',
+    width: 'min(460px, calc(100vw - 32px))',
+    maxHeight: 'calc(100dvh - 32px)',
+    overflow: 'hidden',
+    border: '1px solid var(--lk-border)',
+    borderRadius: 'var(--lk-r-lg)',
+    background: 'var(--lk-panel)',
+    color: 'var(--lk-fg)',
+    boxShadow: 'var(--lk-sh-pop)',
+    outline: 'none',
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -132,28 +157,34 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[75] grid place-items-center overflow-auto bg-[oklch(0.12_0.01_300_/_0.62)] p-4">
+    <div style={overlayStyle}>
       <button
         type="button"
-        className="absolute inset-0 cursor-default border-0 bg-transparent"
+        style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
         aria-label="Cancelar diálogo"
         tabIndex={-1}
         onClick={handleCancel}
         disabled={isPending}
       />
-      <section
-        ref={dialogRef}
-        className="relative z-[1] flex max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] flex-col overflow-hidden rounded-[var(--lk-r-lg)] border border-[var(--lk-border)] bg-[var(--lk-panel)] text-[var(--lk-fg)] shadow-[var(--lk-sh-pop)] outline-none"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={ariaDescribedBy}
-        tabIndex={-1}
-      >
-        <div className="flex items-start gap-3 border-b border-[var(--lk-divider)] px-4 py-3">
+      <section ref={dialogRef} style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={ariaDescribedBy} tabIndex={-1}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 12,
+            padding: '16px 18px 14px',
+            borderBottom: '1px solid var(--lk-divider)',
+          }}
+        >
           <div
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--lk-r-md)] border"
             style={{
+              display: 'grid',
+              width: 32,
+              height: 32,
+              flexShrink: 0,
+              placeItems: 'center',
+              border: '1px solid',
+              borderRadius: 'var(--lk-r-md)',
               background: iconBackground,
               borderColor: `color-mix(in oklab, ${iconColor} 26%, var(--lk-border))`,
               color: iconColor,
@@ -162,38 +193,70 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           >
             <Icon name={iconName} size="sm" />
           </div>
-          <div className="min-w-0 flex-1 pt-0.5">
-            <h2 id={titleId} className="m-0 text-[14px] font-bold leading-5 text-[var(--lk-fg)]">
+          <div style={{ minWidth: 0, flex: 1, paddingTop: 4 }}>
+            <h2 id={titleId} style={{ margin: 0, color: 'var(--lk-fg)', fontSize: 15, fontWeight: 700, lineHeight: '20px' }}>
               {title}
             </h2>
           </div>
           <Button
-            className="shrink-0"
             variant="ghost"
             size="sm"
             iconOnly
             aria-label="Fechar diálogo"
             onClick={handleCancel}
             disabled={isPending}
-            style={{ minHeight: 28, height: 28, width: 28 }}
+            style={{ width: 30, minWidth: 30, height: 30, minHeight: 30, flexShrink: 0 }}
           >
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>
-        <p id={descriptionId} className="m-0 min-w-0 whitespace-pre-wrap px-4 py-4 text-[13px] leading-5 text-[var(--lk-fg-2)] [overflow-wrap:anywhere]">
+        <p
+          id={descriptionId}
+          style={{
+            minWidth: 0,
+            margin: 0,
+            padding: '17px 18px 20px',
+            color: 'var(--lk-fg-2)',
+            fontSize: 14,
+            lineHeight: '20px',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+          }}
+        >
           {message}
         </p>
         {errorMessage && (
           <p
             id={errorId}
-            className="mx-4 mb-4 mt-0 min-w-0 whitespace-pre-wrap rounded-[var(--lk-r-sm)] bg-[var(--lk-err-soft)] p-2 text-[12px] leading-5 text-[var(--lk-err)] [overflow-wrap:anywhere]"
+            style={{
+              minWidth: 0,
+              margin: '0 18px 18px',
+              padding: 10,
+              borderRadius: 'var(--lk-r-sm)',
+              background: 'var(--lk-err-soft)',
+              color: 'var(--lk-err)',
+              fontSize: 12,
+              lineHeight: '18px',
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+            }}
             role="alert"
           >
             {errorMessage}
           </p>
         )}
-        <div className="flex flex-col-reverse gap-2 border-t border-[var(--lk-divider)] bg-[var(--lk-bg-2)] px-4 py-3 sm:flex-row sm:flex-wrap sm:justify-end">
-          <Button ref={cancelButtonRef} variant="ghost" size="sm" onClick={handleCancel} disabled={isPending} style={{ minHeight: 32, height: 32 }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            gap: 8,
+            padding: '12px 18px 16px',
+            borderTop: '1px solid var(--lk-divider)',
+            background: 'var(--lk-bg-2)',
+          }}
+        >
+          <Button ref={cancelButtonRef} variant="ghost" size="sm" onClick={handleCancel} disabled={isPending} style={{ minHeight: 36, height: 36 }}>
             {cancelLabel}
           </Button>
           <Button variant={variant === 'danger' ? 'default' : 'accent'} size="sm" onClick={onConfirm} disabled={isPending} style={confirmButtonStyle}>

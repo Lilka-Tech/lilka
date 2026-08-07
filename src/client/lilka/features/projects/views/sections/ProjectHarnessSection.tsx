@@ -254,6 +254,7 @@ function HarnessPageGroup({ title, description, children, groupKey }: { title: s
 
 function EntityRow({
   emoji,
+  showGlyph = true,
   name,
   description,
   onUnlink,
@@ -261,6 +262,7 @@ function EntityRow({
   openLabel = 'Abrir',
 }: {
   emoji?: string | null;
+  showGlyph?: boolean;
   name: string;
   description?: string | null;
   onUnlink: () => void;
@@ -270,7 +272,7 @@ function EntityRow({
   return (
     <div style={harnessLinkedEntityStyle}>
       <div style={harnessLinkedEntityHeaderStyle}>
-        <span style={{ width: 22, flexShrink: 0, textAlign: 'center' }}>{emoji || '•'}</span>
+        {showGlyph ? <span style={{ width: 22, flexShrink: 0, textAlign: 'center' }}>{emoji || '•'}</span> : null}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
           <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -601,7 +603,6 @@ export function ProjectHarnessSection() {
                   items={availableAgencies.map((agency) => ({
                     action: agency.id,
                     label: agency.name,
-                    icon: <span style={{ width: 18, flexShrink: 0, textAlign: 'center' }}>{entityGlyph(agency.emoji)}</span>,
                   }))}
                   onAction={(agencyId) =>
                     mutateProjectRelation(linkAgency, { projectId: scope.projectId, agencyId }, 'Agência vinculada ao projeto', 'Erro ao vincular agência')
@@ -626,7 +627,7 @@ export function ProjectHarnessSection() {
               {linkedAgencies.map((agency) => (
                 <EntityRow
                   key={agency.id}
-                  emoji={agency.emoji}
+                  showGlyph={false}
                   name={agency.name}
                   description={agency.description}
                   onUnlink={() =>

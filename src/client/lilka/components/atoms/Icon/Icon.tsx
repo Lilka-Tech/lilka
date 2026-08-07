@@ -15,7 +15,7 @@ export interface IconProps extends SVGAttributes<SVGSVGElement> {
  * with the `.lk-i` stroke defaults from `globals.css`.
  */
 export const Icon = ({ name, size = 'md', className, ...rest }: IconProps) => {
-  const Component = iconMap[name];
+  const Component = iconMap[name] ?? iconMap.Box;
   const sizeClass = size === 'sm' ? 'lk-i lk-i-sm' : size === 'lg' ? 'lk-i lk-i-lg' : 'lk-i';
   return <Component className={cn(sizeClass, className)} {...rest} />;
 };

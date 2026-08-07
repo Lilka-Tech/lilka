@@ -160,7 +160,6 @@ const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTML
 export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgencyDialogProps) {
   const utils = trpc.useUtils();
   const [name, setName] = useState('');
-  const [emoji, setEmoji] = useState('');
   const [description, setDescription] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const dialogRef = useRef<HTMLFormElement>(null);
@@ -207,7 +206,6 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
     }
     createAgency.mutate({
       name: trimmedName,
-      emoji: emoji.trim() || undefined,
       description: trimmedDescription,
       ...(scopeProjectId ? { projectId: scopeProjectId } : {}),
     });
@@ -251,7 +249,7 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
               Nova agência
             </div>
             <div id="new-agency-dialog-description" style={{ marginTop: 3, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
-              Defina o nome, o marcador visual e a finalidade operacional da agência.
+              Defina o nome e a finalidade operacional da agência.
             </div>
           </div>
           <Button
@@ -280,18 +278,6 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
               aria-invalid={errorMessage && !name.trim() ? true : undefined}
               disabled={busy}
               required
-              style={dialogInputStyle}
-            />
-          </label>
-          <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Emoji</span>
-            <input
-              value={emoji}
-              onChange={(e) => setEmoji(e.target.value)}
-              placeholder="Opcional"
-              maxLength={16}
-              aria-describedby="new-agency-dialog-description"
-              disabled={busy}
               style={dialogInputStyle}
             />
           </label>

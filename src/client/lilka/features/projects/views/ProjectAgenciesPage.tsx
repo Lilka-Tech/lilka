@@ -16,15 +16,11 @@ import { projectHarnessPath } from '@/client/lilka/features/projects/projectWork
 
 // --- Context Nav categories ---
 
-type AgencyContext = 'linked' | 'recent' | 'executions' | 'favorites' | 'available';
+type AgencyContext = 'agencies' | 'archived';
 
-const AGENCY_CONTEXTS: ContextNavItem[] = [
-  { id: 'linked', label: 'Vinculadas', icon: 'Link' },
-  { id: 'recent', label: 'Recentes', icon: 'Clock' },
-  { id: 'executions', label: 'Execuções', icon: 'Play' },
-  { id: 'favorites', label: 'Favoritas', icon: 'Star' },
-  { id: 'available', label: 'Disponíveis', icon: 'Layers' },
-];
+const AGENCY_CONTEXTS: ContextNavItem[] = [{ id: 'agencies', label: 'Agências', icon: 'Agency' }];
+
+const ARCHIVED_CONTEXTS: ContextNavItem[] = [{ id: 'archived', label: 'Arquivadas', icon: 'Archive' }];
 
 // --- Styles ---
 
@@ -87,7 +83,7 @@ export function ProjectAgenciesPage() {
   const { agenciesSidebarHidden } = useWorkspaceChrome();
 
   const linkedAgencies = scope?.linkedAgencies ?? EMPTY_AGENCIES;
-  const [activeContext, setActiveContext] = useState<AgencyContext>('linked');
+  const [activeContext, setActiveContext] = useState<AgencyContext>('agencies');
   const [activeAgencyId, setActiveAgencyId] = useState<string | null>(null);
   const [historyTask, setHistoryTask] = useState<TaskHistorySelection | null>(null);
   const [search, setSearch] = useState('');
@@ -164,7 +160,7 @@ export function ProjectAgenciesPage() {
     () =>
       AGENCY_CONTEXTS.map((ctx) => ({
         ...ctx,
-        count: ctx.id === 'linked' ? linkedAgencies.length : undefined,
+        count: ctx.id === 'agencies' ? linkedAgencies.length : undefined,
       })),
     [linkedAgencies.length],
   );
@@ -197,6 +193,7 @@ export function ProjectAgenciesPage() {
       {/* Column 1 — Context Nav */}
       <ContextNav
         items={contextsWithCounts}
+        footerItems={ARCHIVED_CONTEXTS}
         activeId={activeContext}
         onSelect={(id) => setActiveContext(id as AgencyContext)}
         ariaLabel="Contexto de agências"
@@ -272,7 +269,7 @@ export function ProjectAgenciesPage() {
             </EmptyState>
           </div>
         ) : activeAgencyId ? (
-          <AgencyKanbanMonitorPane agencyId={activeAgencyId} projectId={projectId} onSelectTask={handleSelectTask} />
+          <AgencyKanbanMonitorPane agencyId={activeAgencyId} projectId={projectId} archived={activeContext === 'archived'} onSelectTask={handleSelectTask} />
         ) : (
           <div style={emptyStyle}>
             <EmptyState

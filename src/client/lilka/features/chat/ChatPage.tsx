@@ -186,7 +186,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
   const targetIdentity = useMemo(() => {
     const map = new Map<string, { name: string; emoji?: string | null }>();
     for (const agent of agents) map.set(`agent:${agent.id}`, { name: agent.name, emoji: agent.emoji });
-    for (const agency of agencies) map.set(`agency:${agency.id}`, { name: agency.name, emoji: agency.emoji });
+    for (const agency of agencies) map.set(`agency:${agency.id}`, { name: agency.name });
     return map;
   }, [agencies, agents]);
 

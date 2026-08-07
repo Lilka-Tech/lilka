@@ -22,7 +22,7 @@ export interface WorkspaceFileContextMenuProps {
 
 const menuStyle: CSSProperties = {
   position: 'fixed',
-  zIndex: 90,
+  zIndex: 200,
   minWidth: 220,
   maxWidth: 'calc(100vw - 16px)',
   padding: 6,
@@ -172,7 +172,7 @@ export function WorkspaceFileContextMenu({ x, y, label, actions, onClose }: Work
         type="button"
         aria-label={`Fechar ${menuLabel.toLowerCase()}`}
         onClick={onClose}
-        style={{ position: 'fixed', inset: 0, zIndex: 89, border: 0, background: 'transparent', padding: 0, cursor: 'default' }}
+        style={{ position: 'fixed', inset: 0, zIndex: 199, border: 0, background: 'transparent', padding: 0, cursor: 'default' }}
       />
       <div
         ref={menuRef}
@@ -196,10 +196,18 @@ export function WorkspaceFileContextMenu({ x, y, label, actions, onClose }: Work
                 disabled={action.disabled}
                 aria-disabled={action.disabled ? true : undefined}
                 title={action.label}
-                onClick={() => {
-                  if (action.disabled) return;
-                  onClose();
+                onMouseDown={(event) => {
+                  if (event.button !== 0 || action.disabled) return;
+                  event.preventDefault();
                   action.onSelect();
+                  window.setTimeout(onClose, 0);
+                }}
+                onClick={(event) => {
+                  // Pointer selection already ran on mouse down. Keyboard activation
+                  // has detail 0, so it still follows the same action path.
+                  if (event.detail !== 0 || action.disabled) return;
+                  action.onSelect();
+                  window.setTimeout(onClose, 0);
                 }}
                 style={{
                   ...itemStyle,

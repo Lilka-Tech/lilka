@@ -5,7 +5,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { getAgencyStepCount, getAgencyWorkflowMeta } from '@/client/lilka/features/agencies/agencyPresentation';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 
-type AgencySidebarItem = Pick<AgencyResponse, 'id' | 'name' | 'description' | 'emoji' | 'steps'>;
+type AgencySidebarItem = Pick<AgencyResponse, 'id' | 'name' | 'description' | 'steps'>;
 
 export type AgenciesSidebarVariant = 'workshop' | 'project';
 
@@ -103,10 +103,8 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
         {filtered.map((agency) => (
           <EntityListItem
             key={agency.id}
-            emoji={agency.emoji}
-            fallbackEmoji="🏢"
-            fallbackIcon="Agency"
-            showAvatar
+            fallbackEmoji=""
+            showAvatar={false}
             name={agency.name}
             typeLabel="Workflow"
             meta={getAgencyWorkflowMeta(agency)}
