@@ -1,5 +1,5 @@
-import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import * as path from 'node:path';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import { createE2EApp, e2eModules } from './setup';
 

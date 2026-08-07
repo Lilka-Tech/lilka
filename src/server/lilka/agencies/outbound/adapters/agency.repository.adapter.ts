@@ -27,6 +27,19 @@ export class AgencyRepositoryAdapter implements AgencyRepository {
     return agencies;
   }
 
+  async findByProjectId(projectId: UUID): Promise<AgencyEntity[]> {
+    this.logger.info(`Querying agencies for project ${projectId}`);
+
+    const agencies = await this.repository.find({
+      where: { projectId },
+      relations: ['parentAgency', 'childAgencies', 'steps'],
+    });
+
+    this.logger.info(`Found ${agencies.length} agencies for project ${projectId}`);
+
+    return agencies;
+  }
+
   async findById(id: UUID): Promise<AgencyEntity> {
     this.logger.info(`Querying agency with id ${id}`);
 

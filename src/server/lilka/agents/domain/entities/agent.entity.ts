@@ -106,4 +106,8 @@ export class AgentEntity {
     (permission) => permission.agent,
   )
   toolCallPermissions!: Relation<ToolCallPermissionEntity>[];
+
+  /** Knowledge Labs bound to this agent — used as primary knowledge context during execution. */
+  @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
+  knowledgeLabIds!: UUID[];
 }

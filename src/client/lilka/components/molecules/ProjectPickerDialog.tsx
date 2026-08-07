@@ -1,0 +1,175 @@
+import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useProjects } from '@/client/lilka/hooks/useProjects';
+
+export interface ProjectPickerDialogProps {
+  title?: string;
+  description?: string;
+  onSelect: (projectId: string) => void;
+  onClose: () => void;
+  /** When true the dialog is in a pending state (e.g. copying). */
+  isPending?: boolean;
+}
+
+const OVERLAY_Z_INDEX = 70;
+
+const backdropStyle: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  background: 'oklch(0.2 0.01 300 / 0.45)',
+  display: 'grid',
+  placeItems: 'center',
+  padding: 'max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))',
+  overflow: 'auto',
+  zIndex: OVERLAY_Z_INDEX,
+};
+
+const backdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
+};
+
+const modalStyle: CSSProperties = {
+  width: 'min(440px, 100%)',
+  maxWidth: 'calc(100vw - 16px)',
+  maxHeight: 'calc(100dvh - 16px)',
+  minHeight: 0,
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  boxShadow: 'var(--lk-sh-pop)',
+  display: 'flex',
+  flexDirection: 'column',
+  position: 'relative',
+  overflow: 'hidden',
+  outline: 'none',
+};
+
+const headerStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  padding: '14px 16px',
+  borderBottom: '1px solid var(--lk-border)',
+};
+
+const listStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  maxHeight: 320,
+  overflowY: 'auto',
+  padding: 8,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+};
+
+const itemStyle = (selected: boolean): CSSProperties => ({
+  width: '100%',
+  border: selected ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
+  borderRadius: 8,
+  padding: '10px 12px',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  cursor: 'pointer',
+  textAlign: 'left',
+  fontFamily: 'var(--lk-ff)',
+  color: 'var(--lk-fg)',
+  background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+});
+
+const footerStyle: CSSProperties = {
+  padding: 12,
+  borderTop: '1px solid var(--lk-border)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  justifyContent: 'flex-end',
+};
+
+export function ProjectPickerDialog({ title = 'Selecionar projeto', description, onSelect, onClose, isPending = false }: ProjectPickerDialogProps) {
+  const { projects, isLoading } = useProjects();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Auto-select when there is only one project
+  useEffect(() => {
+    if (projects.length === 1 && !selectedId) {
+      setSelectedId(projects[0].id);
+    }
+  }, [projects, selectedId]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isPending) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isPending, onClose]);
+
+  const handleConfirm = () => {
+    if (selectedId) onSelect(selectedId);
+  };
+
+  return (
+    <div style={backdropStyle}>
+      <button type="button" aria-label="Fechar" onClick={onClose} disabled={isPending} tabIndex={-1} style={backdropButtonStyle} />
+      <div ref={dialogRef} style={modalStyle} role="dialog" aria-modal="true" aria-labelledby="project-picker-title" tabIndex={-1}>
+        <div style={headerStyle}>
+          <Icon name="Folder" size="sm" aria-hidden="true" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div id="project-picker-title" style={{ fontSize: 13, fontWeight: 600 }}>
+              {title}
+            </div>
+            {description && <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 2 }}>{description}</div>}
+          </div>
+          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar" onClick={onClose} disabled={isPending}>
+            <Icon name="X" size="sm" aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div style={listStyle}>
+          {isLoading && <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>Carregando projetos…</div>}
+          {!isLoading && projects.length === 0 && (
+            <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>Nenhum projeto encontrado.</div>
+          )}
+          {projects.map((project) => (
+            <button
+              key={project.id}
+              type="button"
+              onClick={() => setSelectedId(project.id)}
+              style={itemStyle(selectedId === project.id)}
+              aria-pressed={selectedId === project.id}
+            >
+              <span style={{ fontSize: 16 }}>{project.emoji || '📁'}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</div>
+                {project.description && (
+                  <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {project.description}
+                  </div>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        <div style={footerStyle}>
+          <Button size="sm" onClick={onClose} disabled={isPending}>
+            Cancelar
+          </Button>
+          <Button variant="primary" size="sm" onClick={handleConfirm} disabled={!selectedId || isPending}>
+            {isPending ? 'Processando…' : 'Confirmar'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

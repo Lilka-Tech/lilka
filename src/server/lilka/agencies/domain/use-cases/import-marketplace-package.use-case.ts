@@ -50,6 +50,7 @@ type MarketplacePackage = {
 
 export type ImportMarketplacePackageInput = {
   packageJson: Record<string, unknown>;
+  projectId?: string;
 };
 
 export type ImportMarketplacePackageOutput = {
@@ -58,6 +59,7 @@ export type ImportMarketplacePackageOutput = {
   agentId?: string;
   agencyId?: string;
   agentIds: string[];
+  projectId?: string;
 };
 
 @Injectable()
@@ -87,7 +89,7 @@ export class ImportMarketplacePackageUseCase {
       const agentId = entryName ? agentIdsByName.get(entryName) : undefined;
       if (!agentId) throw new BadRequestException('Pacote de agente inválido: entrypoint não encontrado.');
       this.logger.info(`Imported marketplace agent id=${agentId}`);
-      return { success: true, type: 'agent', agentId, agentIds: [...agentIdsByName.values()] };
+      return { success: true, type: 'agent', agentId, agentIds: [...agentIdsByName.values()], projectId: input.projectId };
     }
 
     if (pkg.type === 'agency') {
@@ -151,7 +153,7 @@ export class ImportMarketplacePackageUseCase {
       }
 
       this.logger.info(`Imported marketplace agency id=${agency.id}`);
-      return { success: true, type: 'agency', agencyId: agency.id, agentIds: [...agentIdsByName.values()] };
+      return { success: true, type: 'agency', agencyId: agency.id, agentIds: [...agentIdsByName.values()], projectId: input.projectId };
     }
 
     throw new BadRequestException(`Tipo de pacote não suportado: ${pkg.type ?? 'desconhecido'}`);

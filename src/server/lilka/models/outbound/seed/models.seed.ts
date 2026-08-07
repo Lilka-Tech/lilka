@@ -48,10 +48,7 @@ export class ModelsSeed {
     });
   }
 
-  async testProviderConnection(
-    providerConfig: ProviderSeedConfig,
-    apiKey?: string,
-  ): Promise<{ ok: true; modelCount: number } | { ok: false; error: string }> {
+  async testProviderConnection(providerConfig: ProviderSeedConfig, apiKey?: string): Promise<{ ok: true; modelCount: number } | { ok: false; error: string }> {
     const hasConfiguredAuth = Boolean(apiKey?.trim()) || (providerConfig.authFields?.some((field) => field.value.trim()) ?? false);
     const isLocal = ProviderClassifier.isLocal(providerConfig.name);
 

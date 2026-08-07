@@ -1,0 +1,1 @@
+export { IntelligenceCatalogView } from './IntelligenceCatalogView';

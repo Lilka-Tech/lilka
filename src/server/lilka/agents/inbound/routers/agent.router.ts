@@ -1,17 +1,29 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
-import type { AgentListResponse, AgentResponse, CreateAgentInput, DeleteAgentInput, QueryAgentByIdInput, UpdateAgentInput } from '../dtos/agent.dto';
+import type {
+  AgentListResponse,
+  AgentResponse,
+  CopyAgentToProjectInput,
+  CreateAgentInput,
+  DeleteAgentInput,
+  QueryAgentByIdInput,
+  QueryAgentsByProjectInput,
+  UpdateAgentInput,
+} from '../dtos/agent.dto';
 import {
   AgentListResponseSchema,
   AgentResponseSchema,
+  CopyAgentToProjectSchema,
   CreateAgentSchema,
   DeleteAgentSchema,
   QueryAgentByIdSchema,
+  QueryAgentsByProjectSchema,
   toAgentListResponse,
   toAgentResponse,
   UpdateAgentSchema,
@@ -27,6 +39,7 @@ export class AgentRouter {
     private readonly createAgentUseCase: CreateAgentUseCase,
     private readonly updateAgentUseCase: UpdateAgentUseCase,
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
+    private readonly copyAgentToProjectUseCase: CopyAgentToProjectUseCase,
   ) {}
 
   @Query({
@@ -36,6 +49,18 @@ export class AgentRouter {
     this.logger.info('Querying agents');
 
     const agents = await this.queryAgentsUseCase.execute();
+
+    return toAgentListResponse(agents);
+  }
+
+  @Query({
+    input: QueryAgentsByProjectSchema,
+    output: AgentListResponseSchema,
+  })
+  async queryAgentsByProject(@Input() data: QueryAgentsByProjectInput): Promise<AgentListResponse> {
+    this.logger.info(`Querying agents for project ${data.projectId}`);
+
+    const agents = await this.queryAgentsUseCase.execute(data.projectId);
 
     return toAgentListResponse(agents);
   }
@@ -84,6 +109,18 @@ export class AgentRouter {
     this.logger.info(`Deleting agent with id ${data.id}`);
 
     const agent = await this.deleteAgentUseCase.execute(data.id);
+
+    return toAgentResponse(agent);
+  }
+
+  @Mutation({
+    input: CopyAgentToProjectSchema,
+    output: AgentResponseSchema,
+  })
+  async copyAgentToProject(@Input() data: CopyAgentToProjectInput): Promise<AgentResponse> {
+    this.logger.info(`Copying agent ${data.agentId} to project ${data.targetProjectId}`);
+
+    const agent = await this.copyAgentToProjectUseCase.execute(data.agentId, data.targetProjectId);
 
     return toAgentResponse(agent);
   }

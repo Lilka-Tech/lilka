@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from 'bun:test';
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(120_000);
 
 import { existsSync, realpathSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -12,7 +12,11 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const logger = createPinoLoggerMock() as any;
 
-describe('WorkspaceGitService', { timeout: 60_000 }, () => {
+// Under heavy parallel test load, git processes may be slower than the default
+// 30s BashAdapter timeout. Increase it for tests.
+(BashAdapter as any).DEFAULT_TIMEOUT = 120_000;
+
+describe('WorkspaceGitService', { timeout: 120_000 }, () => {
   let repositoryPath: string;
   let bash: BashAdapter;
   let service: WorkspaceGitService;

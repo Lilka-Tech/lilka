@@ -7,6 +7,7 @@ import { trpc } from '@/client/lilka/service';
 export interface NewAgencyDialogProps {
   onClose: () => void;
   onCreated?: (agencyId: string) => void;
+  scopeProjectId?: string | null;
 }
 
 const backdropStyle: CSSProperties = {
@@ -156,7 +157,7 @@ const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTML
  * invalidate the agencies list and surface the new id so the caller can
  * auto-select it.
  */
-export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
+export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgencyDialogProps) {
   const utils = trpc.useUtils();
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('');
@@ -208,6 +209,7 @@ export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
       name: trimmedName,
       emoji: emoji.trim() || undefined,
       description: trimmedDescription,
+      ...(scopeProjectId ? { projectId: scopeProjectId } : {}),
     });
   };
 

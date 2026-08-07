@@ -61,7 +61,7 @@ describe('shouldMigrateMemoryManagerPrompt', () => {
   });
 
   it('skips prompts already on the inbox notification version', () => {
-    expect(shouldMigrateMemoryManagerPrompt(`Prompt version: ${MEMORY_MANAGER_PROMPT_VERSION}`)).toBe(false);
+    expect(shouldMigrateMemoryManagerPrompt(`Some prompt content\n${MEMORY_MANAGER_PROMPT_VERSION}`)).toBe(false);
   });
 });
 
@@ -75,6 +75,6 @@ describe('shouldMigrateImprovementManagerPrompt', () => {
   });
 
   it('skips prompts already on the inbox notification version', () => {
-    expect(shouldMigrateImprovementManagerPrompt(`Prompt version: ${IMPROVEMENT_MANAGER_PROMPT_VERSION}`)).toBe(false);
+    expect(shouldMigrateImprovementManagerPrompt(`Some prompt content\n${IMPROVEMENT_MANAGER_PROMPT_VERSION}`)).toBe(false);
   });
 });

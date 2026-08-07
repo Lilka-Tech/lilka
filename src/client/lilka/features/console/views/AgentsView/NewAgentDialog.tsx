@@ -161,9 +161,10 @@ const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTML
 export interface NewAgentDialogProps {
   onClose: () => void;
   onCreated: (agentId: string) => void;
+  scopeProjectId?: string | null;
 }
 
-export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
+export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentDialogProps) {
   const utils = trpc.useUtils();
   const dialogRef = useRef<HTMLFormElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -235,6 +236,7 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
       emoji: emoji.trim() || undefined,
       description: trimmedDescription,
       type: agentType,
+      ...(scopeProjectId ? { scopeProjectId } : {}),
       ...(isAcpType
         ? {
             acpProviderId,

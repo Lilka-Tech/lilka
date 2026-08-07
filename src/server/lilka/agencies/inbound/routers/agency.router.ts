@@ -2,6 +2,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CreateAgencySchema } from '../../domain/dtos/agency.dto';
 import { AgencyEntity } from '../../domain/entities/agency.entity';
+import { CopyAgencyToProjectUseCase } from '../../domain/use-cases/copy-agency-to-project.use-case';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from '../../domain/use-cases/delete-agency.use-case';
 import { ImportMarketplacePackageUseCase } from '../../domain/use-cases/import-marketplace-package.use-case';
@@ -9,20 +10,24 @@ import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-
 import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from '../../domain/use-cases/update-agency.use-case';
 import type {
+  CopyAgencyToProjectInput,
   CreateAgencyInput,
   DeleteAgencyInput,
   DeleteAgencyResponse,
   ImportMarketplacePackageInput,
+  QueryAgenciesByProjectInput,
   QueryAgencyByIdInput,
   UpdateAgencyInput,
 } from '../dtos/agency.dto';
 import {
   AgencyListResponseSchema,
   AgencyResponseSchema,
+  CopyAgencyToProjectSchema,
   DeleteAgencyResponseSchema,
   DeleteAgencySchema,
   ImportMarketplacePackageInputSchema,
   ImportMarketplacePackageOutputSchema,
+  QueryAgenciesByProjectSchema,
   QueryAgencyByIdSchema,
   UpdateAgencySchema,
 } from '../dtos/agency.dto';
@@ -38,6 +43,7 @@ export class AgencyRouter {
     private readonly updateAgencyUseCase: UpdateAgencyUseCase,
     private readonly deleteAgencyUseCase: DeleteAgencyUseCase,
     private readonly importMarketplacePackageUseCase: ImportMarketplacePackageUseCase,
+    private readonly copyAgencyToProjectUseCase: CopyAgencyToProjectUseCase,
   ) {}
 
   @Query({
@@ -47,6 +53,16 @@ export class AgencyRouter {
     this.logger.info('Querying agencies');
 
     return await this.queryAgenciesUseCase.execute();
+  }
+
+  @Query({
+    input: QueryAgenciesByProjectSchema,
+    output: AgencyListResponseSchema,
+  })
+  async queryAgenciesByProject(@Input() data: QueryAgenciesByProjectInput): Promise<AgencyEntity[]> {
+    this.logger.info(`Querying agencies for project ${data.projectId}`);
+
+    return await this.queryAgenciesUseCase.execute(data.projectId);
   }
 
   @Query({
@@ -88,6 +104,16 @@ export class AgencyRouter {
 
     await this.deleteAgencyUseCase.execute(data.id);
     return { success: true };
+  }
+
+  @Mutation({
+    input: CopyAgencyToProjectSchema,
+    output: AgencyResponseSchema,
+  })
+  async copyAgencyToProject(@Input() data: CopyAgencyToProjectInput): Promise<AgencyEntity> {
+    this.logger.info(`Copying agency ${data.agencyId} to project ${data.targetProjectId}`);
+
+    return await this.copyAgencyToProjectUseCase.execute(data.agencyId, data.targetProjectId);
   }
 
   @Mutation({

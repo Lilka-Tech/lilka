@@ -1,14 +1,52 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-export interface OpenFile {
+// --- Tab types ---
+
+export interface OpenFileTab {
+  type: 'file';
   path: string;
   language: string;
   isDirty: boolean;
   changedOnDisk?: boolean;
 }
 
+export interface OpenTerminalTab {
+  type: 'terminal';
+  id: string;
+  sessionId: string;
+  label: string;
+}
+
+export type OpenTab = OpenFileTab | OpenTerminalTab;
+
+/** @deprecated Use OpenFileTab instead. Kept for backward-compat with existing consumers. */
+export type OpenFile = OpenFileTab;
+
+// --- Helpers ---
+
+export function isFileTab(tab: OpenTab): tab is OpenFileTab {
+  return tab.type === 'file';
+}
+
+export function isTerminalTab(tab: OpenTab): tab is OpenTerminalTab {
+  return tab.type === 'terminal';
+}
+
+/** Unique key for a tab (used in React keys and lookup). */
+export function tabKey(tab: OpenTab): string {
+  return tab.type === 'file' ? tab.path : `__terminal__/${tab.id}`;
+}
+
+// --- Context ---
+
 interface EditorContextValue {
-  openFiles: OpenFile[];
+  /** All open tabs in order (files and terminals mixed). */
+  openTabs: OpenTab[];
+  /** Active tab key (file path or terminal virtual key). */
+  activeTabKey: string | null;
+
+  // File operations (backward-compat)
+  openFiles: OpenFileTab[];
   activeFilePath: string | null;
   openFile: (path: string) => void;
   closeFile: (path: string) => void;
@@ -16,13 +54,20 @@ interface EditorContextValue {
   setActiveFile: (path: string) => void;
   markDirty: (path: string, dirty: boolean) => void;
   markChangedOnDisk: (path: string, changed: boolean) => void;
+
+  // Terminal operations
+  openTerminals: OpenTerminalTab[];
+  openTerminal: (sessionId: string, label: string) => void;
+  closeTerminal: (id: string) => void;
+  closeAllTerminals: () => string[];
+  setActiveTab: (key: string) => void;
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null);
 const CODE_EDITOR_STATE_KEY = 'lilka:code:editor';
 
 interface StoredEditorState {
-  openFiles: OpenFile[];
+  openFiles: OpenFileTab[];
   activeFilePath: string | null;
 }
 
@@ -57,7 +102,7 @@ function readStoredEditorState(): StoredEditorState {
     const openFiles = Array.isArray(parsed.openFiles)
       ? parsed.openFiles
           .filter((file) => typeof file.path === 'string')
-          .map((file) => ({ ...file, language: file.language || detectLanguage(file.path), isDirty: false, changedOnDisk: false }))
+          .map((file) => ({ ...file, type: 'file' as const, language: file.language || detectLanguage(file.path), isDirty: false, changedOnDisk: false }))
       : [];
     // Restore tab labels only. Content must remain lazy: reopening Cowork must
     // never read a previously selected file until the user selects its tab.
@@ -67,85 +112,137 @@ function readStoredEditorState(): StoredEditorState {
   }
 }
 
-function writeStoredEditorState(state: StoredEditorState): void {
+function writeStoredEditorState(tabs: OpenTab[], activeKey: string | null): void {
   try {
-    localStorage.setItem(
-      CODE_EDITOR_STATE_KEY,
-      JSON.stringify({
-        openFiles: state.openFiles.map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false })),
-        activeFilePath: state.activeFilePath,
-      }),
-    );
+    // Only persist file tabs; terminals are ephemeral.
+    const openFiles = tabs.filter(isFileTab).map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false }));
+    const activeFilePath = activeKey && !activeKey.startsWith('__terminal__/') ? activeKey : null;
+    localStorage.setItem(CODE_EDITOR_STATE_KEY, JSON.stringify({ openFiles, activeFilePath }));
   } catch {
     /* ignore storage failures */
   }
 }
 
+let terminalIdCounter = 0;
+
+function nextTerminalId(): string {
+  terminalIdCounter += 1;
+  return `term-${terminalIdCounter}`;
+}
+
 export function EditorProvider({ children }: { children: ReactNode }) {
-  const [openFiles, setOpenFiles] = useState<OpenFile[]>(() => readStoredEditorState().openFiles);
-  const [activeFilePath, setActiveFilePath] = useState<string | null>(() => readStoredEditorState().activeFilePath);
-  const openFilesRef = useRef(openFiles);
-  const activeFilePathRef = useRef(activeFilePath);
+  const [openTabs, setOpenTabs] = useState<OpenTab[]>(() => readStoredEditorState().openFiles);
+  const [activeTabKey, setActiveTabKey] = useState<string | null>(() => readStoredEditorState().activeFilePath);
+  const openTabsRef = useRef(openTabs);
+  const activeTabKeyRef = useRef(activeTabKey);
 
-  openFilesRef.current = openFiles;
-  activeFilePathRef.current = activeFilePath;
+  openTabsRef.current = openTabs;
+  activeTabKeyRef.current = activeTabKey;
 
+  // Persist (debounced)
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      writeStoredEditorState({ openFiles, activeFilePath });
+      writeStoredEditorState(openTabs, activeTabKey);
     }, 250);
-
     return () => window.clearTimeout(timeoutId);
-  }, [activeFilePath, openFiles]);
+  }, [activeTabKey, openTabs]);
 
+  // --- Derived state ---
+  const openFiles = openTabs.filter(isFileTab);
+  const openTerminals = openTabs.filter(isTerminalTab);
+  const activeFilePath = activeTabKey && !activeTabKey.startsWith('__terminal__/') ? activeTabKey : null;
+
+  // --- File operations ---
   const openFile = useCallback((path: string) => {
-    setOpenFiles((prev) => {
-      if (prev.some((f) => f.path === path)) return prev;
-      return [...prev, { path, language: detectLanguage(path), isDirty: false }];
+    setOpenTabs((prev) => {
+      if (prev.some((tab) => isFileTab(tab) && tab.path === path)) return prev;
+      return [...prev, { type: 'file', path, language: detectLanguage(path), isDirty: false }];
     });
-    setActiveFilePath(path);
+    setActiveTabKey(path);
   }, []);
 
   const closeFiles = useCallback((paths: string[]) => {
     if (paths.length === 0) return;
     const pathsToClose = new Set(paths);
-    const currentOpenFiles = openFilesRef.current;
-    const nextOpenFiles = currentOpenFiles.filter((file) => !pathsToClose.has(file.path));
-    const currentActiveFilePath = activeFilePathRef.current;
-    const nextActiveFilePath =
-      currentActiveFilePath && nextOpenFiles.some((file) => file.path === currentActiveFilePath)
-        ? currentActiveFilePath
-        : (() => {
-            if (!currentActiveFilePath) return nextOpenFiles[0]?.path ?? null;
-            const previousActiveIndex = currentOpenFiles.findIndex((file) => file.path === currentActiveFilePath);
-            return nextOpenFiles[previousActiveIndex]?.path ?? nextOpenFiles[previousActiveIndex - 1]?.path ?? nextOpenFiles[0]?.path ?? null;
-          })();
-
-    setOpenFiles(nextOpenFiles);
-    setActiveFilePath(nextActiveFilePath);
+    const currentTabs = openTabsRef.current;
+    const nextTabs = currentTabs.filter((tab) => !(isFileTab(tab) && pathsToClose.has(tab.path)));
+    const currentKey = activeTabKeyRef.current;
+    const nextKey = resolveNextActiveKey(currentTabs, nextTabs, currentKey);
+    setOpenTabs(nextTabs);
+    setActiveTabKey(nextKey);
   }, []);
 
   const closeFile = useCallback((path: string) => closeFiles([path]), [closeFiles]);
 
-  const setActiveFile = useCallback((path: string) => setActiveFilePath(path), []);
+  const setActiveFile = useCallback((path: string) => setActiveTabKey(path), []);
 
   const markDirty = useCallback((path: string, dirty: boolean) => {
-    setOpenFiles((prev) =>
-      prev.map((f) => {
-        if (f.path !== path) return f;
-        const changedOnDisk = dirty ? f.changedOnDisk : false;
-        if (f.isDirty === dirty && f.changedOnDisk === changedOnDisk) return f;
-        return { ...f, isDirty: dirty, changedOnDisk };
+    setOpenTabs((prev) =>
+      prev.map((tab) => {
+        if (!isFileTab(tab) || tab.path !== path) return tab;
+        const changedOnDisk = dirty ? tab.changedOnDisk : false;
+        if (tab.isDirty === dirty && tab.changedOnDisk === changedOnDisk) return tab;
+        return { ...tab, isDirty: dirty, changedOnDisk };
       }),
     );
   }, []);
 
   const markChangedOnDisk = useCallback((path: string, changed: boolean) => {
-    setOpenFiles((prev) => prev.map((f) => (f.path === path && f.changedOnDisk !== changed ? { ...f, changedOnDisk: changed } : f)));
+    setOpenTabs((prev) => prev.map((tab) => (isFileTab(tab) && tab.path === path && tab.changedOnDisk !== changed ? { ...tab, changedOnDisk: changed } : tab)));
   }, []);
 
+  // --- Terminal operations ---
+  const openTerminal = useCallback((sessionId: string, label: string) => {
+    const id = nextTerminalId();
+    const key = `__terminal__/${id}`;
+    setOpenTabs((prev) => [...prev, { type: 'terminal', id, sessionId, label }]);
+    setActiveTabKey(key);
+  }, []);
+
+  const closeTerminal = useCallback((id: string) => {
+    const currentTabs = openTabsRef.current;
+    const nextTabs = currentTabs.filter((tab) => !(isTerminalTab(tab) && tab.id === id));
+    const currentKey = activeTabKeyRef.current;
+    const nextKey = resolveNextActiveKey(currentTabs, nextTabs, currentKey);
+    setOpenTabs(nextTabs);
+    setActiveTabKey(nextKey);
+  }, []);
+
+  const closeAllTerminals = useCallback((): string[] => {
+    const currentTabs = openTabsRef.current;
+    const terminalsToClose = currentTabs.filter(isTerminalTab);
+    const sessionIds = terminalsToClose.map((t) => t.sessionId);
+    if (terminalsToClose.length === 0) return [];
+    const nextTabs = currentTabs.filter(isFileTab);
+    const currentKey = activeTabKeyRef.current;
+    const nextKey = resolveNextActiveKey(currentTabs, nextTabs, currentKey);
+    setOpenTabs(nextTabs);
+    setActiveTabKey(nextKey);
+    return sessionIds;
+  }, []);
+
+  const setActiveTab = useCallback((key: string) => setActiveTabKey(key), []);
+
   return (
-    <EditorContext.Provider value={{ openFiles, activeFilePath, openFile, closeFile, closeFiles, setActiveFile, markDirty, markChangedOnDisk }}>
+    <EditorContext.Provider
+      value={{
+        openTabs,
+        activeTabKey,
+        openFiles,
+        activeFilePath,
+        openFile,
+        closeFile,
+        closeFiles,
+        setActiveFile,
+        markDirty,
+        markChangedOnDisk,
+        openTerminals,
+        openTerminal,
+        closeTerminal,
+        closeAllTerminals,
+        setActiveTab,
+      }}
+    >
       {children}
     </EditorContext.Provider>
   );
@@ -155,4 +252,16 @@ export function useEditor() {
   const ctx = useContext(EditorContext);
   if (!ctx) throw new Error('useEditor must be used within EditorProvider');
   return ctx;
+}
+
+// --- Internal helpers ---
+
+function resolveNextActiveKey(currentTabs: OpenTab[], nextTabs: OpenTab[], currentKey: string | null): string | null {
+  if (!currentKey) return nextTabs.length > 0 ? tabKey(nextTabs[0]) : null;
+  // If current active tab still exists, keep it.
+  if (nextTabs.some((tab) => tabKey(tab) === currentKey)) return currentKey;
+  // Otherwise, pick the tab at the same index or the one before.
+  const previousIndex = currentTabs.findIndex((tab) => tabKey(tab) === currentKey);
+  const candidate = nextTabs[previousIndex] ?? nextTabs[previousIndex - 1] ?? nextTabs[0];
+  return candidate ? tabKey(candidate) : null;
 }

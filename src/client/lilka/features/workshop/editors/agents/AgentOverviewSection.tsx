@@ -1,0 +1,191 @@
+import type { CSSProperties } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+
+const rootStyle: CSSProperties = {
+  padding: 24,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 20,
+  maxWidth: 900,
+  margin: '0 auto',
+  width: '100%',
+  boxSizing: 'border-box',
+};
+
+const cardStyle: CSSProperties = {
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  background: 'var(--lk-panel)',
+  overflow: 'hidden',
+};
+
+const cardHeaderStyle: CSSProperties = {
+  padding: '16px 16px 0',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 8,
+};
+
+const cardTitleStyle: CSSProperties = {
+  fontSize: 13,
+  fontWeight: 700,
+  color: 'var(--lk-fg-2)',
+};
+
+const cardBodyStyle: CSSProperties = {
+  padding: 16,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+};
+
+const metricRowStyle: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 8,
+};
+
+const metricPillStyle: CSSProperties = {
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  background: 'var(--lk-bg-2)',
+  padding: '4px 10px',
+  fontSize: 11,
+  fontWeight: 600,
+  display: 'flex',
+  gap: 4,
+  alignItems: 'center',
+  color: 'var(--lk-fg-3)',
+};
+
+const quickLinksStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+  gap: 8,
+};
+
+const quickLinkStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: '10px 12px',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  background: 'var(--lk-bg)',
+  cursor: 'pointer',
+  fontFamily: 'var(--lk-ff)',
+  fontSize: 12,
+  fontWeight: 500,
+  color: 'var(--lk-fg-2)',
+  textAlign: 'left',
+  width: '100%',
+  transition: 'border-color 0.1s',
+};
+
+interface AgentOverviewSectionProps {
+  agent: AgentResponse;
+  onNavigate: (section: string) => void;
+}
+
+export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSectionProps) {
+  const skills = (agent as AgentResponse & { skills?: unknown[] }).skills ?? [];
+  const tools = (agent as AgentResponse & { tools?: unknown[] }).tools ?? [];
+  const mcps = (agent as AgentResponse & { mcps?: unknown[] }).mcps ?? [];
+
+  return (
+    <div style={rootStyle}>
+      {/* Identity card */}
+      <div style={cardStyle}>
+        <div style={cardHeaderStyle}>
+          <span style={cardTitleStyle}>Identidade</span>
+          <Button variant="ghost" size="sm" onClick={() => onNavigate('identity')} style={{ height: 24, fontSize: 11 }}>
+            Editar
+          </Button>
+        </div>
+        <div style={cardBodyStyle}>
+          <div style={metricRowStyle}>
+            <span style={metricPillStyle}>
+              <Icon name="User" size="sm" /> {agent.type === 'system' ? 'Sistema' : 'Usuário'}
+            </span>
+            {agent.model && (
+              <span style={metricPillStyle}>
+                <Icon name="Model" size="sm" /> {String(agent.model)}
+              </span>
+            )}
+            {agent.acpProvider && (
+              <span style={metricPillStyle}>
+                <Icon name="Web" size="sm" /> ACP
+              </span>
+            )}
+            {agent.temperature != null && <span style={metricPillStyle}>Temp: {String(agent.temperature)}</span>}
+          </div>
+          {agent.description && <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.5 }}>{agent.description}</p>}
+        </div>
+      </div>
+
+      {/* Capabilities card */}
+      <div style={cardStyle}>
+        <div style={cardHeaderStyle}>
+          <span style={cardTitleStyle}>Capacidades</span>
+          <Button variant="ghost" size="sm" onClick={() => onNavigate('capabilities')} style={{ height: 24, fontSize: 11 }}>
+            Gerenciar
+          </Button>
+        </div>
+        <div style={cardBodyStyle}>
+          <div style={metricRowStyle}>
+            <span style={metricPillStyle}>
+              <Icon name="Sparkles" size="sm" /> {skills.length} skills
+            </span>
+            <span style={metricPillStyle}>
+              <Icon name="Tool" size="sm" /> {tools.length} tools
+            </span>
+            <span style={metricPillStyle}>
+              <Icon name="Web" size="sm" /> {mcps.length} MCPs
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Prompt card */}
+      <div style={cardStyle}>
+        <div style={cardHeaderStyle}>
+          <span style={cardTitleStyle}>Prompt</span>
+          <Button variant="ghost" size="sm" onClick={() => onNavigate('prompt')} style={{ height: 24, fontSize: 11 }}>
+            Editar
+          </Button>
+        </div>
+        <div style={cardBodyStyle}>
+          <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.5 }}>
+            {agent.systemPrompt ? `${agent.systemPrompt.slice(0, 200)}${agent.systemPrompt.length > 200 ? '...' : ''}` : 'Nenhum prompt configurado.'}
+          </p>
+        </div>
+      </div>
+
+      {/* Quick links */}
+      <div style={cardStyle}>
+        <div style={cardHeaderStyle}>
+          <span style={cardTitleStyle}>Atalhos</span>
+        </div>
+        <div style={cardBodyStyle}>
+          <div style={quickLinksStyle}>
+            <button type="button" style={quickLinkStyle} onClick={() => onNavigate('prompt')}>
+              <Icon name="Prompt" size="sm" /> Editar prompt
+            </button>
+            <button type="button" style={quickLinkStyle} onClick={() => onNavigate('capabilities')}>
+              <Icon name="Tool" size="sm" /> Gerenciar capacidades
+            </button>
+            <button type="button" style={quickLinkStyle} onClick={() => onNavigate('executions')}>
+              <Icon name="Play" size="sm" /> Ver execuções
+            </button>
+            <button type="button" style={quickLinkStyle} onClick={() => onNavigate('identity')}>
+              <Icon name="Settings" size="sm" /> Configurar identidade
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -120,7 +120,7 @@ export function AppearanceView() {
   );
 }
 
-function ThemeManager() {
+export function ThemeManager() {
   const { activeThemeId, availableThemes, busy, errorMessage, isLoading, localThemes, message, removeTheme, saveTheme, selectTheme } = useAppearanceThemes();
   const selectedTheme = useMemo(() => localThemes.find((theme) => theme.id === activeThemeId) ?? localThemes[0] ?? null, [activeThemeId, localThemes]);
   const [draft, setDraft] = useState<ThemeDraft>(() => (selectedTheme ? themeDraftFromLocal(selectedTheme) : createThemeDraft()));
@@ -184,7 +184,7 @@ function ThemeManager() {
   );
 }
 
-function IconThemeManager() {
+export function IconThemeManager() {
   const { activeIconThemeId, availableIconThemes, busy, errorMessage, isLoading, message, removeIconTheme, selectIconTheme } = useAppearanceIcons();
   const hasIconThemes = availableIconThemes.length > 0;
 

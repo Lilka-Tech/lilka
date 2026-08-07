@@ -3,7 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
-import { projectHarnessPath, readLastActiveProjectId, scrollToHarnessSection } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { useImprovementAutomationInfo } from '../hooks/useImprovementAutomationInfo';
 import {
   IMPROVEMENT_MANAGER_AGENT_NAME,
@@ -32,10 +32,6 @@ export function ImprovementTriggerInfoCard() {
     const projectId = activeProject?.projectId ?? readLastActiveProjectId();
     if (!projectId) {
       navigate('/projects');
-      return;
-    }
-    if (activeProject?.projectId === projectId) {
-      scrollToHarnessSection('harness-triggers');
       return;
     }
     navigate(

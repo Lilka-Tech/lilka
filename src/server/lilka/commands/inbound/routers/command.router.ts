@@ -1,6 +1,7 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CommandEntity } from '../../domain/entities/command.entity';
+import { CopyCommandToProjectUseCase } from '../../domain/use-cases/copy-command-to-project.use-case';
 import { CreateCommandUseCase } from '../../domain/use-cases/create-command.use-case';
 import { DeleteCommandUseCase } from '../../domain/use-cases/delete-command.use-case';
 import { QueryCommandByIdUseCase } from '../../domain/use-cases/query-command-by-id.use-case';
@@ -9,6 +10,8 @@ import { UpdateCommandUseCase } from '../../domain/use-cases/update-command.use-
 import {
   CommandListResponseSchema,
   CommandResponseSchema,
+  type CopyCommandToProjectInput,
+  CopyCommandToProjectSchema,
   type CreateCommandInput,
   CreateCommandSchema,
   type DeleteCommandInput,
@@ -31,6 +34,7 @@ export class CommandRouter {
     private readonly createCommandUseCase: CreateCommandUseCase,
     private readonly updateCommandUseCase: UpdateCommandUseCase,
     private readonly deleteCommandUseCase: DeleteCommandUseCase,
+    private readonly copyCommandToProjectUseCase: CopyCommandToProjectUseCase,
   ) {}
 
   @Query({
@@ -82,5 +86,15 @@ export class CommandRouter {
     this.logger.info(`Deleting command with id ${input.id}`);
 
     return await this.deleteCommandUseCase.execute(input.projectId, input.id);
+  }
+
+  @Mutation({
+    input: CopyCommandToProjectSchema,
+    output: CommandResponseSchema,
+  })
+  async copyCommandToProject(@Input() input: CopyCommandToProjectInput): Promise<CommandEntity> {
+    this.logger.info(`Copying command ${input.commandId} to project ${input.targetProjectId}`);
+
+    return await this.copyCommandToProjectUseCase.execute(input.sourceProjectId, input.commandId, input.targetProjectId);
   }
 }

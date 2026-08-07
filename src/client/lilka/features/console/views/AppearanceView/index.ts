@@ -1,1 +1,1 @@
-export { AppearanceView } from './AppearanceView';
+export { AppearanceLayout as AppearanceView } from './AppearanceLayout';

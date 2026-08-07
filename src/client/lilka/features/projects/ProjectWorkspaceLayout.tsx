@@ -3,13 +3,13 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
+import { HarnessLayout } from './harness/HarnessLayout';
 import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
 import { ProjectAgenciesPage } from './views/ProjectAgenciesPage';
 import { ProjectChatPage } from './views/ProjectChatPage';
 import { ProjectCodePage } from './views/ProjectCodePage';
 import { ProjectExecutionDebugPage } from './views/ProjectExecutionDebugPage';
-import { ProjectHarnessPage } from './views/ProjectHarnessPage';
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -38,6 +38,7 @@ const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code']);
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
   if (segment === 'chat' || segment === 'code' || segment === 'agencies' || segment === 'harness') return segment;
+  if (segment === 'workshop') return 'harness';
   if (segment === 'cowork') return 'code';
   // Legacy routes map to harness
   if (segment === 'settings' || segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
@@ -93,13 +94,14 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
 function TransientRoutes() {
   return (
     <Routes>
-      <Route path="settings" element={<Navigate to="../harness#harness-settings" replace />} />
+      <Route path="settings" element={<Navigate to="../harness/settings/general" replace />} />
       <Route path="agencies" element={<ProjectAgenciesPage />} />
-      <Route path="harness" element={<ProjectHarnessPage />} />
-      <Route path="memories" element={<Navigate to="../harness" replace />} />
-      <Route path="recordings" element={<Navigate to="../harness" replace />} />
-      <Route path="providers/*" element={<Navigate to="../harness" replace />} />
-      <Route path="browser" element={<Navigate to="../harness" replace />} />
+      <Route path="harness/*" element={<HarnessLayout />} />
+      <Route path="workshop/*" element={<Navigate to="../harness/workshop" replace />} />
+      <Route path="memories" element={<Navigate to="../harness/resources/memories" replace />} />
+      <Route path="recordings" element={<Navigate to="../harness/overview" replace />} />
+      <Route path="providers/*" element={<Navigate to="../harness/settings/general" replace />} />
+      <Route path="browser" element={<Navigate to="../harness/resources/browser" replace />} />
       <Route path="debug/runs/:traceId" element={<ProjectExecutionDebugPage />} />
     </Routes>
   );

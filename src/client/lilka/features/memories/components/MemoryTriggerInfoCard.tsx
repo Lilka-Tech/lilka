@@ -3,7 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
-import { projectHarnessPath, readLastActiveProjectId, scrollToHarnessSection } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { useMemoryAutomationInfo } from '../hooks/useMemoryAutomationInfo';
 import { MEMORY_EXTRACTION_AGENCY_NAME, MEMORY_MANAGER_AGENT_NAME, memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
 
@@ -26,10 +26,6 @@ export function MemoryTriggerInfoCard() {
     const projectId = activeProject?.projectId ?? readLastActiveProjectId();
     if (!projectId) {
       navigate('/projects');
-      return;
-    }
-    if (activeProject?.projectId === projectId) {
-      scrollToHarnessSection('harness-triggers');
       return;
     }
     navigate(

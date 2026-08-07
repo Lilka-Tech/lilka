@@ -11,11 +11,13 @@ export const AgencyBaseSchema = z
     outputPath: z.string().nullable().optional(),
     outputFormat: z.enum(OutputFormat).optional(),
     parentAgencyId: UuidSchema.nullable().optional(),
+    projectId: UuidSchema.nullable().optional(),
   })
   .passthrough();
 
 export const CreateAgencySchema = AgencyBaseSchema.omit({ id: true }).extend({
   outputFormat: z.enum(OutputFormat).optional(),
+  projectId: UuidSchema.nullable().optional(),
 });
 
 export const AgencySnapshotSchema = CreateAgencySchema;

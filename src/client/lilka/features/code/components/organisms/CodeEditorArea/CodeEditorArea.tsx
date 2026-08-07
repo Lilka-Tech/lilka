@@ -4,12 +4,14 @@ import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboar
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
+import { isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { filesystemContent } from '../../../documents/filesystemContent';
 import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
 import { buildWorkspaceAssetUrl } from '../../../documents/useWorkspaceAssetUrl';
 import { DocumentViewerHost } from '../DocumentViewerHost/DocumentViewerHost';
+import { TerminalView } from '../TerminalView/TerminalView';
 import { createCodeEditorTabIconTargets } from './codeEditorTabIconTargets';
 
 const containerStyle: CSSProperties = {
@@ -63,7 +65,20 @@ interface CodeEditorAreaProps {
  */
 export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) {
   const utils = trpc.useUtils();
-  const { openFiles, activeFilePath, setActiveFile, closeFiles, markDirty, markChangedOnDisk } = useEditorTabs();
+  const {
+    openTabs,
+    activeTabKey,
+    openFiles,
+    activeFilePath,
+    setActiveFile,
+    closeFiles,
+    markDirty,
+    markChangedOnDisk,
+    openTerminals,
+    openTerminal,
+    closeTerminal,
+    setActiveTab,
+  } = useEditorTabs();
   const { projectRoot, workspaceBoundaryRoot, isProjectScoped } = useProject();
   const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
   const [largeTextFile, setLargeTextFile] = useState<LargeTextFile | null>(null);
@@ -89,6 +104,24 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   const fileIconFor = useFileSystemIconResolver('code');
   const tabIconTargets = useMemo<FileSystemIconTarget[]>(() => createCodeEditorTabIconTargets(openFiles, projectRoot), [openFiles, projectRoot]);
   const resolvedTabIcons = useResolvedFileSystemIcons('code', tabIconTargets);
+
+  // Terminal: detect if active tab is a terminal
+  const activeTerminalTab = useMemo(() => {
+    if (!activeTabKey || !activeTabKey.startsWith('__terminal__/')) return null;
+    return openTerminals.find((t) => `__terminal__/${t.id}` === activeTabKey) ?? null;
+  }, [activeTabKey, openTerminals]);
+  const activeIsTerminal = !!activeTerminalTab;
+
+  const handleCloseTerminal = useCallback(
+    (e: MouseEvent, id: string, sessionId: string) => {
+      e.stopPropagation();
+      closeTerminal(id);
+      trpcClient.terminalRouter.destroySession.mutate({ sessionId }).catch(() => {
+        /* best-effort */
+      });
+    },
+    [closeTerminal],
+  );
 
   const onContentChange = useCallback(
     (path: string) => {
@@ -273,6 +306,29 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     return () => resetCloseAllChord();
   }, [resetCloseAllChord]);
 
+  const terminalShortcutCounterRef = useRef(0);
+
+  const handleOpenTerminalShortcut = useCallback(
+    async (forceNew: boolean) => {
+      if (!projectRoot) return;
+      // If not forcing new and there's an existing terminal, focus it
+      if (!forceNew && openTerminals.length > 0) {
+        const lastTerminal = openTerminals[openTerminals.length - 1];
+        setActiveTab(`__terminal__/${lastTerminal.id}`);
+        return;
+      }
+      // Create new terminal
+      try {
+        const session = await trpcClient.terminalRouter.createSession.mutate({ cols: 80, rows: 24, cwd: projectRoot });
+        terminalShortcutCounterRef.current += 1;
+        openTerminal(session.id, `Terminal ${terminalShortcutCounterRef.current}`);
+      } catch {
+        /* ignore */
+      }
+    },
+    [openTerminals, openTerminal, projectRoot, setActiveTab],
+  );
+
   useEffect(() => {
     const handleEditorShortcut = (event: globalThis.KeyboardEvent) => {
       if (isCodeEditorShortcutTargetBlocked(event.target)) {
@@ -283,7 +339,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       const action = resolveEditorShortcutAction(event, {
         closeAllChordPending: closeAllChordPendingRef.current,
         hasActiveTab: !!activeFilePath,
-        hasOpenTabs: openFiles.length > 0,
+        hasOpenTabs: openTabs.length > 0,
         isMac: isMacPlatform(),
       });
 
@@ -302,6 +358,11 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       event.stopImmediatePropagation();
 
       if (action !== 'primeCloseAllTabsChord') resetCloseAllChord();
+
+      if (action === 'openTerminal') {
+        void handleOpenTerminalShortcut(event.shiftKey);
+        return;
+      }
 
       if (action === 'saveActiveFile') {
         void handleSaveActiveFile();
@@ -324,7 +385,17 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
 
     window.addEventListener('keydown', handleEditorShortcut, true);
     return () => window.removeEventListener('keydown', handleEditorShortcut, true);
-  }, [activeFilePath, handleClosePaths, handleSaveActiveFile, isMonacoPath, openFiles, primeCloseAllChord, resetCloseAllChord]);
+  }, [
+    activeFilePath,
+    handleClosePaths,
+    handleOpenTerminalShortcut,
+    handleSaveActiveFile,
+    isMonacoPath,
+    openFiles,
+    openTabs,
+    primeCloseAllChord,
+    resetCloseAllChord,
+  ]);
 
   const handleCloseTab = useCallback(
     (e: MouseEvent, path: string) => {
@@ -358,8 +429,82 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   return (
     <div style={containerStyle}>
       <div style={{ ...tabsBarStyle, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none' }} role="tablist" aria-label="Open files">
-        {openFiles.map((tab) => {
-          const active = tab.path === activeFilePath;
+        {openTabs.map((tab) => {
+          const key = tabKey(tab);
+          const active = key === activeTabKey;
+
+          if (isTerminalTab(tab)) {
+            return (
+              <div
+                key={key}
+                role="tab"
+                aria-selected={active}
+                tabIndex={0}
+                title={tab.label}
+                onClick={() => setActiveTab(key)}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleCloseTerminal(e, tab.id, tab.sessionId);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setActiveTab(key);
+                  }
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '0 10px',
+                  width: 150,
+                  minWidth: 150,
+                  maxWidth: 150,
+                  height: 34,
+                  boxSizing: 'border-box',
+                  flexShrink: 0,
+                  background: active ? 'var(--lk-bg)' : 'transparent',
+                  borderRight: '1px solid var(--lk-border)',
+                  borderTop: `2px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
+                  color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                  fontSize: 11.5,
+                  fontFamily: 'var(--lk-ff-mono)',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                  outline: 'none',
+                  overflow: 'hidden',
+                }}
+              >
+                <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: active ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tab.label}</span>
+                <button
+                  type="button"
+                  aria-label={`Close ${tab.label}`}
+                  onClick={(e) => handleCloseTerminal(e, tab.id, tab.sessionId)}
+                  style={{
+                    marginLeft: 2,
+                    display: 'grid',
+                    placeItems: 'center',
+                    width: 14,
+                    height: 14,
+                    border: 0,
+                    background: 'transparent',
+                    color: 'var(--lk-fg-4)',
+                    cursor: 'pointer',
+                    borderRadius: 3,
+                    flexShrink: 0,
+                  }}
+                >
+                  <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+                </button>
+              </div>
+            );
+          }
+
+          // File tab
           const ai = isAiSpecPath(tab.path);
           const relativePath = projectRoot ? tab.path.replace(`${projectRoot}/`, '') : tab.path;
           return (
@@ -452,8 +597,11 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
         <div style={{ flex: 1 }} />
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
-        <div ref={containerRef} style={{ flex: 1, minHeight: 0, display: openFiles.length === 0 || !activeIsMonaco ? 'none' : undefined }} />
-        {activeFilePath && !activeIsMonaco && activeStrategy && activeDescriptor && (
+        <div
+          ref={containerRef}
+          style={{ flex: 1, minHeight: 0, display: activeIsTerminal || openFiles.length === 0 || !activeIsMonaco ? 'none' : undefined }}
+        />
+        {activeFilePath && !activeIsTerminal && !activeIsMonaco && activeStrategy && activeDescriptor && (
           <DocumentViewerHost
             key={activeFilePath}
             path={activeFilePath}
@@ -465,6 +613,9 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
             onOpenAsText={() => handleOpenAsText(activeFilePath)}
           />
         )}
+        {openTerminals.map((term) => (
+          <TerminalView key={term.id} sessionId={term.sessionId} active={activeTerminalTab?.id === term.id} />
+        ))}
         {largeTextFile?.path === activeFilePath && (
           <div
             role="status"
@@ -501,7 +652,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
             </div>
           </div>
         )}
-        {openFiles.length === 0 && (
+        {openTabs.length === 0 && (
           <div
             style={{
               position: 'absolute',

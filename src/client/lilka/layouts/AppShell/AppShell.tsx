@@ -18,7 +18,6 @@ const ConsolePage = lazy(() => import('@/client/lilka/features/console/ConsolePa
 const SharedConversationPage = lazy(() =>
   import('@/client/lilka/features/chat/SharedConversationPage.js').then((m) => ({ default: m.SharedConversationPage })),
 );
-const WorkshopPage = lazy(() => import('@/client/lilka/features/workshop/WorkshopPage.js').then((m) => ({ default: m.WorkshopPage })));
 const ProjectsPage = lazy(() => import('@/client/lilka/features/projects/ProjectsPage.js').then((m) => ({ default: m.ProjectsPage })));
 const ProjectWorkspaceLayout = lazy(() =>
   import('@/client/lilka/features/projects/ProjectWorkspaceLayout.js').then((m) => ({ default: m.ProjectWorkspaceLayout })),
@@ -193,16 +192,7 @@ function AppShellRoutes() {
                 </FeatureErrorBoundary>
               }
             />
-            <Route
-              path="/workshop/*"
-              element={
-                <FeatureErrorBoundary feature="Workshop">
-                  <Suspense fallback={<RouteFallback title="Abrindo Workshop" />}>
-                    <WorkshopPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
+            <Route path="/workshop/*" element={<Navigate to="/projects" replace />} />
             <Route
               path="/connectors/*"
               element={
@@ -236,8 +226,8 @@ function AppShellRoutes() {
             <Route path="/chat/*" element={<Navigate to="/projects" replace />} />
             <Route path="/code/*" element={<Navigate to="/projects" replace />} />
             <Route path="/cowork/*" element={<Navigate to="/projects" replace />} />
-            <Route path="/agents/*" element={<Navigate to="/workshop/agents" replace />} />
-            <Route path="/agencies/*" element={<Navigate to="/workshop/agencies" replace />} />
+            <Route path="/agents/*" element={<Navigate to="/projects" replace />} />
+            <Route path="/agencies/*" element={<Navigate to="/projects" replace />} />
             <Route path="/agent-stack/*" element={<Navigate to="/console" replace />} />
             <Route path="/vault/*" element={<Navigate to="/console" replace />} />
             <Route path="/market/*" element={<Navigate to="/marketplace" replace />} />

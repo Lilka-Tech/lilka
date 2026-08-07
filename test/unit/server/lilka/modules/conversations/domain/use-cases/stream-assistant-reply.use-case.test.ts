@@ -31,6 +31,14 @@ function createCapabilityResolver() {
   return { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any;
 }
 
+function createModuleRef() {
+  return { get: () => null, resolve: async () => null } as any;
+}
+
+function createAcpWarmSession() {
+  return { ensure: async () => null, release: async () => {}, heartbeat: async () => {}, releaseAcquire: () => {} } as any;
+}
+
 describe('GenerateConversationStreamUseCase', () => {
   it('sends conversation history and persists user and assistant messages', async () => {
     let capturedHistory: any[] = [];
@@ -65,8 +73,9 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
-      createFireEventTrigger(),
+      createModuleRef(),
       createCapabilityResolver(),
+      createAcpWarmSession(),
       createLogger(),
     );
 
@@ -117,8 +126,9 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
-      createFireEventTrigger(),
+      createModuleRef(),
       createCapabilityResolver(),
+      createAcpWarmSession(),
       createLogger(),
     );
 
@@ -164,8 +174,9 @@ describe('GenerateConversationStreamUseCase', () => {
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
       createTitleGenerator(),
       createMemoryContext(),
-      createFireEventTrigger(),
+      createModuleRef(),
       createCapabilityResolver(),
+      createAcpWarmSession(),
       createLogger(),
     );
 

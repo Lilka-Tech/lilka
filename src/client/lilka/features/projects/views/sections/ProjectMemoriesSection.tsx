@@ -12,7 +12,7 @@ import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-typ
 import { HarnessSection } from '../../components/HarnessSection';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessSyncBarStyle } from '../../harnessUiShared';
-import { projectWorkspacePath, scrollToHarnessSection } from '../../projectWorkspaceStorage';
+import { projectHarnessPath, projectWorkspacePath } from '../../projectWorkspaceStorage';
 import { projectSyncOrchestrator } from '../../sync/ProjectSyncOrchestrator';
 import { useProjectSync } from '../../sync/useProjectSync';
 
@@ -142,7 +142,7 @@ export function ProjectMemoriesSection() {
           role="note"
           actions={[
             { label: 'Iniciar conversa', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'chat')) },
-            { label: 'Ver Triggers', variant: 'secondary', onClick: () => scrollToHarnessSection('harness-triggers') },
+            { label: 'Ver Triggers', variant: 'secondary', onClick: () => navigate(projectHarnessPath(projectId, { section: 'harness-triggers' })) },
           ]}
         />
       )}

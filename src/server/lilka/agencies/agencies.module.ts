@@ -5,6 +5,7 @@ import { StepsModule } from '../steps/steps.module';
 import { TriggersModule } from '../triggers/triggers.module';
 import { AgencyCoreModule } from './agencies-core.module';
 import { AgencyVersionContract } from './domain/contracts/agency-version.contract';
+import { CopyAgencyToProjectUseCase } from './domain/use-cases/copy-agency-to-project.use-case';
 import { CreateAgencyUseCase } from './domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from './domain/use-cases/delete-agency.use-case';
 import { ImportMarketplacePackageUseCase } from './domain/use-cases/import-marketplace-package.use-case';
@@ -25,12 +26,21 @@ import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
     UpdateAgencyUseCase,
     DeleteAgencyUseCase,
     ImportMarketplacePackageUseCase,
+    CopyAgencyToProjectUseCase,
     SystemAgenciesSeed,
     {
       provide: AgencyVersionContract,
       useClass: AgencyVersionAdapter,
     },
   ],
-  exports: [AgencyCoreModule, QueryAgenciesUseCase, QueryAgencyByIdUseCase, CreateAgencyUseCase, UpdateAgencyUseCase, DeleteAgencyUseCase],
+  exports: [
+    AgencyCoreModule,
+    QueryAgenciesUseCase,
+    QueryAgencyByIdUseCase,
+    CreateAgencyUseCase,
+    UpdateAgencyUseCase,
+    DeleteAgencyUseCase,
+    CopyAgencyToProjectUseCase,
+  ],
 })
 export class AgencyModule {}

@@ -3,7 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { getAgencyWorkflowMeta } from '@/client/lilka/features/agencies/agencyPresentation';
 import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
 import { EditorTab } from '@/client/lilka/features/console/views/AgenciesView/EditorTab';
@@ -582,7 +582,7 @@ function Metric({ label, value, dot, mono }: MetricProps) {
 /*  StepExecutionDrawer                                                */
 /* ------------------------------------------------------------------ */
 
-function mapStepStatus(status: StepExecutionStatus): StatusKind {
+function _mapStepStatus(status: StepExecutionStatus): StatusKind {
   if (status === 'completed') return 'done';
   if (status === 'running') return 'running';
   if (status === 'failed') return 'error';

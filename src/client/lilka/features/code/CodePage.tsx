@@ -1,7 +1,7 @@
 import { FolderBrowser } from '@client/lilka/features/code/components/organisms/FolderBrowser/FolderBrowser';
-import { EditorProvider } from '@client/lilka/features/code/contexts/EditorContext';
+import { EditorProvider, useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
-import { type CSSProperties, type FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/atoms/Icon';
 import { GlobalWorkspaceNotice } from '../../components/molecules/GlobalWorkspaceNotice';
@@ -214,6 +214,32 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
   const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [pageVisible, setPageVisible] = useState(() => (typeof document === 'undefined' ? true : document.visibilityState === 'visible'));
+
+  // Terminal lifecycle: destroy all sessions on unmount or page unload
+  const { openTerminals, closeAllTerminals } = useEditor();
+  const openTerminalsRef = useRef(openTerminals);
+  openTerminalsRef.current = openTerminals;
+
+  useEffect(() => {
+    const destroyAllSessions = () => {
+      const terminals = openTerminalsRef.current;
+      for (const term of terminals) {
+        trpcClient.terminalRouter.destroySession.mutate({ sessionId: term.sessionId }).catch(() => {});
+      }
+    };
+
+    const handleBeforeUnload = () => {
+      destroyAllSessions();
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      // Component unmounting (project switch, navigation away): destroy sessions
+      destroyAllSessions();
+      closeAllTerminals();
+    };
+  }, [closeAllTerminals]);
 
   useEffect(() => {
     if (!projectRoot && codeSidebarHidden) setCodeSidebarHidden(false);

@@ -38,7 +38,7 @@ const emptyStyle: CSSProperties = {
 
 /**
  * @deprecated Global agency kanban lives in the project workspace (`/projects/:id/agencies`).
- * Workshop (`/workshop/agencies`) is the surface for designing agency workflows.
+ * Workshop (`/projects/:id/harness/workshop/agencies/:agencyId/overview`) is the surface for designing agency workflows.
  * This page remains for legacy routes only and may be removed in a future release.
  */
 export function AgenciesPage() {

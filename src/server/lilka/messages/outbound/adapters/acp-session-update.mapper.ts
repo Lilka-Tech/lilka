@@ -119,9 +119,7 @@ export class AcpSessionUpdateMapper {
 
     if (status === 'completed' || status === 'failed' || status === 'cancelled') {
       const output =
-        candidate.rawOutput ??
-        candidate.output ??
-        (Array.isArray(candidate.content) ? this.extractText(candidate.content) : { status, title: knownToolName });
+        candidate.rawOutput ?? candidate.output ?? (Array.isArray(candidate.content) ? this.extractText(candidate.content) : { status, title: knownToolName });
       return [{ type: 'tool-result', toolCallId, toolName: knownToolName, output }];
     }
 

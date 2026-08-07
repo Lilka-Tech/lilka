@@ -11,6 +11,8 @@ import {
 import { AcpView } from './views/AcpView/AcpView';
 import { AiView } from './views/AiView';
 import { AppearanceView } from './views/AppearanceView';
+import { IntelligenceCatalogView } from './views/IntelligenceCatalogView';
+import { KnowledgeLabsView } from './views/KnowledgeLabsView';
 import { McpView } from './views/McpView/McpView';
 import { SkillsView } from './views/SkillsView';
 
@@ -45,6 +47,8 @@ const emptyStateStyle: CSSProperties = {
 };
 
 const CONSOLE_NAV_LABELS: Record<ConsoleNavId, string> = {
+  intelligence: 'Intelligence',
+  knowledge: 'Knowledge',
   skills: 'Skills',
   mcp: 'MCP',
   acp: 'ACP',
@@ -54,6 +58,10 @@ const CONSOLE_NAV_LABELS: Record<ConsoleNavId, string> = {
 
 function renderConsoleView(nav: ConsoleNavId): ReactNode {
   switch (nav) {
+    case 'intelligence':
+      return <IntelligenceCatalogView />;
+    case 'knowledge':
+      return <KnowledgeLabsView />;
     case 'skills':
       return <SkillsView />;
     case 'mcp':

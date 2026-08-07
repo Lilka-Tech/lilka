@@ -5,6 +5,7 @@ import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
 import { ImprovementsModule } from '../improvements/improvements.module';
+import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
@@ -24,6 +25,7 @@ import { AgentTools } from './outbound/tools/lilka/agent.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
 import { ConversationTools } from './outbound/tools/lilka/conversation.tools';
 import { ImprovementTools } from './outbound/tools/lilka/improvement.tools';
+import { KnowledgeLabTools } from './outbound/tools/lilka/knowledge-lab.tools';
 import { McpTools } from './outbound/tools/lilka/mcp.tools';
 import { MemoryTools } from './outbound/tools/lilka/memory.tools';
 import { ModelTools } from './outbound/tools/lilka/model.tools';
@@ -52,6 +54,7 @@ import { ToolsModule } from './tools.module';
     McpsModule,
     MemoriesModule,
     ImprovementsModule,
+    KnowledgeLabsModule,
     NotificationsModule,
     TasksModule,
     ProjectsModule,
@@ -74,6 +77,7 @@ import { ToolsModule } from './tools.module';
     TaskTools,
     ConversationTools,
     ImprovementTools,
+    KnowledgeLabTools,
     ValidationTools,
     WorkspaceToolsMappers,
     ToolGroupsSeed,
