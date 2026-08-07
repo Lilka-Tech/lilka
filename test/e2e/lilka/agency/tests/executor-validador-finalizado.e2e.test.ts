@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { finalizeAgencyTaskResponse, sendTaskResponse, textResponse } from '../helpers/fixture-builders';
+import { finalizeAgencyTaskResponse, sendTaskResponse } from '../helpers/fixture-builders';
 
 function allStepExecutions(
   tasks: Array<{ stepExecutions?: Array<{ stepName: string; status: string; input?: string; output?: string | null; attempt?: number }> | null }>,

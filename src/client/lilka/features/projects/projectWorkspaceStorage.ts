@@ -9,6 +9,7 @@ const VALID_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'agencies', 'ha
 export function readProjectLastTab(projectId: string): ProjectWorkspaceTab {
   try {
     const stored = localStorage.getItem(`${LAST_TAB_PREFIX}${projectId}${LAST_TAB_SUFFIX}`);
+    if (stored === 'workshop') return 'harness';
     if (stored === 'settings' || stored === 'cowork' || stored === 'browser' || stored === 'memories' || stored === 'providers' || stored === 'recordings')
       return 'harness';
     if (stored && VALID_TABS.has(stored as ProjectWorkspaceTab)) return stored as ProjectWorkspaceTab;
@@ -36,15 +37,43 @@ export function projectAgenciesPath(projectId: string, agencyId?: string | null)
   return `${base}?agency=${agencyId}`;
 }
 
+export function projectHarnessWorkshopPath(projectId: string, resourceType?: string, resourceId?: string, section?: string): string {
+  let path = `/projects/${projectId}/harness/workshop`;
+  if (resourceType) path += `/${resourceType}`;
+  if (resourceId) path += `/${resourceId}`;
+  if (section) path += `/${section}`;
+  return path;
+}
+
 export function projectHarnessPath(projectId: string, options?: { section?: string; proposal?: string | null; trigger?: string | null }): string {
   const search = new URLSearchParams();
   if (options?.proposal) search.set('proposal', options.proposal);
   if (options?.trigger) search.set('trigger', options.trigger);
   const query = search.toString();
-  const hash = options?.section ? `#${options.section}` : '';
-  return `/projects/${projectId}/harness${query ? `?${query}` : ''}${hash}`;
+
+  // Map legacy section IDs to new paths
+  let sectionPath = 'overview';
+  if (options?.section) {
+    const sectionMap: Record<string, string> = {
+      'harness-overview': 'overview',
+      'harness-sharing-boundary': 'resources/sharing',
+      'harness-agents': 'resources/agents',
+      'harness-agencies': 'resources/agencies',
+      'harness-conversations': 'resources/conversations',
+      'harness-commands': 'resources/commands',
+      'harness-memories': 'resources/memories',
+      'harness-browser': 'resources/browser',
+      'harness-triggers': 'resources/triggers',
+      'harness-settings': 'settings/general',
+      'harness-team': 'settings/team',
+    };
+    sectionPath = sectionMap[options.section] ?? options.section;
+  }
+
+  return `/projects/${projectId}/harness/${sectionPath}${query ? `?${query}` : ''}`;
 }
 
+/** @deprecated Use route-based navigation via projectHarnessPath instead. */
 export function scrollToHarnessSection(sectionId: string): void {
   document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

@@ -53,6 +53,7 @@ import { AgentLookupAdapter } from './outbound/adapters/agent-lookup.adapter';
 import { ConversationProjectAdapter } from './outbound/adapters/conversation-project.adapter';
 import { ProjectRepositoryAdapter } from './outbound/adapters/project.repository.adapter';
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
+import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
 
 @Module({
   imports: [
@@ -108,6 +109,7 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
     { provide: AgentLookupContract, useClass: AgentLookupAdapter },
     { provide: AgencyLookupContract, useClass: AgencyLookupAdapter },
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
+    AssignOrphansToDefaultProjectSeed,
   ],
   exports: [
     ProjectRepository,

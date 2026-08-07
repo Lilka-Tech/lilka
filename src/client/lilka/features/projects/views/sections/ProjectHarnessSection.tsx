@@ -36,7 +36,7 @@ import {
   harnessSectionActionsStyle,
   harnessTocLineStyle,
 } from '../../harnessUiShared';
-import { projectAgenciesPath, projectWorkspacePath } from '../../projectWorkspaceStorage';
+import { projectAgenciesPath, projectHarnessWorkshopPath, projectWorkspacePath } from '../../projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '../../types';
 import { ProjectBrowserSessionsSection } from './ProjectBrowserSessionsSection';
 import { ProjectCommandsSection } from './ProjectCommandsSection';
@@ -578,7 +578,7 @@ export function ProjectHarnessSection() {
                 actions={
                   availableAgents.length > 0
                     ? [{ label: 'Vincular agente', variant: 'primary', onClick: () => agentTriggerRef.current?.click() }]
-                    : [{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate('/workshop/agents') }]
+                    : [{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(scope.projectId, 'agents')) }]
                 }
               />
             )}
@@ -656,7 +656,7 @@ export function ProjectHarnessSection() {
                 actions={
                   availableAgencies.length > 0
                     ? [{ label: 'Vincular agência', variant: 'primary', onClick: () => agencyTriggerRef.current?.click() }]
-                    : [{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate('/workshop/agencies') }]
+                    : [{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(scope.projectId, 'agencies')) }]
                 }
               />
             )}

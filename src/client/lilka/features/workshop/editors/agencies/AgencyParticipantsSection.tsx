@@ -1,0 +1,80 @@
+import type { CSSProperties } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { trpc } from '@/client/lilka/service';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+
+const rootStyle: CSSProperties = {
+  padding: 24,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 16,
+  maxWidth: 900,
+  margin: '0 auto',
+  width: '100%',
+  boxSizing: 'border-box',
+};
+
+const cardStyle: CSSProperties = {
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  background: 'var(--lk-panel)',
+  padding: 16,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 12,
+};
+
+const nameStyle: CSSProperties = {
+  fontSize: 13,
+  fontWeight: 600,
+  color: 'var(--lk-fg)',
+};
+
+const descStyle: CSSProperties = {
+  fontSize: 11,
+  color: 'var(--lk-fg-3)',
+};
+
+interface AgencyParticipantsSectionProps {
+  agency: AgencyResponse;
+}
+
+/**
+ * Agency Participants section. Shows agents involved in the agency workflow.
+ */
+export function AgencyParticipantsSection({ agency }: AgencyParticipantsSectionProps) {
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
+  const allAgents = agentsQuery.data ?? [];
+
+  // Extract agent IDs from steps
+  const steps = (agency as AgencyResponse & { steps?: { agentId?: string }[] }).steps ?? [];
+  const agentIds = [...new Set(steps.map((s) => s.agentId).filter(Boolean))] as string[];
+  const participants = allAgents.filter((a) => agentIds.includes(a.id));
+
+  if (participants.length === 0) {
+    return (
+      <div style={rootStyle}>
+        <EmptyState icon="Agents" title="Nenhum participante" description="Adicione agentes aos steps do fluxo para vê-los aqui." density="panel" />
+      </div>
+    );
+  }
+
+  return (
+    <div style={rootStyle}>
+      <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg-2)', margin: 0 }}>Participantes · {participants.length}</h2>
+      {participants.map((agent) => (
+        <div key={agent.id} style={cardStyle}>
+          <Icon name="Agents" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+          <div>
+            <div style={nameStyle}>
+              {agent.emoji ? `${agent.emoji} ` : ''}
+              {agent.name}
+            </div>
+            {agent.description && <div style={descStyle}>{agent.description}</div>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

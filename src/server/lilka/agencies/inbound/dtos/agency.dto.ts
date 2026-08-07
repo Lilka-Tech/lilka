@@ -15,6 +15,15 @@ export const QueryAgencyByIdSchema = z.object({
   id: UuidSchema,
 });
 
+export const QueryAgenciesByProjectSchema = z.object({
+  projectId: UuidSchema,
+});
+
+export const CopyAgencyToProjectSchema = z.object({
+  agencyId: UuidSchema,
+  targetProjectId: UuidSchema,
+});
+
 export const DeleteAgencySchema = z.object({
   id: UuidSchema,
 });
@@ -39,6 +48,7 @@ export const AgencyStepSummarySchema = z
   .passthrough();
 
 export const AgencyResponseSchema = AgencyBaseSchema.extend({
+  projectId: UuidSchema.nullable().optional(),
   parentAgency: z
     .lazy(() => FullAgencySchema)
     .nullable()
@@ -51,6 +61,7 @@ export const AgencyListResponseSchema = z.array(AgencyResponseSchema);
 
 export const ImportMarketplacePackageInputSchema = z.object({
   packageJson: z.record(z.string(), z.unknown()),
+  projectId: UuidSchema.optional(),
 });
 
 export const ImportMarketplacePackageOutputSchema = z.object({
@@ -59,6 +70,7 @@ export const ImportMarketplacePackageOutputSchema = z.object({
   agentId: UuidSchema.optional(),
   agencyId: UuidSchema.optional(),
   agentIds: z.array(UuidSchema),
+  projectId: UuidSchema.optional(),
 });
 
 export type CreateAgencyInput = z.infer<typeof CreateAgencySchema>;
@@ -69,6 +81,8 @@ export type UpdateAgencyInput = z.infer<typeof UpdateAgencySchema> &
   };
 
 export type QueryAgencyByIdInput = z.infer<typeof QueryAgencyByIdSchema>;
+export type QueryAgenciesByProjectInput = z.infer<typeof QueryAgenciesByProjectSchema>;
+export type CopyAgencyToProjectInput = z.infer<typeof CopyAgencyToProjectSchema>;
 export type DeleteAgencyInput = z.infer<typeof DeleteAgencySchema>;
 
 export type AgencyResponse = z.infer<typeof AgencyResponseSchema>;

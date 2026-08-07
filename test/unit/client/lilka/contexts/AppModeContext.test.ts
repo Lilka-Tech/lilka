@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { APP_MODES, normalizeStoredMode } from '@/client/lilka/contexts/AppModeContext';
 
 describe('AppMode navigation modes', () => {
-  it('exposes all 11 navigation modes', () => {
-    expect(APP_MODES).toEqual(['cowork', 'scout', 'forge', 'console', 'marketplace', 'inbox', 'logs', 'agents', 'agencies', 'projects', 'workshop']);
+  it('exposes all 10 navigation modes (workshop removed, now inside projects)', () => {
+    expect(APP_MODES).toEqual(['cowork', 'scout', 'forge', 'console', 'marketplace', 'inbox', 'logs', 'agents', 'agencies', 'projects']);
   });
 
   it('does not contain legacy mode names', () => {
@@ -13,6 +13,7 @@ describe('AppMode navigation modes', () => {
     expect(modes).not.toContain('vault');
     expect(modes).not.toContain('code');
     expect(modes).not.toContain('browser');
+    expect(modes).not.toContain('workshop');
   });
 
   it('migrates legacy "chat", "studio", and "scout" to "projects"', () => {
@@ -36,13 +37,16 @@ describe('AppMode navigation modes', () => {
     expect(normalizeStoredMode('browser')).toBe('console');
   });
 
+  it('migrates removed "workshop"/"agents"/"agencies" to "projects"', () => {
+    expect(normalizeStoredMode('workshop')).toBe('projects');
+    expect(normalizeStoredMode('agents')).toBe('projects');
+    expect(normalizeStoredMode('agencies')).toBe('projects');
+  });
+
   it('keeps valid new modes unchanged', () => {
     expect(normalizeStoredMode('console')).toBe('console');
     expect(normalizeStoredMode('marketplace')).toBe('marketplace');
-    expect(normalizeStoredMode('agents')).toBe('workshop');
-    expect(normalizeStoredMode('agencies')).toBe('workshop');
     expect(normalizeStoredMode('projects')).toBe('projects');
-    expect(normalizeStoredMode('workshop')).toBe('workshop');
     expect(normalizeStoredMode('logs')).toBe('logs');
   });
 

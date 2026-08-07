@@ -25,6 +25,7 @@ import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
 import { ImprovementsModule } from './improvements/improvements.module';
+import { KnowledgeLabsModule } from './knowledge-labs/knowledge-labs.module';
 import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
 import { MemoriesModule } from './memories/memories.module';
@@ -84,6 +85,7 @@ const DomainModules = [
   FilesystemWatcherModule,
   GitStatusModule,
   ImprovementsModule,
+  KnowledgeLabsModule,
   LspModule,
   McpsModule,
   MemoriesModule,

@@ -30,7 +30,7 @@ export const consoleMainStyle: CSSProperties = {
   overflow: 'hidden',
 };
 
-/** Scrollable tab panel — same as AgentConfigView / AgencyWorkshopView. */
+/** Scrollable tab panel — same pattern as Workshop editor panels. */
 export const consolePanelStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,

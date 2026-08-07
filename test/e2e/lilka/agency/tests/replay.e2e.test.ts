@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { finalizeAgencyTaskResponse, textResponse } from '../helpers/fixture-builders';
+import { finalizeAgencyTaskResponse } from '../helpers/fixture-builders';
 
 test.describe('Agency: Execution Replay', () => {
   test('supports replaying a task execution', async ({ agencyApi }) => {

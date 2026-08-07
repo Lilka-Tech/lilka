@@ -11,15 +11,13 @@ export interface AppModeNavItem {
 /** All primary app surfaces — used by the command palette and path resolution. */
 export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'projects', label: 'Projetos', icon: 'FolderOpen', path: '/projects' },
-  { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
   { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
   { id: 'inbox', label: 'Inbox', icon: 'Bell', path: '/inbox' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
 
-/** Shown on the right side of the unified top bar — Workshop, Console and Marketplace. */
+/** Shown on the right side of the unified top bar — Console and Marketplace. */
 export const ELECTRON_TITLEBAR_ACTION_ITEMS: readonly AppModeNavItem[] = [
-  { id: 'workshop', label: 'Workshop', icon: 'Tool', path: '/workshop' },
   { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
@@ -35,10 +33,10 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'code' || segment === 'forge') return 'projects';
   if (segment === 'cowork') return 'projects';
   if (segment === 'projects') return 'projects';
-  // Workshop (agents + agencies unified)
-  if (segment === 'workshop') return 'workshop';
-  if (segment === 'agents') return 'workshop';
-  if (segment === 'agencies') return 'workshop';
+  // Workshop now lives inside projects — redirect to projects
+  if (segment === 'workshop') return 'projects';
+  if (segment === 'agents') return 'projects';
+  if (segment === 'agencies') return 'projects';
   // Console & other surfaces
   if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs') return 'console';
   if (segment === 'marketplace' || segment === 'market') return 'marketplace';

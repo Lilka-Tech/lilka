@@ -56,6 +56,22 @@ export class AgentRepositoryAdapter implements AgentRepository {
     return agents;
   }
 
+  async findByProjectId(projectId: UUID): Promise<AgentEntity[]> {
+    this.logger.info(`Querying agents for project ${projectId}`);
+
+    const agents = await this.repository.find({
+      where: { scopeProjectId: projectId },
+      relations: [...this.agentRelations],
+    });
+
+    await this.hydrateFallbackModels(agents);
+    await this.hydrateFallbackAcpProviders(agents);
+
+    this.logger.info(`Found ${agents.length} agents for project ${projectId}`);
+
+    return agents;
+  }
+
   async findAgentById(id: UUID): Promise<AgentEntity> {
     this.logger.info(`Querying agent with id ${id}`);
 

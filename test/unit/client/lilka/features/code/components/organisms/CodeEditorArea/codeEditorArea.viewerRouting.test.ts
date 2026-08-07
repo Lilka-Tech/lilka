@@ -28,7 +28,7 @@ describe('CodeEditorArea document viewer routing', () => {
   it('renders the DocumentViewerHost for non-Monaco files', () => {
     const code = source();
     expect(code).toContain('<DocumentViewerHost');
-    expect(code).toContain('activeFilePath && !activeIsMonaco && activeStrategy && activeDescriptor');
+    expect(code).toContain('activeFilePath && !activeIsTerminal && !activeIsMonaco && activeStrategy && activeDescriptor');
     expect(code).toContain('boundaryRoot={workspaceBoundaryRoot}');
   });
 

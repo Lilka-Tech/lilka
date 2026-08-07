@@ -1,0 +1,271 @@
+import type { CSSProperties, ReactNode } from 'react';
+import { useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+
+// --- Styles ---
+
+const explorerStyle: CSSProperties = {
+  width: 280,
+  minWidth: 240,
+  maxWidth: 320,
+  display: 'flex',
+  flexDirection: 'column',
+  borderRight: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg)',
+  overflow: 'hidden',
+  flexShrink: 0,
+};
+
+const headerStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  padding: '12px 14px 8px',
+  gap: 8,
+  flexShrink: 0,
+};
+
+const headerTitleStyle: CSSProperties = {
+  fontSize: 12,
+  fontWeight: 700,
+  color: 'var(--lk-fg-2)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+};
+
+const countBadgeStyle: CSSProperties = {
+  fontSize: 10,
+  fontWeight: 600,
+  color: 'var(--lk-fg-3)',
+  background: 'var(--lk-bg-2)',
+  borderRadius: 4,
+  padding: '1px 5px',
+};
+
+const searchWrapStyle: CSSProperties = {
+  padding: '0 14px 10px',
+  flexShrink: 0,
+};
+
+const searchInputStyle: CSSProperties = {
+  width: '100%',
+  height: 30,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg)',
+  padding: '0 10px 0 30px',
+  fontSize: 12,
+  boxSizing: 'border-box',
+};
+
+const searchIconStyle: CSSProperties = {
+  position: 'absolute',
+  left: 8,
+  top: '50%',
+  transform: 'translateY(-50%)',
+  pointerEvents: 'none',
+  color: 'var(--lk-fg-3)',
+};
+
+const listStyle: CSSProperties = {
+  flex: 1,
+  overflowY: 'auto',
+  overflowX: 'hidden',
+  padding: '0 8px 12px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+};
+
+// --- Types ---
+
+export interface ResourceExplorerProps {
+  title: string;
+  icon?: string;
+  count?: number;
+  searchPlaceholder?: string;
+  search?: string;
+  onSearchChange?: (value: string) => void;
+  onCreateClick?: () => void;
+  createLabel?: string;
+  ariaLabel?: string;
+  /** Custom header actions to render beside the title. */
+  headerActions?: ReactNode;
+  children: ReactNode;
+}
+
+// --- Component ---
+
+export function ResourceExplorer({
+  title,
+  icon,
+  count,
+  searchPlaceholder = 'Buscar...',
+  search: controlledSearch,
+  onSearchChange,
+  onCreateClick,
+  createLabel = 'Criar',
+  ariaLabel,
+  headerActions,
+  children,
+}: ResourceExplorerProps) {
+  const [internalSearch, setInternalSearch] = useState('');
+  const search = controlledSearch ?? internalSearch;
+  const handleSearchChange = onSearchChange ?? setInternalSearch;
+
+  return (
+    <aside style={explorerStyle} aria-label={ariaLabel ?? `Explorer: ${title}`} data-resource-explorer>
+      <div style={headerStyle}>
+        <span style={headerTitleStyle}>
+          {icon && <Icon name={icon as IconName} size="sm" />}
+          {title}
+          {count !== undefined && <span style={countBadgeStyle}>{count}</span>}
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          {headerActions}
+          {onCreateClick && (
+            <Button variant="ghost" size="sm" iconOnly onClick={onCreateClick} aria-label={createLabel} style={{ height: 26, width: 26 }}>
+              <Icon name="Plus" size="sm" />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div style={searchWrapStyle}>
+        <div style={{ position: 'relative' }}>
+          <span style={searchIconStyle}>
+            <Icon name="Search" size="sm" />
+          </span>
+          <input
+            type="text"
+            placeholder={searchPlaceholder}
+            value={search}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            style={searchInputStyle}
+            aria-label={searchPlaceholder}
+          />
+        </div>
+      </div>
+
+      <div style={listStyle} role="listbox" aria-label={`Lista: ${title}`}>
+        {children}
+      </div>
+    </aside>
+  );
+}
+
+// --- Resource List Item ---
+
+const itemStyle: CSSProperties = {
+  width: '100%',
+  border: '1px solid transparent',
+  borderRadius: 8,
+  padding: '10px 12px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 3,
+  cursor: 'pointer',
+  textAlign: 'left',
+  fontFamily: 'var(--lk-ff)',
+  color: 'var(--lk-fg)',
+  background: 'transparent',
+  transition: 'background 0.1s, border-color 0.1s',
+};
+
+const itemActiveStyle: CSSProperties = {
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-accent)',
+  boxShadow: 'var(--lk-sh-1)',
+};
+
+const itemHoverStyle: CSSProperties = {
+  background: 'var(--lk-bg-2)',
+};
+
+const itemNameStyle: CSSProperties = {
+  fontSize: 13,
+  fontWeight: 600,
+  lineHeight: 1.35,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const itemMetaStyle: CSSProperties = {
+  fontSize: 11,
+  color: 'var(--lk-fg-3)',
+  lineHeight: 1.3,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const itemBadgeRowStyle: CSSProperties = {
+  display: 'flex',
+  gap: 4,
+  marginTop: 2,
+  flexWrap: 'wrap',
+};
+
+const badgeStyle: CSSProperties = {
+  fontSize: 10,
+  fontWeight: 600,
+  padding: '1px 6px',
+  borderRadius: 4,
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
+  color: 'var(--lk-fg-3)',
+};
+
+export interface ResourceListItemProps {
+  id: string;
+  name: string;
+  description?: string | null;
+  isActive: boolean;
+  onSelect: (id: string) => void;
+  badges?: string[];
+  emoji?: string | null;
+  icon?: string;
+  /** Additional inline content after badges. */
+  trailing?: ReactNode;
+}
+
+export function ResourceListItem({ id, name, description, isActive, onSelect, badges, emoji, icon, trailing }: ResourceListItemProps) {
+  const [hovered, setHovered] = useState(false);
+
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={isActive}
+      onClick={() => onSelect(id)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        ...itemStyle,
+        ...(isActive ? itemActiveStyle : hovered ? itemHoverStyle : {}),
+      }}
+    >
+      <span style={{ ...itemNameStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
+        {icon && <Icon name={icon as IconName} size="sm" style={{ flexShrink: 0, color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />}
+        {emoji ? `${emoji} ` : ''}
+        {name || 'Sem nome'}
+      </span>
+      {description && <span style={itemMetaStyle}>{description}</span>}
+      {(badges?.length || trailing) && (
+        <span style={itemBadgeRowStyle}>
+          {badges?.map((badge) => (
+            <span key={badge} style={badgeStyle}>
+              {badge}
+            </span>
+          ))}
+          {trailing}
+        </span>
+      )}
+    </button>
+  );
+}

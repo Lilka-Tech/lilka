@@ -6,6 +6,7 @@ import { findDefaultChatAgent, isBuiltInChatAgent } from '@/client/lilka/compone
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
@@ -22,6 +23,7 @@ import { ConversationSurface } from '@/server/shared/enums/conversations/convers
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import { type ChatAction, ChatActionsMenu } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment } from './components/ChatComposer';
+import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/ChatContextNav';
 import { ChatSidebar } from './components/ChatSidebar';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
@@ -30,7 +32,6 @@ import { pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
 import { uploadAttachments } from './uploadAttachments';
 
-const rootClassName = 'flex-1 flex min-h-0 min-w-0 bg-bg';
 const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0 bg-bg';
 const paneChromeClassName = 'flex-1 flex flex-col min-h-0 min-w-0 relative';
 const emptyStateClassName = 'flex-1 flex flex-col items-center justify-center gap-3.5 p-8';
@@ -129,6 +130,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
   const [shareConversationId, setShareConversationId] = useState<string | null>(null);
   const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [chatCategory, setChatCategory] = useState<ChatCategory>('all');
   const { chatSidebarHidden } = useWorkspaceChrome();
   const {
     activeConversationId,
@@ -188,6 +190,48 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     return map;
   }, [agencies, agents]);
 
+  // --- Category filtering ---
+  const RecentThresholdMs = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+  const categoryCounts = useMemo(() => {
+    const now = Date.now();
+    let pinned = 0;
+    let recent = 0;
+    for (const c of typedAllConversations) {
+      if (c.pinned) pinned++;
+      const updatedAt = typeof c.updatedAt === 'string' ? new Date(c.updatedAt).getTime() : (c.updatedAt as unknown as Date).getTime();
+      if (now - updatedAt < RecentThresholdMs) recent++;
+    }
+    return {
+      all: typedAllConversations.length,
+      pinned,
+      recent,
+      archived: 0,
+      'by-agent': typedAllConversations.length,
+    } as Record<ChatCategory, number>;
+  }, [typedAllConversations]);
+
+  const filteredConversations = useMemo(() => {
+    const now = Date.now();
+    switch (chatCategory) {
+      case 'pinned':
+        return typedAllConversations.filter((c) => c.pinned);
+      case 'recent': {
+        return typedAllConversations.filter((c) => {
+          const updatedAt = typeof c.updatedAt === 'string' ? new Date(c.updatedAt).getTime() : (c.updatedAt as unknown as Date).getTime();
+          return now - updatedAt < RecentThresholdMs;
+        });
+      }
+      case 'archived':
+        return []; // No archived field yet — placeholder
+      case 'by-agent':
+        return typedAllConversations; // Sidebar groups by agent
+      default:
+        return typedAllConversations;
+    }
+  }, [chatCategory, typedAllConversations]);
+
+  // `conversations` used for auto-selection and fallback (always unfiltered)
   const conversations = typedAllConversations;
 
   useEffect(() => {
@@ -389,7 +433,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     if (chatSidebarHidden) return null;
     return (
       <ChatSidebar
-        conversations={conversations as unknown as ConversationListItemResponse[]}
+        conversations={filteredConversations as unknown as ConversationListItemResponse[]}
         activeId={isDraftOpen ? null : activeConversationId}
         onSelect={handleSelectConversation}
         onNewConversation={handleStartAgentDraft}
@@ -450,7 +494,8 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
   const mainColumnClassName = projectScope ? mainClassName : `${mainClassName} flex flex-col min-h-0`;
 
   return (
-    <div className={rootClassName}>
+    <WorkspaceShell>
+      {!chatSidebarHidden && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setChatCategory} counts={categoryCounts} />}
       {renderSidebar()}
       <div className={mainColumnClassName}>
         {!projectScope && <GlobalWorkspaceNotice surface="chat" />}
@@ -477,7 +522,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
         }}
         onConfirm={handleRenameConfirm}
       />
-    </div>
+    </WorkspaceShell>
   );
 }
 

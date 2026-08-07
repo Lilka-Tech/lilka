@@ -1,20 +1,8 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-export type AppMode = 'cowork' | 'scout' | 'forge' | 'console' | 'marketplace' | 'inbox' | 'logs' | 'agents' | 'agencies' | 'projects' | 'workshop';
+export type AppMode = 'cowork' | 'scout' | 'forge' | 'console' | 'marketplace' | 'inbox' | 'logs' | 'agents' | 'agencies' | 'projects';
 
-export const APP_MODES: readonly AppMode[] = [
-  'cowork',
-  'scout',
-  'forge',
-  'console',
-  'marketplace',
-  'inbox',
-  'logs',
-  'agents',
-  'agencies',
-  'projects',
-  'workshop',
-];
+export const APP_MODES: readonly AppMode[] = ['cowork', 'scout', 'forge', 'console', 'marketplace', 'inbox', 'logs', 'agents', 'agencies', 'projects'];
 
 interface AppModeContextValue {
   mode: AppMode;
@@ -35,7 +23,8 @@ export const normalizeStoredMode = (raw: string | null): AppMode => {
   if (raw === 'code' || raw === 'forge') return 'projects';
   if (raw === 'cowork') return 'projects';
   if (raw === 'browser') return 'console';
-  if (raw === 'agents' || raw === 'agencies') return 'workshop';
+  if (raw === 'agents' || raw === 'agencies') return 'projects';
+  if (raw === 'workshop') return 'projects';
   return isAppMode(raw) ? raw : DEFAULT_MODE;
 };
 

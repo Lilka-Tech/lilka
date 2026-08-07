@@ -1,7 +1,9 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
-import type { CSSProperties } from 'react';
+import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
+import { type CSSProperties, useCallback, useRef } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
+import { trpcClient } from '@/client/lilka/service';
 import { CodeFileSearchField } from '../CodeFileSearchField';
 
 const footerStyle: CSSProperties = {
@@ -30,8 +32,25 @@ const iconButtonStyle: CSSProperties = {
 
 export function CodeSidebarFooter() {
   const { preferences, updatePreferences } = useWorkspacePreferences();
-  const { openFile } = useEditor();
+  const { openFile, openTerminal } = useEditor();
+  const { projectRoot } = useProject();
   const showProtectedFiles = !preferences.codeHideConfiguredFiles;
+  const terminalCounterRef = useRef(0);
+
+  const handleNewTerminal = useCallback(async () => {
+    if (!projectRoot) return;
+    try {
+      const session = await trpcClient.terminalRouter.createSession.mutate({
+        cols: 80,
+        rows: 24,
+        cwd: projectRoot,
+      });
+      terminalCounterRef.current += 1;
+      openTerminal(session.id, `Terminal ${terminalCounterRef.current}`);
+    } catch (error) {
+      console.warn('[code] failed to create terminal session:', error instanceof Error ? error.message : String(error));
+    }
+  }, [openTerminal, projectRoot]);
 
   return (
     <div role="toolbar" style={footerStyle} aria-label="Ferramentas do explorador">
@@ -47,6 +66,21 @@ export function CodeSidebarFooter() {
         }}
       >
         <Icon name={showProtectedFiles ? 'Eye' : 'EyeOff'} size="sm" />
+      </button>
+      <button
+        type="button"
+        aria-label="Novo terminal"
+        title="Novo terminal"
+        disabled={!projectRoot}
+        onClick={() => void handleNewTerminal()}
+        style={{
+          ...iconButtonStyle,
+          color: 'var(--lk-fg-3)',
+          opacity: projectRoot ? 1 : 0.4,
+          cursor: projectRoot ? 'pointer' : 'not-allowed',
+        }}
+      >
+        <Icon name="Terminal" size="sm" />
       </button>
       <CodeFileSearchField onOpenFile={openFile} />
     </div>

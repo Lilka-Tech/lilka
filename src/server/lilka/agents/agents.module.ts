@@ -6,6 +6,7 @@ import { ModelEntity } from '../models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from './domain/entities/agent.entity';
 import { AgentRepository } from './domain/repositories/agent.repository';
+import { CopyAgentToProjectUseCase } from './domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from './domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from './domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from './domain/use-cases/query-agent-by-id.use-case';
@@ -27,10 +28,11 @@ import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.see
     CreateAgentUseCase,
     UpdateAgentUseCase,
     DeleteAgentUseCase,
+    CopyAgentToProjectUseCase,
     AgentSeed,
     MemoryManagerAgentSeed,
     ImprovementManagerAgentSeed,
   ],
-  exports: [AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase],
+  exports: [AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase, CopyAgentToProjectUseCase],
 })
 export class AgentsModule {}

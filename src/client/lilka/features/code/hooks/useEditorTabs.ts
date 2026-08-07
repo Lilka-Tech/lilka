@@ -1,6 +1,6 @@
 import { useEditor } from '../contexts/EditorContext';
 
-export type EditorShortcutAction = 'saveActiveFile' | 'closeActiveTab' | 'primeCloseAllTabsChord' | 'closeAllTabs';
+export type EditorShortcutAction = 'saveActiveFile' | 'closeActiveTab' | 'primeCloseAllTabsChord' | 'closeAllTabs' | 'openTerminal';
 
 interface EditorShortcutEvent {
   key: string;
@@ -19,7 +19,13 @@ interface EditorShortcutState {
 }
 
 export function resolveEditorShortcutAction(event: EditorShortcutEvent, state: EditorShortcutState): EditorShortcutAction | null {
-  if (event.defaultPrevented || event.altKey || event.shiftKey) return null;
+  if (event.defaultPrevented || event.altKey) return null;
+
+  // Cmd+` (or Ctrl+` on Linux) — open/focus terminal. Allows shift for "always new".
+  const terminalModifier = state.isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+  if (terminalModifier && event.key === '`') return 'openTerminal';
+
+  if (event.shiftKey) return null;
   const primaryModifier = state.isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
   if (!primaryModifier) return null;
 
@@ -39,7 +45,23 @@ export function isCodeEditorShortcutTargetBlocked(target: EventTarget | null): b
 }
 
 export function useEditorTabs() {
-  const { openFiles, activeFilePath, openFile, closeFile, closeFiles, setActiveFile, markDirty, markChangedOnDisk } = useEditor();
+  const {
+    openTabs,
+    activeTabKey,
+    openFiles,
+    activeFilePath,
+    openFile,
+    closeFile,
+    closeFiles,
+    setActiveFile,
+    markDirty,
+    markChangedOnDisk,
+    openTerminals,
+    openTerminal,
+    closeTerminal,
+    closeAllTerminals,
+    setActiveTab,
+  } = useEditor();
 
   const closeOtherTabs = (keepPath: string) => {
     closeFiles(openFiles.filter((file) => file.path !== keepPath).map((file) => file.path));
@@ -50,6 +72,8 @@ export function useEditorTabs() {
   };
 
   return {
+    openTabs,
+    activeTabKey,
     openFiles,
     activeFilePath,
     openFile,
@@ -60,5 +84,10 @@ export function useEditorTabs() {
     markChangedOnDisk,
     closeOtherTabs,
     closeAllTabs,
+    openTerminals,
+    openTerminal,
+    closeTerminal,
+    closeAllTerminals,
+    setActiveTab,
   };
 }

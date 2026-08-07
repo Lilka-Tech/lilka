@@ -1,0 +1,349 @@
+import { useMemo, useState } from 'react';
+import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
+import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
+import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
+import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { trpc } from '@/client/lilka/service';
+import { type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
+
+// --- Types ---
+
+type CatalogEntityType = 'agent' | 'agency' | 'command';
+type IntelligenceCategory = 'all' | 'agents' | 'agencies' | 'commands' | 'published' | 'by-project';
+
+// --- Constants ---
+
+const INTELLIGENCE_CATEGORIES: ContextNavItem[] = [
+  { id: 'all', label: 'Todos', icon: 'Grid' },
+  { id: 'agents', label: 'Agentes', icon: 'Agents' },
+  { id: 'agencies', label: 'Agências', icon: 'Agency' },
+  { id: 'commands', label: 'Comandos', icon: 'Terminal' },
+  { id: 'published', label: 'Publicados', icon: 'Web' },
+  { id: 'by-project', label: 'Por projeto', icon: 'FolderOpen' },
+];
+
+// --- Helpers ---
+
+function typeLabel(type: CatalogEntityType): string {
+  switch (type) {
+    case 'agent':
+      return 'Agente';
+    case 'agency':
+      return 'Agência';
+    case 'command':
+      return 'Comando';
+  }
+}
+
+function typeIcon(type: CatalogEntityType) {
+  switch (type) {
+    case 'agent':
+      return 'Agents' as const;
+    case 'agency':
+      return 'Agency' as const;
+    case 'command':
+      return 'Terminal' as const;
+  }
+}
+
+// --- Main Layout ---
+
+export function IntelligenceLayout() {
+  const [category, setCategory] = useState<IntelligenceCategory>('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Queries
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
+  const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
+
+  // Projects lookup
+  const projectsById = useMemo(() => {
+    const map = new Map<string, { name: string; emoji: string | null }>();
+    for (const project of projectsQuery.data ?? []) {
+      map.set(project.id, { name: project.name, emoji: project.emoji ?? null });
+    }
+    return map;
+  }, [projectsQuery.data]);
+
+  // Entity → project mapping
+  const entityToProject = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const project of projectsQuery.data ?? []) {
+      for (const agentId of project.linkedAgentIds ?? []) {
+        map.set(agentId, project.id);
+      }
+      for (const agencyId of project.linkedAgencyIds ?? []) {
+        map.set(agencyId, project.id);
+      }
+    }
+    return map;
+  }, [projectsQuery.data]);
+
+  // Fetch commands for all projects
+  const projectIds = useMemo(() => (projectsQuery.data ?? []).map((p) => p.id), [projectsQuery.data]);
+  const commandQueries = trpc.useQueries((t) => projectIds.map((pid) => t.commandRouter.queryCommands({ projectId: pid }, { staleTime: 30_000 })));
+
+  const commandsByProject = useMemo(() => {
+    const map = new Map<string, Array<{ id: string; name: string; description: string | null }>>();
+    for (let i = 0; i < projectIds.length; i++) {
+      const data = commandQueries[i]?.data as Array<{ id: string; name: string; description?: string | null }> | undefined;
+      if (data) {
+        map.set(
+          projectIds[i],
+          data.map((c) => ({
+            id: c.id,
+            name: c.name,
+            description: c.description ?? null,
+          })),
+        );
+      }
+    }
+    return map;
+  }, [projectIds, commandQueries]);
+
+  // Build full catalog
+  const catalogItems: CatalogItem[] = useMemo(() => {
+    const items: CatalogItem[] = [];
+
+    for (const agent of agentsQuery.data ?? []) {
+      const projectId = entityToProject.get(agent.id) ?? null;
+      const project = projectId ? projectsById.get(projectId) : null;
+      items.push({
+        id: agent.id,
+        name: agent.name,
+        description: agent.description ?? null,
+        type: 'agent',
+        projectId,
+        projectName: project?.name ?? null,
+        projectEmoji: project?.emoji ?? null,
+      });
+    }
+
+    for (const agency of agenciesQuery.data ?? []) {
+      const projectId = entityToProject.get(agency.id) ?? null;
+      const project = projectId ? projectsById.get(projectId) : null;
+      items.push({
+        id: agency.id,
+        name: agency.name,
+        description: agency.description ?? null,
+        type: 'agency',
+        projectId,
+        projectName: project?.name ?? null,
+        projectEmoji: project?.emoji ?? null,
+      });
+    }
+
+    for (const project of projectsQuery.data ?? []) {
+      const projectInfo = projectsById.get(project.id);
+      for (const command of commandsByProject.get(project.id) ?? []) {
+        items.push({
+          id: command.id,
+          name: command.name,
+          description: command.description ?? null,
+          type: 'command',
+          projectId: project.id,
+          projectName: projectInfo?.name ?? null,
+          projectEmoji: projectInfo?.emoji ?? null,
+        });
+      }
+    }
+
+    return items;
+  }, [agentsQuery.data, agenciesQuery.data, entityToProject, projectsById, projectsQuery.data, commandsByProject]);
+
+  // Filter by category
+  const categoryFilteredItems = useMemo(() => {
+    switch (category) {
+      case 'agents':
+        return catalogItems.filter((i) => i.type === 'agent');
+      case 'agencies':
+        return catalogItems.filter((i) => i.type === 'agency');
+      case 'commands':
+        return catalogItems.filter((i) => i.type === 'command');
+      case 'published':
+        // Placeholder: no publication status yet, show empty
+        return [];
+      case 'by-project':
+        // Show all sorted by project
+        return [...catalogItems].sort((a, b) => (a.projectName ?? '').localeCompare(b.projectName ?? ''));
+      default:
+        return catalogItems;
+    }
+  }, [catalogItems, category]);
+
+  // Category counts
+  const categoryCounts = useMemo(() => {
+    return {
+      all: catalogItems.length,
+      agents: catalogItems.filter((i) => i.type === 'agent').length,
+      agencies: catalogItems.filter((i) => i.type === 'agency').length,
+      commands: catalogItems.filter((i) => i.type === 'command').length,
+      published: 0,
+      'by-project': catalogItems.length,
+    } as Record<IntelligenceCategory, number>;
+  }, [catalogItems]);
+
+  const categoriesWithCounts = useMemo(
+    () => INTELLIGENCE_CATEGORIES.map((c) => ({ ...c, count: categoryCounts[c.id as IntelligenceCategory] })),
+    [categoryCounts],
+  );
+
+  const isLoading = agentsQuery.isLoading || agenciesQuery.isLoading || projectsQuery.isLoading || commandQueries.some((q) => q?.isLoading);
+  const hasError = agentsQuery.isError || agenciesQuery.isError;
+
+  const selectedItem = useMemo(() => {
+    if (!selectedId) return null;
+    return catalogItems.find((i) => i.id === selectedId) ?? null;
+  }, [catalogItems, selectedId]);
+
+  return (
+    <WorkspaceShell>
+      <ContextNav
+        items={categoriesWithCounts}
+        activeId={category}
+        onSelect={(id) => {
+          setCategory(id as IntelligenceCategory);
+          setSelectedId(null);
+        }}
+        ariaLabel="Categorias de inteligência"
+      />
+      <IntelligenceExplorer
+        items={categoryFilteredItems}
+        selectedId={selectedId}
+        isLoading={isLoading}
+        isError={hasError}
+        category={category}
+        onSelect={setSelectedId}
+      />
+      <IntelligenceContent selectedItem={selectedItem} />
+    </WorkspaceShell>
+  );
+}
+
+// --- Explorer (Column 2) ---
+
+interface IntelligenceExplorerProps {
+  items: CatalogItem[];
+  selectedId: string | null;
+  isLoading: boolean;
+  isError: boolean;
+  category: IntelligenceCategory;
+  onSelect: (id: string) => void;
+}
+
+function IntelligenceExplorer({ items, selectedId, isLoading, isError, category, onSelect }: IntelligenceExplorerProps) {
+  const [search, setSearch] = useState('');
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return items;
+    const term = search.toLowerCase().trim();
+    return items.filter(
+      (item) => item.name.toLowerCase().includes(term) || item.description?.toLowerCase().includes(term) || item.projectName?.toLowerCase().includes(term),
+    );
+  }, [items, search]);
+
+  const explorerTitle = useMemo(() => {
+    switch (category) {
+      case 'agents':
+        return 'Agentes';
+      case 'agencies':
+        return 'Agências';
+      case 'commands':
+        return 'Comandos';
+      case 'published':
+        return 'Publicados';
+      case 'by-project':
+        return 'Por projeto';
+      default:
+        return 'Catálogo';
+    }
+  }, [category]);
+
+  return (
+    <ResourceExplorer
+      title={explorerTitle}
+      icon="Agents"
+      count={filtered.length}
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Buscar agente, agência ou comando..."
+    >
+      {isLoading && (
+        <div style={{ padding: 20, textAlign: 'center' }}>
+          <InlineStatus icon="Refresh" compact>
+            Carregando...
+          </InlineStatus>
+        </div>
+      )}
+      {isError && <EmptyState icon="X" title="Erro" description="Falha ao carregar o catálogo de inteligência." density="panel" tone="error" />}
+      {!isLoading &&
+        !isError &&
+        filtered.map((item) => (
+          <ResourceListItem
+            key={`${item.type}-${item.id}`}
+            id={item.id}
+            name={item.name}
+            description={item.projectName ? `${item.projectEmoji || '📁'} ${item.projectName}` : undefined}
+            isActive={item.id === selectedId}
+            onSelect={onSelect}
+            icon={typeIcon(item.type)}
+            badges={[typeLabel(item.type)]}
+          />
+        ))}
+      {!isLoading && !isError && filtered.length === 0 && (
+        <EmptyState
+          icon="Agents"
+          title={search ? 'Nenhum resultado' : category === 'published' ? 'Nenhum item publicado' : 'Nenhum item encontrado'}
+          description={
+            search
+              ? 'Ajuste a busca para encontrar o que procura.'
+              : category === 'published'
+                ? 'Publique agentes, agências ou comandos para encontrá-los aqui.'
+                : 'Crie agentes, agências ou comandos em um projeto para visualizá-los aqui.'
+          }
+          density="panel"
+        />
+      )}
+    </ResourceExplorer>
+  );
+}
+
+// --- Content Area (Column 3) ---
+
+interface IntelligenceContentProps {
+  selectedItem: CatalogItem | null;
+}
+
+function IntelligenceContent({ selectedItem }: IntelligenceContentProps) {
+  if (!selectedItem) {
+    return (
+      <ContentShell
+        breadcrumbs={['Console', 'Intelligence']}
+        title="Intelligence Catalog"
+        description="Catálogo global de agentes, agências e comandos de todos os projetos."
+        icon="Agents"
+      >
+        <EmptyState
+          icon="Agents"
+          title="Nenhum item selecionado"
+          description="Selecione um agente, agência ou comando na lista para ver seus detalhes, copiar para outro projeto ou publicar."
+          density="fill"
+        />
+      </ContentShell>
+    );
+  }
+
+  return (
+    <ContentShell
+      breadcrumbs={['Console', 'Intelligence', selectedItem.name]}
+      title={selectedItem.name}
+      description={`${typeLabel(selectedItem.type)} · ${selectedItem.projectName ?? 'Sem projeto'}`}
+      icon={typeIcon(selectedItem.type)}
+    >
+      <IntelligenceDetailPanel item={selectedItem} />
+    </ContentShell>
+  );
+}

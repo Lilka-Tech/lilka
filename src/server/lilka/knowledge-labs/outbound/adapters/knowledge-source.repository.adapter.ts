@@ -1,0 +1,50 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { type DeepPartial, Repository } from 'typeorm';
+import { KnowledgeSourceStatus } from '@/server/shared/enums/knowledge-labs/knowledge-source-status.enum';
+import type { UUID } from '@/server/shared/types/uuid';
+import { KnowledgeSourceEntity } from '../../domain/entities/knowledge-source.entity';
+import { KnowledgeSourceRepository } from '../../domain/repositories/knowledge-source.repository';
+
+@Injectable()
+export class KnowledgeSourceRepositoryAdapter implements KnowledgeSourceRepository {
+  constructor(
+    @InjectRepository(KnowledgeSourceEntity)
+    private readonly repository: Repository<KnowledgeSourceEntity>,
+    @InjectPinoLogger(KnowledgeSourceRepository.name) readonly _logger: PinoLogger,
+  ) {}
+
+  async findByLabId(labId: UUID): Promise<KnowledgeSourceEntity[]> {
+    return this.repository.find({ where: { labId }, order: { createdAt: 'DESC' } });
+  }
+
+  async findById(id: UUID): Promise<KnowledgeSourceEntity> {
+    const source = await this.repository.findOne({ where: { id } });
+    if (!source) throw new NotFoundException(`Knowledge source with id ${id} not found`);
+    return source;
+  }
+
+  async create(data: DeepPartial<KnowledgeSourceEntity>): Promise<KnowledgeSourceEntity> {
+    const result = await this.repository.save(data);
+    return this.findById(result.id as UUID);
+  }
+
+  async update(id: UUID, data: DeepPartial<KnowledgeSourceEntity>): Promise<KnowledgeSourceEntity> {
+    await this.findById(id);
+    await this.repository.update(id, data as any);
+    return this.findById(id);
+  }
+
+  async delete(id: UUID): Promise<KnowledgeSourceEntity> {
+    const source = await this.findById(id);
+    await this.repository.delete(id);
+    return source;
+  }
+
+  async findPendingOrStale(): Promise<KnowledgeSourceEntity[]> {
+    return this.repository.find({
+      where: [{ status: KnowledgeSourceStatus.PENDING }, { status: KnowledgeSourceStatus.STALE }],
+    });
+  }
+}

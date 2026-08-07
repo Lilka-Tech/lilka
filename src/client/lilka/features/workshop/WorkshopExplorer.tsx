@@ -1,0 +1,550 @@
+import type { CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
+import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
+import { trpc } from '@/client/lilka/service';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
+
+const explorerStyle: CSSProperties = {
+  width: 280,
+  minWidth: 240,
+  maxWidth: 320,
+  display: 'flex',
+  flexDirection: 'column',
+  borderRight: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg)',
+  overflow: 'hidden',
+  flexShrink: 0,
+};
+
+const headerStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  padding: '12px 14px 8px',
+  gap: 8,
+  flexShrink: 0,
+};
+
+const headerTitleStyle: CSSProperties = {
+  fontSize: 12,
+  fontWeight: 700,
+  color: 'var(--lk-fg-2)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+};
+
+const countBadgeStyle: CSSProperties = {
+  fontSize: 10,
+  fontWeight: 600,
+  color: 'var(--lk-fg-3)',
+  background: 'var(--lk-bg-2)',
+  borderRadius: 4,
+  padding: '1px 5px',
+};
+
+const searchWrapStyle: CSSProperties = {
+  padding: '0 14px 10px',
+  flexShrink: 0,
+};
+
+const searchInputStyle: CSSProperties = {
+  width: '100%',
+  height: 30,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg)',
+  padding: '0 10px 0 30px',
+  fontSize: 12,
+  boxSizing: 'border-box',
+};
+
+const searchIconStyle: CSSProperties = {
+  position: 'absolute',
+  left: 8,
+  top: '50%',
+  transform: 'translateY(-50%)',
+  pointerEvents: 'none',
+  color: 'var(--lk-fg-3)',
+};
+
+const listStyle: CSSProperties = {
+  flex: 1,
+  overflowY: 'auto',
+  overflowX: 'hidden',
+  padding: '0 8px 12px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+};
+
+const itemStyle: CSSProperties = {
+  width: '100%',
+  border: '1px solid transparent',
+  borderRadius: 8,
+  padding: '10px 12px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 3,
+  cursor: 'pointer',
+  textAlign: 'left',
+  fontFamily: 'var(--lk-ff)',
+  color: 'var(--lk-fg)',
+  background: 'transparent',
+  transition: 'background 0.1s, border-color 0.1s',
+};
+
+const itemActiveStyle: CSSProperties = {
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-accent)',
+  boxShadow: 'var(--lk-sh-1)',
+};
+
+const itemHoverStyle: CSSProperties = {
+  background: 'var(--lk-bg-2)',
+};
+
+const itemNameStyle: CSSProperties = {
+  fontSize: 13,
+  fontWeight: 600,
+  lineHeight: 1.35,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const itemMetaStyle: CSSProperties = {
+  fontSize: 11,
+  color: 'var(--lk-fg-3)',
+  lineHeight: 1.3,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const itemBadgeRowStyle: CSSProperties = {
+  display: 'flex',
+  gap: 4,
+  marginTop: 2,
+  flexWrap: 'wrap',
+};
+
+const badgeStyle: CSSProperties = {
+  fontSize: 10,
+  fontWeight: 600,
+  padding: '1px 6px',
+  borderRadius: 4,
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
+  color: 'var(--lk-fg-3)',
+};
+
+interface WorkshopExplorerProps {
+  resourceType: WorkshopResourceType;
+  projectId: string;
+  activeResourceId: string | null;
+  onSelectResource: (id: string) => void;
+  toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void };
+}
+
+export function WorkshopExplorer({ resourceType, projectId, activeResourceId, onSelectResource, toast }: WorkshopExplorerProps) {
+  const [search, setSearch] = useState('');
+  const [newDialogOpen, setNewDialogOpen] = useState(false);
+  const [filteredCount, setFilteredCount] = useState<number | null>(null);
+
+  const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType)!;
+
+  return (
+    <aside style={explorerStyle} aria-label={`Explorer de ${typeConfig.label}`} data-workshop-explorer>
+      <div style={headerStyle}>
+        <span style={headerTitleStyle}>
+          <Icon name={typeConfig.icon as IconName} size="sm" />
+          {typeConfig.label}
+          {filteredCount !== null && <span style={countBadgeStyle}>{filteredCount}</span>}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          onClick={() => setNewDialogOpen(true)}
+          aria-label={`Criar ${typeConfig.labelSingular}`}
+          style={{ height: 26, width: 26 }}
+        >
+          <Icon name="Plus" size="sm" />
+        </Button>
+      </div>
+
+      <div style={searchWrapStyle}>
+        <div style={{ position: 'relative' }}>
+          <span style={searchIconStyle}>
+            <Icon name="Search" size="sm" />
+          </span>
+          <input
+            type="text"
+            placeholder={`Buscar ${typeConfig.label.toLowerCase()}...`}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={searchInputStyle}
+            aria-label={`Buscar ${typeConfig.label.toLowerCase()}`}
+          />
+        </div>
+      </div>
+
+      <ExplorerList
+        resourceType={resourceType}
+        projectId={projectId}
+        activeResourceId={activeResourceId}
+        onSelectResource={onSelectResource}
+        search={search}
+        onCountChange={setFilteredCount}
+      />
+
+      {newDialogOpen && resourceType === 'agents' && (
+        <NewAgentDialog
+          onClose={() => setNewDialogOpen(false)}
+          onCreated={(agentId) => {
+            setNewDialogOpen(false);
+            onSelectResource(agentId);
+            toast.showSuccess('Agente criado');
+          }}
+          scopeProjectId={projectId}
+        />
+      )}
+      {newDialogOpen && resourceType === 'agencies' && (
+        <NewAgencyDialog
+          onClose={() => setNewDialogOpen(false)}
+          onCreated={(agencyId) => {
+            setNewDialogOpen(false);
+            onSelectResource(agencyId);
+            toast.showSuccess('Agência criada');
+          }}
+          scopeProjectId={projectId}
+        />
+      )}
+    </aside>
+  );
+}
+
+interface ExplorerListProps {
+  resourceType: WorkshopResourceType;
+  projectId: string;
+  activeResourceId: string | null;
+  onSelectResource: (id: string) => void;
+  search: string;
+  onCountChange: (count: number | null) => void;
+}
+
+function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResource, search, onCountChange }: ExplorerListProps) {
+  switch (resourceType) {
+    case 'agents':
+      return (
+        <AgentExplorerList
+          projectId={projectId}
+          activeResourceId={activeResourceId}
+          onSelectResource={onSelectResource}
+          search={search}
+          onCountChange={onCountChange}
+        />
+      );
+    case 'agencies':
+      return (
+        <AgencyExplorerList
+          projectId={projectId}
+          activeResourceId={activeResourceId}
+          onSelectResource={onSelectResource}
+          search={search}
+          onCountChange={onCountChange}
+        />
+      );
+    case 'commands':
+      return (
+        <CommandExplorerList
+          projectId={projectId}
+          activeResourceId={activeResourceId}
+          onSelectResource={onSelectResource}
+          search={search}
+          onCountChange={onCountChange}
+        />
+      );
+  }
+}
+
+function AgentExplorerList({
+  projectId,
+  activeResourceId,
+  onSelectResource,
+  search,
+  onCountChange,
+}: {
+  projectId: string;
+  activeResourceId: string | null;
+  onSelectResource: (id: string) => void;
+  search: string;
+  onCountChange: (count: number | null) => void;
+}) {
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
+  const agents = useMemo(() => {
+    const all = (agentsQuery.data ?? []).filter((a) => a.scopeProjectId === projectId);
+    if (!search.trim()) return all;
+    const term = search.toLowerCase();
+    return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
+  }, [agentsQuery.data, projectId, search]);
+
+  useEffect(() => {
+    if (!agentsQuery.isLoading) {
+      onCountChange(agents.length);
+    }
+  }, [agents.length, agentsQuery.isLoading, onCountChange]);
+
+  if (agentsQuery.isLoading) {
+    return (
+      <div style={{ padding: 20, textAlign: 'center' }}>
+        <InlineStatus icon="Refresh" compact>
+          Carregando...
+        </InlineStatus>
+      </div>
+    );
+  }
+
+  if (agentsQuery.isError) {
+    return (
+      <div style={{ padding: 12 }}>
+        <EmptyState icon="X" title="Erro" description="Falha ao carregar agentes." density="panel" tone="error" />
+      </div>
+    );
+  }
+
+  if (agents.length === 0) {
+    return (
+      <div style={{ padding: 12 }}>
+        <EmptyState
+          icon="Agents"
+          title={search ? 'Nenhum resultado' : 'Nenhum agente'}
+          description={search ? 'Ajuste a busca.' : 'Crie um agente para começar.'}
+          density="panel"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div style={listStyle} role="listbox" aria-label="Lista de agentes">
+      {agents.map((agent) => (
+        <ResourceListItem
+          key={agent.id}
+          id={agent.id}
+          name={agent.name}
+          description={agent.description}
+          isActive={agent.id === activeResourceId}
+          onSelect={onSelectResource}
+          badges={[agent.type === 'system' ? 'Sistema' : null, agent.acpProvider ? 'ACP' : null].filter(Boolean) as string[]}
+          emoji={agent.emoji}
+        />
+      ))}
+    </div>
+  );
+}
+
+function AgencyExplorerList({
+  projectId,
+  activeResourceId,
+  onSelectResource,
+  search,
+  onCountChange,
+}: {
+  projectId: string;
+  activeResourceId: string | null;
+  onSelectResource: (id: string) => void;
+  search: string;
+  onCountChange: (count: number | null) => void;
+}) {
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
+  const agencies = useMemo(() => {
+    const all = (agenciesQuery.data ?? []).filter((a) => a.projectId === projectId);
+    if (!search.trim()) return all;
+    const term = search.toLowerCase();
+    return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
+  }, [agenciesQuery.data, projectId, search]);
+
+  useEffect(() => {
+    if (!agenciesQuery.isLoading) {
+      onCountChange(agencies.length);
+    }
+  }, [agencies.length, agenciesQuery.isLoading, onCountChange]);
+
+  if (agenciesQuery.isLoading) {
+    return (
+      <div style={{ padding: 20, textAlign: 'center' }}>
+        <InlineStatus icon="Refresh" compact>
+          Carregando...
+        </InlineStatus>
+      </div>
+    );
+  }
+
+  if (agenciesQuery.isError) {
+    return (
+      <div style={{ padding: 12 }}>
+        <EmptyState icon="X" title="Erro" description="Falha ao carregar agências." density="panel" tone="error" />
+      </div>
+    );
+  }
+
+  if (agencies.length === 0) {
+    return (
+      <div style={{ padding: 12 }}>
+        <EmptyState
+          icon="Agency"
+          title={search ? 'Nenhum resultado' : 'Nenhuma agência'}
+          description={search ? 'Ajuste a busca.' : 'Crie uma agência para começar.'}
+          density="panel"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div style={listStyle} role="listbox" aria-label="Lista de agências">
+      {agencies.map((agency) => (
+        <ResourceListItem
+          key={agency.id}
+          id={agency.id}
+          name={agency.name}
+          description={agency.description}
+          isActive={agency.id === activeResourceId}
+          onSelect={onSelectResource}
+          badges={[]}
+          emoji={(agency as AgencyResponse & { emoji?: string | null }).emoji}
+        />
+      ))}
+    </div>
+  );
+}
+
+function CommandExplorerList({
+  projectId,
+  activeResourceId,
+  onSelectResource,
+  search,
+  onCountChange,
+}: {
+  projectId: string;
+  activeResourceId: string | null;
+  onSelectResource: (id: string) => void;
+  search: string;
+  onCountChange: (count: number | null) => void;
+}) {
+  const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { staleTime: 10_000 });
+  const commands = useMemo(() => {
+    const raw = commandsQuery.data ?? [];
+    const all = raw as unknown as { id: string; name: string; description?: string | null }[];
+    if (!search.trim()) return all;
+    const term = search.toLowerCase();
+    return all.filter((c) => c.name.toLowerCase().includes(term) || (c.description ?? '').toLowerCase().includes(term));
+  }, [commandsQuery.data, search]);
+
+  useEffect(() => {
+    if (!commandsQuery.isLoading) {
+      onCountChange(commands.length);
+    }
+  }, [commands.length, commandsQuery.isLoading, onCountChange]);
+
+  if (commandsQuery.isLoading) {
+    return (
+      <div style={{ padding: 20, textAlign: 'center' }}>
+        <InlineStatus icon="Refresh" compact>
+          Carregando...
+        </InlineStatus>
+      </div>
+    );
+  }
+
+  if (commandsQuery.isError) {
+    return (
+      <div style={{ padding: 12 }}>
+        <EmptyState icon="X" title="Erro" description="Falha ao carregar comandos." density="panel" tone="error" />
+      </div>
+    );
+  }
+
+  if (commands.length === 0) {
+    return (
+      <div style={{ padding: 12 }}>
+        <EmptyState
+          icon="Terminal"
+          title={search ? 'Nenhum resultado' : 'Nenhum comando'}
+          description={search ? 'Ajuste a busca.' : 'Crie um comando para começar.'}
+          density="panel"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div style={listStyle} role="listbox" aria-label="Lista de comandos">
+      {commands.map((cmd) => (
+        <ResourceListItem
+          key={cmd.id}
+          id={cmd.id}
+          name={cmd.name}
+          description={cmd.description}
+          isActive={cmd.id === activeResourceId}
+          onSelect={onSelectResource}
+          badges={[]}
+        />
+      ))}
+    </div>
+  );
+}
+
+interface ResourceListItemProps {
+  id: string;
+  name: string;
+  description?: string | null;
+  isActive: boolean;
+  onSelect: (id: string) => void;
+  badges: string[];
+  emoji?: string | null;
+}
+
+function ResourceListItem({ id, name, description, isActive, onSelect, badges, emoji }: ResourceListItemProps) {
+  const [hovered, setHovered] = useState(false);
+
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={isActive}
+      onClick={() => onSelect(id)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        ...itemStyle,
+        ...(isActive ? itemActiveStyle : hovered ? itemHoverStyle : {}),
+      }}
+    >
+      <span style={itemNameStyle}>
+        {emoji ? `${emoji} ` : ''}
+        {name || 'Sem nome'}
+      </span>
+      {description && <span style={itemMetaStyle}>{description}</span>}
+      {badges.length > 0 && (
+        <span style={itemBadgeRowStyle}>
+          {badges.map((badge) => (
+            <span key={badge} style={badgeStyle}>
+              {badge}
+            </span>
+          ))}
+        </span>
+      )}
+    </button>
+  );
+}

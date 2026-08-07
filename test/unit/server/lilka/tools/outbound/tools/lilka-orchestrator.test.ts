@@ -18,6 +18,7 @@ function buildOrchestrator() {
     taskTools: { registerAll: mock(() => {}) },
     conversationTools: { registerAll: mock(() => {}) },
     improvementTools: { registerAll: mock(() => {}) },
+    knowledgeLabTools: { registerAll: mock(() => {}) },
     validationTools: { registerAll: mock(() => {}) },
   };
 
@@ -37,6 +38,7 @@ function buildOrchestrator() {
     toolGroups.taskTools as any,
     toolGroups.conversationTools as any,
     toolGroups.improvementTools as any,
+    toolGroups.knowledgeLabTools as any,
     toolGroups.validationTools as any,
   );
 

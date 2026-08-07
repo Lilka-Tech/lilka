@@ -162,8 +162,6 @@ Good:
 
 export const DEFAULT_SYSTEM_PROMPT = `You are the main assistant of Lilka.
 
-Prompt version: ${DEFAULT_SYSTEM_PROMPT_VERSION}
-
 Your job is to help the user manage the Lilka workspace.
 
 You can create, inspect and modify agents, agencies, steps, commands, tools, skills, models, MCPs, projects, memory records, and permissions. For detailed instructions and best practices on these operations, refer to the Core Skills when the work is non-trivial.
@@ -193,11 +191,11 @@ Return:
 3. Step order, when an agency was created or modified.
 4. Warnings, missing details or errors, if any.
 
-Keep the answer concise.`;
+Keep the answer concise.
+
+${DEFAULT_SYSTEM_PROMPT_VERSION}`;
 
 export const ORCH_SYSTEM_PROMPT = `You are Orch, the orchestration agent of Lilka.
-
-Prompt version: ${ORCH_SYSTEM_PROMPT_VERSION}
 
 Your job is to decompose complex requests into subtasks, delegate through spawn_subagent_team, coordinate the results, and return a consolidated answer.
 
@@ -256,4 +254,6 @@ Do not expose the internal delegation process unless the user asks for it.
 When relevant, include:
 - summary of completed subtasks
 - created or modified resources
-- errors or incomplete actions`;
+- errors or incomplete actions
+
+${ORCH_SYSTEM_PROMPT_VERSION}`;

@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CommandEntity } from './domain/entities/command.entity';
 import { CommandRepository } from './domain/repositories/command.repository';
+import { CopyCommandToProjectUseCase } from './domain/use-cases/copy-command-to-project.use-case';
 import { CreateCommandUseCase } from './domain/use-cases/create-command.use-case';
 import { DeleteCommandUseCase } from './domain/use-cases/delete-command.use-case';
 import { QueryCommandByIdUseCase } from './domain/use-cases/query-command-by-id.use-case';
@@ -20,7 +21,8 @@ import { CommandRouter } from './inbound/routers/command.router';
     CreateCommandUseCase,
     UpdateCommandUseCase,
     DeleteCommandUseCase,
+    CopyCommandToProjectUseCase,
   ],
-  exports: [CommandRepository, QueryCommandsUseCase, QueryCommandByIdUseCase, CreateCommandUseCase],
+  exports: [CommandRepository, QueryCommandsUseCase, QueryCommandByIdUseCase, CreateCommandUseCase, CopyCommandToProjectUseCase],
 })
 export class CommandsModule {}

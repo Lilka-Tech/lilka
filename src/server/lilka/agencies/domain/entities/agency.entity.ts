@@ -1,10 +1,11 @@
 import type { UUID } from '@/server/shared/types/uuid';
 import '@/server/shared/zod/typeorm-zod.schema';
-import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
 import { FilesystemWatcherEntity } from '@/server/lilka/filesystem-watcher/domain/entities/filesystem-watcher.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -35,7 +36,15 @@ export class AgencyEntity {
   @ZodColumn({ type: 'varchar', nullable: true }, NullableUuidSchema)
   parentAgencyId?: UUID | null;
 
-  /** Owning project for imported Harness agencies; null keeps intentionally global agencies explicit. */
+  /** Owning project; nullable for backward compat with seeded/system agencies. */
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  projectId?: UUID | null;
+
+  @ManyToOne(() => ProjectEntity, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'projectId' })
+  project?: Relation<ProjectEntity> | null;
+
+  /** @deprecated Use `projectId` instead. Kept for migration compatibility. */
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
   originProjectId?: UUID | null;
 

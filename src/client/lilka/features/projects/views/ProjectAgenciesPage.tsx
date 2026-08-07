@@ -3,24 +3,29 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
+import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
+import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { AgencyKanbanMonitorPane } from '@/client/lilka/features/projects/components/AgencyKanbanMonitorPane';
 import { AgencyTaskHistoryModal } from '@/client/lilka/features/projects/components/AgencyTaskHistoryModal';
-import { ProjectAgenciesSidebar } from '@/client/lilka/features/projects/components/ProjectAgenciesSidebar';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
-import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 
-const rootStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'row',
-  height: '100%',
-  background: 'var(--lk-bg)',
-};
+// --- Context Nav categories ---
+
+type AgencyContext = 'linked' | 'recent' | 'executions' | 'favorites' | 'available';
+
+const AGENCY_CONTEXTS: ContextNavItem[] = [
+  { id: 'linked', label: 'Vinculadas', icon: 'Link' },
+  { id: 'recent', label: 'Recentes', icon: 'Clock' },
+  { id: 'executions', label: 'Execuções', icon: 'Play' },
+  { id: 'favorites', label: 'Favoritas', icon: 'Star' },
+  { id: 'available', label: 'Disponíveis', icon: 'Layers' },
+];
+
+// --- Styles ---
 
 const mainStyle: CSSProperties = {
   flex: 1,
@@ -28,6 +33,7 @@ const mainStyle: CSSProperties = {
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
+  background: 'var(--lk-bg-2)',
 };
 
 const emptyStyle: CSSProperties = {
@@ -37,6 +43,8 @@ const emptyStyle: CSSProperties = {
   justifyContent: 'center',
   padding: 24,
 };
+
+// --- Helpers ---
 
 interface TaskHistorySelection {
   taskId: string;
@@ -68,16 +76,19 @@ function writeStoredActiveAgency(projectId: string, agencyId: string): void {
   }
 }
 
+// --- Component ---
+
 export function ProjectAgenciesPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { projectId, scope, isLoading } = useActiveProject();
-  const { agenciesSidebarHidden } = useWorkspaceChrome();
   const { toast, hideToast } = useToast();
 
   const linkedAgencies = scope?.linkedAgencies ?? EMPTY_AGENCIES;
+  const [activeContext, setActiveContext] = useState<AgencyContext>('linked');
   const [activeAgencyId, setActiveAgencyId] = useState<string | null>(null);
   const [historyTask, setHistoryTask] = useState<TaskHistorySelection | null>(null);
+  const [search, setSearch] = useState('');
 
   // Stable ID list to avoid re-triggering effects when the array reference changes
   // but the actual agency IDs haven't changed.
@@ -146,39 +157,82 @@ export function ProjectAgenciesPage() {
     [activeAgencyId, linkedAgencies],
   );
 
-  const sidebarAgencies = useMemo(() => linkedAgencies.map((agency) => ({ id: agency.id, name: agency.name })), [linkedAgencies]);
+  // Context nav counts
+  const contextsWithCounts = useMemo(
+    () =>
+      AGENCY_CONTEXTS.map((ctx) => ({
+        ...ctx,
+        count: ctx.id === 'linked' ? linkedAgencies.length : undefined,
+      })),
+    [linkedAgencies.length],
+  );
+
+  // Filtered agencies for the explorer
+  const filteredAgencies = useMemo(() => {
+    if (!search.trim()) return linkedAgencies;
+    const term = search.toLowerCase();
+    return linkedAgencies.filter((a) => a.name.toLowerCase().includes(term));
+  }, [linkedAgencies, search]);
 
   if (isLoading) {
     return (
-      <div style={{ ...rootStyle, alignItems: 'center', justifyContent: 'center' }}>
-        <EmptyState
-          icon="Refresh"
-          title="Carregando agências do projeto"
-          description="Preparando workflows vinculados ao harness."
-          density="fill"
-          role="status"
-        />
-      </div>
+      <WorkspaceShell>
+        <div style={{ ...mainStyle, alignItems: 'center', justifyContent: 'center' }}>
+          <EmptyState
+            icon="Refresh"
+            title="Carregando agências do projeto"
+            description="Preparando workflows vinculados ao harness."
+            density="fill"
+            role="status"
+          />
+        </div>
+      </WorkspaceShell>
     );
   }
 
   return (
-    <div style={rootStyle}>
-      {!agenciesSidebarHidden && (
-        <WorkspaceSidebar
-          title="Agências"
-          icon="Agency"
-          ariaLabel="Agências do projeto"
-          hideHeader
-          hideCollapseToggle
-          width={320}
-          minWidth={280}
-          maxWidth={560}
-        >
-          <ProjectAgenciesSidebar agencies={sidebarAgencies} activeAgencyId={activeAgencyId} onSelectAgency={handleSelectAgency} />
-        </WorkspaceSidebar>
-      )}
+    <WorkspaceShell>
+      {/* Column 1 — Context Nav */}
+      <ContextNav
+        items={contextsWithCounts}
+        activeId={activeContext}
+        onSelect={(id) => setActiveContext(id as AgencyContext)}
+        ariaLabel="Contexto de agências"
+      />
 
+      {/* Column 2 — Agency List */}
+      <ResourceExplorer
+        title="Agências"
+        icon="Agency"
+        count={filteredAgencies.length}
+        searchPlaceholder="Buscar agência..."
+        search={search}
+        onSearchChange={setSearch}
+        onCreateClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
+        createLabel="Vincular agência"
+        ariaLabel="Lista de agências do projeto"
+      >
+        {filteredAgencies.length === 0 && !search.trim() ? (
+          <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência vinculada ao projeto.</div>
+        ) : filteredAgencies.length === 0 ? (
+          <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência encontrada para "{search}".</div>
+        ) : (
+          filteredAgencies.map((agency) => (
+            <ResourceListItem
+              key={agency.id}
+              id={agency.id}
+              name={agency.name}
+              description={agency.description}
+              isActive={agency.id === activeAgencyId}
+              onSelect={handleSelectAgency}
+              icon="Agency"
+              badges={agency.steps?.length ? [`${agency.steps.length} agentes`] : undefined}
+            />
+          ))
+        )}
+      </ResourceExplorer>
+
+      {/* Column 3 — Content area */}
       <main style={mainStyle} aria-label="Monitoramento de tasks das agências">
         <h1 className="lk-sr-only">Agências · {scope?.project.name ?? 'Projeto'}</h1>
         {linkedAgencies.length === 0 ? (
@@ -190,9 +244,27 @@ export function ProjectAgenciesPage() {
               density="fill"
               role="status"
             >
-              <Button variant="primary" size="sm" leftIcon={<Icon name="FolderOpen" size="sm" />} onClick={() => navigate(projectHarnessPath(projectId))}>
-                Abrir Harness
-              </Button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <Button variant="primary" size="sm" leftIcon={<Icon name="FolderOpen" size="sm" />} onClick={() => navigate(projectHarnessPath(projectId))}>
+                  Abrir Harness
+                </Button>
+                <Button
+                  variant="default"
+                  size="sm"
+                  leftIcon={<Icon name="Paperclip" size="sm" />}
+                  onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
+                >
+                  Vincular agência
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<Icon name="Tool" size="sm" />}
+                  onClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
+                >
+                  Abrir Workshop
+                </Button>
+              </div>
             </EmptyState>
           </div>
         ) : activeAgencyId ? (
@@ -202,7 +274,7 @@ export function ProjectAgenciesPage() {
             <EmptyState
               icon="Agency"
               title="Selecione uma agência"
-              description="Escolha uma agência na sidebar para ver o kanban de tasks."
+              description="Escolha uma agência na lista para ver o kanban de tasks."
               density="fill"
               role="status"
             />
@@ -221,6 +293,6 @@ export function ProjectAgenciesPage() {
       />
 
       <ToastRenderer toast={toast} hideToast={hideToast} />
-    </div>
+    </WorkspaceShell>
   );
 }
