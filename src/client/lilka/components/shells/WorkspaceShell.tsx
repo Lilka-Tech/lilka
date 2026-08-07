@@ -12,7 +12,7 @@ const rootStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'row',
   overflow: 'hidden',
-  background: 'var(--lk-bg)',
+  backgroundColor: 'var(--lk-bg)',
 };
 
 const RESPONSIVE_CSS = `

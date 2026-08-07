@@ -7,17 +7,16 @@ import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/sh
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { trpc } from '@/client/lilka/service';
 import { AcpConnectionChip, providerConnectStatus } from './AcpConnectionChip';
 import { AcpEditorPanel, type AcpProvider, type PanelMode } from './AcpEditorPanel';
 
-type AcpCategory = 'installed' | 'registry' | 'providers' | 'disconnected';
+type AcpCategory = 'installed' | 'registry';
 
 const ACP_CATEGORIES: ContextNavItem[] = [
   { id: 'installed', label: 'Instalados', icon: 'Check' },
-  { id: 'registry', label: 'Registry', icon: 'Globe' },
-  { id: 'providers', label: 'Providers', icon: 'Tool' },
-  { id: 'disconnected', label: 'Desconectados', icon: 'X' },
+  { id: 'registry', label: 'Registry', icon: 'Web' },
 ];
 
 function commandPreview(provider: AcpProvider): string {
@@ -25,6 +24,7 @@ function commandPreview(provider: AcpProvider): string {
 }
 
 export function AcpLayout() {
+  const { consoleListSidebarHidden } = useWorkspaceChrome();
   const [category, setCategory] = useState<AcpCategory>('installed');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [panelMode, setPanelMode] = useState<PanelMode>('detail');
@@ -53,12 +53,9 @@ export function AcpLayout() {
 
   const categoryCounts = useMemo(() => {
     const installed = providers.filter((p) => p.registryId).length;
-    const disconnected = providers.filter((p) => p.lastTestStatus === 'error').length;
     return {
       installed,
       registry: 0,
-      providers: providers.length,
-      disconnected,
     } as Record<AcpCategory, number>;
   }, [providers]);
 
@@ -75,26 +72,28 @@ export function AcpLayout() {
   return (
     <WorkspaceShell>
       <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
-      <AcpExplorer
-        providers={providers}
-        category={category}
-        selectedId={selectedId}
-        isLoading={providersQuery.isLoading}
-        isError={providersQuery.isError}
-        onSelect={(id) => {
-          setSelectedId(id);
-          setPanelMode('detail');
-        }}
-        onCreate={() => {
-          setSelectedId(null);
-          setPanelMode('create');
-        }}
-        onOpenCatalog={() => {
-          setSelectedId(null);
-          setPanelMode('catalog');
-          setCategory('registry');
-        }}
-      />
+      {!consoleListSidebarHidden && category !== 'registry' ? (
+        <AcpExplorer
+          providers={providers}
+          category={category}
+          selectedId={selectedId}
+          isLoading={providersQuery.isLoading}
+          isError={providersQuery.isError}
+          onSelect={(id) => {
+            setSelectedId(id);
+            setPanelMode('detail');
+          }}
+          onCreate={() => {
+            setSelectedId(null);
+            setPanelMode('create');
+          }}
+          onOpenCatalog={() => {
+            setSelectedId(null);
+            setPanelMode('catalog');
+            setCategory('registry');
+          }}
+        />
+      ) : null}
       <AcpContentArea
         providers={providers}
         selectedId={selectedId}
@@ -147,8 +146,6 @@ function AcpExplorer({ providers, category, selectedId, isLoading, isError, onSe
   const filtered = useMemo(() => {
     let list = providers;
     if (category === 'installed') list = providers.filter((p) => p.registryId);
-    else if (category === 'disconnected') list = providers.filter((p) => p.lastTestStatus === 'error');
-    // 'providers' shows all, 'registry' shows all (catalog is in content area)
 
     if (!search.trim()) return list;
     const term = search.toLowerCase();

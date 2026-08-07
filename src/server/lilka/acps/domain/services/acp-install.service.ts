@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { chmod, mkdir, readFile, rm, stat } from 'node:fs/promises';
@@ -40,13 +40,12 @@ export class AcpInstallService {
     const archivePath = join(installRoot, basename(new URL(platformSpec.archive).pathname) || 'archive.bin');
     this.logger.info(`Downloading ACP binary for ${registryId} from ${platformSpec.archive}`);
 
-    const response = await fetch(platformSpec.archive, { signal: AbortSignal.timeout(120_000) });
-    if (!response.ok || !response.body) {
-      throw new Error(`Falha ao baixar binário ACP (${response.status}).`);
+    await this.downloadArchive(platformSpec.archive, archivePath);
+    if (platformSpec.sha256) {
+      await this.verifySha256(archivePath, platformSpec.sha256);
+    } else {
+      this.logger.warn(`ACP registry did not provide a SHA-256 for ${registryId}; skipping checksum verification`);
     }
-
-    await pipeline(response.body, createWriteStream(archivePath));
-    await this.verifySha256(archivePath, platformSpec.sha256);
     await this.extractArchive(archivePath, installRoot);
 
     const commandPath = resolve(installRoot, platformSpec.cmd);
@@ -72,6 +71,33 @@ export class AcpInstallService {
     if (actual !== expected) {
       throw new Error(`Checksum inválido para binário ACP (esperado ${expected}, recebido ${actual}).`);
     }
+  }
+
+  private async downloadArchive(url: string, destination: string): Promise<void> {
+    // Bun's fetch stream has stalled on large Cursor archives on macOS. curl is
+    // available on the supported Unix desktop targets and handles redirects,
+    // retries, and streaming to disk without holding the server request open.
+    if (process.platform !== 'win32') {
+      await new Promise<void>((resolveDownload, rejectDownload) => {
+        const child = spawn('curl', ['--fail', '--location', '--max-time', '120', '--output', destination, url], { stdio: ['ignore', 'ignore', 'pipe'] });
+        let stderr = '';
+        child.stderr?.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString();
+        });
+        child.once('error', (error) => rejectDownload(error));
+        child.once('close', (code) => {
+          if (code === 0) resolveDownload();
+          else rejectDownload(new Error(stderr.trim() || `Falha ao baixar binário ACP com curl (código ${code ?? 'desconhecido'}).`));
+        });
+      });
+      return;
+    }
+
+    const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+    if (!response.ok || !response.body) {
+      throw new Error(`Falha ao baixar binário ACP (${response.status}).`);
+    }
+    await pipeline(response.body, createWriteStream(destination));
   }
 
   private async extractArchive(archivePath: string, installRoot: string): Promise<void> {

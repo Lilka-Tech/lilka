@@ -16,12 +16,13 @@ export class TaskRepositoryAdapter implements TaskRepository {
     private readonly repo: Repository<TaskEntity>,
   ) {}
 
-  async findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string }) {
+  async findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string; projectId?: string }) {
     this.logger.info(`input=${JSON.stringify(filter)}`);
     const where: FindOptionsWhere<TaskEntity> = {};
     if (filter?.type) where.type = filter.type;
     if (filter?.status) where.status = filter.status;
     if (filter?.agencyId) where.agencyId = filter.agencyId;
+    if (filter?.projectId) where.projectId = filter.projectId;
     const result = await this.repo.find({ where, relations: ['agency'], order: { createdAt: 'DESC' } });
     this.logger.info('completed');
     return result;

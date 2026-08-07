@@ -14,7 +14,7 @@ const MCP_CATEGORIES: ContextNavItem[] = [
   { id: 'all', label: 'Todos', icon: 'Web' },
   { id: 'workspace', label: 'Workspace', icon: 'Layers' },
   { id: 'project', label: 'Project', icon: 'FolderOpen' },
-  { id: 'registry', label: 'Registry', icon: 'Globe' },
+  { id: 'registry', label: 'Registry', icon: 'Web' },
   { id: 'disabled', label: 'Desativados', icon: 'X' },
 ];
 

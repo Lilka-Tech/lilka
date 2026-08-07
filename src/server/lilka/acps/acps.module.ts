@@ -11,6 +11,7 @@ import { AcpRegistryService } from './domain/services/acp-registry.service';
 import { CreateAcpProviderUseCase } from './domain/use-cases/create-acp-provider.use-case';
 import { DeleteAcpProviderUseCase } from './domain/use-cases/delete-acp-provider.use-case';
 import { InstallFromRegistryUseCase } from './domain/use-cases/install-from-registry.use-case';
+import { LoginAcpProviderUseCase } from './domain/use-cases/login-acp-provider.use-case';
 import { QueryAcpProviderByIdUseCase } from './domain/use-cases/query-acp-provider-by-id.use-case';
 import { QueryAcpProvidersUseCase } from './domain/use-cases/query-acp-providers.use-case';
 import { QueryAcpRegistryUseCase } from './domain/use-cases/query-acp-registry.use-case';
@@ -33,6 +34,7 @@ import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.r
     UpdateAcpProviderUseCase,
     DeleteAcpProviderUseCase,
     InstallFromRegistryUseCase,
+    LoginAcpProviderUseCase,
     TestAcpProviderUseCase,
     AcpProcessManager,
     AcpStreamAdapter,

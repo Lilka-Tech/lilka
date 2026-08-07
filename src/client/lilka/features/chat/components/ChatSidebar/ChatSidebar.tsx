@@ -9,7 +9,7 @@ import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversa
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
-export type ConversationRowAction = Extract<ChatAction, 'share' | 'rename' | 'delete'>;
+export type ConversationRowAction = Extract<ChatAction, 'share' | 'rename' | 'delete'> | 'archive' | 'unarchive';
 
 export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];
@@ -18,6 +18,7 @@ export interface ChatSidebarProps {
   onNewConversation?: () => void;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
   targetIdentity: TargetIdentityMap;
+  groupByAgent?: boolean;
 }
 
 type TargetIdentityMap = Map<string, { name: string; emoji?: string | null }>;
@@ -99,6 +100,22 @@ function bucketConversations(conversations: ConversationListItemResponse[]): Con
   return ordered;
 }
 
+function bucketConversationsByAgent(conversations: ConversationListItemResponse[], targetIdentity: TargetIdentityMap): ConversationSection[] {
+  const sections = new Map<string, ConversationSection>();
+
+  for (const conversation of conversations) {
+    const targetKey = conversation.targetId ? `${conversation.kind}:${conversation.targetId}` : 'unassigned';
+    const label = conversation.targetId ? getTargetLabel(conversation, targetIdentity) : 'Sem agente';
+    const current = sections.get(targetKey) ?? { key: targetKey, label, items: [] };
+    current.items.push(conversation);
+    sections.set(targetKey, current);
+  }
+
+  return [...sections.values()]
+    .map((section) => ({ ...section, items: [...section.items].sort((left, right) => toDate(right.updatedAt).getTime() - toDate(left.updatedAt).getTime()) }))
+    .sort((left, right) => toDate(right.items[0]?.updatedAt ?? 0).getTime() - toDate(left.items[0]?.updatedAt ?? 0).getTime());
+}
+
 function getConversationSection(date: Date, diffDays: number): Omit<ConversationSection, 'items'> {
   if (diffDays < 1) return { key: 'today', label: 'Hoje' };
   if (diffDays < 2) return { key: 'yesterday', label: 'Ontem' };
@@ -130,16 +147,27 @@ function matchesConversationQuery(conversation: ConversationListItemResponse, ta
   return `${conversation.title} ${target}`.toLowerCase().includes(query);
 }
 
-const ROW_ACTION_ITEMS: ActionMenuItem<ConversationRowAction>[] = [
-  { action: 'share', label: 'Compartilhar conversa' },
-  { action: 'rename', label: 'Renomear conversa' },
-  { action: 'delete', label: 'Deletar conversa', danger: true, separatorBefore: true },
-];
+function rowActionItems(conversation: ConversationListItemResponse): ActionMenuItem<ConversationRowAction>[] {
+  return [
+    { action: conversation.archived ? 'unarchive' : 'archive', label: conversation.archived ? 'Desarquivar conversa' : 'Arquivar conversa' },
+    { action: 'share', label: 'Compartilhar conversa' },
+    { action: 'rename', label: 'Renomear conversa' },
+    { action: 'delete', label: 'Deletar conversa', danger: true, separatorBefore: true },
+  ];
+}
 
-function ConversationRowMenu({ visible, onAction }: { visible: boolean; onAction: (action: ConversationRowAction) => void }) {
+function ConversationRowMenu({
+  conversation,
+  visible,
+  onAction,
+}: {
+  conversation: ConversationListItemResponse;
+  visible: boolean;
+  onAction: (action: ConversationRowAction) => void;
+}) {
   return (
     <ActionMenu
-      items={ROW_ACTION_ITEMS}
+      items={rowActionItems(conversation)}
       onAction={onAction}
       ariaLabel="Ações da conversa"
       trigger={(open, toggle) => (
@@ -210,12 +238,22 @@ function ConversationRow({
           />
         </div>
       </div>
-      {onConversationAction && <ConversationRowMenu visible={hovered} onAction={(action) => onConversationAction(conversation.id, action)} />}
+      {onConversationAction && (
+        <ConversationRowMenu conversation={conversation} visible={hovered} onAction={(action) => onConversationAction(conversation.id, action)} />
+      )}
     </li>
   );
 }
 
-export function ChatSidebar({ conversations, activeId, onSelect, onNewConversation, onConversationAction, targetIdentity }: ChatSidebarProps) {
+export function ChatSidebar({
+  conversations,
+  activeId,
+  onSelect,
+  onNewConversation,
+  onConversationAction,
+  targetIdentity,
+  groupByAgent = false,
+}: ChatSidebarProps) {
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
@@ -223,7 +261,10 @@ export function ChatSidebar({ conversations, activeId, onSelect, onNewConversati
     return conversations.filter((conversation) => matchesConversationQuery(conversation, targetIdentity, normalizedQuery));
   }, [conversations, query, targetIdentity]);
 
-  const sections = useMemo(() => bucketConversations(filtered), [filtered]);
+  const sections = useMemo(
+    () => (groupByAgent ? bucketConversationsByAgent(filtered, targetIdentity) : bucketConversations(filtered)),
+    [filtered, groupByAgent, targetIdentity],
+  );
 
   return (
     <WorkspaceSidebar title="Chat" ariaLabel="Lista de conversas" hideHeader>

@@ -17,7 +17,7 @@ const shellStyle: CSSProperties = {
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
-  background: 'var(--lk-bg)',
+  backgroundColor: 'var(--lk-bg)',
 };
 
 const bodyStyle: CSSProperties = {

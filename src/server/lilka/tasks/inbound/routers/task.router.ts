@@ -80,7 +80,7 @@ export class TaskRouter {
     input: QueryTasksInput,
     output: TaskListResponseSchema,
   })
-  async queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string }) {
+  async queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string; projectId?: string }) {
     this.logger.info(`input=${JSON.stringify(filter ?? {})}`);
     const tasks = await this.queryTasksUseCase.execute(filter as QueryTasksFilter);
     this.logger.info(`completed count=${tasks.length}`);

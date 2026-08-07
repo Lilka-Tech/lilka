@@ -180,16 +180,16 @@ function TitlebarToggles({ activeTab, isConsole, consoleNav }: { activeTab: Proj
     return (
       <>
         <TitlebarToggle
-          label={codeSidebarHidden ? 'Mostrar explorador de arquivos' : 'Ocultar explorador de arquivos'}
-          pressed={!codeSidebarHidden}
-          icon={codeSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-          onToggle={toggleCodeSidebarHidden}
+          label={coworkChatHidden ? 'Mostrar painel do Cowork' : 'Ocultar painel do Cowork'}
+          pressed={!coworkChatHidden}
+          icon={coworkChatHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
+          onToggle={toggleCoworkChatHidden}
         />
         <TitlebarToggle
-          label={coworkChatHidden ? 'Mostrar chat do Cowork' : 'Ocultar chat do Cowork'}
-          pressed={!coworkChatHidden}
-          icon={coworkChatHidden ? 'PanelRightOpen' : 'PanelRightClose'}
-          onToggle={toggleCoworkChatHidden}
+          label={codeSidebarHidden ? 'Mostrar explorador de arquivos' : 'Ocultar explorador de arquivos'}
+          pressed={!codeSidebarHidden}
+          icon={codeSidebarHidden ? 'PanelRightOpen' : 'PanelRightClose'}
+          onToggle={toggleCodeSidebarHidden}
         />
       </>
     );

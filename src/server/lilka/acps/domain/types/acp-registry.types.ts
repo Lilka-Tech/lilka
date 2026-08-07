@@ -8,7 +8,8 @@ export type AcpRegistryBinaryPlatform = {
   archive: string;
   cmd: string;
   args?: string[];
-  sha256: string;
+  /** Optional because the upstream ACP registry does not publish checksums for every binary. */
+  sha256?: string;
   env?: Record<string, string>;
 };
 

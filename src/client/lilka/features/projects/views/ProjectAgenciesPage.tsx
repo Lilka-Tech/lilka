@@ -7,6 +7,7 @@ import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shell
 import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { AgencyKanbanMonitorPane } from '@/client/lilka/features/projects/components/AgencyKanbanMonitorPane';
 import { AgencyTaskHistoryModal } from '@/client/lilka/features/projects/components/AgencyTaskHistoryModal';
@@ -83,6 +84,7 @@ export function ProjectAgenciesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { projectId, scope, isLoading } = useActiveProject();
   const { toast, hideToast } = useToast();
+  const { agenciesSidebarHidden } = useWorkspaceChrome();
 
   const linkedAgencies = scope?.linkedAgencies ?? EMPTY_AGENCIES;
   const [activeContext, setActiveContext] = useState<AgencyContext>('linked');
@@ -201,36 +203,38 @@ export function ProjectAgenciesPage() {
       />
 
       {/* Column 2 — Agency List */}
-      <ResourceExplorer
-        title="Agências"
-        icon="Agency"
-        count={filteredAgencies.length}
-        searchPlaceholder="Buscar agência..."
-        search={search}
-        onSearchChange={setSearch}
-        onCreateClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
-        createLabel="Vincular agência"
-        ariaLabel="Lista de agências do projeto"
-      >
-        {filteredAgencies.length === 0 && !search.trim() ? (
-          <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência vinculada ao projeto.</div>
-        ) : filteredAgencies.length === 0 ? (
-          <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência encontrada para "{search}".</div>
-        ) : (
-          filteredAgencies.map((agency) => (
-            <ResourceListItem
-              key={agency.id}
-              id={agency.id}
-              name={agency.name}
-              description={agency.description}
-              isActive={agency.id === activeAgencyId}
-              onSelect={handleSelectAgency}
-              icon="Agency"
-              badges={agency.steps?.length ? [`${agency.steps.length} agentes`] : undefined}
-            />
-          ))
-        )}
-      </ResourceExplorer>
+      {!agenciesSidebarHidden && (
+        <ResourceExplorer
+          title="Agências"
+          icon="Agency"
+          count={filteredAgencies.length}
+          searchPlaceholder="Buscar agência..."
+          search={search}
+          onSearchChange={setSearch}
+          onCreateClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
+          createLabel="Vincular agência"
+          ariaLabel="Lista de agências do projeto"
+        >
+          {filteredAgencies.length === 0 && !search.trim() ? (
+            <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência vinculada ao projeto.</div>
+          ) : filteredAgencies.length === 0 ? (
+            <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência encontrada para "{search}".</div>
+          ) : (
+            filteredAgencies.map((agency) => (
+              <ResourceListItem
+                key={agency.id}
+                id={agency.id}
+                name={agency.name}
+                description={agency.description}
+                isActive={agency.id === activeAgencyId}
+                onSelect={handleSelectAgency}
+                icon="Agency"
+                badges={agency.steps?.length ? [`${agency.steps.length} agentes`] : undefined}
+              />
+            ))
+          )}
+        </ResourceExplorer>
+      )}
 
       {/* Column 3 — Content area */}
       <main style={mainStyle} aria-label="Monitoramento de tasks das agências">

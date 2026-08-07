@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateTaskSchema, DeleteTaskResponseSchema, TaskResponseSchema, TaskStatusEnum } from '@/server/lilka/tasks/inbound/dtos/task.dto';
+import { CreateTaskSchema, DeleteTaskResponseSchema, QueryTasksInput, TaskResponseSchema, TaskStatusEnum } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
@@ -100,6 +100,10 @@ describe('Task DTOs', () => {
     expect(TaskStatusEnum.safeParse('completed').success).toBe(true);
     expect(TaskStatusEnum.safeParse('failed').success).toBe(true);
     expect(TaskStatusEnum.safeParse('invalid').success).toBe(false);
+  });
+
+  it('accepts projectId when filtering tasks for a project workspace', () => {
+    expect(QueryTasksInput.safeParse({ projectId: '550e8400-e29b-41d4-a716-446655440000' }).success).toBe(true);
   });
 
   it('accepts persisted final output in TaskSchema', () => {

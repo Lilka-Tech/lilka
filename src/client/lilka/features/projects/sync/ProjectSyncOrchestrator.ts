@@ -373,6 +373,7 @@ class ProjectSyncOrchestrator {
       emoji: string | null;
       description: string | null;
       visibility: string;
+      ownerId: string;
       version: number;
       snapshot: Record<string, unknown>;
     }>,
@@ -386,6 +387,7 @@ class ProjectSyncOrchestrator {
         emoji: remote.emoji,
         description: remote.description,
         visibility: remote.visibility as ProjectVisibility,
+        ownerId: remote.ownerId,
         inviteCode: null,
         version: remote.version,
         snapshot: toSnapshot(remote.snapshot),

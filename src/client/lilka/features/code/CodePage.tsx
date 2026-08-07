@@ -1,7 +1,7 @@
 import { FolderBrowser } from '@client/lilka/features/code/components/organisms/FolderBrowser/FolderBrowser';
 import { EditorProvider, useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
-import { type CSSProperties, type FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/atoms/Icon';
 import { GlobalWorkspaceNotice } from '../../components/molecules/GlobalWorkspaceNotice';
@@ -24,7 +24,7 @@ const shellStyle: CSSProperties = {
   minWidth: 0,
   display: 'flex',
   minHeight: 0,
-  background: 'var(--lk-bg-2)',
+  backgroundColor: 'var(--lk-bg-2)',
 };
 
 const editorColumnStyle: CSSProperties = {
@@ -199,7 +199,14 @@ function Landing({ onSelect, projectScope = null }: { onSelect?: (path: string) 
   );
 }
 
-function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
+interface CodePageProps extends ProjectScopedPageProps {
+  /** Optional project-only panel rendered before the editor, used by Cowork. */
+  coworkPanel?: ReactNode;
+  /** Keeps the project file boundary but places the tree after the editor. */
+  filesPlacement?: 'left' | 'right';
+}
+
+function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'left' }: CodePageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [harnessConversationId, setHarnessConversationId] = useState<string | null>(null);
   const utils = trpc.useUtils();
@@ -365,14 +372,48 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
 
   const chatBottom = preferences.codeChatPlacement === 'bottom';
   const explorerWidth = 260;
-  const chatPanel = coworkChatHidden ? null : (
-    <CodeChatPanel
-      dock={preferences.codeChatPlacement}
-      projectScope={projectScope}
-      harnessConversationId={harnessConversationId}
-      composeRequest={aiComposeRequest}
-      onComposeHandled={() => setAiComposeRequest(null)}
-    />
+  const chatPanel =
+    coworkPanel || coworkChatHidden ? null : (
+      <CodeChatPanel
+        dock={preferences.codeChatPlacement}
+        projectScope={projectScope}
+        harnessConversationId={harnessConversationId}
+        composeRequest={aiComposeRequest}
+        onComposeHandled={() => setAiComposeRequest(null)}
+      />
+    );
+
+  const fileExplorer = (
+    <div
+      className="lk-code-sidebar"
+      style={{
+        ...codeSidebarShellStyle,
+        width: explorerWidth,
+        display: codeSidebarHidden ? 'none' : 'flex',
+        borderRight: filesPlacement === 'left' ? '1px solid var(--lk-border)' : 0,
+        borderLeft: filesPlacement === 'right' ? '1px solid var(--lk-border)' : 0,
+      }}
+    >
+      {!projectScope && (
+        <div style={{ display: 'flex', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
+          <button
+            type="button"
+            className="lk-btn lk-ghost lk-sm lk-icon"
+            aria-label="Ocultar explorador de arquivos"
+            onClick={() => setCodeSidebarHidden(true)}
+            style={{ width: 32, height: 32 }}
+          >
+            <Icon name="Menu" size="sm" />
+          </button>
+        </div>
+      )}
+      <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <CodeExplorer refreshToken={explorerRefreshToken} workspaceVersion={workspaceChange?.version ?? 0} changedPaths={workspaceChange?.changedPaths} />
+          <CodeSidebarFooter />
+        </div>
+      </CodeExplorerPanel>
+    </div>
   );
 
   return (
@@ -385,27 +426,8 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
         }
       `}</style>
       {folderBrowserOpen && canBrowseFolder && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
-      <div className="lk-code-sidebar" style={{ ...codeSidebarShellStyle, width: explorerWidth, display: codeSidebarHidden ? 'none' : 'flex' }}>
-        {!projectScope && (
-          <div style={{ display: 'flex', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
-            <button
-              type="button"
-              className="lk-btn lk-ghost lk-sm lk-icon"
-              aria-label="Ocultar explorador de arquivos"
-              onClick={() => setCodeSidebarHidden(true)}
-              style={{ width: 32, height: 32 }}
-            >
-              <Icon name="Menu" size="sm" />
-            </button>
-          </div>
-        )}
-        <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            <CodeExplorer refreshToken={explorerRefreshToken} workspaceVersion={workspaceChange?.version ?? 0} changedPaths={workspaceChange?.changedPaths} />
-            <CodeSidebarFooter />
-          </div>
-        </CodeExplorerPanel>
-      </div>
+      {filesPlacement === 'left' && fileExplorer}
+      {!coworkChatHidden && coworkPanel}
       <main className="lk-code-main" style={codeMainStyle} aria-label={projectScope ? `Code do projeto ${projectScope.project.name}` : 'Workspace do Code'}>
         {!projectScope && <GlobalWorkspaceNotice surface="code" />}
         <h1 className="lk-sr-only">{projectScope ? `Code · ${projectScope.project.name}` : 'Lilka Code'}</h1>
@@ -453,17 +475,18 @@ function CodePageInner({ projectScope = null }: ProjectScopedPageProps) {
           {preferences.codeChatPlacement === 'bottom' && chatPanel}
         </div>
       </main>
+      {filesPlacement === 'right' && fileExplorer}
     </div>
   );
 }
 
-export function CodePage({ projectScope = null }: ProjectScopedPageProps) {
+export function CodePage({ projectScope = null, coworkPanel, filesPlacement = 'left' }: CodePageProps) {
   const configuredRoot = projectScope ? projectScope.project.localFolderPath || '' : undefined;
   const workspaceBoundaryRoot = projectScope && configuredRoot ? configuredRoot : undefined;
   return (
     <ProjectProvider overrideProjectRoot={configuredRoot} workspaceBoundaryRoot={workspaceBoundaryRoot} projectScopeId={projectScope?.projectId}>
       <EditorProvider>
-        <CodePageInner projectScope={projectScope} />
+        <CodePageInner projectScope={projectScope} coworkPanel={coworkPanel} filesPlacement={filesPlacement} />
       </EditorProvider>
     </ProjectProvider>
   );

@@ -126,14 +126,7 @@ export function AcpCatalogGrid({ agents, isLoading, errorMessage, installingId, 
         {unsupported ? (
           <p style={{ ...cardDescStyle, margin: 0, fontSize: 11, color: 'var(--lk-fg-3)' }}>Este agente não possui distribuição suportada nesta plataforma.</p>
         ) : null}
-        <div style={cardFooterStyle}>
-          {agent.website ? (
-            <a href={agent.website} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-              Documentação
-            </a>
-          ) : (
-            <span />
-          )}
+        <div style={{ ...cardFooterStyle, justifyContent: 'flex-end' }}>
           <Button
             variant={installed ? 'ghost' : 'primary'}
             size="sm"

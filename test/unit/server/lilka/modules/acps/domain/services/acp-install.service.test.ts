@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,7 +22,22 @@ const spawnSyncMock = mock((_command: string, _args: readonly string[]) => ({
   error: undefined as undefined,
 }));
 
+const spawnMock = mock((command: string, args: readonly string[]) => {
+  const child = new EventEmitter() as EventEmitter & { stderr: EventEmitter };
+  child.stderr = new EventEmitter();
+  if (command === 'curl') {
+    const outputIndex = args.indexOf('--output');
+    const destination = args[outputIndex + 1] as string;
+    queueMicrotask(() => {
+      writeFileSync(destination, fixtureBytes);
+      child.emit('close', 0);
+    });
+  }
+  return child;
+});
+
 mock.module('node:child_process', () => ({
+  spawn: spawnMock,
   spawnSync: spawnSyncMock,
 }));
 
@@ -90,6 +106,7 @@ describe('AcpInstallService', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    spawnMock.mockClear();
   });
 
   it('getInstallRoot returns ~/.lilka/acp/<registryId>', async () => {
@@ -131,6 +148,24 @@ describe('AcpInstallService', () => {
       stdio: 'pipe',
       encoding: 'utf8',
     });
+    expect(spawnMock).toHaveBeenCalledWith('curl', expect.arrayContaining(['--output', expect.any(String), 'https://example.com/releases/agent.tar.gz']), {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+  });
+
+  it('installs a registry binary when the upstream registry has no checksum', async () => {
+    const service = await createService();
+    mockSuccessfulExtraction('dist-package/cursor-agent');
+    globalThis.fetch = (async () => new Response(fixtureBytes, { status: 200 })) as typeof fetch;
+
+    const result = await service.installBinary('cursor', {
+      archive: 'https://example.com/releases/cursor.tar.gz',
+      cmd: 'dist-package/cursor-agent',
+      args: ['acp'],
+    });
+
+    expect(result.command).toBe(join(testHome, '.lilka', 'acp', 'cursor', 'dist-package', 'cursor-agent'));
+    expect(result.args).toEqual(['acp']);
   });
 
   it('installBinary installs a zip archive using unzip on non-Windows platforms', async () => {

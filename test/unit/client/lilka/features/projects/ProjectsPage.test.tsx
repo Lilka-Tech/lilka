@@ -2,39 +2,37 @@ import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const source = () => readFileSync(join(process.cwd(), 'src/client/lilka/features/projects/ProjectsPage.tsx'), 'utf-8');
+const source = () => readFileSync(join(process.cwd(), 'src/client/lilka/features/projects/ProjectsListLayout.tsx'), 'utf-8');
 
-describe('ProjectsPage minimalist header', () => {
-  it('keeps only the sr-only h1 for accessibility, no visible eyebrow/title/description', () => {
+describe('ProjectsListLayout', () => {
+  it('keeps the category nav while using ownership and membership labels', () => {
     const code = source();
-    expect(code).toContain('<h1 className="lk-sr-only">Projetos</h1>');
-    expect(code).not.toContain('Catálogo');
-    expect(code).not.toContain('projeto(s)');
-    expect(code).not.toContain('<h2');
-    expect(code).not.toContain('Abra um projeto para acessar Chat, Cowork, Gerenciar e Harness');
+    expect(code).toContain('<ContextNav items={filterItems}');
+    expect(code).toContain("label: 'Meus projetos'");
+    expect(code).toContain("label: 'Participo'");
+    expect(code).toContain('project.ownerId === currentUserId');
+    expect(code).not.toContain("label: 'Compartilhados'");
   });
 
-  it('does not reference the removed catalog scope label', () => {
+  it('keeps the home-directory project in the user-owned category', () => {
     const code = source();
-    expect(code).not.toContain('PROJECTS_CATALOG_SCOPE_LABEL');
+    expect(code).toContain('if (!project.remoteId) return true;');
   });
 
-  it('renders the "Novo projeto" action with the dark + info-blue variant', () => {
+  it('opens projects directly from a card grid without a detail panel or Abrir action', () => {
+    const code = source();
+    expect(code).toContain("gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))'");
+    expect(code).toContain('onClick={() => openProject(project.id)}');
+    expect(code).toContain("navigate(projectWorkspacePath(projectId, 'chat'))");
+    expect(code).not.toContain('ProjectDetailContent');
+    expect(code).not.toContain('Abrir projeto');
+  });
+
+  it('keeps the floating new-project action and guiding empty state', () => {
     const code = source();
     expect(code).toContain('className="lk-blue"');
     expect(code).toContain('Novo projeto');
-  });
-
-  it('opens the floating NewProjectDialog instead of an inline panel', () => {
-    const code = source();
-    expect(code).toContain("import { NewProjectDialog } from './components/NewProjectDialog'");
     expect(code).toContain('{createOpen && <NewProjectDialog onSubmit={handleNewProject} onClose={() => setCreateOpen(false)} />}');
-    expect(code).not.toContain('createPanelStyle');
-  });
-
-  it('keeps a minimal, guiding empty-state description without removing it entirely', () => {
-    const code = source();
-    expect(code).toContain('title="Crie um projeto"');
-    expect(code).toContain('description="Agrupe agentes, agências, arquivos e conversas em um contexto."');
+    expect(code).toContain("title={projects.length === 0 ? 'Crie um projeto' : 'Nenhum resultado'}");
   });
 });

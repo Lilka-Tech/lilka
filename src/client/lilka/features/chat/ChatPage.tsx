@@ -191,48 +191,29 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
   }, [agencies, agents]);
 
   // --- Category filtering ---
-  const RecentThresholdMs = 7 * 24 * 60 * 60 * 1000; // 7 days
-
   const categoryCounts = useMemo(() => {
-    const now = Date.now();
-    let pinned = 0;
-    let recent = 0;
-    for (const c of typedAllConversations) {
-      if (c.pinned) pinned++;
-      const updatedAt = typeof c.updatedAt === 'string' ? new Date(c.updatedAt).getTime() : (c.updatedAt as unknown as Date).getTime();
-      if (now - updatedAt < RecentThresholdMs) recent++;
-    }
+    const active = typedAllConversations.filter((conversation) => !conversation.archived);
+    const archived = typedAllConversations.filter((conversation) => conversation.archived);
     return {
-      all: typedAllConversations.length,
-      pinned,
-      recent,
-      archived: 0,
-      'by-agent': typedAllConversations.length,
+      all: active.length,
+      archived: archived.length,
+      'by-agent': active.length,
     } as Record<ChatCategory, number>;
   }, [typedAllConversations]);
 
   const filteredConversations = useMemo(() => {
-    const now = Date.now();
     switch (chatCategory) {
-      case 'pinned':
-        return typedAllConversations.filter((c) => c.pinned);
-      case 'recent': {
-        return typedAllConversations.filter((c) => {
-          const updatedAt = typeof c.updatedAt === 'string' ? new Date(c.updatedAt).getTime() : (c.updatedAt as unknown as Date).getTime();
-          return now - updatedAt < RecentThresholdMs;
-        });
-      }
       case 'archived':
-        return []; // No archived field yet — placeholder
+        return typedAllConversations.filter((conversation) => conversation.archived);
       case 'by-agent':
-        return typedAllConversations; // Sidebar groups by agent
+        return typedAllConversations.filter((conversation) => !conversation.archived); // Sidebar groups by agent
       default:
-        return typedAllConversations;
+        return typedAllConversations.filter((conversation) => !conversation.archived);
     }
   }, [chatCategory, typedAllConversations]);
 
-  // `conversations` used for auto-selection and fallback (always unfiltered)
-  const conversations = typedAllConversations;
+  // Auto-selection and fallback should not reopen a conversation the user archived.
+  const conversations = typedAllConversations.filter((conversation) => !conversation.archived);
 
   useEffect(() => {
     if (!activeConversationId || !projectScope) return;
@@ -387,7 +368,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
   // the active pane's header kebab since they need data (messages / resolved
   // agent) that's only loaded for the currently open conversation.
   const handleSidebarConversationAction = useCallback(
-    (conversationId: string, action: 'share' | 'rename' | 'delete') => {
+    (conversationId: string, action: 'share' | 'rename' | 'delete' | 'archive' | 'unarchive') => {
       if (action === 'share') {
         setShareConversationId(conversationId);
         return;
@@ -396,6 +377,19 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
         const target = conversations.find((conversation) => conversation.id === conversationId);
         setRenameError(null);
         setRenameTarget({ id: conversationId, title: target?.title ?? '' });
+        return;
+      }
+      if (action === 'archive' || action === 'unarchive') {
+        update.mutate(
+          { id: conversationId, archived: action === 'archive' },
+          {
+            onSuccess: () => {
+              if (action === 'archive' && activeConversationId === conversationId) setActiveConversationId(null);
+              showInfo(action === 'archive' ? 'Conversa arquivada' : 'Conversa desarquivada');
+            },
+            onError: (err) => showError(err.message ?? 'Erro ao atualizar conversa'),
+          },
+        );
         return;
       }
       if (!window.confirm('Deletar esta conversa? Esta ação não pode ser desfeita.')) return;
@@ -410,7 +404,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
         },
       );
     },
-    [activeConversationId, conversations, remove, setActiveConversationId, showError, showInfo],
+    [activeConversationId, conversations, remove, setActiveConversationId, showError, showInfo, update.mutate],
   );
 
   const handleRenameConfirm = (nextTitle: string) => {
@@ -439,6 +433,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
         onNewConversation={handleStartAgentDraft}
         onConversationAction={handleSidebarConversationAction}
         targetIdentity={targetIdentity}
+        groupByAgent={chatCategory === 'by-agent'}
       />
     );
   };
@@ -495,7 +490,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
 
   return (
     <WorkspaceShell>
-      {!chatSidebarHidden && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setChatCategory} counts={categoryCounts} />}
+      <ChatContextNav activeCategory={chatCategory} onCategoryChange={setChatCategory} counts={categoryCounts} />
       {renderSidebar()}
       <div className={mainColumnClassName}>
         {!projectScope && <GlobalWorkspaceNotice surface="chat" />}

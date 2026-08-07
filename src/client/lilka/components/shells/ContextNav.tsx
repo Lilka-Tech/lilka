@@ -26,17 +26,17 @@ const itemStyle: CSSProperties = {
   padding: '10px 6px',
   borderRadius: 8,
   cursor: 'pointer',
-  border: '1px solid transparent',
+  border: 'none',
   background: 'transparent',
   width: '100%',
   textAlign: 'center',
   fontFamily: 'var(--lk-ff)',
-  transition: 'background 0.1s, border-color 0.1s',
+  transition: 'background 0.1s, box-shadow 0.1s',
 };
 
 const itemActiveStyle: CSSProperties = {
   background: 'var(--lk-accent-soft)',
-  borderColor: 'color-mix(in oklab, var(--lk-accent) 42%, transparent)',
+  boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 42%, transparent)',
 };
 
 const itemLabelStyle: CSSProperties = {
@@ -65,6 +65,7 @@ export interface ContextNavItem {
   label: string;
   icon: string;
   count?: number;
+  status?: 'running' | 'unread';
 }
 
 export interface ContextNavProps {
@@ -101,10 +102,23 @@ export function ContextNav({ items, activeId, onSelect, ariaLabel = 'Navegação
                 {item.count}
               </span>
             )}
+            {item.status === 'running' && (
+              <span role="img" aria-label="Em andamento" title="Em andamento" style={{ display: 'inline-flex', color: 'var(--lk-run)' }}>
+                <Icon name="Refresh" size="sm" style={{ width: 11, height: 11, animation: 'lk-context-nav-spin 0.9s linear infinite' }} />
+              </span>
+            )}
+            {item.status === 'unread' && (
+              <span
+                role="img"
+                aria-label="Atualização não visualizada"
+                title="Atualização não visualizada"
+                style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--lk-info)', flexShrink: 0 }}
+              />
+            )}
           </button>
         );
       })}
-      {footer}
+      {footer && <div style={{ marginTop: 'auto', width: '100%' }}>{footer}</div>}
     </nav>
   );
 }

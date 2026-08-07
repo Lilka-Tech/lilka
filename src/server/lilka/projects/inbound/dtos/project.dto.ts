@@ -55,6 +55,9 @@ export const ProjectListItemResponseSchema = z.object({
   description: z.string().nullable().optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().nullable().optional(),
+  /** Null for local-only projects. Remote projects retain their authoritative owner. */
+  ownerId: z.string().nullable(),
+  remoteId: z.string().nullable(),
   linkedAgentIds: z.string().array(),
   linkedAgencyIds: z.string().array(),
   createdAt: z.string(),
@@ -74,6 +77,7 @@ export const SaveRemoteProjectSchema = z.object({
   emoji: z.string().nullable(),
   description: z.string().nullable(),
   visibility: z.enum(ProjectVisibility),
+  ownerId: z.string(),
   inviteCode: z.string().nullable().optional(),
   version: z.number(),
 });

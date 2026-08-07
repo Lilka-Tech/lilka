@@ -22,7 +22,7 @@ const rootStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   height: '100%',
-  background: 'var(--lk-bg)',
+  backgroundColor: 'var(--lk-bg)',
   overflow: 'hidden',
 };
 

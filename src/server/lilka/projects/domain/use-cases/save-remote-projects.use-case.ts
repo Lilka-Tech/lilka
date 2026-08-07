@@ -10,6 +10,7 @@ export type SaveRemoteProjectInput = {
   emoji: string | null;
   description: string | null;
   visibility: ProjectVisibility;
+  ownerId: string;
   inviteCode?: string | null;
   version: number;
 };
@@ -34,6 +35,7 @@ export class SaveRemoteProjectsUseCase {
         emoji: remote.emoji,
         description: remote.description,
         visibility: remote.visibility,
+        ownerId: remote.ownerId,
         remoteVersion: remote.version,
       };
       const existing = localByRemoteId.get(remote.id);

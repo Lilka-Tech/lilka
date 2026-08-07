@@ -10,9 +10,9 @@ import {
   useState,
 } from 'react';
 import lilkaLogo from '@/client/lilka/assets/lilka-logo.png';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
-import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
@@ -94,6 +94,14 @@ export interface CodeChatPanelProps {
   dock?: 'left' | 'right' | 'bottom';
   projectScope?: ProjectScope | null;
   harnessConversationId?: string | null;
+  /** Returns to the project chat list when Cowork is embedded in a project. */
+  onBack?: () => void;
+  /** Lets an embedded Cowork conversation collapse only its adjacent list. */
+  onToggleList?: () => void;
+  listCollapsed?: boolean;
+  onStreamingChange?: (isStreaming: boolean) => void;
+  /** Cowork's adjacent list is toggled, so its fixed conversation panel does not need a second resize divider. */
+  resizable?: boolean;
   /** Pre-fills the composer / attaches a file, triggered by document viewers. */
   composeRequest?: CodeComposeRequest | null;
   onComposeHandled?: () => void;
@@ -111,12 +119,23 @@ export function CodeChatPanel({
   dock = 'right',
   projectScope = null,
   harnessConversationId = null,
+  onBack,
+  onToggleList,
+  listCollapsed = false,
+  onStreamingChange,
+  resizable = true,
   composeRequest = null,
   onComposeHandled,
 }: CodeChatPanelProps) {
   const { projectRoot } = useProject();
   const workspaceContext = useMemo(() => (projectRoot ? { currentPath: projectRoot } : undefined), [projectRoot]);
-  const { selection, activeConversationId, isResolving, resolveError, startChat } = useCodeChatTarget(projectScope);
+  const { selection, activeConversationId, isResolving, resolveError, startChat, openConversation } = useCodeChatTarget(projectScope);
+  const projectConversationsQuery = trpc.conversationRouter.queryConversations.useQuery(
+    { projectId: projectScope?.projectId },
+    {
+      enabled: Boolean(harnessConversationId),
+    },
+  );
   const allowedAgentIds = useMemo(() => (projectScope?.linkedAgents.length ? projectScope.linkedAgents.map((agent) => agent.id) : undefined), [projectScope]);
   const promptFileCandidates = useRootPromptFileCandidates('code', {
     includeGitIgnoredFilter: false,
@@ -132,6 +151,24 @@ export function CodeChatPanel({
   const resizeStartRef = useRef<{ x: number; y: number; size: number } | null>(null);
 
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+
+  const handleStreamingChange = useCallback(
+    (isStreaming: boolean) => {
+      setIsChatStreaming(isStreaming);
+      onStreamingChange?.(isStreaming);
+    },
+    [onStreamingChange],
+  );
+
+  useEffect(() => () => onStreamingChange?.(false), [onStreamingChange]);
+
+  useEffect(() => {
+    if (!harnessConversationId) return;
+    const conversation = (projectConversationsQuery.data ?? []).find((item) => item.id === harnessConversationId);
+    if (!conversation) return;
+    openConversation(conversation);
+    if (conversation.targetId) setSelectedAgentId(conversation.targetId);
+  }, [harnessConversationId, openConversation, projectConversationsQuery.data]);
 
   // Load agents for the picker
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
@@ -328,47 +365,65 @@ export function CodeChatPanel({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
     >
-      {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
-      <div
-        role="separator"
-        tabIndex={0}
-        aria-label="Redimensionar chat"
-        aria-orientation={dock === 'bottom' ? 'horizontal' : 'vertical'}
-        aria-valuemin={dock === 'bottom' ? CODE_CHAT_BOTTOM_MIN_HEIGHT : CODE_CHAT_SIDE_MIN_WIDTH}
-        aria-valuemax={dock === 'bottom' ? CODE_CHAT_BOTTOM_MAX_HEIGHT : CODE_CHAT_SIDE_MAX_WIDTH}
-        aria-valuenow={dock === 'bottom' ? bottomHeight : sideWidth}
-        aria-valuetext={resizeValueText}
-        title="Arraste para redimensionar"
-        onPointerDown={startResize}
-        onKeyDown={handleResizeKeyDown}
-        style={{
-          position: 'absolute',
-          top: dock === 'bottom' ? -4 : 0,
-          left: dock === 'right' ? -4 : 0,
-          right: dock === 'left' ? -4 : dock === 'bottom' ? 0 : undefined,
-          bottom: dock === 'bottom' ? undefined : 0,
-          width: dock === 'bottom' ? undefined : 10,
-          height: dock === 'bottom' ? 10 : undefined,
-          margin: 0,
-          padding: 0,
-          border: 0,
-          background: resizing
-            ? dock === 'bottom'
-              ? 'linear-gradient(to bottom, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)'
-              : 'linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)'
-            : dock === 'bottom'
-              ? 'linear-gradient(to bottom, transparent 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 5px, transparent 5px)'
-              : 'linear-gradient(to right, transparent 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 5px, transparent 5px)',
-          cursor: dock === 'bottom' ? 'row-resize' : 'col-resize',
-          zIndex: 3,
-        }}
-      />
-      {harnessConversationId && projectScope && (
-        <InlineStatus compact role="note" style={{ margin: '8px 10px 0', flexShrink: 0 }}>
-          Conversa do projeto selecionada. O histórico completo está na aba Chat; aqui as próximas mensagens continuam com memória do projeto.
-        </InlineStatus>
+      {resizable && (
+        /* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */
+        <div
+          role="separator"
+          tabIndex={0}
+          aria-label="Redimensionar chat"
+          aria-orientation={dock === 'bottom' ? 'horizontal' : 'vertical'}
+          aria-valuemin={dock === 'bottom' ? CODE_CHAT_BOTTOM_MIN_HEIGHT : CODE_CHAT_SIDE_MIN_WIDTH}
+          aria-valuemax={dock === 'bottom' ? CODE_CHAT_BOTTOM_MAX_HEIGHT : CODE_CHAT_SIDE_MAX_WIDTH}
+          aria-valuenow={dock === 'bottom' ? bottomHeight : sideWidth}
+          aria-valuetext={resizeValueText}
+          title="Arraste para redimensionar"
+          onPointerDown={startResize}
+          onKeyDown={handleResizeKeyDown}
+          style={{
+            position: 'absolute',
+            top: dock === 'bottom' ? -4 : 0,
+            left: dock === 'right' ? -4 : 0,
+            right: dock === 'left' ? -4 : dock === 'bottom' ? 0 : undefined,
+            bottom: dock === 'bottom' ? undefined : 0,
+            width: dock === 'bottom' ? undefined : 10,
+            height: dock === 'bottom' ? 10 : undefined,
+            margin: 0,
+            padding: 0,
+            border: 0,
+            background: resizing
+              ? dock === 'bottom'
+                ? 'linear-gradient(to bottom, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)'
+                : 'linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)'
+              : dock === 'bottom'
+                ? 'linear-gradient(to bottom, transparent 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 5px, transparent 5px)'
+                : 'linear-gradient(to right, transparent 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 5px, transparent 5px)',
+            cursor: dock === 'bottom' ? 'row-resize' : 'col-resize',
+            zIndex: 3,
+          }}
+        />
       )}
-
+      {(onBack || onToggleList) && (
+        <div style={{ display: 'flex', alignItems: 'center', minHeight: 42, padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
+          {onToggleList && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onToggleList}
+              iconOnly
+              aria-label={listCollapsed ? 'Mostrar lista de conversas' : 'Recolher lista de conversas'}
+              title={listCollapsed ? 'Mostrar lista' : 'Recolher lista'}
+              style={{ marginLeft: 0 }}
+            >
+              <Icon name={listCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'} size="sm" />
+            </Button>
+          )}
+          {onBack && (
+            <Button variant="ghost" size="sm" onClick={onBack} iconOnly aria-label="Fechar conversa" title="Fechar conversa" style={{ marginLeft: 'auto' }}>
+              <Icon name="X" size="sm" />
+            </Button>
+          )}
+        </div>
+      )}
       {selection && activeConversationId ? (
         <ActiveAgentChat
           key={activeConversationId}
@@ -381,7 +436,7 @@ export function CodeChatPanel({
           onValueChange={setInput}
           attachments={composerAttachments}
           onAttachmentsChange={setComposerAttachments}
-          onStreamingChange={setIsChatStreaming}
+          onStreamingChange={handleStreamingChange}
           agents={agents}
           selectedAgentId={selectedAgentId}
           onAgentChange={handleAgentChange}
