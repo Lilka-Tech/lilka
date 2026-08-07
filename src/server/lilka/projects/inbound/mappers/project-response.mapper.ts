@@ -9,6 +9,8 @@ export function toProjectListItemResponse(entity: ProjectEntity): ProjectListIte
     description: entity.description ?? null,
     localFolderPath: entity.localFolderPath ?? null,
     recordingsTtlDays: entity.recordingsTtlDays ?? null,
+    ownerId: entity.ownerId ?? null,
+    remoteId: entity.remoteId ?? null,
     linkedAgentIds: entity.linkedAgentIds ?? [],
     linkedAgencyIds: entity.linkedAgencyIds ?? (entity.linkedAgencyId ? [entity.linkedAgencyId] : []),
     createdAt: entity.createdAt.toISOString(),

@@ -47,4 +47,25 @@ describe('TaskRepositoryAdapter', () => {
     await repo.findByStatus(TaskStatus.PENDING);
     expect(capturedWhere.where.status).toBe(TaskStatus.PENDING);
   });
+
+  it('filters tasks by project boundary', async () => {
+    let capturedWhere: any;
+    const repo = new TaskRepositoryAdapter(
+      createPinoLoggerMock() as any,
+      {
+        find: async (args: any) => {
+          capturedWhere = args;
+          return [];
+        },
+        findOne: async () => null,
+        create: (data: any) => data,
+        save: async (data: any) => data,
+        update: async () => {},
+        delete: async () => ({ affected: 0 }),
+      } as any,
+    );
+
+    await repo.findAll({ projectId: 'project-123' });
+    expect(capturedWhere.where.projectId).toBe('project-123');
+  });
 });

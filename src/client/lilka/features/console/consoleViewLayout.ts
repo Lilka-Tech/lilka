@@ -8,7 +8,7 @@ export const consoleViewRootStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   overflow: 'hidden',
-  background: 'var(--lk-bg)',
+  backgroundColor: 'var(--lk-bg)',
 };
 
 /** Horizontal split: optional list sidebar + main editor (Workshop bodyStyle). */

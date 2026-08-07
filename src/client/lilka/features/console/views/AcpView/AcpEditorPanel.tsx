@@ -188,6 +188,14 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
     },
   });
 
+  const loginMutation = trpc.acpRouter.loginAcpProvider.useMutation({
+    onSuccess: () => {
+      setStatusNotice('O login do Cursor foi aberto no navegador padrão. Conclua-o e teste a conexão.');
+      setInstallError(null);
+    },
+    onError: (err) => setFormError(err.message || 'Não foi possível iniciar o login do Cursor.'),
+  });
+
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const isTesting = testMutation.isPending;
   const canSave = draft.name.trim().length > 0 && draft.command.trim().length > 0 && !isSaving;
@@ -228,6 +236,12 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
   const testConnection = () => {
     if (!provider) return;
     testMutation.mutate({ id: provider.id });
+  };
+
+  const login = () => {
+    if (!provider) return;
+    setFormError(null);
+    loginMutation.mutate({ id: provider.id });
   };
 
   const selectedStatus = resolvePanelStatus(provider, testingIds);
@@ -381,6 +395,11 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
               {provider ? (
                 <Button variant="ghost" size="sm" disabled={isTesting || isSaving} onClick={testConnection}>
                   {isTesting ? 'Testando...' : 'Testar conexão'}
+                </Button>
+              ) : null}
+              {provider?.registryId === 'cursor' ? (
+                <Button variant="ghost" size="sm" disabled={loginMutation.isPending || isSaving} onClick={login}>
+                  {loginMutation.isPending ? 'Abrindo login...' : 'Fazer login'}
                 </Button>
               ) : null}
               <Button variant="ghost" size="sm" disabled={isSaving} onClick={onOpenCatalog}>

@@ -83,6 +83,7 @@ export type QueryTasksInput =
       type?: TaskType;
       status?: TaskStatus;
       agencyId?: string;
+      projectId?: string;
       take?: number;
       offset?: number;
     }
@@ -92,6 +93,7 @@ export type QueryTasksFilter = {
   type?: TaskType;
   status?: TaskStatus;
   agencyId?: string;
+  projectId?: string;
 };
 
 export type TaskCreatePayload = CreateTaskInput & {

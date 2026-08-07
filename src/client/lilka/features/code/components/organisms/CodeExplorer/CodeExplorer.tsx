@@ -119,30 +119,18 @@ interface FileRowProps {
   fileIconFor: (name: string, isDirectory: boolean, isExpanded?: boolean) => IconName;
   resolvedIconForPath: (path: string) => ResolvedIcon | undefined;
   statusForPath: (path: string, isDirectory: boolean) => GitTreeStatus | null;
-  deletedChildrenForPath: (path: string) => FileNode[];
   onOpen: (path: string) => void;
   onToggle: (path: string) => void;
   onContextMenu: (node: FileNode, event: MouseEvent<HTMLElement>) => void;
 }
 
-function FileRow({
-  node,
-  depth,
-  activePath,
-  fileIconFor,
-  resolvedIconForPath,
-  statusForPath,
-  deletedChildrenForPath,
-  onOpen,
-  onToggle,
-  onContextMenu,
-}: FileRowProps) {
+function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, statusForPath, onOpen, onToggle, onContextMenu }: FileRowProps) {
   const pad = treeRowPaddingLeft(depth);
   const gitStatus = statusForPath(node.path, node.isDirectory);
 
   if (node.isDirectory) {
     const accent = isSpecsNode(node);
-    const children = node.isExpanded ? sortCodeExplorerNodes([...(node.children ?? []), ...deletedChildrenForPath(node.path)]) : [];
+    const children = node.isExpanded ? sortCodeExplorerNodes(node.children ?? []) : [];
     const rowColor = iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-2)');
     return (
       <>
@@ -216,7 +204,6 @@ function FileRow({
             fileIconFor={fileIconFor}
             resolvedIconForPath={resolvedIconForPath}
             statusForPath={statusForPath}
-            deletedChildrenForPath={deletedChildrenForPath}
             onOpen={onOpen}
             onToggle={onToggle}
             onContextMenu={onContextMenu}
@@ -282,7 +269,7 @@ function FileRow({
   );
 }
 
-function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string, deletedChildrenForPath: (path: string) => FileNode[]): FileSystemIconTarget[] {
+function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string): FileSystemIconTarget[] {
   const targets: FileSystemIconTarget[] = [];
   const visit = (node: FileNode) => {
     const relativePath = toRelativePath(gitRoot, node.path);
@@ -294,7 +281,7 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string, deletedCh
       isExpanded: node.isExpanded,
     });
     if (!node.isDirectory || !node.isExpanded) return;
-    const children = sortCodeExplorerNodes([...(node.children ?? []), ...deletedChildrenForPath(node.path)]);
+    const children = sortCodeExplorerNodes(node.children ?? []);
     for (const child of children) visit(child);
   };
   for (const node of nodes) visit(node);
@@ -379,20 +366,14 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
     }),
     [visibilityOptions],
   );
-  const { deletedChildrenForPath, isGitIgnoredPath, statusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, gitVisibilityOptions);
+  const { isGitIgnoredPath, statusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, gitVisibilityOptions);
 
-  const visibleRootNodesRaw = useMemo(
-    () => sortCodeExplorerNodes([...tree, ...deletedChildrenForPath(projectRoot)]),
-    [deletedChildrenForPath, projectRoot, tree],
-  );
+  const visibleRootNodesRaw = useMemo(() => sortCodeExplorerNodes(tree), [tree]);
   const visibleRootNodes = useMemo(
     () => filterCodeExplorerProtectedNodes(visibleRootNodesRaw, visibilityOptions, isGitIgnoredPath),
     [isGitIgnoredPath, visibilityOptions, visibleRootNodesRaw],
   );
-  const iconTargets = useMemo(
-    () => collectVisibleIconTargets(visibleRootNodes, gitRoot, deletedChildrenForPath),
-    [deletedChildrenForPath, gitRoot, visibleRootNodes],
-  );
+  const iconTargets = useMemo(() => collectVisibleIconTargets(visibleRootNodes, gitRoot), [gitRoot, visibleRootNodes]);
   const resolvedIcons = useResolvedFileSystemIcons('code', iconTargets);
   const resolvedIconForPath = useCallback((path: string) => resolvedIcons.get(path), [resolvedIcons]);
   const fileActions = useWorkspaceFileActions({
@@ -562,7 +543,6 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
               fileIconFor={fileIconFor}
               resolvedIconForPath={resolvedIconForPath}
               statusForPath={statusForPath}
-              deletedChildrenForPath={deletedChildrenForPath}
               onOpen={openFile}
               onToggle={handleToggle}
               onContextMenu={openNodeContextMenu}

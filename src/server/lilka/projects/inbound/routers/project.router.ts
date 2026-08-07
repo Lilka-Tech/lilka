@@ -209,6 +209,7 @@ export class ProjectRouter {
       emoji: string | null;
       description: string | null;
       visibility: string;
+      ownerId: string;
       inviteCode?: string | null;
       version: number;
       snapshot?: unknown;
@@ -227,6 +228,7 @@ export class ProjectRouter {
       emoji: string | null;
       description: string | null;
       visibility: string;
+      ownerId: string;
       inviteCode?: string | null;
       version: number;
     }>,

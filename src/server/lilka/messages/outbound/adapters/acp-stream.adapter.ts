@@ -87,6 +87,7 @@ export type AcpDiscoveryResult = {
 type AcpTerminalExitStatus = { exitCode: number | null; signal: string | null };
 
 const TERMINAL_METHODS = new Set(['terminal/create', 'terminal/output', 'terminal/wait_for_exit', 'terminal/kill', 'terminal/release']);
+const ACP_DISCOVERY_TIMEOUT_MS = 45_000;
 
 export type OpenAcpConnectionParams = {
   agent: AgentEntity;
@@ -791,10 +792,10 @@ export class AcpStreamAdapter {
         clientCapabilities: {},
         clientInfo: { name: 'lilka', title: 'Lilka', version: '0.0.0' },
       });
-      const initializeResult = await this.readUntilResponse(iterator, initializeRequest, handleClientRequest);
+      const initializeResult = await this.readWithTimeout(iterator, initializeRequest, handleClientRequest);
 
       const sessionRequest = writeRequest('session/new', { cwd: process.cwd(), mcpServers: [] });
-      const sessionResult = await this.readUntilResponse(iterator, sessionRequest, handleClientRequest);
+      const sessionResult = await this.readWithTimeout(iterator, sessionRequest, handleClientRequest);
       const sessionId = this.extractSessionId(sessionResult);
 
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: requestId++, method: 'session/close', params: { sessionId } })}\n`);
@@ -817,6 +818,24 @@ export class AcpStreamAdapter {
     } finally {
       rl.close();
       acpProcess.kill();
+    }
+  }
+
+  private async readWithTimeout(
+    iterator: AsyncIterator<string>,
+    request: JsonRpcRequest,
+    handleClientRequest: (message: JsonRpcMessage) => Promise<void>,
+  ): Promise<unknown> {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        this.readUntilResponse(iterator, request, handleClientRequest),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error(`ACP ${request.method} timed out after ${ACP_DISCOVERY_TIMEOUT_MS / 1000}s`)), ACP_DISCOVERY_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      if (timeout) clearTimeout(timeout);
     }
   }
 

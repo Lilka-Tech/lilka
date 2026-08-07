@@ -13,6 +13,7 @@ export type ImportRemoteProjectInput = {
   emoji: string | null;
   description: string | null;
   visibility: ProjectVisibility;
+  ownerId: string;
   inviteCode?: string | null;
   version: number;
   snapshot?: ProjectSnapshot;
@@ -44,6 +45,7 @@ export class ImportRemoteProjectsUseCase {
           emoji: remote.emoji,
           description: remote.description,
           visibility: remote.visibility,
+          ownerId: remote.ownerId,
           remoteVersion: remote.version,
         });
       } else {
@@ -52,6 +54,7 @@ export class ImportRemoteProjectsUseCase {
           emoji: remote.emoji,
           description: remote.description,
           visibility: remote.visibility,
+          ownerId: remote.ownerId,
           inviteCode: remote.inviteCode ?? null,
           remoteId: remote.id,
           remoteVersion: remote.version,

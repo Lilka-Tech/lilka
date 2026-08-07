@@ -13,7 +13,7 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-import { AcpProviderListResponseSchema, AcpRegistryCatalogResponseSchema, QueryAcpProviderByIdSchema, AcpProviderResponseSchema, CreateAcpProviderSchema, UpdateAcpProviderSchema, DeleteAcpProviderSchema, InstallFromRegistrySchema, TestAcpProviderSchema, TestAcpProviderResponseSchema, DiscoverAcpOptionsSchema, AcpDiscoveryResultResponseSchema, EnsureAcpWarmSessionSchema, AcpWarmSessionResponseSchema, AcpWarmSessionIdSchema, ReleaseAcpWarmSessionResponseSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
+import { AcpProviderListResponseSchema, AcpRegistryCatalogResponseSchema, QueryAcpProviderByIdSchema, AcpProviderResponseSchema, CreateAcpProviderSchema, UpdateAcpProviderSchema, DeleteAcpProviderSchema, InstallFromRegistrySchema, LoginAcpProviderSchema, LoginAcpProviderResponseSchema, TestAcpProviderSchema, TestAcpProviderResponseSchema, DiscoverAcpOptionsSchema, AcpDiscoveryResultResponseSchema, EnsureAcpWarmSessionSchema, AcpWarmSessionResponseSchema, AcpWarmSessionIdSchema, ReleaseAcpWarmSessionResponseSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
 import { AgencyListResponseSchema, QueryAgenciesByProjectSchema, QueryAgencyByIdSchema, AgencyResponseSchema, UpdateAgencySchema, DeleteAgencySchema, DeleteAgencyResponseSchema, CopyAgencyToProjectSchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { QueryAgencyVersionsByAgencyIdSchema, AgencyVersionListResponseSchema, QueryAgencyVersionByIdSchema, AgencyVersionResponseSchema, SetCurrentAgencyVersionSchema, SaveAsNewAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
@@ -82,6 +82,10 @@ const appRouter = t.router({
     installFromRegistry: publicProcedure
       .input(InstallFromRegistrySchema)
       .output(AcpProviderResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    loginAcpProvider: publicProcedure
+      .input(LoginAcpProviderSchema)
+      .output(LoginAcpProviderResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     testAcpProvider: publicProcedure
       .input(TestAcpProviderSchema)

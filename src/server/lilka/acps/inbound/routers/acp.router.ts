@@ -6,6 +6,7 @@ import type { AcpProviderEntity } from '../../domain/entities/acp-provider.entit
 import { CreateAcpProviderUseCase } from '../../domain/use-cases/create-acp-provider.use-case';
 import { DeleteAcpProviderUseCase } from '../../domain/use-cases/delete-acp-provider.use-case';
 import { InstallFromRegistryUseCase } from '../../domain/use-cases/install-from-registry.use-case';
+import { LoginAcpProviderUseCase } from '../../domain/use-cases/login-acp-provider.use-case';
 import { QueryAcpProviderByIdUseCase } from '../../domain/use-cases/query-acp-provider-by-id.use-case';
 import { QueryAcpProvidersUseCase } from '../../domain/use-cases/query-acp-providers.use-case';
 import { QueryAcpRegistryUseCase } from '../../domain/use-cases/query-acp-registry.use-case';
@@ -21,6 +22,7 @@ import type {
   DiscoverAcpOptionsInput,
   EnsureAcpWarmSessionInput,
   InstallFromRegistryInput,
+  LoginAcpProviderInput,
   QueryAcpProviderByIdInput,
   TestAcpProviderInput,
   TestAcpProviderResponse,
@@ -38,6 +40,8 @@ import {
   DiscoverAcpOptionsSchema,
   EnsureAcpWarmSessionSchema,
   InstallFromRegistrySchema,
+  LoginAcpProviderResponseSchema,
+  LoginAcpProviderSchema,
   QueryAcpProviderByIdSchema,
   ReleaseAcpWarmSessionResponseSchema,
   TestAcpProviderResponseSchema,
@@ -57,6 +61,7 @@ export class AcpRouter {
     private readonly updateAcpProviderUseCase: UpdateAcpProviderUseCase,
     private readonly deleteAcpProviderUseCase: DeleteAcpProviderUseCase,
     private readonly installFromRegistryUseCase: InstallFromRegistryUseCase,
+    private readonly loginAcpProviderUseCase: LoginAcpProviderUseCase,
     private readonly testAcpProviderUseCase: TestAcpProviderUseCase,
     private readonly acpStream: AcpStreamAdapter,
     private readonly acpWarmSession: AcpWarmSessionService,
@@ -130,6 +135,15 @@ export class AcpRouter {
     this.logger.info(`Installing ACP provider from registry id ${data.registryId}`);
 
     return await this.installFromRegistryUseCase.execute(data.registryId);
+  }
+
+  @Mutation({
+    input: LoginAcpProviderSchema,
+    output: LoginAcpProviderResponseSchema,
+  })
+  async loginAcpProvider(@Input() data: LoginAcpProviderInput): Promise<{ started: true }> {
+    this.logger.info(`Starting ACP login for provider ${data.id}`);
+    return await this.loginAcpProviderUseCase.execute(data.id);
   }
 
   @Mutation({

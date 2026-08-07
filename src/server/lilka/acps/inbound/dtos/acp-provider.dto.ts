@@ -27,6 +27,14 @@ export const TestAcpProviderSchema = z.object({
   id: UuidSchema,
 });
 
+export const LoginAcpProviderSchema = z.object({
+  id: UuidSchema,
+});
+
+export const LoginAcpProviderResponseSchema = z.object({
+  started: z.boolean(),
+});
+
 export const AcpRegistryCatalogEntrySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -132,6 +140,7 @@ export type DiscoverAcpOptionsInput = z.infer<typeof DiscoverAcpOptionsSchema>;
 export type AcpDiscoveryResultResponse = z.infer<typeof AcpDiscoveryResultResponseSchema>;
 export type InstallFromRegistryInput = z.infer<typeof InstallFromRegistrySchema>;
 export type TestAcpProviderInput = z.infer<typeof TestAcpProviderSchema>;
+export type LoginAcpProviderInput = z.infer<typeof LoginAcpProviderSchema>;
 export type AcpRegistryCatalogResponse = z.infer<typeof AcpRegistryCatalogResponseSchema>;
 export type TestAcpProviderResponse = z.infer<typeof TestAcpProviderResponseSchema>;
 

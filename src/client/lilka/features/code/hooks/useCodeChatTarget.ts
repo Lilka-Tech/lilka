@@ -39,6 +39,7 @@ export interface UseCodeChatTargetResult {
   /** Error message from the last create-or-reuse attempt, if it failed. */
   resolveError: string | null;
   startChat: (agent: AgentResponse) => void;
+  openConversation: (conversation: Pick<ConversationListItemResponse, 'id' | 'kind' | 'targetId' | 'targetName' | 'title'>) => void;
   startTask: (agency: AgencyResponse) => void;
 }
 
@@ -106,11 +107,22 @@ export function useCodeChatTarget(projectScope?: ProjectScope | null): UseCodeCh
     [resolveAgentConversationId],
   );
 
+  const openConversation = useCallback((conversation: Pick<ConversationListItemResponse, 'id' | 'kind' | 'targetId' | 'targetName' | 'title'>) => {
+    if (conversation.kind !== ConversationKind.AGENT || !conversation.targetId) {
+      setResolveError('Esta conversa não está vinculada a um agente.');
+      return;
+    }
+    setSelection({ type: 'agent', id: conversation.targetId, name: conversation.targetName ?? conversation.title ?? 'Agente' });
+    setActiveConversationId(conversation.id);
+    setResolveError(null);
+    setIsResolving(false);
+  }, []);
+
   const startTask = useCallback((agency: AgencyResponse) => {
     setSelection({ type: 'agency', id: responseText(agency.id), name: responseText(agency.name) });
     setActiveConversationId(null);
     setResolveError(null);
   }, []);
 
-  return { selection, activeConversationId, isResolving, resolveError, startChat, startTask };
+  return { selection, activeConversationId, isResolving, resolveError, startChat, openConversation, startTask };
 }

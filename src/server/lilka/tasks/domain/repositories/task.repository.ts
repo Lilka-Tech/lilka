@@ -2,7 +2,7 @@ import { TaskEntity } from '../entities/task.entity';
 import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload as TaskUpdateData } from '../types/task.types';
 
 export abstract class TaskRepository {
-  abstract findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string }): Promise<TaskEntity[]>;
+  abstract findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string; projectId?: string }): Promise<TaskEntity[]>;
   abstract findById(id: string): Promise<TaskEntity | null>;
   abstract findByStatus(status: TaskEntity['status']): Promise<TaskEntity[]>;
   abstract findByAgencyId(agencyId: string): Promise<TaskEntity[]>;

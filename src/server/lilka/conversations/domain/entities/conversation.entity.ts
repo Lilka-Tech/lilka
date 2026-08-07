@@ -27,6 +27,9 @@ export class ConversationEntity {
   @Column({ type: 'boolean', default: false })
   pinned?: boolean;
 
+  @Column({ type: 'boolean', default: false })
+  archived?: boolean;
+
   @OneToMany(
     () => MessageEntity,
     (message) => message.conversation,

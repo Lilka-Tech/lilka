@@ -29,7 +29,9 @@ import { HarnessRefResolverService } from '../services/harness-ref-resolver.serv
 
 const SECRET_PATTERN = /(?:api[_-]?key|secret|password|token|authorization|bearer|private[_-]?key|client[_-]?secret)\s*(?:=|:)/i;
 const isSafeText = (value: string) => !SECRET_PATTERN.test(value);
-const unique = <T>(items: T[]): T[] => [...new Set(items)];
+function unique<T>(items: T[]): T[] {
+  return [...new Set(items)];
+}
 type PortableTaskEntity = TaskEntity & { status: TaskStatus.COMPLETED | TaskStatus.FAILED | TaskStatus.CANCELLED };
 
 /** Builds the portable, allowlisted V3 project package. Secret-bearing runtime configuration is intentionally absent. */

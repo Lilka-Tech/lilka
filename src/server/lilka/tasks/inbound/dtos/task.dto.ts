@@ -112,6 +112,7 @@ export namespace TaskDto {
       type: TaskTypeEnum.optional(),
       status: TaskStatusEnum.optional(),
       agencyId: z.uuid().optional(),
+      projectId: z.uuid().optional(),
       take: z.number().optional(),
       offset: z.number().optional(),
     })

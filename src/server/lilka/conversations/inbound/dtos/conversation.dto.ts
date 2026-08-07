@@ -102,6 +102,7 @@ export const UpdateConversationSchema = z.object({
   targetName: z.string().nullable().optional(),
   projectId: UuidSchema.nullable().optional(),
   linkedTaskId: UuidSchema.nullable().optional(),
+  archived: z.boolean().optional(),
 });
 
 export const QueryConversationByIdSchema = z.object({
@@ -124,6 +125,7 @@ export const ConversationListItemResponseSchema = z.object({
   targetId: z.string().nullable().optional(),
   targetName: z.string().nullable().optional(),
   pinned: z.boolean().optional(),
+  archived: z.boolean().optional(),
   projectId: z.string().nullable().optional(),
   linkedTaskId: z.string().nullable().optional(),
   createdAt: z.date(),

@@ -6,6 +6,7 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { IconThemeManager, ThemeManager } from './AppearanceView';
 import { sourceLabel } from './appearanceView.mappers';
+import { BackgroundManager } from './BackgroundManager';
 import { useAppearanceIcons } from './useAppearanceIcons';
 import { useAppearanceThemes } from './useAppearanceThemes';
 
@@ -40,7 +41,7 @@ export function AppearanceLayout() {
       />
       {category === 'themes' && <ThemeExplorer selectedId={selectedThemeId} onSelect={setSelectedThemeId} />}
       {category === 'icons' && <IconExplorer />}
-      {category !== 'themes' && category !== 'icons' && <PlaceholderExplorer category={category} />}
+      {category !== 'themes' && category !== 'icons' && category !== 'backgrounds' && <PlaceholderExplorer category={category} />}
       <AppearanceContentArea category={category} selectedThemeId={selectedThemeId} />
     </WorkspaceShell>
   );
@@ -174,6 +175,20 @@ function AppearanceContentArea({ category, selectedThemeId }: { category: Appear
         constrainWidth
       >
         <IconThemeManager />
+      </ContentShell>
+    );
+  }
+
+  if (category === 'backgrounds') {
+    return (
+      <ContentShell
+        breadcrumbs={['Console', 'Appearance', 'Backgrounds']}
+        title="Backgrounds"
+        description="Escolha ou crie uma textura discreta para a área de trabalho."
+        icon="Layers"
+        constrainWidth
+      >
+        <BackgroundManager />
       </ContentShell>
     );
   }

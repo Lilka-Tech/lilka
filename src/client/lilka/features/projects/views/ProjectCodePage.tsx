@@ -1,147 +1,221 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { CodePage } from '@/client/lilka/features/code/CodePage';
+import { CodeChatPanel } from '@/client/lilka/features/code/components/organisms/CodeChatPanel';
+import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
+import type { ProjectScope } from '../types';
 
-// --- Types ---
+type CoworkCategory = 'chat' | 'tasks';
 
-type CoworkCategory = 'sessions' | 'tasks' | 'executions' | 'files' | 'changes' | 'history';
+const codeSurfaceStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex' };
 
-// --- Constants ---
-
-const COWORK_CATEGORIES: ContextNavItem[] = [
-  { id: 'sessions', label: 'Sessões', icon: 'Chat' },
-  { id: 'tasks', label: 'Tasks', icon: 'Check' },
-  { id: 'executions', label: 'Execuções', icon: 'Play' },
-  { id: 'files', label: 'Arquivos', icon: 'File' },
-  { id: 'changes', label: 'Mudanças', icon: 'Git' },
-  { id: 'history', label: 'Histórico', icon: 'Clock' },
-];
-
-// --- Styles ---
-
-/** The code surface must consume all remaining space. */
-const codeSurfaceStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  display: 'flex',
-};
-
-/** Custom responsive CSS that preserves ContextNav collapse but does NOT hide the code sidebar. */
 const RESPONSIVE_CSS = `
 @media (max-width: 1200px) {
   [data-context-nav] { width: 52px !important; min-width: 52px !important; }
-  [data-context-nav] [data-label] { display: none; }
-  [data-context-nav] [data-count] { display: none; }
+  [data-context-nav] [data-label], [data-context-nav] [data-count] { display: none; }
 }
 @media (max-width: 900px) {
   [data-resource-explorer] { display: none; }
 }
 `;
 
-// --- Component ---
-
 export function ProjectCodePage() {
   const { scope } = useActiveProject();
-  const [category, setCategory] = useState<CoworkCategory>('sessions');
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [category, setCategory] = useState<CoworkCategory>('chat');
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [creatingTask, setCreatingTask] = useState(false);
+  const [listCollapsed, setListCollapsed] = useState(false);
+  const [chatIsRunning, setChatIsRunning] = useState(false);
+  const [unreadCompletedTaskIds, setUnreadCompletedTaskIds] = useState<Set<string>>(() => new Set());
+  const previousTaskStatus = useRef(new Map<string, string>());
+  const tasksQuery = trpc.taskRouter.queryTasks.useQuery(
+    { projectId: scope?.projectId ?? '00000000-0000-0000-0000-000000000000' },
+    { enabled: Boolean(scope) },
+  );
+
+  const tasks = tasksQuery.data ?? [];
+  const hasRunningTask = tasks.some((task) => task.status === 'pending' || task.status === 'running');
+  const hasUnreadTasks = unreadCompletedTaskIds.size > 0;
+  const coworkCategories: ContextNavItem[] = [
+    { id: 'chat', label: 'Chat', icon: 'Chat', status: chatIsRunning ? 'running' : undefined },
+    { id: 'tasks', label: 'Tasks', icon: 'Check', status: hasRunningTask ? 'running' : hasUnreadTasks ? 'unread' : undefined },
+  ];
+
+  useEffect(() => {
+    const nextStatuses = new Map(tasks.map((task) => [task.id, task.status]));
+    const completedOutsideCurrentTask = tasks.filter((task) => {
+      const before = previousTaskStatus.current.get(task.id);
+      return (before === 'pending' || before === 'running') && ['completed', 'failed', 'cancelled'].includes(task.status) && task.id !== selectedTaskId;
+    });
+    if (completedOutsideCurrentTask.length > 0) {
+      setUnreadCompletedTaskIds((current) => new Set([...current, ...completedOutsideCurrentTask.map((task) => task.id)]));
+    }
+    previousTaskStatus.current = nextStatuses;
+  }, [selectedTaskId, tasks]);
 
   if (!scope) return null;
 
+  const resetPanel = (nextCategory: CoworkCategory) => {
+    setCategory(nextCategory);
+    setSelectedConversationId(null);
+    setSelectedTaskId(null);
+    setCreatingTask(false);
+    setListCollapsed(false);
+  };
+
+  const coworkPanel = (
+    <CoworkPanel
+      category={category}
+      projectScope={scope}
+      selectedConversationId={selectedConversationId}
+      selectedTaskId={selectedTaskId}
+      creatingTask={creatingTask}
+      onSelectConversation={setSelectedConversationId}
+      onSelectTask={(id) => {
+        setSelectedTaskId(id);
+        setUnreadCompletedTaskIds((current) => {
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        });
+      }}
+      onCreateTask={() => setCreatingTask(true)}
+      listCollapsed={listCollapsed}
+      onToggleList={() => setListCollapsed((collapsed) => !collapsed)}
+      onChatStreamingChange={setChatIsRunning}
+      onBack={() => {
+        setSelectedConversationId(null);
+        setSelectedTaskId(null);
+        setCreatingTask(false);
+        setListCollapsed(false);
+      }}
+    />
+  );
+
   return (
     <WorkspaceShell responsiveCss={RESPONSIVE_CSS}>
-      <ContextNav
-        items={COWORK_CATEGORIES}
-        activeId={category}
-        onSelect={(id) => {
-          setCategory(id as CoworkCategory);
-          setSelectedItemId(null);
-        }}
-        ariaLabel="Navegação do Cowork"
-      />
-      <CoworkExplorer category={category} projectId={scope.projectId} selectedItemId={selectedItemId} onSelectItem={setSelectedItemId} />
+      <ContextNav items={coworkCategories} activeId={category} onSelect={(id) => resetPanel(id as CoworkCategory)} ariaLabel="Navegação do Cowork" />
       <div style={codeSurfaceStyle}>
-        <CodePage projectScope={scope} />
+        <CodePage projectScope={scope} coworkPanel={coworkPanel} filesPlacement="right" />
       </div>
     </WorkspaceShell>
   );
 }
 
-// --- Explorer (Column 2) ---
-
-interface CoworkExplorerProps {
+interface CoworkPanelProps {
   category: CoworkCategory;
-  projectId: string;
-  selectedItemId: string | null;
-  onSelectItem: (id: string | null) => void;
+  projectScope: ProjectScope;
+  selectedConversationId: string | null;
+  selectedTaskId: string | null;
+  creatingTask: boolean;
+  listCollapsed: boolean;
+  onSelectConversation: (id: string | null) => void;
+  onSelectTask: (id: string) => void;
+  onCreateTask: () => void;
+  onToggleList: () => void;
+  onChatStreamingChange: (isStreaming: boolean) => void;
+  onBack: () => void;
 }
 
-function CoworkExplorer({ category, projectId, selectedItemId, onSelectItem }: CoworkExplorerProps) {
-  switch (category) {
-    case 'sessions':
-      return <SessionsExplorer projectId={projectId} selectedId={selectedItemId} onSelect={onSelectItem} />;
-    case 'tasks':
-      return <TasksExplorer selectedId={selectedItemId} onSelect={onSelectItem} />;
-    case 'executions':
-      return <ExecutionsExplorer selectedId={selectedItemId} onSelect={onSelectItem} />;
-    case 'files':
-      return <FilesExplorer />;
-    case 'changes':
-      return <ChangesExplorer />;
-    case 'history':
-      return <HistoryExplorer />;
-  }
+function CoworkPanel({
+  category,
+  projectScope,
+  selectedConversationId,
+  selectedTaskId,
+  creatingTask,
+  listCollapsed,
+  onSelectConversation,
+  onSelectTask,
+  onCreateTask,
+  onToggleList,
+  onChatStreamingChange,
+  onBack,
+}: CoworkPanelProps) {
+  const hasDetail = category === 'chat' ? selectedConversationId !== null : Boolean(selectedTaskId || creatingTask);
+  const showList = !hasDetail || !listCollapsed;
+  return (
+    <div style={{ display: 'flex', minWidth: 0, minHeight: 0 }}>
+      {showList &&
+        (category === 'chat' ? (
+          <ConversationList projectId={projectScope.projectId} selectedId={selectedConversationId} onOpen={onSelectConversation} />
+        ) : (
+          <TaskList projectId={projectScope.projectId} selectedId={selectedTaskId} onOpen={onSelectTask} onCreate={onCreateTask} />
+        ))}
+      {category === 'chat' && selectedConversationId !== null && (
+        <CodeChatPanel
+          dock="left"
+          projectScope={projectScope}
+          harnessConversationId={selectedConversationId || undefined}
+          onBack={onBack}
+          onToggleList={onToggleList}
+          listCollapsed={listCollapsed}
+          onStreamingChange={onChatStreamingChange}
+          resizable={false}
+        />
+      )}
+      {category === 'tasks' && (selectedTaskId || creatingTask) && (
+        <TaskDetail
+          projectScope={projectScope}
+          taskId={selectedTaskId}
+          creating={creatingTask}
+          listCollapsed={listCollapsed}
+          onToggleList={onToggleList}
+          onBack={onBack}
+        />
+      )}
+    </div>
+  );
 }
 
-// --- Sessions Explorer ---
-
-function SessionsExplorer({ projectId, selectedId, onSelect }: { projectId: string; selectedId: string | null; onSelect: (id: string) => void }) {
+function ConversationList({ projectId, selectedId, onOpen }: { projectId: string; selectedId: string | null; onOpen: (id: string | null) => void }) {
   const [search, setSearch] = useState('');
   const conversationsQuery = trpc.conversationRouter.queryConversations.useQuery({ projectId });
-
   const conversations = useMemo(() => {
-    const raw = conversationsQuery.data ?? [];
-    if (!search.trim()) return raw;
-    const term = search.toLowerCase();
-    return raw.filter((c) => (c.title ?? '').toLowerCase().includes(term));
+    const term = search.trim().toLowerCase();
+    return (conversationsQuery.data ?? []).filter(
+      (conversation) => !conversation.archived && (!term || `${conversation.title ?? ''} ${conversation.targetName ?? ''}`.toLowerCase().includes(term)),
+    );
   }, [conversationsQuery.data, search]);
 
-  if (conversationsQuery.isLoading) {
-    return (
-      <ResourceExplorer title="Sessões" icon="Chat" count={0} searchPlaceholder="Buscar sessões...">
-        <div style={{ padding: 20, textAlign: 'center' }}>
-          <InlineStatus icon="Refresh" compact>
-            Carregando...
-          </InlineStatus>
-        </div>
-      </ResourceExplorer>
-    );
-  }
-
   return (
-    <ResourceExplorer title="Sessões" icon="Chat" count={conversations.length} search={search} onSearchChange={setSearch} searchPlaceholder="Buscar sessões...">
-      {conversations.map((conv) => (
+    <ResourceExplorer
+      title="Chats"
+      icon="Chat"
+      count={conversations.length}
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Buscar chats..."
+      onCreateClick={() => onOpen('')}
+      createLabel="Novo chat"
+    >
+      {conversationsQuery.isLoading && (
+        <InlineStatus compact icon="Refresh">
+          Carregando...
+        </InlineStatus>
+      )}
+      {conversations.map((conversation) => (
         <ResourceListItem
-          key={conv.id}
-          id={conv.id}
-          name={conv.title ?? 'Sem título'}
-          description={conv.targetName ?? undefined}
-          isActive={conv.id === selectedId}
-          onSelect={onSelect}
-          badges={[conv.surface].filter(Boolean)}
+          key={conversation.id}
+          id={conversation.id}
+          name={conversation.title ?? 'Sem título'}
+          isActive={conversation.id === selectedId}
+          onSelect={onOpen}
         />
       ))}
-      {conversations.length === 0 && (
+      {!conversationsQuery.isLoading && conversations.length === 0 && (
         <EmptyState
           icon="Chat"
-          title={search ? 'Nenhum resultado' : 'Nenhuma sessão'}
-          description={search ? 'Ajuste a busca.' : 'Inicie uma conversa no chat para ver sessões aqui.'}
+          title={search ? 'Nenhum resultado' : 'Nenhum chat'}
+          description={search ? 'Ajuste a busca.' : 'Crie um chat para conversar com um agente deste projeto.'}
           density="panel"
         />
       )}
@@ -149,50 +223,39 @@ function SessionsExplorer({ projectId, selectedId, onSelect }: { projectId: stri
   );
 }
 
-// --- Tasks Explorer ---
-
-function TasksExplorer({ selectedId, onSelect }: { selectedId: string | null; onSelect: (id: string) => void }) {
+function TaskList({
+  projectId,
+  selectedId,
+  onOpen,
+  onCreate,
+}: {
+  projectId: string;
+  selectedId: string | null;
+  onOpen: (id: string) => void;
+  onCreate: () => void;
+}) {
   const [search, setSearch] = useState('');
-  const tasksQuery = trpc.taskRouter.queryTasks.useQuery();
-
+  const tasksQuery = trpc.taskRouter.queryTasks.useQuery({ projectId });
   const tasks = useMemo(() => {
-    const raw = tasksQuery.data ?? [];
-    if (!search.trim()) return raw;
-    const term = search.toLowerCase();
-    return raw.filter((t) => (t.input ?? '').toLowerCase().includes(term) || t.type.toLowerCase().includes(term));
+    const term = search.trim().toLowerCase();
+    return (tasksQuery.data ?? []).filter((task) => !term || `${task.input ?? ''} ${task.type}`.toLowerCase().includes(term));
   }, [tasksQuery.data, search]);
-
-  if (tasksQuery.isLoading) {
-    return (
-      <ResourceExplorer title="Tasks" icon="Check" count={0} searchPlaceholder="Buscar tasks...">
-        <div style={{ padding: 20, textAlign: 'center' }}>
-          <InlineStatus icon="Refresh" compact>
-            Carregando...
-          </InlineStatus>
-        </div>
-      </ResourceExplorer>
-    );
-  }
-
-  const statusBadge = (status: string): string => {
-    switch (status) {
-      case 'pending':
-        return 'Pendente';
-      case 'running':
-        return 'Executando';
-      case 'completed':
-        return 'Concluída';
-      case 'failed':
-        return 'Erro';
-      case 'cancelled':
-        return 'Cancelada';
-      default:
-        return status;
-    }
-  };
-
   return (
-    <ResourceExplorer title="Tasks" icon="Check" count={tasks.length} search={search} onSearchChange={setSearch} searchPlaceholder="Buscar tasks...">
+    <ResourceExplorer
+      title="Tasks"
+      icon="Check"
+      count={tasks.length}
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Buscar tasks..."
+      onCreateClick={onCreate}
+      createLabel="Nova task"
+    >
+      {tasksQuery.isLoading && (
+        <InlineStatus compact icon="Refresh">
+          Carregando...
+        </InlineStatus>
+      )}
       {tasks.map((task) => (
         <ResourceListItem
           key={task.id}
@@ -200,15 +263,15 @@ function TasksExplorer({ selectedId, onSelect }: { selectedId: string | null; on
           name={task.input ?? `Task ${task.type}`}
           description={task.type}
           isActive={task.id === selectedId}
-          onSelect={onSelect}
-          badges={[statusBadge(task.status)]}
+          onSelect={onOpen}
+          badges={[taskStatusLabel(task.status)]}
         />
       ))}
-      {tasks.length === 0 && (
+      {!tasksQuery.isLoading && tasks.length === 0 && (
         <EmptyState
           icon="Check"
           title={search ? 'Nenhum resultado' : 'Nenhuma task'}
-          description={search ? 'Ajuste a busca.' : 'Tasks de agentes aparecerão aqui.'}
+          description={search ? 'Ajuste a busca.' : 'Crie uma task para acompanhar a execução neste projeto.'}
           density="panel"
         />
       )}
@@ -216,89 +279,128 @@ function TasksExplorer({ selectedId, onSelect }: { selectedId: string | null; on
   );
 }
 
-// --- Executions Explorer ---
-
-function ExecutionsExplorer({ selectedId, onSelect }: { selectedId: string | null; onSelect: (id: string) => void }) {
-  const [search, setSearch] = useState('');
-  const tasksQuery = trpc.taskRouter.queryTasks.useQuery();
-
-  const executions = useMemo(() => {
-    const raw = (tasksQuery.data ?? []).filter((t) => t.status === 'running');
-    if (!search.trim()) return raw;
-    const term = search.toLowerCase();
-    return raw.filter((t) => (t.input ?? '').toLowerCase().includes(term) || t.type.toLowerCase().includes(term));
-  }, [tasksQuery.data, search]);
-
-  if (tasksQuery.isLoading) {
-    return (
-      <ResourceExplorer title="Execuções" icon="Play" count={0} searchPlaceholder="Buscar execuções...">
-        <div style={{ padding: 20, textAlign: 'center' }}>
-          <InlineStatus icon="Refresh" compact>
-            Carregando...
-          </InlineStatus>
-        </div>
-      </ResourceExplorer>
-    );
-  }
-
+function TaskDetail({
+  projectScope,
+  taskId,
+  creating,
+  listCollapsed,
+  onToggleList,
+  onBack,
+}: {
+  projectScope: ProjectScope;
+  taskId: string | null;
+  creating: boolean;
+  listCollapsed: boolean;
+  onToggleList: () => void;
+  onBack: () => void;
+}) {
+  const taskQuery = trpc.taskRouter.queryTaskById.useQuery({ id: taskId ?? '00000000-0000-0000-0000-000000000000' }, { enabled: Boolean(taskId) });
+  const [agencyId, setAgencyId] = useState(projectScope.linkedAgencies[0]?.id ?? '');
+  const task = taskQuery.data;
   return (
-    <ResourceExplorer
-      title="Execuções"
-      icon="Play"
-      count={executions.length}
-      search={search}
-      onSearchChange={setSearch}
-      searchPlaceholder="Buscar execuções..."
+    <aside
+      className="lk-code-chat-panel"
+      style={{
+        width: 400,
+        minWidth: 320,
+        maxWidth: 'min(100%, 680px)',
+        flexShrink: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        background: 'var(--lk-bg-2)',
+        borderRight: '1px solid var(--lk-border)',
+        overflow: 'auto',
+      }}
+      aria-label={creating ? 'Nova task' : 'Andamento da task'}
     >
-      {executions.map((exec) => (
-        <ResourceListItem
-          key={exec.id}
-          id={exec.id}
-          name={exec.input ?? `Execução ${exec.type}`}
-          description={exec.type}
-          isActive={exec.id === selectedId}
-          onSelect={onSelect}
-          badges={['Executando']}
-        />
-      ))}
-      {executions.length === 0 && (
-        <EmptyState
-          icon="Play"
-          title={search ? 'Nenhum resultado' : 'Nenhuma execução ativa'}
-          description={search ? 'Ajuste a busca.' : 'Execuções em andamento aparecerão aqui.'}
-          density="panel"
-        />
+      <div style={{ display: 'flex', alignItems: 'center', minHeight: 42, padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onToggleList}
+          iconOnly
+          aria-label={listCollapsed ? 'Mostrar lista de tasks' : 'Recolher lista de tasks'}
+          title={listCollapsed ? 'Mostrar lista' : 'Recolher lista'}
+          style={{ marginLeft: 0 }}
+        >
+          <Icon name={listCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'} size="sm" />
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onBack} iconOnly aria-label="Fechar task" title="Fechar task" style={{ marginLeft: 'auto' }}>
+          <Icon name="X" size="sm" />
+        </Button>
+      </div>
+      {creating ? (
+        <div style={{ padding: 12 }}>
+          {projectScope.linkedAgencies.length > 1 && (
+            <label style={{ display: 'grid', gap: 6, marginBottom: 10, fontSize: 11, color: 'var(--lk-fg-3)' }}>
+              Agência
+              <select value={agencyId} onChange={(event) => setAgencyId(event.target.value)} className="lk-input">
+                <option value="">Selecione uma agência</option>
+                {projectScope.linkedAgencies.map((agency) => (
+                  <option key={agency.id} value={agency.id}>
+                    {agency.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {agencyId ? (
+            <AgencyTaskCreateForm
+              agencyId={agencyId}
+              projectId={projectScope.projectId}
+              repositoryPath={projectScope.project.localFolderPath}
+              inline
+              onCreated={onBack}
+            />
+          ) : (
+            <EmptyState icon="Check" title="Vincule uma agência" description="Adicione uma agência ao projeto antes de criar uma task." density="panel" />
+          )}
+        </div>
+      ) : taskQuery.isLoading ? (
+        <InlineStatus compact icon="Refresh" style={{ margin: 16 }}>
+          Carregando task...
+        </InlineStatus>
+      ) : task ? (
+        <div style={{ padding: 16, display: 'grid', gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginBottom: 4 }}>STATUS</div>
+            <strong style={{ fontSize: 14 }}>{taskStatusLabel(task.status)}</strong>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginBottom: 4 }}>SOLICITAÇÃO</div>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{task.input || 'Sem descrição'}</p>
+          </div>
+          {task.stepExecutions?.length ? (
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginBottom: 6 }}>ETAPAS</div>
+              {task.stepExecutions.map((step) => (
+                <div key={step.stepId} style={{ padding: '8px 0', borderTop: '1px solid var(--lk-border)', fontSize: 12 }}>
+                  <strong>{step.stepName}</strong>
+                  <span style={{ color: 'var(--lk-fg-3)', marginLeft: 6 }}>{taskStatusLabel(step.status)}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <InlineStatus compact icon="Clock">
+              Aguardando atividade dos agentes...
+            </InlineStatus>
+          )}
+          {task.output && (
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginBottom: 4 }}>RESULTADO</div>
+              <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{task.output}</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <EmptyState icon="Check" title="Task não encontrada" description="Ela pode ter sido removida." density="panel" />
       )}
-    </ResourceExplorer>
+    </aside>
   );
 }
 
-// --- Files Explorer ---
-
-function FilesExplorer() {
+function taskStatusLabel(status: string): string {
   return (
-    <ResourceExplorer title="Arquivos" icon="File" searchPlaceholder="Buscar arquivos...">
-      <EmptyState icon="File" title="Arquivos do workspace" description="Navegue pelos arquivos na árvore lateral do editor." density="panel" />
-    </ResourceExplorer>
-  );
-}
-
-// --- Changes Explorer ---
-
-function ChangesExplorer() {
-  return (
-    <ResourceExplorer title="Mudanças" icon="Git" searchPlaceholder="Buscar mudanças...">
-      <EmptyState icon="Git" title="Mudanças Git" description="Alterações do repositório aparecerão aqui." density="panel" />
-    </ResourceExplorer>
-  );
-}
-
-// --- History Explorer ---
-
-function HistoryExplorer() {
-  return (
-    <ResourceExplorer title="Histórico" icon="Clock" searchPlaceholder="Buscar no histórico...">
-      <EmptyState icon="Clock" title="Histórico de ações" description="Ações recentes no workspace aparecerão aqui." density="panel" />
-    </ResourceExplorer>
+    ({ pending: 'Pendente', running: 'Executando', completed: 'Concluída', failed: 'Erro', cancelled: 'Cancelada' } as Record<string, string>)[status] ?? status
   );
 }
