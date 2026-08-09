@@ -91,7 +91,7 @@ export class StepRepositoryAdapter implements StepRepository {
 
   async update(data: StepUpdateData): Promise<StepEntity | null> {
     this.logger.info(`input=${JSON.stringify(data)}`);
-    const { id, ...rest } = data;
+    const { id, parallelAgentIds: _parallelAgentIds, parallelTasks: _parallelTasks, ...rest } = data;
     const updatePayload: Record<string, unknown> = {};
 
     for (const [key, value] of Object.entries(rest)) {

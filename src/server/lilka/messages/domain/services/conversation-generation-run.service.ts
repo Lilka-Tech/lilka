@@ -185,6 +185,23 @@ export class ConversationGenerationRunService {
     };
   }
 
+  async queryRecentByAgentId(input: { agentId: UUID; projectId?: UUID; limit?: number }) {
+    const runs = await this.runRepo.findRecentByAgentId(input.agentId, { projectId: input.projectId, limit: input.limit });
+    return runs
+      .filter((run) => Boolean(run.conversationId))
+      .map((run) => ({
+        runId: run.id,
+        conversationId: run.conversationId as UUID,
+        agentId: run.agentId,
+        status: run.status,
+        startedAt: run.startedAt,
+        completedAt: run.completedAt ?? undefined,
+        error: run.error ?? undefined,
+        conversationTitle: run.conversation?.title ?? null,
+        projectId: run.conversation?.projectId ?? null,
+      }));
+  }
+
   async *subscribe(runId: UUID, signal?: AbortSignal, options?: { fromEventIndex?: number }): AsyncIterable<MessageStreamChunk> {
     const fromEventIndex = Math.max(0, options?.fromEventIndex ?? 0);
     this.logger.info(`input=runId="${runId}", fromEventIndex=${fromEventIndex}`);

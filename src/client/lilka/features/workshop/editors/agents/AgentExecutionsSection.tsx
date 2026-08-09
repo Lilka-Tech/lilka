@@ -13,16 +13,17 @@ const rootStyle: CSSProperties = {
 
 interface AgentExecutionsSectionProps {
   agent: AgentResponse;
+  projectId?: string;
 }
 
 /**
  * Agent Executions section. Wraps the existing RunsTab component,
  * which provides execution history with status, duration, and errors.
  */
-export function AgentExecutionsSection({ agent }: AgentExecutionsSectionProps) {
+export function AgentExecutionsSection({ agent, projectId }: AgentExecutionsSectionProps) {
   return (
     <div style={rootStyle}>
-      <RunsTab agent={agent} />
+      <RunsTab agent={agent} projectId={projectId} />
     </div>
   );
 }

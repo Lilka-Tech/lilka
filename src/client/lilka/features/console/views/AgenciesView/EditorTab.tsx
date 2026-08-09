@@ -1,107 +1,73 @@
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
-import { InspectorPanel } from '@/client/lilka/features/console/components/InspectorPanel';
-import { TeamRosterList } from '@/client/lilka/features/console/components/TeamRosterList';
 import { trpc } from '@/client/lilka/service';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { AgencyDagView } from './DagView';
 
-type ViewMode = 'list' | 'graph';
+const rootStyle: CSSProperties = { flex: 1, height: '100%', display: 'flex', minHeight: 0, minWidth: 0, width: '100%', background: 'var(--lk-bg)' };
 
-const rootStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 0,
-  minWidth: 0,
-  width: '100%',
-  position: 'relative',
-  background: 'var(--lk-bg)',
-};
-
-const toolbarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  padding: '6px 16px',
-  borderBottom: '1px solid var(--lk-border)',
-};
-
-const toggleBtnStyle = (active: boolean): CSSProperties => ({
-  padding: '4px 10px',
-  fontSize: 12,
-  borderRadius: 'var(--lk-r-md, 6px)',
-  border: 'none',
-  cursor: 'pointer',
-  background: active ? 'var(--lk-accent)' : 'transparent',
-  color: active ? '#fff' : 'var(--lk-fg)',
-  fontWeight: 500,
-});
-
-const contentStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  minHeight: 0,
-  minWidth: 0,
-};
-
-const rosterPaneStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  borderRight: '1px solid var(--lk-border)',
-};
-
-const inspectorPaneStyle: CSSProperties = {
-  width: 340,
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--lk-panel)',
-  overflow: 'hidden',
-};
-
-export interface EditorTabProps {
-  agencyId: string;
-}
-
-/**
- * EditorTab — Team Grid (list) or DAG visual (graph) with InspectorPanel.
- */
-export function EditorTab({ agencyId }: EditorTabProps) {
+/** Graph editor. Layout follows the routes configured between steps. */
+export function EditorTab({ agencyId }: { agencyId: string }) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: !!agencyId });
+  const utils = trpc.useUtils();
+  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: Boolean(agencyId) });
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const invalidate = () => void utils.stepRouter.queryStepsByAgency.invalidate(agencyId);
+  const createStep = trpc.stepRouter.createStep.useMutation({
+    onSuccess: (step) => {
+      invalidate();
+      setSelectedNodeId(step.id);
+    },
+  });
+  const updateStep = trpc.stepRouter.updateStep.useMutation({ onSuccess: invalidate });
+  const deleteStep = trpc.stepRouter.deleteStep.useMutation({
+    onSuccess: () => {
+      invalidate();
+      setSelectedNodeId(null);
+    },
+  });
   const steps = (stepsQuery.data ?? []) as StepResponse[];
-
-  const requestAddStep = () => {
-    setSelectedNodeId(null);
-  };
+  const agents = (agentsQuery.data ?? []) as AgentResponse[];
+  const agencies = (agenciesQuery.data ?? []) as AgencyResponse[];
 
   return (
     <div style={rootStyle}>
-      <div style={toolbarStyle}>
-        <button type="button" style={toggleBtnStyle(viewMode === 'list')} onClick={() => setViewMode('list')}>
-          Lista
-        </button>
-        <button type="button" style={toggleBtnStyle(viewMode === 'graph')} onClick={() => setViewMode('graph')}>
-          Grafo
-        </button>
-      </div>
-      <div style={contentStyle}>
-        {viewMode === 'list' ? (
-          <div style={rosterPaneStyle}>
-            <TeamRosterList agencyId={agencyId} selectedStepId={selectedNodeId} onSelectStep={setSelectedNodeId} onAddStep={requestAddStep} />
-          </div>
-        ) : (
-          <div style={rosterPaneStyle}>
-            <AgencyDagView steps={steps} activeStepId={selectedNodeId} onStepClick={setSelectedNodeId} />
-          </div>
-        )}
-        <div style={inspectorPaneStyle}>
-          <InspectorPanel agencyId={agencyId} selectedStepId={selectedNodeId} onStepDeleted={() => setSelectedNodeId(null)} onStepCreated={setSelectedNodeId} />
-        </div>
-      </div>
+      <AgencyDagView
+        steps={steps}
+        agents={agents}
+        agencies={agencies}
+        activeStepId={selectedNodeId}
+        onStepClick={setSelectedNodeId}
+        onAddStep={() =>
+          createStep.mutate({
+            agencyId,
+            name: 'Novo passo',
+            description: 'Descreva o objetivo desta etapa.',
+            agentId: agents[0]?.id,
+            allowedNextStepIds: [],
+            maxRetries: 3,
+          })
+        }
+        onUpdateStep={(id, data) => updateStep.mutate({ id, ...data })}
+        onDeleteStep={(id) => deleteStep.mutate(id)}
+        onConnect={(sourceId, targetId) => {
+          const source = steps.find((step) => step.id === sourceId);
+          if (!source) return;
+          // Multiple arrows are workflow-owned fan-out. The server forwards
+          // the output to every connected step instead of asking an agent to
+          // choose a destination.
+          updateStep.mutate({ id: sourceId, allowedNextStepIds: [...new Set([...(source.allowedNextStepIds ?? []), targetId])] });
+        }}
+        onDisconnect={(sourceId, targetId) => {
+          const source = steps.find((step) => step.id === sourceId);
+          if (!source) return;
+          updateStep.mutate({ id: sourceId, allowedNextStepIds: (source.allowedNextStepIds ?? []).filter((id) => id !== targetId) });
+        }}
+        isSaving={createStep.isPending || updateStep.isPending || deleteStep.isPending}
+      />
     </div>
   );
 }

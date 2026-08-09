@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { CONTENT_PIPELINE_PACKAGE, GENERAL_ASSISTANT_PACKAGE } from '@/server/api/agency-catalog/outbound/seed/data/marketplace-seed-packages';
+import {
+  CONTENT_PIPELINE_PACKAGE,
+  GENERAL_ASSISTANT_PACKAGE,
+  TASK_DEVELOPMENT_PACKAGE,
+} from '@/server/api/agency-catalog/outbound/seed/data/marketplace-seed-packages';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
 
 describe('ImportMarketplacePackageUseCase', () => {
@@ -65,5 +69,36 @@ describe('ImportMarketplacePackageUseCase', () => {
     expect(result.agencyId).toBe('agency-1');
     expect(createdAgents).toHaveLength(1);
     expect(createdSteps).toHaveLength(2);
+  });
+
+  it('preserves the Task Development review gate and its route back to planning', async () => {
+    const createdSteps: Array<{ id: string; name: string; stepKind?: string }> = [];
+    const updates: Array<{ id: string; allowedNextStepIds?: string[] }> = [];
+    const useCase = new ImportMarketplacePackageUseCase(
+      { info: () => {} } as never,
+      { execute: async () => [] } as never,
+      { execute: async () => ({ id: 'task-development-agent', name: 'Task Development Agent' }) } as never,
+      { execute: async () => ({ id: 'task-development-agency' }) } as never,
+      {
+        execute: async (input) => {
+          const step = { id: `step-${createdSteps.length + 1}`, name: input.name as string, stepKind: input.stepKind as string | undefined };
+          createdSteps.push(step);
+          return step;
+        },
+      } as never,
+      {
+        execute: async (input) => {
+          updates.push(input);
+          return {};
+        },
+      } as never,
+    );
+
+    const result = await useCase.execute({ packageJson: TASK_DEVELOPMENT_PACKAGE });
+
+    expect(result.success).toBe(true);
+    expect(createdSteps.map((step) => step.name)).toEqual(['Gather Context', 'Plan Implementation', 'Implement Plan', 'Review Delivery']);
+    expect(createdSteps.at(-1)?.stepKind).toBe('quality_gate');
+    expect(updates).toEqual([{ id: 'step-4', allowedNextStepIds: ['step-2'] }]);
   });
 });

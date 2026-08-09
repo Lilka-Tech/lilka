@@ -190,6 +190,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const [toolSearch, setToolSearch] = useState('');
   const [mcpSearch, setMcpSearch] = useState('');
   const [collapsedToolGroupIds, setCollapsedToolGroupIds] = useState<Set<string>>(() => new Set());
+  const initializedToolGroupsRef = useRef(false);
 
   const permissions = useMemo(
     () => (agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission | AgentSkillPermission>,
@@ -257,6 +258,12 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     resetCapabilityDrafts();
   }, [agent.id]);
 
+  useEffect(() => {
+    if (initializedToolGroupsRef.current || toolsQuery.isLoading || toolSections.length === 0) return;
+    initializedToolGroupsRef.current = true;
+    setCollapsedToolGroupIds(new Set(toolSections.map((section) => section.id)));
+  }, [toolSections, toolsQuery.isLoading]);
+
   const toggleSkill = (skillId: string, checked: boolean) => {
     const next = new Set(selectedSkillIds);
     if (checked) next.add(skillId);
@@ -320,8 +327,28 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         </InlineStatus>
       ) : null}
 
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 8,
+          padding: '12px 14px',
+          border: '1px solid var(--lk-border)',
+          borderRadius: 8,
+          background: 'var(--lk-bg-2)',
+        }}
+      >
+        <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>Acesso efetivo</span>
+        {acpAgent ? null : <Chip className="lk-mono">{selectedCatalogToolCount} ferramentas</Chip>}
+        <Chip className="lk-mono">{selectedMcpIds.size} MCPs</Chip>
+        <Chip className="lk-mono">{selectedSkillIds.size} skills</Chip>
+        <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--lk-fg-3)' }}>Expanda apenas a categoria que deseja revisar.</span>
+      </div>
+
       <CollapsibleCard
-        defaultExpanded
+        defaultExpanded={false}
         title="Modos de execução"
         subtitle={
           acpAgent
@@ -529,7 +556,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       ) : null}
 
       <CollapsibleCard
-        defaultExpanded
+        defaultExpanded={false}
         title="MCP"
         subtitle="Servidores externos habilitados para este agente"
         right={<Chip className="lk-mono">{selectedMcpIds.size}</Chip>}

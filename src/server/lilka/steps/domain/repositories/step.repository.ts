@@ -28,6 +28,10 @@ export type StepUpdateData = {
   maxRetries?: number;
   stepKind?: StepKind;
   executionContext?: Record<string, unknown>;
+  /** Transient editor input. Persisted as child steps, not as an entity column. */
+  parallelAgentIds?: string[];
+  /** Structured work items executed concurrently inside one flow step. */
+  parallelTasks?: Array<{ id?: string; name: string; description: string; agentId: string; maxRetries?: number }>;
 };
 
 export abstract class StepRepository {

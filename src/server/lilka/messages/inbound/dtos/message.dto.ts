@@ -69,6 +69,11 @@ export const ConversationStreamInputSchema = z.object({
 
 export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'completed', 'error', 'cancelled']);
 export const ConversationGenerationRunIdSchema = z.object({ runId: UuidSchema });
+export const QueryConversationGenerationRunsByAgentInputSchema = z.object({
+  agentId: UuidSchema,
+  projectId: UuidSchema.optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
 export const ConversationGenerationSubscriptionSchema = ConversationGenerationRunIdSchema.extend({
   fromEventIndex: z.number().int().min(0).optional(),
 });
@@ -81,6 +86,10 @@ export const ConversationGenerationRunSchema = z.object({
   startedAt: z.string(),
   completedAt: z.string().optional(),
   error: z.string().optional(),
+});
+export const ConversationGenerationRunHistorySchema = ConversationGenerationRunSchema.extend({
+  conversationTitle: z.string().nullable(),
+  projectId: UuidSchema.nullable(),
 });
 export const StartConversationGenerationResponseSchema = ConversationGenerationRunSchema.pick({
   runId: true,
@@ -119,6 +128,7 @@ export type ConversationStreamInput = z.infer<typeof ConversationStreamInputSche
 export type ConversationStreamAttachmentInput = z.infer<typeof ConversationStreamAttachmentSchema>;
 export type ConversationGenerationStatus = z.infer<typeof ConversationGenerationStatusSchema>;
 export type ConversationGenerationRunInput = z.infer<typeof ConversationGenerationRunIdSchema>;
+export type QueryConversationGenerationRunsByAgentInput = z.infer<typeof QueryConversationGenerationRunsByAgentInputSchema>;
 export type ConversationGenerationSubscriptionInput = z.infer<typeof ConversationGenerationSubscriptionSchema>;
 export type ConversationGenerationConversationInput = z.infer<typeof ConversationGenerationConversationIdSchema>;
 export type ConversationGenerationRunResponse = z.infer<typeof ConversationGenerationRunSchema>;

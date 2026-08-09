@@ -4,6 +4,7 @@ import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/creat
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import type { StepKind } from '@/server/shared/constants/step-kind.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { CreateAgencyUseCase } from './create-agency.use-case';
@@ -24,6 +25,7 @@ type MarketplacePackageStep = {
   order?: number;
   maxRetries?: number;
   numberOfReexecutions?: number | null;
+  stepKind?: StepKind;
   returnToStepRef?: string | null;
   parentRef?: string | null;
   agentRef?: string | null;
@@ -115,6 +117,7 @@ export class ImportMarketplacePackageUseCase {
           agentId,
           maxRetries: stepDef.maxRetries ?? 3,
           numberOfReexecutions: stepDef.numberOfReexecutions ?? undefined,
+          stepKind: stepDef.stepKind,
         });
         stepIdsByName.set(stepDef.name, step.id);
 
@@ -129,6 +132,7 @@ export class ImportMarketplacePackageUseCase {
             parentId: step.id,
             maxRetries: child.maxRetries ?? 3,
             numberOfReexecutions: child.numberOfReexecutions ?? undefined,
+            stepKind: child.stepKind,
           });
           stepIdsByName.set(child.name, childStep.id);
         }

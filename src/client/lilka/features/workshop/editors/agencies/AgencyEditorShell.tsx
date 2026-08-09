@@ -55,7 +55,7 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
     );
   }
 
-  const validSection = AGENCY_SECTIONS.some((s) => s.id === section) ? section : 'overview';
+  const validSection = AGENCY_SECTIONS.some((s) => s.id === section) ? section : 'flow';
 
   return (
     <ResourceEditorShell

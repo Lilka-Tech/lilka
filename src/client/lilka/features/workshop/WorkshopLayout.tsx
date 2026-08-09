@@ -79,7 +79,7 @@ function WorkshopShell({ projectId, toast }: WorkshopShellProps) {
   };
 
   const handleResourceSelect = (id: string) => {
-    const targetSection = section ?? 'overview';
+    const targetSection = section ?? (activeType === 'agencies' ? 'flow' : 'overview');
     navigate(`/projects/${projectId}/workshop/${activeType}/${id}/${targetSection}`);
   };
 
@@ -123,7 +123,7 @@ function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSe
     case 'agents':
       return <AgentEditorShell agentId={resourceId} section={section ?? 'overview'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />;
     case 'agencies':
-      return <AgencyEditorShell agencyId={resourceId} section={section ?? 'overview'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />;
+      return <AgencyEditorShell agencyId={resourceId} section={section ?? 'flow'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />;
     case 'commands':
       return (
         <CommandEditorShell commandId={resourceId} section={section ?? 'overview'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />

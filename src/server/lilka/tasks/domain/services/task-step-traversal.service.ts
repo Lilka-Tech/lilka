@@ -45,7 +45,10 @@ export class TaskStepTraversalService {
   async executePlannedStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep, routeLabel?: AgencyOutcomeLabel): Promise<StepRunResult> {
     if (isFinalStepKind(step.stepKind)) return this.executeTerminalStep(runtime, input, step, routeLabel ?? 'concluído');
     if (isFailStepKind(step.stepKind)) return this.executeTerminalStep(runtime, input, step, routeLabel ?? 'falha');
-    if (step.parallelChildren?.length) return this.executeParallelStep(runtime, input, step);
+    if (step.parallelChildren?.length) {
+      if (step.agent?.id || step.subAgency?.id) return this.executeStepThenParallelChildren(runtime, input, step);
+      return this.executeParallelStep(runtime, input, step);
+    }
     if (step.subAgency?.id) return this.executeSubAgencyStep(runtime, input, step);
     if (step.agent?.id) return this.executeAgentStepWithRepeats(runtime, input, step);
     throw new Error(`Step "${step.name}" has no executable agent, sub-agency, or parallel children.`);
@@ -70,6 +73,26 @@ export class TaskStepTraversalService {
     }
   }
 
+  /** Executes the fan-out source, then runs each direct child concurrently. */
+  private async executeStepThenParallelChildren(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+    const sourceResult = step.subAgency?.id
+      ? await this.executeSubAgencyStep(runtime, input, step)
+      : await this.executeAgentStepWithRepeats(runtime, input, step);
+    if (sourceResult.taskOutcome || sourceResult.subagencyExit) return sourceResult;
+
+    const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((left, right) => left.order - right.order);
+    try {
+      const results = await Promise.all(children.map((child) => this.executeParallelChild(runtime, sourceResult.output, child)));
+      const failed = this.firstParallelFailure(results);
+      if (failed) throw failed.error;
+      const output = [`Saída de ${step.name}:`, sourceResult.output, this.prep.combineParallelOutputs(step, results)].join('\n\n');
+      return { output, attempt: sourceResult.attempt, sendTasks: this.resolveParallelContinuation(step, results, output) };
+    } catch (error) {
+      if (isTaskCancelledError(error)) throw error;
+      throw error;
+    }
+  }
+
   private async executeParallelChild(runtime: ExecutionRuntime, input: string, child: ExecutableAgencyStep): Promise<ParallelBranchResult> {
     const childRuntime: ExecutionRuntime = { ...runtime, agencyStack: [...runtime.agencyStack] };
     try {
@@ -86,6 +109,27 @@ export class TaskStepTraversalService {
     results: ParallelBranchResult[],
     combinedOutput: string,
   ): Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }> | undefined {
+    if ((step.allowedNextStepIds ?? []).length === 1) {
+      return [{ instruction: combinedOutput, targetStepId: step.allowedNextStepIds[0] }];
+    }
+    if ((step.allowedNextStepIds ?? []).length > 1) {
+      throw new Error(`Parallel step "${step.name}" must have exactly one next step after its agents finish.`);
+    }
+    const branchTargets = results
+      .filter((result): result is Extract<ParallelBranchResult, { ok: true }> => result.ok)
+      .map((result) => new Set(result.step.allowedNextStepIds ?? []));
+    const commonTargets = new Set(branchTargets[0] ?? []);
+    for (const targets of branchTargets.slice(1)) {
+      for (const target of commonTargets) if (!targets.has(target)) commonTargets.delete(target);
+    }
+    if (commonTargets.size === 1) {
+      return [{ instruction: combinedOutput, targetStepId: commonTargets.values().next().value }];
+    }
+    if (commonTargets.size > 1) {
+      throw new Error(`Parallel step "${step.name}" has more than one common join. Connect every branch to exactly one next step.`);
+    }
+
+    // Compatibility for legacy parentId groups that predate arrow-defined joins.
     const routes = results.flatMap((result) => (result.ok ? (result.sendTasks ?? []) : []));
     if (routes.length === 0) return undefined;
 
@@ -366,6 +410,21 @@ export class TaskStepTraversalService {
           });
           currentInput = this.qualityGateEvaluator.buildBypassInput(gateResult.feedback, result.output, step.name, result.attempt, maxRetries);
         }
+      }
+
+      // Canvas connections are workflow-owned transitions, not a menu of
+      // destinations for the agent to choose from. A configured next step is
+      // therefore followed with this step's output whether or not an agent
+      // used send_task during its response.
+      if (!result.sendTasks?.length && !isTerminalStepKind(step.stepKind) && !isQualityGateStepKind(step.stepKind) && destinations.length === 1) {
+        const targetStepId = destinations[0];
+        const targetIndex = steps.findIndex((candidate) => candidate.id === targetStepId);
+        if (targetIndex < 0) {
+          throw new Error(`Configured next step "${targetStepId}" from "${step.name}" is not executable in this agency run.`);
+        }
+        routedToChildTasks = true;
+        stepIndex = targetIndex;
+        continue;
       }
 
       if (result.sendTasks && result.sendTasks.length > 0) {

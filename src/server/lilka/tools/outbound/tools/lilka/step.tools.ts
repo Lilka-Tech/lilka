@@ -51,9 +51,8 @@ export class StepTools {
           'Steps are the atomic units of work in Lilka, usually delegating a task to a specialized agent. ' +
           'Key configurations: ' +
           '1. Sequential Order: Determines the execution chain (starts at 0). ' +
-          '2. Dynamic Routing: Use allowedNextStepIds to define multiple possible destinations for an agent. ' +
-          '   Agents use the send_task tool to route the workflow to one of these allowed steps. ' +
-          '3. Parallelism: Use parentId to create concurrent execution branches. ' +
+          '2. Routing: allowedNextStepIds define the next workflow step. ' +
+          '3. Parallelism: a parallel step is a parent container with multiple agent children; all children receive the same input and complete before the parent continues. ' +
           '4. Composition: Use subAgencyId to nest an entire workflow within a single step.',
         parametersSchema: {
           type: 'object',

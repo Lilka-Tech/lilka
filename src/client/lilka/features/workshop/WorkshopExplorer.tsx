@@ -5,8 +5,6 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
-import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
 import { trpc } from '@/client/lilka/service';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
@@ -152,12 +150,52 @@ interface WorkshopExplorerProps {
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void };
+  onCollapse?: () => void;
 }
 
-export function WorkshopExplorer({ resourceType, projectId, activeResourceId, onSelectResource, toast }: WorkshopExplorerProps) {
+export function WorkshopExplorer({ resourceType, projectId, activeResourceId, onSelectResource, toast, onCollapse }: WorkshopExplorerProps) {
   const [search, setSearch] = useState('');
-  const [newDialogOpen, setNewDialogOpen] = useState(false);
   const [filteredCount, setFilteredCount] = useState<number | null>(null);
+  const utils = trpc.useUtils();
+
+  const createAgent = trpc.agentRouter.createAgent.useMutation({
+    onSuccess: (agent) => {
+      void utils.agentRouter.queryAgents.invalidate();
+      onSelectResource(agent.id);
+      toast.showSuccess('Agente criado. Complete a configuração.');
+    },
+  });
+  const createAgency = trpc.agencyRouter.createAgency.useMutation({
+    onSuccess: (agency) => {
+      void utils.agencyRouter.queryAgencies.invalidate();
+      onSelectResource(agency.id);
+      toast.showSuccess('Agência criada. Complete o fluxo.');
+    },
+  });
+  const createCommand = trpc.commandRouter.createCommand.useMutation({
+    onSuccess: (command) => {
+      void utils.commandRouter.queryCommands.invalidate({ projectId });
+      onSelectResource((command as { id: string }).id);
+      toast.showSuccess('Comando criado. Complete a configuração.');
+    },
+  });
+
+  const handleCreate = () => {
+    if (resourceType === 'agents') {
+      createAgent.mutate({
+        name: 'Novo agente',
+        description: 'Descreva quando este agente deve ser usado.',
+        systemPrompt: 'Defina as instruções deste agente antes de utilizá-lo.',
+        scopeProjectId: projectId,
+      });
+      return;
+    }
+    if (resourceType === 'agencies') {
+      createAgency.mutate({ name: 'Nova agência', description: 'Descreva o objetivo deste workflow.', projectId });
+      return;
+    }
+    createCommand.mutate({ name: 'Novo comando', description: 'Descreva o que este comando executa.', projectId });
+  };
 
   const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType)!;
 
@@ -173,12 +211,18 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           variant="ghost"
           size="sm"
           iconOnly
-          onClick={() => setNewDialogOpen(true)}
+          onClick={handleCreate}
           aria-label={`Criar ${typeConfig.labelSingular}`}
+          disabled={createAgent.isPending || createAgency.isPending || createCommand.isPending}
           style={{ height: 26, width: 26 }}
         >
           <Icon name="Plus" size="sm" />
         </Button>
+        {onCollapse ? (
+          <Button variant="ghost" size="sm" iconOnly onClick={onCollapse} aria-label="Recolher lista de recursos" style={{ height: 26, width: 26 }}>
+            <Icon name="PanelLeftClose" size="sm" />
+          </Button>
+        ) : null}
       </div>
 
       <div style={searchWrapStyle}>
@@ -205,29 +249,6 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
         search={search}
         onCountChange={setFilteredCount}
       />
-
-      {newDialogOpen && resourceType === 'agents' && (
-        <NewAgentDialog
-          onClose={() => setNewDialogOpen(false)}
-          onCreated={(agentId) => {
-            setNewDialogOpen(false);
-            onSelectResource(agentId);
-            toast.showSuccess('Agente criado');
-          }}
-          scopeProjectId={projectId}
-        />
-      )}
-      {newDialogOpen && resourceType === 'agencies' && (
-        <NewAgencyDialog
-          onClose={() => setNewDialogOpen(false)}
-          onCreated={(agencyId) => {
-            setNewDialogOpen(false);
-            onSelectResource(agencyId);
-            toast.showSuccess('Agência criada');
-          }}
-          scopeProjectId={projectId}
-        />
-      )}
     </aside>
   );
 }
