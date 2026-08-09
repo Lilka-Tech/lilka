@@ -26,7 +26,6 @@ export class StepReferenceValidator {
         await this.assertStepReference(nextStepId, data.agencyId, 'allowedNextStepIds');
       }
     }
-
     const order = data.order ?? (await this.resolveNextOrder(data.agencyId, data.parentId ?? null));
     await this.assertOrderAvailable(data.agencyId, data.parentId ?? null, order);
     return { ...data, order };
@@ -48,6 +47,12 @@ export class StepReferenceValidator {
       for (const nextStepId of data.allowedNextStepIds) {
         await this.assertStepReference(nextStepId, existing.agencyId, 'allowedNextStepIds');
       }
+    }
+    if (data.parallelAgentIds) {
+      for (const agentId of data.parallelAgentIds) await this.assertAgentExists(agentId);
+    }
+    if (data.parallelTasks) {
+      for (const task of data.parallelTasks) await this.assertAgentExists(task.agentId);
     }
 
     if (data.order !== undefined) {

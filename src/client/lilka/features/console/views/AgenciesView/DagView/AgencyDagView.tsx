@@ -1,155 +1,991 @@
-import type { CSSProperties } from 'react';
-import { useMemo } from 'react';
+import type { CSSProperties, DragEvent, PointerEvent as ReactPointerEvent, WheelEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
 export interface AgencyDagViewProps {
   steps: StepResponse[];
+  agents: AgentResponse[];
+  agencies: AgencyResponse[];
   activeStepId?: string | null;
-  onStepClick?: (stepId: string) => void;
+  onStepClick: (stepId: string | null) => void;
+  onAddStep: () => void;
+  onConnect: (sourceId: string, targetId: string) => void;
+  onDisconnect: (sourceId: string, targetId: string) => void;
+  onUpdateStep: (
+    id: string,
+    data: {
+      name: string;
+      description: string;
+      agentId: string | null;
+      subAgencyId: string | null;
+      parallelTasks?: Array<{ id?: string; name: string; description: string; agentId: string; maxRetries: number }>;
+      maxRetries: number;
+    },
+  ) => void;
+  onDeleteStep: (id: string) => void;
+  isSaving?: boolean;
 }
 
-interface LayoutNode {
-  id: string;
+interface FlowNode {
+  step: StepResponse;
+  layer: number;
   x: number;
   y: number;
-  step: StepResponse;
+  expanded: boolean;
+}
+interface FlowEdge {
+  source: FlowNode;
+  target: FlowNode;
+  sourceIndex: number;
+  sourceCount: number;
+  targetIndex: number;
+  targetCount: number;
+  lane: number;
+}
+type ParallelTaskDraft = { id?: string; name: string; description: string; agentId: string; maxRetries: number };
+const COMPACT_WIDTH = 224;
+const COMPACT_HEIGHT = 92;
+const EXPANDED_WIDTH = 520;
+// Reserve the full form height in the graph layout so the expanded card never
+// overlaps another step or gets clipped by the canvas bounds.
+const EXPANDED_HEIGHT = 650;
+const COLUMN_GAP = 76;
+const ROW_GAP = 32;
+const TOP = 48;
+const LEFT = 48;
+const CONNECTOR_Y = 39;
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 1.4;
+
+function isTerminal(step: StepResponse): boolean {
+  return step.stepKind === 'final' || step.stepKind === 'fail';
+}
+function clampZoom(value: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(value.toFixed(2))));
 }
 
-interface Edge {
-  from: LayoutNode;
-  to: LayoutNode;
+function connectorOffset(index: number, count: number): number {
+  if (count <= 1) return 0;
+  return (index - (count - 1) / 2) * Math.min(18, 54 / (count - 1));
 }
 
-const NODE_W = 160;
-const NODE_H = 48;
-const GAP_Y = 80;
-const GAP_X = 20;
-const GAP_Y_CHILDREN = GAP_Y;
-
-function layoutNodes(steps: StepResponse[]): { nodes: LayoutNode[]; edges: Edge[] } {
-  const sorted = [...steps].sort((a, b) => a.order - b.order);
-  const roots = sorted.filter((s) => !s.parentId);
-  const nodes: LayoutNode[] = [];
-  const edges: Edge[] = [];
-  const childrenByRoot = new Map<string, LayoutNode[]>();
-
-  let y = 0;
-  for (let ri = 0; ri < roots.length; ri++) {
-    const root = roots[ri];
-    const children = sorted.filter((s) => s.parentId === root.id);
-    const rootNode: LayoutNode = { id: root.id, x: 0, y, step: root };
-
-    if (children.length > 0) {
-      const totalW = children.length * NODE_W + (children.length - 1) * GAP_X;
-      const startX = -(totalW - NODE_W) / 2;
-      nodes.push(rootNode);
-      y += GAP_Y_CHILDREN;
-
-      const childNodes: LayoutNode[] = [];
-      for (let i = 0; i < children.length; i++) {
-        const child = children[i];
-        const childNode: LayoutNode = { id: child.id, x: startX + i * (NODE_W + GAP_X), y, step: child };
-        nodes.push(childNode);
-        childNodes.push(childNode);
-        edges.push({ from: rootNode, to: childNode });
-      }
-      childrenByRoot.set(root.id, childNodes);
-    } else {
-      nodes.push(rootNode);
-    }
-
-    // Fan-in edges: previous root's children (or previous root itself) → this root
-    if (ri > 0) {
-      const prevRoot = roots[ri - 1];
-      const prevChildren = childrenByRoot.get(prevRoot.id);
-      if (prevChildren && prevChildren.length > 0) {
-        for (const child of prevChildren) {
-          edges.push({ from: child, to: rootNode });
-        }
-      } else {
-        const prevRootNode = nodes.find((n) => n.id === prevRoot.id);
-        if (prevRootNode) {
-          edges.push({ from: prevRootNode, to: rootNode });
-        }
-      }
-    }
-
-    y += GAP_Y;
+function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
+  const sourceWidth = edge.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
+  const x1 = edge.source.x + sourceWidth;
+  const y1 = edge.source.y + CONNECTOR_Y + connectorOffset(edge.sourceIndex, edge.sourceCount);
+  const x2 = edge.target.x;
+  const y2 = edge.target.y + CONNECTOR_Y + connectorOffset(edge.targetIndex, edge.targetCount);
+  // An expanded sibling makes the following column farther away, but does
+  // not make a direct connection skip a layer. Treating that extra visual
+  // distance as a skipped edge was what made unrelated arrows appear when a
+  // disconnected card was opened.
+  const isBackEdge = x2 <= x1;
+  if (isBackEdge) {
+    const laneY = Math.max(18, Math.min(y1, y2) - 24 - edge.lane * 22);
+    const offset = 26;
+    return `M ${x1} ${y1} C ${x1 + offset} ${y1}, ${x1 + offset} ${laneY}, ${x1} ${laneY} C ${x2 - offset} ${laneY}, ${x2 - offset} ${y2}, ${x2} ${y2}`;
   }
-
-  return { nodes, edges };
+  const skipsLayer = edge.target.layer > edge.source.layer + 1;
+  if (skipsLayer) {
+    const routeY =
+      Math.max(
+        ...nodes
+          .filter((node) => node.layer >= Math.min(edge.source.layer, edge.target.layer) && node.layer <= Math.max(edge.source.layer, edge.target.layer))
+          .map((node) => node.y + (node.expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT)),
+      ) +
+      16 +
+      edge.lane * 24;
+    const offset = 20;
+    const radius = 18;
+    return `M ${x1} ${y1} L ${x1 + offset} ${y1} C ${x1 + offset + radius} ${y1}, ${x1 + offset + radius} ${routeY}, ${x1 + offset + radius * 2} ${routeY} L ${x2 - offset - radius * 2} ${routeY} C ${x2 - offset - radius} ${routeY}, ${x2 - offset - radius} ${y2}, ${x2 - offset} ${y2} L ${x2} ${y2}`;
+  }
+  const bend = Math.max(36, Math.abs(x2 - x1) * 0.45);
+  return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
 }
 
-const containerStyle: CSSProperties = {
-  width: '100%',
-  height: '100%',
-  overflow: 'auto',
-  position: 'relative',
-};
+function edgeControlPosition(edge: FlowEdge, nodes: FlowNode[]): { x: number; y: number } {
+  const sourceWidth = edge.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
+  const x1 = edge.source.x + sourceWidth;
+  const y1 = edge.source.y + CONNECTOR_Y + connectorOffset(edge.sourceIndex, edge.sourceCount);
+  const x2 = edge.target.x;
+  const y2 = edge.target.y + CONNECTOR_Y + connectorOffset(edge.targetIndex, edge.targetCount);
+  if (x2 <= x1) return { x: (x1 + x2) / 2, y: Math.max(18, Math.min(y1, y2) - 24 - edge.lane * 22) };
+  const skipsLayer = edge.target.layer > edge.source.layer + 1;
+  if (!skipsLayer) return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+  const routeY =
+    Math.max(
+      ...nodes
+        .filter((node) => node.layer >= Math.min(edge.source.layer, edge.target.layer) && node.layer <= Math.max(edge.source.layer, edge.target.layer))
+        .map((node) => node.y + (node.expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT)),
+    ) +
+    16 +
+    edge.lane * 24;
+  return { x: (x1 + x2) / 2, y: routeY };
+}
 
-const nodeStyle = (active: boolean): CSSProperties => ({
-  position: 'absolute',
-  width: NODE_W,
-  height: NODE_H,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: 'var(--lk-r-md, 8px)',
-  background: 'var(--lk-panel)',
-  border: `2px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-  color: 'var(--lk-fg)',
-  fontSize: 12,
-  fontWeight: 500,
-  cursor: 'pointer',
-  userSelect: 'none',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  padding: '0 8px',
+function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes: FlowNode[]; edges: FlowEdge[]; width: number; height: number } {
+  const byAnyId = new Map(steps.map((step) => [step.id, step]));
+  // Parallel-agent children live inside a container that has no executor of
+  // its own. Keep legacy child steps visible until their parent is migrated.
+  const visibleSteps = steps.filter((step) => {
+    if (step.stepKind === 'fail' || !step.parentId) return step.stepKind !== 'fail';
+    const parent = byAnyId.get(step.parentId);
+    return Boolean(parent?.agentId || parent?.subAgencyId);
+  });
+  const byId = new Map(visibleSteps.map((step) => [step.id, step]));
+  // Condense cycles before assigning columns. A normal topological sort leaves
+  // every member of a loop unplaced, which used to collapse loops and long
+  // routes into the first column. Members of a cycle get adjacent columns and
+  // their return arrows are drawn as compact back-edges.
+  const adjacency = new Map(visibleSteps.map((step) => [step.id, (step.allowedNextStepIds ?? []).filter((id) => byId.has(id))]));
+  const discovery = new Map<string, number>();
+  const lowLink = new Map<string, number>();
+  const stack: string[] = [];
+  const stacked = new Set<string>();
+  const componentOf = new Map<string, number>();
+  const components: string[][] = [];
+  let discoveryIndex = 0;
+  const visit = (id: string) => {
+    discovery.set(id, discoveryIndex);
+    lowLink.set(id, discoveryIndex);
+    discoveryIndex += 1;
+    stack.push(id);
+    stacked.add(id);
+    for (const targetId of adjacency.get(id) ?? []) {
+      if (!discovery.has(targetId)) {
+        visit(targetId);
+        lowLink.set(id, Math.min(lowLink.get(id) ?? 0, lowLink.get(targetId) ?? 0));
+      } else if (stacked.has(targetId)) {
+        lowLink.set(id, Math.min(lowLink.get(id) ?? 0, discovery.get(targetId) ?? 0));
+      }
+    }
+    if (lowLink.get(id) !== discovery.get(id)) return;
+    const component: string[] = [];
+    let memberId: string | undefined;
+    do {
+      memberId = stack.pop();
+      if (!memberId) break;
+      stacked.delete(memberId);
+      componentOf.set(memberId, components.length);
+      component.push(memberId);
+    } while (memberId !== id);
+    components.push(component.sort((left, right) => (byId.get(left)?.order ?? 0) - (byId.get(right)?.order ?? 0)));
+  };
+  for (const step of visibleSteps) if (!discovery.has(step.id)) visit(step.id);
+
+  const componentEdges = new Map<number, Set<number>>(components.map((_, index) => [index, new Set<number>()]));
+  const componentIncoming = new Map<number, number>(components.map((_, index) => [index, 0]));
+  for (const [sourceId, targetIds] of adjacency) {
+    const sourceComponent = componentOf.get(sourceId);
+    if (sourceComponent === undefined) continue;
+    for (const targetId of targetIds) {
+      const targetComponent = componentOf.get(targetId);
+      if (targetComponent === undefined || targetComponent === sourceComponent || componentEdges.get(sourceComponent)?.has(targetComponent)) continue;
+      componentEdges.get(sourceComponent)?.add(targetComponent);
+      componentIncoming.set(targetComponent, (componentIncoming.get(targetComponent) ?? 0) + 1);
+    }
+  }
+  const componentLayer = new Map<number, number>();
+  const componentQueue = components
+    .map((_, index) => index)
+    .filter((index) => (componentIncoming.get(index) ?? 0) === 0)
+    .sort((left, right) => (byId.get(components[left][0])?.order ?? 0) - (byId.get(components[right][0])?.order ?? 0));
+  for (const index of componentQueue) componentLayer.set(index, 0);
+  for (let index = 0; index < componentQueue.length; index += 1) {
+    const componentIndex = componentQueue[index];
+    const nextLayer = (componentLayer.get(componentIndex) ?? 0) + components[componentIndex].length;
+    for (const targetComponent of componentEdges.get(componentIndex) ?? []) {
+      componentLayer.set(targetComponent, Math.max(componentLayer.get(targetComponent) ?? 0, nextLayer));
+      componentIncoming.set(targetComponent, (componentIncoming.get(targetComponent) ?? 1) - 1);
+      if (componentIncoming.get(targetComponent) === 0) componentQueue.push(targetComponent);
+    }
+  }
+  const layers = new Map<string, number>();
+  for (const [componentIndex, members] of components.entries()) {
+    const baseLayer = componentLayer.get(componentIndex) ?? 0;
+    members.forEach((memberId, index) => {
+      layers.set(memberId, baseLayer + index);
+    });
+  }
+  const byLayer = new Map<number, StepResponse[]>();
+  for (const step of visibleSteps) {
+    const layer = layers.get(step.id) ?? 0;
+    byLayer.set(layer, [...(byLayer.get(layer) ?? []), step]);
+  }
+  const layerEntries = [...byLayer.entries()].sort(([a], [b]) => a - b);
+  const ranks = new Map<string, number>();
+  for (const [_layer, layerSteps] of layerEntries) {
+    const previousRanks = new Map(ranks);
+    layerSteps.sort((left, right) => {
+      const parentRank = (step: StepResponse) => {
+        const parents = visibleSteps.filter((candidate) => (candidate.allowedNextStepIds ?? []).includes(step.id));
+        if (parents.length === 0) return step.order;
+        return parents.reduce((sum, parent) => sum + (previousRanks.get(parent.id) ?? parent.order), 0) / parents.length;
+      };
+      return parentRank(left) - parentRank(right) || left.order - right.order || left.name.localeCompare(right.name);
+    });
+    layerSteps.forEach((step, index) => {
+      ranks.set(step.id, index);
+    });
+  }
+  const stepWidth = (step: StepResponse) => (step.id === activeStepId && !isTerminal(step) ? EXPANDED_WIDTH : COMPACT_WIDTH);
+  const parallelGroups = new Map<number, StepResponse[][]>();
+  for (const [layer, layerSteps] of layerEntries) {
+    const groups: StepResponse[][] = [];
+    const byParentId = new Map<string, StepResponse[]>();
+    for (const step of layerSteps) {
+      if (!step.parentId) {
+        groups.push([step]);
+        continue;
+      }
+      const siblings = byParentId.get(step.parentId) ?? [];
+      siblings.push(step);
+      byParentId.set(step.parentId, siblings);
+      if (siblings.length === 1) groups.push(siblings);
+    }
+    parallelGroups.set(layer, groups);
+  }
+  const layerWidths = new Map(
+    layerEntries.map(([layer]) => [
+      layer,
+      Math.max(
+        ...(parallelGroups.get(layer) ?? []).map((group) => group.reduce((width, step, index) => width + stepWidth(step) + (index > 0 ? ROW_GAP : 0), 0)),
+      ),
+    ]),
+  );
+  const layerX = new Map<number, number>();
+  let nextX = LEFT;
+  for (const [layer] of layerEntries) {
+    layerX.set(layer, nextX);
+    nextX += (layerWidths.get(layer) ?? COMPACT_WIDTH) + COLUMN_GAP;
+  }
+  const nodes: FlowNode[] = [];
+  for (const [layer] of layerEntries) {
+    let y = TOP;
+    for (const group of parallelGroups.get(layer) ?? []) {
+      let x = layerX.get(layer) ?? LEFT;
+      let groupHeight = 0;
+      for (const step of group) {
+        const expanded = step.id === activeStepId && !isTerminal(step);
+        const height = expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT;
+        nodes.push({ step, layer, x, y, expanded });
+        x += stepWidth(step) + ROW_GAP;
+        groupHeight = Math.max(groupHeight, height);
+      }
+      y += groupHeight + ROW_GAP;
+    }
+  }
+  const nodeById = new Map(nodes.map((node) => [node.step.id, node]));
+  const rawEdges: Array<{ source: FlowNode; target: FlowNode }> = [];
+  for (const node of nodes)
+    for (const targetId of node.step.allowedNextStepIds ?? []) {
+      const target = nodeById.get(targetId);
+      if (target) rawEdges.push({ source: node, target });
+    }
+  const outgoing = new Map<string, Array<{ source: FlowNode; target: FlowNode }>>();
+  const incoming = new Map<string, Array<{ source: FlowNode; target: FlowNode }>>();
+  for (const edge of rawEdges) {
+    outgoing.set(edge.source.step.id, [...(outgoing.get(edge.source.step.id) ?? []), edge]);
+    incoming.set(edge.target.step.id, [...(incoming.get(edge.target.step.id) ?? []), edge]);
+  }
+  for (const edges of outgoing.values()) edges.sort((left, right) => left.target.y - right.target.y || left.target.x - right.target.x);
+  for (const edges of incoming.values()) edges.sort((left, right) => left.source.y - right.source.y || left.source.x - right.source.x);
+  const edges = rawEdges.map((edge) => {
+    const sourceEdges = outgoing.get(edge.source.step.id) ?? [];
+    const targetEdges = incoming.get(edge.target.step.id) ?? [];
+    const sourceIndex = sourceEdges.indexOf(edge);
+    const targetIndex = targetEdges.indexOf(edge);
+    const longRoute = edge.target.layer > edge.source.layer + 1 || edge.target.x <= edge.source.x + (edge.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH);
+    const lanePeers = rawEdges
+      .filter(
+        (candidate) =>
+          (candidate.target.layer > candidate.source.layer + 1 ||
+            candidate.target.x <= candidate.source.x + (candidate.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH)) === longRoute &&
+          Math.abs(candidate.source.y - edge.source.y) < COMPACT_HEIGHT &&
+          Math.abs(candidate.target.y - edge.target.y) < COMPACT_HEIGHT,
+      )
+      .sort((left, right) => left.source.x - right.source.x || left.target.x - right.target.x);
+    return {
+      source: edge.source,
+      target: edge.target,
+      sourceIndex,
+      sourceCount: sourceEdges.length,
+      targetIndex,
+      targetCount: targetEdges.length,
+      lane: Math.max(0, lanePeers.indexOf(edge)),
+    };
+  });
+  const width = Math.max(700, ...nodes.map((node) => node.x + (node.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH) + LEFT));
+  const height = Math.max(420, ...nodes.map((node) => node.y + (node.expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT) + TOP));
+  return { nodes, edges, width, height };
+}
+
+const inputStyle: CSSProperties = {
+  width: '100%',
+  height: 32,
   boxSizing: 'border-box',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg)',
+  fontFamily: 'var(--lk-ff)',
+  fontSize: 12,
+  padding: '0 9px',
+};
+const labelStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 5, color: 'var(--lk-fg-2)', fontSize: 11, fontWeight: 700 };
+const segmentStyle = (active: boolean): CSSProperties => ({
+  height: 30,
+  border: `1px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+  borderRadius: 6,
+  background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+  color: active ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
+  font: '700 11px var(--lk-ff)',
+  cursor: 'pointer',
 });
 
-export function AgencyDagView({ steps, activeStepId, onStepClick }: AgencyDagViewProps) {
-  const { nodes, edges } = useMemo(() => layoutNodes(steps), [steps]);
-
-  const minX = Math.min(...nodes.map((n) => n.x), 0);
-  const maxX = Math.max(...nodes.map((n) => n.x + NODE_W), NODE_W);
-  const maxY = Math.max(...nodes.map((n) => n.y + NODE_H), NODE_H);
-  const offsetX = -minX + 40;
-  const svgW = maxX - minX + 80;
-  const svgH = maxY + 40;
-
+function StepCard({
+  node,
+  agents,
+  agencies,
+  onSelect,
+  onConnectStart,
+  onConnectDrag,
+  onConnectEnd,
+  onConnectDrop,
+  parallelSteps,
+  onUpdateStep,
+  onDeleteStep,
+  isSaving,
+}: {
+  node: FlowNode;
+  agents: AgentResponse[];
+  agencies: AgencyResponse[];
+  onSelect: () => void;
+  onConnectStart: (event: DragEvent<HTMLButtonElement>, id: string) => void;
+  onConnectDrag: (event: DragEvent<HTMLButtonElement>, id: string) => void;
+  onConnectEnd: () => void;
+  onConnectDrop: (event: DragEvent<HTMLElement>, id: string) => void;
+  parallelSteps: StepResponse[];
+  onUpdateStep: AgencyDagViewProps['onUpdateStep'];
+  onDeleteStep: (id: string) => void;
+  isSaving?: boolean;
+}) {
+  const terminal = isTerminal(node.step);
+  const storedParallelTaskKey = JSON.stringify(
+    parallelSteps
+      .filter((step) => Boolean(step.agentId))
+      .map((step) => ({ id: step.id, name: step.name, description: step.description ?? '', agentId: step.agentId, maxRetries: step.maxRetries ?? 3 })),
+  );
+  const storedParallelTasks = useMemo(() => JSON.parse(storedParallelTaskKey) as ParallelTaskDraft[], [storedParallelTaskKey]);
+  const storedKind: 'agent' | 'subagency' | 'parallel' =
+    storedParallelTasks.length >= 2 && !node.step.agentId && !node.step.subAgencyId ? 'parallel' : node.step.subAgencyId ? 'subagency' : 'agent';
+  const [name, setName] = useState(node.step.name);
+  const [description, setDescription] = useState(node.step.description ?? '');
+  const [kind, setKind] = useState<'agent' | 'subagency' | 'parallel'>(storedKind);
+  const [executorId, setExecutorId] = useState(node.step.subAgencyId ?? node.step.agentId ?? '');
+  const [parallelTasks, setParallelTasks] = useState<ParallelTaskDraft[]>(storedParallelTasks);
+  const [maxRetries, setMaxRetries] = useState(node.step.maxRetries ?? 3);
+  useEffect(() => {
+    setName(node.step.name);
+    setDescription(node.step.description ?? '');
+    setKind(storedKind);
+    setExecutorId(node.step.subAgencyId ?? node.step.agentId ?? '');
+    setParallelTasks(storedParallelTasks);
+    setMaxRetries(node.step.maxRetries ?? 3);
+  }, [node.step.name, node.step.description, node.step.agentId, node.step.subAgencyId, node.step.maxRetries, storedKind, storedParallelTasks]);
+  const width = node.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
+  const resources = kind === 'agent' ? agents : agencies;
+  const invalidParallelTasks = kind === 'parallel' && (parallelTasks.length < 2 || parallelTasks.some((task) => !task.name.trim() || !task.agentId));
+  const save = () =>
+    onUpdateStep(node.step.id, {
+      name: name.trim() || 'Novo passo',
+      description,
+      agentId: kind === 'agent' ? executorId || null : null,
+      subAgencyId: kind === 'subagency' ? executorId || null : null,
+      parallelTasks: kind === 'parallel' ? parallelTasks : undefined,
+      maxRetries: Math.max(1, Math.min(10, maxRetries || 1)),
+    });
   return (
-    <div style={containerStyle}>
-      <div style={{ position: 'relative', width: svgW, height: svgH, margin: '20px auto' }}>
-        <svg aria-hidden="true" style={{ position: 'absolute', inset: 0, width: svgW, height: svgH, pointerEvents: 'none' }}>
-          {edges.map((e) => {
-            const x1 = e.from.x + offsetX + NODE_W / 2;
-            const y1 = e.from.y + NODE_H;
-            const x2 = e.to.x + offsetX + NODE_W / 2;
-            const y2 = e.to.y;
-            return (
-              <path
-                key={`${e.from.id}-${e.to.id}`}
-                d={`M${x1},${y1} C${x1},${y1 + 20} ${x2},${y2 - 20} ${x2},${y2}`}
-                fill="none"
-                stroke="var(--lk-border)"
-                strokeWidth={1.5}
-              />
-            );
-          })}
-        </svg>
-        {nodes.map((n) => (
+    <article
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => onConnectDrop(event, node.step.id)}
+      style={{
+        position: 'absolute',
+        left: node.x,
+        top: node.y,
+        width,
+        minHeight: node.expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT,
+        padding: node.expanded ? 18 : '13px 14px',
+        boxSizing: 'border-box',
+        zIndex: node.expanded ? 2 : 1,
+        background: 'var(--lk-panel)',
+        border: `1px solid ${node.expanded ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
+        borderRadius: 10,
+        boxShadow: node.expanded ? '0 0 0 2px color-mix(in oklab, var(--lk-accent) 16%, transparent)' : 'var(--lk-sh-1)',
+      }}
+    >
+      <button
+        type="button"
+        onClick={onSelect}
+        style={{ width: '100%', padding: 0, border: 0, textAlign: 'left', background: 'transparent', cursor: 'pointer', fontFamily: 'var(--lk-ff)' }}
+      >
+        <span
+          style={{
+            display: 'block',
+            color: terminal ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
+            fontSize: 10,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: 0.4,
+          }}
+        >
+          {terminal
+            ? 'Conclusão'
+            : kind === 'parallel'
+              ? `Execução paralela · ${parallelTasks.length} tarefas`
+              : node.step.subAgencyId
+                ? 'Subagência'
+                : 'Agente'}
+        </span>
+        <strong
+          style={{
+            display: 'block',
+            marginTop: 5,
+            color: 'var(--lk-fg)',
+            fontSize: node.expanded ? 16 : 13,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {node.step.name}
+        </strong>
+        {!node.expanded ? (
+          <span
+            style={{
+              display: 'block',
+              marginTop: 3,
+              color: 'var(--lk-fg-3)',
+              fontSize: 11,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {node.step.description || 'Sem instruções'}
+          </span>
+        ) : null}
+      </button>
+      <span
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: -7,
+          top: CONNECTOR_Y - 7,
+          width: 14,
+          height: 14,
+          borderRadius: 99,
+          border: '2px solid var(--lk-panel)',
+          background: 'var(--lk-accent)',
+          boxSizing: 'border-box',
+        }}
+      />
+      {!terminal ? (
+        <button
+          type="button"
+          draggable
+          aria-label={`Criar seta a partir de ${node.step.name}`}
+          onDragStart={(event) => onConnectStart(event, node.step.id)}
+          style={{
+            position: 'absolute',
+            right: -8,
+            top: CONNECTOR_Y - 8,
+            width: 16,
+            height: 16,
+            padding: 0,
+            borderRadius: 99,
+            border: '2px solid var(--lk-panel)',
+            background: 'var(--lk-accent)',
+            cursor: 'crosshair',
+          }}
+          onDrag={(event) => onConnectDrag(event, node.step.id)}
+          onDragEnd={onConnectEnd}
+        />
+      ) : null}
+      {node.expanded ? (
+        <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--lk-divider)', display: 'flex', flexDirection: 'column', gap: 13 }}>
+          <label style={labelStyle}>
+            Nome do passo
+            <input value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} />
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => {
+                setKind('agent');
+                setExecutorId(node.step.agentId ?? agents[0]?.id ?? '');
+              }}
+              style={segmentStyle(kind === 'agent')}
+            >
+              Agente
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setKind('subagency');
+                setExecutorId(node.step.subAgencyId ?? agencies[0]?.id ?? '');
+              }}
+              style={segmentStyle(kind === 'subagency')}
+            >
+              Subagência
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setKind('parallel');
+                if (parallelTasks.length < 2) {
+                  setParallelTasks(
+                    agents.slice(0, 2).map((agent, index) => ({
+                      name: `Tarefa ${index + 1}`,
+                      description: 'Descreva a responsabilidade específica desta tarefa.',
+                      agentId: agent.id,
+                      maxRetries: maxRetries || 3,
+                    })),
+                  );
+                }
+              }}
+              style={segmentStyle(kind === 'parallel')}
+            >
+              Execução paralela
+            </button>
+          </div>
+          {kind === 'parallel' ? (
+            <div style={{ padding: 10, border: '1px solid var(--lk-accent)', borderRadius: 7, background: 'var(--lk-accent-soft)' }}>
+              <strong style={{ display: 'block', color: 'var(--lk-accent)', fontSize: 11 }}>Tarefas executadas ao mesmo tempo</strong>
+              <span style={{ display: 'block', marginTop: 3, color: 'var(--lk-fg-2)', fontSize: 10 }}>
+                Cada responsável recebe o mesmo contexto inicial, mas executa sua própria missão. O próximo passo recebe todas as saídas identificadas.
+              </span>
+              <div
+                onWheel={(event) => event.stopPropagation()}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  marginTop: 9,
+                  maxHeight: 245,
+                  overflowY: 'auto',
+                  overscrollBehavior: 'contain',
+                  paddingRight: 3,
+                }}
+              >
+                {parallelTasks.map((task, index) => (
+                  <div
+                    key={task.id ?? `${index}-${task.agentId}`}
+                    style={{ padding: 8, border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-panel)' }}
+                  >
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 8 }}>
+                      <label style={labelStyle}>
+                        Responsabilidade
+                        <input
+                          value={task.name}
+                          onChange={(event) =>
+                            setParallelTasks((current) =>
+                              current.map((item, itemIndex) => (itemIndex === index ? { ...item, name: event.target.value } : item)),
+                            )
+                          }
+                          placeholder="Ex.: Verificar riscos"
+                          style={inputStyle}
+                        />
+                      </label>
+                      <label style={labelStyle}>
+                        Responsável
+                        <select
+                          value={task.agentId}
+                          onChange={(event) =>
+                            setParallelTasks((current) =>
+                              current.map((item, itemIndex) => (itemIndex === index ? { ...item, agentId: event.target.value } : item)),
+                            )
+                          }
+                          style={inputStyle}
+                        >
+                          <option value="">Selecione</option>
+                          {agents.map((agent) => (
+                            <option key={agent.id} value={agent.id}>
+                              {agent.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <label style={{ ...labelStyle, marginTop: 7 }}>
+                      Instruções específicas
+                      <textarea
+                        value={task.description}
+                        onChange={(event) =>
+                          setParallelTasks((current) =>
+                            current.map((item, itemIndex) => (itemIndex === index ? { ...item, description: event.target.value } : item)),
+                          )
+                        }
+                        style={{ ...inputStyle, height: 58, padding: 8, resize: 'vertical', lineHeight: 1.35 }}
+                      />
+                    </label>
+                    {parallelTasks.length > 2 ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setParallelTasks((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                        style={{ marginTop: 6 }}
+                      >
+                        Remover tarefa
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setParallelTasks((current) => [
+                    ...current,
+                    {
+                      name: `Tarefa ${current.length + 1}`,
+                      description: 'Descreva a responsabilidade específica desta tarefa.',
+                      agentId: agents.find((agent) => !current.some((task) => task.agentId === agent.id))?.id ?? agents[0]?.id ?? '',
+                      maxRetries: maxRetries || 3,
+                    },
+                  ])
+                }
+                style={{ marginTop: 8 }}
+              >
+                <Icon name="Plus" size="sm" /> Adicionar tarefa
+              </Button>
+            </div>
+          ) : (
+            <label style={labelStyle}>
+              Responsável
+              <select value={executorId} onChange={(event) => setExecutorId(event.target.value)} style={inputStyle}>
+                <option value="">Selecione</option>
+                {resources.map((resource) => (
+                  <option key={resource.id} value={resource.id}>
+                    {resource.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label style={labelStyle}>
+            Instruções
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              style={{ ...inputStyle, height: 154, padding: 10, resize: 'vertical', lineHeight: 1.45 }}
+            />
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: '106px minmax(0, 1fr)', gap: 10 }}>
+            <label style={labelStyle}>
+              Retries
+              <input type="number" min={1} max={10} value={maxRetries} onChange={(event) => setMaxRetries(Number(event.target.value))} style={inputStyle} />
+            </label>
+            <div style={{ ...labelStyle, justifyContent: 'end' }}>
+              <span>Próximos passos</span>
+              <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--lk-fg-2)' }}>
+                {(node.step.allowedNextStepIds ?? []).length
+                  ? `${(node.step.allowedNextStepIds ?? []).length} definida${(node.step.allowedNextStepIds ?? []).length === 1 ? '' : 's'} pelas setas`
+                  : 'Arraste a seta'}
+              </span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <Button variant="ghost" size="sm" onClick={() => onDeleteStep(node.step.id)} disabled={isSaving}>
+              Excluir passo
+            </Button>
+            <Button variant="primary" size="sm" onClick={save} disabled={isSaving || invalidParallelTasks}>
+              {isSaving ? 'Salvando...' : 'Salvar passo'}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+export function AgencyDagView({
+  steps,
+  agents,
+  agencies,
+  activeStepId,
+  onStepClick,
+  onAddStep,
+  onConnect,
+  onDisconnect,
+  onUpdateStep,
+  onDeleteStep,
+  isSaving,
+}: AgencyDagViewProps) {
+  const [zoom, setZoom] = useState(0.85);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panning, setPanning] = useState(false);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [dragPreview, setDragPreview] = useState<{ sourceId: string; x: number; y: number } | null>(null);
+  const [selectedEdge, setSelectedEdge] = useState<{ sourceId: string; targetId: string } | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const hasFramedFlow = useRef(false);
+  const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const flow = useMemo(() => buildFlow(steps, activeStepId), [steps, activeStepId]);
+  const frameFlow = useCallback(() => {
+    if (!viewport.width || !viewport.height) return;
+    const nextZoom = clampZoom(Math.min(1, (viewport.width - 96) / flow.width, (viewport.height - 96) / flow.height));
+    setZoom(nextZoom);
+    setPan({ x: Math.max(48, (viewport.width - flow.width * nextZoom) / 2), y: Math.max(36, (viewport.height - flow.height * nextZoom) / 2) });
+  }, [flow.height, flow.width, viewport.height, viewport.width]);
+  useLayoutEffect(() => {
+    const element = canvasRef.current;
+    if (!element) return;
+    const syncViewport = () => setViewport({ width: element.clientWidth, height: element.clientHeight });
+    syncViewport();
+    const observer = new ResizeObserver(syncViewport);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!hasFramedFlow.current && viewport.width && viewport.height) {
+      hasFramedFlow.current = true;
+      frameFlow();
+    }
+  }, [frameFlow, viewport.height, viewport.width]);
+  useEffect(() => {
+    if (!selectedEdge) return;
+    const stillExists = flow.edges.some((edge) => edge.source.step.id === selectedEdge.sourceId && edge.target.step.id === selectedEdge.targetId);
+    if (!stillExists) setSelectedEdge(null);
+  }, [flow.edges, selectedEdge]);
+  const startPan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest('button, input, textarea, select')) return;
+    panStart.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+    setPanning(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const movePan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = panStart.current;
+    if (start) setPan({ x: start.panX + event.clientX - start.x, y: start.panY + event.clientY - start.y });
+  };
+  const stopPan = () => {
+    panStart.current = null;
+    setPanning(false);
+  };
+  const wheel = (event: WheelEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (event.ctrlKey || event.metaKey) {
+      setZoom((current) => clampZoom(current + (event.deltaY < 0 ? 0.08 : -0.08)));
+      return;
+    }
+    setPan((current) => ({ x: current.x - event.deltaX - (event.shiftKey ? event.deltaY : 0), y: current.y - (event.shiftKey ? 0 : event.deltaY) }));
+  };
+  const previewAt = (clientX: number, clientY: number, sourceId: string) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || (clientX === 0 && clientY === 0)) return;
+    setDragPreview({ sourceId, x: (clientX - rect.left - pan.x) / zoom, y: (clientY - rect.top - pan.y) / zoom });
+  };
+  const dropConnection = (event: DragEvent<HTMLElement>, targetId: string) => {
+    event.preventDefault();
+    const sourceId = event.dataTransfer.getData('application/x-lilka-step');
+    if (sourceId && sourceId !== targetId) onConnect(sourceId, targetId);
+    setDragPreview(null);
+  };
+  const selectedFlowEdge = selectedEdge
+    ? flow.edges.find((edge) => edge.source.step.id === selectedEdge.sourceId && edge.target.step.id === selectedEdge.targetId)
+    : null;
+  const selectedEdgePosition = selectedFlowEdge ? edgeControlPosition(selectedFlowEdge, flow.nodes) : null;
+  return (
+    <div style={{ flex: 1, height: '100%', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div
+        style={{
+          height: 48,
+          minWidth: 0,
+          padding: '0 14px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          borderBottom: '1px solid var(--lk-border)',
+          background: 'var(--lk-bg)',
+          flexShrink: 0,
+          overflow: 'hidden',
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>Fluxo</strong>
+          <span style={{ marginLeft: 8, color: 'var(--lk-fg-3)', fontSize: 11 }}>Arraste o conector de qualquer step para criar uma seta.</span>
+        </div>
+        <div style={{ flexShrink: 0, display: 'flex', gap: 4, alignItems: 'center' }}>
+          <Button variant="ghost" size="sm" iconOnly aria-label="Diminuir zoom" onClick={() => setZoom((current) => clampZoom(current - 0.1))}>
+            <Icon name="Minus" size="sm" />
+          </Button>
           <button
             type="button"
-            key={n.id}
-            style={{ ...nodeStyle(n.id === activeStepId), left: n.x + offsetX, top: n.y, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
-            onClick={() => onStepClick?.(n.id)}
-            title={n.step.name}
+            onClick={frameFlow}
+            style={{ border: 0, background: 'transparent', color: 'var(--lk-fg-3)', fontSize: 11, cursor: 'pointer', padding: '4px 6px' }}
           >
-            {n.step.name}
+            {Math.round(zoom * 100)}%
           </button>
-        ))}
+          <Button variant="ghost" size="sm" iconOnly aria-label="Aumentar zoom" onClick={() => setZoom((current) => clampZoom(current + 0.1))}>
+            <Icon name="Plus" size="sm" />
+          </Button>
+          <Button variant="default" size="sm" onClick={onAddStep}>
+            <Icon name="Plus" size="sm" /> Adicionar passo
+          </Button>
+        </div>
+      </div>
+      <div
+        ref={canvasRef}
+        role="application"
+        aria-label="Editor visual do fluxo"
+        onPointerDown={startPan}
+        onPointerMove={movePan}
+        onPointerUp={stopPan}
+        onPointerCancel={stopPan}
+        onWheel={wheel}
+        onDragOver={(event) => {
+          event.preventDefault();
+          const sourceId = event.dataTransfer.getData('application/x-lilka-step');
+          if (sourceId) previewAt(event.clientX, event.clientY, sourceId);
+        }}
+        style={{
+          position: 'relative',
+          flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
+          cursor: panning ? 'grabbing' : 'grab',
+          touchAction: 'none',
+          background: 'var(--lk-bg-2)',
+          backgroundImage: 'radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--lk-border) 70%, transparent) 1px, transparent 0)',
+          backgroundSize: '18px 18px',
+        }}
+      >
+        <div
+          style={{
+            position: 'relative',
+            width: flow.width,
+            height: flow.height,
+            minWidth: '100%',
+            minHeight: '100%',
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          <svg style={{ position: 'absolute', inset: 0, width: flow.width, height: flow.height, overflow: 'visible', pointerEvents: 'auto' }}>
+            <title>Conexões entre os passos do fluxo</title>
+            <defs>
+              <marker id="agency-flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 z" fill="var(--lk-accent)" />
+              </marker>
+            </defs>
+            {flow.edges.map((edge) => {
+              const path = edgePath(edge, flow.nodes);
+              const isSelected = selectedEdge?.sourceId === edge.source.step.id && selectedEdge.targetId === edge.target.step.id;
+              return (
+                <g key={`${edge.source.step.id}-${edge.target.step.id}`}>
+                  <path d={path} fill="none" stroke="var(--lk-accent)" strokeWidth={isSelected ? '3' : '2'} markerEnd="url(#agency-flow-arrow)" />
+                  {/* biome-ignore lint/a11y/useSemanticElements: an SVG path provides the precise clickable area for an edge. */}
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth="14"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Remover ligação de ${edge.source.step.name} para ${edge.target.step.name}`}
+                    style={{ cursor: 'pointer', pointerEvents: 'stroke' }}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSelectedEdge({ sourceId: edge.source.step.id, targetId: edge.target.step.id });
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') setSelectedEdge({ sourceId: edge.source.step.id, targetId: edge.target.step.id });
+                    }}
+                  >
+                    <title>Remover ligação</title>
+                  </path>
+                </g>
+              );
+            })}
+            {dragPreview
+              ? (() => {
+                  const source = flow.nodes.find((node) => node.step.id === dragPreview.sourceId);
+                  if (!source) return null;
+                  const x1 = source.x + (source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH);
+                  const y1 = source.y + CONNECTOR_Y;
+                  const bend = Math.max(52, Math.abs(dragPreview.x - x1) * 0.45);
+                  return (
+                    <path
+                      d={`M ${x1} ${y1} C ${x1 + bend} ${y1}, ${dragPreview.x - bend} ${dragPreview.y}, ${dragPreview.x} ${dragPreview.y}`}
+                      fill="none"
+                      stroke="var(--lk-accent)"
+                      strokeDasharray="5 4"
+                      strokeWidth="2"
+                      markerEnd="url(#agency-flow-arrow)"
+                    />
+                  );
+                })()
+              : null}
+          </svg>
+          {flow.nodes.map((node) => (
+            <StepCard
+              key={node.step.id}
+              node={node}
+              agents={agents}
+              agencies={agencies.filter((agency) => agency.id !== node.step.agencyId)}
+              onSelect={() => onStepClick(node.expanded ? null : node.step.id)}
+              onConnectStart={(event, id) => {
+                event.dataTransfer.effectAllowed = 'link';
+                event.dataTransfer.setData('application/x-lilka-step', id);
+                const sourceWidth = node.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
+                setDragPreview({ sourceId: id, x: node.x + sourceWidth, y: node.y + CONNECTOR_Y });
+              }}
+              onConnectDrag={(event, id) => previewAt(event.clientX, event.clientY, id)}
+              onConnectEnd={() => setDragPreview(null)}
+              onConnectDrop={dropConnection}
+              parallelSteps={steps.filter((step) => step.parentId === node.step.id)}
+              onUpdateStep={onUpdateStep}
+              onDeleteStep={onDeleteStep}
+              isSaving={isSaving}
+            />
+          ))}
+        </div>
+        {selectedFlowEdge && selectedEdgePosition ? (
+          <button
+            type="button"
+            aria-label={`Remover ligação de ${selectedFlowEdge.source.step.name} para ${selectedFlowEdge.target.step.name}`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDisconnect(selectedFlowEdge.source.step.id, selectedFlowEdge.target.step.id);
+              setSelectedEdge(null);
+            }}
+            style={{
+              position: 'absolute',
+              left: pan.x + selectedEdgePosition.x * zoom - 13,
+              top: pan.y + selectedEdgePosition.y * zoom + 12,
+              zIndex: 10,
+              width: 26,
+              height: 26,
+              padding: 0,
+              border: '1px solid var(--lk-accent)',
+              borderRadius: 99,
+              background: 'var(--lk-panel)',
+              color: 'var(--lk-accent)',
+              cursor: 'pointer',
+              font: '600 18px/1 var(--lk-ff)',
+              boxShadow: '0 1px 4px color-mix(in oklab, var(--lk-bg) 75%, transparent)',
+            }}
+          >
+            ×
+          </button>
+        ) : null}
       </div>
     </div>
   );

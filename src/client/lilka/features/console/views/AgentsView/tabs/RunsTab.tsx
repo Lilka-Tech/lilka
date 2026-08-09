@@ -1,7 +1,5 @@
 import type { CSSProperties } from 'react';
 import { useMemo } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -12,7 +10,40 @@ import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 
 export interface RunsTabProps {
   agent: AgentResponse;
+  projectId?: string;
 }
+
+type ConversationRun = {
+  runId: string;
+  conversationId: string;
+  status: 'pending' | 'running' | 'completed' | 'error' | 'cancelled';
+  startedAt: string;
+  completedAt?: string;
+  error?: string;
+  conversationTitle: string | null;
+};
+
+type RunRow =
+  | {
+      source: 'task';
+      id: string;
+      createdAt: Date | string;
+      status: TaskResponse['status'];
+      agencyId: string | null;
+      tokensIn?: number | null;
+      tokensOut?: number | null;
+      durationMs?: number | null;
+    }
+  | {
+      source: 'conversation';
+      id: string;
+      conversationId: string;
+      createdAt: string;
+      status: ConversationRun['status'];
+      title: string | null;
+      durationMs: number | null;
+      error?: string;
+    };
 
 const rootStyle: CSSProperties = {
   padding: 20,
@@ -82,11 +113,17 @@ const runTableResponsiveCss = `
 }
 `;
 
-function mapTaskStatus(s: TaskResponse['status']): StatusKind {
+function mapRunStatus(s: TaskResponse['status'] | ConversationRun['status']): StatusKind {
   if (s === 'pending') return 'queued';
   if (s === 'running') return 'running';
   if (s === 'completed') return 'done';
   return 'error';
+}
+
+function durationBetween(startedAt: string, completedAt?: string): number | null {
+  if (!completedAt) return null;
+  const duration = new Date(completedAt).getTime() - new Date(startedAt).getTime();
+  return Number.isFinite(duration) && duration >= 0 ? duration : null;
 }
 
 function toRelative(createdAt: Date | string): string {
@@ -125,10 +162,11 @@ function formatDuration(ms: number | null | undefined): string {
  * execution pipeline (ExecuteTaskUseCase writes them when the stream emits
  * `finish` with usage).
  */
-export function RunsTab({ agent }: RunsTabProps) {
+export function RunsTab({ agent, projectId }: RunsTabProps) {
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery();
   const stepsQuery = trpc.stepRouter.querySteps.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const conversationRunsQuery = trpc.messageRouter.queryConversationGenerationRunsByAgent.useQuery({ agentId: agent.id, projectId });
 
   const stepIdsForAgent = useMemo(() => {
     const data = stepsQuery.data?.data ?? [];
@@ -141,17 +179,43 @@ export function RunsTab({ agent }: RunsTabProps) {
     return map;
   }, [agenciesQuery.data]);
 
-  const runs = useMemo(() => {
+  const taskRuns = useMemo(() => {
     const tasks = tasksQuery.data ?? [];
     return tasks.filter((t) => (t.agentId && t.agentId === agent.id) || (t.stepId && stepIdsForAgent.has(t.stepId)));
   }, [tasksQuery.data, stepIdsForAgent, agent.id]);
 
-  const isLoadingRuns = tasksQuery.isLoading || stepsQuery.isLoading;
+  const runs = useMemo<RunRow[]>(() => {
+    const conversationRuns = ((conversationRunsQuery.data ?? []) as ConversationRun[]).map((run) => ({
+      source: 'conversation' as const,
+      id: run.runId,
+      conversationId: run.conversationId,
+      createdAt: run.startedAt,
+      status: run.status,
+      title: run.conversationTitle,
+      durationMs: durationBetween(run.startedAt, run.completedAt),
+      error: run.error,
+    }));
+    const tasks = taskRuns.map((task) => ({
+      source: 'task' as const,
+      id: task.id,
+      createdAt: task.createdAt,
+      status: task.status,
+      agencyId: task.agencyId ?? null,
+      tokensIn: task.tokensIn,
+      tokensOut: task.tokensOut,
+      durationMs: task.durationMs,
+    }));
+    return [...conversationRuns, ...tasks].sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
+  }, [conversationRunsQuery.data, taskRuns]);
+
+  const isLoadingRuns = tasksQuery.isLoading || stepsQuery.isLoading || conversationRunsQuery.isLoading;
   const blockingError = tasksQuery.isError
     ? 'Não foi possível carregar execuções. Atualize a Console depois de verificar o serviço local de tasks.'
     : stepsQuery.isError
       ? 'Não foi possível carregar os passos do agente. A lista de execuções pode ficar incompleta sem esse vínculo.'
-      : null;
+      : conversationRunsQuery.isError
+        ? 'Não foi possível carregar as execuções de conversa deste agente.'
+        : null;
 
   return (
     <div style={rootStyle}>
@@ -171,7 +235,7 @@ export function RunsTab({ agent }: RunsTabProps) {
           <EmptyState
             icon="List"
             title="Sem execuções para este agente"
-            description="Quando uma task usar este agente ou um dos passos dele, status, tokens e duração aparecem aqui."
+            description="Quando este agente executar uma conversa ou task, o histórico aparece aqui."
             role="status"
           />
         ) : (
@@ -185,7 +249,7 @@ export function RunsTab({ agent }: RunsTabProps) {
               <table className="lk-agent-runs-table" style={{ width: '100%', minWidth: 660, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: 'var(--lk-bg-2)', borderBottom: '1px solid var(--lk-border)' }}>
-                    {['ID', 'Quando', 'Agência', 'Status', 'Tokens', 'Duração', ''].map((h) => (
+                    {['ID', 'Quando', 'Origem', 'Status', 'Detalhes', 'Duração'].map((h) => (
                       <th
                         key={h}
                         style={{
@@ -205,7 +269,7 @@ export function RunsTab({ agent }: RunsTabProps) {
                 </thead>
                 <tbody>
                   {runs.map((r) => {
-                    const tokensTotal = (r.tokensIn ?? 0) + (r.tokensOut ?? 0);
+                    const tokensTotal = r.source === 'task' ? (r.tokensIn ?? 0) + (r.tokensOut ?? 0) : 0;
                     return (
                       <tr key={r.id} style={{ borderBottom: '1px solid var(--lk-divider)' }}>
                         <td data-label="ID" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', fontSize: 11.5 }}>
@@ -214,26 +278,17 @@ export function RunsTab({ agent }: RunsTabProps) {
                         <td data-label="Quando" style={{ ...cellStyle, color: 'var(--lk-fg-3)' }}>
                           {toRelative(r.createdAt)}
                         </td>
-                        <td data-label="Agência" style={cellStyle}>
-                          {r.agencyId ? (agencyMap.get(r.agencyId) ?? 'Sem agência carregada') : 'Sem agência'}
+                        <td data-label="Origem" style={cellStyle}>
+                          {r.source === 'conversation' ? 'Conversa' : r.agencyId ? (agencyMap.get(r.agencyId) ?? 'Agência não carregada') : 'Task direta'}
                         </td>
                         <td data-label="Status" style={cellStyle}>
-                          <StatusChip status={mapTaskStatus(r.status)} />
+                          <StatusChip status={mapRunStatus(r.status)} />
                         </td>
-                        <td data-label="Tokens" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
-                          {formatTokens(tokensTotal > 0 ? tokensTotal : null)}
+                        <td data-label="Detalhes" style={{ ...cellStyle, color: 'var(--lk-fg-2)' }}>
+                          {r.source === 'conversation' ? (r.title ?? r.error ?? 'Conversa sem título') : formatTokens(tokensTotal > 0 ? tokensTotal : null)}
                         </td>
                         <td data-label="Duração" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
                           {formatDuration(r.durationMs)}
-                        </td>
-                        <td data-label="Ação" style={cellStyle}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            iconOnly
-                            leftIcon={<Icon name="ChevR" size="sm" />}
-                            aria-label={`Abrir execução ${r.id.slice(0, 8)}`}
-                          />
                         </td>
                       </tr>
                     );

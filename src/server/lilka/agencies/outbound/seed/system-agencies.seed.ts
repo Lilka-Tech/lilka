@@ -17,9 +17,19 @@ export const SELF_IMPROVEMENT_AGENCY_NAME = 'Self Improvement';
 
 export const NOTIFICATION_STEP_NAME = 'Inbox notification';
 
-export const MEMORY_WORK_STEP_DESCRIPTION = 'Daily memory extraction and consolidation from recent conversations.';
-export const SELF_IMPROVEMENT_WORK_STEP_DESCRIPTION =
-  'Review recent conversations and task outputs for evidence-based skill, prompt, and agency improvements. Do not send inbox notifications in this step.';
+export const MEMORY_REVIEW_STEP_DESCRIPTION = `Review conversations updated since the previous extraction. Select only conversations with meaningful user, project, agency, or agent evidence. For each candidate, record the source conversation, relevant scopes, and whether it is new or already extracted. Do not create memories in this step; produce an evidence inventory for the next step.`;
+
+export const MEMORY_EXTRACT_STEP_DESCRIPTION = `Use the evidence inventory from the previous step to create or update scoped memories. Preserve the boundary: user preferences go to user scope; project conventions go to project scope; agency workflow rules go to agency scope; agent execution corrections go to agent scope. Use contextual fan-out only when the same lesson genuinely applies across scopes. Do not change prompts, skills, agencies, or triggers.`;
+
+export const MEMORY_CONSOLIDATE_STEP_DESCRIPTION = `Review the memories and principal profiles affected by this run. Merge duplicates, resolve only evidence-backed conflicts, and promote repeated high-signal lessons into concise principal profiles. Keep one-off details granular. Produce a structured result with conversations processed, records created/updated/deleted, profile changes, and any improvement gap for the next agency.`;
+
+export const SELF_IMPROVEMENT_EVIDENCE_STEP_DESCRIPTION = `Review recent conversations, completed tasks, explicit user corrections, and failed or retried agency executions. For each candidate, capture the evidence chain: observed gap, root cause, durable target surface, expected validation, and risk. Reject one-off, speculative, secret-bearing, or task-only candidates. Do not edit files, skills, prompts, agencies, or triggers in this step.`;
+
+export const SELF_IMPROVEMENT_WORKSPACE_STEP_DESCRIPTION = `For each accepted candidate, inspect the live workspace before deciding where it belongs. Apply the AGENTS.md hierarchy deliberately: global AGENTS.md only for stable cross-project behavior, nearest project AGENTS.md for project routing, docs/agent-guides for durable procedures, and dated docs/agent-notes for volatile findings. Confirm the relevant source, worktree state, and existing documentation. Return a classified change plan or a no-op with evidence.`;
+
+export const SELF_IMPROVEMENT_SKILL_STEP_DESCRIPTION = `Review the classified plan for a missing or drifting repeatable procedure. Search existing skills first. Create or update a skill only when there is durable, reusable evidence and the procedure belongs in a skill rather than an agent prompt, AGENTS.md, or agency flow. Do not create duplicate or speculative skills. Report the exact skill decision, files changed, and validation needed.`;
+
+export const SELF_IMPROVEMENT_APPLY_STEP_DESCRIPTION = `Apply only the approved evidence-backed plan from the previous steps. Update the narrowest durable surface: AGENTS.md, project guide/note, skill package, agent prompt, or agency flow. Preserve source boundaries and do not create churn in idle workspaces. Validate each changed surface and return a concise audit trail of edits, no-ops, and unresolved evidence gaps.`;
 
 export const MEMORY_NOTIFICATION_STEP_DESCRIPTION = `You are the final step of the Memory Extraction agency. The Input contains the previous step's extraction and consolidation output.
 
@@ -53,9 +63,7 @@ type SystemAgencyDefinition = {
   emoji: string;
   agentName: string;
   cronExpression: string;
-  workStepName: string;
-  workStepDescription: string;
-  notificationStepDescription: string;
+  steps: Array<{ name: string; description: string; maxRetries?: number }>;
 };
 
 const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
@@ -65,9 +73,12 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     emoji: '🧠',
     agentName: MEMORY_MANAGER_AGENT_NAME,
     cronExpression: '0 12 * * *',
-    workStepName: 'Extract & consolidate',
-    workStepDescription: MEMORY_WORK_STEP_DESCRIPTION,
-    notificationStepDescription: MEMORY_NOTIFICATION_STEP_DESCRIPTION,
+    steps: [
+      { name: 'Selecionar evidências', description: MEMORY_REVIEW_STEP_DESCRIPTION, maxRetries: 1 },
+      { name: 'Extrair memórias por escopo', description: MEMORY_EXTRACT_STEP_DESCRIPTION, maxRetries: 2 },
+      { name: 'Consolidar perfis e registros', description: MEMORY_CONSOLIDATE_STEP_DESCRIPTION, maxRetries: 2 },
+      { name: NOTIFICATION_STEP_NAME, description: MEMORY_NOTIFICATION_STEP_DESCRIPTION, maxRetries: 1 },
+    ],
   },
   {
     name: SELF_IMPROVEMENT_AGENCY_NAME,
@@ -75,9 +86,13 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     emoji: '✨',
     agentName: IMPROVEMENT_MANAGER_AGENT_NAME,
     cronExpression: '0 13 * * *',
-    workStepName: 'Analyze & improve',
-    workStepDescription: SELF_IMPROVEMENT_WORK_STEP_DESCRIPTION,
-    notificationStepDescription: SELF_IMPROVEMENT_NOTIFICATION_STEP_DESCRIPTION,
+    steps: [
+      { name: 'Coletar evidências de melhoria', description: SELF_IMPROVEMENT_EVIDENCE_STEP_DESCRIPTION, maxRetries: 1 },
+      { name: 'Classificar no workspace', description: SELF_IMPROVEMENT_WORKSPACE_STEP_DESCRIPTION, maxRetries: 2 },
+      { name: 'Criar ou aprimorar skill', description: SELF_IMPROVEMENT_SKILL_STEP_DESCRIPTION, maxRetries: 2 },
+      { name: 'Aplicar melhoria validada', description: SELF_IMPROVEMENT_APPLY_STEP_DESCRIPTION, maxRetries: 2 },
+      { name: NOTIFICATION_STEP_NAME, description: SELF_IMPROVEMENT_NOTIFICATION_STEP_DESCRIPTION, maxRetries: 1 },
+    ],
   },
 ];
 
@@ -135,21 +150,10 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
       emoji: definition.emoji,
     });
 
-    await this.stepRepository.create({
-      agencyId: agency.id,
-      agentId,
-      name: definition.workStepName,
-      description: definition.workStepDescription,
-      order: 0,
-    });
-
-    await this.stepRepository.create({
-      agencyId: agency.id,
-      agentId,
-      name: NOTIFICATION_STEP_NAME,
-      description: definition.notificationStepDescription,
-      order: 1,
-    });
+    for (const [order, step] of definition.steps.entries()) {
+      await this.stepRepository.create({ agencyId: agency.id, agentId, name: step.name, description: step.description, order, maxRetries: step.maxRetries });
+    }
+    await this.wireSeedSteps(agency.id, definition);
 
     await this.createTriggerUseCase.execute({
       type: TriggerType.CRON,
@@ -165,64 +169,71 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
 
   private async ensureAgencyStructure(agency: AgencyEntity, agentId: string, definition: SystemAgencyDefinition): Promise<void> {
     const steps = await this.stepRepository.findSequenceByAgency(agency.id);
-    const rootSteps = steps.filter((step) => !step.parentId).sort((a, b) => a.order - b.order);
+    const rootSteps = steps.filter((step) => !step.parentId && step.stepKind !== 'final').sort((a, b) => a.order - b.order);
 
     if (rootSteps.length === 0) {
-      await this.stepRepository.create({
-        agencyId: agency.id,
-        agentId,
-        name: definition.workStepName,
-        description: definition.workStepDescription,
-        order: 0,
-      });
-      await this.stepRepository.create({
-        agencyId: agency.id,
-        agentId,
-        name: NOTIFICATION_STEP_NAME,
-        description: definition.notificationStepDescription,
-        order: 1,
-      });
+      for (const [order, step] of definition.steps.entries()) {
+        await this.stepRepository.create({ agencyId: agency.id, agentId, name: step.name, description: step.description, order, maxRetries: step.maxRetries });
+      }
+      await this.wireSeedSteps(agency.id, definition);
       this.logger.info(`Rebuilt steps for system agency "${definition.name}"`);
       return;
     }
 
-    const workStep = rootSteps[0];
-    if (workStep) {
-      await this.stepRepository.update({
-        id: workStep.id,
-        name: definition.workStepName,
-        description: definition.workStepDescription,
-        order: 0,
-        agentId,
-      });
+    const unassigned = [...rootSteps];
+    for (const [order, definitionStep] of definition.steps.entries()) {
+      const matchingIndex = unassigned.findIndex((step) => step.name === definitionStep.name);
+      const step = matchingIndex >= 0 ? unassigned.splice(matchingIndex, 1)[0] : unassigned.shift();
+      if (step) {
+        await this.stepRepository.update({
+          id: step.id,
+          name: definitionStep.name,
+          description: definitionStep.description,
+          order,
+          agentId,
+          maxRetries: definitionStep.maxRetries,
+        });
+      } else {
+        await this.stepRepository.create({
+          agencyId: agency.id,
+          agentId,
+          name: definitionStep.name,
+          description: definitionStep.description,
+          order,
+          maxRetries: definitionStep.maxRetries,
+        });
+      }
     }
 
-    const notificationStep = rootSteps.find((step) => step.name === NOTIFICATION_STEP_NAME) ?? rootSteps[1];
-    if (notificationStep) {
-      await this.stepRepository.update({
-        id: notificationStep.id,
-        name: NOTIFICATION_STEP_NAME,
-        description: definition.notificationStepDescription,
-        order: 1,
-        agentId,
-      });
-      return;
-    }
+    // Preserve extra steps created by the user. System definitions maintain
+    // their own named steps, but must never erase a custom step or a parallel
+    // container during application startup.
+    await this.wireSeedSteps(agency.id, definition);
+    this.logger.info(`Reconciled ${definition.steps.length} steps for system agency "${definition.name}"`);
+  }
 
-    await this.stepRepository.create({
-      agencyId: agency.id,
-      agentId,
-      name: NOTIFICATION_STEP_NAME,
-      description: definition.notificationStepDescription,
-      order: 1,
-    });
-    this.logger.info(`Added notification step to system agency "${definition.name}"`);
+  private async wireSeedSteps(agencyId: string, definition: SystemAgencyDefinition): Promise<void> {
+    const steps = await this.stepRepository.findSequenceByAgency(agencyId);
+    const executable = definition.steps
+      .map((definitionStep) => steps.find((step) => !step.parentId && step.name === definitionStep.name))
+      .filter((step): step is NonNullable<typeof step> => Boolean(step));
+    const finalStep = steps.find((step) => step.stepKind === 'final');
+    for (const [index, step] of executable.entries()) {
+      const next = executable[index + 1] ?? finalStep;
+      await this.stepRepository.update({ id: step.id, allowedNextStepIds: next ? [next.id] : [] });
+    }
   }
 
   private async ensureCronTrigger(agencyId: string, definition: SystemAgencyDefinition): Promise<void> {
     const triggers = await this.queryTriggersUseCase.execute();
     const existing = triggers.find((trigger) => trigger.agencyId === agencyId && trigger.type === TriggerType.CRON);
-    if (existing) return;
+    if (existing) {
+      if (!existing.isActive) {
+        await this.changeTriggerStatusUseCase.execute(existing.id, true);
+        this.logger.info(`Reactivated cron trigger for system agency "${definition.name}"`);
+      }
+      return;
+    }
 
     await this.createTriggerUseCase.execute({
       type: TriggerType.CRON,

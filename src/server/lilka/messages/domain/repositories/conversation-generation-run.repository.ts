@@ -16,6 +16,7 @@ export abstract class ConversationGenerationRunRepository {
   abstract findById(id: UUID): Promise<ConversationGenerationRunEntity | null>;
   abstract findActiveByConversationId(conversationId: UUID): Promise<ConversationGenerationRunEntity | null>;
   abstract findByStatuses(statuses: ConversationGenerationStatus[]): Promise<ConversationGenerationRunEntity[]>;
+  abstract findRecentByAgentId(agentId: UUID, options?: { projectId?: UUID; limit?: number }): Promise<ConversationGenerationRunEntity[]>;
   abstract upsert(data: ConversationGenerationRunUpsert): Promise<ConversationGenerationRunEntity>;
   abstract update(
     id: UUID,

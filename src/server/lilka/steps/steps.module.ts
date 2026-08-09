@@ -6,6 +6,8 @@ import { AgentsModule } from '../agents/agents.module';
 import { StepEntity } from './domain/entities/step.entity';
 import { StepRepository } from './domain/repositories/step.repository';
 import { AgencyFinalStepService } from './domain/services/agency-final-step.service';
+import { ParallelStepTopologyService } from './domain/services/parallel-step-topology.service';
+import { SequentialAgencyFlowService } from './domain/services/sequential-agency-flow.service';
 import { ApplyModelConfigToAgencyAgentsUseCase } from './domain/use-cases/apply-model-config-to-agency-agents.use-case';
 import { CreateStepUseCase } from './domain/use-cases/create-step.use-case';
 import { DeleteStepUseCase } from './domain/use-cases/delete-step.use-case';
@@ -24,6 +26,8 @@ import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapt
     StepRouter,
     { provide: StepRepository, useClass: StepRepositoryAdapter },
     AgencyFinalStepService,
+    ParallelStepTopologyService,
+    SequentialAgencyFlowService,
     StepReferenceValidator,
     QueryStepsUseCase,
     QueryStepByIdUseCase,
@@ -42,6 +46,7 @@ import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapt
     StepRepository,
     ApplyModelConfigToAgencyAgentsUseCase,
     AgencyFinalStepService,
+    SequentialAgencyFlowService,
   ],
 })
 export class StepsModule {}

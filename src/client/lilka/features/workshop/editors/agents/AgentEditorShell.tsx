@@ -22,7 +22,7 @@ interface AgentEditorShellProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void };
 }
 
-export function AgentEditorShell({ agentId, section, onSectionChange, projectId: _projectId, toast: _toast }: AgentEditorShellProps) {
+export function AgentEditorShell({ agentId, section, onSectionChange, projectId, toast: _toast }: AgentEditorShellProps) {
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agent = useMemo(() => (agentsQuery.data ?? []).find((a) => a.id === agentId) as AgentResponse | undefined, [agentsQuery.data, agentId]);
 
@@ -96,12 +96,22 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId:
       headerActions={headerActions}
       readOnly={isProtected}
     >
-      <AgentSectionContent agent={agent} section={validSection} onSectionChange={onSectionChange} />
+      <AgentSectionContent agent={agent} section={validSection} onSectionChange={onSectionChange} projectId={projectId} />
     </ResourceEditorShell>
   );
 }
 
-function AgentSectionContent({ agent, section, onSectionChange }: { agent: AgentResponse; section: string; onSectionChange: (s: string) => void }) {
+function AgentSectionContent({
+  agent,
+  section,
+  onSectionChange,
+  projectId,
+}: {
+  agent: AgentResponse;
+  section: string;
+  onSectionChange: (s: string) => void;
+  projectId?: string;
+}) {
   switch (section) {
     case 'overview':
       return <AgentOverviewSection agent={agent} onNavigate={onSectionChange} />;
@@ -112,7 +122,7 @@ function AgentSectionContent({ agent, section, onSectionChange }: { agent: Agent
     case 'capabilities':
       return <AgentCapabilitiesSection agent={agent} />;
     case 'executions':
-      return <AgentExecutionsSection agent={agent} />;
+      return <AgentExecutionsSection agent={agent} projectId={projectId} />;
     default:
       return <AgentOverviewSection agent={agent} onNavigate={onSectionChange} />;
   }

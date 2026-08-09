@@ -5,6 +5,7 @@ export type TaskStepMessageContext = {
   agentId: string;
   agentName?: string | null;
   agencyId?: string | null;
+  parallelParentId?: string | null;
   allowedNextStepIds: string[];
   finalStepId?: string | null;
   failStepId?: string | null;

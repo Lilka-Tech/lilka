@@ -3,6 +3,7 @@ import { EditorTab } from '@/client/lilka/features/console/views/AgenciesView/Ed
 
 const rootStyle: CSSProperties = {
   flex: 1,
+  height: '100%',
   minHeight: 0,
   minWidth: 0,
   display: 'flex',

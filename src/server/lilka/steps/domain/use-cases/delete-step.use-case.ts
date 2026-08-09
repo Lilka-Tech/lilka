@@ -20,8 +20,13 @@ export class DeleteStepUseCase {
         throw new Error(`Cannot delete the mandatory "${step.name}" step from an agency.`);
       }
 
-      const result = await this.stepRepository.delete(id);
+      // A parent can be deleted without destroying independently persisted
+      // parallel-agent children. Detach them first to satisfy SQLite's
+      // self-referential parentId foreign key.
+      const children = await this.stepRepository.findChildrenByParentId(id);
+      await Promise.all(children.map((child) => this.stepRepository.update({ id: child.id, parentId: null })));
 
+      const result = await this.stepRepository.delete(id);
       this.logger.info(`completed`);
       return result;
     } catch (error) {

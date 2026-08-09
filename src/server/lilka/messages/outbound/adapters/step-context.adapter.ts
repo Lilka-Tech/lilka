@@ -54,6 +54,7 @@ export class StepContextAdapter implements StepContextContract {
       agentId,
       agentName: step.agent?.name ?? null,
       agencyId: step.agencyId ?? null,
+      parallelParentId: step.parentId ?? null,
       allowedNextStepIds: step.allowedNextStepIds ?? [],
       finalStepId,
       failStepId,

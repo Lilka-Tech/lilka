@@ -10,6 +10,8 @@ interface WorkspaceChromeContextValue {
   codeSidebarHidden: boolean;
   chatSidebarHidden: boolean;
   agenciesSidebarHidden: boolean;
+  harnessNavigationHidden: boolean;
+  workshopExplorerHidden: boolean;
   coworkChatHidden: boolean;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setSidebarWidth: (mode: AppMode, width: number) => void;
@@ -21,6 +23,10 @@ interface WorkspaceChromeContextValue {
   toggleChatSidebarHidden: () => void;
   setAgenciesSidebarHidden: (hidden: boolean) => void;
   toggleAgenciesSidebarHidden: () => void;
+  setHarnessNavigationHidden: (hidden: boolean) => void;
+  toggleHarnessNavigationHidden: () => void;
+  setWorkshopExplorerHidden: (hidden: boolean) => void;
+  toggleWorkshopExplorerHidden: () => void;
   consoleListSidebarHidden: boolean;
   setConsoleListSidebarHidden: (hidden: boolean) => void;
   toggleConsoleListSidebarHidden: () => void;
@@ -32,6 +38,8 @@ const SIDEBAR_COLLAPSED_STORAGE_KEY = 'lilka:workspaceSidebarCollapsed';
 const CODE_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:codeSidebarHidden';
 const CHAT_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:chatSidebarHidden';
 const AGENCIES_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:agenciesSidebarHidden';
+const HARNESS_NAVIGATION_HIDDEN_STORAGE_KEY = 'lilka:harnessNavigationHidden';
+const WORKSHOP_EXPLORER_HIDDEN_STORAGE_KEY = 'lilka:workshopExplorerHidden';
 const CONSOLE_LIST_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:consoleListSidebarHidden';
 const COWORK_CHAT_HIDDEN_STORAGE_KEY = 'lilka:coworkChatHidden';
 const SIDEBAR_WIDTHS_STORAGE_KEY = 'lilka:workspaceSidebarWidths';
@@ -65,6 +73,14 @@ function readStoredChatSidebarHidden(): boolean {
 function readStoredAgenciesSidebarHidden(): boolean {
   try {
     return localStorage.getItem(AGENCIES_SIDEBAR_HIDDEN_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function readStoredBoolean(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === 'true';
   } catch {
     return false;
   }
@@ -127,6 +143,8 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
   const [codeSidebarHidden, setCodeSidebarHiddenState] = useState(readStoredCodeSidebarHidden);
   const [chatSidebarHidden, setChatSidebarHiddenState] = useState(readStoredChatSidebarHidden);
   const [agenciesSidebarHidden, setAgenciesSidebarHiddenState] = useState(readStoredAgenciesSidebarHidden);
+  const [harnessNavigationHidden, setHarnessNavigationHiddenState] = useState(() => readStoredBoolean(HARNESS_NAVIGATION_HIDDEN_STORAGE_KEY));
+  const [workshopExplorerHidden, setWorkshopExplorerHiddenState] = useState(() => readStoredBoolean(WORKSHOP_EXPLORER_HIDDEN_STORAGE_KEY));
   const [consoleListSidebarHidden, setConsoleListSidebarHiddenState] = useState(readStoredConsoleListSidebarHidden);
   const [coworkChatHidden, setCoworkChatHiddenState] = useState(readStoredCoworkChatHidden);
   const [sidebarWidths, setSidebarWidths] = useState(readStoredSidebarWidths);
@@ -172,6 +190,22 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       /* localStorage may be unavailable; ignore */
     }
   }, [agenciesSidebarHidden]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HARNESS_NAVIGATION_HIDDEN_STORAGE_KEY, String(harnessNavigationHidden));
+    } catch {
+      /* localStorage may be unavailable; ignore */
+    }
+  }, [harnessNavigationHidden]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WORKSHOP_EXPLORER_HIDDEN_STORAGE_KEY, String(workshopExplorerHidden));
+    } catch {
+      /* localStorage may be unavailable; ignore */
+    }
+  }, [workshopExplorerHidden]);
 
   useEffect(() => {
     try {
@@ -237,6 +271,22 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
     setAgenciesSidebarHiddenState((current) => !current);
   }, []);
 
+  const setHarnessNavigationHidden = useCallback((hidden: boolean) => {
+    setHarnessNavigationHiddenState(hidden);
+  }, []);
+
+  const toggleHarnessNavigationHidden = useCallback(() => {
+    setHarnessNavigationHiddenState((current) => !current);
+  }, []);
+
+  const setWorkshopExplorerHidden = useCallback((hidden: boolean) => {
+    setWorkshopExplorerHiddenState(hidden);
+  }, []);
+
+  const toggleWorkshopExplorerHidden = useCallback(() => {
+    setWorkshopExplorerHiddenState((current) => !current);
+  }, []);
+
   const setConsoleListSidebarHidden = useCallback((hidden: boolean) => {
     setConsoleListSidebarHiddenState(hidden);
   }, []);
@@ -261,6 +311,8 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       codeSidebarHidden,
       chatSidebarHidden,
       agenciesSidebarHidden,
+      harnessNavigationHidden,
+      workshopExplorerHidden,
       consoleListSidebarHidden,
       coworkChatHidden,
       setSidebarCollapsed,
@@ -273,6 +325,10 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       toggleChatSidebarHidden,
       setAgenciesSidebarHidden,
       toggleAgenciesSidebarHidden,
+      setHarnessNavigationHidden,
+      toggleHarnessNavigationHidden,
+      setWorkshopExplorerHidden,
+      toggleWorkshopExplorerHidden,
       setConsoleListSidebarHidden,
       toggleConsoleListSidebarHidden,
       setCoworkChatHidden,
@@ -282,6 +338,8 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       codeSidebarHidden,
       chatSidebarHidden,
       agenciesSidebarHidden,
+      harnessNavigationHidden,
+      workshopExplorerHidden,
       consoleListSidebarHidden,
       coworkChatHidden,
       panelSizes,
@@ -298,6 +356,10 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       toggleCodeSidebarHidden,
       toggleChatSidebarHidden,
       toggleAgenciesSidebarHidden,
+      setHarnessNavigationHidden,
+      toggleHarnessNavigationHidden,
+      setWorkshopExplorerHidden,
+      toggleWorkshopExplorerHidden,
       toggleConsoleListSidebarHidden,
       toggleCoworkChatHidden,
       toggleSidebarCollapsed,

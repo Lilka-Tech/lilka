@@ -19,7 +19,6 @@ export class CreateStepUseCase {
     try {
       const validatedData = await this.stepReferenceValidator.validateCreate(data);
       const result = await this.stepRepository.create(validatedData);
-
       this.logger.info(`completed`);
       return result;
     } catch (error) {

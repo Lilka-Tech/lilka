@@ -38,12 +38,28 @@ export const UpdateStepSchema = z
     allowedNextStepIds: z.array(z.string().uuid()).optional(),
     maxRetries: z.number().int().min(1).max(10).optional(),
     stepKind: z.enum(STEP_KINDS).optional(),
+    parallelAgentIds: z.array(UuidSchema).min(2).optional(),
+    parallelTasks: z
+      .array(
+        z
+          .object({
+            id: UuidSchema.optional(),
+            name: z.string().min(1),
+            description: z.string(),
+            agentId: UuidSchema,
+            maxRetries: z.number().int().min(1).max(10).optional(),
+          })
+          .strict(),
+      )
+      .min(2)
+      .optional(),
   })
   .strict();
 
 export const QueryStepByIdSchema = UuidSchema;
 export const QueryStepsByAgencySchema = UuidSchema;
 export const DeleteStepSchema = UuidSchema;
+export const MoveStepSchema = z.object({ agencyId: UuidSchema, stepId: UuidSchema, beforeStepId: UuidSchema }).strict();
 
 export const ApplyModelConfigToAgencyAgentsSchema = z
   .object({
@@ -127,6 +143,7 @@ export type UpdateStepInput = z.infer<typeof UpdateStepSchema>;
 export type ApplyModelConfigToAgencyAgentsInput = z.infer<typeof ApplyModelConfigToAgencyAgentsSchema>;
 export type ApplyModelConfigToAgencyAgentsResponse = z.infer<typeof ApplyModelConfigToAgencyAgentsResponseSchema>;
 export type QueryStepByIdInput = z.infer<typeof QueryStepByIdSchema>;
+export type MoveStepInput = z.infer<typeof MoveStepSchema>;
 export type StepResponse = z.infer<typeof StepResponseSchema>;
 export type StepListResponse = z.infer<typeof StepListResponseSchema>;
 export type StepPagedListResponse = z.infer<typeof StepPagedListResponseSchema>;

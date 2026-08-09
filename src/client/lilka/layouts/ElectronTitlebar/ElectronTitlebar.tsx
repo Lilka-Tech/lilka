@@ -137,6 +137,8 @@ function TitlebarToggles({ activeTab, isConsole, consoleNav }: { activeTab: Proj
     toggleChatSidebarHidden,
     agenciesSidebarHidden,
     toggleAgenciesSidebarHidden,
+    harnessNavigationHidden,
+    toggleHarnessNavigationHidden,
     consoleListSidebarHidden,
     toggleConsoleListSidebarHidden,
     coworkChatHidden,
@@ -172,6 +174,17 @@ function TitlebarToggles({ activeTab, isConsole, consoleNav }: { activeTab: Proj
         pressed={!agenciesSidebarHidden}
         icon={agenciesSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
         onToggle={toggleAgenciesSidebarHidden}
+      />
+    );
+  }
+
+  if (activeTab === 'harness') {
+    return (
+      <TitlebarToggle
+        label={harnessNavigationHidden ? 'Mostrar seleção do Workshop' : 'Ocultar seleção do Workshop'}
+        pressed={!harnessNavigationHidden}
+        icon={harnessNavigationHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
+        onToggle={toggleHarnessNavigationHidden}
       />
     );
   }

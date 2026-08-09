@@ -32,6 +32,18 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
     return this.repository.find({ where: { status: In(statuses) } });
   }
 
+  async findRecentByAgentId(agentId: UUID, options: { projectId?: UUID; limit?: number } = {}): Promise<ConversationGenerationRunEntity[]> {
+    const query = this.repository
+      .createQueryBuilder('run')
+      .leftJoinAndSelect('run.conversation', 'conversation')
+      .where('run.agentId = :agentId', { agentId })
+      .orderBy('run.startedAt', 'DESC')
+      .take(options.limit ?? 50);
+
+    if (options.projectId) query.andWhere('conversation.projectId = :projectId', { projectId: options.projectId });
+    return query.getMany();
+  }
+
   async upsert(data: ConversationGenerationRunUpsert): Promise<ConversationGenerationRunEntity> {
     this.logger.info(`input=runId="${data.id}", status="${data.status}"`);
     const existing = await this.findById(data.id);

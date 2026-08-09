@@ -10,12 +10,15 @@ import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-str
 import {
   ConversationGenerationConversationIdSchema,
   type ConversationGenerationConversationInput,
+  ConversationGenerationRunHistorySchema,
   ConversationGenerationRunIdSchema,
   type ConversationGenerationRunInput,
   ConversationGenerationRunSchema,
   type ConversationGenerationSubscriptionInput,
   type ConversationStreamAttachmentInput,
   type ConversationStreamInput,
+  type QueryConversationGenerationRunsByAgentInput,
+  QueryConversationGenerationRunsByAgentInputSchema,
   type QueryHasGithubPrCapabilityInput,
   QueryHasGithubPrCapabilityInputSchema,
   type QueryHasGithubPrCapabilityOutput,
@@ -105,6 +108,15 @@ export class MessageRouter {
   async queryConversationGenerationRun(@Input() data: ConversationGenerationRunInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     return this.conversationGenerationRuns.queryRunById(data.runId);
+  }
+
+  @Query({
+    input: QueryConversationGenerationRunsByAgentInputSchema,
+    output: ConversationGenerationRunHistorySchema.array(),
+  })
+  async queryConversationGenerationRunsByAgent(@Input() data: QueryConversationGenerationRunsByAgentInput) {
+    this.logger.info(`input=${JSON.stringify({ agentId: data.agentId, projectId: data.projectId, limit: data.limit })}`);
+    return this.conversationGenerationRuns.queryRecentByAgentId(data);
   }
 
   @Mutation({

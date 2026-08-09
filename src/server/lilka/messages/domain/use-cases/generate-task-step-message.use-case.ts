@@ -202,6 +202,7 @@ export class GenerateTaskStepMessageUseCase {
       finalStepId: step.finalStepId,
       failStepId: step.failStepId,
       terminalStep: input.terminalStep ?? false,
+      parallelBranch: Boolean(step.parallelParentId),
       collaborationComments,
     });
 
@@ -536,6 +537,7 @@ export class GenerateTaskStepMessageUseCase {
     finalStepId?: string | null;
     failStepId?: string | null;
     terminalStep?: boolean;
+    parallelBranch?: boolean;
     collaborationComments?: Array<{ type: string; body: string; authorName?: string | null; createdAt: Date }>;
   }): string {
     const sections = [
@@ -556,6 +558,7 @@ export class GenerateTaskStepMessageUseCase {
     }
 
     if (input.agencyWorkflow) {
+      const workflowFanOut = !input.terminalStep && (input.allowedNextStepIds?.length ?? 0) > 1;
       const teamOverview = [
         `Team Name: ${input.agencyWorkflow.name}`,
         `Team Goal: ${input.agencyWorkflow.description}`,
@@ -571,9 +574,13 @@ export class GenerateTaskStepMessageUseCase {
         '',
         input.terminalStep
           ? '2. This is the terminal-capable work step. Finish with finish_task_with_status using completed, failed, or cancelled. Do not route to Finalizado with send_task.'
-          : '2. This is a nonterminal work step. Continue with send_task using an allowed nonterminal targetStepId. Do not call finish_task_with_status.',
+          : input.parallelBranch
+            ? '2. This is one task inside an execution-parallel step. Complete only your assigned responsibility. The parent waits for every task and forwards the combined result automatically. Do not call send_task.'
+            : workflowFanOut
+              ? '2. This step fans out to every connected destination. Complete your work; the workflow distributes your output automatically. Do not choose a destination with send_task.'
+              : '2. This is a nonterminal work step. The configured next step is selected by the workflow automatically after your work completes. Do not call finish_task_with_status.',
         '',
-        '3. Your allowed destinations:',
+        workflowFanOut ? '3. Configured next steps (automatic fan-out):' : '3. Configured next step:',
         ...(input.allowedNextStepIds?.length
           ? input.allowedNextStepIds.map((id) => {
               const member = input.agencyWorkflow?.members.find((m) => m.stepId === id);
@@ -587,7 +594,11 @@ export class GenerateTaskStepMessageUseCase {
         '',
         input.terminalStep
           ? 'Your turn must report its terminal outcome with finish_task_with_status. The server records unhandled runtime failures automatically.'
-          : 'Your turn must end with send_task to continue the workflow.',
+          : input.parallelBranch
+            ? 'Your output is collected with the other parallel tasks before the workflow continues.'
+            : workflowFanOut
+              ? 'Your output is forwarded to every configured next step automatically.'
+              : 'Your output is forwarded to the configured next step automatically.',
       ].join('\n');
       sections.push(['Team Overview', teamOverview]);
     }
