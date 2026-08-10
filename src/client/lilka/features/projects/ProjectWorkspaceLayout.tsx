@@ -1,15 +1,19 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
-import { HarnessLayout } from './harness/HarnessLayout';
 import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
-import { ProjectAgenciesPage } from './views/ProjectAgenciesPage';
-import { ProjectChatPage } from './views/ProjectChatPage';
-import { ProjectCodePage } from './views/ProjectCodePage';
-import { ProjectExecutionDebugPage } from './views/ProjectExecutionDebugPage';
+
+// A project workspace has several large, independent tools. Keep each one
+// outside the shell's initial route graph so a cold visit never blocks the
+// rest of the workspace while unrelated modules are transformed and loaded.
+const ProjectChatPage = lazy(() => import('./views/ProjectChatPage.js').then((module) => ({ default: module.ProjectChatPage })));
+const ProjectCodePage = lazy(() => import('./views/ProjectCodePage.js').then((module) => ({ default: module.ProjectCodePage })));
+const ProjectAgenciesPage = lazy(() => import('./views/ProjectAgenciesPage.js').then((module) => ({ default: module.ProjectAgenciesPage })));
+const HarnessLayout = lazy(() => import('./harness/HarnessLayout.js').then((module) => ({ default: module.HarnessLayout })));
+const ProjectExecutionDebugPage = lazy(() => import('./views/ProjectExecutionDebugPage.js').then((module) => ({ default: module.ProjectExecutionDebugPage })));
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -32,8 +36,17 @@ const bodyStyle: CSSProperties = {
 
 const surfaceVisibleStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' };
 const surfaceHiddenStyle: CSSProperties = { ...surfaceVisibleStyle, display: 'none' };
+const surfaceFallbackStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
 const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code']);
+
+function ProjectSurfaceFallback({ children }: { children: string }) {
+  return (
+    <div style={surfaceFallbackStyle} role="status">
+      <InlineStatus icon="Refresh">{children}</InlineStatus>
+    </div>
+  );
+}
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
@@ -78,12 +91,16 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
     <>
       {visitedChat && (
         <div ref={chatRef} style={activeTab === 'chat' ? surfaceVisibleStyle : surfaceHiddenStyle}>
-          <ProjectChatPage />
+          <Suspense fallback={<ProjectSurfaceFallback>Abrindo conversa do projeto.</ProjectSurfaceFallback>}>
+            <ProjectChatPage />
+          </Suspense>
         </div>
       )}
       {visitedCode && (
         <div ref={codeRef} style={activeTab === 'code' ? surfaceVisibleStyle : surfaceHiddenStyle}>
-          <ProjectCodePage />
+          <Suspense fallback={<ProjectSurfaceFallback>Abrindo Cowork do projeto.</ProjectSurfaceFallback>}>
+            <ProjectCodePage />
+          </Suspense>
         </div>
       )}
     </>
@@ -95,14 +112,35 @@ function TransientRoutes() {
   return (
     <Routes>
       <Route path="settings" element={<Navigate to="../harness/settings/general" replace />} />
-      <Route path="agencies" element={<ProjectAgenciesPage />} />
-      <Route path="harness/*" element={<HarnessLayout />} />
+      <Route
+        path="agencies"
+        element={
+          <Suspense fallback={<InlineStatus icon="Refresh">Abrindo agências do projeto.</InlineStatus>}>
+            <ProjectAgenciesPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="harness/*"
+        element={
+          <Suspense fallback={<ProjectSurfaceFallback>Abrindo Harness do projeto.</ProjectSurfaceFallback>}>
+            <HarnessLayout />
+          </Suspense>
+        }
+      />
       <Route path="workshop/*" element={<Navigate to="../harness/workshop" replace />} />
       <Route path="memories" element={<Navigate to="../harness/resources/memories" replace />} />
       <Route path="recordings" element={<Navigate to="../harness/overview" replace />} />
       <Route path="providers/*" element={<Navigate to="../harness/settings/general" replace />} />
       <Route path="browser" element={<Navigate to="../harness/resources/browser" replace />} />
-      <Route path="debug/runs/:traceId" element={<ProjectExecutionDebugPage />} />
+      <Route
+        path="debug/runs/:traceId"
+        element={
+          <Suspense fallback={<ProjectSurfaceFallback>Abrindo detalhes da execução.</ProjectSurfaceFallback>}>
+            <ProjectExecutionDebugPage />
+          </Suspense>
+        }
+      />
     </Routes>
   );
 }

@@ -12,6 +12,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
       { execute: async () => createdAgents } as never,
+      { execute: async () => [] } as never,
       {
         execute: async (input) => {
           const agent = { id: `agent-${createdAgents.length + 1}`, name: input.name as string };
@@ -39,6 +40,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
       { execute: async () => createdAgents } as never,
+      { execute: async () => [] } as never,
       {
         execute: async (input) => {
           const agent = { id: `agent-${createdAgents.length + 1}`, name: input.name as string };
@@ -77,6 +79,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
       { execute: async () => [] } as never,
+      { execute: async () => [] } as never,
       { execute: async () => ({ id: 'task-development-agent', name: 'Task Development Agent' }) } as never,
       { execute: async () => ({ id: 'task-development-agency' }) } as never,
       {
@@ -99,6 +102,11 @@ describe('ImportMarketplacePackageUseCase', () => {
     expect(result.success).toBe(true);
     expect(createdSteps.map((step) => step.name)).toEqual(['Gather Context', 'Plan Implementation', 'Implement Plan', 'Review Delivery']);
     expect(createdSteps.at(-1)?.stepKind).toBe('quality_gate');
-    expect(updates).toEqual([{ id: 'step-4', allowedNextStepIds: ['step-2'] }]);
+    expect(updates).toEqual([
+      { id: 'step-1', allowedNextStepIds: ['step-2'] },
+      { id: 'step-2', allowedNextStepIds: ['step-3'] },
+      { id: 'step-3', allowedNextStepIds: ['step-4'] },
+      { id: 'step-4', allowedNextStepIds: ['step-2'] },
+    ]);
   });
 });

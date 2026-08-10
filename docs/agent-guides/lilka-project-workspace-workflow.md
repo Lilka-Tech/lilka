@@ -37,6 +37,16 @@
 - When validating agency step failures, check whether a step truly ended without `send_task` after the nudge retry path before routing to the fail step. The traversal service intentionally gives one explicit nudge, then processes any resulting `send_task` routes or fails with the agent's last output.
 - The task history panel should preserve both the original mission and per-step prompt/input. `AgencyConversationExecutionPanel` passes `hydratedTask.input` as `originalTaskInput`; `TaskExecutionHistory` renders it separately from each step input so agents/debuggers can compare the mission against transformed handoff instructions.
 
+## Agency Flow Canvas And Routes
+
+- For agency graph editing, start with `src/client/lilka/features/console/views/AgenciesView/DagView/AgencyDagView.tsx`, `src/client/lilka/features/console/views/AgenciesView/EditorTab.tsx`, and `src/client/lilka/features/console/components/InspectorPanel/InspectorPanel.tsx` before editing lower-level step state.
+- Treat arrows as workflow-owned transitions. A single `allowedNextStepId` is sequential continuation; multiple `allowedNextStepIds` fan out automatically; agents should not be prompted to choose one branch with `send_task`.
+- For runtime semantics, keep `src/server/lilka/tasks/domain/services/task-step-traversal.service.ts` and `src/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case.ts` aligned. The prompt text currently tells fan-out sources that output is distributed automatically, and parallel child branches that the parent waits and forwards the combined result.
+- Shared downstream targets are joins. Validate that every branch converges on exactly one common next step or an explicit decision step; divergent branch routes should be treated as a workflow design error, not silently accepted.
+- `parentId` groups are legacy-compatible parallel containers. Do not reintroduce a model where the parent is a non-executing container when the current graph uses direct multi-edge executable branches.
+- Edge deletion is connection-only: deleting an arrow should remove that `allowedNextStepId` without deleting either step.
+- Dogfood the visible Electron flow after canvas changes. Expanded step cards, bottom text/actions, connector dots, long curved routes, drag previews, zoom-out, and full-height canvas inheritance must be visually usable; static checks alone are not enough for this surface.
+
 ## Agency Execution ADRs
 
 - For durable trace/debug, compaction, worktree lineage, task revision, or terminal tool semantics, read the proposed architecture ADRs in `docs/adr/` before changing prompts or task execution state. The current set is `0001-durable-execution-traces-and-debug-surface.md`, `0002-append-only-context-checkpoints.md`, `0003-workspace-lineage-and-asynchronous-promotion.md`, and `0004-autonomous-task-collaboration-protocol.md`.
@@ -71,3 +81,4 @@
 - Do not collapse project-workspace work into the Lilka memory/improvement workflow. Use this guide for Code/Files, recordings, workspace chrome, Apple Intelligence/apfel, and project surface parity; use `lilka-memory-improvement-workflow` for memory extraction, Improvement Manager, prompts, and ACP boundaries.
 - Do not reintroduce a fixed `MAX_AGENT_STREAM_STEPS`-style cap as the primary safety mechanism for agency execution without checking token-aware compaction first.
 - Do not swap icon names in the task history UI without confirming the local `Icon` component supports them; a recent fix had to use an existing file icon after a non-existent edit icon was referenced.
+- Do not claim agency Flow work is complete from Biome/typecheck alone. Re-open the actual graph with expanded cards and multi-edge routes before saying the canvas or fan-out behavior is verified.
