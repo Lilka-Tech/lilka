@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
@@ -386,13 +387,18 @@ function AgencyExplorerList({
   search: string;
   onCountChange: (count: number | null) => void;
 }) {
+  const { scope } = useActiveProject();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
+  const linkedAgencyIds = useMemo(() => new Set(scope?.linkedAgencies.map((agency) => agency.id) ?? []), [scope?.linkedAgencies]);
   const agencies = useMemo(() => {
-    const all = (agenciesQuery.data ?? []).filter((a) => a.projectId === projectId);
+    // Marketplace agencies can be shared across projects. The Workshop is a
+    // project surface, so it must honor both project-owned agencies and the
+    // agency IDs explicitly linked to this project.
+    const all = (agenciesQuery.data ?? []).filter((agency) => agency.projectId === projectId || linkedAgencyIds.has(agency.id));
     if (!search.trim()) return all;
     const term = search.toLowerCase();
     return all.filter((a) => a.name.toLowerCase().includes(term) || (a.description ?? '').toLowerCase().includes(term));
-  }, [agenciesQuery.data, projectId, search]);
+  }, [agenciesQuery.data, linkedAgencyIds, projectId, search]);
 
   useEffect(() => {
     if (!agenciesQuery.isLoading) {

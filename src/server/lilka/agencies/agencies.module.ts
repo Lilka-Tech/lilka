@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
+import { ModelsModule } from '../models/models.module';
 import { StepsModule } from '../steps/steps.module';
 import { TriggersModule } from '../triggers/triggers.module';
 import { AgencyCoreModule } from './agencies-core.module';
@@ -17,7 +18,7 @@ import { AgencyVersionAdapter } from './outbound/adapters/agency-version.adapter
 import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
 
 @Module({
-  imports: [AgencyCoreModule, AgencyVersionsModule, AgentsModule, StepsModule, TriggersModule],
+  imports: [AgencyCoreModule, AgencyVersionsModule, AgentsModule, ModelsModule, StepsModule, TriggersModule],
   providers: [
     AgencyRouter,
     QueryAgenciesUseCase,

@@ -68,26 +68,32 @@ function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(value.toFixed(2))));
 }
 
-function connectorOffset(index: number, count: number): number {
-  if (count <= 1) return 0;
-  return (index - (count - 1) / 2) * Math.min(18, 54 / (count - 1));
-}
-
 function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
   const sourceWidth = edge.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
   const x1 = edge.source.x + sourceWidth;
-  const y1 = edge.source.y + CONNECTOR_Y + connectorOffset(edge.sourceIndex, edge.sourceCount);
+  // Connectors are semantic endpoints, so every edge must begin and finish
+  // at their visual center. Fan-out/fan-in separation belongs to the route,
+  // never to a shifted connector position.
+  const y1 = edge.source.y + CONNECTOR_Y;
   const x2 = edge.target.x;
-  const y2 = edge.target.y + CONNECTOR_Y + connectorOffset(edge.targetIndex, edge.targetCount);
+  const y2 = edge.target.y + CONNECTOR_Y;
   // An expanded sibling makes the following column farther away, but does
   // not make a direct connection skip a layer. Treating that extra visual
   // distance as a skipped edge was what made unrelated arrows appear when a
   // disconnected card was opened.
   const isBackEdge = x2 <= x1;
   if (isBackEdge) {
-    const laneY = Math.max(18, Math.min(y1, y2) - 24 - edge.lane * 22);
+    // A return route must leave the cards' bounding boxes entirely. Routing
+    // from the connector center (rather than the card top) put the loop over
+    // the card itself, making its stacking order look broken.
+    const laneY = Math.max(18, Math.min(edge.source.y, edge.target.y) - 24 - edge.lane * 22);
+    // A return edge has the inverse direction of a regular connection: it
+    // exits to the right, travels through an external lane, then enters the
+    // target from its left. Keep those directional tangents explicit instead
+    // of applying the forward-edge Bézier to a backwards route.
     const offset = 26;
-    return `M ${x1} ${y1} C ${x1 + offset} ${y1}, ${x1 + offset} ${laneY}, ${x1} ${laneY} C ${x2 - offset} ${laneY}, ${x2 - offset} ${y2}, ${x2} ${y2}`;
+    const radius = 18;
+    return `M ${x1} ${y1} C ${x1 + offset} ${y1}, ${x1 + offset} ${laneY}, ${x1 + offset + radius} ${laneY} L ${x2 - offset - radius} ${laneY} C ${x2 - offset} ${laneY}, ${x2 - radius} ${y2}, ${x2} ${y2}`;
   }
   const skipsLayer = edge.target.layer > edge.source.layer + 1;
   if (skipsLayer) {
@@ -110,10 +116,10 @@ function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
 function edgeControlPosition(edge: FlowEdge, nodes: FlowNode[]): { x: number; y: number } {
   const sourceWidth = edge.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
   const x1 = edge.source.x + sourceWidth;
-  const y1 = edge.source.y + CONNECTOR_Y + connectorOffset(edge.sourceIndex, edge.sourceCount);
+  const y1 = edge.source.y + CONNECTOR_Y;
   const x2 = edge.target.x;
-  const y2 = edge.target.y + CONNECTOR_Y + connectorOffset(edge.targetIndex, edge.targetCount);
-  if (x2 <= x1) return { x: (x1 + x2) / 2, y: Math.max(18, Math.min(y1, y2) - 24 - edge.lane * 22) };
+  const y2 = edge.target.y + CONNECTOR_Y;
+  if (x2 <= x1) return { x: (x1 + x2) / 2, y: Math.max(18, Math.min(edge.source.y, edge.target.y) - 24 - edge.lane * 22) };
   const skipsLayer = edge.target.layer > edge.source.layer + 1;
   if (!skipsLayer) return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
   const routeY =
@@ -876,7 +882,7 @@ export function AgencyDagView({
             transformOrigin: 'top left',
           }}
         >
-          <svg style={{ position: 'absolute', inset: 0, width: flow.width, height: flow.height, overflow: 'visible', pointerEvents: 'auto' }}>
+          <svg style={{ position: 'absolute', inset: 0, zIndex: 0, width: flow.width, height: flow.height, overflow: 'visible', pointerEvents: 'auto' }}>
             <title>Conexões entre os passos do fluxo</title>
             <defs>
               <marker id="agency-flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">

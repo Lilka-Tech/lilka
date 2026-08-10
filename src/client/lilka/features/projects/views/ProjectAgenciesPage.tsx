@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -9,10 +9,21 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
-import { AgencyKanbanMonitorPane } from '@/client/lilka/features/projects/components/AgencyKanbanMonitorPane';
-import { AgencyTaskHistoryModal } from '@/client/lilka/features/projects/components/AgencyTaskHistoryModal';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+
+// Task execution and history are intentionally deferred. This leaves the
+// project navigation responsive while the active agency is being resolved.
+const AgencyKanbanMonitorPane = lazy(() =>
+  import('@/client/lilka/features/projects/components/AgencyKanbanMonitorPane/AgencyKanbanMonitorPane.js').then((module) => ({
+    default: module.AgencyKanbanMonitorPane,
+  })),
+);
+const AgencyTaskHistoryModal = lazy(() =>
+  import('@/client/lilka/features/projects/components/AgencyTaskHistoryModal/AgencyTaskHistoryModal.js').then((module) => ({
+    default: module.AgencyTaskHistoryModal,
+  })),
+);
 
 // --- Context Nav categories ---
 
@@ -39,6 +50,12 @@ const emptyStyle: CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   padding: 24,
+};
+
+const monitorLoadingStyle: CSSProperties = {
+  ...emptyStyle,
+  color: 'var(--lk-fg-3)',
+  fontSize: 12.5,
 };
 
 // --- Helpers ---
@@ -269,7 +286,15 @@ export function ProjectAgenciesPage() {
             </EmptyState>
           </div>
         ) : activeAgencyId ? (
-          <AgencyKanbanMonitorPane agencyId={activeAgencyId} projectId={projectId} archived={activeContext === 'archived'} onSelectTask={handleSelectTask} />
+          <Suspense
+            fallback={
+              <div style={monitorLoadingStyle} role="status">
+                Carregando monitoramento da agência…
+              </div>
+            }
+          >
+            <AgencyKanbanMonitorPane agencyId={activeAgencyId} projectId={projectId} archived={activeContext === 'archived'} onSelectTask={handleSelectTask} />
+          </Suspense>
         ) : (
           <div style={emptyStyle}>
             <EmptyState
@@ -283,15 +308,19 @@ export function ProjectAgenciesPage() {
         )}
       </main>
 
-      <AgencyTaskHistoryModal
-        isOpen={Boolean(historyTask)}
-        agencyId={historyTask?.agencyId ?? ''}
-        agencyName={historyTask?.agencyName}
-        taskId={historyTask?.taskId ?? ''}
-        taskLabel={historyTask?.taskLabel}
-        projectId={projectId}
-        onClose={() => setHistoryTask(null)}
-      />
+      {historyTask && (
+        <Suspense fallback={null}>
+          <AgencyTaskHistoryModal
+            isOpen
+            agencyId={historyTask.agencyId}
+            agencyName={historyTask.agencyName}
+            taskId={historyTask.taskId}
+            taskLabel={historyTask.taskLabel}
+            projectId={projectId}
+            onClose={() => setHistoryTask(null)}
+          />
+        </Suspense>
+      )}
 
       <ToastRenderer toast={toast} hideToast={hideToast} />
     </WorkspaceShell>

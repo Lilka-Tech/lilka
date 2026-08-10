@@ -2,6 +2,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
@@ -17,6 +19,10 @@ type MarketplacePackageAgent = {
   topP?: number | null;
   presencePenalty?: number | null;
   frequencyPenalty?: number | null;
+  modelPolicy?: {
+    requirements?: { supportsTools?: boolean; supportsStreaming?: boolean; minimumContextWindow?: number };
+    preferences?: Array<{ family: string }>;
+  };
 };
 
 type MarketplacePackageStep = {
@@ -26,6 +32,7 @@ type MarketplacePackageStep = {
   maxRetries?: number;
   numberOfReexecutions?: number | null;
   stepKind?: StepKind;
+  nextStepRefs?: string[];
   returnToStepRef?: string | null;
   parentRef?: string | null;
   agentRef?: string | null;
@@ -70,6 +77,7 @@ export class ImportMarketplacePackageUseCase {
     @InjectPinoLogger(ImportMarketplacePackageUseCase.name)
     private readonly logger: PinoLogger,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
+    private readonly queryModelsUseCase: QueryModelsUseCase,
     private readonly createAgentUseCase: CreateAgentUseCase,
     private readonly createAgencyUseCase: CreateAgencyUseCase,
     private readonly createStepUseCase: CreateStepUseCase,
@@ -79,10 +87,11 @@ export class ImportMarketplacePackageUseCase {
   async execute(input: ImportMarketplacePackageInput): Promise<ImportMarketplacePackageOutput> {
     const pkg = parseMarketplacePackage(input.packageJson);
     const agentIdsByName = new Map<string, string>();
+    const localModels = await this.queryModelsUseCase.execute();
 
     const agentDefs = collectAgentDefinitions(pkg);
     for (const agentDef of agentDefs) {
-      const agentId = await this.ensureAgent(agentDef);
+      const agentId = await this.ensureAgent(agentDef, localModels);
       agentIdsByName.set(agentDef.name, agentId);
     }
 
@@ -147,7 +156,12 @@ export class ImportMarketplacePackageUseCase {
           const parentId = stepIdsByName.get(stepDef.parentRef);
           if (parentId) updates.parentId = parentId;
         }
-        if (stepDef.returnToStepRef) {
+        const nextStepRefs = stepDef.nextStepRefs ?? (stepDef.returnToStepRef ? [stepDef.returnToStepRef] : []);
+        if (nextStepRefs.length > 0) {
+          const nextStepIds = nextStepRefs.map((stepRef) => stepIdsByName.get(stepRef)).filter((stepId): stepId is string => Boolean(stepId));
+          if (nextStepIds.length > 0) updates.allowedNextStepIds = [...new Set(nextStepIds)];
+        }
+        if (stepDef.returnToStepRef && updates.allowedNextStepIds === undefined) {
           const returnStepId = stepIdsByName.get(stepDef.returnToStepRef);
           if (returnStepId) updates.allowedNextStepIds = [returnStepId];
         }
@@ -163,7 +177,7 @@ export class ImportMarketplacePackageUseCase {
     throw new BadRequestException(`Tipo de pacote não suportado: ${pkg.type ?? 'desconhecido'}`);
   }
 
-  private async ensureAgent(agentDef: MarketplacePackageAgent): Promise<string> {
+  private async ensureAgent(agentDef: MarketplacePackageAgent, localModels: ModelEntity[]): Promise<string> {
     const name = agentDef.name.trim();
     if (!name) throw new BadRequestException('Pacote inválido: agente sem nome.');
 
@@ -180,8 +194,26 @@ export class ImportMarketplacePackageUseCase {
       topP: agentDef.topP ?? null,
       presencePenalty: agentDef.presencePenalty ?? null,
       frequencyPenalty: agentDef.frequencyPenalty ?? 0,
+      ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
     });
     return created.id;
+  }
+
+  /** Marketplace policies describe capability and preference, never a local provider or model ID. */
+  private resolveModelBinding(policy: MarketplacePackageAgent['modelPolicy'], models: ModelEntity[]): { modelId?: string; fallbackModelIds?: string[] } {
+    if (!policy) return {};
+    const requirements = policy.requirements ?? {};
+    const compatible = models.filter(
+      (model) =>
+        (!requirements.supportsTools || model.supportsTools) &&
+        (!requirements.supportsStreaming || model.supportsStreaming) &&
+        (!requirements.minimumContextWindow || (model.contextWindow ?? 0) >= requirements.minimumContextWindow),
+    );
+    const ranked = (policy.preferences ?? [])
+      .flatMap((preference) => compatible.filter((model) => model.name.toLowerCase().includes(preference.family.toLowerCase().replace(/-/g, ' '))))
+      .filter((model, index, all) => all.findIndex((candidate) => candidate.id === model.id) === index);
+    const primary = ranked[0];
+    return primary ? { modelId: primary.id, fallbackModelIds: ranked.slice(1).map((model) => model.id) } : {};
   }
 }
 

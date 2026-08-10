@@ -141,6 +141,41 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
         await this.reconcileLegacyImprovementCronTriggers(seededAgency.id);
       }
     }
+
+    await this.repairTaskDevelopmentRoutes(agencies);
+  }
+
+  /**
+   * Task Development was originally imported before its forward routes were
+   * represented in the marketplace package. Fill only missing links so a
+   * user's intentional routing is never overwritten.
+   */
+  private async repairTaskDevelopmentRoutes(agencies: AgencyEntity[]): Promise<void> {
+    const taskDevelopmentAgencies = agencies.filter((agency) => agency.name === 'Task Development');
+    for (const agency of taskDevelopmentAgencies) {
+      const steps = await this.stepRepository.findSequenceByAgency(agency.id);
+      const byName = new Map(steps.filter((step) => !step.parentId).map((step) => [step.name, step]));
+      const routes = [
+        ['Gather Context', 'Plan Implementation'],
+        ['Plan Implementation', 'Implement Plan'],
+        ['Implement Plan', 'Review Delivery'],
+      ] as const;
+      for (const [sourceName, targetName] of routes) {
+        const source = byName.get(sourceName);
+        const target = byName.get(targetName);
+        if (!source || !target || (source.allowedNextStepIds?.length ?? 0) > 0) continue;
+        await this.stepRepository.update({ id: source.id, allowedNextStepIds: [target.id] });
+      }
+
+      const review = byName.get('Review Delivery');
+      const finalStep = steps.find((step) => step.stepKind === 'final');
+      if (review && finalStep && !(review.allowedNextStepIds ?? []).includes(finalStep.id)) {
+        await this.stepRepository.update({
+          id: review.id,
+          allowedNextStepIds: [...(review.allowedNextStepIds ?? []), finalStep.id],
+        });
+      }
+    }
   }
 
   private async seedAgency(agentId: string, definition: SystemAgencyDefinition): Promise<AgencyEntity> {
