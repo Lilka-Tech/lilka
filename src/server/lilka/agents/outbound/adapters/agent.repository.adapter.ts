@@ -6,6 +6,7 @@ import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provi
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../../domain/entities/agent.entity';
 import { AgentRepository } from '../../domain/repositories/agent.repository';

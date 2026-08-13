@@ -11,11 +11,13 @@ import { CopyAgentToProjectUseCase } from './domain/use-cases/copy-agent-to-proj
 import { CreateAgentUseCase } from './domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from './domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from './domain/use-cases/query-agent-by-id.use-case';
+import { QueryAgentsByIdsUseCase } from './domain/use-cases/query-agents-by-ids.use-case';
 import { QueryAgentsUseCase } from './domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { AgentSeed } from './outbound/seed/agents.seed';
+import { ExecutionSequenceMigrationSeed } from './outbound/seed/execution-sequence-migration.seed';
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
 
@@ -26,14 +28,16 @@ import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.see
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,
+    QueryAgentsByIdsUseCase,
     CreateAgentUseCase,
     UpdateAgentUseCase,
     DeleteAgentUseCase,
     CopyAgentToProjectUseCase,
     AgentSeed,
+    ExecutionSequenceMigrationSeed,
     MemoryManagerAgentSeed,
     ImprovementManagerAgentSeed,
   ],
-  exports: [AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase, CopyAgentToProjectUseCase],
+  exports: [AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, QueryAgentsByIdsUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase, CopyAgentToProjectUseCase],
 })
 export class AgentsModule {}

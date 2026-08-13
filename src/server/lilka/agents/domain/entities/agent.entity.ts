@@ -10,6 +10,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
@@ -52,6 +53,15 @@ export class AgentEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   acpOptions?: Record<string, unknown> | null;
 
+  /**
+   * Unified ordered queue of execution backends. Each entry is either an ACP provider
+   * or an LLM model. The system tries them in order; on retryable failure it falls
+   * through to the next entry. Replaces the old `model`/`fallbackModelIds`/`acpProvider`/
+   * `fallbackAcpProviderIds` fields which are kept temporarily for retrocompatibility.
+   */
+  @ZodColumn({ type: 'simple-json', default: '[]' }, ExecutionSequenceSchema)
+  executionSequence!: ExecutionBackendEntry[];
+
   @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
   toolUseMode!: AgentCapabilityMode;
 
@@ -76,6 +86,9 @@ export class AgentEntity {
   fallbackAcpProviderIds!: UUID[];
 
   fallbackAcpProviders?: Relation<AcpProviderEntity>[];
+
+  /** Hydrated at query time by the repository — not persisted. */
+  resolvedExecutionSequence?: ResolvedExecutionEntry[];
 
   @ZodColumn({ type: 'varchar', default: AgentScopeType.GLOBAL }, z.enum(AgentScopeType).default(AgentScopeType.GLOBAL))
   scopeType!: AgentScopeType;
