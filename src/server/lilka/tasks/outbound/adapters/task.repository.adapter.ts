@@ -42,12 +42,13 @@ export class TaskRepositoryAdapter implements TaskRepository {
     return result;
   }
 
-  async findByAgencyId(agencyId: string) {
-    this.logger.info(`input=${agencyId}`);
+  async findByAgencyId(agencyId: string, limit?: number) {
+    this.logger.info(`input=${agencyId} limit=${limit ?? 'none'}`);
     const result = await this.repo.find({
       where: { agencyId },
       relations: ['agency'],
       order: { createdAt: 'DESC' },
+      ...(limit ? { take: limit } : {}),
     });
     this.logger.info('completed');
     return result;

@@ -124,7 +124,7 @@ export namespace TaskDto {
   export const MutationRetryTaskInput = z.object({ id: z.uuid() });
   export const MutationStartTaskInput = z.object({ id: z.uuid() });
   export const QueryTaskByIdInput = z.object({ id: z.uuid() });
-  export const QueryTasksByAgencyInput = z.object({ agencyId: z.uuid() });
+  export const QueryTasksByAgencyInput = z.object({ agencyId: z.uuid(), limit: z.number().int().min(1).max(200).optional() });
   export const QueryTasksByStatusInput = z.object({ status: TaskStatusEnum });
   export const MutationCancelTaskInput = z.object({ id: z.uuid() });
   export const QueryTaskExecutionTimelineInput = z.object({ taskId: z.uuid() });

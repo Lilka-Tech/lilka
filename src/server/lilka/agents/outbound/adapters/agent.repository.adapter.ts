@@ -51,6 +51,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
     const agents = await this.repository.find({ relations: [...this.agentRelations] });
     await this.hydrateFallbackModels(agents);
     await this.hydrateFallbackAcpProviders(agents);
+    await this.hydrateExecutionSequence(agents);
 
     this.logger.info(`Found ${agents.length} agents`);
 
@@ -67,6 +68,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
 
     await this.hydrateFallbackModels(agents);
     await this.hydrateFallbackAcpProviders(agents);
+    await this.hydrateExecutionSequence(agents);
 
     this.logger.info(`Found ${agents.length} agents for project ${projectId}`);
 
@@ -88,6 +90,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
 
     await this.hydrateFallbackModels([agent]);
     await this.hydrateFallbackAcpProviders([agent]);
+    await this.hydrateExecutionSequence([agent]);
 
     this.logger.info(`Agent with id ${id} found`);
 
@@ -106,6 +109,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
 
     await this.hydrateFallbackModels(agents);
     await this.hydrateFallbackAcpProviders(agents);
+    await this.hydrateExecutionSequence(agents);
 
     this.logger.info(`Found ${agents.length} agents by ids`);
 
@@ -212,6 +216,42 @@ export class AgentRepositoryAdapter implements AgentRepository {
 
     for (const agent of agents) {
       agent.fallbackAcpProviders = (agent.fallbackAcpProviderIds ?? []).map((id) => providerById.get(id)).filter((p): p is AcpProviderEntity => Boolean(p));
+    }
+  }
+
+  private async hydrateExecutionSequence(agents: AgentEntity[]): Promise<void> {
+    const modelIds = new Set<string>();
+    const acpIds = new Set<string>();
+
+    for (const agent of agents) {
+      for (const entry of agent.executionSequence ?? []) {
+        if (entry.type === 'model') modelIds.add(entry.id);
+        else if (entry.type === 'acp') acpIds.add(entry.id);
+      }
+    }
+
+    const [models, acpProviders] = await Promise.all([
+      modelIds.size > 0
+        ? this.modelRepository.find({ where: { id: In([...modelIds] as UUID[]) }, relations: ['provider'] })
+        : Promise.resolve([] as ModelEntity[]),
+      acpIds.size > 0 ? this.acpProviderRepository.find({ where: { id: In([...acpIds] as UUID[]) } }) : Promise.resolve([] as AcpProviderEntity[]),
+    ]);
+
+    const modelById = new Map(models.map((m) => [m.id, m]));
+    const acpById = new Map(acpProviders.map((p) => [p.id, p]));
+
+    for (const agent of agents) {
+      const resolved: ResolvedExecutionEntry[] = [];
+      for (const entry of agent.executionSequence ?? []) {
+        if (entry.type === 'model') {
+          const entity = modelById.get(entry.id);
+          if (entity) resolved.push({ type: 'model', id: entry.id, entity });
+        } else if (entry.type === 'acp') {
+          const entity = acpById.get(entry.id);
+          if (entity) resolved.push({ type: 'acp', id: entry.id, entity });
+        }
+      }
+      agent.resolvedExecutionSequence = resolved;
     }
   }
 

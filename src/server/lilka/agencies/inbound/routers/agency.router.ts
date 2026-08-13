@@ -6,6 +6,7 @@ import { CopyAgencyToProjectUseCase } from '../../domain/use-cases/copy-agency-t
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from '../../domain/use-cases/delete-agency.use-case';
 import { ImportMarketplacePackageUseCase } from '../../domain/use-cases/import-marketplace-package.use-case';
+import { QueryAgenciesByIdsUseCase } from '../../domain/use-cases/query-agencies-by-ids.use-case';
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
 import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from '../../domain/use-cases/update-agency.use-case';
@@ -15,6 +16,7 @@ import type {
   DeleteAgencyInput,
   DeleteAgencyResponse,
   ImportMarketplacePackageInput,
+  QueryAgenciesByIdsInput,
   QueryAgenciesByProjectInput,
   QueryAgencyByIdInput,
   UpdateAgencyInput,
@@ -27,6 +29,7 @@ import {
   DeleteAgencySchema,
   ImportMarketplacePackageInputSchema,
   ImportMarketplacePackageOutputSchema,
+  QueryAgenciesByIdsSchema,
   QueryAgenciesByProjectSchema,
   QueryAgencyByIdSchema,
   UpdateAgencySchema,
@@ -39,6 +42,7 @@ export class AgencyRouter {
     private readonly logger: PinoLogger,
     private readonly queryAgenciesUseCase: QueryAgenciesUseCase,
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
+    private readonly queryAgenciesByIdsUseCase: QueryAgenciesByIdsUseCase,
     private readonly createAgencyUseCase: CreateAgencyUseCase,
     private readonly updateAgencyUseCase: UpdateAgencyUseCase,
     private readonly deleteAgencyUseCase: DeleteAgencyUseCase,
@@ -73,6 +77,16 @@ export class AgencyRouter {
     this.logger.info(`Querying agency with id ${data.id}`);
 
     return await this.queryAgencyByIdUseCase.execute(data.id);
+  }
+
+  @Query({
+    input: QueryAgenciesByIdsSchema,
+    output: AgencyListResponseSchema,
+  })
+  async queryAgenciesByIds(@Input() data: QueryAgenciesByIdsInput): Promise<AgencyEntity[]> {
+    this.logger.info(`Querying ${data.ids.length} agencies by ids`);
+
+    return await this.queryAgenciesByIdsUseCase.execute(data.ids);
   }
 
   @Mutation({

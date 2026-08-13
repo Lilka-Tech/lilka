@@ -5,7 +5,7 @@ export abstract class TaskRepository {
   abstract findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string; projectId?: string }): Promise<TaskEntity[]>;
   abstract findById(id: string): Promise<TaskEntity | null>;
   abstract findByStatus(status: TaskEntity['status']): Promise<TaskEntity[]>;
-  abstract findByAgencyId(agencyId: string): Promise<TaskEntity[]>;
+  abstract findByAgencyId(agencyId: string, limit?: number): Promise<TaskEntity[]>;
   abstract findByDependsOnTaskId(dependsOnTaskId: string, statuses?: TaskEntity['status'][]): Promise<TaskEntity[]>;
   abstract findBySpawnedByTaskId(spawnedByTaskId: string): Promise<TaskEntity[]>;
   abstract create(data: TaskCreateData): Promise<TaskEntity | null>;
