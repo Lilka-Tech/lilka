@@ -322,6 +322,21 @@ export function isTaskLiveStatus(status: TaskStatus | string | null | undefined)
 export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): string | null {
   if (steps.length === 0) return null;
   const stepIds = new Set(steps.map((step) => step.id));
+
+  // Terminal tasks go to their respective terminal columns
+  if (task.status === 'completed') {
+    const finalStep = steps.find((s) => s.stepKind === 'final' || s.name === 'Finalizado');
+    if (finalStep && stepIds.has(finalStep.id)) return finalStep.id;
+  }
+  if (task.status === 'failed') {
+    const failStep = steps.find((s) => s.stepKind === 'fail' || s.name === 'Falha');
+    if (failStep && stepIds.has(failStep.id)) return failStep.id;
+  }
+  if (task.status === 'cancelled') {
+    const failStep = steps.find((s) => s.stepKind === 'fail' || s.name === 'Falha');
+    if (failStep && stepIds.has(failStep.id)) return failStep.id;
+  }
+
   if (task.stepId && stepIds.has(task.stepId)) return task.stepId;
   if (task.startStepId && stepIds.has(task.startStepId) && !task.stepExecutions?.length) return task.startStepId;
   if (task.targetStepId && stepIds.has(task.targetStepId) && !task.stepExecutions?.length) return task.targetStepId;

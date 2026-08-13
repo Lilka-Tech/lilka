@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
@@ -21,7 +21,7 @@ import { StepRouter } from './inbound/routers/step.router';
 import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([StepEntity]), AgencyCoreModule, AgentsModule],
+  imports: [TypeOrmModule.forFeature([StepEntity]), forwardRef(() => AgencyCoreModule), forwardRef(() => AgentsModule)],
   providers: [
     StepRouter,
     { provide: StepRepository, useClass: StepRepositoryAdapter },

@@ -60,6 +60,11 @@ export class StepStateManager {
     }
   }
 
+  async markStepRunning(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number): Promise<void> {
+    this.upsertStepExecution(runtime.stepExecutions, this.toRunningStepExecution(step, input, attempt));
+    await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
+  }
+
   toRunningStepExecution(step: ExecutableAgencyStep, input: string, attempt: number): StepExecutionRecord {
     return {
       stepId: step.id,

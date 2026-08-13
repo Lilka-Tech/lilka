@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
+import { ProjectAgencyLinkContract } from '../contracts/project-agency-link.contract';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
 
@@ -14,6 +16,9 @@ export class CreateAgencyUseCase {
     private readonly agencyRepository: AgencyRepository,
     private readonly agencyVersionContract: AgencyVersionContract,
     private readonly agencyFinalStepService: AgencyFinalStepService,
+    @Optional()
+    @Inject(ProjectAgencyLinkContract)
+    private readonly projectAgencyLinkContract?: ProjectAgencyLinkContract,
   ) {}
 
   async execute(data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
@@ -23,6 +28,10 @@ export class CreateAgencyUseCase {
 
     await this.agencyVersionContract.createVersion(saved);
     await this.agencyFinalStepService.ensureFinalStep(saved.id);
+
+    if (saved.projectId && this.projectAgencyLinkContract) {
+      await this.projectAgencyLinkContract.linkAgencyToProject(saved.projectId as UUID, saved.id as UUID);
+    }
 
     this.logger.info(`Agency with id ${saved.id} created`);
 

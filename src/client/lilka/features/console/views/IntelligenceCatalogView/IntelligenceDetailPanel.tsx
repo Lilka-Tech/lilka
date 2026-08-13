@@ -8,6 +8,18 @@ import { ProjectPickerDialog } from '@/client/lilka/components/molecules/Project
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 
+const installSuccessCardStyle: CSSProperties = {
+  background: 'color-mix(in oklab, var(--lk-accent) 8%, var(--lk-panel))',
+  border: '1px solid color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border))',
+  borderRadius: 8,
+  padding: '12px 14px',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  fontSize: 12,
+  color: 'var(--lk-fg-2)',
+};
+
 type CatalogEntityType = 'agent' | 'agency' | 'command';
 
 export interface CatalogItem {
@@ -109,9 +121,11 @@ export interface IntelligenceDetailPanelProps {
 
 export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) {
   const navigate = useNavigate();
+  const utils = trpc.useUtils();
   const [copyTarget, setCopyTarget] = useState<{ itemId: string; type: CatalogEntityType; sourceProjectId?: string } | null>(null);
   const [copyPending, setCopyPending] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [lastInstalledProject, setLastInstalledProject] = useState<{ id: string; type: CatalogEntityType } | null>(null);
 
   const copyAgentMutation = trpc.agentRouter.copyAgentToProject.useMutation();
   const copyAgencyMutation = trpc.agencyRouter.copyAgencyToProject.useMutation();
@@ -123,20 +137,23 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
     navigate(`/projects/${item.projectId}/harness/workshop/${typeSegment}/${item.id}/overview`);
   }, [item, navigate]);
 
-  const handleCopyToProject = useCallback(() => {
+  const handleInstallToProject = useCallback(() => {
     setCopyTarget({ itemId: item.id, type: item.type, sourceProjectId: item.projectId ?? undefined });
     setStatusMessage(null);
+    setLastInstalledProject(null);
   }, [item]);
 
-  const handleCopyConfirm = useCallback(
+  const handleInstallConfirm = useCallback(
     async (targetProjectId: string) => {
       if (!copyTarget) return;
       setCopyPending(true);
       try {
         if (copyTarget.type === 'agent') {
           await copyAgentMutation.mutateAsync({ agentId: copyTarget.itemId, targetProjectId });
+          void utils.agentRouter.queryAgents.invalidate();
         } else if (copyTarget.type === 'agency') {
           await copyAgencyMutation.mutateAsync({ agencyId: copyTarget.itemId, targetProjectId });
+          void utils.agencyRouter.queryAgencies.invalidate();
         } else if (copyTarget.type === 'command') {
           if (!copyTarget.sourceProjectId) return;
           await copyCommandMutation.mutateAsync({
@@ -144,17 +161,26 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
             sourceProjectId: copyTarget.sourceProjectId,
             targetProjectId,
           });
+          void utils.commandRouter.queryCommands.invalidate({ projectId: targetProjectId });
         }
-        setStatusMessage({ tone: 'success', text: `${typeLabel(copyTarget.type)} copiado para o projeto com sucesso.` });
+        void utils.projectRouter.queryProjects.invalidate();
+        setStatusMessage({ tone: 'success', text: `${typeLabel(copyTarget.type)} instalado no projeto com sucesso.` });
+        setLastInstalledProject({ id: targetProjectId, type: copyTarget.type });
         setCopyTarget(null);
       } catch (err) {
-        setStatusMessage({ tone: 'error', text: err instanceof Error ? err.message : 'Erro ao copiar para o projeto.' });
+        setStatusMessage({ tone: 'error', text: err instanceof Error ? err.message : 'Erro ao instalar no projeto.' });
       } finally {
         setCopyPending(false);
       }
     },
-    [copyTarget, copyAgentMutation, copyAgencyMutation, copyCommandMutation],
+    [copyTarget, copyAgentMutation, copyAgencyMutation, copyCommandMutation, utils],
   );
+
+  const handleOpenInstalledInWorkshop = useCallback(() => {
+    if (!lastInstalledProject) return;
+    const typeSegment = lastInstalledProject.type === 'agent' ? 'agents' : lastInstalledProject.type === 'agency' ? 'agencies' : 'commands';
+    navigate(`/projects/${lastInstalledProject.id}/harness/workshop/${typeSegment}`);
+  }, [lastInstalledProject, navigate]);
 
   return (
     <div style={detailSectionStyle}>
@@ -199,13 +225,9 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
               Abrir no projeto
             </Button>
           )}
-          <Button size="sm" variant="default" onClick={handleCopyToProject}>
-            <Icon name="Copy" size="sm" />
-            Copiar para projeto
-          </Button>
-          <Button size="sm" variant="ghost" disabled>
+          <Button size="sm" variant="primary" onClick={handleInstallToProject}>
             <Icon name="Download" size="sm" />
-            Exportar
+            Instalar no projeto
           </Button>
           <Button size="sm" variant="ghost" disabled>
             <Icon name="Market" size="sm" />
@@ -214,11 +236,21 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
         </div>
       </div>
 
+      {lastInstalledProject && (
+        <div style={installSuccessCardStyle}>
+          <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
+          <span style={{ flex: 1 }}>Instalado com sucesso. Agora é uma instância independente do projeto.</span>
+          <Button size="sm" variant="ghost" onClick={handleOpenInstalledInWorkshop} style={{ flexShrink: 0 }}>
+            Abrir no Workshop →
+          </Button>
+        </div>
+      )}
+
       {copyTarget && (
         <ProjectPickerDialog
-          title="Copiar para projeto"
-          description={`Selecione o projeto de destino para copiar este ${typeLabel(copyTarget.type)}.`}
-          onSelect={handleCopyConfirm}
+          title="Instalar no projeto"
+          description={`Selecione o projeto de destino para instalar este ${typeLabel(copyTarget.type)}. Uma cópia independente será criada no projeto selecionado.`}
+          onSelect={handleInstallConfirm}
           onClose={() => setCopyTarget(null)}
           isPending={copyPending}
         />
