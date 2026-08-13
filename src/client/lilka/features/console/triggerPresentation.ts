@@ -7,6 +7,8 @@ export type TriggerPresentationType = TriggerType;
 const TYPE_ORDER: TriggerPresentationType[] = [
   TriggerType.FILE_WATCH,
   TriggerType.CRON,
+  TriggerType.IDLE,
+  TriggerType.AGENCY_TASK_COMPLETE,
   TriggerType.RECORDING_COMPLETE,
   TriggerType.CONVERSATION_END,
   TriggerType.TASK_COMPLETE,
@@ -41,13 +43,23 @@ export function isSystemEventTriggerType(type: string): boolean {
 }
 
 export function isEditableTriggerType(type: string): boolean {
-  return type === TriggerType.FILE_WATCH || type === TriggerType.CRON || type === TriggerType.RECORDING_COMPLETE;
+  return (
+    type === TriggerType.FILE_WATCH ||
+    type === TriggerType.CRON ||
+    type === TriggerType.RECORDING_COMPLETE ||
+    type === TriggerType.IDLE ||
+    type === TriggerType.AGENCY_TASK_COMPLETE
+  );
 }
 
 export function triggerTypeLabel(type: string): string {
   switch (type) {
     case TriggerType.CRON:
       return 'Cron';
+    case TriggerType.IDLE:
+      return 'Inatividade';
+    case TriggerType.AGENCY_TASK_COMPLETE:
+      return 'Task de agência';
     case TriggerType.RECORDING_COMPLETE:
       return 'Gravação finalizada';
     case TriggerType.CONVERSATION_END:
@@ -69,6 +81,10 @@ export function triggerTypeIcon(type: string): IconName {
   switch (type) {
     case TriggerType.CRON:
       return 'Clock';
+    case TriggerType.IDLE:
+      return 'Moon';
+    case TriggerType.AGENCY_TASK_COMPLETE:
+      return 'Layers';
     case TriggerType.RECORDING_COMPLETE:
       return 'Film';
     case TriggerType.CONVERSATION_END:
@@ -126,6 +142,34 @@ export function getTriggerIssues(trigger: TriggerResponse, lookup: TriggerTarget
       issues.push({ severity: 'warning', message: 'Conversa vinculada sem agente explícito — o agente será resolvido na execução.' });
     }
 
+    return issues;
+  }
+
+  if (trigger.type === TriggerType.IDLE) {
+    if (!trigger.idleDuration?.trim()) {
+      issues.push({ severity: 'error', message: 'Tempo de inatividade não definido.' });
+    } else if (!/^\d+[mhd]$/.test(trigger.idleDuration)) {
+      issues.push({ severity: 'error', message: 'Formato de duração inválido (use 30m, 2h, ou 1d).' });
+    }
+    if (!trigger.agencyId) {
+      issues.push({ severity: 'error', message: 'Nenhuma agência vinculada.' });
+    } else if (!lookup.agencyNameById.has(trigger.agencyId)) {
+      issues.push({ severity: 'error', message: 'Agência vinculada não encontrada.' });
+    }
+    return issues;
+  }
+
+  if (trigger.type === TriggerType.AGENCY_TASK_COMPLETE) {
+    if (!trigger.sourceAgencyId) {
+      issues.push({ severity: 'error', message: 'Nenhuma agência monitorada definida.' });
+    } else if (!lookup.agencyNameById.has(trigger.sourceAgencyId)) {
+      issues.push({ severity: 'error', message: 'Agência monitorada não encontrada.' });
+    }
+    if (!trigger.agencyId) {
+      issues.push({ severity: 'error', message: 'Nenhuma agência executada definida.' });
+    } else if (!lookup.agencyNameById.has(trigger.agencyId)) {
+      issues.push({ severity: 'error', message: 'Agência executada não encontrada.' });
+    }
     return issues;
   }
 
@@ -214,6 +258,8 @@ export function triggerTargetLabel(trigger: TriggerResponse, lookup: TriggerTarg
 export function triggerDescription(
   trigger: Pick<TriggerResponse, 'type' | 'cronExpression' | 'folderPath' | 'watchForAdditions' | 'watchForModifications'>,
 ): string {
+  if (trigger.type === TriggerType.IDLE) return `Sem mensagens por ${(trigger as TriggerResponse).idleDuration ?? 'tempo não definido'}`;
+  if (trigger.type === TriggerType.AGENCY_TASK_COMPLETE) return 'Quando task da agência monitorada finalizar';
   if (trigger.type === TriggerType.RECORDING_COMPLETE) return 'Ao finalizar e salvar uma gravação';
   if (trigger.type === TriggerType.CONVERSATION_END) return 'Quando uma conversa termina';
   if (trigger.type === TriggerType.TASK_COMPLETE) return 'Quando uma tarefa é concluída';
@@ -243,6 +289,8 @@ export function groupTriggersByType(triggers: TriggerResponse[]): Array<{ type: 
 
 export function requiredAgencyFieldHint(type: string): string {
   if (type === TriggerType.CRON) return 'Obrigatório para agência; agente ou conversa também são aceitos.';
+  if (type === TriggerType.IDLE) return 'Agência que será executada após o tempo de inatividade.';
+  if (type === TriggerType.AGENCY_TASK_COMPLETE) return 'Agência que será executada quando a agência monitorada completar uma task.';
   if (isEventTriggerType(type)) return 'Obrigatório agência ou agente.';
   return 'Obrigatório';
 }

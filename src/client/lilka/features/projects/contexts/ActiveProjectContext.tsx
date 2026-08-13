@@ -4,7 +4,7 @@ import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { useProjectSync } from '../sync/useProjectSync';
-import { filterLinkedEntities, type ProjectHarnessAgency, type ProjectHarnessAgent, type ProjectScope, type ProjectWithRemoteMeta } from '../types';
+import { type ProjectHarnessAgency, type ProjectHarnessAgent, type ProjectScope, type ProjectWithRemoteMeta } from '../types';
 
 function ActiveProjectTeamSync({ projectId, enabled }: { projectId: string; enabled: boolean }) {
   useProjectSync(projectId, { enabled, pullOnMount: true });
@@ -18,6 +18,8 @@ type ActiveProjectContextValue = {
   remoteId: string | null;
   isShared: boolean;
   isLoading: boolean;
+  isProjectLoading: boolean;
+  isEntitiesLoading: boolean;
   isError: boolean;
   error: Error | null;
   refetch: () => void;
@@ -49,21 +51,33 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
   const { projectId = '' } = useParams<{ projectId: string }>();
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const syncStateQuery = trpc.projectRouter.getProjectSyncState.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
 
   const project = (projectQuery.data ?? null) as ProjectWithRemoteMeta | null;
+
+  // Stabilize array references to avoid unnecessary deep comparisons in TanStack Query on every render.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional serialized-key dependency for referential stability
+  const linkedAgentIds = useMemo(() => project?.linkedAgentIds ?? [], [project?.linkedAgentIds?.join(',')]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional serialized-key dependency for referential stability
+  const linkedAgencyIds = useMemo(() => project?.linkedAgencyIds ?? [], [project?.linkedAgencyIds?.join(',')]);
+
+  const agentsByIdsQuery = trpc.agentRouter.queryAgentsByIds.useQuery({ ids: linkedAgentIds }, { enabled: linkedAgentIds.length > 0, staleTime: 30_000 });
+  const agenciesByIdsQuery = trpc.agencyRouter.queryAgenciesByIds.useQuery(
+    { ids: linkedAgencyIds },
+    { enabled: linkedAgencyIds.length > 0, staleTime: 30_000 },
+  );
+
   const remoteId = syncStateQuery.data?.remoteId ?? null;
   const isShared = Boolean(remoteId && syncStateQuery.data?.syncEnabled);
 
   const scope = useMemo((): ProjectScope | null => {
     if (!project || !projectId) return null;
-    const agentIds = project.linkedAgentIds ?? [];
-    const agencyIds = project.linkedAgencyIds ?? [];
-    const linkedAgents = filterLinkedEntities((agentsQuery.data ?? []) as AgentResponse[], agentIds).map(toHarnessAgent);
-    const linkedAgencies = filterLinkedEntities((agenciesQuery.data ?? []) as AgencyResponse[], agencyIds).map(toHarnessAgency);
+    const linkedAgents = ((agentsByIdsQuery.data ?? []) as AgentResponse[]).map(toHarnessAgent);
+    const linkedAgencies = ((agenciesByIdsQuery.data ?? []) as AgencyResponse[]).map(toHarnessAgency);
     return { projectId, project: { ...project, remoteId }, linkedAgents, linkedAgencies, remoteId, isShared };
-  }, [agenciesQuery.data, agentsQuery.data, isShared, project, projectId, remoteId]);
+  }, [agenciesByIdsQuery.data, agentsByIdsQuery.data, isShared, project, projectId, remoteId]);
+
+  const isProjectLoading = projectQuery.isLoading || syncStateQuery.isLoading;
+  const isEntitiesLoading = (linkedAgentIds.length > 0 && agentsByIdsQuery.isLoading) || (linkedAgencyIds.length > 0 && agenciesByIdsQuery.isLoading);
 
   const value = useMemo(
     (): ActiveProjectContextValue => ({
@@ -72,17 +86,19 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
       scope,
       remoteId,
       isShared,
-      isLoading: projectQuery.isLoading || syncStateQuery.isLoading || agentsQuery.isLoading || agenciesQuery.isLoading,
+      isLoading: isProjectLoading || isEntitiesLoading,
+      isProjectLoading,
+      isEntitiesLoading,
       isError: projectQuery.isError || syncStateQuery.isError,
       error: (projectQuery.error as Error | null) ?? (syncStateQuery.error as Error | null),
       refetch: () => {
         void projectQuery.refetch();
         void syncStateQuery.refetch();
-        void agentsQuery.refetch();
-        void agenciesQuery.refetch();
+        void agentsByIdsQuery.refetch();
+        void agenciesByIdsQuery.refetch();
       },
     }),
-    [agenciesQuery, agentsQuery, isShared, project, projectId, projectQuery, remoteId, scope, syncStateQuery],
+    [agenciesByIdsQuery, agentsByIdsQuery, isEntitiesLoading, isProjectLoading, isShared, project, projectId, projectQuery, remoteId, scope, syncStateQuery],
   );
 
   return (

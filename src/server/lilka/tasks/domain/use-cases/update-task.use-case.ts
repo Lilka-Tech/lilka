@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { FireAgencyTaskCompleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-agency-task-complete-trigger.use-case';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
@@ -14,6 +15,7 @@ export class UpdateTaskUseCase {
     @InjectPinoLogger(UpdateTaskUseCase.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly fireEventTrigger?: FireEventTriggerUseCase,
+    @Optional() private readonly fireAgencyTaskCompleteTrigger?: FireAgencyTaskCompleteTriggerUseCase,
   ) {}
 
   async execute(data: UpdateTaskInput): Promise<TaskEntity | null> {
@@ -25,6 +27,9 @@ export class UpdateTaskUseCase {
       } else {
         if (data.status === TaskStatus.COMPLETED) {
           this.fireEventTrigger?.execute(TriggerType.TASK_COMPLETE, `Task ${task.id} completed.`).catch(() => {});
+          if (task.agencyId) {
+            this.fireAgencyTaskCompleteTrigger?.execute(task.agencyId, `Task ${task.id} from agency ${task.agencyId} completed.`).catch(() => {});
+          }
         }
       }
       this.logger.info(`completed`);

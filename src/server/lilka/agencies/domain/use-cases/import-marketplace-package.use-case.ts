@@ -9,6 +9,7 @@ import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import { CreateAgencyUseCase } from './create-agency.use-case';
 
 type MarketplacePackageAgent = {
@@ -19,6 +20,7 @@ type MarketplacePackageAgent = {
   topP?: number | null;
   presencePenalty?: number | null;
   frequencyPenalty?: number | null;
+  executionSequence?: ExecutionBackendEntry[];
   modelPolicy?: {
     requirements?: { supportsTools?: boolean; supportsStreaming?: boolean; minimumContextWindow?: number };
     preferences?: Array<{ family: string }>;
@@ -194,6 +196,7 @@ export class ImportMarketplacePackageUseCase {
       topP: agentDef.topP ?? null,
       presencePenalty: agentDef.presencePenalty ?? null,
       frequencyPenalty: agentDef.frequencyPenalty ?? 0,
+      ...(agentDef.executionSequence?.length ? { executionSequence: agentDef.executionSequence } : {}),
       ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
     });
     return created.id;

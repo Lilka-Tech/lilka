@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
@@ -11,6 +12,7 @@ type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
   acpProviderId?: string | null;
   fallbackAcpProviderIds?: UUID[];
+  executionSequence?: ExecutionBackendEntry[];
 };
 
 @Injectable()
@@ -27,7 +29,7 @@ export class CreateAgentUseCase {
   async execute(data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Creating agent with name ${data.name}`);
 
-    const normalizedData = this.normalizeAcpAgent(data);
+    const normalizedData = this.normalizeExecutionData(data);
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,
@@ -45,21 +47,54 @@ export class CreateAgentUseCase {
   }
 
   /**
-   * ACP is an execution backend, not an agent "owner": the agent's prompt, tools, skills and
-   * memory are always the Lilka agent's own. The only thing that never applies to ACP agents is
-   * the Lilka model selector (`model`/`fallbackModelIds`) — for ACP, "model" only exists (when
-   * the ACP itself exposes it) as a dynamic ACP option stored in `acpOptions`.
+   * When the new `executionSequence` field is provided, derive `AgentType` from its
+   * contents. Also populate the legacy fields (`model`, `acpProvider`, fallbacks) for
+   * backward compatibility until they are removed in the cleanup phase.
+   *
+   * When `executionSequence` is NOT provided (legacy callers), convert the old-style
+   * fields into an `executionSequence` so the unified field is always populated.
    */
-  private normalizeAcpAgent(data: AgentMutationData): AgentMutationData {
-    const usesExternalAcp = data.type === AgentType.ACP || Boolean(data.acpCommand) || Boolean(data.acpProviderId);
-    if (!usesExternalAcp) return data;
+  private normalizeExecutionData(data: AgentMutationData): AgentMutationData {
+    if (data.executionSequence && data.executionSequence.length > 0) {
+      // Derive AgentType from the sequence contents
+      const hasAcp = data.executionSequence.some((e) => e.type === 'acp');
+      const derivedType = hasAcp ? AgentType.ACP : AgentType.INTERNAL;
+
+      // Populate legacy fields from the sequence for backward compat
+      const acpEntries = data.executionSequence.filter((e) => e.type === 'acp');
+      const modelEntries = data.executionSequence.filter((e) => e.type === 'model');
+
+      return {
+        ...data,
+        type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : derivedType,
+        modelId: modelEntries[0]?.id ?? null,
+        fallbackModelIds: modelEntries.slice(1).map((e) => e.id),
+        acpProviderId: acpEntries[0]?.id ?? null,
+        fallbackAcpProviderIds: acpEntries.slice(1).map((e) => e.id),
+      };
+    }
+
+    // Legacy path: build executionSequence from old fields
+    const sequence: ExecutionBackendEntry[] = [];
+    const isAcpIntent = data.type === AgentType.ACP || Boolean(data.acpProviderId);
+
+    if (isAcpIntent) {
+      if (data.acpProviderId) sequence.push({ type: 'acp', id: data.acpProviderId as UUID });
+      for (const id of data.fallbackAcpProviderIds ?? []) {
+        if (id) sequence.push({ type: 'acp', id });
+      }
+    }
+
+    if (data.modelId) {
+      sequence.push({ type: 'model', id: data.modelId as UUID });
+      for (const id of (data.fallbackModelIds ?? []).filter(Boolean) as UUID[]) {
+        if (id) sequence.push({ type: 'model', id });
+      }
+    }
 
     return {
       ...data,
-      type: AgentType.ACP,
-      model: null,
-      modelId: null,
-      fallbackModelIds: [],
+      executionSequence: sequence,
     };
   }
 }

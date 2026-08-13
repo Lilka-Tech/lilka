@@ -67,7 +67,33 @@ const EventCreateSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-export const CreateTriggerSchema = z.discriminatedUnion('type', [FileWatchCreateSchema, CronCreateSchema, EventCreateSchema]);
+const IdleCreateSchema = z.object({
+  type: z.literal(TriggerType.IDLE),
+  name: z.string().min(1).optional(),
+  idleDuration: z
+    .string()
+    .min(1)
+    .regex(/^\d+[mhd]$/, { message: 'Duration must match format like 30m, 2h, or 1d' }),
+  agencyId: z.uuid(),
+  isActive: z.boolean().default(true),
+  runOnce: z.boolean().default(false),
+});
+
+const AgencyTaskCompleteCreateSchema = z.object({
+  type: z.literal(TriggerType.AGENCY_TASK_COMPLETE),
+  name: z.string().min(1).optional(),
+  sourceAgencyId: z.uuid(),
+  agencyId: z.uuid(),
+  isActive: z.boolean().default(true),
+});
+
+export const CreateTriggerSchema = z.discriminatedUnion('type', [
+  FileWatchCreateSchema,
+  CronCreateSchema,
+  EventCreateSchema,
+  IdleCreateSchema,
+  AgencyTaskCompleteCreateSchema,
+]);
 
 export const UpdateTriggerSchema = z
   .object({
@@ -86,6 +112,12 @@ export const UpdateTriggerSchema = z
     conversationId: z.uuid().nullable().optional(),
     resumePrompt: z.string().nullable().optional(),
     runOnce: z.boolean().optional(),
+    idleDuration: z
+      .string()
+      .regex(/^\d+[mhd]$/, { message: 'Duration must match format like 30m, 2h, or 1d' })
+      .nullable()
+      .optional(),
+    sourceAgencyId: z.uuid().nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.type === TriggerType.CRON && data.cronExpression === undefined) {
@@ -100,6 +132,20 @@ export const UpdateTriggerSchema = z
         code: z.ZodIssueCode.custom,
         message: 'folderPath is required when type is file-watch',
         path: ['folderPath'],
+      });
+    }
+    if (data.type === TriggerType.IDLE && !data.idleDuration) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'idleDuration is required when type is idle',
+        path: ['idleDuration'],
+      });
+    }
+    if (data.type === TriggerType.AGENCY_TASK_COMPLETE && !data.sourceAgencyId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'sourceAgencyId is required when type is agency-task-complete',
+        path: ['sourceAgencyId'],
       });
     }
   });
@@ -126,6 +172,8 @@ export const TriggerResponseSchema = z.object({
   conversationId: z.string().nullable().optional(),
   resumePrompt: z.string().nullable().optional(),
   runOnce: z.boolean(),
+  idleDuration: z.string().nullable().optional(),
+  sourceAgencyId: z.string().nullable().optional(),
 });
 
 export const TriggerListResponseSchema = TriggerResponseSchema.array();
@@ -153,6 +201,8 @@ export function toTriggerResponse(entity: TriggerEntity): TriggerResponse {
     conversationId: entity.conversationId ?? null,
     resumePrompt: entity.resumePrompt ?? null,
     runOnce: entity.runOnce,
+    idleDuration: entity.idleDuration ?? null,
+    sourceAgencyId: entity.sourceAgencyId ?? null,
   };
 }
 

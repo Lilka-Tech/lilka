@@ -95,7 +95,7 @@ function writeStoredActiveAgency(projectId: string, agencyId: string): void {
 export function ProjectAgenciesPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { projectId, scope, isLoading } = useActiveProject();
+  const { projectId, scope, isLoading, isProjectLoading, isEntitiesLoading } = useActiveProject();
   const { toast, hideToast } = useToast();
   const { agenciesSidebarHidden } = useWorkspaceChrome();
 
@@ -189,7 +189,7 @@ export function ProjectAgenciesPage() {
     return linkedAgencies.filter((a) => a.name.toLowerCase().includes(term));
   }, [linkedAgencies, search]);
 
-  if (isLoading) {
+  if (isProjectLoading) {
     return (
       <WorkspaceShell>
         <div style={{ ...mainStyle, alignItems: 'center', justifyContent: 'center' }}>
@@ -221,7 +221,7 @@ export function ProjectAgenciesPage() {
         <ResourceExplorer
           title="Agências"
           icon="Agency"
-          count={filteredAgencies.length}
+          count={isEntitiesLoading ? undefined : filteredAgencies.length}
           searchPlaceholder="Buscar agência..."
           search={search}
           onSearchChange={setSearch}
@@ -229,7 +229,13 @@ export function ProjectAgenciesPage() {
           createLabel="Vincular agência"
           ariaLabel="Lista de agências do projeto"
         >
-          {filteredAgencies.length === 0 && !search.trim() ? (
+          {isEntitiesLoading ? (
+            <div style={{ padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: 8 }} role="status" aria-label="Carregando agências">
+              {[1, 2, 3].map((i) => (
+                <div key={i} style={{ height: 40, borderRadius: 6, background: 'var(--lk-bg-2)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+              ))}
+            </div>
+          ) : filteredAgencies.length === 0 && !search.trim() ? (
             <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência vinculada ao projeto.</div>
           ) : filteredAgencies.length === 0 ? (
             <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência encontrada para "{search}".</div>
@@ -253,7 +259,11 @@ export function ProjectAgenciesPage() {
       {/* Column 3 — Content area */}
       <main style={mainStyle} aria-label="Monitoramento de tasks das agências">
         <h1 className="lk-sr-only">Agências · {scope?.project.name ?? 'Projeto'}</h1>
-        {linkedAgencies.length === 0 ? (
+        {isEntitiesLoading && linkedAgencies.length === 0 ? (
+          <div style={emptyStyle}>
+            <EmptyState icon="Refresh" title="Carregando agências" description="Preparando workflows vinculados ao projeto." density="fill" role="status" />
+          </div>
+        ) : linkedAgencies.length === 0 ? (
           <div style={emptyStyle}>
             <EmptyState
               icon="Agency"

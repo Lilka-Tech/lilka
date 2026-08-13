@@ -50,4 +50,10 @@ export class TriggerEntity {
 
   @Column({ default: false })
   runOnce!: boolean;
+
+  @Column({ nullable: true })
+  idleDuration!: string | null;
+
+  @Column({ nullable: true })
+  sourceAgencyId!: string | null;
 }

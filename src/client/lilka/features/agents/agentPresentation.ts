@@ -5,7 +5,12 @@ const SYSTEM_AGENT_NAMES = new Set<string>();
 
 export type AgentSidebarGroupId = 'user' | 'acp' | 'system';
 
-export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'emoji' | 'type' | 'acpCommand' | 'acpProvider' | 'model' | 'displayName'>;
+export type AgentSidebarItem = Pick<
+  AgentResponse,
+  'id' | 'name' | 'description' | 'emoji' | 'type' | 'acpCommand' | 'acpProvider' | 'model' | 'displayName'
+> & {
+  executionSequence?: Array<{ type: string; id: string; name: string; command?: string; provider?: { id: string; name: string } | null }>;
+};
 
 export function getAgentListLabel(agent: Pick<AgentResponse, 'name' | 'displayName'>): string {
   return agent.displayName ?? agent.name;
@@ -17,7 +22,15 @@ export function getAgentListLabel(agent: Pick<AgentResponse, 'name' | 'displayNa
  * selector (`ModelEntity`/`ProviderEntity`): when the ACP itself exposes a model choice, it's a
  * dynamic ACP option configured on the agent edit screen (see `AgentResponse.acpOptions`).
  */
-export function isAcpAgent(agent: { type?: string; acpCommand?: string | null; acpProvider?: { id: string } | null }): boolean {
+export function isAcpAgent(agent: {
+  type?: string;
+  acpCommand?: string | null;
+  acpProvider?: { id: string } | null;
+  executionSequence?: Array<{ type: string }> | null;
+}): boolean {
+  if (agent.executionSequence && agent.executionSequence.length > 0) {
+    return agent.executionSequence[0].type === 'acp';
+  }
   return agent.type === 'acp' || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
 }
 
@@ -38,7 +51,12 @@ export function toShortAgentId(agentId: string): string {
 }
 
 /** Label for execution column: ACP provider name for ACP agents, model name for LLM agents. */
-export function getAgentExecutionLabel(agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'>): string {
+export function getAgentExecutionLabel(
+  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & { executionSequence?: Array<{ type: string; name: string }> | null },
+): string {
+  if (agent.executionSequence && agent.executionSequence.length > 0) {
+    return agent.executionSequence[0].name || (agent.executionSequence[0].type === 'acp' ? 'ACP externo' : 'Sem modelo');
+  }
   if (isAcpAgent(agent)) {
     if (agent.acpProvider?.name) return agent.acpProvider.name;
     const command = agent.acpCommand?.trim();
@@ -53,7 +71,12 @@ export function getAgentExecutionLabel(agent: Pick<AgentResponse, 'type' | 'acpC
 }
 
 /** Whether missing model is a real configuration problem (LLM agents only). */
-export function isMissingLlmModel(agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'>): boolean {
+export function isMissingLlmModel(
+  agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & { executionSequence?: Array<{ type: string }> | null },
+): boolean {
+  if (agent.executionSequence !== undefined && agent.executionSequence !== null) {
+    return agent.executionSequence.length === 0;
+  }
   const modelName = typeof agent.model?.name === 'string' ? agent.model.name.trim() : '';
   return !isAcpAgent(agent) && !modelName;
 }

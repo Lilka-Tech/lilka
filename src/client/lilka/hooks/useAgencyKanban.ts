@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { buildColumns, computeMetrics, type TaskLike, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { buildColumns, computeMetrics, type TaskLike, upsertTaskCache, AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { trpc } from '@/client/lilka/service';
@@ -44,7 +44,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const utils = trpc.useUtils();
 
   // --- Queries ---
-  const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery({ agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: false });
+  const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: false });
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
@@ -66,7 +66,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const deleteMutation = trpc.taskRouter.deleteTask.useMutation({
     onSuccess: (task) => {
       if (task) {
-        utils.taskRouter.queryTasksByAgency.setData({ agencyId }, (old) => {
+        utils.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
           const current = (old ?? []) as TaskLike[];
           return current.filter((currentTask) => currentTask.id !== task.id) as never;
         });

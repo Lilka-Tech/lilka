@@ -245,10 +245,18 @@ export class AgentRepositoryAdapter implements AgentRepository {
       for (const entry of agent.executionSequence ?? []) {
         if (entry.type === 'model') {
           const entity = modelById.get(entry.id);
-          if (entity) resolved.push({ type: 'model', id: entry.id, entity });
+          if (entity) {
+            resolved.push({ type: 'model', id: entry.id, entity });
+          } else {
+            this.logger.warn(`Agent ${agent.id}: model ${entry.id} referenced in executionSequence no longer exists, skipping`);
+          }
         } else if (entry.type === 'acp') {
           const entity = acpById.get(entry.id);
-          if (entity) resolved.push({ type: 'acp', id: entry.id, entity });
+          if (entity) {
+            resolved.push({ type: 'acp', id: entry.id, entity });
+          } else {
+            this.logger.warn(`Agent ${agent.id}: ACP provider ${entry.id} referenced in executionSequence no longer exists, skipping`);
+          }
         }
       }
       agent.resolvedExecutionSequence = resolved;

@@ -2,13 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
+import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
+import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type {
   LocalAttachmentRef,
   MessageStreamChunk,
@@ -89,6 +92,8 @@ export class GenerateConversationStreamUseCase {
     const partialStreamParts: StoredStreamPart[] = [];
     let assistantPersisted = false;
     let titlePromise: Promise<string | null> | null = null;
+    /** Tracks the model entity that was actually used for cost calculation (ISSUE 1). */
+    let usedModelEntity: ModelEntity | null | undefined;
 
     const agent = await this.agentService.queryAgentById(input.agentId);
     this.logger.info(
@@ -101,6 +106,11 @@ export class GenerateConversationStreamUseCase {
       yield { type: 'conversation-created', conversationId };
     }
     const conversation = await this.conversationService.touch(conversationId);
+
+    // Reset idle timers on every chat message (not agency/task executions)
+    if (conversation.kind !== ConversationKind.AGENCY) {
+      this.resetIdleTimers();
+    }
 
     const [resolvedPrompt, attachmentParts, userSettings] = await Promise.all([
       this.promptDirectiveResolver.resolve(input.userPrompt, (conversation.projectId ?? input.projectId) as UUID | null | undefined),
@@ -138,14 +148,12 @@ export class GenerateConversationStreamUseCase {
         abortSignal: input.abortSignal,
       });
     }
-    const isAcpAgent = agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
+    const executionSequence = agent.resolvedExecutionSequence ?? [];
+    const isAcpAgent = executionSequence.length > 0 && executionSequence[0].type === 'acp';
     let history = activeContextHistory;
     let conversationContext: string | undefined;
 
-    // Memory context is built for every agent, ACP included — ACP is an execution backend, not a
-    // memory boundary. Only the model-bound context strategy (sliding window/compaction, which
-    // needs `agent.model.contextWindow` for token budgeting) stays conditional on having a Lilka
-    // model, since ACP agents manage their own context window.
+    // Memory context is built for every agent, regardless of backend type.
     const memoryContext = await this.memoryContext.buildContext({
       agentId: input.agentId,
       projectId: conversation.projectId ?? input.projectId ?? null,
@@ -154,22 +162,32 @@ export class GenerateConversationStreamUseCase {
       query: input.userPrompt,
     });
 
-    if (!isAcpAgent && agent.model) {
+    // Context preparation: use the first model in the sequence for sliding window/compaction.
+    // KNOWN LIMITATION: If the first model fails and fallback switches to a different model or ACP,
+    // the pre-prepared context may be sized for the wrong context window. This is acceptable because:
+    // 1. Most sequences have same-size models or ACP-only entries.
+    // 2. Deferring context prep into the fallback loop would require re-preparing history per attempt,
+    //    which is expensive and complicates streaming setup.
+    // If no model entry exists, ACP manages its own context window — use raw history.
+    const firstModelEntry = executionSequence.find((e): e is Extract<typeof e, { type: 'model' }> => e.type === 'model');
+    const firstModelEntity = firstModelEntry?.entity;
+
+    if (firstModelEntity && !isAcpAgent) {
       const preparedContext = await this.prepareConversationContext.execute({
         conversationId,
         strategy: agent.contextStrategy,
         history: activeContextHistory,
         currentPrompt: parsedPrompt,
-        model: agent.model,
+        model: firstModelEntity,
         contextOverhead: [memoryContext],
       });
       history = preparedContext.history;
       conversationContext = preparedContext.conversationContext;
-    } else if (agent.model) {
+    } else if (firstModelEntity) {
       history = this.historyWindow.bound({
         history: activeContextHistory,
         currentPrompt: parsedPrompt,
-        model: agent.model,
+        model: firstModelEntity,
       });
     }
 
@@ -186,136 +204,148 @@ export class GenerateConversationStreamUseCase {
     );
 
     try {
-      if (isAcpAgent) {
-        const { skills } = await this.capabilityResolver.resolve(input.agentId, conversation.projectId ?? input.projectId);
+      // --- Unified execution sequence loop ---
+      // Fallback through legacy fields if executionSequence is empty (backward compat)
+      if (executionSequence.length === 0) {
+        // Legacy path: use old isAcpAgent detection and old resolution
+        const legacyIsAcp = agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
+        if (legacyIsAcp) {
+          const { skills } = await this.capabilityResolver.resolve(input.agentId, conversation.projectId ?? input.projectId);
+          const acpProviders = this.resolveAcpProviderSequence(agent);
+          if (acpProviders.length === 0) throw new Error(`Agent ${agent.id} has no execution backend configured`);
 
-        // Build ACP provider sequence: primary + fallbacks
-        const acpProviders = this.resolveAcpProviderSequence(agent);
-
-        if (acpProviders.length === 0) {
-          throw new Error(`Agent ${agent.id} has no ACP provider configured`);
+          resultStream = this.acpStream.generateStream({
+            agent,
+            history,
+            userPrompt: input.userPrompt,
+            workspaceCwd: input.context?.currentPath,
+            abortSignal: input.abortSignal,
+            skills,
+            permittedMcps: this.resolvePermittedMcps(agent),
+            memoryContext,
+            acpCommand: acpProviders[0].command,
+            acpArgs: acpProviders[0].args?.length ? JSON.stringify(acpProviders[0].args) : null,
+            acpEnv: acpProviders[0].envData ? JSON.stringify(acpProviders[0].envData) : null,
+          });
+        } else if (agent.model) {
+          usedModelEntity = agent.model;
+          resultStream = this.aiContract.generateStream({
+            agent: { ...agent, systemPrompt },
+            userSettings,
+            parsedPrompt,
+            history,
+            model: agent.model,
+            context: input.context,
+            memoryContext,
+            conversationContext,
+            projectId: conversation.projectId ?? input.projectId,
+            abortSignal: input.abortSignal,
+            conversationId,
+            agentId: input.agentId,
+          });
+        } else {
+          throw new Error(`Agent ${agent.id} has no execution backend configured`);
         }
-
-        let lastAcpError: unknown;
+      } else {
+        // New unified path: iterate the execution sequence
+        const { skills } = await this.capabilityResolver.resolve(input.agentId, conversation.projectId ?? input.projectId);
+        let lastError: unknown;
         let warmConnection: ReturnType<AcpWarmSessionService['acquire']> | undefined;
-        let warmSessionHeld = false;
-        if (input.warmSessionId) {
+
+        // Warm session only applies to the first entry if it's ACP
+        if (input.warmSessionId && executionSequence[0].type === 'acp') {
           try {
             warmConnection = this.acpWarmSession.acquire(input.warmSessionId);
-            warmSessionHeld = true;
           } catch (error) {
             this.logger.warn(`ACP warm session unavailable, falling back to ephemeral spawn: ${this.errorMessage(error)}`);
           }
         }
 
         try {
-          for (const [acpIndex, acpProvider] of acpProviders.entries()) {
+          for (const [index, entry] of executionSequence.entries()) {
+            // Reset partial state from any previous failed iteration (ISSUE 8)
+            partialText = '';
+            partialStreamParts.length = 0;
+
+            const previousEntry = index > 0 ? executionSequence[index - 1] : undefined;
+            const nextEntry = index < executionSequence.length - 1 ? executionSequence[index + 1] : undefined;
+            const entryName = this.getExecutionEntryName(entry);
+            const previousName = previousEntry ? this.getExecutionEntryName(previousEntry) : undefined;
+
             try {
-              if (acpIndex > 0) {
-                yield { type: 'provider-fallback' as const, from: acpProviders[acpIndex - 1].name, to: acpProvider.name, providerType: 'acp' as const };
+              if (index > 0 && previousName) {
+                yield { type: 'provider-fallback' as const, from: previousName, to: entryName, providerType: entry.type };
               }
-              resultStream = this.acpStream.generateStream({
-                agent,
-                history,
-                userPrompt: input.userPrompt,
-                workspaceCwd: input.context?.currentPath,
-                abortSignal: input.abortSignal,
-                skills,
-                permittedMcps: this.resolvePermittedMcps(agent),
-                memoryContext,
-                acpCommand: acpProvider.command,
-                acpArgs: acpProvider.args?.length ? JSON.stringify(acpProvider.args) : null,
-                acpEnv: acpProvider.envData ? JSON.stringify(acpProvider.envData) : null,
-                connection: warmConnection,
-                keepAlive: Boolean(warmConnection),
-              });
+
+              if (entry.type === 'acp') {
+                resultStream = this.acpStream.generateStream({
+                  agent,
+                  history,
+                  userPrompt: input.userPrompt,
+                  workspaceCwd: input.context?.currentPath,
+                  abortSignal: input.abortSignal,
+                  skills,
+                  permittedMcps: this.resolvePermittedMcps(agent),
+                  memoryContext,
+                  acpCommand: entry.entity.command,
+                  acpArgs: entry.entity.args?.length ? JSON.stringify(entry.entity.args) : null,
+                  acpEnv: entry.entity.envData ? JSON.stringify(entry.entity.envData) : null,
+                  connection: index === 0 ? warmConnection : undefined,
+                  keepAlive: index === 0 && Boolean(warmConnection),
+                });
+              } else {
+                // For the unified sequence, disable internal model fallback (fallbackModels=[])
+                // since the unified sequence is the single source of fallback order.
+                resultStream = this.aiContract.generateStream({
+                  agent: { ...agent, systemPrompt, fallbackModels: [] },
+                  userSettings,
+                  parsedPrompt,
+                  history,
+                  model: entry.entity,
+                  context: input.context,
+                  memoryContext,
+                  conversationContext,
+                  projectId: conversation.projectId ?? input.projectId,
+                  abortSignal: input.abortSignal,
+                  conversationId,
+                  agentId: input.agentId,
+                });
+              }
+
+              // Track which entry actually succeeded for cost calculation
+              usedModelEntity = entry.type === 'model' ? entry.entity : null;
+              // If we got a stream without throwing, break the loop
               break;
             } catch (error) {
-              lastAcpError = error;
-              if (input.warmSessionId && warmSessionHeld) {
+              lastError = error;
+
+              // Invalidate warm session on first ACP failure
+              if (index === 0 && input.warmSessionId && warmConnection) {
                 this.acpWarmSession.invalidate(input.warmSessionId, this.errorMessage(error));
-                warmSessionHeld = false;
                 warmConnection = undefined;
               }
-              if (acpIndex < acpProviders.length - 1 && this.isAcpRetryableError(error)) {
+
+              // Check if we can retry with the next entry
+              const canRetry = nextEntry !== undefined && this.isRetryableError(error, entry.type);
+              if (canRetry) {
                 this.logger.warn(
-                  `[stream:acp-fallback] agent="${agent.name}" failedProvider="${acpProvider.name}" nextProvider="${acpProviders[acpIndex + 1].name}" reason="${error instanceof Error ? error.message : String(error)}"`,
+                  `[stream:unified-fallback] agent="${agent.name}" failedBackend="${entryName}" (${entry.type}) nextBackend="${this.getExecutionEntryName(nextEntry!)}" reason="${this.errorMessage(error)}"`,
                 );
                 continue;
               }
+
               throw error;
             }
           }
 
           if (!resultStream) {
-            throw lastAcpError instanceof Error ? lastAcpError : new Error('All ACP providers failed');
+            throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
           }
-
-          const generation = yield* this.streamCollector.forward(
-            resultStream,
-            (chunk) => {
-              if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error' || chunk.type === 'reasoning-delta') {
-                partialStreamParts.push(chunk as StoredStreamPart);
-              }
-            },
-            (text) => {
-              partialText += text;
-            },
-          );
-
-          if (generation.usage && agent.model) {
-            generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
-              inputTokens: generation.usage.inputTokens,
-              outputTokens: generation.usage.outputTokens,
-              pricePerMTokensIn: agent.model.pricePerMTokensIn,
-              pricePerMTokensOut: agent.model.pricePerMTokensOut,
-            });
-            generation.usage.contextWindow = agent.model.contextWindow ?? undefined;
-          }
-
-          await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
-          assistantPersisted = true;
-
-          this.fireConversationEndTrigger(conversationId);
-
-          await this.conversationService.touch(conversationId);
-
-          const generatedTitle = await titlePromise;
-
-          if (generatedTitle) {
-            yield { type: 'conversation-title-updated', conversationId, title: generatedTitle };
-          }
-
-          this.logger.info(
-            `Generated conversation message stream: ${JSON.stringify({
-              conversationId,
-              textLength: generation.text.length,
-              streamParts: generation.streamParts.length,
-            })}`,
-          );
-
-          return generation.text;
         } finally {
-          if (input.warmSessionId && warmSessionHeld) {
+          if (input.warmSessionId && warmConnection) {
             this.acpWarmSession.releaseAcquire(input.warmSessionId);
           }
         }
-      } else {
-        if (!agent.model) throw new Error(`Agent ${agent.id} has no model configured`);
-        resultStream = this.aiContract.generateStream({
-          agent: { ...agent, systemPrompt },
-          userSettings,
-          parsedPrompt,
-          history,
-          model: agent.model,
-          context: input.context,
-          memoryContext,
-          conversationContext,
-          projectId: conversation.projectId ?? input.projectId,
-          abortSignal: input.abortSignal,
-          conversationId,
-          agentId: input.agentId,
-        });
       }
 
       const generation = yield* this.streamCollector.forward(
@@ -330,20 +360,25 @@ export class GenerateConversationStreamUseCase {
         },
       );
 
-      if (generation.usage && agent.model) {
+      // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path
+      const costModel = usedModelEntity ?? agent.model;
+      if (generation.usage && costModel) {
         generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
           inputTokens: generation.usage.inputTokens,
           outputTokens: generation.usage.outputTokens,
-          pricePerMTokensIn: agent.model.pricePerMTokensIn,
-          pricePerMTokensOut: agent.model.pricePerMTokensOut,
+          pricePerMTokensIn: costModel.pricePerMTokensIn,
+          pricePerMTokensOut: costModel.pricePerMTokensOut,
         });
-        generation.usage.contextWindow = agent.model.contextWindow ?? undefined;
+        generation.usage.contextWindow = costModel.contextWindow ?? undefined;
       }
 
       await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
       assistantPersisted = true;
 
       this.fireConversationEndTrigger(conversationId);
+      if (conversation.kind !== ConversationKind.AGENCY) {
+        this.resetIdleTimers();
+      }
 
       await this.conversationService.touch(conversationId);
 
@@ -433,12 +468,38 @@ export class GenerateConversationStreamUseCase {
     return false;
   }
 
+  private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
+    if (backendType === 'acp') return this.isAcpRetryableError(error);
+    // For model: rate limits, server errors, network failures
+    if (error instanceof Error) {
+      const msg = error.message.toLowerCase();
+      return msg.includes('rate') || msg.includes('429') || msg.includes('503') || msg.includes('500') || msg.includes('timeout') || msg.includes('econnreset');
+    }
+    return false;
+  }
+
+  private getExecutionEntryName(entry: ResolvedExecutionEntry): string {
+    if (entry.type === 'acp') {
+      return entry.entity.name ?? entry.entity.command ?? 'ACP';
+    }
+    return entry.entity.name ?? 'Model';
+  }
+
   private fireConversationEndTrigger(conversationId: UUID): void {
     try {
       const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, { strict: false });
       fireEventTrigger.execute(TriggerType.CONVERSATION_END, `Conversation ${conversationId} completed.`).catch(() => {});
     } catch (error) {
       this.logger.warn(`Conversation end trigger unavailable: ${this.errorMessage(error)}`);
+    }
+  }
+
+  private resetIdleTimers(): void {
+    try {
+      const idleTimerRegistry = this.moduleRef.get(IdleTimerRegistryContract, { strict: false });
+      idleTimerRegistry.resetAll();
+    } catch {
+      // Idle timer registry not available — skip silently
     }
   }
 

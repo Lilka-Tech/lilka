@@ -5,9 +5,9 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
-import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
 const explorerStyle: CSSProperties = {
@@ -306,11 +306,14 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     },
   });
 
-  const handleContextMenu = useCallback((e: React.MouseEvent, id: string, name: string, isProtected: boolean) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setContextMenu({ x: e.clientX, y: e.clientY, id, name, type: resourceType, isProtected });
-  }, [resourceType]);
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setContextMenu({ x: e.clientX, y: e.clientY, id, name, type: resourceType, isProtected });
+    },
+    [resourceType],
+  );
 
   const handleCloseContextMenu = useCallback(() => {
     setContextMenu(null);
@@ -422,13 +425,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
         />
       )}
 
-      {deleteConfirm && (
-        <DeleteConfirmDialog
-          name={deleteConfirm.name}
-          onConfirm={handleConfirmDelete}
-          onCancel={handleCancelDelete}
-        />
-      )}
+      {deleteConfirm && <DeleteConfirmDialog name={deleteConfirm.name} onConfirm={handleConfirmDelete} onCancel={handleCancelDelete} />}
     </aside>
   );
 }
@@ -811,7 +808,7 @@ function ExplorerContextMenu({
         disabled={isProtected}
         onClick={isProtected ? undefined : onDelete}
         onMouseOver={(e) => {
-          if (!isProtected) (e.currentTarget.style.background = 'var(--lk-bg-2)');
+          if (!isProtected) e.currentTarget.style.background = 'var(--lk-bg-2)';
         }}
         onMouseOut={(e) => {
           e.currentTarget.style.background = 'transparent';
@@ -824,15 +821,7 @@ function ExplorerContextMenu({
   );
 }
 
-function DeleteConfirmDialog({
-  name,
-  onConfirm,
-  onCancel,
-}: {
-  name: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
+function DeleteConfirmDialog({ name, onConfirm, onCancel }: { name: string; onConfirm: () => void; onCancel: () => void }) {
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();

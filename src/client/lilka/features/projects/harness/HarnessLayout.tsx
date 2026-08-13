@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -278,6 +278,11 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
 };
 
 function HarnessContentArea({ section, category, toast }: ContentAreaProps) {
+  const [triggerHeaderActions, setTriggerHeaderActions] = useState<ReactNode>(null);
+  const handleRegisterTriggerActions = useCallback((actions: ReactNode | null) => {
+    setTriggerHeaderActions(actions);
+  }, []);
+
   if (!section) {
     const overviewSection = HARNESS_SECTIONS.find((s) => s.id === 'overview');
     if (!overviewSection) return null;
@@ -289,6 +294,14 @@ function HarnessContentArea({ section, category, toast }: ContentAreaProps) {
   }
 
   const description = SECTION_DESCRIPTIONS[section.id];
+
+  if (section.id === 'triggers') {
+    return (
+      <HarnessContentShell section={section} category={category} description={description} headerActions={triggerHeaderActions} flush>
+        <HarnessTriggersContent onRegisterActions={handleRegisterTriggerActions} />
+      </HarnessContentShell>
+    );
+  }
 
   return (
     <HarnessContentShell section={section} category={category} description={description}>
@@ -316,7 +329,7 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
     case 'browser':
       return <HarnessBrowserContent />;
     case 'triggers':
-      return <HarnessTriggersContent />;
+      return null; // Handled directly in HarnessContentArea with flush mode
     case 'general':
       return <HarnessGeneralContent />;
     case 'team':

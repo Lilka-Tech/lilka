@@ -42,6 +42,7 @@ type ChatAgent = {
   description?: string | null;
   emoji?: string | null;
   acpProvider?: { id: string; name: string; command: string; args?: string[]; envData?: Record<string, string> | null } | null;
+  executionSequence?: Array<{ type: string; id: string; name: string; command?: string; provider?: { id: string; name: string } | null }>;
 };
 type ChatAgency = {
   id: string;

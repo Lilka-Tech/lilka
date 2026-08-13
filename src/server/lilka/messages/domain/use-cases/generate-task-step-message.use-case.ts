@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import { isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
@@ -241,9 +242,174 @@ export class GenerateTaskStepMessageUseCase {
     });
 
     try {
-      const isAcpAgent = agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
+      const executionSequence = agent.resolvedExecutionSequence ?? [];
+      const isAcpAgent =
+        executionSequence.length > 0
+          ? executionSequence[0].type === 'acp'
+          : agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
 
-      if (isAcpAgent) {
+      // Track the model entity that actually ran for cost calculation
+      let usedModelEntity: ModelEntity | null | undefined;
+
+      if (executionSequence.length > 0) {
+        // --- Unified execution sequence loop (same pattern as conversation-stream) ---
+        const { skills } = await this.capabilityResolver.resolve(step.agentId as UUID);
+        let lastError: unknown;
+
+        for (const [index, entry] of executionSequence.entries()) {
+          const nextEntry = index < executionSequence.length - 1 ? executionSequence[index + 1] : undefined;
+
+          try {
+            if (entry.type === 'acp') {
+              await this.captureTraceContext(input.taskId, persistedStepId, {
+                systemPrompt,
+                messages: [{ role: 'user', content: taskPrompt }],
+                canonicalMessageIds: [userTaskMessage.id],
+                memoryContext,
+                skills,
+                tools: this.resolvePermittedMcps(agent),
+                modelConfig: {
+                  provider: entry.entity.name,
+                  command: entry.entity.command,
+                  args: entry.entity.args ?? [],
+                  workspaceCwd: input.context?.currentPath ?? null,
+                },
+                workspace: input.context ?? null,
+                attachments: input.attachments ?? [],
+                timestamp: new Date().toISOString(),
+              });
+              resultStream = this.acpStream.generateStream({
+                agent,
+                history: [],
+                userPrompt: taskPrompt,
+                workspaceCwd: input.context?.currentPath,
+                abortSignal: input.abortSignal,
+                skills,
+                permittedMcps: this.resolvePermittedMcps(agent),
+                memoryContext,
+                orchestration: {
+                  canExitSubagency: input.canExitSubagency ?? false,
+                  terminalStep: input.terminalStep ?? false,
+                  postTaskComment: async (commentInput) => {
+                    if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
+                    const comment = await this.taskComments.append({
+                      taskId: input.taskId,
+                      lineageId: input.workspaceLineageId ?? null,
+                      stepId: persistedStepId,
+                      type: commentInput.type,
+                      body: commentInput.body,
+                      evidence: commentInput.evidence,
+                      authorType: 'agent',
+                      authorId: step.agentId,
+                      authorName: agent.name,
+                    });
+                    return { success: true, commentId: comment.id, createdAt: comment.createdAt.toISOString() };
+                  },
+                  listTaskComments: async (commentInput) => {
+                    if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
+                    const page = await this.taskComments.list({
+                      taskId: input.taskId,
+                      lineageId: input.workspaceLineageId ?? undefined,
+                      ...commentInput,
+                    });
+                    return {
+                      comments: page.comments.map((comment) => ({
+                        id: comment.id,
+                        taskId: comment.taskId,
+                        stepId: comment.stepId ?? null,
+                        attempt: comment.attempt ?? null,
+                        type: comment.type,
+                        authorType: comment.authorType,
+                        authorName: comment.authorName ?? null,
+                        body: comment.body,
+                        evidence: comment.evidence ?? [],
+                        createdAt: comment.createdAt.toISOString(),
+                      })),
+                      nextCursor: page.nextCursor,
+                    };
+                  },
+                },
+                acpCommand: entry.entity.command,
+                acpArgs: entry.entity.args?.length ? JSON.stringify(entry.entity.args) : null,
+                acpEnv: entry.entity.envData ? JSON.stringify(entry.entity.envData) : null,
+              });
+            } else {
+              // Model entry
+              usedModelEntity = entry.entity;
+              resultStream = this.aiContract.generateStream({
+                agent: { ...agent, systemPrompt, fallbackModels: [] },
+                userSettings,
+                parsedPrompt,
+                history: [],
+                model: entry.entity,
+                context: input.context,
+                memoryContext,
+                taskId: input.taskId,
+                taskContext: {
+                  taskId: input.taskId,
+                  stepId: step.id ?? null,
+                  agencyId: step.agencyId ?? null,
+                  canExitSubagency: input.canExitSubagency ?? false,
+                  finalStepId: step.finalStepId ?? null,
+                  failStepId: step.failStepId ?? null,
+                  lineageId: input.workspaceLineageId ?? null,
+                  terminalStep: input.terminalStep ?? false,
+                  resolveStepExecutions: input.resolveStepExecutions,
+                },
+                abortSignal: input.abortSignal,
+                streamControls:
+                  input.forceSendTaskHandoff || input.forceTerminalFinish
+                    ? {
+                        toolChoice: 'required',
+                        activeTools: [input.forceTerminalFinish ? 'finish_task_with_status' : 'send_task'],
+                      }
+                    : undefined,
+                onContextReady: async (contextSnapshot) => {
+                  await this.captureTraceContext(input.taskId, persistedStepId, {
+                    ...contextSnapshot,
+                    canonicalMessageIds: [userTaskMessage.id],
+                    memoryContext,
+                    workspace: input.context ?? null,
+                    attachments: input.attachments ?? [],
+                  });
+                  if (persistedStepId) {
+                    try {
+                      await this.updateStepUseCase.execute({
+                        id: persistedStepId,
+                        executionContext: contextSnapshot,
+                      });
+                    } catch (updateErr) {
+                      this.logger.error(`Failed to update execution context for step ${persistedStepId}: ${updateErr}`);
+                    }
+                  }
+                },
+                onStreamPart: async (part, sourceReference, modelAttempt) => {
+                  if (!this.executionTraces) return;
+                  await this.executionTraces.recordGenerationPart(input.taskId, persistedStepId, part, sourceReference, modelAttempt);
+                },
+              });
+            }
+
+            // Stream obtained without throwing — break the fallback loop
+            break;
+          } catch (error) {
+            lastError = error;
+            const canRetry = nextEntry !== undefined && this.isRetryableError(error, entry.type);
+            if (canRetry) {
+              this.logger.warn(
+                `[task-step:unified-fallback] agent="${agent.name}" failedBackend="${entry.type === 'acp' ? entry.entity.name : entry.entity.name}" (${entry.type}) reason="${this.errorMessage(error)}"`,
+              );
+              continue;
+            }
+            throw error;
+          }
+        }
+
+        if (!resultStream) {
+          throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
+        }
+      } else if (isAcpAgent) {
+        // Legacy ACP path (executionSequence is empty)
         const { skills } = await this.capabilityResolver.resolve(step.agentId as UUID);
         const acpProviders = this.resolveAcpProviderSequence(agent);
         if (acpProviders.length === 0) {
@@ -342,13 +508,16 @@ export class GenerateTaskStepMessageUseCase {
           throw lastAcpError instanceof Error ? lastAcpError : new Error('All ACP providers failed');
         }
       } else {
-        if (!model) throw new Error(`Agent ${agent.id} has no model configured`);
+        // Legacy model path (executionSequence is empty)
+        const effectiveModel = model;
+        if (!effectiveModel) throw new Error(`Agent ${agent.id} has no model configured`);
+        usedModelEntity = effectiveModel;
         resultStream = this.aiContract.generateStream({
           agent: { ...agent, systemPrompt },
           userSettings,
           parsedPrompt,
           history: [],
-          model,
+          model: effectiveModel,
           context: input.context,
           memoryContext,
           taskId: input.taskId,
@@ -367,11 +536,6 @@ export class GenerateTaskStepMessageUseCase {
           streamControls:
             input.forceSendTaskHandoff || input.forceTerminalFinish
               ? {
-                  // `activeTools` leaves send_task as the only callable tool, so
-                  // `required` is equivalent to a named choice while also working
-                  // with OpenAI-compatible local servers such as LM Studio.
-                  // Some of those servers reject the named-object form even though
-                  // they support function calling.
                   toolChoice: 'required',
                   activeTools: [input.forceTerminalFinish ? 'finish_task_with_status' : 'send_task'],
                 }
@@ -428,14 +592,16 @@ export class GenerateTaskStepMessageUseCase {
         throw new Error(`Task step "${step.name}" failed: ${message}`);
       }
 
-      if (generation.usage && agent.model) {
+      // Use the model that actually ran for cost calculation
+      const costModel = usedModelEntity ?? agent.model;
+      if (generation.usage && costModel) {
         generation.usage.costUsd = LanguageModelUsageHelper.calculateCost({
           inputTokens: generation.usage.inputTokens,
           outputTokens: generation.usage.outputTokens,
-          pricePerMTokensIn: agent.model.pricePerMTokensIn,
-          pricePerMTokensOut: agent.model.pricePerMTokensOut,
+          pricePerMTokensIn: costModel.pricePerMTokensIn,
+          pricePerMTokensOut: costModel.pricePerMTokensOut,
         });
-        generation.usage.contextWindow = agent.model.contextWindow ?? undefined;
+        generation.usage.contextWindow = costModel.contextWindow ?? undefined;
       }
 
       const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, generation);
@@ -664,6 +830,16 @@ export class GenerateTaskStepMessageUseCase {
         msg.includes('killed') ||
         msg.includes('process')
       );
+    }
+    return false;
+  }
+
+  private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
+    if (backendType === 'acp') return this.isAcpRetryableError(error);
+    // For model: rate limits, server errors, network failures
+    if (error instanceof Error) {
+      const msg = error.message.toLowerCase();
+      return msg.includes('rate') || msg.includes('429') || msg.includes('503') || msg.includes('500') || msg.includes('timeout') || msg.includes('econnreset');
     }
     return false;
   }

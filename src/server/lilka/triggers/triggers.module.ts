@@ -7,16 +7,21 @@ import { CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contrac
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ConversationResumeContract } from './domain/contracts/conversation-resume.contract';
+import { IdleTimerRegistryContract } from './domain/contracts/idle-timer-registry.contract';
+import { IdleTimerTickHandlerContract } from './domain/contracts/idle-timer-tick-handler.contract';
 import { TaskExecutionContract } from './domain/contracts/task-execution.contract';
 import { TriggerRuntimeNotifierContract } from './domain/contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from './domain/entities/trigger.entity';
 import { TriggerRepository } from './domain/repositories/trigger.repository';
+import { IdleTimerManagerService } from './domain/services/idle-timer-manager.service';
 import { ChangeTriggerStatusUseCase } from './domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from './domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from './domain/use-cases/delete-trigger.use-case';
+import { FireAgencyTaskCompleteTriggerUseCase } from './domain/use-cases/fire-agency-task-complete-trigger.use-case';
 import { FireCronTriggerUseCase } from './domain/use-cases/fire-cron-trigger.use-case';
 import { FireEventTriggerUseCase } from './domain/use-cases/fire-event-trigger.use-case';
 import { FireFileWatchTriggerUseCase } from './domain/use-cases/fire-file-watch-trigger.use-case';
+import { FireIdleTriggerUseCase } from './domain/use-cases/fire-idle-trigger.use-case';
 import { QueryTriggerByIdUseCase } from './domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from './domain/use-cases/update-trigger.use-case';
@@ -40,6 +45,9 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
     FireFileWatchTriggerUseCase,
     FireCronTriggerUseCase,
     FireEventTriggerUseCase,
+    FireIdleTriggerUseCase,
+    FireAgencyTaskCompleteTriggerUseCase,
+    IdleTimerManagerService,
     TriggerRuntimeRegistrationAdapter,
     TaskExecutionAdapter,
     ConversationResumeAdapter,
@@ -54,6 +62,14 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
     {
       provide: ConversationResumeContract,
       useClass: ConversationResumeAdapter,
+    },
+    {
+      provide: IdleTimerRegistryContract,
+      useExisting: IdleTimerManagerService,
+    },
+    {
+      provide: IdleTimerTickHandlerContract,
+      useExisting: FireIdleTriggerUseCase,
     },
     {
       provide: FileChangeHandlerContract,
@@ -71,6 +87,8 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
     DeleteTriggerUseCase,
     ChangeTriggerStatusUseCase,
     FireEventTriggerUseCase,
+    FireAgencyTaskCompleteTriggerUseCase,
+    IdleTimerRegistryContract,
     FileChangeHandlerContract,
     CronTickHandlerContract,
   ],

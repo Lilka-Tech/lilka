@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
@@ -10,6 +11,7 @@ type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
   acpProviderId?: string | null;
   fallbackAcpProviderIds?: UUID[] | DeepPartial<UUID[]>;
+  executionSequence?: ExecutionBackendEntry[] | DeepPartial<ExecutionBackendEntry[]>;
 };
 
 @Injectable()
@@ -23,8 +25,7 @@ export class UpdateAgentUseCase {
   async execute(id: UUID, data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    const currentAgent = await this.agentRepository.findAgentById(id);
-    const normalizedData = this.normalizeAcpAgent(currentAgent, data);
+    const normalizedData = this.normalizeExecutionData(data);
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.updateAgent(id, {
       ...agentData,
@@ -38,24 +39,43 @@ export class UpdateAgentUseCase {
   }
 
   /**
-   * ACP is an execution backend, not an agent "owner": the agent's prompt, tools, skills and
-   * memory are always the Lilka agent's own. The only thing that never applies to ACP agents is
-   * the Lilka model selector (`model`/`fallbackModelIds`) — for ACP, "model" only exists (when
-   * the ACP itself exposes it) as a dynamic ACP option stored in `acpOptions`.
+   * When the new `executionSequence` field is provided, derive `AgentType` from its
+   * contents and also populate the legacy fields for backward compatibility.
+   *
+   * When `executionSequence` is NOT provided (legacy callers), pass through as-is —
+   * the existing fields remain authoritative for legacy API consumers.
    */
-  private normalizeAcpAgent(currentAgent: AgentEntity, data: AgentMutationData): AgentMutationData {
-    const nextType = data.type ?? currentAgent.type;
-    const nextAcpCommand = data.acpCommand !== undefined ? data.acpCommand : currentAgent.acpCommand;
-    const nextAcpProviderId = data.acpProviderId !== undefined ? data.acpProviderId : (currentAgent.acpProvider?.id ?? null);
-    const usesExternalAcp = nextType === AgentType.ACP || Boolean(nextAcpCommand) || Boolean(nextAcpProviderId);
-    if (!usesExternalAcp) return data;
+  private normalizeExecutionData(data: AgentMutationData): AgentMutationData {
+    if (data.executionSequence !== undefined) {
+      const sequence = data.executionSequence as ExecutionBackendEntry[];
+      const hasAcp = sequence.some((e) => e.type === 'acp');
 
-    return {
-      ...data,
-      type: AgentType.ACP,
-      model: null,
-      modelId: null,
-      fallbackModelIds: [],
-    };
+      // When sequence is empty, respect explicitly-provided type rather than forcing INTERNAL.
+      const derivedType =
+        sequence.length === 0
+          ? data.type && data.type !== AgentType.SYSTEM
+            ? (data.type as AgentType)
+            : AgentType.INTERNAL
+          : hasAcp
+            ? AgentType.ACP
+            : AgentType.INTERNAL;
+
+      // Populate legacy fields from the sequence for backward compat
+      const acpEntries = sequence.filter((e) => e.type === 'acp');
+      const modelEntries = sequence.filter((e) => e.type === 'model');
+
+      return {
+        ...data,
+        type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : derivedType,
+        modelId: modelEntries[0]?.id ?? null,
+        fallbackModelIds: modelEntries.slice(1).map((e) => e.id),
+        acpProviderId: acpEntries[0]?.id ?? null,
+        fallbackAcpProviderIds: acpEntries.slice(1).map((e) => e.id),
+      };
+    }
+
+    // Legacy path: pass through without mutual exclusion normalization.
+    // If legacy callers provide both model and ACP fields, they coexist.
+    return data;
   }
 }

@@ -7,6 +7,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
+import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
 export const PROJECT_SNAPSHOT_VERSION = 3 as const;
@@ -83,6 +84,7 @@ export const AgentSnapshotSchema = z
     presencePenalty: z.number().nullable().optional(),
     frequencyPenalty: z.number().nullable().optional(),
     reasoningEffort: z.number().nullable().optional(),
+    executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
     toolPermissionRefs: BoundedRefsSchema.default([]),
     mcpRefs: BoundedRefsSchema.default([]),
     skillRefs: BoundedRefsSchema.default([]),
