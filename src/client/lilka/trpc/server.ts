@@ -17,7 +17,7 @@ import { AcpProviderListResponseSchema, AcpRegistryCatalogResponseSchema, QueryA
 import { AgencyListResponseSchema, QueryAgenciesByProjectSchema, QueryAgencyByIdSchema, AgencyResponseSchema, UpdateAgencySchema, DeleteAgencySchema, DeleteAgencyResponseSchema, CopyAgencyToProjectSchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { QueryAgencyVersionsByAgencyIdSchema, AgencyVersionListResponseSchema, QueryAgencyVersionByIdSchema, AgencyVersionResponseSchema, SetCurrentAgencyVersionSchema, SaveAsNewAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
-import { AgentListResponseSchema, QueryAgentsByProjectSchema, QueryAgentByIdSchema, AgentResponseSchema, CreateAgentSchema, UpdateAgentSchema, DeleteAgentSchema, CopyAgentToProjectSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
+import { AgentListResponseSchema, QueryAgentsByProjectSchema, QueryAgentByIdSchema, AgentResponseSchema, QueryAgentsByIdsSchema, CreateAgentSchema, UpdateAgentSchema, DeleteAgentSchema, CopyAgentToProjectSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
 import { AppearanceIconListResponseSchema, AppearanceIconResponseSchema, SaveAppearanceIconInputSchema, AppearanceIconIdInputSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema } from "../../../server/lilka/appearance-icons/inbound/routers/../dtos/appearance-icon.dto";
 import { AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema, AppearanceThemeIdInputSchema, DeleteAppearanceThemeResponseSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
 import { AppleIntelligenceStatusResponseSchema } from "../../../server/lilka/apple-intelligence/inbound/routers/../dtos/apple-intelligence.dto";
@@ -170,6 +170,10 @@ const appRouter = t.router({
     queryAgentById: publicProcedure
       .input(QueryAgentByIdSchema)
       .output(AgentResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryAgentsByIds: publicProcedure
+      .input(QueryAgentsByIdsSchema)
+      .output(AgentListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createAgent: publicProcedure
       .input(CreateAgentSchema)

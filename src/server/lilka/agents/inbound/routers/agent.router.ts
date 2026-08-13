@@ -4,6 +4,7 @@ import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
+import { QueryAgentsByIdsUseCase } from '../../domain/use-cases/query-agents-by-ids.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 import type {
@@ -13,6 +14,7 @@ import type {
   CreateAgentInput,
   DeleteAgentInput,
   QueryAgentByIdInput,
+  QueryAgentsByIdsInput,
   QueryAgentsByProjectInput,
   UpdateAgentInput,
 } from '../dtos/agent.dto';
@@ -23,6 +25,7 @@ import {
   CreateAgentSchema,
   DeleteAgentSchema,
   QueryAgentByIdSchema,
+  QueryAgentsByIdsSchema,
   QueryAgentsByProjectSchema,
   toAgentListResponse,
   toAgentResponse,
@@ -36,6 +39,7 @@ export class AgentRouter {
     private readonly logger: PinoLogger,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
+    private readonly queryAgentsByIdsUseCase: QueryAgentsByIdsUseCase,
     private readonly createAgentUseCase: CreateAgentUseCase,
     private readonly updateAgentUseCase: UpdateAgentUseCase,
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
@@ -75,6 +79,18 @@ export class AgentRouter {
     const agent = await this.queryAgentByIdUseCase.execute(data.id);
 
     return toAgentResponse(agent);
+  }
+
+  @Query({
+    input: QueryAgentsByIdsSchema,
+    output: AgentListResponseSchema,
+  })
+  async queryAgentsByIds(@Input() data: QueryAgentsByIdsInput): Promise<AgentListResponse> {
+    this.logger.info(`Querying ${data.ids.length} agents by ids`);
+
+    const agents = await this.queryAgentsByIdsUseCase.execute(data.ids);
+
+    return toAgentListResponse(agents);
   }
 
   @Mutation({

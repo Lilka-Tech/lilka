@@ -75,6 +75,10 @@ export const QueryAgentsByProjectSchema = z.object({
   projectId: UuidSchema,
 });
 
+export const QueryAgentsByIdsSchema = z.object({
+  ids: z.array(UuidSchema),
+});
+
 export const CopyAgentToProjectSchema = z.object({
   agentId: UuidSchema,
   targetProjectId: UuidSchema,
@@ -147,6 +151,7 @@ export type UpdateAgentInput = z.infer<typeof UpdateAgentSchema> &
 
 export type QueryAgentByIdInput = z.infer<typeof QueryAgentByIdSchema>;
 export type QueryAgentsByProjectInput = z.infer<typeof QueryAgentsByProjectSchema>;
+export type QueryAgentsByIdsInput = z.infer<typeof QueryAgentsByIdsSchema>;
 export type CopyAgentToProjectInput = z.infer<typeof CopyAgentToProjectSchema>;
 export type DeleteAgentInput = z.infer<typeof DeleteAgentSchema>;
 export type AgentResponse = z.infer<typeof AgentResponseSchema>;
