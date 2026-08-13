@@ -57,7 +57,7 @@ export class TaskStepTraversalService {
   private async executeParallelStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
     const attempt = this.nextAttempt(runtime, step.id);
     await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
-    this.state.upsertStepExecution(runtime.stepExecutions, this.state.toRunningStepExecution(step, input, attempt));
+    await this.state.markStepRunning(runtime, step, input, attempt);
     const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((a, b) => a.order - b.order);
     try {
       const results = await Promise.all(children.map((child) => this.executeParallelChild(runtime, input, child)));
@@ -157,7 +157,7 @@ export class TaskStepTraversalService {
 
     const attempt = this.nextAttempt(runtime, step.id);
     await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
-    this.state.upsertStepExecution(runtime.stepExecutions, this.state.toRunningStepExecution(step, input, attempt));
+    await this.state.markStepRunning(runtime, step, input, attempt);
 
     try {
       const agency = await this.agencyService.queryAgencyById(subAgencyId);
@@ -205,7 +205,7 @@ export class TaskStepTraversalService {
       const attempt = this.nextAttempt(runtime, step.id);
       lastAttempt = attempt;
       await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
-      this.state.upsertStepExecution(runtime.stepExecutions, this.state.toRunningStepExecution(step, currentInput, attempt));
+      await this.state.markStepRunning(runtime, step, currentInput, attempt);
       try {
         const result = await this.executeAgentStep(
           runtime.task.id,
@@ -412,21 +412,6 @@ export class TaskStepTraversalService {
         }
       }
 
-      // Canvas connections are workflow-owned transitions, not a menu of
-      // destinations for the agent to choose from. A configured next step is
-      // therefore followed with this step's output whether or not an agent
-      // used send_task during its response.
-      if (!result.sendTasks?.length && !isTerminalStepKind(step.stepKind) && !isQualityGateStepKind(step.stepKind) && destinations.length === 1) {
-        const targetStepId = destinations[0];
-        const targetIndex = steps.findIndex((candidate) => candidate.id === targetStepId);
-        if (targetIndex < 0) {
-          throw new Error(`Configured next step "${targetStepId}" from "${step.name}" is not executable in this agency run.`);
-        }
-        routedToChildTasks = true;
-        stepIndex = targetIndex;
-        continue;
-      }
-
       if (result.sendTasks && result.sendTasks.length > 0) {
         // Agent explicitly routed via send_task
         const validRoutes: PendingStepRoute[] = [];
@@ -510,10 +495,7 @@ export class TaskStepTraversalService {
           this.logger.warn(
             `Step "${step.name}" completed without calling ${terminalCapable ? 'finish_task_with_status' : 'send_task'}. Sending protocol nudge (attempt ${nudgeCount}).`,
           );
-          this.state.upsertStepExecution(
-            runtime.stepExecutions,
-            this.state.toRunningStepExecution(step, currentInput, (runtime.attemptsByStep.get(step.id) ?? 1) + 1),
-          );
+          await this.state.markStepRunning(runtime, step, currentInput, (runtime.attemptsByStep.get(step.id) ?? 1) + 1);
           try {
             const nudgeResult = await this.executeAgentStep(
               runtime.task.id,
@@ -664,7 +646,7 @@ export class TaskStepTraversalService {
   private async executeTerminalStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep, label: AgencyOutcomeLabel): Promise<StepRunResult> {
     const attempt = this.nextAttempt(runtime, step.id);
     await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
-    this.state.upsertStepExecution(runtime.stepExecutions, this.state.toRunningStepExecution(step, input, attempt));
+    await this.state.markStepRunning(runtime, step, input, attempt);
     const output = `[${label}] ${input}`;
     await this.state.completeStep(runtime, step, input, output, attempt);
     return { output, attempt, taskOutcome: { label, output: input } };

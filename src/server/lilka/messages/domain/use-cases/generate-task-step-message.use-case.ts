@@ -578,7 +578,7 @@ export class GenerateTaskStepMessageUseCase {
             ? '2. This is one task inside an execution-parallel step. Complete only your assigned responsibility. The parent waits for every task and forwards the combined result automatically. Do not call send_task.'
             : workflowFanOut
               ? '2. This step fans out to every connected destination. Complete your work; the workflow distributes your output automatically. Do not choose a destination with send_task.'
-              : '2. This is a nonterminal work step. The configured next step is selected by the workflow automatically after your work completes. Do not call finish_task_with_status.',
+              : '2. This is a nonterminal work step. After completing your work, you MUST call send_task to route the task to the configured next step. Do not call finish_task_with_status.',
         '',
         workflowFanOut ? '3. Configured next steps (automatic fan-out):' : '3. Configured next step:',
         ...(input.allowedNextStepIds?.length
@@ -598,7 +598,7 @@ export class GenerateTaskStepMessageUseCase {
             ? 'Your output is collected with the other parallel tasks before the workflow continues.'
             : workflowFanOut
               ? 'Your output is forwarded to every configured next step automatically.'
-              : 'Your output is forwarded to the configured next step automatically.',
+              : 'After completing your work, call send_task with the targetStepId and a concise instruction summarizing your output.',
       ].join('\n');
       sections.push(['Team Overview', teamOverview]);
     }

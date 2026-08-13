@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { ModelEntity } from '../models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -19,7 +20,7 @@ import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity]), ToolsModule],
+  imports: [TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity]), ToolsModule, forwardRef(() => ProjectsModule)],
   providers: [
     AgentRouter,
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },

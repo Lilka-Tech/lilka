@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -11,6 +12,9 @@ export class CopyAgentToProjectUseCase {
     @InjectPinoLogger(CopyAgentToProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
+    @Optional()
+    @Inject(ProjectLinkContract)
+    private readonly projectLink?: ProjectLinkContract,
   ) {}
 
   async execute(agentId: UUID, targetProjectId: UUID): Promise<AgentEntity> {
@@ -52,6 +56,10 @@ export class CopyAgentToProjectUseCase {
     });
 
     this.logger.info(`Agent ${agentId} copied to project ${targetProjectId} as ${copy.id}`);
+
+    if (this.projectLink) {
+      await this.projectLink.linkAgentToProject(targetProjectId, copy.id as UUID);
+    }
 
     return copy;
   }

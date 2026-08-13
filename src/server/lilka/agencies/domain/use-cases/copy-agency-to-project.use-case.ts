@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ProjectAgencyLinkContract } from '../contracts/project-agency-link.contract';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
 
@@ -14,6 +15,9 @@ export class CopyAgencyToProjectUseCase {
     private readonly agencyRepository: AgencyRepository,
     private readonly createStepUseCase: CreateStepUseCase,
     private readonly updateStepUseCase: UpdateStepUseCase,
+    @Optional()
+    @Inject(ProjectAgencyLinkContract)
+    private readonly projectAgencyLinkContract?: ProjectAgencyLinkContract,
   ) {}
 
   async execute(agencyId: UUID, targetProjectId: UUID): Promise<AgencyEntity> {
@@ -94,6 +98,10 @@ export class CopyAgencyToProjectUseCase {
     }
 
     this.logger.info(`Agency ${agencyId} copied to project ${targetProjectId} as ${copy.id}`);
+
+    if (this.projectAgencyLinkContract) {
+      await this.projectAgencyLinkContract.linkAgencyToProject(targetProjectId, copy.id as UUID);
+    }
 
     return await this.agencyRepository.findById(copy.id);
   }

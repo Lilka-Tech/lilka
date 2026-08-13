@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
@@ -39,8 +39,8 @@ import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notif
 @Module({
   imports: [
     TypeOrmModule.forFeature([MemoryEntryEntity, MemoryProfileEntity, MemoryScopeSettingEntity, ConversationEntity, MessageEntity, TaskEntity]),
-    AgentsModule,
-    AgencyCoreModule,
+    forwardRef(() => AgentsModule),
+    forwardRef(() => AgencyCoreModule),
     OAuthConnectionsModule,
   ],
   providers: [

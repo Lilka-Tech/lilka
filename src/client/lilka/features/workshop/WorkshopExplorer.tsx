@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
@@ -7,6 +7,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
+import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
 const explorerStyle: CSSProperties = {
@@ -145,6 +146,112 @@ const badgeStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
 };
 
+const contextMenuStyle: CSSProperties = {
+  position: 'fixed',
+  zIndex: 9999,
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  boxShadow: 'var(--lk-sh-2)',
+  padding: '4px',
+  minWidth: 140,
+};
+
+const contextMenuItemStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  width: '100%',
+  padding: '8px 12px',
+  border: 'none',
+  borderRadius: 6,
+  background: 'transparent',
+  color: 'var(--lk-error)',
+  fontSize: 12,
+  fontWeight: 500,
+  cursor: 'pointer',
+  fontFamily: 'var(--lk-ff)',
+  textAlign: 'left',
+};
+
+const contextMenuItemDisabledStyle: CSSProperties = {
+  ...contextMenuItemStyle,
+  color: 'var(--lk-fg-3)',
+  cursor: 'not-allowed',
+  opacity: 0.5,
+};
+
+const dialogOverlayStyle: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  zIndex: 10000,
+  background: 'rgba(0, 0, 0, 0.4)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+};
+
+const dialogStyle: CSSProperties = {
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 12,
+  boxShadow: 'var(--lk-sh-2)',
+  padding: '24px',
+  maxWidth: 380,
+  width: '90%',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 16,
+};
+
+const dialogTitleStyle: CSSProperties = {
+  fontSize: 14,
+  fontWeight: 600,
+  color: 'var(--lk-fg)',
+  lineHeight: 1.4,
+};
+
+const dialogDescStyle: CSSProperties = {
+  fontSize: 12,
+  color: 'var(--lk-fg-3)',
+  lineHeight: 1.4,
+};
+
+const dialogActionsStyle: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'flex-end',
+  gap: 8,
+  marginTop: 4,
+};
+
+const dialogBtnBaseStyle: CSSProperties = {
+  padding: '8px 16px',
+  borderRadius: 6,
+  fontSize: 12,
+  fontWeight: 600,
+  cursor: 'pointer',
+  border: 'none',
+  fontFamily: 'var(--lk-ff)',
+};
+
+const dialogCancelBtnStyle: CSSProperties = {
+  ...dialogBtnBaseStyle,
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg)',
+  border: '1px solid var(--lk-border)',
+};
+
+const dialogDeleteBtnStyle: CSSProperties = {
+  ...dialogBtnBaseStyle,
+  background: 'var(--lk-error)',
+  color: '#fff',
+};
+
+type ContextMenuState = { x: number; y: number; id: string; name: string; type: WorkshopResourceType; isProtected: boolean } | null;
+type DeleteConfirmState = { id: string; name: string; type: WorkshopResourceType } | null;
+
+const PROTECTED_AGENT_NAMES = ['Assistente Geral', 'Orch', 'Memory Manager'];
+
 interface WorkshopExplorerProps {
   resourceType: WorkshopResourceType;
   projectId: string;
@@ -157,15 +264,11 @@ interface WorkshopExplorerProps {
 export function WorkshopExplorer({ resourceType, projectId, activeResourceId, onSelectResource, toast, onCollapse }: WorkshopExplorerProps) {
   const [search, setSearch] = useState('');
   const [filteredCount, setFilteredCount] = useState<number | null>(null);
+  const [showNewAgentDialog, setShowNewAgentDialog] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState>(null);
   const utils = trpc.useUtils();
 
-  const createAgent = trpc.agentRouter.createAgent.useMutation({
-    onSuccess: (agent) => {
-      void utils.agentRouter.queryAgents.invalidate();
-      onSelectResource(agent.id);
-      toast.showSuccess('Agente criado. Complete a configuração.');
-    },
-  });
   const createAgency = trpc.agencyRouter.createAgency.useMutation({
     onSuccess: (agency) => {
       void utils.agencyRouter.queryAgencies.invalidate();
@@ -181,14 +284,60 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     },
   });
 
+  const deleteAgent = trpc.agentRouter.deleteAgent.useMutation({
+    onSuccess: (_data, variables) => {
+      void utils.agentRouter.queryAgents.invalidate();
+      if (activeResourceId === variables.id) onSelectResource('');
+      toast.showInfo('Agente deletado.');
+    },
+  });
+  const deleteAgency = trpc.agencyRouter.deleteAgency.useMutation({
+    onSuccess: (_data, variables) => {
+      void utils.agencyRouter.queryAgencies.invalidate();
+      if (activeResourceId === variables.id) onSelectResource('');
+      toast.showInfo('Agência deletada.');
+    },
+  });
+  const deleteCommand = trpc.commandRouter.deleteCommand.useMutation({
+    onSuccess: (_data, variables) => {
+      void utils.commandRouter.queryCommands.invalidate({ projectId });
+      if (activeResourceId === variables.id) onSelectResource('');
+      toast.showInfo('Comando deletado.');
+    },
+  });
+
+  const handleContextMenu = useCallback((e: React.MouseEvent, id: string, name: string, isProtected: boolean) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({ x: e.clientX, y: e.clientY, id, name, type: resourceType, isProtected });
+  }, [resourceType]);
+
+  const handleCloseContextMenu = useCallback(() => {
+    setContextMenu(null);
+  }, []);
+
+  const handleRequestDelete = useCallback(() => {
+    if (!contextMenu) return;
+    setDeleteConfirm({ id: contextMenu.id, name: contextMenu.name, type: contextMenu.type });
+    setContextMenu(null);
+  }, [contextMenu]);
+
+  const handleConfirmDelete = useCallback(() => {
+    if (!deleteConfirm) return;
+    const { id, type } = deleteConfirm;
+    if (type === 'agents') deleteAgent.mutate({ id });
+    else if (type === 'agencies') deleteAgency.mutate({ id });
+    else if (type === 'commands') deleteCommand.mutate({ projectId, id });
+    setDeleteConfirm(null);
+  }, [deleteConfirm, deleteAgent, deleteAgency, deleteCommand, projectId]);
+
+  const handleCancelDelete = useCallback(() => {
+    setDeleteConfirm(null);
+  }, []);
+
   const handleCreate = () => {
     if (resourceType === 'agents') {
-      createAgent.mutate({
-        name: 'Novo agente',
-        description: 'Descreva quando este agente deve ser usado.',
-        systemPrompt: 'Defina as instruções deste agente antes de utilizá-lo.',
-        scopeProjectId: projectId,
-      });
+      setShowNewAgentDialog(true);
       return;
     }
     if (resourceType === 'agencies') {
@@ -214,7 +363,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           iconOnly
           onClick={handleCreate}
           aria-label={`Criar ${typeConfig.labelSingular}`}
-          disabled={createAgent.isPending || createAgency.isPending || createCommand.isPending}
+          disabled={createAgency.isPending || createCommand.isPending}
           style={{ height: 26, width: 26 }}
         >
           <Icon name="Plus" size="sm" />
@@ -249,7 +398,37 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
         onSelectResource={onSelectResource}
         search={search}
         onCountChange={setFilteredCount}
+        onContextMenu={handleContextMenu}
       />
+
+      {showNewAgentDialog && (
+        <NewAgentDialog
+          scopeProjectId={projectId}
+          onCreated={(agentId) => {
+            onSelectResource(agentId);
+            setShowNewAgentDialog(false);
+          }}
+          onClose={() => setShowNewAgentDialog(false)}
+        />
+      )}
+
+      {contextMenu && (
+        <ExplorerContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          isProtected={contextMenu.isProtected}
+          onDelete={handleRequestDelete}
+          onClose={handleCloseContextMenu}
+        />
+      )}
+
+      {deleteConfirm && (
+        <DeleteConfirmDialog
+          name={deleteConfirm.name}
+          onConfirm={handleConfirmDelete}
+          onCancel={handleCancelDelete}
+        />
+      )}
     </aside>
   );
 }
@@ -261,9 +440,10 @@ interface ExplorerListProps {
   onSelectResource: (id: string) => void;
   search: string;
   onCountChange: (count: number | null) => void;
+  onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }
 
-function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResource, search, onCountChange }: ExplorerListProps) {
+function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResource, search, onCountChange, onContextMenu }: ExplorerListProps) {
   switch (resourceType) {
     case 'agents':
       return (
@@ -273,6 +453,7 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           onSelectResource={onSelectResource}
           search={search}
           onCountChange={onCountChange}
+          onContextMenu={onContextMenu}
         />
       );
     case 'agencies':
@@ -283,6 +464,7 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           onSelectResource={onSelectResource}
           search={search}
           onCountChange={onCountChange}
+          onContextMenu={onContextMenu}
         />
       );
     case 'commands':
@@ -293,6 +475,7 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           onSelectResource={onSelectResource}
           search={search}
           onCountChange={onCountChange}
+          onContextMenu={onContextMenu}
         />
       );
   }
@@ -304,12 +487,14 @@ function AgentExplorerList({
   onSelectResource,
   search,
   onCountChange,
+  onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
   onCountChange: (count: number | null) => void;
+  onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agents = useMemo(() => {
@@ -358,18 +543,22 @@ function AgentExplorerList({
 
   return (
     <div style={listStyle} role="listbox" aria-label="Lista de agentes">
-      {agents.map((agent) => (
-        <ResourceListItem
-          key={agent.id}
-          id={agent.id}
-          name={agent.name}
-          description={agent.description}
-          isActive={agent.id === activeResourceId}
-          onSelect={onSelectResource}
-          badges={[agent.type === 'system' ? 'Sistema' : null, agent.acpProvider ? 'ACP' : null].filter(Boolean) as string[]}
-          emoji={agent.emoji}
-        />
-      ))}
+      {agents.map((agent) => {
+        const isProtected = agent.type === 'system' || PROTECTED_AGENT_NAMES.includes(agent.name);
+        return (
+          <ResourceListItem
+            key={agent.id}
+            id={agent.id}
+            name={agent.name}
+            description={agent.description}
+            isActive={agent.id === activeResourceId}
+            onSelect={onSelectResource}
+            badges={[agent.type === 'system' ? 'Sistema' : null, agent.acpProvider ? 'ACP' : null].filter(Boolean) as string[]}
+            emoji={agent.emoji}
+            onContextMenu={(e) => onContextMenu(e, agent.id, agent.name, isProtected)}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -380,12 +569,14 @@ function AgencyExplorerList({
   onSelectResource,
   search,
   onCountChange,
+  onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
   onCountChange: (count: number | null) => void;
+  onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const { scope } = useActiveProject();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
@@ -448,6 +639,7 @@ function AgencyExplorerList({
           isActive={agency.id === activeResourceId}
           onSelect={onSelectResource}
           badges={[]}
+          onContextMenu={(e) => onContextMenu(e, agency.id, agency.name, false)}
         />
       ))}
     </div>
@@ -460,12 +652,14 @@ function CommandExplorerList({
   onSelectResource,
   search,
   onCountChange,
+  onContextMenu,
 }: {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
   search: string;
   onCountChange: (count: number | null) => void;
+  onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { staleTime: 10_000 });
   const commands = useMemo(() => {
@@ -524,6 +718,7 @@ function CommandExplorerList({
           isActive={cmd.id === activeResourceId}
           onSelect={onSelectResource}
           badges={[]}
+          onContextMenu={(e) => onContextMenu(e, cmd.id, cmd.name, false)}
         />
       ))}
     </div>
@@ -538,9 +733,10 @@ interface ResourceListItemProps {
   onSelect: (id: string) => void;
   badges: string[];
   emoji?: string | null;
+  onContextMenu?: (e: React.MouseEvent) => void;
 }
 
-function ResourceListItem({ id, name, description, isActive, onSelect, badges, emoji }: ResourceListItemProps) {
+function ResourceListItem({ id, name, description, isActive, onSelect, badges, emoji, onContextMenu }: ResourceListItemProps) {
   const [hovered, setHovered] = useState(false);
 
   return (
@@ -549,6 +745,7 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, e
       role="option"
       aria-selected={isActive}
       onClick={() => onSelect(id)}
+      onContextMenu={onContextMenu}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
@@ -571,5 +768,93 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, e
         </span>
       )}
     </button>
+  );
+}
+
+function ExplorerContextMenu({
+  x,
+  y,
+  isProtected,
+  onDelete,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  isProtected: boolean;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [onClose]);
+
+  return (
+    <div ref={menuRef} style={{ ...contextMenuStyle, left: x, top: y }}>
+      <button
+        type="button"
+        style={isProtected ? contextMenuItemDisabledStyle : contextMenuItemStyle}
+        disabled={isProtected}
+        onClick={isProtected ? undefined : onDelete}
+        onMouseOver={(e) => {
+          if (!isProtected) (e.currentTarget.style.background = 'var(--lk-bg-2)');
+        }}
+        onMouseOut={(e) => {
+          e.currentTarget.style.background = 'transparent';
+        }}
+      >
+        <Icon name="Trash" size="sm" />
+        Deletar
+      </button>
+    </div>
+  );
+}
+
+function DeleteConfirmDialog({
+  name,
+  onConfirm,
+  onCancel,
+}: {
+  name: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [onCancel]);
+
+  return (
+    <div style={dialogOverlayStyle} onClick={onCancel}>
+      <div style={dialogStyle} onClick={(e) => e.stopPropagation()}>
+        <span style={dialogTitleStyle}>Tem certeza que deseja deletar &apos;{name}&apos;?</span>
+        <span style={dialogDescStyle}>Esta ação não pode ser desfeita.</span>
+        <div style={dialogActionsStyle}>
+          <button type="button" style={dialogCancelBtnStyle} onClick={onCancel}>
+            Cancelar
+          </button>
+          <button type="button" style={dialogDeleteBtnStyle} onClick={onConfirm}>
+            Deletar
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

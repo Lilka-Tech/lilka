@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -18,6 +19,9 @@ export class CreateAgentUseCase {
     @InjectPinoLogger(CreateAgentUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
+    @Optional()
+    @Inject(ProjectLinkContract)
+    private readonly projectLink?: ProjectLinkContract,
   ) {}
 
   async execute(data: AgentMutationData): Promise<AgentEntity> {
@@ -31,6 +35,10 @@ export class CreateAgentUseCase {
       ...(acpProviderId ? { acpProvider: { id: acpProviderId } } : {}),
       ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
+
+    if (this.projectLink && agent.scopeProjectId) {
+      await this.projectLink.linkAgentToProject(agent.scopeProjectId, agent.id as UUID);
+    }
 
     this.logger.info(`Agent ${agent.id} created`);
     return agent;
