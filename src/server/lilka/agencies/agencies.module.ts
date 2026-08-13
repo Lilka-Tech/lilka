@@ -11,6 +11,7 @@ import { CreateAgencyUseCase } from './domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from './domain/use-cases/delete-agency.use-case';
 import { ImportMarketplacePackageUseCase } from './domain/use-cases/import-marketplace-package.use-case';
 import { QueryAgenciesUseCase } from './domain/use-cases/query-agencies.use-case';
+import { QueryAgenciesByIdsUseCase } from './domain/use-cases/query-agencies-by-ids.use-case';
 import { QueryAgencyByIdUseCase } from './domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from './domain/use-cases/update-agency.use-case';
 import { AgencyRouter } from './inbound/routers/agency.router';
@@ -23,6 +24,7 @@ import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
     AgencyRouter,
     QueryAgenciesUseCase,
     QueryAgencyByIdUseCase,
+    QueryAgenciesByIdsUseCase,
     CreateAgencyUseCase,
     UpdateAgencyUseCase,
     DeleteAgencyUseCase,
@@ -38,6 +40,7 @@ import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
     AgencyCoreModule,
     QueryAgenciesUseCase,
     QueryAgencyByIdUseCase,
+    QueryAgenciesByIdsUseCase,
     CreateAgencyUseCase,
     UpdateAgencyUseCase,
     DeleteAgencyUseCase,

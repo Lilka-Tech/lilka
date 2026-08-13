@@ -11,10 +11,10 @@ export class QueryTasksByAgencyUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(agencyId: string): Promise<TaskEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+  async execute(agencyId: string, limit?: number): Promise<TaskEntity[]> {
+    this.logger.info(`input=${JSON.stringify({ agencyId, limit })}`);
     try {
-      const tasks = await this.taskRepository.findByAgencyId(agencyId);
+      const tasks = await this.taskRepository.findByAgencyId(agencyId, limit);
       this.logger.info(`completed`);
       return tasks;
     } catch (error) {

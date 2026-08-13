@@ -14,7 +14,7 @@ import { z } from "zod";
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
 import { AcpProviderListResponseSchema, AcpRegistryCatalogResponseSchema, QueryAcpProviderByIdSchema, AcpProviderResponseSchema, CreateAcpProviderSchema, UpdateAcpProviderSchema, DeleteAcpProviderSchema, InstallFromRegistrySchema, LoginAcpProviderSchema, LoginAcpProviderResponseSchema, TestAcpProviderSchema, TestAcpProviderResponseSchema, DiscoverAcpOptionsSchema, AcpDiscoveryResultResponseSchema, EnsureAcpWarmSessionSchema, AcpWarmSessionResponseSchema, AcpWarmSessionIdSchema, ReleaseAcpWarmSessionResponseSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
-import { AgencyListResponseSchema, QueryAgenciesByProjectSchema, QueryAgencyByIdSchema, AgencyResponseSchema, UpdateAgencySchema, DeleteAgencySchema, DeleteAgencyResponseSchema, CopyAgencyToProjectSchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
+import { AgencyListResponseSchema, QueryAgenciesByProjectSchema, QueryAgencyByIdSchema, AgencyResponseSchema, QueryAgenciesByIdsSchema, UpdateAgencySchema, DeleteAgencySchema, DeleteAgencyResponseSchema, CopyAgencyToProjectSchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { QueryAgencyVersionsByAgencyIdSchema, AgencyVersionListResponseSchema, QueryAgencyVersionByIdSchema, AgencyVersionResponseSchema, SetCurrentAgencyVersionSchema, SaveAsNewAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
 import { AgentListResponseSchema, QueryAgentsByProjectSchema, QueryAgentByIdSchema, AgentResponseSchema, QueryAgentsByIdsSchema, CreateAgentSchema, UpdateAgentSchema, DeleteAgentSchema, CopyAgentToProjectSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
@@ -119,6 +119,10 @@ const appRouter = t.router({
     queryAgencyById: publicProcedure
       .input(QueryAgencyByIdSchema)
       .output(AgencyResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryAgenciesByIds: publicProcedure
+      .input(QueryAgenciesByIdsSchema)
+      .output(AgencyListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createAgency: publicProcedure
       .input(CreateAgencySchema)
