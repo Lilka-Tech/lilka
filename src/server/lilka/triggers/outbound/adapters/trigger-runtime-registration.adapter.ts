@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { PersistentWatchRegistryContract } from '@/server/lilka/filesystem-watcher/domain/contracts/persistent-watch-registry.contract';
 import { CronJobRegistryContract } from '@/server/lilka/scheduler/domain/contracts/cron-job-registry.contract';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { IdleTimerRegistryContract } from '../../domain/contracts/idle-timer-registry.contract';
 import { TriggerRuntimeNotifierContract } from '../../domain/contracts/trigger-runtime-notifier.contract';
 import type { TriggerEntity } from '../../domain/entities/trigger.entity';
 import { QueryTriggersUseCase } from '../../domain/use-cases/query-triggers.use-case';
@@ -15,6 +16,7 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
     private readonly queryTriggersUseCase: QueryTriggersUseCase,
     private readonly watchRegistry: PersistentWatchRegistryContract,
     private readonly cronRegistry: CronJobRegistryContract,
+    private readonly idleTimerRegistry: IdleTimerRegistryContract,
   ) {
     super();
   }
@@ -73,6 +75,12 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
         cronExpression: trigger.cronExpression,
         timezone: trigger.timezone ?? undefined,
       });
+      return;
+    }
+
+    if (trigger.type === TriggerType.IDLE) {
+      if (!trigger.idleDuration) return;
+      this.idleTimerRegistry.register(trigger.id, trigger.idleDuration);
     }
   }
 
@@ -81,10 +89,12 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
       if (!trigger.folderPath) {
         this.watchRegistry.unregister(trigger.id);
         this.cronRegistry.unregister(trigger.id);
+        this.idleTimerRegistry.unregister(trigger.id);
         return;
       }
 
       this.cronRegistry.unregister(trigger.id);
+      this.idleTimerRegistry.unregister(trigger.id);
       this.watchRegistry.update({
         subscriberId: trigger.id,
         folderPath: trigger.folderPath,
@@ -102,16 +112,30 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
       }
 
       this.watchRegistry.unregister(trigger.id);
+      this.idleTimerRegistry.unregister(trigger.id);
       this.cronRegistry.update({
         subscriberId: trigger.id,
         cronExpression: trigger.cronExpression,
         timezone: trigger.timezone ?? undefined,
       });
+      return;
+    }
+
+    if (trigger.type === TriggerType.IDLE) {
+      if (!trigger.idleDuration) {
+        this.unregisterTrigger(trigger);
+        return;
+      }
+
+      this.watchRegistry.unregister(trigger.id);
+      this.cronRegistry.unregister(trigger.id);
+      this.idleTimerRegistry.update(trigger.id, trigger.idleDuration);
     }
   }
 
   private unregisterTrigger(trigger: TriggerEntity): void {
     this.watchRegistry.unregister(trigger.id);
     this.cronRegistry.unregister(trigger.id);
+    this.idleTimerRegistry.unregister(trigger.id);
   }
 }

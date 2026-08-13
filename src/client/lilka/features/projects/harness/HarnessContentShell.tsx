@@ -83,6 +83,15 @@ const contentStyle: CSSProperties = {
   padding: 20,
 };
 
+const contentFlushStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  overflow: 'hidden',
+  display: 'flex',
+  flexDirection: 'column',
+};
+
 const contentInnerStyle: CSSProperties = {
   width: '100%',
   maxWidth: 900,
@@ -97,10 +106,11 @@ export interface HarnessContentShellProps {
   category: HarnessCategory;
   description?: string;
   headerActions?: ReactNode;
+  flush?: boolean;
   children: ReactNode;
 }
 
-export function HarnessContentShell({ section, category, description, headerActions, children }: HarnessContentShellProps) {
+export function HarnessContentShell({ section, category, description, headerActions, flush, children }: HarnessContentShellProps) {
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === category);
 
   return (
@@ -127,9 +137,15 @@ export function HarnessContentShell({ section, category, description, headerActi
       </header>
 
       {/* Content */}
-      <div style={contentStyle} role="main" aria-label={`Conteúdo: ${section.label}`}>
-        <div style={contentInnerStyle}>{children}</div>
-      </div>
+      {flush ? (
+        <div style={contentFlushStyle} role="main" aria-label={`Conteúdo: ${section.label}`}>
+          {children}
+        </div>
+      ) : (
+        <div style={contentStyle} role="main" aria-label={`Conteúdo: ${section.label}`}>
+          <div style={contentInnerStyle}>{children}</div>
+        </div>
+      )}
     </div>
   );
 }

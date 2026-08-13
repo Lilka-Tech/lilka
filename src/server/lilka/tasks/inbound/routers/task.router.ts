@@ -148,9 +148,9 @@ export class TaskRouter {
     input: QueryTasksByAgencyInput,
     output: TaskListResponseSchema,
   })
-  async queryTasksByAgency(@Input() data: { agencyId: string }) {
-    this.logger.info(`Querying tasks by agency ${data.agencyId}`);
-    const tasks = await this.queryTasksByAgencyUseCase.execute(data.agencyId);
+  async queryTasksByAgency(@Input() data: { agencyId: string; limit?: number }) {
+    this.logger.info(`Querying tasks by agency ${data.agencyId} limit=${data.limit ?? 'none'}`);
+    const tasks = await this.queryTasksByAgencyUseCase.execute(data.agencyId, data.limit);
     return toTaskListResponse(tasks);
   }
 

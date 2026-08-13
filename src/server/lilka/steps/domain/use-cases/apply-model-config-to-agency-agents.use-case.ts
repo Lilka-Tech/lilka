@@ -32,6 +32,7 @@ export class ApplyModelConfigToAgencyAgentsUseCase {
       await this.updateAgentUseCase.execute(agentId, {
         modelId: sourceAgent.model?.id ?? null,
         fallbackModelIds: sourceAgent.fallbackModelIds ?? [],
+        executionSequence: sourceAgent.executionSequence ?? [],
       });
       updatedAgentIds.push(agentId);
     }

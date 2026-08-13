@@ -1,0 +1,75 @@
+import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
+import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { IdleTimerRegistryContract } from '../contracts/idle-timer-registry.contract';
+import { type IdleTimerTickEvent, IdleTimerTickHandlerContract } from '../contracts/idle-timer-tick-handler.contract';
+import { TaskExecutionContract } from '../contracts/task-execution.contract';
+import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
+import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
+
+@Injectable()
+export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
+  constructor(
+    @InjectPinoLogger(FireIdleTriggerUseCase.name)
+    private readonly logger: PinoLogger,
+    private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
+    private readonly taskExecution: TaskExecutionContract,
+    private readonly idleTimerRegistry: IdleTimerRegistryContract,
+    private readonly moduleRef: ModuleRef,
+    @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
+  ) {
+    super();
+  }
+
+  async handle(event: IdleTimerTickEvent): Promise<void> {
+    this.logger.info({ subscriberId: event.subscriberId }, 'Idle timer expired');
+
+    const trigger = await this.queryTriggerByIdUseCase.execute(event.subscriberId);
+    if (!trigger || trigger.type !== TriggerType.IDLE || !trigger.isActive) {
+      this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping inactive or missing idle trigger');
+      return;
+    }
+
+    if (!trigger.agencyId) {
+      this.logger.warn({ triggerId: trigger.id }, 'Idle trigger has no agencyId configured');
+      return;
+    }
+
+    const input = `Idle trigger fired: no messages for ${trigger.idleDuration ?? 'unknown duration'}.`;
+
+    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
+    if (taskErr) {
+      this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create agency task for idle trigger');
+      if (this.createNotificationUseCase) {
+        void this.createNotificationUseCase.execute({
+          type: NotificationType.TRIGGER_FAILED,
+          title: `Trigger falhou: ${trigger.name ?? 'Idle trigger'}`,
+          description: taskErr.message,
+          metadata: { triggerId: trigger.id, idleDuration: trigger.idleDuration },
+        });
+      }
+      // Re-register the timer so it can fire again
+      if (trigger.idleDuration) {
+        this.idleTimerRegistry.register(trigger.id, trigger.idleDuration);
+      }
+      return;
+    }
+
+    if (task) {
+      this.taskExecution.executeSafely(task.id);
+    }
+
+    this.logger.info({ triggerId: trigger.id, taskId: task?.id }, 'Idle trigger executed successfully');
+
+    if (trigger.runOnce) {
+      const changeTriggerStatusUseCase = this.moduleRef.get(ChangeTriggerStatusUseCase, { strict: false });
+      await changeTriggerStatusUseCase.execute(trigger.id, false);
+    } else if (trigger.idleDuration) {
+      // Re-register the timer for the next cycle
+      this.idleTimerRegistry.register(trigger.id, trigger.idleDuration);
+    }
+  }
+}

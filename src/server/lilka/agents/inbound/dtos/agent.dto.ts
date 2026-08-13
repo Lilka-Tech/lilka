@@ -7,6 +7,7 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
@@ -35,6 +36,7 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   fallbackAcpProviderIds: z.array(UuidSchema).optional(),
   modelId: UuidSchema.optional(),
   fallbackModelIds: FallbackModelIdsSchema.optional(),
+  executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
   contextStrategy: z.enum(AgentContextStrategy).optional(),
   scopeType: z.enum(AgentScopeType).optional(),
   scopeProjectId: UuidSchema.nullable().optional(),
@@ -60,6 +62,7 @@ export const UpdateAgentSchema = z
         fallbackAcpProviderIds: z.array(UuidSchema).optional(),
         modelId: UuidSchema.nullable().optional(),
         fallbackModelIds: FallbackModelIdsSchema.optional(),
+        executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
         contextStrategy: z.enum(AgentContextStrategy).optional(),
         scopeType: z.enum(AgentScopeType).optional(),
         scopeProjectId: UuidSchema.nullable().optional(),
@@ -131,6 +134,17 @@ export const AgentResponseSchema = z.object({
   model: ModelResponseSchema.nullable().optional(),
   fallbackModelIds: FallbackModelIdsSchema.optional(),
   fallbackModels: ModelResponseSchema.array().optional(),
+  executionSequence: z.array(
+    z.discriminatedUnion('type', [
+      z.object({ type: z.literal('acp'), id: UuidSchema, name: z.string(), command: z.string() }),
+      z.object({
+        type: z.literal('model'),
+        id: UuidSchema,
+        name: z.string(),
+        provider: z.object({ id: UuidSchema, name: z.string() }).nullable(),
+      }),
+    ]),
+  ),
   contextStrategy: z.enum(AgentContextStrategy),
   temperature: z.number().nullable().optional(),
   topP: z.number().nullable().optional(),
@@ -203,6 +217,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     model: entity.model ? toModelResponse(entity.model) : null,
     fallbackModelIds: entity.fallbackModelIds ?? [],
     fallbackModels: entity.fallbackModels?.map((model) => toModelResponse(model)) ?? [],
+    executionSequence: buildExecutionSequenceResponse(entity),
     contextStrategy: entity.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW,
     temperature: entity.temperature ?? null,
     topP: entity.topP ?? null,
@@ -236,4 +251,33 @@ function findDuplicateAgentNames(entities: AgentEntity[]): Set<string> {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([name]) => name));
+}
+
+type ExecutionSequenceResponseEntry =
+  | { type: 'acp'; id: UUID; name: string; command: string }
+  | { type: 'model'; id: UUID; name: string; provider: { id: UUID; name: string } | null };
+
+/**
+ * Builds the execution sequence response for the client.
+ *
+ * NOTE: Returns `[]` both when no backends are configured AND when legacy agents
+ * haven't been migrated yet. The client can distinguish these cases by checking
+ * whether `model` or `acpProvider` are non-null alongside an empty `executionSequence`
+ * — that indicates "legacy, not yet migrated" (transient state until next server boot).
+ */
+function buildExecutionSequenceResponse(entity: AgentEntity): ExecutionSequenceResponseEntry[] {
+  const resolved = entity.resolvedExecutionSequence;
+  if (!resolved || resolved.length === 0) return [];
+
+  return resolved.map((entry) => {
+    if (entry.type === 'acp') {
+      return { type: 'acp' as const, id: entry.entity.id as UUID, name: entry.entity.name, command: entry.entity.command };
+    }
+    return {
+      type: 'model' as const,
+      id: entry.entity.id as UUID,
+      name: entry.entity.name,
+      provider: entry.entity.provider ? { id: entry.entity.provider.id as UUID, name: entry.entity.provider.name } : null,
+    };
+  });
 }

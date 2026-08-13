@@ -49,7 +49,9 @@ export function useProjectSync(projectId: string, options: UseProjectSyncOptions
     void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
     void utils.projectRouter.getProjectSyncState.invalidate({ projectId });
     void utils.agentRouter.queryAgents.invalidate();
+    void utils.agentRouter.queryAgentsByIds.invalidate();
     void utils.agencyRouter.queryAgencies.invalidate();
+    void utils.agencyRouter.queryAgenciesByIds.invalidate();
     void utils.memoryRouter.queryMemories.invalidate();
     void utils.conversationRouter.queryConversations.invalidate();
   }, [projectId, utils.agencyRouter, utils.agentRouter, utils.conversationRouter, utils.memoryRouter, utils.projectRouter]);

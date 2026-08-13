@@ -37,6 +37,7 @@ export class CopyAgentToProjectUseCase {
       mcpUseMode: source.mcpUseMode,
       fallbackModelIds: source.fallbackModelIds,
       fallbackAcpProviderIds: source.fallbackAcpProviderIds,
+      executionSequence: source.executionSequence,
       temperature: source.temperature,
       topP: source.topP,
       presencePenalty: source.presencePenalty,

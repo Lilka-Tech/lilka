@@ -1,6 +1,7 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../../domain/entities/agent.entity';
@@ -36,12 +37,7 @@ export class ExecutionSequenceMigrationSeed implements OnApplicationBootstrap {
       const sequence = this.buildSequenceFromLegacyFields(agent);
       if (sequence.length === 0) continue;
 
-      await repository
-        .createQueryBuilder()
-        .update(AgentEntity)
-        .set({ executionSequence: sequence })
-        .where('id = :id', { id: agent.id })
-        .execute();
+      await repository.createQueryBuilder().update(AgentEntity).set({ executionSequence: sequence }).where('id = :id', { id: agent.id }).execute();
       migratedCount++;
     }
 
@@ -71,7 +67,7 @@ export function buildExecutionSequenceFromLegacy(agent: {
 
   const hasAcpProvider = Boolean(agent.acpProvider?.id);
   const hasModel = Boolean(agent.model?.id);
-  const isAcpType = agent.type === 'acp' || Boolean(agent.acpCommand);
+  const isAcpType = agent.type === AgentType.ACP || Boolean(agent.acpCommand);
 
   if (isAcpType || hasAcpProvider) {
     // ACP backends first

@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import type { UUID } from './uuid';
+import type { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import type { UUID } from './uuid';
 
 export const ExecutionBackendType = ['acp', 'model'] as const;
 export type ExecutionBackendType = (typeof ExecutionBackendType)[number];
@@ -23,6 +25,4 @@ export type ExecutionSequence = ExecutionBackendEntry[];
  * Hydrated execution sequence entry — populated by the repository at query time.
  * `entity` contains the full ModelEntity (with provider) or AcpProviderEntity.
  */
-export type ResolvedExecutionEntry =
-  | { type: 'acp'; id: UUID; entity: unknown }
-  | { type: 'model'; id: UUID; entity: unknown };
+export type ResolvedExecutionEntry = { type: 'acp'; id: UUID; entity: AcpProviderEntity } | { type: 'model'; id: UUID; entity: ModelEntity };

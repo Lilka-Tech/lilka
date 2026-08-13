@@ -109,6 +109,7 @@ export class BuildProjectSnapshotUseCase {
           presencePenalty: agent.presencePenalty ?? null,
           frequencyPenalty: agent.frequencyPenalty ?? null,
           reasoningEffort: agent.reasoningEffort ?? null,
+          executionSequence: agent.executionSequence?.length ? agent.executionSequence : undefined,
           // Internal tools are process-local capabilities. They are deliberately not advertised as portable permissions.
           toolPermissionRefs: [],
           mcpRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>

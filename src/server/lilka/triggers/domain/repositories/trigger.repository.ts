@@ -20,6 +20,8 @@ export type TriggerCreateData = {
   conversationId?: string;
   resumePrompt?: string;
   runOnce?: boolean;
+  idleDuration?: string;
+  sourceAgencyId?: string;
 };
 
 export type TriggerUpdateData = {
@@ -38,6 +40,8 @@ export type TriggerUpdateData = {
   conversationId?: string | null;
   resumePrompt?: string | null;
   runOnce?: boolean;
+  idleDuration?: string | null;
+  sourceAgencyId?: string | null;
 };
 
 const UPDATABLE_FIELDS = [
@@ -55,6 +59,8 @@ const UPDATABLE_FIELDS = [
   'conversationId',
   'resumePrompt',
   'runOnce',
+  'idleDuration',
+  'sourceAgencyId',
 ] as const satisfies ReadonlyArray<keyof Omit<TriggerUpdateData, 'id'>>;
 
 @Injectable()
@@ -75,6 +81,10 @@ export class TriggerRepository {
 
   findByType(type: TriggerType): Promise<TriggerEntity[]> {
     return this.repo.find({ where: { type, isActive: true } });
+  }
+
+  findByTypeAndSourceAgency(type: TriggerType, sourceAgencyId: string): Promise<TriggerEntity[]> {
+    return this.repo.find({ where: { type, sourceAgencyId, isActive: true } });
   }
 
   findById(id: string): Promise<TriggerEntity | null> {

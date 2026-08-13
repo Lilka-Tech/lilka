@@ -1,9 +1,7 @@
 import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 
 const dialogBackdropStyle: CSSProperties = {
@@ -172,16 +170,12 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('');
   const [description, setDescription] = useState('');
-  const [agentType, setAgentType] = useState<'internal' | 'acp'>('internal');
-  const [systemPrompt, setSystemPrompt] = useState('Você é um agente especializado. Responda de forma objetiva e útil.');
-  const [acpProviderId, setAcpProviderId] = useState('');
+  const [systemPrompt, setSystemPrompt] = useState('');
+  const [selectedModelId, setSelectedModelId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const isAcpType = agentType === 'acp';
-
-  const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery(undefined, { enabled: isAcpType });
-  const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
-  const navigate = useNavigate();
+  const modelsQuery = trpc.modelRouter.queryModels.useQuery();
+  const models = (modelsQuery.data ?? []) as Array<{ id: string; name: string; provider?: { name?: string | null } | null }>;
 
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
@@ -222,31 +216,17 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
       setErrorMessage('Descreva quando este agente deve ser usado.');
       return;
     }
-    if (isAcpType && !acpProviderId) {
-      setErrorMessage('Selecione um provedor ACP para o agente.');
-      return;
-    }
-    if (!isAcpType && !trimmedSystemPrompt) {
-      setErrorMessage('Adicione um prompt do sistema para orientar as respostas do agente.');
-      return;
-    }
 
     createAgent.mutate({
       name: trimmedName,
       emoji: emoji.trim() || undefined,
       description: trimmedDescription,
-      type: agentType,
+      executionSequence: selectedModelId ? [{ type: 'model' as const, id: selectedModelId }] : [],
       ...(scopeProjectId ? { scopeProjectId } : {}),
-      ...(isAcpType
-        ? {
-            acpProviderId,
-          }
-        : {
-            systemPrompt: trimmedSystemPrompt,
-            temperature: 0.7,
-            topP: 0.95,
-            frequencyPenalty: 0,
-          }),
+      ...(trimmedSystemPrompt ? { systemPrompt: trimmedSystemPrompt } : {}),
+      temperature: 0.7,
+      topP: 0.95,
+      frequencyPenalty: 0,
     });
   };
 
@@ -290,19 +270,6 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
 
         <div style={dialogBodyStyle}>
           <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Tipo</span>
-            <select
-              value={agentType}
-              onChange={(e) => setAgentType(e.target.value as 'internal' | 'acp')}
-              disabled={busy}
-              style={controlStyle}
-              aria-label="Tipo do agente"
-            >
-              <option value="internal">Interno (LLM)</option>
-              <option value="acp">ACP (Agent Command Protocol)</option>
-            </select>
-          </label>
-          <label style={fieldStyle}>
             <span style={fieldLabelStyle}>Nome</span>
             <input
               ref={nameInputRef}
@@ -333,74 +300,34 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
             />
           </label>
 
-          {isAcpType ? (
-            <>
-              <div style={fieldStyle}>
-                <span style={fieldLabelStyle}>Provedor ACP</span>
-                {acpProviders.length > 0 ? (
-                  <select
-                    value={acpProviderId}
-                    onChange={(e) => setAcpProviderId(e.target.value)}
-                    disabled={busy}
-                    style={controlStyle}
-                    aria-label="Provedor ACP"
-                    aria-invalid={errorMessage && !acpProviderId ? true : undefined}
-                  >
-                    <option value="">Selecione um provedor…</option>
-                    {acpProviders.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.command})
-                      </option>
-                    ))}
-                  </select>
-                ) : acpProvidersQuery.isLoading ? (
-                  <span style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: '6px 0' }}>Carregando provedores ACP…</span>
-                ) : (
-                  <>
-                    <span style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: '6px 0' }}>Nenhum provedor ACP configurado.</span>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        navigate(`${consoleSectionPath('acp')}&install=1`);
-                      }}
-                      style={{ alignSelf: 'flex-start', fontSize: 11 }}
-                    >
-                      Instalar agente ACP
-                    </Button>
-                  </>
-                )}
-              </div>
-              {acpProviders.length > 0 ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    navigate(consoleSectionPath('acp'));
-                  }}
-                  style={{ alignSelf: 'flex-start', fontSize: 11 }}
-                >
-                  Gerenciar ACPs →
-                </Button>
-              ) : null}
-            </>
-          ) : (
-            <label style={fieldStyle}>
-              <span style={fieldLabelStyle}>Prompt do sistema</span>
-              <textarea
-                rows={6}
-                value={systemPrompt}
-                onChange={(e) => setSystemPrompt(e.target.value)}
-                disabled={busy}
-                aria-invalid={errorMessage && !systemPrompt.trim() ? true : undefined}
-                style={systemPromptStyle}
-              />
-            </label>
-          )}
+          <label style={fieldStyle}>
+            <span style={fieldLabelStyle}>Prompt do sistema (opcional)</span>
+            <textarea
+              rows={6}
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              disabled={busy}
+              placeholder="Instrução inicial que orienta o comportamento do agente. Pode ser configurado depois."
+              style={systemPromptStyle}
+            />
+          </label>
+
+          <label style={fieldStyle}>
+            <span style={fieldLabelStyle}>Backend inicial (opcional)</span>
+            <select
+              value={selectedModelId}
+              onChange={(e) => setSelectedModelId(e.target.value)}
+              disabled={busy}
+              style={controlStyle}
+            >
+              <option value="">Nenhum — configurar depois</option>
+              {models.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}{model.provider?.name ? ` (${model.provider.name})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
 
           {errorMessage && (
             <div

@@ -4,6 +4,9 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import type { RunColumnData, StepExecutionCardData } from './RunColumn';
 
+/** Default task limit used by agency kanban queries and cache updates. Keep in sync across all setData/useQuery calls. */
+export const AGENCY_KANBAN_TASK_LIMIT = 50;
+
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type StepExecutionStatus = 'running' | 'completed' | 'failed' | 'skipped';
 export type ValidationStatus = 'pending' | 'approved' | 'changes_requested';
@@ -371,7 +374,7 @@ export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): str
 }
 
 export function upsertTaskCache(utils: ReturnType<typeof trpc.useUtils>, agencyId: string, task: TaskLike): void {
-  utils.taskRouter.queryTasksByAgency.setData({ agencyId }, (old) => {
+  utils.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
     const current = ((old ?? []) as unknown as TaskLike[]).filter((item) => item.id !== task.id);
     return [task, ...current].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) as never;
   });
@@ -381,6 +384,14 @@ export function buildColumns(tasks: TaskLike[], steps: StepResponse[], agentMap:
   // A cancelled run is no longer part of the workflow. Keeping it in the
   // fallback first column makes it look as if the planner is still working.
   const sortedTasks = tasks.filter((task) => task.status !== 'cancelled').sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  // Pre-compute which step each task belongs to — avoids calling
+  // pickTaskColumnStepId once per task per step (O(T×S²) → O(T×S + S)).
+  const taskStepMap = new Map<string, string | null>();
+  for (const task of sortedTasks) {
+    taskStepMap.set(task.id, pickTaskColumnStepId(task, steps));
+  }
+
   return steps.map((step) => {
     const agent = step.agentId ? agentMap.get(step.agentId) : undefined;
     return {
@@ -389,9 +400,7 @@ export function buildColumns(tasks: TaskLike[], steps: StepResponse[], agentMap:
       order: step.order,
       agentName: agent?.name ?? null,
       agentId: step.agentId ?? null,
-      executions: sortedTasks
-        .filter((task) => pickTaskColumnStepId(task, steps) === step.id)
-        .map((task) => buildCardForStep(task, step, agent, agencyName, steps)),
+      executions: sortedTasks.filter((task) => taskStepMap.get(task.id) === step.id).map((task) => buildCardForStep(task, step, agent, agencyName, steps)),
     };
   });
 }

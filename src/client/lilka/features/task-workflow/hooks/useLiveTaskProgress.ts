@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appendLiveProgressLine, type LiveProgressLine, toLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
+import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import {
   isTaskLiveStatus,
   isTerminalExecutionEvent,
@@ -283,7 +284,7 @@ export function useAgencyTaskLiveSync(agencyId: string, enabled = true): void {
       const taskId = typeof event.taskId === 'string' ? event.taskId : null;
       if (!taskId) return;
 
-      utilsRef.current.taskRouter.queryTasksByAgency.setData({ agencyId }, (old) => {
+      utilsRef.current.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
         const current = (old ?? []) as Array<Record<string, unknown>>;
         const index = current.findIndex((task) => task.id === taskId);
         if (event.type === 'task-updated' && event.task && typeof event.task === 'object') {
