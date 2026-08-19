@@ -1,10 +1,17 @@
 import { useMemo } from 'react';
-import { buildColumns, computeMetrics, type TaskLike, upsertTaskCache, AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import {
+  AGENCY_KANBAN_TASK_LIMIT,
+  buildColumns,
+  computeMetrics,
+  type TaskLike,
+  upsertTaskCache,
+} from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 
 const AGENCY_KANBAN_STALE_TIME_MS = 30_000;
 
@@ -38,13 +45,17 @@ export interface UseAgencyKanbanReturn {
   currentVersionLabel: string;
   agencyName: string;
   agencyEmoji: string | null;
+  agentOptions: Array<{ id: string; name: string }>;
 }
 
 export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOptions = {}): UseAgencyKanbanReturn {
   const utils = trpc.useUtils();
 
   // --- Queries ---
-  const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: false });
+  const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery(
+    { agencyId, limit: AGENCY_KANBAN_TASK_LIMIT },
+    { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: false },
+  );
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
@@ -90,8 +101,9 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     }
     return map;
   }, [agentsQuery.data]);
+  const agentOptions = useMemo(() => ((agentsQuery.data ?? []) as AgentResponse[]).map((agent) => ({ id: agent.id, name: agent.name })), [agentsQuery.data]);
 
-  const steps = useMemo(() => [...((stepsQuery.data ?? []) as StepResponse[])].sort((a, b) => a.order - b.order), [stepsQuery.data]);
+  const steps = useMemo(() => [...((stepsQuery.data ?? []) as StepResponse[])].sort(compareAgencySteps), [stepsQuery.data]);
 
   const agency = (agencyQuery.data ?? null) as { name?: string; emoji?: string | null } | null;
   const agencyName = agency?.name ?? '';
@@ -123,5 +135,6 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     currentVersionLabel,
     agencyName,
     agencyEmoji,
+    agentOptions,
   };
 }

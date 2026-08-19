@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -39,7 +40,7 @@ export class TaskTerminalService {
     actorType?: 'agent' | 'user' | 'system';
     actorId?: string | null;
     reason?: string | null;
-  }): Promise<{ task: TaskEntity | null; applied: boolean }> {
+  }): Promise<{ task: TaskEntity | null; applied: boolean; terminalOutcomeId: string; duplicate: boolean; outcome: TaskTerminalOutcome }> {
     const terminalOutcome: TaskTerminalOutcome = {
       status: input.status,
       summary: input.summary ?? null,
@@ -98,6 +99,9 @@ export class TaskTerminalService {
         this.logger.warn(`taskId="${task.id}" failed to trace terminal outcome: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    return { task, applied };
+    const acceptedOutcome = task?.terminalOutcome ?? terminalOutcome;
+    const acceptedAttemptId = acceptedOutcome.executionAttemptId ?? input.executionAttemptId ?? 'unscoped';
+    const terminalOutcomeId = createHash('sha256').update(`${input.taskId}:${acceptedAttemptId}`).digest('hex');
+    return { task, applied, terminalOutcomeId, duplicate: !applied, outcome: acceptedOutcome };
   }
 }

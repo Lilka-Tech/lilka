@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
@@ -6,11 +6,12 @@ import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/sh
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { CodePage } from '@/client/lilka/features/code/CodePage';
+import { CodePageContent, CodePageProviders } from '@/client/lilka/features/code/CodePage';
 import { CodeChatPanel } from '@/client/lilka/features/code/components/organisms/CodeChatPanel';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
+import { useWorkspaceSurfaceActive } from '../contexts/WorkspaceSurfaceActivityContext';
 import type { ProjectScope } from '../types';
 
 type CoworkCategory = 'chat' | 'tasks';
@@ -27,8 +28,9 @@ const RESPONSIVE_CSS = `
 }
 `;
 
-export function ProjectCodePage() {
+function ProjectCodePageContent() {
   const { scope } = useActiveProject();
+  const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
   const [category, setCategory] = useState<CoworkCategory>('chat');
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -39,7 +41,7 @@ export function ProjectCodePage() {
   const previousTaskStatus = useRef(new Map<string, string>());
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery(
     { projectId: scope?.projectId ?? '00000000-0000-0000-0000-000000000000' },
-    { enabled: Boolean(scope) },
+    { enabled: Boolean(scope) && isWorkspaceSurfaceActive },
   );
 
   const tasks = tasksQuery.data ?? [];
@@ -105,9 +107,40 @@ export function ProjectCodePage() {
     <WorkspaceShell responsiveCss={RESPONSIVE_CSS}>
       <ContextNav items={coworkCategories} activeId={category} onSelect={(id) => resetPanel(id as CoworkCategory)} ariaLabel="Navegação do Cowork" />
       <div style={codeSurfaceStyle}>
-        <CodePage projectScope={scope} coworkPanel={coworkPanel} filesPlacement="right" />
+        <CodePageContent projectScope={scope} coworkPanel={coworkPanel} filesPlacement="right" />
       </div>
     </WorkspaceShell>
+  );
+}
+
+/**
+ * Owns Cowork's editor and PTY lifetime outside Activity. Hiding Cowork may
+ * disconnect view effects/subscriptions for performance, while provider state
+ * and server-side terminal sessions survive until the project really unmounts.
+ */
+export function PersistentProjectCodeSurface({ active, suspendWhenHidden = false }: { active: boolean; suspendWhenHidden?: boolean }) {
+  const { scope } = useActiveProject();
+  if (!scope) return null;
+
+  return (
+    <CodePageProviders key={scope.projectId} projectScope={scope}>
+      {active || !suspendWhenHidden ? (
+        <Activity mode={active ? 'visible' : 'hidden'}>
+          <ProjectCodePageContent />
+        </Activity>
+      ) : null}
+    </CodePageProviders>
+  );
+}
+
+/** Standalone export retained for callers that do not manage persistence. */
+export function ProjectCodePage() {
+  const { scope } = useActiveProject();
+  if (!scope) return null;
+  return (
+    <CodePageProviders projectScope={scope}>
+      <ProjectCodePageContent />
+    </CodePageProviders>
   );
 }
 

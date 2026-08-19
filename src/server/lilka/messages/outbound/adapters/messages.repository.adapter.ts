@@ -71,13 +71,18 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
   async createUserConversationMessage(conversationId: UUID, prompt: ParsedUserPrompt[]): Promise<MessageEntity> {
     this.logger.info(`Creating user conversation message: ${JSON.stringify({ conversationId, parts: prompt.length })}`);
 
+    const acceptedAt = new Date();
     const result = await this.messageRepo.save({
       role: MessageRole.USER,
       content: prompt,
       input: this.stringifyPrompt(prompt),
       conversationId: conversationId,
       conversation: { id: conversationId },
+      acceptedAt,
+      lifecycleStatus: 'completed',
     });
+    result.persistedAt = new Date();
+    await this.messageRepo.update(result.id, { persistedAt: result.persistedAt });
 
     this.logger.info(`Created user conversation message: ${result.id}`);
 
@@ -90,6 +95,8 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       `Creating assistant conversation message: ${JSON.stringify({ conversationId, textLength: normalizedText.length, streamParts: result.streamParts.length })}`,
     );
 
+    const firstPartAt = this.streamBoundary(result.streamParts, 'first');
+    const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
     const message = await this.messageRepo.save({
       role: MessageRole.ASSISTANT,
       content: normalizedText,
@@ -100,7 +107,13 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       providerMetadata: result.providerMetadata,
       conversationId: conversationId,
       conversation: { id: conversationId },
+      generationStartedAt: firstPartAt,
+      firstPartAt,
+      completedAt,
+      lifecycleStatus: 'completed',
     });
+    message.persistedAt = new Date();
+    await this.messageRepo.update(message.id, { persistedAt: message.persistedAt });
 
     this.logger.info(`Message created: ${message.id}`);
 
@@ -110,6 +123,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
   async createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[]): Promise<MessageEntity> {
     this.logger.info(`Creating user task message: ${JSON.stringify({ taskId, stepId, parts: prompt.length })}`);
 
+    const acceptedAt = new Date();
     const result = await this.messageRepo.save({
       role: MessageRole.USER,
       content: prompt,
@@ -118,7 +132,11 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       task: { id: taskId },
       stepId,
       ...(stepId ? { step: { id: stepId } } : {}),
+      acceptedAt,
+      lifecycleStatus: 'completed',
     });
+    result.persistedAt = new Date();
+    await this.messageRepo.update(result.id, { persistedAt: result.persistedAt });
 
     this.logger.info(`Created user task message: ${result.id}`);
 
@@ -131,6 +149,8 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       `Creating assistant task message: ${JSON.stringify({ taskId, stepId, textLength: normalizedText.length, streamParts: result.streamParts.length })}`,
     );
 
+    const firstPartAt = this.streamBoundary(result.streamParts, 'first');
+    const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
     const message = await this.messageRepo.save({
       role: MessageRole.ASSISTANT,
       content: normalizedText,
@@ -143,7 +163,13 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       task: { id: taskId },
       stepId,
       ...(stepId ? { step: { id: stepId } } : {}),
+      generationStartedAt: firstPartAt,
+      firstPartAt,
+      completedAt,
+      lifecycleStatus: 'completed',
     });
+    message.persistedAt = new Date();
+    await this.messageRepo.update(message.id, { persistedAt: message.persistedAt });
 
     this.logger.info(`Message created: ${message.id}`);
 
@@ -169,13 +195,19 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     this.logger.info(
       `Deleting conversation messages from revision point: ${JSON.stringify({ messageId: message.id, conversationId: message.conversationId })}`,
     );
-    const result = await this.messageRepo.delete({
-      conversationId: message.conversationId,
-      createdAt: MoreThanOrEqual(message.createdAt),
-    });
-    const deleted = result.affected ?? 0;
-    this.logger.info(`Deleted conversation messages after revision: ${JSON.stringify({ conversationId: message.conversationId, deleted })}`);
-    return deleted;
+    const result = await this.messageRepo.update(
+      { conversationId: message.conversationId, createdAt: MoreThanOrEqual(message.createdAt) },
+      {
+        contextExcluded: true,
+        contextExclusionReason: 'superseded_by_revision',
+        contextExcludedAt: new Date(),
+        supersededAt: new Date(),
+        supersessionReason: `revision_from:${message.id}`,
+      },
+    );
+    const superseded = result.affected ?? 0;
+    this.logger.info(`Superseded conversation messages after revision: ${JSON.stringify({ conversationId: message.conversationId, superseded })}`);
+    return superseded;
   }
 
   async markMessagesExcludedFromContext(ids: UUID[], reason: string): Promise<void> {
@@ -200,5 +232,15 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
   private normalizeAssistantText(text: string): string {
     return text.trim().length > 0 ? text : '';
+  }
+
+  private streamBoundary(parts: AssistantGenerationResult['streamParts'], position: 'first' | 'last'): Date | null {
+    const candidates = position === 'first' ? parts : [...parts].reverse();
+    for (const part of candidates) {
+      if (typeof part.occurredAt !== 'string') continue;
+      const date = new Date(part.occurredAt);
+      if (!Number.isNaN(date.getTime())) return date;
+    }
+    return null;
   }
 }

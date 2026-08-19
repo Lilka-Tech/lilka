@@ -24,7 +24,10 @@ describe('CreateAgencyUseCase', () => {
     } as any;
 
     const agencyFinalStepService = {
-      ensureFinalStep: async (id: UUID) => ({ id: 'final-step', agencyId: id, name: 'Finalizado', stepKind: 'final' }),
+      ensureTerminalSteps: async (id: UUID) => ({
+        finalStep: { id: 'final-step', agencyId: id, name: 'Finalizado', stepKind: 'final' },
+        failStep: { id: 'fail-step', agencyId: id, name: 'Falha', stepKind: 'fail' },
+      }),
     } as any;
 
     const useCase = new CreateAgencyUseCase(createPinoLoggerMock() as any, repo, agencyVersionContract, agencyFinalStepService);

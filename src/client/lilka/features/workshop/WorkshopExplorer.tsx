@@ -810,7 +810,13 @@ function ExplorerContextMenu({
         onMouseOver={(e) => {
           if (!isProtected) e.currentTarget.style.background = 'var(--lk-bg-2)';
         }}
+        onFocus={(e) => {
+          if (!isProtected) e.currentTarget.style.background = 'var(--lk-bg-2)';
+        }}
         onMouseOut={(e) => {
+          e.currentTarget.style.background = 'transparent';
+        }}
+        onBlur={(e) => {
           e.currentTarget.style.background = 'transparent';
         }}
       >

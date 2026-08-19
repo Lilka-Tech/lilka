@@ -70,6 +70,7 @@ export class ConversationCompactionService {
         tokensBefore,
         modelMetadata: { ...(input.modelMetadata ?? {}), summaryProvider: failure.provider },
         policyVersion: 'conversation-compaction/v1',
+        sources: sourceReferences.map((_, index) => ({ disposition: 'compacted' as const, sourceMessageId: input.messages[index]?.id ?? null })),
         failure: failure.error,
       });
     }
@@ -85,6 +86,7 @@ export class ConversationCompactionService {
       tokensAfter: summaryTokenEstimate,
       modelMetadata: input.modelMetadata,
       policyVersion: 'conversation-compaction/v1',
+      sources: sourceReferences.map((_, index) => ({ disposition: 'compacted' as const, sourceMessageId: input.messages[index]?.id ?? null })),
     });
   }
 

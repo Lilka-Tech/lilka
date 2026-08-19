@@ -4,7 +4,9 @@ import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provi
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { ModelEntity } from '../models/domain/entities/model.entity';
+import { StepEntity } from '../steps/domain/entities/step.entity';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
 import { AgentEntity } from './domain/entities/agent.entity';
 import { AgentRepository } from './domain/repositories/agent.repository';
 import { CopyAgentToProjectUseCase } from './domain/use-cases/copy-agent-to-project.use-case';
@@ -22,7 +24,11 @@ import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity]), ToolsModule, forwardRef(() => ProjectsModule)],
+  imports: [
+    TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity, StepEntity, TriggerEntity]),
+    ToolsModule,
+    forwardRef(() => ProjectsModule),
+  ],
   providers: [
     AgentRouter,
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },

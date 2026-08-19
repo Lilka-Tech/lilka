@@ -11,10 +11,10 @@ export class QueryTriggersUseCase {
     private readonly triggerRepository: TriggerRepository,
   ) {}
 
-  async execute(): Promise<TriggerEntity[]> {
-    this.logger.info(`input=${JSON.stringify({})}`);
+  async execute(projectId: string): Promise<TriggerEntity[]> {
+    this.logger.info(`input=${JSON.stringify({ projectId })}`);
     try {
-      const triggers = await this.triggerRepository.findAll();
+      const triggers = await this.triggerRepository.findAllByProject(projectId);
       this.logger.info(`completed`);
       return triggers;
     } catch (error) {

@@ -141,6 +141,14 @@ function LiveProgressSegment({ line }: { line: LiveProgressLine }) {
       </div>
     );
   }
+  if (line.kind === 'tool-error') {
+    return (
+      <div style={{ color: 'var(--lk-err)', overflowWrap: 'anywhere' }}>
+        <span style={progressSegmentLabelStyle}>Tool error</span>
+        {line.toolName ?? 'tool'} {stringifyProgressPayload(line.payload ?? line.text ?? '')}
+      </div>
+    );
+  }
   if (line.kind === 'step-start') {
     return (
       <div style={{ color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>

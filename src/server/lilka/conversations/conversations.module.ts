@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { ConversationEntity } from './domain/entities/conversation.entity';
 import { ConversationRepository } from './domain/repositories/conversation.repository';
 import { ConversationLinkedTaskService } from './domain/services/conversation-linked-task.service';
@@ -13,7 +15,7 @@ import { ConversationRouter } from './inbound/routers/conversation.router';
 import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.repository.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ConversationEntity, TaskEntity])],
+  imports: [TypeOrmModule.forFeature([ConversationEntity, TaskEntity, ProjectEntity]), ToolsModule],
   providers: [
     ConversationRouter,
     { provide: ConversationRepository, useClass: ConversationRepositoryAdapter },

@@ -1,12 +1,14 @@
 import { useMemo } from 'react';
+import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { describeCronExpression } from '../describeCronExpression';
 import { IMPROVEMENT_MANAGER_AGENT_NAME, SELF_IMPROVEMENT_AGENCY_NAME } from '../improvementUiShared';
 
 export function useImprovementAutomationInfo() {
+  const projectId = useOptionalActiveProject()?.projectId ?? '';
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
-  const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery(undefined, { staleTime: 30_000 });
+  const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 30_000 });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
 
   return useMemo(() => {

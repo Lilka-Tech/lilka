@@ -5,6 +5,14 @@ import {
   TASK_DEVELOPMENT_PACKAGE,
 } from '@/server/api/agency-catalog/outbound/seed/data/marketplace-seed-packages';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
+import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
+
+const terminalService = {
+  ensureTerminalSteps: async () => ({ finalStep: { id: 'final-step' }, failStep: { id: 'fail-step' } }),
+  classifyTerminalStep: (step: { name: string; stepKind?: string }) =>
+    step.stepKind === 'final' || step.name === 'Finalizado' ? 'final' : step.stepKind === 'fail' || step.name === 'Falha' ? 'fail' : null,
+};
+const orderService = new AgencyStepOrderService();
 
 describe('ImportMarketplacePackageUseCase', () => {
   it('imports a marketplace agent package', async () => {
@@ -23,6 +31,8 @@ describe('ImportMarketplacePackageUseCase', () => {
       { execute: async () => ({ id: 'agency-1' }) } as never,
       { execute: async (input) => ({ id: `step-${input.name}` }) } as never,
       { execute: async () => ({}) } as never,
+      terminalService as never,
+      orderService,
     );
 
     const result = await useCase.execute({ packageJson: GENERAL_ASSISTANT_PACKAGE });
@@ -62,6 +72,8 @@ describe('ImportMarketplacePackageUseCase', () => {
         },
       } as never,
       { execute: async () => ({}) } as never,
+      terminalService as never,
+      orderService,
     );
 
     const result = await useCase.execute({ packageJson: CONTENT_PIPELINE_PACKAGE });
@@ -95,6 +107,8 @@ describe('ImportMarketplacePackageUseCase', () => {
           return {};
         },
       } as never,
+      terminalService as never,
+      orderService,
     );
 
     const result = await useCase.execute({ packageJson: TASK_DEVELOPMENT_PACKAGE });
@@ -108,5 +122,44 @@ describe('ImportMarketplacePackageUseCase', () => {
       { id: 'step-3', allowedNextStepIds: ['step-4'] },
       { id: 'step-4', allowedNextStepIds: ['step-2'] },
     ]);
+  });
+
+  it('maps legacy package terminals to the destination terminals instead of recreating them', async () => {
+    const createdSteps: any[] = [];
+    const updates: any[] = [];
+    const useCase = new ImportMarketplacePackageUseCase(
+      { info: () => {} } as never,
+      { execute: async () => [] } as never,
+      { execute: async () => [] } as never,
+      {} as never,
+      { execute: async () => ({ id: 'agency' }) } as never,
+      {
+        execute: async (input: any) => {
+          const created = { ...input, id: 'work-id' };
+          createdSteps.push(created);
+          return created;
+        },
+      } as never,
+      { execute: async (input: any) => updates.push(input) } as never,
+      terminalService as never,
+      orderService,
+    );
+
+    await useCase.execute({
+      packageJson: {
+        type: 'agency',
+        agency: {
+          name: 'Legacy',
+          steps: [
+            { name: 'Finalizado', stepKind: 'final', order: 9_999 },
+            { name: 'Work', stepKind: 'normal', order: 10_000, nextStepRefs: ['Finalizado'] },
+          ],
+        },
+      },
+    });
+
+    expect(createdSteps).toHaveLength(1);
+    expect(createdSteps[0]?.order).toBe(0);
+    expect(updates).toEqual([{ id: 'work-id', allowedNextStepIds: ['final-step'] }]);
   });
 });

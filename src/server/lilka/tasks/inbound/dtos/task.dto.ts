@@ -22,6 +22,7 @@ export namespace TaskDto {
     .strict();
   export const StepExecutionRecord = z
     .object({
+      visitId: z.string().uuid().optional(),
       stepId: z.string(),
       stepName: z.string(),
       parentStepId: z.string().nullable().optional(),

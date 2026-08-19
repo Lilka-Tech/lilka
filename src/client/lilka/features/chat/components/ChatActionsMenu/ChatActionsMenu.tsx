@@ -2,11 +2,12 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ActionMenu, type ActionMenuItem } from '../ActionMenu';
 
-export type ChatAction = 'share' | 'manage-agent' | 'rename' | 'delete' | 'export-json' | 'export-md';
+export type ChatAction = 'share' | 'manage-agent' | 'rename' | 'delete' | 'export-json' | 'export-md' | 'inspect';
 
 export interface ChatActionsMenuProps {
   onAction: (action: ChatAction) => void;
   canManageAgent?: boolean;
+  canInspect?: boolean;
 }
 
 const BASE_MENU_ITEMS: ActionMenuItem<ChatAction>[] = [
@@ -22,8 +23,12 @@ const BASE_MENU_ITEMS: ActionMenuItem<ChatAction>[] = [
  * those only need the conversation id/title and now work for any conversation,
  * not just the active one.
  */
-export function ChatActionsMenu({ onAction, canManageAgent = false }: ChatActionsMenuProps) {
-  const items: ActionMenuItem<ChatAction>[] = canManageAgent ? [{ action: 'manage-agent', label: 'Gerenciar agente' }, ...BASE_MENU_ITEMS] : BASE_MENU_ITEMS;
+export function ChatActionsMenu({ onAction, canManageAgent = false, canInspect = false }: ChatActionsMenuProps) {
+  const items: ActionMenuItem<ChatAction>[] = [
+    ...(canManageAgent ? [{ action: 'manage-agent' as const, label: 'Gerenciar agente' }] : []),
+    ...(canInspect ? [{ action: 'inspect' as const, label: 'Inspecionar conversa' }] : []),
+    ...BASE_MENU_ITEMS,
+  ];
 
   return (
     <ActionMenu

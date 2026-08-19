@@ -29,6 +29,7 @@ import {
   triggerTypeLabel,
   triggerTypeSectionLabel,
 } from '@/client/lilka/features/console/triggerPresentation';
+import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
@@ -196,6 +197,8 @@ export interface TriggersViewProps {
 }
 
 export function TriggersView({ initialTriggerId = null, embedded = false, onRegisterActions }: TriggersViewProps) {
+  const activeProject = useOptionalActiveProject();
+  const projectId = activeProject?.projectId ?? '';
   const utils = trpc.useUtils();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -207,12 +210,10 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const pendingNavigationRef = useRef<(() => void) | null>(null);
 
-  const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery();
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery({ projectId }, { enabled: Boolean(projectId) });
   const createTrigger = trpc.triggerRouter.createTrigger.useMutation({
     onSuccess: (trigger) => {
-      void utils.triggerRouter.queryTriggers.invalidate();
+      void utils.triggerRouter.queryTriggers.invalidate({ projectId });
       void triggersQuery.refetch();
       setSelectedId(trigger.id);
       setIsCreating(false);
@@ -223,7 +224,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
   });
   const updateTrigger = trpc.triggerRouter.updateTrigger.useMutation({
     onSuccess: (trigger) => {
-      void utils.triggerRouter.queryTriggers.invalidate();
+      void utils.triggerRouter.queryTriggers.invalidate({ projectId });
       void triggersQuery.refetch();
       if (trigger) setSelectedId(trigger.id);
       setIsCreating(false);
@@ -234,7 +235,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
   });
   const deleteTrigger = trpc.triggerRouter.deleteTrigger.useMutation({
     onSuccess: () => {
-      void utils.triggerRouter.queryTriggers.invalidate();
+      void utils.triggerRouter.queryTriggers.invalidate({ projectId });
       void triggersQuery.refetch();
       setPendingDelete(null);
       setDeleteError(null);
@@ -246,8 +247,8 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
   });
 
   const triggers = triggersQuery.data ?? [];
-  const agencies = agenciesQuery.data ?? [];
-  const agents = agentsQuery.data ?? [];
+  const agencies = activeProject?.scope?.linkedAgencies ?? [];
+  const agents = activeProject?.scope?.linkedAgents ?? [];
   const agencyNameById = useMemo(() => new Map<string, string>(agencies.map((agency) => [agency.id, agency.name])), [agencies]);
   const agentNameById = useMemo(() => new Map<string, string>(agents.map((agent) => [agent.id, agent.name])), [agents]);
   const triggerLookup = useMemo(() => ({ agencyNameById, agentNameById }), [agencyNameById, agentNameById]);
@@ -359,10 +360,10 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
   }, [hasUnsavedChanges, startCreate, agencies]);
 
   const refreshTriggers = useCallback(() => {
-    void utils.triggerRouter.queryTriggers.invalidate();
-  }, [utils.triggerRouter.queryTriggers]);
+    void utils.triggerRouter.queryTriggers.invalidate({ projectId });
+  }, [utils.triggerRouter.queryTriggers, projectId]);
 
-  const handleSubmit = () => {
+  const handleSubmit = useCallback(() => {
     const payload = buildPayload(form);
     if (!payload) {
       setFormError(requiredFieldMessage(form));
@@ -375,12 +376,12 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
     setFormError(null);
     setStatusMessage(null);
     if (isCreating) {
-      createTrigger.mutate(payload as never);
+      createTrigger.mutate({ projectId, ...payload } as never);
       return;
     }
     if (!selected) return;
-    updateTrigger.mutate({ id: selected.id, ...payload } as never);
-  };
+    updateTrigger.mutate({ projectId, id: selected.id, ...payload } as never);
+  }, [createTrigger, cronInvalid, form, isCreating, projectId, selected, updateTrigger]);
 
   // ─── Header actions (registered to parent shell in embedded mode) ───
   const isSaving = createTrigger.isPending || updateTrigger.isPending;
@@ -452,7 +453,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
                 Não foi possível carregar triggers.
               </InlineStatus>
             )}
-            {agenciesQuery.isError && !triggersQuery.isLoading && (
+            {activeProject?.isError && !triggersQuery.isLoading && (
               <InlineStatus tone="warning" compact>
                 Lista de agências indisponível.
               </InlineStatus>
@@ -606,7 +607,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
                           form.type === TriggerType.IDLE ||
                           form.type === TriggerType.AGENCY_TASK_COMPLETE
                         }
-                        disabled={agenciesQuery.isLoading || agencies.length === 0}
+                        disabled={activeProject?.isEntitiesLoading || agencies.length === 0}
                       >
                         <option value="">Selecione...</option>
                         {agencies.map((agency) => (
@@ -717,7 +718,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
                         style={triggerInputStyle}
                         aria-label="Agência cuja task será monitorada"
                         aria-required
-                        disabled={agenciesQuery.isLoading || agencies.length === 0}
+                        disabled={activeProject?.isEntitiesLoading || agencies.length === 0}
                       >
                         <option value="">Selecione...</option>
                         {agencies.map((agency) => (
@@ -822,7 +823,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
             setPendingDelete(null);
             setDeleteError(null);
           }}
-          onConfirm={() => deleteTrigger.mutate({ id: pendingDelete.id })}
+          onConfirm={() => deleteTrigger.mutate({ projectId, id: pendingDelete.id })}
         />
       )}
 

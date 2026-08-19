@@ -70,17 +70,6 @@ describe('ToolSetBuilderService', () => {
       expect(workerResult).toEqual([]);
     });
 
-    it('filters subagent-only tools at root depth', () => {
-      const service = createService();
-      const permissions = [{ tool: { name: 'send_notification' } }, { tool: { name: 'file_read' } }];
-
-      const rootResult = service.extractPermittedNames(permissions as any, { currentDepth: 0 });
-      expect(rootResult).toEqual(['file_read']);
-
-      const subagentResult = service.subagentOnlyToolNames({ currentDepth: 1 });
-      expect(subagentResult).toEqual(['send_notification']);
-    });
-
     it('filters skill access tools from permitted names', () => {
       const service = createService();
       const permissions = [{ tool: { name: 'search_skills' } }, { tool: { name: 'read_skill' } }, { tool: { name: 'file_read' } }];

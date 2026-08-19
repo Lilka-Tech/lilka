@@ -7,6 +7,7 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
@@ -128,6 +129,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       toolUseMode: parentAgent.toolUseMode,
       skillUseMode: parentAgent.skillUseMode,
       mcpUseMode: parentAgent.mcpUseMode,
+      toolExecutionMode: parentAgent.toolExecutionMode ?? ToolExecutionMode.SYNC,
       skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
       attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
       subagentDiscovery: this.buildSubagentDiscovery(parentAgent, model, userSettings, depth, abortSignal),

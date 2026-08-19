@@ -15,11 +15,14 @@ function createNotificationTools() {
       type: NotificationType.AGENT_MESSAGE,
     })),
   };
+  const queryNotificationsUseCase = {
+    execute: mock(async () => []),
+  };
 
-  const tools = new NotificationTools(registry as any, createNotificationUseCase as any);
+  const tools = new NotificationTools(registry as any, createNotificationUseCase as any, queryNotificationsUseCase as any);
   tools.registerAll();
 
-  return { registeredTools, createNotificationUseCase };
+  return { registeredTools, createNotificationUseCase, queryNotificationsUseCase };
 }
 
 describe('NotificationTools', () => {

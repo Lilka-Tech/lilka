@@ -4,6 +4,8 @@ import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/creat
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
+import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
@@ -84,6 +86,8 @@ export class ImportMarketplacePackageUseCase {
     private readonly createAgencyUseCase: CreateAgencyUseCase,
     private readonly createStepUseCase: CreateStepUseCase,
     private readonly updateStepUseCase: UpdateStepUseCase,
+    private readonly agencyFinalStepService: AgencyFinalStepService,
+    private readonly agencyStepOrderService: AgencyStepOrderService,
   ) {}
 
   async execute(input: ImportMarketplacePackageInput): Promise<ImportMarketplacePackageOutput> {
@@ -117,14 +121,26 @@ export class ImportMarketplacePackageUseCase {
 
       const stepIdsByName = new Map<string, string>();
       const steps = [...(agencyDef.steps ?? [])].sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
+      const terminalSteps = await this.agencyFinalStepService.ensureTerminalSteps(agency.id);
+      const orderable = steps.map((step, index) => ({
+        id: `${index}:${step.name}`,
+        order: step.order ?? index,
+        stepKind: this.agencyFinalStepService.classifyTerminalStep({ name: step.name, stepKind: step.stepKind ?? 'normal' }) ?? step.stepKind ?? 'normal',
+      }));
+      const canonicalOrders = this.agencyStepOrderService.canonicalOrders(orderable);
 
-      for (const stepDef of steps) {
+      for (const [index, stepDef] of steps.entries()) {
+        const terminalKind = this.agencyFinalStepService.classifyTerminalStep({ name: stepDef.name, stepKind: stepDef.stepKind ?? 'normal' });
+        if (terminalKind) {
+          stepIdsByName.set(stepDef.name, terminalKind === 'final' ? terminalSteps.finalStep.id : terminalSteps.failStep.id);
+          continue;
+        }
         const agentId = stepDef.agentRef ? agentIdsByName.get(stepDef.agentRef) : undefined;
         const step = await this.createStepUseCase.execute({
           agencyId: agency.id,
           name: stepDef.name,
           description: stepDef.description ?? undefined,
-          order: stepDef.order,
+          order: canonicalOrders.get(`${index}:${stepDef.name}`)?.order,
           agentId,
           maxRetries: stepDef.maxRetries ?? 3,
           numberOfReexecutions: stepDef.numberOfReexecutions ?? undefined,

@@ -8,6 +8,7 @@ describe('TriggerRouter', () => {
     const triggers = [
       {
         id: '1',
+        projectId: 'p-1',
         type: 'file-watch' as any,
         agencyId: 'a',
         isActive: true,
@@ -25,7 +26,7 @@ describe('TriggerRouter', () => {
       { execute: async () => triggers[0] } as any,
     );
 
-    const result = await router.queryTriggers();
+    const result = await router.queryTriggers({ projectId: 'p-1' });
     expect(result).toEqual(toTriggerListResponse(triggers));
   });
 });

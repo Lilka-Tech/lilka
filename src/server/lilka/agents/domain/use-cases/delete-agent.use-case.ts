@@ -1,5 +1,10 @@
-import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
+import { ProjectSnapshotUnitOfWorkContract } from '@/server/lilka/projects/domain/contracts/project-snapshot-unit-of-work.contract';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
@@ -14,12 +19,20 @@ export class DeleteAgentUseCase {
     @InjectPinoLogger(DeleteAgentUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
+    @InjectRepository(StepEntity) private readonly steps: Repository<StepEntity>,
+    @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
     @Optional()
     @Inject(ProjectLinkContract)
     private readonly projectLinkContract?: ProjectLinkContract,
+    @Optional() private readonly unitOfWork?: ProjectSnapshotUnitOfWorkContract,
   ) {}
 
   async execute(id: UUID): Promise<AgentEntity> {
+    if (this.unitOfWork) return this.unitOfWork.run(this, (transactional) => transactional.deleteWithinTransaction(id));
+    return this.deleteWithinTransaction(id);
+  }
+
+  private async deleteWithinTransaction(id: UUID): Promise<AgentEntity> {
     this.logger.info(`Deleting agent with id ${id}`);
 
     const agent = await this.agentRepository.findAgentById(id);
@@ -27,8 +40,23 @@ export class DeleteAgentUseCase {
       throw new BadRequestException(`Built-in or system agent cannot be deleted: ${agent.name}`);
     }
 
-    await this.projectLinkContract?.unlinkAgentFromAllProjects(id);
+    const [references, triggerReferences] = await Promise.all([
+      this.steps.find({ where: { agentId: id }, select: { id: true, agencyId: true, name: true } }),
+      this.triggers.find({ where: { agentId: id }, select: { id: true, name: true, projectId: true } }),
+    ]);
+    if (references.length > 0 || triggerReferences.length > 0) {
+      throw new ConflictException({
+        code: 'RESOURCE_IN_USE',
+        resourceType: 'agent',
+        resourceId: id,
+        references: [
+          ...references.map((step) => ({ type: 'step', id: step.id, name: step.name, agencyId: step.agencyId })),
+          ...triggerReferences.map((trigger) => ({ type: 'trigger', id: trigger.id, name: trigger.name, projectId: trigger.projectId })),
+        ],
+      });
+    }
 
+    await this.projectLinkContract?.unlinkAgentFromAllProjects(id);
     const deleted = await this.agentRepository.deleteAgent(id);
 
     this.logger.info(`Agent with id ${id} deleted`);

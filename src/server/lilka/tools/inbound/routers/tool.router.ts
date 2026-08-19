@@ -1,7 +1,9 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Query, Router } from 'nestjs-trpc';
+import { CapabilityCatalogResponseSchema, QueryCapabilityCatalogInput } from '@/server/lilka/tools/inbound/dtos/capability-catalog.dto';
 import { QueryToolByIdInput, ToolListResponseSchema, ToolResponseSchema } from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { toToolListResponse, toToolResponse } from '@/server/lilka/tools/inbound/formatters/tool-response.formatter';
+import { CapabilityCatalogService } from '../../domain/services/capability-catalog.service';
 import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.use-case';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
@@ -12,6 +14,7 @@ export class ToolRouter {
     private readonly logger: PinoLogger,
     private readonly queryToolsUseCase: QueryToolsUseCase,
     private readonly queryToolByIdUseCase: QueryToolByIdUseCase,
+    private readonly capabilityCatalog: CapabilityCatalogService,
   ) {}
 
   @Query({
@@ -37,5 +40,15 @@ export class ToolRouter {
 
     this.logger.info(`completed found=${Boolean(tool)}`);
     return tool ? toToolResponse(tool) : null;
+  }
+
+  @Query({ input: QueryCapabilityCatalogInput, output: CapabilityCatalogResponseSchema })
+  async queryCapabilityCatalog(
+    @Input() input: { agentId: string; projectId?: string; currentDepth?: number; maxDepth?: number; subagentRole?: 'team-leader' | 'worker' },
+  ) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    const capabilities = await this.capabilityCatalog.query(input);
+    this.logger.info(`completed count=${capabilities.length}`);
+    return capabilities;
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentLookupContract } from '../contracts/agent-lookup.contract';
 import type { ProjectEntity } from '../entities/project.entity';
@@ -32,6 +32,10 @@ export class LinkAgentToProjectUseCase {
       if (!agent) {
         this.logger.warn(`agent not found id=${agentId}`);
         throw new NotFoundException(`Agent ${agentId} not found`);
+      }
+
+      if (agent.scopeProjectId && agent.scopeProjectId !== projectId) {
+        throw new ConflictException(`Agent ${agentId} belongs to another project and must be copied instead of linked`);
       }
 
       const linkedAgentIds = Array.from(new Set([...(existing.linkedAgentIds ?? []), agentId]));

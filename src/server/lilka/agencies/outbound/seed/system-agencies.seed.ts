@@ -1,19 +1,23 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { IMPROVEMENT_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.seed';
 import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
+import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
 
 export const MEMORY_EXTRACTION_AGENCY_NAME = 'Memory Extraction';
 export const SELF_IMPROVEMENT_AGENCY_NAME = 'Self Improvement';
+export const MEMORY_EXTRACTION_AGENCY_ID = '00000000-0000-4000-8000-000000000101';
+export const SELF_IMPROVEMENT_AGENCY_ID = '00000000-0000-4000-8000-000000000102';
 
 export const NOTIFICATION_STEP_NAME = 'Inbox notification';
 
@@ -35,12 +39,12 @@ export const MEMORY_NOTIFICATION_STEP_DESCRIPTION = `You are the final step of t
 
 Your ONLY job in this step:
 1. Read the previous step output carefully.
-2. Call spawn_subagent_team to deliver exactly one inbox notification through a subagent team leader (send_notification is subagent-only).
-3. Use:
-   - objective: "Send one inbox notification summarizing the memory extraction run"
-   - suggestedTasks: ["Read the input summary and call send_notification once"]
-   - leaderSystemPrompt: "You are a notification relay team leader. Read the team input, call send_notification exactly once with type agent_message for routine runs or improvement_proposal when skill/prompt gaps were identified. Include title, description, and metadata with agencyName Memory Extraction. Then call submit_result."
-4. If nothing changed, still notify briefly so the user knows the run completed.
+2. Call send_notification exactly once with:
+   - type: agent_message for routine runs, or improvement_proposal when skill/prompt gaps were identified.
+   - title: a short headline summarizing the extraction run.
+   - description: concise summary of conversations processed, memories created/updated/deleted, and any skill/prompt gaps.
+   - metadata: include agencyName "Memory Extraction".
+3. If nothing changed, still notify briefly so the user knows the run completed.
 
 Do not perform additional memory extraction in this step.`;
 
@@ -48,16 +52,17 @@ export const SELF_IMPROVEMENT_NOTIFICATION_STEP_DESCRIPTION = `You are the final
 
 Your ONLY job in this step:
 1. Read the previous step output carefully.
-2. Call spawn_subagent_team to deliver exactly one inbox notification through a subagent team leader (send_notification is subagent-only).
-3. Use:
-   - objective: "Send one inbox improvement notification summarizing the self-improvement run"
-   - suggestedTasks: ["Read the input and call send_notification once"]
-   - leaderSystemPrompt: "You are a notification relay team leader. Read the team input, call send_notification exactly once with type improvement_proposal. Title should name the top proposal or state that no durable proposals were found. Description should summarize skill/prompt/agency changes and reviewer next steps. Include metadata with agencyName Self Improvement. Then call submit_result."
+2. Call send_notification exactly once with:
+   - type: improvement_proposal.
+   - title: name the top proposal or state that no durable proposals were found.
+   - description: summarize skill/prompt/agency changes and reviewer next steps.
+   - metadata: include agencyName "Self Improvement".
 
 If the previous step found no durable improvements, still send a brief completion notification.
 Do not re-run full improvement analysis in this step.`;
 
 type SystemAgencyDefinition = {
+  id: string;
   name: string;
   description: string;
   emoji: string;
@@ -68,6 +73,7 @@ type SystemAgencyDefinition = {
 
 const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
   {
+    id: MEMORY_EXTRACTION_AGENCY_ID,
     name: MEMORY_EXTRACTION_AGENCY_NAME,
     description: 'Daily memory extraction from recent conversations.',
     emoji: '🧠',
@@ -81,6 +87,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     ],
   },
   {
+    id: SELF_IMPROVEMENT_AGENCY_ID,
     name: SELF_IMPROVEMENT_AGENCY_NAME,
     description: 'Daily self-improvement review of recent conversations for skill, prompt, and agency upgrades.',
     emoji: '✨',
@@ -102,7 +109,7 @@ export function isLegacyImprovementCronTrigger(trigger: { type: TriggerType; age
 }
 
 @Injectable()
-export class SystemAgenciesSeed implements OnApplicationBootstrap {
+export class SystemAgenciesSeed {
   constructor(
     @InjectPinoLogger(SystemAgenciesSeed.name)
     private readonly logger: PinoLogger,
@@ -113,30 +120,32 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
     private readonly createTriggerUseCase: CreateTriggerUseCase,
     private readonly queryTriggersUseCase: QueryTriggersUseCase,
     private readonly changeTriggerStatusUseCase: ChangeTriggerStatusUseCase,
+    private readonly ensureDefaultProjectUseCase: EnsureDefaultProjectUseCase,
   ) {}
 
-  async onApplicationBootstrap() {
-    const agencies = await this.queryAgenciesUseCase.execute();
+  async runBootstrap() {
+    const defaultProject = await this.ensureDefaultProjectUseCase.execute();
+    const agencies = (await this.queryAgenciesUseCase.execute()).filter((agency) => agency.projectId === defaultProject.id);
     const agents = await this.queryAgentsUseCase.execute();
 
     for (const definition of SYSTEM_AGENCIES) {
-      const agent = agents.find((candidate) => candidate.name === definition.agentName);
+      const agent = agents.find((candidate) => candidate.type === AgentType.SYSTEM && candidate.name === definition.agentName);
       if (!agent) {
         this.logger.warn(`Skipping system agency "${definition.name}" — agent "${definition.agentName}" not found`);
         continue;
       }
 
-      const existing = agencies.find((agency) => agency.name === definition.name);
+      const existing = agencies.find((agency) => agency.id === definition.id) ?? agencies.find((agency) => agency.name === definition.name);
       if (existing) {
         await this.ensureAgencyStructure(existing, agent.id, definition);
-        await this.ensureCronTrigger(existing.id, definition);
+        await this.ensureCronTrigger(defaultProject.id, existing.id, definition);
         if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
           await this.reconcileLegacyImprovementCronTriggers(existing.id);
         }
         continue;
       }
 
-      const seededAgency = await this.seedAgency(agent.id, definition);
+      const seededAgency = await this.seedAgency(defaultProject.id, agent.id, definition);
       if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
         await this.reconcileLegacyImprovementCronTriggers(seededAgency.id);
       }
@@ -178,11 +187,13 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
     }
   }
 
-  private async seedAgency(agentId: string, definition: SystemAgencyDefinition): Promise<AgencyEntity> {
+  private async seedAgency(projectId: string, agentId: string, definition: SystemAgencyDefinition): Promise<AgencyEntity> {
     const agency = await this.createAgencyUseCase.execute({
+      id: definition.id as never,
       name: definition.name,
       description: definition.description,
       emoji: definition.emoji,
+      projectId: projectId as never,
     });
 
     for (const [order, step] of definition.steps.entries()) {
@@ -191,6 +202,7 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
     await this.wireSeedSteps(agency.id, definition);
 
     await this.createTriggerUseCase.execute({
+      projectId,
       type: TriggerType.CRON,
       name: `${definition.name} (daily)`,
       agencyId: agency.id,
@@ -259,18 +271,15 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
     }
   }
 
-  private async ensureCronTrigger(agencyId: string, definition: SystemAgencyDefinition): Promise<void> {
-    const triggers = await this.queryTriggersUseCase.execute();
+  private async ensureCronTrigger(projectId: string, agencyId: string, definition: SystemAgencyDefinition): Promise<void> {
+    const triggers = await this.queryTriggersUseCase.execute(projectId);
     const existing = triggers.find((trigger) => trigger.agencyId === agencyId && trigger.type === TriggerType.CRON);
     if (existing) {
-      if (!existing.isActive) {
-        await this.changeTriggerStatusUseCase.execute(existing.id, true);
-        this.logger.info(`Reactivated cron trigger for system agency "${definition.name}"`);
-      }
       return;
     }
 
     await this.createTriggerUseCase.execute({
+      projectId,
       type: TriggerType.CRON,
       name: `${definition.name} (daily)`,
       agencyId,
@@ -281,13 +290,15 @@ export class SystemAgenciesSeed implements OnApplicationBootstrap {
   }
 
   private async reconcileLegacyImprovementCronTriggers(selfImprovementAgencyId: string): Promise<void> {
-    const triggers = await this.queryTriggersUseCase.execute();
+    const agency = (await this.queryAgenciesUseCase.execute()).find((item) => item.id === selfImprovementAgencyId);
+    if (!agency?.projectId) return;
+    const triggers = await this.queryTriggersUseCase.execute(agency.projectId);
     const hasCanonicalTrigger = triggers.some((trigger) => trigger.agencyId === selfImprovementAgencyId && trigger.type === TriggerType.CRON);
     if (!hasCanonicalTrigger) return;
 
     for (const trigger of triggers) {
       if (!isLegacyImprovementCronTrigger(trigger)) continue;
-      await this.changeTriggerStatusUseCase.execute(trigger.id, false);
+      await this.changeTriggerStatusUseCase.execute(agency.projectId, trigger.id, false);
       this.logger.info(`Deactivated legacy improvement cron trigger "${trigger.name ?? trigger.id}"`);
     }
   }

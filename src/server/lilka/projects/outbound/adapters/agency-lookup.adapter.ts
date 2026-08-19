@@ -7,11 +7,11 @@ import { AgencyLookupContract } from '../../domain/contracts/agency-lookup.contr
 export class AgencyLookupAdapter implements AgencyLookupContract {
   constructor(private readonly agencyRepository: AgencyRepository) {}
 
-  async findAgencyById(id: string): Promise<{ id: string } | null> {
+  async findAgencyById(id: string): Promise<{ id: string; projectId?: string | null } | null> {
     const agency = await this.agencyRepository.findById(id as UUID);
     if (!agency) {
       return null;
     }
-    return { id: agency.id };
+    return { id: agency.id, projectId: agency.projectId };
   }
 }

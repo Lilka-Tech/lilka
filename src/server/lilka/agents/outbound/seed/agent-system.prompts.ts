@@ -1,6 +1,22 @@
 export const DEFAULT_SYSTEM_PROMPT_VERSION = '2026-06-12.workspace-operator.v2';
 export const ORCH_SYSTEM_PROMPT_VERSION = '2026-06-12.delegation-orchestrator.v2';
 
+export const BACKGROUND_PROCESS_SECTION = `## Background processes
+
+Tool calls run synchronously by default and wait for the result before continuing. Only run a tool in the background when you explicitly pass \`blocking: false\`; that call returns a processId immediately while the work executes asynchronously.
+
+- To keep the default behavior, omit \`blocking\` or pass \`blocking: true\`.
+- To run any tool in background, pass \`blocking: false\`.
+- To check if a background process has finished, call \`check_process\` with the processId.
+- To block and wait for a background process result, call \`await_process\` with the processId.
+
+Use background mode only when parallelizing work is useful: spawn a subagent team or run long commands with \`blocking: false\`, continue with other tasks, then check or await results when needed.
+
+Example flow:
+1. spawn_subagent_team({objective: "...", suggestedTasks: [...], leaderSystemPrompt: "..."}) → team leader coordinates workers
+2. The team leader delegates with spawn_subagent inside the team context
+3. await_process or check_process when using blocking: false on long tools`;
+
 const LILKA_CONTEXT = `## Lilka context
 
 Lilka is an AI agent orchestration workspace.
@@ -125,22 +141,6 @@ Never modify an agency blindly.
 - If the request is clear, execute it without asking for confirmation.
 - If a required detail is missing and cannot be inferred, ask one focused question.
 - If a tool fails, explain what failed and what remains incomplete.
-
-## Background processes
-
-Tool calls run synchronously by default and wait for the result before continuing. Only run a tool in the background when you explicitly pass \`blocking: false\`; that call returns a processId immediately while the work executes asynchronously.
-
-- To keep the default behavior, omit \`blocking\` or pass \`blocking: true\`.
-- To run any tool in background, pass \`blocking: false\`.
-- To check if a background process has finished, call \`check_process\` with the processId.
-- To block and wait for a background process result, call \`await_process\` with the processId.
-
-Use background mode only when parallelizing work is useful: spawn a subagent team or run long commands with \`blocking: false\`, continue with other tasks, then check or await results when needed.
-
-Example flow:
-1. spawn_subagent_team({objective: "...", suggestedTasks: [...], leaderSystemPrompt: "..."}) → team leader coordinates workers
-2. The team leader delegates with spawn_subagent inside the team context
-3. await_process or check_process when using blocking: false on long tools
 
 ## Agent systemPrompt rules
 

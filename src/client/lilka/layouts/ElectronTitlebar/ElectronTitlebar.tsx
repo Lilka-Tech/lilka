@@ -143,6 +143,8 @@ function TitlebarToggles({ activeTab, isConsole, consoleNav }: { activeTab: Proj
     toggleConsoleListSidebarHidden,
     coworkChatHidden,
     toggleCoworkChatHidden,
+    chatChangesPanelHidden,
+    toggleChatChangesPanelHidden,
   } = useWorkspaceChrome();
 
   if (isConsole && consoleNav && consoleNavHasListSidebar(consoleNav)) {
@@ -158,12 +160,20 @@ function TitlebarToggles({ activeTab, isConsole, consoleNav }: { activeTab: Proj
 
   if (activeTab === 'chat') {
     return (
-      <TitlebarToggle
-        label={chatSidebarHidden ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
-        pressed={!chatSidebarHidden}
-        icon={chatSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-        onToggle={toggleChatSidebarHidden}
-      />
+      <>
+        <TitlebarToggle
+          label={chatSidebarHidden ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
+          pressed={!chatSidebarHidden}
+          icon={chatSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
+          onToggle={toggleChatSidebarHidden}
+        />
+        <TitlebarToggle
+          label={chatChangesPanelHidden ? 'Mostrar painel de alterações' : 'Ocultar painel de alterações'}
+          pressed={!chatChangesPanelHidden}
+          icon={chatChangesPanelHidden ? 'PanelRightOpen' : 'PanelRightClose'}
+          onToggle={toggleChatChangesPanelHidden}
+        />
+      </>
     );
   }
 

@@ -9,6 +9,7 @@ describe('AcpOrchestrationBridge', () => {
       terminalStep: false,
       postTaskComment: async () => ({ success: true, commentId: 'comment-1' }),
       listTaskComments: async () => ({ comments: [], nextCursor: null }),
+      commitTerminalOutcome: async () => ({ terminalOutcomeId: 'outcome-1', duplicate: false, outcome: { status: 'completed', summary: 'Done' } }),
       ...overrides,
     }) as any;
 

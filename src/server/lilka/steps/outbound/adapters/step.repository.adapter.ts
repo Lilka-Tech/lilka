@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { In, IsNull, type Repository } from 'typeorm';
+import { DataSource, type EntityManager, In, IsNull, type Repository } from 'typeorm';
+import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 import type { UUID } from '@/server/shared/types/uuid';
 import { StepEntity } from '../../domain/entities/step.entity';
 import { StepCreateData, StepRepository, StepUpdateData } from '../../domain/repositories/step.repository';
@@ -13,7 +14,96 @@ export class StepRepositoryAdapter implements StepRepository {
     private readonly logger: PinoLogger,
     @InjectRepository(StepEntity)
     private readonly repository: Repository<StepEntity>,
+    private readonly dataSource: DataSource,
   ) {}
+
+  async runInTransaction<T>(work: (repository: StepRepository) => Promise<T>): Promise<T> {
+    return this.dataSource.transaction(async (manager) => work(new StepRepositoryAdapter(this.logger, manager.getRepository(StepEntity), this.dataSource)));
+  }
+
+  async remapStepReferences(duplicateIds: string[], canonicalId: string): Promise<boolean> {
+    if (duplicateIds.length === 0) return true;
+    const manager = this.repository.manager;
+    for (const metadata of this.dataSource.entityMetadatas) {
+      await this.remapEntityMetadata(manager, metadata, new Set(duplicateIds), canonicalId);
+    }
+    return true;
+  }
+
+  private async remapEntityMetadata(
+    manager: EntityManager,
+    metadata: (typeof this.dataSource.entityMetadatas)[number],
+    duplicateIds: Set<string>,
+    canonicalId: string,
+  ): Promise<void> {
+    const primary = metadata.primaryColumns[0];
+    if (!primary) return;
+    const columns = metadata.columns.filter((column) => !column.isPrimary);
+    if (columns.length === 0) return;
+    const quoteIdentifier = (identifier: string) => this.dataSource.driver.escape(identifier);
+    const table = quoteIdentifier(metadata.tablePath);
+    const selected = [primary, ...columns].map((column) => quoteIdentifier(column.databaseName)).join(', ');
+    const rows = (await manager.query(`SELECT ${selected} FROM ${table}`)) as Array<Record<string, unknown>>;
+    for (const row of rows) {
+      const updates: Record<string, unknown> = {};
+      for (const column of columns) {
+        const stored = row[column.databaseName];
+        const next = this.remapStoredValue(stored, column.type, duplicateIds, canonicalId);
+        if (next !== stored) updates[column.databaseName] = next;
+      }
+      const entries = Object.entries(updates);
+      if (entries.length === 0) continue;
+      const assignments = entries.map(([name]) => `${quoteIdentifier(name)} = ?`).join(', ');
+      await manager.query(`UPDATE ${table} SET ${assignments} WHERE ${quoteIdentifier(primary.databaseName)} = ?`, [
+        ...entries.map(([, value]) => value),
+        row[primary.databaseName],
+      ]);
+    }
+  }
+
+  private remapStoredValue(value: unknown, columnType: unknown, duplicateIds: Set<string>, canonicalId: string): unknown {
+    if (typeof value !== 'string') return value;
+    if (columnType === 'simple-json') {
+      try {
+        const parsed = JSON.parse(value);
+        const remapped = this.remapJsonValue(parsed, duplicateIds, canonicalId);
+        return remapped.changed ? JSON.stringify(remapped.value) : value;
+      } catch {
+        return value;
+      }
+    }
+    if (columnType === 'simple-array') {
+      const values = value.split(',');
+      const remapped = values.map((item) => (duplicateIds.has(item) ? canonicalId : item));
+      return remapped.some((item, index) => item !== values[index]) ? remapped.join(',') : value;
+    }
+    return duplicateIds.has(value) ? canonicalId : value;
+  }
+
+  private remapJsonValue(value: unknown, duplicateIds: Set<string>, canonicalId: string): { value: unknown; changed: boolean } {
+    if (typeof value === 'string') return duplicateIds.has(value) ? { value: canonicalId, changed: true } : { value, changed: false };
+    if (Array.isArray(value)) {
+      let changed = false;
+      const next = value.map((item) => {
+        const remapped = this.remapJsonValue(item, duplicateIds, canonicalId);
+        changed ||= remapped.changed;
+        return remapped.value;
+      });
+      return { value: next, changed };
+    }
+    if (value && typeof value === 'object') {
+      let changed = false;
+      const next = Object.fromEntries(
+        Object.entries(value).map(([key, item]) => {
+          const remapped = this.remapJsonValue(item, duplicateIds, canonicalId);
+          changed ||= remapped.changed;
+          return [key, remapped.value];
+        }),
+      );
+      return { value: next, changed };
+    }
+    return { value, changed: false };
+  }
 
   async findAll(options: { limit?: number; offset?: number } = {}): Promise<{ data: StepEntity[]; total: number }> {
     this.logger.info(`input=${JSON.stringify(options)}`);
@@ -40,17 +130,17 @@ export class StepRepositoryAdapter implements StepRepository {
 
   async findByAgency(agencyId: string): Promise<StepEntity[]> {
     this.logger.info(`input=${agencyId}`);
-    const result = this.repository.find({
+    const result = await this.repository.find({
       where: { agencyId: agencyId as UUID },
       relations: ['agent', 'subAgency', 'parent', 'parallelChildren'],
     });
     this.logger.info('completed');
-    return result;
+    return (await result).sort(compareAgencySteps);
   }
 
   async findSequenceByAgency(agencyId: string): Promise<StepEntity[]> {
     this.logger.info(`input=${agencyId}`);
-    const result = this.repository.find({
+    const result = await this.repository.find({
       where: { agencyId: agencyId as UUID, parentId: IsNull() },
       relations: [
         'agent',
@@ -66,7 +156,7 @@ export class StepRepositoryAdapter implements StepRepository {
       order: { order: 'ASC' },
     });
     this.logger.info('completed');
-    return result;
+    return result.sort(compareAgencySteps);
   }
 
   async create(data: StepCreateData): Promise<StepEntity> {
@@ -119,7 +209,7 @@ export class StepRepositoryAdapter implements StepRepository {
       order: { order: 'ASC' },
     });
     this.logger.info('completed');
-    return result;
+    return result.sort(compareAgencySteps);
   }
 
   async findByAgencyIdsOrdered(agencyIds: string[]): Promise<StepEntity[]> {
@@ -130,7 +220,7 @@ export class StepRepositoryAdapter implements StepRepository {
       order: { order: 'ASC' },
     });
     this.logger.info('completed');
-    return result;
+    return result.sort((left, right) => left.agencyId.localeCompare(right.agencyId) || compareAgencySteps(left, right));
   }
 
   async findRootStepsByAgency(agencyId: string): Promise<StepEntity[]> {
@@ -141,7 +231,7 @@ export class StepRepositoryAdapter implements StepRepository {
       order: { order: 'ASC' },
     });
     this.logger.info(`completed`);
-    return result;
+    return result.sort(compareAgencySteps);
   }
 
   async findChildrenByParentId(parentId: string): Promise<StepEntity[]> {
@@ -152,6 +242,6 @@ export class StepRepositoryAdapter implements StepRepository {
       order: { order: 'ASC' },
     });
     this.logger.info(`completed`);
-    return result;
+    return result.sort(compareAgencySteps);
   }
 }

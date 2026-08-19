@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 
-const loggerStub = { info: () => {} } as any;
+const loggerStub = { info: () => {}, error: () => {} } as any;
 
 describe('QueryTriggersUseCase', () => {
   it('returns all triggers from repository', async () => {
     const triggers = [{ id: 't-1' }] as any;
     const useCase = new QueryTriggersUseCase(loggerStub, {
-      findAll: async () => triggers,
+      findAllByProject: async () => triggers,
     } as any);
 
-    const result = await useCase.execute();
+    const result = await useCase.execute('p-1');
     expect(result).toBe(triggers);
   });
 });

@@ -13,7 +13,9 @@ export function EditorTab({ agencyId }: { agencyId: string }) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const utils = trpc.useUtils();
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: Boolean(agencyId) });
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { enabled: Boolean(agencyId), staleTime: 30_000 });
+  const projectId = (agencyQuery.data as AgencyResponse | undefined)?.projectId ?? null;
+  const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId: projectId! }, { enabled: !!projectId });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
   const invalidate = () => void utils.stepRouter.queryStepsByAgency.invalidate(agencyId);
   const createStep = trpc.stepRouter.createStep.useMutation({

@@ -105,6 +105,7 @@ export const SubscriptionConversationStreamInput = ConversationStreamInputSchema
 export const SubscriptionConversationGenerationInput = ConversationGenerationSubscriptionSchema;
 export const SubscriptionTaskMessageStreamInput = z.object({
   taskId: UuidSchema,
+  executionId: UuidSchema.nullish(),
   fromSequence: z.number().int().nonnegative().optional(),
 });
 export const QueryHasGithubPrCapabilityInputSchema = z.object({ agentId: UuidSchema });

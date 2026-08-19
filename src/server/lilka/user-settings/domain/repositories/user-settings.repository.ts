@@ -26,6 +26,12 @@ export type UserSettingsUpdatePayload = {
   lastModelsSyncAt?: Date | null;
   lastModelsSyncedCount?: number | null;
   lastModelsSyncFailedCount?: number | null;
+  chatTitleEnabled?: boolean;
+  chatTitleTriggerMessage?: number;
+  chatTitleRegenerateEvery?: number | null;
+  taskTitleEnabled?: boolean;
+  taskTitleTriggerMessage?: number;
+  taskTitleRegenerateEvery?: number | null;
 };
 
 export type UserSettingsUpdateData = UserSettingsUpdatePayload & { id: string };

@@ -1,7 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
@@ -28,6 +31,7 @@ import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import { primeAsyncGenerator } from '../services/lazy-stream-fallback.helper';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
@@ -107,11 +111,14 @@ export class GenerateTaskStepMessageUseCase {
     @InjectPinoLogger(GenerateTaskStepMessageUseCase.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
+    @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly taskComments?: TaskCommentService,
   ) {}
 
   async execute(input: {
     taskId: string;
+    attemptId?: string | null;
+    stepVisitId?: string | null;
     projectId?: string | null;
     stepId?: string | null;
     agentId?: string | null;
@@ -145,6 +152,15 @@ export class GenerateTaskStepMessageUseCase {
         validation?: { status: string; feedback?: string } | null;
       }>
     >;
+    commitTerminalOutcome?: (input: {
+      status: 'completed' | 'failed' | 'cancelled';
+      summary: string;
+      validation?: string | null;
+      revisionId?: string | null;
+      failureCode?: string | null;
+      failureMessage?: string | null;
+      evidence?: Array<{ kind: string; ref: string; label?: string }>;
+    }) => Promise<{ terminalOutcomeId: string; duplicate: boolean; outcome: unknown }>;
   }): Promise<{
     messageId: string;
     output: string;
@@ -179,6 +195,8 @@ export class GenerateTaskStepMessageUseCase {
 
     let resultStream: ReturnType<AiContract['generateStream']> | undefined;
     let partialText = '';
+    const partialStreamParts: StoredStreamPart[] = [];
+    const journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null } = { call: null, buffer: null };
     let assistantPersisted = false;
 
     const step = await this.resolveStepContext(input);
@@ -241,6 +259,26 @@ export class GenerateTaskStepMessageUseCase {
       query: input.input,
     });
 
+    const taskTrace = await this.executionTraces?.ensureTaskTrace(input.taskId);
+    const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
+      if (!taskTrace || !this.executionJournal) return null;
+      const call = await this.executionJournal.startModelCall({
+        executionId: taskTrace.id,
+        idempotencyKey: `task:${input.taskId}:step:${persistedStepId ?? step.id}:message:${userTaskMessage.id}:backend:${backendAttempt}`,
+        stepId: persistedStepId ?? step.id ?? null,
+        attemptId: input.attemptId ?? null,
+        stepVisitId: input.stepVisitId ?? null,
+        phase: input.forceSendTaskHandoff || input.forceTerminalFinish ? 'protocol_nudge' : backendAttempt === 1 ? 'initial' : 'retry',
+        backendAttempt,
+        providerKind,
+        modelId: modelId ?? null,
+      });
+      await this.executionJournal.markModelCallSent(call.id);
+      journalState.call = await this.executionJournal.getModelCall(call.id);
+      journalState.buffer = new JournalPartBuffer(this.executionJournal, taskTrace.id, call.id);
+      return journalState.call;
+    };
+
     try {
       const executionSequence = agent.resolvedExecutionSequence ?? [];
       const isAcpAgent =
@@ -260,6 +298,7 @@ export class GenerateTaskStepMessageUseCase {
           const nextEntry = index < executionSequence.length - 1 ? executionSequence[index + 1] : undefined;
 
           try {
+            await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
             if (entry.type === 'acp') {
               await this.captureTraceContext(input.taskId, persistedStepId, {
                 systemPrompt,
@@ -328,6 +367,10 @@ export class GenerateTaskStepMessageUseCase {
                       nextCursor: page.nextCursor,
                     };
                   },
+                  commitTerminalOutcome: async (outcome) => {
+                    if (!input.commitTerminalOutcome) throw new Error('TASK_TERMINAL_COMMIT_UNAVAILABLE');
+                    return input.commitTerminalOutcome(outcome);
+                  },
                 },
                 acpCommand: entry.entity.command,
                 acpArgs: entry.entity.args?.length ? JSON.stringify(entry.entity.args) : null,
@@ -355,8 +398,10 @@ export class GenerateTaskStepMessageUseCase {
                   lineageId: input.workspaceLineageId ?? null,
                   terminalStep: input.terminalStep ?? false,
                   resolveStepExecutions: input.resolveStepExecutions,
+                  commitTerminalOutcome: input.commitTerminalOutcome,
                 },
                 abortSignal: input.abortSignal,
+                modelCallId: journalState.call?.id,
                 streamControls:
                   input.forceSendTaskHandoff || input.forceTerminalFinish
                     ? {
@@ -383,18 +428,16 @@ export class GenerateTaskStepMessageUseCase {
                     }
                   }
                 },
-                onStreamPart: async (part, sourceReference, modelAttempt) => {
-                  if (!this.executionTraces) return;
-                  await this.executionTraces.recordGenerationPart(input.taskId, persistedStepId, part, sourceReference, modelAttempt);
-                },
               });
             }
 
-            // Stream obtained without throwing — break the fallback loop
+            resultStream = await primeAsyncGenerator(resultStream);
+            // The first next() succeeded inside this fallback boundary.
             break;
           } catch (error) {
             lastError = error;
-            const canRetry = nextEntry !== undefined && this.isRetryableError(error, entry.type);
+            if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: index + 1 });
+            const canRetry = !input.abortSignal?.aborted && !this.isAbortError(error) && nextEntry !== undefined && this.isRetryableError(error, entry.type);
             if (canRetry) {
               this.logger.warn(
                 `[task-step:unified-fallback] agent="${agent.name}" failedBackend="${entry.type === 'acp' ? entry.entity.name : entry.entity.name}" (${entry.type}) reason="${this.errorMessage(error)}"`,
@@ -419,6 +462,7 @@ export class GenerateTaskStepMessageUseCase {
         let lastAcpError: unknown;
         for (const [acpIndex, acpProvider] of acpProviders.entries()) {
           try {
+            await startJournalAttempt(acpIndex + 1, 'acp', acpProvider.name);
             await this.captureTraceContext(input.taskId, persistedStepId, {
               systemPrompt,
               messages: [{ role: 'user', content: taskPrompt }],
@@ -486,6 +530,10 @@ export class GenerateTaskStepMessageUseCase {
                     nextCursor: page.nextCursor,
                   };
                 },
+                commitTerminalOutcome: async (outcome) => {
+                  if (!input.commitTerminalOutcome) throw new Error('TASK_TERMINAL_COMMIT_UNAVAILABLE');
+                  return input.commitTerminalOutcome(outcome);
+                },
               },
               acpCommand: acpProvider.command,
               acpArgs: acpProvider.args?.length ? JSON.stringify(acpProvider.args) : null,
@@ -494,6 +542,7 @@ export class GenerateTaskStepMessageUseCase {
             break;
           } catch (error) {
             lastAcpError = error;
+            if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: acpIndex + 1 });
             if (acpIndex < acpProviders.length - 1 && this.isAcpRetryableError(error)) {
               this.logger.warn(
                 `[task-step:acp-fallback] agent="${agent.name}" failedProvider="${acpProvider.name}" nextProvider="${acpProviders[acpIndex + 1]?.name ?? 'none'}" reason="${this.errorMessage(error)}"`,
@@ -511,6 +560,7 @@ export class GenerateTaskStepMessageUseCase {
         // Legacy model path (executionSequence is empty)
         const effectiveModel = model;
         if (!effectiveModel) throw new Error(`Agent ${agent.id} has no model configured`);
+        await startJournalAttempt(1, 'model', effectiveModel.id);
         usedModelEntity = effectiveModel;
         resultStream = this.aiContract.generateStream({
           agent: { ...agent, systemPrompt },
@@ -531,8 +581,10 @@ export class GenerateTaskStepMessageUseCase {
             lineageId: input.workspaceLineageId ?? null,
             terminalStep: input.terminalStep ?? false,
             resolveStepExecutions: input.resolveStepExecutions,
+            commitTerminalOutcome: input.commitTerminalOutcome,
           },
           abortSignal: input.abortSignal,
+          modelCallId: journalState.call?.id,
           streamControls:
             input.forceSendTaskHandoff || input.forceTerminalFinish
               ? {
@@ -559,16 +611,14 @@ export class GenerateTaskStepMessageUseCase {
               }
             }
           },
-          onStreamPart: async (part, sourceReference, modelAttempt) => {
-            if (!this.executionTraces) return;
-            await this.executionTraces.recordGenerationPart(input.taskId, persistedStepId, part, sourceReference, modelAttempt);
-          },
         });
       }
 
       const generation = await this.streamCollector.collect(
         resultStream,
         (chunk) => {
+          journalState.buffer?.append(chunk);
+          if (chunk.type !== 'text-delta') partialStreamParts.push(chunk as StoredStreamPart);
           this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
           input.onChunk?.(chunk);
         },
@@ -576,7 +626,7 @@ export class GenerateTaskStepMessageUseCase {
           partialText += text;
         },
       );
-      await this.recordTraceParts(input.taskId, persistedStepId, generation.streamParts);
+      await journalState.buffer?.flush();
 
       const streamError = generation.streamParts.find((part) => part.type === 'error') as { error?: unknown } | undefined;
       if (!generation.text.trim() && streamError) {
@@ -605,6 +655,16 @@ export class GenerateTaskStepMessageUseCase {
       }
 
       const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, generation);
+      if (journalState.call && taskTrace) {
+        await this.executionJournal?.correlateMessage(journalState.call.id, assistantMessage.id);
+        await this.executionJournal?.closeModelCall(journalState.call.id, 'completed', { finishReason: generation.finishReason, usage: generation.usage });
+        const persistedCall = await this.executionJournal?.getModelCall(journalState.call.id);
+        await this.messagesRepository.updateMessage(assistantMessage.id, {
+          executionId: taskTrace.id,
+          modelCallId: journalState.call.id,
+          generationStartedAt: persistedCall?.sentAt ?? journalState.call.preparedAt,
+        });
+      }
       assistantPersisted = true;
 
       this.logger.info(
@@ -648,9 +708,20 @@ export class GenerateTaskStepMessageUseCase {
 
       return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, sendTasks, subagencyExit, terminalOutcome };
     } catch (error) {
+      if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error }).catch(() => undefined);
       await this.recordTraceFailure(input.taskId, persistedStepId, error);
       if (!assistantPersisted && partialText.trim().length > 0) {
-        await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, { text: partialText, streamParts: [] });
+        const failedMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, {
+          text: partialText,
+          streamParts: partialStreamParts,
+        });
+        await this.messagesRepository.updateMessage(failedMessage.id, {
+          lifecycleStatus: 'failed',
+          failedAt: new Date(),
+          completedAt: null,
+          executionId: taskTrace?.id ?? null,
+          modelCallId: journalState.call?.id ?? null,
+        });
       }
       this.logger.error(`Failed to generate task message stream: ${JSON.stringify({ taskId: input.taskId, error: this.errorMessage(error) })}`);
       throw error;
@@ -667,15 +738,6 @@ export class GenerateTaskStepMessageUseCase {
       await this.executionTraces.captureTaskContext(taskId, { stepId, context });
     } catch (error) {
       this.logger.warn(`Failed to persist context snapshot for task ${taskId}: ${this.errorMessage(error)}`);
-    }
-  }
-
-  private async recordTraceParts(taskId: string, stepId: UUID | null, parts: StoredStreamPart[]): Promise<void> {
-    if (!this.executionTraces) return;
-    try {
-      await this.executionTraces.recordGenerationParts(taskId, stepId, parts);
-    } catch (error) {
-      this.logger.warn(`Failed to persist generation trace for task ${taskId}: ${this.errorMessage(error)}`);
     }
   }
 
@@ -820,6 +882,7 @@ export class GenerateTaskStepMessageUseCase {
   }
 
   private isAcpRetryableError(error: unknown): boolean {
+    if (this.isAbortError(error)) return false;
     if (error instanceof Error) {
       const msg = error.message.toLowerCase();
       return (
@@ -835,6 +898,7 @@ export class GenerateTaskStepMessageUseCase {
   }
 
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
+    if (this.isAbortError(error)) return false;
     if (backendType === 'acp') return this.isAcpRetryableError(error);
     // For model: rate limits, server errors, network failures
     if (error instanceof Error) {
@@ -842,6 +906,13 @@ export class GenerateTaskStepMessageUseCase {
       return msg.includes('rate') || msg.includes('429') || msg.includes('503') || msg.includes('500') || msg.includes('timeout') || msg.includes('econnreset');
     }
     return false;
+  }
+
+  private isAbortError(error: unknown): boolean {
+    if (error instanceof DOMException && error.name === 'AbortError') return true;
+    if (!error || typeof error !== 'object') return false;
+    const record = error as { name?: unknown; code?: unknown; cause?: unknown };
+    return record.name === 'AbortError' || record.code === 'ABORT_ERR' || (record.cause !== error && this.isAbortError(record.cause));
   }
 
   private resolvePermittedMcps(agent: AgentEntity): AcpPermittedMcp[] {

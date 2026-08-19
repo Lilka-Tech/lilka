@@ -11,6 +11,13 @@ if (process.platform === 'darwin') {
   app.commandLine.appendSwitch('disable-features', 'MacCatapLoopbackAudioForScreenShare');
 }
 
+// Opt-in CDP endpoint for local Electron performance smokes. Never expose a
+// debugging port in normal development or packaged builds.
+const performanceSmokeCdpPort = process.env.LILKA_PERFORMANCE_SMOKE_CDP_PORT;
+if (performanceSmokeCdpPort && /^\d{2,5}$/.test(performanceSmokeCdpPort)) {
+  app.commandLine.appendSwitch('remote-debugging-port', performanceSmokeCdpPort);
+}
+
 export interface DesktopSourceInfo {
   id: string;
   name: string;

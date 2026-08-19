@@ -65,7 +65,7 @@ export class MessageEntity {
   @ManyToOne(
     () => ConversationEntity,
     (conversation) => conversation.messages,
-    { nullable: true, onDelete: 'CASCADE' },
+    { nullable: true, onDelete: 'SET NULL' },
   )
   @JoinColumn({ name: 'conversationId' })
   conversation?: Relation<ConversationEntity> | null;
@@ -73,7 +73,7 @@ export class MessageEntity {
   @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
   taskId?: UUID | null;
 
-  @ManyToOne(() => TaskEntity, { nullable: true, onDelete: 'CASCADE' })
+  @ManyToOne(() => TaskEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'taskId' })
   task?: Relation<TaskEntity> | null;
 
@@ -83,6 +83,51 @@ export class MessageEntity {
   @ManyToOne(() => StepEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'stepId' })
   step?: Relation<StepEntity> | null;
+
+  @Column({ nullable: true })
+  executionId?: string | null;
+
+  @Column({ nullable: true })
+  modelCallId?: string | null;
+
+  @Column({ nullable: true })
+  generationRunId?: string | null;
+
+  @Column({ nullable: true })
+  revisionOfMessageId?: string | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  supersededAt?: Date | null;
+
+  @Column({ nullable: true })
+  supersessionReason?: string | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  acceptedAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  generationStartedAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  firstPartAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  completedAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  failedAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  cancelledAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  persistedAt?: Date | null;
+
+  @Column({ type: 'varchar', default: 'legacy' })
+  lifecycleStatus!: 'accepted' | 'generating' | 'completed' | 'failed' | 'cancelled' | 'legacy';
+
+  @Column({ nullable: true })
+  legacyTimestampPrecision?: string | null;
 
   @CreateDateColumn()
   createdAt!: Date;

@@ -231,7 +231,9 @@ function SelectWrap({ children }: { children: React.ReactNode }) {
 export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStepCreated }: InspectorPanelProps) {
   const utils = trpc.useUtils();
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: !!agencyId });
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { enabled: !!agencyId, staleTime: 30_000 });
+  const projectId = (agencyQuery.data as AgencyResponse | undefined)?.projectId ?? null;
+  const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId: projectId! }, { enabled: !!projectId });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 
   const [name, setName] = useState('');
@@ -307,7 +309,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   const applyModelConfig = trpc.stepRouter.applyModelConfigToAgencyAgents.useMutation({
     onSuccess: (result) => {
       invalidateFlow();
-      void utils.agentRouter.queryAgents.invalidate();
+      if (projectId) void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
       setErrorMessage(null);
       setSavedMessage(`Modelo e fallbacks aplicados a ${result.updatedAgentIds.length} agente(s).`);
     },

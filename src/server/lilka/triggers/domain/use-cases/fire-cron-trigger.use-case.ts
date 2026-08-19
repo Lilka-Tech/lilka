@@ -9,8 +9,9 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationResumeContract } from '../contracts/conversation-resume.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
+import { TriggerRepository } from '../repositories/trigger.repository';
+import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
-import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
 
 const DEFAULT_RESUME_PROMPT = 'Continue where you left off.';
 
@@ -25,20 +26,27 @@ export class FireCronTriggerUseCase {
   constructor(
     @InjectPinoLogger(FireCronTriggerUseCase.name)
     private readonly logger: PinoLogger,
-    private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
+    private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,
     private readonly conversationResume: ConversationResumeContract,
     private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,
     private readonly moduleRef: ModuleRef,
+    private readonly triggerScopePolicy: TriggerScopePolicyService,
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
   ) {}
 
   async handle(event: CronTickEvent): Promise<void> {
     this.logger.info({ subscriberId: event.subscriberId, cronExpression: event.cronExpression }, 'Cron trigger fired');
 
-    const trigger = await this.queryTriggerByIdUseCase.execute(event.subscriberId);
+    const trigger = await this.triggerRepository.findRunnableById(event.subscriberId);
     if (!trigger || trigger.type !== TriggerType.CRON || !trigger.isActive) {
       this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping inactive or missing cron trigger');
+      return;
+    }
+    try {
+      await this.triggerScopePolicy.assertRunnable(trigger);
+    } catch (error) {
+      this.logger.warn({ triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale cron trigger');
       return;
     }
 
@@ -91,6 +99,7 @@ export class FireCronTriggerUseCase {
   private async handleConversationResume(
     trigger: {
       id: string;
+      projectId: string | null;
       name: string | null;
       conversationId: string | null;
       resumePrompt: string | null;
@@ -141,8 +150,9 @@ export class FireCronTriggerUseCase {
     this.logger.info({ triggerId: trigger.id, conversationId, runId: result?.runId }, 'Scheduled conversation resume from cron trigger');
 
     if (trigger.runOnce) {
+      if (!trigger.projectId) return;
       const changeTriggerStatusUseCase = this.moduleRef.get(ChangeTriggerStatusUseCase, { strict: false });
-      await changeTriggerStatusUseCase.execute(trigger.id, false);
+      await changeTriggerStatusUseCase.execute(trigger.projectId, trigger.id, false);
     }
   }
 

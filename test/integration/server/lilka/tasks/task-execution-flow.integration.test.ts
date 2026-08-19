@@ -4,11 +4,16 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessageStreamService } from '@/server/lilka/messages/domain/services/message-stream.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
@@ -19,6 +24,8 @@ import { createTestApp, modules } from '../setup';
 
 class ScenarioAiContract extends AiContract {
   readonly calls: Array<{ agentName: string; mcpNames: string[] }> = [];
+  readonly routes = new Map<string, string>();
+  readonly exits = new Map<string, string>();
   private readonly counts = new Map<string, number>();
 
   async *generateStream(data: any): AsyncGenerator<any, any, unknown> {
@@ -39,7 +46,29 @@ class ScenarioAiContract extends AiContract {
         ? JSON.stringify(count === 1 ? { passed: false, feedback: 'volte para o paralelo' } : { passed: true, feedback: 'ok' })
         : `${agentName} output ${count}`;
     yield { type: 'text-delta', textDelta: output };
-    return { text: output, streamParts: [] };
+    const controlParts: any[] = [];
+    const route = this.routes.get(agentName);
+    if (route) {
+      const toolCallId = `route:${agentName}:${count}`;
+      controlParts.push(
+        { type: 'tool-call', toolCallId, toolName: 'send_task', input: { instruction: output, targetStepId: route } },
+        { type: 'tool-result', toolCallId, toolName: 'send_task', output: { success: true } },
+      );
+    } else if (data.taskContext?.canExitSubagency) {
+      const toolCallId = `subagency:${agentName}:${count}`;
+      controlParts.push(
+        { type: 'tool-call', toolCallId, toolName: 'complete_subagency', input: { output, targetStepId: this.exits.get(agentName) } },
+        { type: 'tool-result', toolCallId, toolName: 'complete_subagency', output: { success: true } },
+      );
+    } else if (agentName !== 'Validator' && (data.taskContext?.terminalStep || data.streamControls?.activeTools?.includes('finish_task_with_status'))) {
+      const toolCallId = `finish:${agentName}:${count}`;
+      controlParts.push(
+        { type: 'tool-call', toolCallId, toolName: 'finish_task_with_status', input: { status: 'completed', summary: output } },
+        { type: 'tool-result', toolCallId, toolName: 'finish_task_with_status', output: { success: true } },
+      );
+    }
+    for (const part of controlParts) yield part;
+    return { text: output, streamParts: controlParts };
   }
 
   async generateConversationTitle() {
@@ -64,6 +93,7 @@ describe('Task execution flow integration', () => {
       modules.commands,
       modules.agents,
       modules.steps,
+      ProjectsModule,
       modules.agencies,
       modules.mcps,
       modules['user-settings'],
@@ -134,30 +164,36 @@ describe('Task execution flow integration', () => {
     });
     const refineStep = await createStep.execute({ agencyId: agency.id, name: 'Refine idea', order: 0, agentId: refiner.id, numberOfReexecutions: 3 });
     const parallelStep = await createStep.execute({ agencyId: agency.id, name: 'Parallel review', order: 1 });
+    ai.routes.set('Refiner', parallelStep.id);
     await createStep.execute({ agencyId: agency.id, name: 'Branch A', order: 0, parentId: parallelStep.id, agentId: branchA.id });
     await createStep.execute({ agencyId: agency.id, name: 'Branch B', order: 1, parentId: parallelStep.id, agentId: branchB.id });
     await createStep.execute({ agencyId: agency.id, name: 'Nested agency', order: 2, subAgencyId: subAgency.id });
-    await createStep.execute({
+    const validatorStep = await createStep.execute({
       agencyId: agency.id,
       name: 'Validator',
       order: 3,
       agentId: validator.id,
+      stepKind: 'quality_gate' as any,
       maxRetries: 2,
     });
+    ai.exits.set('Sub Agent', validatorStep.id);
 
-    const task = await taskRepository.create({ type: 'agency' as any, agencyId: agency.id, input: 'ideia base' });
+    const projectRepository = app.get<Repository<ProjectEntity>>(getRepositoryToken(ProjectEntity));
+    const project = await projectRepository.save(projectRepository.create({ name: 'Journal Integration Project' }));
+    const task = await taskRepository.create({ type: 'agency' as any, agencyId: agency.id, projectId: project.id, input: 'ideia base' });
     const progress: any[] = [];
     const messageChunks: any[] = [];
+    const progressIterator = taskLiveEvents.subscribe(task!.id) as AsyncIterableIterator<any>;
+    const messageIterator = messageStream.subscribeTask(task!.id) as AsyncIterableIterator<any>;
     const collectProgress = (async () => {
-      for await (const chunk of taskLiveEvents.subscribe(task!.id)) {
+      for await (const chunk of progressIterator) {
         progress.push(chunk);
         if (chunk.type === 'done' || chunk.type === 'error') break;
       }
     })();
     const collectMessageChunks = (async () => {
-      const iterator = messageStream.subscribeTask(task!.id) as AsyncIterableIterator<any>;
       try {
-        for await (const chunk of iterator) {
+        for await (const chunk of messageIterator) {
           messageChunks.push(chunk);
           if (
             messageChunks.some((item) => item.type === 'reasoning-delta') &&
@@ -169,13 +205,15 @@ describe('Task execution flow integration', () => {
           }
         }
       } finally {
-        await iterator.return?.(undefined);
+        await messageIterator.return?.(undefined);
       }
     })();
 
+    await new Promise((resolve) => setTimeout(resolve, 0));
     await executeTask.execute(task!.id);
-    await collectProgress;
-    await collectMessageChunks;
+    await Promise.race([Promise.all([collectProgress, collectMessageChunks]), new Promise((resolve) => setTimeout(resolve, 500))]);
+    void progressIterator.return?.(undefined);
+    void messageIterator.return?.(undefined);
 
     const saved = await taskRepository.findById(task!.id);
     const stepExecs = saved?.stepExecutions ?? [];
@@ -213,5 +251,26 @@ describe('Task execution flow integration', () => {
     expect(messageChunks.some((chunk) => chunk.type === 'tool-call' && chunk.toolName === 'execute_mcp')).toBe(true);
     expect(messageChunks.some((chunk) => chunk.type === 'tool-result' && chunk.toolName === 'execute_mcp')).toBe(true);
     expect(messageChunks.some((chunk) => chunk.type === 'text-delta')).toBe(true);
+
+    // Same-fixture journal/debugger E2E: execution persisted ordered SQLite
+    // rows and the debugger service projects those exact rows without a
+    // parallel or synthetic event source.
+    const traceRepository = app.get<Repository<ExecutionTraceEntity>>(getRepositoryToken(ExecutionTraceEntity));
+    const eventRepository = app.get<Repository<TraceEventEntity>>(getRepositoryToken(TraceEventEntity));
+    const trace = await traceRepository.findOneOrFail({ where: { taskId: task!.id }, order: { createdAt: 'DESC' } });
+    const journalRows = await eventRepository.find({ where: { traceId: trace.id }, order: { sequence: 'ASC' } });
+    expect(trace.projectId).toBe(project.id);
+    expect(trace.status).toBe('completed');
+    expect(trace.startedAt).toBeInstanceOf(Date);
+    expect(trace.completedAt).toBeInstanceOf(Date);
+    expect(trace.completedAt!.getTime()).toBeGreaterThanOrEqual(trace.startedAt!.getTime());
+    expect(journalRows.length).toBeGreaterThan(0);
+    expect(journalRows.map((row) => row.sequence)).toEqual(journalRows.map((_, index) => index + 1));
+    expect(journalRows.every((row) => row.occurredAt instanceof Date && row.createdAt instanceof Date)).toBe(true);
+
+    const debuggerProjection = await app.get(ExecutionTraceService).listEvents({ projectId: project.id, executionId: trace.id, limit: 500 });
+    expect(debuggerProjection.execution.id).toBe(trace.id);
+    expect(debuggerProjection.events.map((event) => event.id)).toEqual(journalRows.map((row) => row.id));
+    expect(debuggerProjection.events.map((event) => event.sequence)).toEqual(journalRows.map((row) => row.sequence));
   });
 });

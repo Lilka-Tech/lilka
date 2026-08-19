@@ -9,6 +9,7 @@ import { ShellToolsProvider } from '../tools/system/bash/shell.tools';
 import { BrowseCliToolsProvider } from '../tools/system/browser/browse-cli.tools';
 import { AstGrepToolsProvider } from '../tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from '../tools/system/code/code.tools';
+import { CodeModeToolsProvider } from '../tools/system/code-mode/code-mode.tools';
 import { ComputerUseToolsProvider } from '../tools/system/computer-use/computer-use.tools';
 import { DapToolsProvider } from '../tools/system/dap/dap.tools';
 import { DirToolsProvider } from '../tools/system/filesystem/dir.tools';
@@ -46,6 +47,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly transcriptionToolsProvider: TranscriptionToolsProvider,
     private readonly browseCliToolsProvider: BrowseCliToolsProvider,
     private readonly officeToolsProvider: OfficeToolsProvider,
+    private readonly codeModeToolsProvider: CodeModeToolsProvider,
   ) {
     this.tools = {
       ...this.httpToolsProvider.build(),
@@ -65,6 +67,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...this.dapToolsProvider.build(),
       ...this.browseCliToolsProvider.build(),
       ...this.officeToolsProvider.build(),
+      ...(this.codeModeToolsProvider?.build() ?? []),
       ...InstructionTools,
       ...MetaDiscoveryTools,
       ...withExecuteIn(SubagentTools, 'subagent'),

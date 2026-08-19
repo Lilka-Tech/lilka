@@ -1,17 +1,18 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentMsgPartsList } from '@/client/lilka/components/molecules/AgentMsg';
 import type { AgentMsgPart } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { resolveAgentMsgParts } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 import {
+  groupStepExecutionVisits,
   mapStepExecutionStatus,
   type StepExecutionRecord,
   sortStepExecutions,
   type TaskExecutionMessageLike,
   type TaskLike,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { ConversationDebugger } from '@/client/lilka/features/conversation-debugger';
 import { AgentFinalReportPanel } from '@/client/lilka/features/task-workflow/components/AgentFinalReportPanel';
 import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
 import { trpc } from '@/client/lilka/service';
@@ -206,8 +207,8 @@ export function TaskExecutionHistory({
   onSelectTask,
 }: TaskExecutionHistoryProps) {
   const sorted = sortStepExecutions(records);
+  const visits = groupStepExecutionVisits(sorted);
   const messagesByKey = groupMessagesByStepAndAttempt(messages, sorted);
-  const navigate = useNavigate();
   const [activityTab, setActivityTab] = useState<'comments' | 'actions'>('comments');
   const [commentBody, setCommentBody] = useState('');
   const [commentType, setCommentType] = useState<'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary'>('finding');
@@ -245,15 +246,6 @@ export function TaskExecutionHistory({
             </button>
           ))}
           <div style={{ flex: 1 }} />
-          {task.projectId && task.debugTraceId && (
-            <button
-              type="button"
-              onClick={() => navigate(`/projects/${task.projectId}/debug/runs/${task.debugTraceId}`)}
-              style={{ border: 0, background: 'transparent', color: 'var(--lk-accent)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
-            >
-              Abrir trace de debug
-            </button>
-          )}
         </div>
       )}
 
@@ -367,6 +359,7 @@ export function TaskExecutionHistory({
         </div>
       ) : (
         <>
+          {task?.projectId && <ConversationDebugger projectId={task.projectId} taskId={task.id} compact />}
           {originalTaskInput && (
             <div
               style={{
@@ -411,20 +404,19 @@ export function TaskExecutionHistory({
           )}
 
           {sorted.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.45 }}>{emptyText}</div>}
-          {sorted.map((record, index) => {
+          {visits.map((visit, index) => {
+            const record = visit.attempts.at(-1);
+            if (!record) return null;
+            const firstAttempt = visit.attempts[0];
             const started = formatDateTime(record.startedAt);
             const completed = formatDateTime(record.completedAt);
             const isFailed = record.status === 'failed';
+            const displayStatus = record.status;
             const sequenceLabel = `#${index + 1}`;
-            const recordKey = `${record.stepId}:${record.attempt ?? 1}`;
-            const stepMessages = messagesByKey.get(recordKey) ?? [];
-            const hasInput = Boolean(record.input?.trim());
-            const hasActivity = stepMessages.some((message) => (resolveTaskMessageParts(message)?.length ?? 0) > 0);
-            const errorOutput = isFailed && record.output?.trim() ? record.output.trim() : null;
 
             return (
               <div
-                key={`${record.stepId}:${record.attempt ?? index}`}
+                key={`${record.stepId}:visit:${visit.visitId ?? `${firstAttempt?.attempt ?? 'legacy'}:${firstAttempt?.startedAt ?? index}`}`}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
@@ -439,44 +431,56 @@ export function TaskExecutionHistory({
                   <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--lk-fg-4)', fontFamily: 'var(--lk-ff-mono)', flexShrink: 0 }}>
                     {sequenceLabel}
                   </span>
-                  <StatusChip status={mapStepExecutionStatus(record.status)} />
+                  <StatusChip status={mapStepExecutionStatus(displayStatus)} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{record.stepName}</div>
                     <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
                       {record.agentName ?? 'Sem agente'}
-                      {record.attempt ? ` · tentativa ${record.attempt}` : ''}
+                      {visit.attempts.length > 1 ? ` · ${visit.attempts.length} tentativas` : record.attempt ? ` · tentativa ${record.attempt}` : ''}
                       {started ? ` · início ${started}` : ''}
                       {completed ? ` · fim ${completed}` : ''}
                     </div>
                   </div>
                 </div>
 
+                {visit.ambiguousLegacyVisit && (
+                  <div style={{ fontSize: 10.5, color: 'var(--lk-warn)' }}>
+                    Registro legado sem identidade de visita; repetições consecutivas são exibidas separadamente para não ocultar self-loop ou reexecução real.
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
-                  {hasInput && (
-                    <CollapsibleSection title="Handoff recebido">
-                      <div style={{ ...codeBlockStyle, minHeight: 60, maxHeight: 220 }}>{record.input}</div>
-                    </CollapsibleSection>
-                  )}
-
-                  {hasActivity && <StepActivityFeed messages={stepMessages} />}
-
-                  {errorOutput && (
-                    <div>
-                      <div
-                        style={{
-                          fontSize: 10,
-                          color: 'var(--lk-err)',
-                          marginBottom: 6,
-                          textTransform: 'uppercase',
-                          letterSpacing: 0,
-                          fontWeight: 600,
-                        }}
-                      >
-                        Erro
-                      </div>
-                      <div style={{ ...codeBlockStyle, minHeight: 60, maxHeight: 280, color: 'var(--lk-err)' }}>{errorOutput}</div>
+                  <CollapsibleSection title={visit.attempts.length > 1 ? 'Tentativas' : 'Detalhes da tentativa'} defaultOpen>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {visit.attempts.map((attemptRecord, attemptIndex) => {
+                        const attemptMessages = messagesByKey.get(`${attemptRecord.stepId}:${attemptRecord.attempt ?? 1}`) ?? [];
+                        const hasAttemptActivity = attemptMessages.some((message) => (resolveTaskMessageParts(message)?.length ?? 0) > 0);
+                        return (
+                          <div
+                            key={`${attemptRecord.stepId}:${attemptRecord.attempt ?? attemptIndex}`}
+                            style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '9px', border: '1px solid var(--lk-border)', borderRadius: 6 }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <span style={{ fontSize: 11, fontWeight: 600 }}>Tentativa {attemptRecord.attempt ?? attemptIndex + 1}</span>
+                              <StatusChip status={mapStepExecutionStatus(attemptRecord.status)} />
+                              {attemptRecord.status === 'running' && task && ['completed', 'failed', 'cancelled'].includes(task.status) && (
+                                <span style={{ fontSize: 10.5, color: 'var(--lk-warn)' }}>
+                                  registro inconsistente; a task já foi finalizada, sem evidência causal para reconciliar este status
+                                </span>
+                              )}
+                            </div>
+                            {attemptRecord.input?.trim() && <div style={codeBlockStyle}>{attemptRecord.input}</div>}
+                            {hasAttemptActivity && <StepActivityFeed messages={attemptMessages} />}
+                            {attemptRecord.output?.trim() && (
+                              <div style={{ ...codeBlockStyle, color: attemptRecord.status === 'failed' ? 'var(--lk-err)' : 'var(--lk-fg-2)' }}>
+                                {attemptRecord.output}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  )}
+                  </CollapsibleSection>
                 </div>
               </div>
             );

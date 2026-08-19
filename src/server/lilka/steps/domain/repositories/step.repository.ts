@@ -35,6 +35,19 @@ export type StepUpdateData = {
 };
 
 export abstract class StepRepository {
+  /** Runs all repository operations through the same database transaction. */
+  runInTransaction<T>(work: (repository: StepRepository) => Promise<T>): Promise<T> {
+    return work(this);
+  }
+
+  /**
+   * Rewrites every durable reference from duplicate step IDs to the canonical
+   * ID. Returning false means the adapter cannot prove that deletion is safe.
+   */
+  async remapStepReferences(_duplicateIds: string[], _canonicalId: string): Promise<boolean> {
+    return false;
+  }
+
   abstract findAll(options?: { limit?: number; offset?: number }): Promise<{ data: StepEntity[]; total: number }>;
   abstract findById(id: string): Promise<StepEntity | null>;
   abstract findByAgency(agencyId: string): Promise<StepEntity[]>;

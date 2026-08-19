@@ -3,7 +3,13 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique
 @Entity()
 @Unique(['traceId', 'sequence'])
 @Unique(['traceId', 'sourceReference'])
+@Unique(['traceId', 'idempotencyKey'])
+@Unique(['modelCallId', 'modelCallSequence'])
 @Index(['traceId', 'occurredAt'])
+@Index(['traceId', 'type', 'sequence'])
+@Index(['messageId', 'sequence'])
+@Index(['toolCallId'])
+@Index(['checkpointId'])
 export class TraceEventEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -35,6 +41,39 @@ export class TraceEventEntity {
   @Column({ nullable: true })
   sourceReference?: string | null;
 
+  @Column({ nullable: true })
+  idempotencyKey?: string | null;
+
+  @Column({ nullable: true })
+  modelCallId?: string | null;
+
+  @Column('integer', { nullable: true })
+  modelCallSequence?: number | null;
+
+  @Column({ nullable: true })
+  messageId?: string | null;
+
+  @Column({ nullable: true })
+  attemptId?: string | null;
+
+  @Column({ nullable: true })
+  stepId?: string | null;
+
+  @Column({ nullable: true })
+  stepVisitId?: string | null;
+
+  @Column({ nullable: true })
+  toolCallId?: string | null;
+
+  @Column({ nullable: true })
+  checkpointId?: string | null;
+
+  @Column({ nullable: true })
+  parentEventId?: string | null;
+
+  @Column({ nullable: true })
+  status?: string | null;
+
   @Column('integer', { default: 1 })
   payloadVersion!: number;
 
@@ -43,6 +82,15 @@ export class TraceEventEntity {
 
   @Column({ type: 'datetime' })
   occurredAt!: Date;
+
+  @Column({ type: 'datetime', nullable: true })
+  sourceOccurredAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  ingestedAt?: Date | null;
+
+  @Column({ type: 'simple-json', nullable: true })
+  redactionMetadata?: Record<string, unknown> | null;
 
   @CreateDateColumn()
   createdAt!: Date;

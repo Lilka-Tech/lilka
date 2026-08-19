@@ -4,7 +4,7 @@ import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
-const loggerStub = { info: () => {}, error: () => {}, debug: () => {} } as any;
+const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () => {} } as any;
 
 function buildUseCase(
   overrides: {
@@ -23,11 +23,12 @@ function buildUseCase(
   const useCase = new FireCronTriggerUseCase(
     loggerStub,
     {
-      execute: async () =>
+      findRunnableById: async () =>
         overrides.trigger === null
           ? null
           : {
               id: 'trigger-1',
+              projectId: 'project-1',
               type: TriggerType.CRON,
               agencyId: 'agency-1',
               isActive: true,
@@ -51,6 +52,7 @@ function buildUseCase(
         throw new Error(`Unexpected moduleRef token: ${String(token)}`);
       }),
     } as any,
+    { assertRunnable: async () => {} } as any,
   );
 
   return { useCase, createAgencyTask, executeSafely, conversationResume, changeTriggerStatus };
@@ -101,7 +103,7 @@ describe('FireCronTriggerUseCase', () => {
       agentId: 'agent-1',
       userPrompt: 'Wake up and continue',
     });
-    expect(changeTriggerStatus).toHaveBeenCalledWith('trigger-1', false);
+    expect(changeTriggerStatus).toHaveBeenCalledWith('project-1', 'trigger-1', false);
     expect(createAgencyTask).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -78,6 +79,7 @@ export const AgentSnapshotSchema = z
     toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
     skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
     mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
+    toolExecutionMode: z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC),
     modelRequirement: ModelRequirementSnapshotSchema.nullable().optional(),
     temperature: z.number().nullable().optional(),
     topP: z.number().nullable().optional(),
@@ -111,6 +113,16 @@ export const AgencySnapshotSchema = z.object({
   emoji: z.string().max(10).nullable().optional(),
   outputFormat: z.string().max(64).nullable().optional(),
   steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
+  versions: z
+    .array(
+      z.object({
+        version: z.number().int().nonnegative(),
+        snapshotJson: z.record(z.string(), z.unknown()),
+        isCurrent: z.boolean(),
+      }),
+    )
+    .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
+    .default([]),
 });
 
 export const CommandSnapshotSchema = z
@@ -232,11 +244,18 @@ export const TriggerSnapshotSchema = z.object({
   name: z.string().nullable().optional(),
   agencyRef: RefSchema.nullable().optional(),
   agentRef: RefSchema.nullable().optional(),
+  sourceAgencyRef: RefSchema.nullable().optional(),
+  conversationRef: RefSchema.nullable().optional(),
   isActive: z.boolean(),
+  folderPath: SafeTextSchema.nullable().optional(),
+  watchForAdditions: z.boolean().default(true),
+  watchForModifications: z.boolean().default(false),
   filePattern: z.string().nullable().optional(),
   cronExpression: z.string().nullable().optional(),
   timezone: z.string().nullable().optional(),
   resumePrompt: SafeTextSchema.nullable().optional(),
+  runOnce: z.boolean().default(false),
+  idleDuration: z.string().nullable().optional(),
 });
 export const ImprovementSnapshotSchema = z.object({
   ref: RefSchema,

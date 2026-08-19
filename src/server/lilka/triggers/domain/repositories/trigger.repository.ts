@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { Repository } from 'typeorm';
+import { IsNull, Not, type Repository } from 'typeorm';
 import type { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TriggerEntity } from '../entities/trigger.entity';
 
 export type TriggerCreateData = {
+  projectId: string;
   type: TriggerType;
   name?: string;
   folderPath?: string;
@@ -26,6 +27,7 @@ export type TriggerCreateData = {
 
 export type TriggerUpdateData = {
   id: string;
+  projectId: string;
   type?: TriggerType;
   name?: string | null;
   folderPath?: string | null;
@@ -72,24 +74,43 @@ export class TriggerRepository {
     private readonly repo: Repository<TriggerEntity>,
   ) {}
 
-  findAll(): Promise<TriggerEntity[]> {
+  findAllByProject(projectId: string): Promise<TriggerEntity[]> {
     this.logger.info('input={}');
-    const result = this.repo.find();
+    const result = this.repo.find({ where: { projectId } });
     this.logger.info('completed');
     return result;
   }
 
-  findByType(type: TriggerType): Promise<TriggerEntity[]> {
-    return this.repo.find({ where: { type, isActive: true } });
+  /** Bootstrap/runtime only. Normal request paths must always use project-scoped methods. */
+  findAllOwned(): Promise<TriggerEntity[]> {
+    return this.repo.find({ where: { projectId: Not(IsNull()) } });
   }
 
-  findByTypeAndSourceAgency(type: TriggerType, sourceAgencyId: string): Promise<TriggerEntity[]> {
-    return this.repo.find({ where: { type, sourceAgencyId, isActive: true } });
+  /** Runtime callback lookup; deliberately excludes legacy orphan rows. */
+  findRunnableById(id: string): Promise<TriggerEntity | null> {
+    return this.repo.findOne({ where: { id, projectId: Not(IsNull()) } });
   }
 
-  findById(id: string): Promise<TriggerEntity | null> {
+  /** Conservative bootstrap inventory. Never expose through request/runtime paths. */
+  findAllForBootstrap(): Promise<TriggerEntity[]> {
+    return this.repo.find();
+  }
+
+  assignProjectIfOrphan(id: string, projectId: string): Promise<unknown> {
+    return this.repo.update({ id, projectId: IsNull() }, { projectId });
+  }
+
+  findByProjectAndType(projectId: string, type: TriggerType): Promise<TriggerEntity[]> {
+    return this.repo.find({ where: { projectId, type, isActive: true } });
+  }
+
+  findByProjectTypeAndSourceAgency(projectId: string, type: TriggerType, sourceAgencyId: string): Promise<TriggerEntity[]> {
+    return this.repo.find({ where: { projectId, type, sourceAgencyId, isActive: true } });
+  }
+
+  findByProjectAndId(projectId: string, id: string): Promise<TriggerEntity | null> {
     this.logger.info(`input=${id}`);
-    const result = this.repo.findOne({ where: { id: id as string } });
+    const result = this.repo.findOne({ where: { id: id as string, projectId } });
     this.logger.info('completed');
     return result;
   }
@@ -104,7 +125,7 @@ export class TriggerRepository {
 
   async update(data: TriggerUpdateData): Promise<TriggerEntity | null> {
     this.logger.info(`input=${JSON.stringify(data)}`);
-    const trigger = await this.repo.findOne({ where: { id: data.id as string } });
+    const trigger = await this.repo.findOne({ where: { id: data.id as string, projectId: data.projectId } });
     if (!trigger) return null;
 
     for (const field of UPDATABLE_FIELDS) {
@@ -119,9 +140,9 @@ export class TriggerRepository {
     return result;
   }
 
-  async remove(id: string): Promise<TriggerEntity | null> {
+  async remove(projectId: string, id: string): Promise<TriggerEntity | null> {
     this.logger.info(`input=${id}`);
-    const trigger = await this.repo.findOne({ where: { id: id as string } });
+    const trigger = await this.repo.findOne({ where: { id: id as string, projectId } });
     if (!trigger) return null;
     await this.repo.remove(trigger);
     this.logger.info('completed');

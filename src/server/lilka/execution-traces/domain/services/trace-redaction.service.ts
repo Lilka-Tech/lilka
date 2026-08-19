@@ -12,9 +12,25 @@ const ENV_KEY = /(^|[_-])(env|environment)($|[_-])/i;
 const BEARER_VALUE = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const KEY_VALUE = /\b(sk-[A-Za-z0-9_-]{12,}|(?:api[_-]?key|token|password|secret)\s*[:=]\s*[^\s,;]+)/gi;
 const JWT_VALUE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+const SENSITIVE_QUERY_PARAM = /([?&](?:access_token|token|api[_-]?key|key|signature|sig|x-amz-signature|x-amz-credential)=)[^&#\s]+/gi;
 
 @Injectable()
 export class TraceRedactionService {
+  sanitizeWithMetadata(value: unknown): { value: Record<string, unknown>; metadata: Record<string, unknown> } {
+    const sanitized = this.sanitizeRecord(value);
+    const serialized = JSON.stringify(sanitized);
+    const redactionCount = (serialized.match(/\[REDACTED\]/g) ?? []).length;
+    return {
+      value: sanitized,
+      metadata: {
+        policy: 'trace-redaction-v2',
+        redactionCount,
+        redacted: redactionCount > 0,
+        truncated: sanitized.truncated === true,
+      },
+    };
+  }
+
   sanitizeRecord(value: unknown): Record<string, unknown> {
     const sanitized = this.sanitize(value, 0, new WeakSet<object>(), true);
     const record = sanitized && typeof sanitized === 'object' && !Array.isArray(sanitized) ? (sanitized as Record<string, unknown>) : { value: sanitized };
@@ -77,6 +93,10 @@ export class TraceRedactionService {
 
   private redactString(value: string, bounded = true): string {
     const truncated = bounded && value.length > MAX_STRING_LENGTH ? `${value.slice(0, MAX_STRING_LENGTH)}…[TRUNCATED]` : value;
-    return truncated.replace(BEARER_VALUE, `Bearer ${REDACTED}`).replace(KEY_VALUE, REDACTED).replace(JWT_VALUE, REDACTED);
+    return truncated
+      .replace(BEARER_VALUE, `Bearer ${REDACTED}`)
+      .replace(KEY_VALUE, REDACTED)
+      .replace(JWT_VALUE, REDACTED)
+      .replace(SENSITIVE_QUERY_PARAM, `$1${REDACTED}`);
   }
 }

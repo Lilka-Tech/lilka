@@ -1,9 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import type { UUID } from '@/server/shared/types/uuid';
 import { type StepCreateData, StepRepository, type StepUpdateData } from '../repositories/step.repository';
+import { AgencyStepOrderService } from '../services/agency-step-order.service';
 
 @Injectable()
 export class StepReferenceValidator {
@@ -13,6 +14,7 @@ export class StepReferenceValidator {
     private readonly stepRepository: StepRepository,
     private readonly agencyRepository: AgencyRepository,
     private readonly agentRepository: AgentRepository,
+    private readonly stepOrderService: AgencyStepOrderService,
   ) {}
 
   async validateCreate(data: StepCreateData): Promise<StepCreateData> {
@@ -26,8 +28,12 @@ export class StepReferenceValidator {
         await this.assertStepReference(nextStepId, data.agencyId, 'allowedNextStepIds');
       }
     }
-    const order = data.order ?? (await this.resolveNextOrder(data.agencyId, data.parentId ?? null));
-    await this.assertOrderAvailable(data.agencyId, data.parentId ?? null, order);
+    if (data.stepKind === 'final' || data.stepKind === 'fail') {
+      throw new BadRequestException('Terminal steps are managed by the agency terminal-step service');
+    }
+    const siblings = await this.stepRepository.findByAgency(data.agencyId);
+    const order = data.order ?? this.stepOrderService.nextExecutableOrder(siblings, data.parentId ?? null);
+    this.stepOrderService.assertExecutableOrderAvailable(siblings, data.parentId ?? null, order);
     return { ...data, order };
   }
 
@@ -35,6 +41,9 @@ export class StepReferenceValidator {
     const existing = await this.stepRepository.findById(data.id);
     if (!existing) {
       throw new NotFoundException(`Step with id ${data.id} not found`);
+    }
+    if (existing.stepKind === 'final' || existing.stepKind === 'fail' || data.stepKind === 'final' || data.stepKind === 'fail') {
+      throw new BadRequestException('Terminal steps cannot be modified through the generic step API');
     }
 
     await this.assertAgentExists(data.agentId === null ? undefined : data.agentId);
@@ -55,9 +64,10 @@ export class StepReferenceValidator {
       for (const task of data.parallelTasks) await this.assertAgentExists(task.agentId);
     }
 
-    if (data.order !== undefined) {
+    if (data.order !== undefined || data.parentId !== undefined) {
       const targetParentId = data.parentId !== undefined ? data.parentId : (existing.parentId ?? null);
-      await this.assertOrderAvailable(existing.agencyId, targetParentId, data.order, data.id);
+      const siblings = await this.stepRepository.findByAgency(existing.agencyId);
+      this.stepOrderService.assertExecutableOrderAvailable(siblings, targetParentId, data.order ?? existing.order, data.id);
     }
 
     return data;
@@ -85,31 +95,5 @@ export class StepReferenceValidator {
     if (step.agencyId !== agencyId) {
       throw new BadRequestException(`${field} "${id}" belongs to another agency`);
     }
-  }
-
-  private async resolveNextOrder(agencyId: string, parentId: string | null): Promise<number> {
-    const siblings = await this.findSiblings(agencyId, parentId);
-    if (siblings.length === 0) return 0;
-    return Math.max(...siblings.map((step) => step.order)) + 1;
-  }
-
-  private async assertOrderAvailable(agencyId: string, parentId: string | null, order: number, excludeStepId?: string): Promise<void> {
-    if (!Number.isInteger(order) || order < 0) {
-      throw new BadRequestException('Step order must be a non-negative integer');
-    }
-
-    const siblings = await this.findSiblings(agencyId, parentId);
-    const conflict = siblings.find((step) => step.id !== excludeStepId && step.order === order);
-    if (!conflict) return;
-
-    const nextOrder = siblings.length === 0 ? 0 : Math.max(...siblings.map((step) => step.order)) + 1;
-    throw new ConflictException(
-      `Step order ${order} is already used by "${conflict.name}" in this ${parentId ? 'parallel branch' : 'agency sequence'}. Use order ${nextOrder} to append, or update existing steps before retrying.`,
-    );
-  }
-
-  private async findSiblings(agencyId: string, parentId: string | null) {
-    const steps = await this.stepRepository.findByAgency(agencyId);
-    return steps.filter((step) => (step.parentId ?? null) === parentId);
   }
 }

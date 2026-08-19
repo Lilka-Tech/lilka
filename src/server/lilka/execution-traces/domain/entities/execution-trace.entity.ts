@@ -1,7 +1,9 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 @Entity()
 @Index(['projectId', 'taskId'])
+@Index(['projectId', 'conversationId', 'createdAt'])
+@Unique(['projectId', 'conversationId', 'generationRunId'])
 export class ExecutionTraceEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -23,6 +25,21 @@ export class ExecutionTraceEntity {
 
   @Column('integer', { nullable: true })
   attempt?: number | null;
+
+  @Column({ type: 'varchar', default: 'task' })
+  kind!: 'conversation' | 'task';
+
+  @Column({ nullable: true })
+  generationRunId?: string | null;
+
+  @Column('integer', { default: 0 })
+  lastEventSequence!: number;
+
+  @Column({ type: 'datetime', nullable: true })
+  startedAt?: Date | null;
+
+  @Column({ type: 'simple-json', nullable: true })
+  metadata?: Record<string, unknown> | null;
 
   @Column({ nullable: true })
   workspaceLineageId?: string | null;

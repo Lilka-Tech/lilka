@@ -55,8 +55,8 @@ export class TriggerTools {
           'File-watch triggers monitor folders for file events and launch an agency. ' +
           'Cron triggers run on a schedule and invoke a configured agent or agency.',
         parametersSchema: { type: 'object', properties: {} },
-        execute: async () => {
-          const triggers = await this.queryTriggersUseCase.execute();
+        execute: async ({ projectId }: { projectId: string }) => {
+          const triggers = await this.queryTriggersUseCase.execute(projectId);
           return triggers.map((trigger) => this.workspaceMappers.mapTriggerSummary(trigger));
         },
       },
@@ -96,6 +96,7 @@ export class TriggerTools {
           filePattern,
           cronExpression,
           timezone,
+          projectId,
         }: {
           type?: TriggerToolType;
           name?: string;
@@ -108,6 +109,7 @@ export class TriggerTools {
           filePattern?: string;
           cronExpression?: string;
           timezone?: string;
+          projectId: string;
         }) => {
           const triggerType = parseTriggerType(type);
 
@@ -119,6 +121,7 @@ export class TriggerTools {
             assertCronTarget(agentId, agencyId);
 
             const trigger = await this.createTriggerUseCase.execute({
+              projectId,
               type: TriggerType.CRON,
               name,
               cronExpression,
@@ -138,6 +141,7 @@ export class TriggerTools {
           }
 
           const trigger = await this.createTriggerUseCase.execute({
+            projectId,
             type: TriggerType.FILE_WATCH,
             name,
             folderPath,
@@ -190,6 +194,7 @@ export class TriggerTools {
           filePattern,
           cronExpression,
           timezone,
+          projectId,
         }: {
           id: string;
           type?: TriggerToolType;
@@ -203,12 +208,14 @@ export class TriggerTools {
           filePattern?: string;
           cronExpression?: string;
           timezone?: string;
+          projectId: string;
         }) => {
           if (cronExpression !== undefined) {
             assertValidCronExpression(cronExpression);
           }
 
           const trigger = await this.updateTriggerUseCase.execute({
+            projectId,
             id,
             type: type ? (type === 'cron' ? TriggerType.CRON : TriggerType.FILE_WATCH) : undefined,
             name,
@@ -237,8 +244,8 @@ export class TriggerTools {
           properties: { id: { type: 'string', description: 'The unique identifier of the trigger to delete.' } },
           required: ['id'],
         },
-        execute: async ({ id }: { id: string }) => {
-          await this.deleteTriggerUseCase.execute(id);
+        execute: async ({ id, projectId }: { id: string; projectId: string }) => {
+          await this.deleteTriggerUseCase.execute(projectId, id);
           return WorkspaceToolResultHelper.build('trigger', 'deleted', { id });
         },
       },
@@ -253,8 +260,8 @@ export class TriggerTools {
           properties: { id: { type: 'string', description: 'The unique identifier of the trigger to cancel.' } },
           required: ['id'],
         },
-        execute: async ({ id }: { id: string }) => {
-          await this.changeTriggerStatusUseCase.execute(id, false);
+        execute: async ({ id, projectId }: { id: string; projectId: string }) => {
+          await this.changeTriggerStatusUseCase.execute(projectId, id, false);
           return WorkspaceToolResultHelper.build('trigger', 'cancelled', { id });
         },
       },

@@ -86,7 +86,7 @@ export class ExecuteTaskUseCase {
       this.logger.info(`taskId="${task.id}" already claimed by another executor`);
       return;
     }
-    await this.traceSafely(task.id, () => this.executionTraces?.startTask(task.id));
+    await this.traceSafely(task.id, () => this.executionTraces?.startTask(task.id, runnerId));
 
     this.liveEvents.registerTaskAgency(task.id, task.agencyId);
     const abortController = this.abortRegistry.register(task.id, TaskAbortRegistryService.DEFAULT_STEP_TIMEOUT_MS);
@@ -106,7 +106,7 @@ export class ExecuteTaskUseCase {
 
     try {
       worktreeInfo = await this.prepareWorktree(task);
-      executionResult = await this.runExecution(task, usage, abortController.signal, worktreeInfo);
+      executionResult = await this.runExecution(task, usage, abortController.signal, worktreeInfo, runnerId);
       terminalStatus = executionResult.terminalStatus ?? TaskStatus.COMPLETED;
     } catch (err) {
       caughtError = err;
@@ -167,6 +167,7 @@ export class ExecuteTaskUseCase {
           this.logger.error(`Failed to update task ${task.id} status to failed: ${updateErr}`);
         }
       }
+      await this.closeTaskExecution(task.id, terminalStatus, runnerId, caughtError);
       await this.releaseExecutionLease(task.id, runnerId);
       this.logger.info(`completed`);
       return;
@@ -193,6 +194,7 @@ export class ExecuteTaskUseCase {
       }
     } catch (err) {
       if (isTaskCancelledError(err)) {
+        terminalStatus = TaskStatus.CANCELLED;
         const refreshed = await this.repo.findById(task.id);
         if (refreshed) {
           await this.notifyUpdated(refreshed);
@@ -200,6 +202,7 @@ export class ExecuteTaskUseCase {
         }
         this.logger.info(`Task ${task.id} cancelled`);
       } else {
+        terminalStatus = TaskStatus.FAILED;
         const errorMessage = err instanceof Error ? err.stack || err.message : String(err);
         this.logger.error(`Task ${task.id} failed: ${errorMessage}`);
 
@@ -217,9 +220,23 @@ export class ExecuteTaskUseCase {
         }
       }
     } finally {
+      await this.closeTaskExecution(task.id, terminalStatus, runnerId);
       await this.releaseExecutionLease(task.id, runnerId);
     }
     this.logger.info(`completed`);
+  }
+
+  private async closeTaskExecution(taskId: string, status: TaskStatus, executionAttemptId: string, error?: unknown): Promise<void> {
+    const trace = await this.executionTraces?.ensureTaskTrace(taskId).catch(() => null);
+    if (!trace || trace.metadata?.executionAttemptId !== executionAttemptId) return;
+    const traceStatus = status === TaskStatus.COMPLETED ? 'completed' : status === TaskStatus.CANCELLED ? 'cancelled' : 'failed';
+    await this.traceSafely(taskId, () =>
+      this.executionTraces?.closeExecution(trace.id, traceStatus, {
+        taskId,
+        executionAttemptId,
+        ...(error ? { error: error instanceof Error ? error.message : String(error) } : {}),
+      }),
+    );
   }
 
   private async claimExecutionLease(taskId: string, runnerId: string): Promise<boolean> {
@@ -274,7 +291,14 @@ export class ExecuteTaskUseCase {
     };
     if (!leaseRepository.heartbeatExecutionLease) return;
     const retained = await leaseRepository.heartbeatExecutionLease(taskId, runnerId, new Date());
-    if (!retained) throw new Error(`TASK_EXECUTION_LEASE_LOST: stale attempt "${runnerId}" cannot finalize task "${taskId}".`);
+    if (!retained) {
+      // A terminal tool commits atomically before returning its result, which
+      // clears the running lease. The same accepted attempt may still finish
+      // worktree promotion; any other runner remains stale.
+      const committed = await this.repo.findById(taskId);
+      if (committed?.terminalOutcome?.executionAttemptId === runnerId) return;
+      throw new Error(`TASK_EXECUTION_LEASE_LOST: stale attempt "${runnerId}" cannot finalize task "${taskId}".`);
+    }
   }
 
   private async updateStatus(
@@ -332,6 +356,7 @@ export class ExecuteTaskUseCase {
     usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
     abortSignal: AbortSignal,
     worktreeInfo?: WorktreeExecutionInfo | null,
+    executionAttemptId?: string,
   ): Promise<{ text: string; terminalStatus?: TaskStatus; terminalOutcome?: TaskTerminalOutcome }> {
     // When running inside an isolated worktree, every downstream read of
     // `task.context`/`runtime.task.context` (both here and inside
@@ -408,6 +433,25 @@ export class ExecuteTaskUseCase {
       persist,
       agencyStack: [agency.id],
       messageService: this.messageService,
+      commitTerminalOutcome:
+        this.taskTerminal && executionAttemptId
+          ? async (outcome) => {
+              const committed = await this.taskTerminal?.finalize({
+                taskId: executionTask.id,
+                status: outcome.status === 'completed' ? TaskStatus.COMPLETED : outcome.status === 'cancelled' ? TaskStatus.CANCELLED : TaskStatus.FAILED,
+                summary: outcome.summary,
+                executionAttemptId,
+                validation: outcome.validation,
+                revisionId: outcome.revisionId,
+                failureCode: outcome.failureCode,
+                failureMessage: outcome.failureMessage,
+                evidence: outcome.evidence,
+                actorType: 'agent',
+              });
+              if (!committed) throw new Error('TASK_TERMINAL_COMMIT_UNAVAILABLE');
+              return committed;
+            }
+          : undefined,
     };
 
     const { output, bypasses, routedToChildTasks, taskOutcome } = await this.taskStepTraversal.executeStepSequence(runtime, allRootSteps, checkpoint.input, {

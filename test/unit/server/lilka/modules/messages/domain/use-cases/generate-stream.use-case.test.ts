@@ -63,6 +63,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       {
         createUserTaskMessage: async () => ({}),
         createAssistantTaskMessage: async () => ({ id: 'message-1' }),
+        findHistoryByTaskId: async () => [],
       } as any,
       {
         queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }),
@@ -146,6 +147,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       {
         createUserTaskMessage: async () => ({}),
         createAssistantTaskMessage: async () => ({ id: 'message-1' }),
+        findHistoryByTaskId: async () => [],
       } as any,
       {
         queryAgentById: async () => ({
@@ -223,6 +225,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       {
         createUserTaskMessage: async () => ({}),
         createAssistantTaskMessage: async () => ({ id: 'message-1' }),
+        findHistoryByTaskId: async () => [],
       } as any,
       { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
       createStepContext(),
@@ -256,6 +259,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       {
         createUserTaskMessage: async () => ({}),
         createAssistantTaskMessage: async () => ({}),
+        findHistoryByTaskId: async () => [],
       } as any,
       {
         queryAgentById: async () => {

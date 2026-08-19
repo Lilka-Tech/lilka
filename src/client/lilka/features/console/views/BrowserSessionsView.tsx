@@ -63,6 +63,16 @@ const chipStyle: CSSProperties = {
   overflowWrap: 'anywhere',
 };
 const actionsStyle: CSSProperties = { display: 'grid', gap: 8, minWidth: 0 };
+const refreshSettingsStyle: CSSProperties = {
+  gridColumn: '1 / -1',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+  padding: 12,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  background: 'var(--lk-bg-2)',
+};
 const actionRowStyle: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 6, alignItems: 'center' };
 const previewStyle: CSSProperties = {
   width: '100%',
@@ -161,6 +171,15 @@ const STATUS_TONES: Record<BrowseSessionRecord['status'], 'info' | 'success' | '
   expired: 'warning',
 };
 
+export function isValidBrowserRefreshInterval(value: string): boolean {
+  const interval = Number(value);
+  return Number.isInteger(interval) && interval >= 1 && interval <= 1440;
+}
+
+export function resolveBrowserRefreshInterval(value: string): number {
+  return isValidBrowserRefreshInterval(value) ? Number(value) : 30;
+}
+
 export interface BrowserSessionsViewProps {
   embedded?: boolean;
   projectId?: string;
@@ -195,7 +214,7 @@ export function BrowserSessionsView({ embedded = false, projectId, projectName }
   const [target, setTarget] = useState<Target>('local');
   const [headless, setHeadless] = useState(true);
   const [defaultForScope, setDefaultForScope] = useState(true);
-  const [refreshEnabled, setRefreshEnabled] = useState(true);
+  const [refreshEnabled, setRefreshEnabled] = useState(false);
   const [refreshIntervalMinutes, setRefreshIntervalMinutes] = useState('30');
   const [refreshUrl, setRefreshUrl] = useState('');
   const [cdp, setCdp] = useState('');
@@ -215,12 +234,11 @@ export function BrowserSessionsView({ embedded = false, projectId, projectName }
     if (scope === 'project') return projects;
     return [];
   }, [scope, agents, agencies, projects]);
-  const interval = Number(refreshIntervalMinutes);
-  const validInterval = Number.isInteger(interval) && interval >= 1 && interval <= 1440;
+  const validInterval = isValidBrowserRefreshInterval(refreshIntervalMinutes);
   const canCreate =
     !createSession.isPending &&
     name.trim().length > 0 &&
-    validInterval &&
+    (!refreshEnabled || validInterval) &&
     (scope === 'user' || scopeId.length > 0) &&
     (target !== 'cdp' || cdp.trim().length > 0);
 
@@ -231,7 +249,7 @@ export function BrowserSessionsView({ embedded = false, projectId, projectName }
     setTarget('local');
     setHeadless(true);
     setDefaultForScope(true);
-    setRefreshEnabled(true);
+    setRefreshEnabled(false);
     setRefreshIntervalMinutes('30');
     setRefreshUrl('');
     setCdp('');
@@ -250,7 +268,7 @@ export function BrowserSessionsView({ embedded = false, projectId, projectName }
         headless,
         defaultForScope,
         refreshEnabled,
-        refreshIntervalMinutes: interval,
+        refreshIntervalMinutes: resolveBrowserRefreshInterval(refreshIntervalMinutes),
         refreshUrl: refreshUrl.trim() || null,
         cdp: target === 'cdp' ? cdp.trim() : null,
       },
@@ -347,24 +365,55 @@ export function BrowserSessionsView({ embedded = false, projectId, projectName }
                     <input value={cdp} onChange={(event) => setCdp(event.target.value)} style={inputStyle} placeholder="9222 ou ws://..." />
                   </label>
                 )}
-                <label style={fieldStyle}>
-                  <span style={labelStyle}>Refresh</span>
-                  <input
-                    value={refreshIntervalMinutes}
-                    onChange={(event) => setRefreshIntervalMinutes(event.target.value)}
-                    style={inputStyle}
-                    inputMode="numeric"
-                    type="number"
-                    min={1}
-                    max={1440}
-                    aria-invalid={refreshIntervalMinutes.length > 0 && !validInterval}
-                  />
-                  <span style={helpStyle}>Intervalo em minutos.</span>
-                </label>
-                <label style={{ ...fieldStyle, gridColumn: '1 / -1' }}>
-                  <span style={labelStyle}>URL de refresh</span>
-                  <input value={refreshUrl} onChange={(event) => setRefreshUrl(event.target.value)} style={inputStyle} placeholder="https://mail.google.com" />
-                </label>
+                <div style={refreshSettingsStyle}>
+                  <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
+                    <input
+                      type="checkbox"
+                      checked={refreshEnabled}
+                      onChange={(event) => setRefreshEnabled(event.target.checked)}
+                      aria-describedby="browser-refresh-description"
+                    />
+                    <span style={labelStyle}>Atualizar sessão automaticamente</span>
+                  </label>
+                  <span id="browser-refresh-description" style={helpStyle}>
+                    Quando ativo, Lilka acessa esta sessão periodicamente. Sessões paradas não são atualizadas.
+                  </span>
+                  {refreshEnabled ? (
+                    <div style={formStyle}>
+                      <label style={fieldStyle}>
+                        <span style={labelStyle}>Intervalo</span>
+                        <input
+                          value={refreshIntervalMinutes}
+                          onChange={(event) => setRefreshIntervalMinutes(event.target.value)}
+                          style={inputStyle}
+                          inputMode="numeric"
+                          type="number"
+                          min={1}
+                          max={1440}
+                          aria-invalid={!validInterval}
+                          aria-describedby={validInterval ? 'browser-refresh-interval-help' : 'browser-refresh-interval-help browser-refresh-interval-error'}
+                        />
+                        <span id="browser-refresh-interval-help" style={helpStyle}>
+                          Entre 1 e 1440 minutos.
+                        </span>
+                        {!validInterval ? (
+                          <span id="browser-refresh-interval-error" role="alert" style={{ ...helpStyle, color: 'var(--lk-err)' }}>
+                            Informe um número inteiro entre 1 e 1440.
+                          </span>
+                        ) : null}
+                      </label>
+                      <label style={fieldStyle}>
+                        <span style={labelStyle}>URL de atualização (opcional)</span>
+                        <input
+                          value={refreshUrl}
+                          onChange={(event) => setRefreshUrl(event.target.value)}
+                          style={inputStyle}
+                          placeholder="https://mail.google.com"
+                        />
+                      </label>
+                    </div>
+                  ) : null}
+                </div>
                 <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
                   <input type="checkbox" checked={headless} onChange={(event) => setHeadless(event.target.checked)} />
                   <span style={labelStyle}>Headless por padrão</span>
@@ -372,10 +421,6 @@ export function BrowserSessionsView({ embedded = false, projectId, projectName }
                 <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
                   <input type="checkbox" checked={defaultForScope} onChange={(event) => setDefaultForScope(event.target.checked)} />
                   <span style={labelStyle}>Padrão do escopo</span>
-                </label>
-                <label style={{ ...fieldStyle, flexDirection: 'row', alignItems: 'center' }}>
-                  <input type="checkbox" checked={refreshEnabled} onChange={(event) => setRefreshEnabled(event.target.checked)} />
-                  <span style={labelStyle}>Refresh ativo</span>
                 </label>
                 <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'flex-end' }}>
                   <Button type="button" variant="primary" onClick={submit} disabled={!canCreate}>
@@ -437,7 +482,9 @@ export function BrowserSessionsView({ embedded = false, projectId, projectName }
                           </span>
                           <span style={chipStyle}>{session.headless ? 'headless' : 'headed'}</span>
                           {session.defaultForScope && <span style={chipStyle}>padrão</span>}
-                          {session.refreshEnabled && <span style={chipStyle}>refresh {session.refreshIntervalMinutes}m</span>}
+                          <span style={chipStyle}>
+                            {session.refreshEnabled ? `Automático ativo · ${session.refreshIntervalMinutes} min` : 'Automático pausado'}
+                          </span>
                         </div>
                         <div style={{ ...helpStyle, marginTop: 8 }}>
                           CLI: <code>{session.cliSessionName}</code>

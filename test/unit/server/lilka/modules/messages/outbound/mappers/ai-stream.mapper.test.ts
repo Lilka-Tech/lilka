@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AiStreamMapper } from '@/server/lilka/messages/outbound/mappers/ai-stream.mapper';
+import { AiContextBudgetExceededError, AiStreamMapper } from '@/server/lilka/messages/outbound/mappers/ai-stream.mapper';
 
 describe('AiStreamMapper', () => {
   const mapper = new AiStreamMapper();
@@ -45,16 +45,19 @@ describe('AiStreamMapper', () => {
       state,
     );
 
-    expect(mapper.toGenerationResult(state)).toEqual({
+    const result = mapper.toGenerationResult(state);
+    expect(result.streamParts.every((part) => typeof part.occurredAt === 'string')).toBeTrue();
+    expect(result).toEqual({
       text: 'hello',
       streamParts: [
-        { type: 'text-delta', text: 'hel' },
-        { type: 'text-delta', text: 'lo' },
+        { type: 'text-delta', text: 'hel', occurredAt: expect.any(String) },
+        { type: 'text-delta', text: 'lo', occurredAt: expect.any(String) },
         {
           type: 'finish',
           finishReason: 'stop',
           totalUsage: { inputTokens: 2, outputTokens: 3, totalTokens: 5, reasoningTokens: 1, cachedInputTokens: 0 },
           providerMetadata: { provider: { id: 'meta' } },
+          occurredAt: expect.any(String),
         },
       ],
       usage: { inputTokens: 2, outputTokens: 3, totalTokens: 5, reasoningTokens: 1, cachedInputTokens: 0 },
@@ -69,7 +72,7 @@ describe('AiStreamMapper', () => {
 
     expect(mapper.normalizeChunk(chunk)).toEqual({ type: 'text-delta', text: 'fallback' });
     expect(mapper.toGenerationResult(state).text).toBe('fallback');
-    expect(state.streamParts).toEqual([{ type: 'text-delta', id: 'fallback', text: 'fallback' }]);
+    expect(state.streamParts).toEqual([{ type: 'text-delta', id: 'fallback', text: 'fallback', occurredAt: expect.any(String) }]);
   });
 
   it('accumulates subagent results into generation state', () => {
@@ -88,5 +91,36 @@ describe('AiStreamMapper', () => {
 
   it('maps unknown AI SDK events to generic stream events', () => {
     expect(mapper.normalizeChunk({ type: 'start-step' } as any)).toEqual({ type: 'stream-event', eventType: 'start-step' });
+  });
+
+  it('builds AI SDK-valid compacted messages and drops orphan tool parts', () => {
+    const messages = mapper.buildCompactedMessages(
+      'summary',
+      [
+        { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: 'a.ts' } },
+        { type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: 'ok' },
+        { type: 'tool-result', toolCallId: 'orphan', toolName: 'read_file', output: 'ignored' },
+      ] as any,
+      'continue',
+    );
+
+    expect(messages).toEqual([
+      { role: 'assistant', content: '[CONTEXT CHECKPOINT]\nsummary' },
+      { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: 'a.ts' } }] },
+      { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: { type: 'text', value: 'ok' } }] },
+      { role: 'user', content: 'continue' },
+    ]);
+  });
+
+  it('rejects a request above the known safe context budget before provider I/O', () => {
+    expect(() =>
+      mapper.buildStreamResult({
+        settings: {},
+        model: {} as any,
+        messages: [{ role: 'user', content: 'x'.repeat(400) }],
+        tools: {},
+        contextWindow: 100,
+      }),
+    ).toThrow(AiContextBudgetExceededError);
   });
 });

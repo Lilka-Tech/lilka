@@ -1,19 +1,21 @@
-import { type CSSProperties, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Activity, type CSSProperties, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
+import { WorkspaceSurfaceActivityProvider } from './contexts/WorkspaceSurfaceActivityContext';
 import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
+import { useWorkspaceNavigationPerformance } from './workspaceNavigationPerformance';
 
 // A project workspace has several large, independent tools. Keep each one
 // outside the shell's initial route graph so a cold visit never blocks the
 // rest of the workspace while unrelated modules are transformed and loaded.
 const ProjectChatPage = lazy(() => import('./views/ProjectChatPage.js').then((module) => ({ default: module.ProjectChatPage })));
-const ProjectCodePage = lazy(() => import('./views/ProjectCodePage.js').then((module) => ({ default: module.ProjectCodePage })));
+const PersistentProjectCodeSurface = lazy(() => import('./views/ProjectCodePage.js').then((module) => ({ default: module.PersistentProjectCodeSurface })));
 const ProjectAgenciesPage = lazy(() => import('./views/ProjectAgenciesPage.js').then((module) => ({ default: module.ProjectAgenciesPage })));
 const HarnessLayout = lazy(() => import('./harness/HarnessLayout.js').then((module) => ({ default: module.HarnessLayout })));
-const ProjectExecutionDebugPage = lazy(() => import('./views/ProjectExecutionDebugPage.js').then((module) => ({ default: module.ProjectExecutionDebugPage })));
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -35,7 +37,6 @@ const bodyStyle: CSSProperties = {
 };
 
 const surfaceVisibleStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' };
-const surfaceHiddenStyle: CSSProperties = { ...surfaceVisibleStyle, display: 'none' };
 const surfaceFallbackStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
 const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code']);
@@ -63,6 +64,8 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
  * This preserves state (scroll position, typed input, terminal sessions, etc.) when switching tabs.
  */
 function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceTab }) {
+  const { preferences } = useWorkspacePreferences();
+  const lowMemoryMode = preferences.lowMemoryMode;
   const [visitedChat, setVisitedChat] = useState(activeTab === 'chat');
   const [visitedCode, setVisitedCode] = useState(activeTab === 'code');
 
@@ -89,18 +92,24 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
 
   return (
     <>
-      {visitedChat && (
-        <div ref={chatRef} style={activeTab === 'chat' ? surfaceVisibleStyle : surfaceHiddenStyle}>
-          <Suspense fallback={<ProjectSurfaceFallback>Abrindo conversa do projeto.</ProjectSurfaceFallback>}>
-            <ProjectChatPage />
-          </Suspense>
-        </div>
+      {visitedChat && (!lowMemoryMode || activeTab === 'chat') && (
+        <Activity mode={activeTab === 'chat' ? 'visible' : 'hidden'}>
+          <div ref={chatRef} style={surfaceVisibleStyle}>
+            <WorkspaceSurfaceActivityProvider active={activeTab === 'chat'}>
+              <Suspense fallback={<ProjectSurfaceFallback>Abrindo conversa do projeto.</ProjectSurfaceFallback>}>
+                <ProjectChatPage />
+              </Suspense>
+            </WorkspaceSurfaceActivityProvider>
+          </div>
+        </Activity>
       )}
       {visitedCode && (
-        <div ref={codeRef} style={activeTab === 'code' ? surfaceVisibleStyle : surfaceHiddenStyle}>
-          <Suspense fallback={<ProjectSurfaceFallback>Abrindo Cowork do projeto.</ProjectSurfaceFallback>}>
-            <ProjectCodePage />
-          </Suspense>
+        <div ref={codeRef} style={{ ...surfaceVisibleStyle, display: activeTab === 'code' ? 'flex' : 'none' }}>
+          <WorkspaceSurfaceActivityProvider active={activeTab === 'code'}>
+            <Suspense fallback={<ProjectSurfaceFallback>Abrindo Cowork do projeto.</ProjectSurfaceFallback>}>
+              <PersistentProjectCodeSurface active={activeTab === 'code'} suspendWhenHidden={lowMemoryMode} />
+            </Suspense>
+          </WorkspaceSurfaceActivityProvider>
         </div>
       )}
     </>
@@ -133,14 +142,6 @@ function TransientRoutes() {
       <Route path="recordings" element={<Navigate to="../harness/overview" replace />} />
       <Route path="providers/*" element={<Navigate to="../harness/settings/general" replace />} />
       <Route path="browser" element={<Navigate to="../harness/resources/browser" replace />} />
-      <Route
-        path="debug/runs/:traceId"
-        element={
-          <Suspense fallback={<ProjectSurfaceFallback>Abrindo detalhes da execução.</ProjectSurfaceFallback>}>
-            <ProjectExecutionDebugPage />
-          </Suspense>
-        }
-      />
     </Routes>
   );
 }
@@ -149,14 +150,14 @@ function ProjectWorkspaceShell() {
   const location = useLocation();
   const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
   const activeTab = activeTabFromPath(location.pathname);
-  const isDebugRoute = location.pathname.split('/').filter(Boolean)[2] === 'debug';
-  const isPersistentTab = !isDebugRoute && PERSISTENT_TABS.has(activeTab);
+  useWorkspaceNavigationPerformance(activeTab);
+  const isPersistentTab = PERSISTENT_TABS.has(activeTab);
 
   // Persist last visited tab and active project for global navigation.
   useEffect(() => {
-    if (!isDebugRoute) writeProjectLastTab(projectId, activeTab);
+    writeProjectLastTab(projectId, activeTab);
     writeLastActiveProjectId(projectId);
-  }, [projectId, activeTab, isDebugRoute]);
+  }, [projectId, activeTab]);
 
   if (isLoading) {
     return (

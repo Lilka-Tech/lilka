@@ -18,8 +18,20 @@ export class GetOrCreateDefaultUserSettingsUseCase {
     this.logger.info('Fetching or creating default user settings');
     const existing = await this.userSettingsRepository.findFirstWithPreferences();
     if (existing) {
+      let needsSave = false;
       if (existing.defaultTimeout === 600000) {
         existing.defaultTimeout = 120000;
+        needsSave = true;
+      }
+      // Backfill title generation defaults for rows created before the feature was added
+      if (existing.chatTitleEnabled == null) {
+        existing.chatTitleEnabled = true;
+        existing.chatTitleTriggerMessage = 1;
+        existing.taskTitleEnabled = true;
+        existing.taskTitleTriggerMessage = 1;
+        needsSave = true;
+      }
+      if (needsSave) {
         await this.userSettingsRepository.saveSettings(existing);
       }
       this.logger.info('Completed fetching or creating default user settings');

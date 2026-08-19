@@ -3,6 +3,7 @@ import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesVie
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { RunColumn, TaskLaunchFlyAnimation } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
+import { AgencyKanbanProvider } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 
 const rootStyle: CSSProperties = {
@@ -42,7 +43,8 @@ export interface AgencyKanbanMonitorPaneProps {
 }
 
 export function AgencyKanbanMonitorPane({ agencyId, projectId, archived = false, onSelectTask, onTaskCreated }: AgencyKanbanMonitorPaneProps) {
-  const { columns, steps, isLoading, refetch, agencyName } = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived });
+  const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived });
+  const { columns, steps, isLoading, refetch, agencyName } = kanban;
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const firstColumnRef = useRef<HTMLElement>(null);
@@ -92,17 +94,19 @@ export function AgencyKanbanMonitorPane({ agencyId, projectId, archived = false,
 
       {!archived && (
         <div style={taskFormBarStyle}>
-          <AgencyTaskCreateForm
-            agencyId={agencyId}
-            projectId={projectId}
-            inline
-            textareaRef={textareaRef}
-            onLaunchAnimation={triggerLaunchAnimation}
-            onCreated={(task) => {
-              refetch();
-              onTaskCreated?.(task);
-            }}
-          />
+          <AgencyKanbanProvider value={kanban}>
+            <AgencyTaskCreateForm
+              agencyId={agencyId}
+              projectId={projectId}
+              inline
+              textareaRef={textareaRef}
+              onLaunchAnimation={triggerLaunchAnimation}
+              onCreated={(task) => {
+                refetch();
+                onTaskCreated?.(task);
+              }}
+            />
+          </AgencyKanbanProvider>
         </div>
       )}
 

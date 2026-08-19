@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { appendLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import {
   buildLiveTaskProgressLinesFromTimeline,
   type LiveTaskProgressState,
@@ -122,5 +123,13 @@ describe('useLiveTaskProgress orchestration helpers', () => {
 
     expect(merged).toHaveLength(2);
     expect(merged[1].text).toBe('Hello');
+  });
+
+  it('bounds coalesced live text by UTF-8 bytes', () => {
+    const first = appendLiveProgressLine([], { id: '1', kind: 'text-delta', text: '🙂'.repeat(70_000) });
+    const merged = appendLiveProgressLine(first, { id: '2', kind: 'text-delta', text: 'tail' });
+
+    expect(new TextEncoder().encode(merged[0].text ?? '').byteLength).toBeLessThanOrEqual(256 * 1024);
+    expect(merged[0].text?.endsWith('tail')).toBe(true);
   });
 });

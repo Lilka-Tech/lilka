@@ -1,12 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
@@ -74,11 +77,12 @@ interface GenerateStreamParams {
   conversationId?: string;
   agentId?: string;
   abortSignal?: AbortSignal;
+  modelCallId?: string;
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   onStreamPart?: (
     part: MessageStreamChunk,
     sourceReference: string,
-    modelAttempt: { attempt: number; modelId: string; modelName: string; parentSpanId?: string | null },
+    modelAttempt: { attempt: number; modelId: string; modelName: string; modelCallId: string; parentSpanId?: string | null },
   ) => Promise<void> | void;
   streamControls?: {
     toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
@@ -134,6 +138,7 @@ export class AiAdapter implements AiContract {
         toolUseMode: agent.toolUseMode,
         skillUseMode: agent.skillUseMode,
         mcpUseMode: agent.mcpUseMode,
+        toolExecutionMode: agent.toolExecutionMode ?? ToolExecutionMode.SYNC,
         workspaceCwd: params.context?.currentPath,
         skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
         attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
@@ -151,6 +156,9 @@ export class AiAdapter implements AiContract {
 
     for (const [index, model] of models.entries()) {
       const state = this.aiStreamMapper.createState();
+      // A caller that owns the durable journal also owns the causal identity.
+      // UUID fallback keeps standalone adapter consumers backwards compatible.
+      const modelCallId = index === 0 && params.modelCallId ? params.modelCallId : randomUUID();
       try {
         const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal, { disableTimeout: Boolean(params.taskId) });
         const tools = preBuiltTools;
@@ -217,6 +225,7 @@ export class AiAdapter implements AiContract {
                 toolPermissionCount: resolvedCapabilities.toolPermissions.length,
               },
               attempt: index + 1,
+              modelCallId,
               modelConfig: providerOptions,
               timestamp: new Date().toISOString(),
             });
@@ -225,9 +234,9 @@ export class AiAdapter implements AiContract {
           }
         }
 
-        const modelAttempt = { attempt: index + 1, modelId: model.id, modelName: model.name };
+        const modelAttempt = { attempt: index + 1, modelId: model.id, modelName: model.name, modelCallId };
         yield* this.processStream(agent, model, params.userSettings, result, state, params.abortSignal, async (part) => {
-          await params.onStreamPart?.(part, traceSourceReference(part, streamPartIndex++), modelAttempt);
+          await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, modelAttempt);
         });
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
@@ -243,10 +252,11 @@ export class AiAdapter implements AiContract {
             )}"`,
           );
           const fallback = { type: 'provider-fallback' as const, from: model.name, to: models[index + 1].name, providerType: 'model' as const };
-          await params.onStreamPart?.(fallback, traceSourceReference(fallback, streamPartIndex++), {
+          await params.onStreamPart?.(fallback, `${modelCallId}:${traceSourceReference(fallback, streamPartIndex++)}`, {
             attempt: index + 1,
             modelId: model.id,
             modelName: model.name,
+            modelCallId,
           });
           yield fallback;
           continue;
@@ -270,7 +280,7 @@ export class AiAdapter implements AiContract {
     const result = this.aiStreamMapper.buildStreamResult({
       settings: {
         temperature: 0.2,
-        maxOutputTokens: 32,
+        maxOutputTokens: 256,
         abortSignal: this.buildAbortSignal(params.userSettings.defaultTimeout, params.abortSignal),
       },
       model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(params.model)),
@@ -426,6 +436,7 @@ export class AiAdapter implements AiContract {
 
     return [
       agent.systemPrompt || '',
+      agent.toolExecutionMode === ToolExecutionMode.ASYNC ? BACKGROUND_PROCESS_SECTION : '',
       toolInstructions,
       toolMetadata,
       skillMetadata,

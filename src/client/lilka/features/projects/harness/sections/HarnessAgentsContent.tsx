@@ -10,6 +10,8 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
 import { projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
 
+type AgentItem = { id: string; name: string; description?: string | null; emoji?: string | null; scopeProjectId?: string | null };
+
 function entityGlyph(emoji: unknown): string {
   return typeof emoji === 'string' && emoji ? emoji : '•';
 }
@@ -24,16 +26,32 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
   const { linkAgent, unlinkAgent } = useProjects();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agentTriggerRef = useRef<HTMLButtonElement>(null);
-
   const projectId = scope?.projectId ?? '';
   const project = scope?.project;
   const linkedAgents = scope?.linkedAgents ?? [];
-  const agents = useMemo(() => agentsQuery.data ?? [], [agentsQuery.data]);
+  const agents = useMemo(() => (agentsQuery.data ?? []) as AgentItem[], [agentsQuery.data]);
 
   const availableAgents = useMemo(() => {
     const ids = new Set(project?.linkedAgentIds ?? []);
-    return agents.filter((agent) => !ids.has(agent.id));
+    // Project-owned intelligence is imported from Console. Harness only links global resources.
+    return agents.filter((agent) => !ids.has(agent.id) && !agent.scopeProjectId);
   }, [agents, project?.linkedAgentIds]);
+
+  const handleLinkOrCopyAgent = useCallback(
+    (agentId: string) => {
+      const agent = agents.find((a) => a.id === agentId);
+      if (agent && !agent.scopeProjectId) {
+        linkAgent.mutate({ projectId, agentId } as never, {
+          onSuccess: () => {
+            toast.showSuccess('Agente vinculado ao projeto');
+            refetchProject();
+          },
+          onError: (err) => toast.showError(err.message ?? 'Erro ao vincular agente'),
+        });
+      }
+    },
+    [agents, projectId, linkAgent, refetchProject, toast],
+  );
 
   const mutateProjectRelation = useCallback(
     // biome-ignore lint/suspicious/noExplicitAny: dynamic mutation type
@@ -59,7 +77,7 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
             label: agent.name,
             icon: <span style={{ width: 18, flexShrink: 0, textAlign: 'center' }}>{entityGlyph(agent.emoji)}</span>,
           }))}
-          onAction={(agentId) => mutateProjectRelation(linkAgent, { projectId, agentId }, 'Agente vinculado ao projeto', 'Erro ao vincular agente')}
+          onAction={(agentId) => handleLinkOrCopyAgent(agentId)}
           trigger={(open, toggle) => (
             <Button ref={agentTriggerRef} size="sm" onClick={toggle} disabled={availableAgents.length === 0} aria-haspopup="menu" aria-expanded={open}>
               <Icon name="Plus" size="sm" /> Vincular agente

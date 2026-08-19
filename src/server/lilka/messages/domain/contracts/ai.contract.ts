@@ -39,15 +39,27 @@ export abstract class AiContract {
           validation?: { status: string; feedback?: string } | null;
         }>
       >;
+      commitTerminalOutcome?: (input: {
+        status: 'completed' | 'failed' | 'cancelled';
+        summary: string;
+        validation?: string | null;
+        revisionId?: string | null;
+        failureCode?: string | null;
+        failureMessage?: string | null;
+        evidence?: Array<{ kind: string; ref: string; label?: string }>;
+      }) => Promise<{ terminalOutcomeId: string; duplicate: boolean; outcome: unknown }>;
     };
     conversationId?: string;
     agentId?: string;
     abortSignal?: AbortSignal;
-    onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+    /** Stable journal identity allocated by the caller for this backend attempt. */
+    modelCallId?: string;
+    /** Includes the stable modelCallId used by request, streamed parts, fallback and response lifecycle. */
+    onContextReady?: (context: Record<string, unknown> & { modelCallId?: string }) => Promise<void> | void;
     onStreamPart?: (
       part: MessageStreamChunk,
       sourceReference: string,
-      modelAttempt: { attempt: number; modelId: string; modelName: string; parentSpanId?: string | null },
+      modelAttempt: { attempt: number; modelId: string; modelName: string; modelCallId: string; parentSpanId?: string | null },
     ) => Promise<void> | void;
     streamControls?: {
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };

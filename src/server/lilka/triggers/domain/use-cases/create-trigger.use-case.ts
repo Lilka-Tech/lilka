@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { type TriggerCreateData, TriggerRepository } from '../repositories/trigger.repository';
+import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 
 @Injectable()
 export class CreateTriggerUseCase {
@@ -11,11 +12,13 @@ export class CreateTriggerUseCase {
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
     private readonly triggerRuntimeNotifier: TriggerRuntimeNotifierContract,
+    private readonly triggerScopePolicy: TriggerScopePolicyService,
   ) {}
 
   async execute(data: TriggerCreateData): Promise<TriggerEntity> {
     this.logger.info(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
     try {
+      await this.triggerScopePolicy.assertTargets(data.projectId, data);
       const saved = await this.triggerRepository.create(this.normalize(data));
       this.triggerRuntimeNotifier.notifyCreated(saved);
       this.logger.info(`completed`);

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Module } from '@nestjs/common';
@@ -17,6 +18,7 @@ import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence
 import { BrowseSessionsModule } from './browse-sessions/browse-sessions.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
+import { ConversationChangesModule } from './conversation-changes/conversation-changes.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DapModule } from './dap/dap.module';
@@ -46,17 +48,24 @@ import { TerminalModule } from './terminal/terminal.module';
 import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-permissions.module';
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
+import { TriggerBootstrapOrchestrator } from './trigger-bootstrap-orchestrator.service';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
 import { WorkspaceLineagesModule } from './workspace-lineages/workspace-lineages.module';
 
-const OrmModule = TypeOrmModule.forRoot({
-  type: 'sqlite',
-  database: path.join(os.homedir(), '.lilka', 'lilka.db'),
-  entities: [path.join(__dirname, '**/*.entity{.ts,.js}')],
-  synchronize: true,
-  autoLoadEntities: true,
-  logging: false,
+const databasePath = path.join(os.homedir(), '.lilka', 'lilka.db');
+
+const OrmModule = TypeOrmModule.forRootAsync({
+  useFactory: async () => ({
+    type: 'sqlite' as const,
+    database: databasePath,
+    entities: [path.join(__dirname, '**/*.entity{.ts,.js}')],
+    // Synchronize is reserved for a brand-new local database. Existing schemas
+    // are upgraded only by versioned, transactional migrations.
+    synchronize: !existsSync(databasePath),
+    autoLoadEntities: true,
+    logging: false,
+  }),
 });
 
 const LogModule = LoggerModule.forRoot({
@@ -110,6 +119,7 @@ const DomainModules = [
   DapModule,
   ExecutionTracesModule,
   ConnectorsModule,
+  ConversationChangesModule,
   AppleIntelligenceModule,
   WorkspaceLineagesModule,
 ];
@@ -145,5 +155,6 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     OrmModule,
     ...DomainModules,
   ],
+  providers: [TriggerBootstrapOrchestrator],
 })
 export class AppModule {}

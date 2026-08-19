@@ -10,6 +10,12 @@ export const UpdateUserSettingsSchema = z.object({
   defaultPresencePenalty: z.number().min(-2).max(2).optional(),
   defaultFrequencyPenalty: z.number().min(-2).max(2).optional(),
   defaultTimeout: z.number().int().positive().optional(),
+  chatTitleEnabled: z.boolean().optional(),
+  chatTitleTriggerMessage: z.number().int().min(1).max(10).optional(),
+  chatTitleRegenerateEvery: z.number().int().min(2).max(100).nullable().optional(),
+  taskTitleEnabled: z.boolean().optional(),
+  taskTitleTriggerMessage: z.number().int().min(1).max(10).optional(),
+  taskTitleRegenerateEvery: z.number().int().min(2).max(100).nullable().optional(),
 });
 
 export const AddModelPreferenceSchema = z.object({
@@ -36,6 +42,12 @@ export const UserSettingsResponseSchema = z.object({
   lastModelsSyncAt: z.string().nullable().optional(),
   lastModelsSyncedCount: z.number().nullable().optional(),
   lastModelsSyncFailedCount: z.number().nullable().optional(),
+  chatTitleEnabled: z.boolean(),
+  chatTitleTriggerMessage: z.number(),
+  chatTitleRegenerateEvery: z.number().nullable(),
+  taskTitleEnabled: z.boolean(),
+  taskTitleTriggerMessage: z.number(),
+  taskTitleRegenerateEvery: z.number().nullable(),
 });
 
 export const ModelPreferenceResponseSchema = z.object({
@@ -54,6 +66,12 @@ export const SaveRemotePreferencesSchema = z.object({
   defaultPresencePenalty: z.number().min(-2).max(2).nullable().optional(),
   defaultFrequencyPenalty: z.number().min(-2).max(2).nullable().optional(),
   defaultTimeout: z.number().int().positive().optional(),
+  chatTitleEnabled: z.boolean().optional(),
+  chatTitleTriggerMessage: z.number().int().min(1).max(10).optional(),
+  chatTitleRegenerateEvery: z.number().int().min(2).max(100).nullable().optional(),
+  taskTitleEnabled: z.boolean().optional(),
+  taskTitleTriggerMessage: z.number().int().min(1).max(10).optional(),
+  taskTitleRegenerateEvery: z.number().int().min(2).max(100).nullable().optional(),
 });
 
 export type UpdateUserSettingsInput = z.infer<typeof UpdateUserSettingsSchema>;
@@ -74,6 +92,12 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
     lastModelsSyncAt: entity.lastModelsSyncAt?.toISOString() ?? null,
     lastModelsSyncedCount: entity.lastModelsSyncedCount ?? null,
     lastModelsSyncFailedCount: entity.lastModelsSyncFailedCount ?? null,
+    chatTitleEnabled: entity.chatTitleEnabled ?? true,
+    chatTitleTriggerMessage: entity.chatTitleTriggerMessage ?? 1,
+    chatTitleRegenerateEvery: entity.chatTitleRegenerateEvery ?? null,
+    taskTitleEnabled: entity.taskTitleEnabled ?? true,
+    taskTitleTriggerMessage: entity.taskTitleTriggerMessage ?? 1,
+    taskTitleRegenerateEvery: entity.taskTitleRegenerateEvery ?? null,
   };
 }
 

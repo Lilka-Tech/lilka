@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
+import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -20,11 +21,15 @@ export class UpdateAgentUseCase {
     @InjectPinoLogger(UpdateAgentUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
+    private readonly capabilityPermissions: CapabilityPermissionPolicyService = {
+      assertSelectable: async () => undefined,
+    } as unknown as CapabilityPermissionPolicyService,
   ) {}
 
   async execute(id: UUID, data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
+    await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never);
     const normalizedData = this.normalizeExecutionData(data);
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.updateAgent(id, {
