@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { AgentEntity } from '../agents/domain/entities/agent.entity';
 import { BrowseSessionsModule } from '../browse-sessions/browse-sessions.module';
 import { DapModule } from '../dap/dap.module';
 import { FilesystemModule } from '../filesystem/filesystem.module';
 import { LspModule } from '../lsp/lsp.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { TerminalModule } from '../terminal/terminal.module';
+import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
 import { McpToolClientContract } from './domain/contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
@@ -14,6 +16,8 @@ import { ToolEntity } from './domain/entities/tool.entity';
 import { ToolGroupEntity } from './domain/entities/tool-group.entity';
 import { ToolRepository } from './domain/repositories/tool.repository';
 import { BackgroundProcessRegistry } from './domain/services/background-process-registry.service';
+import { CapabilityCatalogService } from './domain/services/capability-catalog.service';
+import { CapabilityPermissionPolicyService } from './domain/services/capability-permission-policy.service';
 import { GitValidationService } from './domain/services/git-validation.service';
 import { HttpValidationService } from './domain/services/http-validation.service';
 import { OfficeConversionService } from './domain/services/office-conversion.service';
@@ -41,6 +45,7 @@ import { ShellToolsProvider } from './outbound/tools/system/bash/shell.tools';
 import { BrowseCliToolsProvider } from './outbound/tools/system/browser/browse-cli.tools';
 import { AstGrepToolsProvider } from './outbound/tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from './outbound/tools/system/code/code.tools';
+import { CodeModeToolsProvider } from './outbound/tools/system/code-mode/code-mode.tools';
 import { ComputerUseToolsProvider } from './outbound/tools/system/computer-use/computer-use.tools';
 import { DapToolsProvider } from './outbound/tools/system/dap/dap.tools';
 import { DirToolsProvider } from './outbound/tools/system/filesystem/dir.tools';
@@ -59,7 +64,7 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]),
+    TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity, AgentEntity, ToolCallPermissionEntity]),
     GlobalModule,
     McpsModule,
     TerminalModule,
@@ -121,10 +126,13 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     OfficeConversionService,
     OfficeToolsProvider,
     BrowseCliToolsProvider,
+    CodeModeToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     DiscoveryToolSetBuilder,
     BackgroundProcessRegistry,
+    CapabilityCatalogService,
+    CapabilityPermissionPolicyService,
   ],
   exports: [
     QueryToolsUseCase,
@@ -142,6 +150,8 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     BackgroundProcessRegistry,
     BashAdapter,
     ToolRepository,
+    CapabilityCatalogService,
+    CapabilityPermissionPolicyService,
   ],
 })
 export class ToolsModule {}

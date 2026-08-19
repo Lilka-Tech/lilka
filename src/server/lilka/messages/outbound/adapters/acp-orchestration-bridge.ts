@@ -43,6 +43,7 @@ export type AcpOrchestrationSession = {
   terminalStep: boolean;
   postTaskComment(input: Extract<AcpOrchestrationIntent, { toolName: 'post_task_comment' }>['input']): Promise<unknown>;
   listTaskComments(input: Extract<AcpOrchestrationIntent, { toolName: 'list_task_comments' }>['input']): Promise<unknown>;
+  commitTerminalOutcome(input: Extract<AcpOrchestrationIntent, { toolName: 'finish_task_with_status' }>['input']): Promise<unknown>;
 };
 
 export type AcpOrchestrationMcpConfig = {
@@ -158,7 +159,7 @@ export class AcpOrchestrationBridge {
         ...(typeof intent.input.failureMessage === 'string' ? { failureMessage: intent.input.failureMessage } : {}),
         evidence: this.evidence(intent.input.evidence),
       };
-      return { toolName: 'finish_task_with_status', input, result: { success: true, ...input } };
+      return { toolName: 'finish_task_with_status', input, result: { success: true, ...((await this.session.commitTerminalOutcome(input)) as object) } };
     }
     throw new Error(`Unsupported orchestration tool "${String(intent.toolName ?? '')}"`);
   }

@@ -36,6 +36,7 @@ const NullableFilePatternSchema = z
   );
 
 const FileWatchCreateSchema = z.object({
+  projectId: z.uuid(),
   type: z.literal(TriggerType.FILE_WATCH),
   name: z.string().min(1).optional(),
   folderPath: z.string().min(1),
@@ -47,6 +48,7 @@ const FileWatchCreateSchema = z.object({
 });
 
 const CronCreateSchema = z.object({
+  projectId: z.uuid(),
   type: z.literal(TriggerType.CRON),
   name: z.string().min(1).optional(),
   cronExpression: z.string().min(1),
@@ -60,6 +62,7 @@ const CronCreateSchema = z.object({
 });
 
 const EventCreateSchema = z.object({
+  projectId: z.uuid(),
   type: z.enum([TriggerType.CONVERSATION_END, TriggerType.TASK_COMPLETE, TriggerType.ERROR_DETECTED, TriggerType.RECORDING_COMPLETE]),
   name: z.string().min(1).optional(),
   agencyId: z.uuid().optional(),
@@ -68,6 +71,7 @@ const EventCreateSchema = z.object({
 });
 
 const IdleCreateSchema = z.object({
+  projectId: z.uuid(),
   type: z.literal(TriggerType.IDLE),
   name: z.string().min(1).optional(),
   idleDuration: z
@@ -80,6 +84,7 @@ const IdleCreateSchema = z.object({
 });
 
 const AgencyTaskCompleteCreateSchema = z.object({
+  projectId: z.uuid(),
   type: z.literal(TriggerType.AGENCY_TASK_COMPLETE),
   name: z.string().min(1).optional(),
   sourceAgencyId: z.uuid(),
@@ -98,6 +103,7 @@ export const CreateTriggerSchema = z.discriminatedUnion('type', [
 export const UpdateTriggerSchema = z
   .object({
     id: z.uuid(),
+    projectId: z.uuid(),
     type: z.enum(TriggerType).optional(),
     name: z.string().min(1).nullable().optional(),
     folderPath: z.string().min(1).nullable().optional(),
@@ -152,12 +158,14 @@ export const UpdateTriggerSchema = z
 
 export const MutationCreateTriggerInput = CreateTriggerSchema;
 export const MutationUpdateTriggerInput = UpdateTriggerSchema;
-export const MutationDeleteTriggerInput = z.object({ id: z.uuid() });
-export const QueryTriggerByIdInput = z.object({ id: z.uuid() });
+export const MutationDeleteTriggerInput = z.object({ projectId: z.uuid(), id: z.uuid() });
+export const QueryTriggersInput = z.object({ projectId: z.uuid() });
+export const QueryTriggerByIdInput = z.object({ projectId: z.uuid(), id: z.uuid() });
 export const QueryValidateCronInput = z.object({ expression: z.string() });
 
 export const TriggerResponseSchema = z.object({
   id: z.uuid(),
+  projectId: z.uuid(),
   type: z.enum(TriggerType),
   name: z.string().nullable().optional(),
   folderPath: z.string().nullable().optional(),
@@ -185,8 +193,10 @@ export type UpdateTriggerInput = z.infer<typeof UpdateTriggerSchema>;
 export type TriggerResponse = z.infer<typeof TriggerResponseSchema>;
 
 export function toTriggerResponse(entity: TriggerEntity): TriggerResponse {
+  if (!entity.projectId) throw new Error('TRIGGER_PROJECT_REQUIRED');
   return {
     id: entity.id,
+    projectId: entity.projectId,
     type: entity.type,
     name: entity.name ?? null,
     folderPath: entity.folderPath ?? null,

@@ -17,6 +17,98 @@ function createAcpWarmSession() {
 }
 
 describe('GenerateConversationStreamUseCase', () => {
+  it('recomposes model context after an ACP backend fails before producing output', async () => {
+    const conversationId = '00000000-0000-0000-0000-000000000040';
+    const agentId = '00000000-0000-0000-0000-000000000041';
+    const model = { id: 'model-1', name: 'fallback-model', contextWindow: 8192 };
+    const activeHistory = [{ id: 'history-1', role: 'user', content: [{ type: 'text', text: 'earlier context' }] }];
+    const recomposedHistory = [{ id: 'bounded-1', role: 'assistant', content: [{ type: 'text', text: 'compacted context' }] }];
+    let prepareCalls = 0;
+    let capturedModelInput: any;
+
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* (input: any) {
+          capturedModelInput = input;
+          yield { type: 'text-delta', text: 'model-ok' } as any;
+          return { text: 'model-ok', streamParts: [] };
+        },
+      } as any,
+      {
+        generateStream: async function* (input: any) {
+          if (input.abortSignal?.aborted) yield { type: 'text-delta', text: '' } as any;
+          throw new Error('ACP process exited with code 1');
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
+      {
+        findHistoryByConversationId: async () => activeHistory,
+        findContextHistoryByConversationId: async () => activeHistory,
+        createUserConversationMessage: async () => ({ id: 'message-1' }),
+        createAssistantConversationMessage: async () => ({}),
+      } as any,
+      {
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'ACP then model',
+          type: AgentType.ACP,
+          contextStrategy: 'compact',
+          systemPrompt: 'system',
+          model,
+          resolvedExecutionSequence: [
+            { type: 'acp', entity: { name: 'acp-primary', command: 'fake-acp', args: [], envData: null } },
+            { type: 'model', entity: model },
+          ],
+        }),
+      } as any,
+      {
+        queryById: async () => ({ id: conversationId }),
+        touch: async () => ({ id: conversationId, kind: ConversationKind.AGENT, surface: ConversationSurface.CHAT, projectId: null, updatedAt: new Date() }),
+      } as any,
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      {
+        forward: async function* (stream: AsyncIterable<any>) {
+          let text = '';
+          for await (const chunk of stream) {
+            if (chunk.type === 'text-delta') text += chunk.text;
+            yield chunk;
+          }
+          return { text, streamParts: [] };
+        },
+      } as any,
+      { bound: () => [] } as any,
+      {
+        execute: async (input: any) => {
+          prepareCalls += 1;
+          expect(input.history).toEqual(activeHistory);
+          expect(input.model).toBe(model);
+          expect(input.contextOverhead).toEqual(['remembered context']);
+          return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
+        },
+      } as any,
+      { generateAndUpdate: async () => null } as any,
+      { buildContext: async () => 'remembered context' } as any,
+      createModuleRef(),
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      createAcpWarmSession(),
+      createLogger(),
+    );
+
+    const chunks: any[] = [];
+    for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) {
+      chunks.push(chunk);
+    }
+
+    expect(prepareCalls).toBe(1);
+    expect(chunks).toContainEqual({ type: 'provider-fallback', from: 'acp-primary', to: 'fallback-model', providerType: 'model' });
+    expect(capturedModelInput.history).toEqual(recomposedHistory);
+    expect(capturedModelInput.conversationContext).toBe('checkpoint');
+    expect(capturedModelInput.memoryContext).toBe('remembered context');
+    expect(capturedModelInput.agent.fallbackModels).toEqual([]);
+  });
+
   it('touches an existing conversation before persisting the new user message', async () => {
     const events: string[] = [];
     const conversationId = '00000000-0000-0000-0000-000000000001';

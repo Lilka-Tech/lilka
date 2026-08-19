@@ -2,9 +2,7 @@ import { useState } from 'react';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
-import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import { buildAgentDuplicateInput } from './agentDuplicate.helpers';
 import { ConfigTab } from './tabs/ConfigTab';
 import { PromptTab } from './tabs/PromptTab';
 import { RunsTab } from './tabs/RunsTab';
@@ -33,16 +31,9 @@ function isProtectedAgent(agent: AgentResponse): boolean {
   return agent.type === 'system' || LILKA_ASSISTANT_NAMES.has(agent.name);
 }
 
-export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestDelete, isDeleting = false }: AgentConfigViewProps) {
+export function AgentConfigView({ agent, onOpenSkills, onRequestDelete, isDeleting = false }: AgentConfigViewProps) {
   const [tab, setTab] = useState<TabId>('prompt');
   const saveController = useAgentSaveController(agent.id);
-  const utils = trpc.useUtils();
-  const duplicateAgent = trpc.agentRouter.createAgent.useMutation({
-    onSuccess: (created) => {
-      void utils.agentRouter.queryAgents.invalidate();
-      if (created?.id) onSelectAgent?.(created.id);
-    },
-  });
 
   const protectedAgent = isProtectedAgent(agent);
   const saveLabel =
@@ -60,11 +51,8 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
         saveLabel,
         isSaving: saveController.status === 'saving',
         saveError: saveController.error,
-        duplicatePending: duplicateAgent.isPending,
-        duplicateError: duplicateAgent.error?.message ?? null,
         isDeleting,
         onSave: saveController.flush,
-        onDuplicate: () => duplicateAgent.mutate(buildAgentDuplicateInput(agent)),
         onDelete: () => onRequestDelete?.(agent),
       };
 
@@ -72,9 +60,9 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
       <TopBar ariaLabel="Configuração do agente" tabs={TABS} activeTab={tab} onTabChange={(id) => setTab(id as TabId)} />
 
-      {(saveController.error || duplicateAgent.error?.message) && (
+      {saveController.error && (
         <InlineStatus tone="error" compact style={{ margin: '10px 22px 0' }}>
-          {saveController.error ?? duplicateAgent.error?.message}
+          {saveController.error}
         </InlineStatus>
       )}
 

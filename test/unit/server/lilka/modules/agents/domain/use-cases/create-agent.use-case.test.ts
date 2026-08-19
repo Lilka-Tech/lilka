@@ -10,9 +10,11 @@ function createAgentRepositoryMock() {
   } as any;
 }
 
+const capabilityPermissionsMock = { assertSelectable: async () => undefined } as any;
+
 describe('CreateAgentUseCase', () => {
   it('keeps systemPrompt untouched for non-ACP agents', async () => {
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
 
     const agent = await useCase.execute({ name: 'Internal', description: 'desc', systemPrompt: 'be nice' } as any);
 
@@ -21,7 +23,7 @@ describe('CreateAgentUseCase', () => {
   });
 
   it('keeps systemPrompt for ACP agents instead of zeroing it out', async () => {
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
 
     const agent = await useCase.execute({
       name: 'ACP Agent',
@@ -40,7 +42,7 @@ describe('CreateAgentUseCase', () => {
   });
 
   it('does NOT filter toolCallPermissions for ACP agents — ACP is an execution backend, not a tool boundary', async () => {
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
 
     const inputPermissions = [
       { kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1' },
@@ -60,7 +62,7 @@ describe('CreateAgentUseCase', () => {
   });
 
   it('treats an agent with an acpCommand set but internal type as ACP for normalization purposes', async () => {
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
 
     const agent = await useCase.execute({
       name: 'Implicit ACP',
@@ -74,7 +76,7 @@ describe('CreateAgentUseCase', () => {
   });
 
   it('persists acpOptions (the ACP-own dynamic option choices) untouched', async () => {
-    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock());
+    const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
 
     const agent = await useCase.execute({
       name: 'ACP Agent',

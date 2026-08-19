@@ -19,6 +19,7 @@ import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePrefer
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import {
+  joinWorkspacePath,
   useWorkspaceFileActions,
   WorkspaceFileContextMenu,
   type WorkspaceFileContextMenuAction,
@@ -297,9 +298,10 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
   const { openFile, closeFile, openFiles, activeFilePath } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
   const [pendingHiddenPatterns, setPendingHiddenPatterns] = useState<string[]>([]);
-  const [contextMenu, setContextMenu] = useState<{ node: FileNode; x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ node: FileNode | null; x: number; y: number } | null>(null);
   const [renameTarget, setRenameTarget] = useState<FileNode | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FileNode | null>(null);
+  const [createTarget, setCreateTarget] = useState<{ directory: string; kind: 'file' | 'folder' } | null>(null);
   const codeHiddenFilePatterns = useMemo(
     () => Array.from(new Set([...DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS, ...(preferences.codeHiddenFilePatterns ?? []), ...pendingHiddenPatterns])),
     [pendingHiddenPatterns, preferences.codeHiddenFilePatterns],
@@ -492,6 +494,17 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
     setContextMenu({ node, x: event.clientX, y: event.clientY });
   }, []);
 
+  const openRootContextMenu = useCallback(
+    (event: MouseEvent<HTMLElement>) => {
+      // Only trigger when clicking directly on the tree body (empty space), not on a FileRow
+      if (event.target !== event.currentTarget) return;
+      if (!projectRoot) return;
+      event.preventDefault();
+      setContextMenu({ node: null, x: event.clientX, y: event.clientY });
+    },
+    [projectRoot],
+  );
+
   useEffect(() => {
     if (!contextMenu) return;
     const close = () => setContextMenu(null);
@@ -508,7 +521,7 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
 
   return (
     <aside style={asideStyle} aria-label="Explorador do projeto">
-      <div style={treeBodyStyle}>
+      <div style={treeBodyStyle} role="tree" aria-label="Árvore de arquivos" onContextMenu={openRootContextMenu}>
         {gitStatusError && (
           <InlineStatus tone="warning" compact title="Status Git indisponível" style={{ margin: '0 0 8px' }}>
             As decorações Git não carregaram. A árvore continua disponível.
@@ -555,20 +568,25 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
       </div>
       {contextMenu && (
         <WorkspaceFileContextMenu
-          label={`Ações de ${contextMenu.node.name}`}
+          label={contextMenu.node ? `Ações de ${contextMenu.node.name}` : 'Ações do projeto'}
           x={contextMenu.x}
           y={contextMenu.y}
-          actions={codeExplorerMenuActions({
-            node: contextMenu.node,
-            relativePath: workspaceRelativePath(projectRoot, contextMenu.node.path),
-            hidden: customHiddenPatterns.has(relativePatternForNode(contextMenu.node)),
-            fileActions,
-            onHide: hideNode,
-            onUnhide: unhideNode,
-            onOpenHtmlInBrowser: (path) => window.dispatchEvent(new CustomEvent('lilka:code:open-html-browser', { detail: { path } })),
-            onRename: setRenameTarget,
-            onDelete: setDeleteTarget,
-          })}
+          actions={
+            contextMenu.node
+              ? codeExplorerMenuActions({
+                  node: contextMenu.node,
+                  relativePath: workspaceRelativePath(projectRoot, contextMenu.node.path),
+                  hidden: customHiddenPatterns.has(relativePatternForNode(contextMenu.node)),
+                  fileActions,
+                  onHide: hideNode,
+                  onUnhide: unhideNode,
+                  onOpenHtmlInBrowser: (path) => window.dispatchEvent(new CustomEvent('lilka:code:open-html-browser', { detail: { path } })),
+                  onRename: setRenameTarget,
+                  onDelete: setDeleteTarget,
+                  onCreate: (directory, kind) => setCreateTarget({ directory, kind }),
+                })
+              : codeExplorerRootMenuActions({ projectRoot, onCreate: (directory, kind) => setCreateTarget({ directory, kind }) })
+          }
           onClose={() => setContextMenu(null)}
         />
       )}
@@ -599,6 +617,39 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
           void fileActions.deleteEntry(deleteTarget, true).finally(() => setDeleteTarget(null));
         }}
       />
+      <RenameDialog
+        isOpen={Boolean(createTarget)}
+        initialValue=""
+        title={createTarget?.kind === 'folder' ? 'Nova pasta' : 'Novo arquivo'}
+        description={createTarget?.kind === 'folder' ? 'Informe o nome da nova pasta.' : 'Informe o nome do novo arquivo.'}
+        inputLabel={createTarget?.kind === 'folder' ? 'Nome da pasta' : 'Nome do arquivo'}
+        cancelLabel="Cancelar"
+        confirmLabel="Criar"
+        isPending={fileActions.isRunning}
+        onCancel={() => setCreateTarget(null)}
+        onConfirm={(name) => {
+          if (!createTarget) return;
+          const path = joinWorkspacePath(createTarget.directory, name);
+          const isFolder = createTarget.kind === 'folder';
+          const run = async () => {
+            if (isFolder) {
+              await trpcClient.filesystemRouter.createDirectory.mutate({ path, projectRoot: workspaceBoundaryRoot });
+            } else {
+              await trpcClient.filesystemRouter.writeFile.mutate({ path, content: '', projectRoot: workspaceBoundaryRoot });
+            }
+          };
+          void run()
+            .then(() => {
+              void refreshTree();
+              void refreshGitStatus();
+              if (!isFolder) openFile(path);
+            })
+            .catch((err) => {
+              window.alert?.(err instanceof Error ? err.message : String(err));
+            })
+            .finally(() => setCreateTarget(null));
+        }}
+      />
     </aside>
   );
 }
@@ -613,6 +664,7 @@ interface CodeExplorerMenuOptions {
   onOpenHtmlInBrowser: (path: string) => void;
   onRename: (node: FileNode) => void;
   onDelete: (node: FileNode) => void;
+  onCreate: (directory: string, kind: 'file' | 'folder') => void;
 }
 
 function codeExplorerMenuActions({
@@ -625,12 +677,13 @@ function codeExplorerMenuActions({
   onOpenHtmlInBrowser,
   onRename,
   onDelete,
+  onCreate,
 }: CodeExplorerMenuOptions): WorkspaceFileContextMenuAction[] {
   const actions: WorkspaceFileContextMenuAction[] = [];
   if (node.isDirectory) {
     actions.push(
-      { id: 'new-file', label: 'Novo arquivo', icon: 'File', onSelect: () => void fileActions.createFile(node) },
-      { id: 'new-folder', label: 'Nova pasta', icon: 'Folder', onSelect: () => void fileActions.createFolder(node) },
+      { id: 'new-file', label: 'Novo arquivo', icon: 'File', onSelect: () => onCreate(node.path, 'file') },
+      { id: 'new-folder', label: 'Nova pasta', icon: 'Folder', onSelect: () => onCreate(node.path, 'folder') },
     );
   }
   actions.push(
@@ -656,4 +709,16 @@ function codeExplorerMenuActions({
     actions.push({ id: 'open-browser', label: 'Abrir como navegador', icon: 'Web', onSelect: () => onOpenHtmlInBrowser(node.path) });
   }
   return actions;
+}
+
+interface CodeExplorerRootMenuOptions {
+  projectRoot: string;
+  onCreate: (directory: string, kind: 'file' | 'folder') => void;
+}
+
+function codeExplorerRootMenuActions({ projectRoot, onCreate }: CodeExplorerRootMenuOptions): WorkspaceFileContextMenuAction[] {
+  return [
+    { id: 'new-file', label: 'Novo arquivo', icon: 'File', onSelect: () => onCreate(projectRoot, 'file') },
+    { id: 'new-folder', label: 'Nova pasta', icon: 'Folder', onSelect: () => onCreate(projectRoot, 'folder') },
+  ];
 }

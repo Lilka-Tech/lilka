@@ -9,6 +9,7 @@ import { Icon } from '../../atoms/Icon';
 import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
 import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
+import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 
@@ -440,6 +441,7 @@ function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
   const status = describeToolStatus(toolCall, failure);
   const toolName = toolCall.name.trim() || 'ferramenta';
   const tone = failure ? 'var(--lk-err)' : toolCall.status === 'done' || toolCall.out ? 'var(--lk-ok)' : 'var(--lk-info)';
+  const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
   return (
     <div
       style={{
@@ -491,11 +493,28 @@ function ToolCallPart({ toolCall }: { toolCall: AgentMsgToolCall }) {
         <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', whiteSpace: 'nowrap', flexShrink: 0 }}>{status}</span>
         <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
       </button>
+      {htmlRender && (
+        <details open style={{ borderTop: '1px solid var(--lk-border)' }}>
+          <summary
+            style={{
+              padding: '6px 8px',
+              fontSize: 11,
+              color: 'var(--lk-fg-3)',
+              cursor: 'pointer',
+              fontFamily: 'var(--lk-ff)',
+              userSelect: 'none',
+            }}
+          >
+            HTML Preview
+          </summary>
+          <CodeModeHtmlPreview html={htmlRender.html} title={htmlRender.title} />
+        </details>
+      )}
       {open && (
         <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           {failure && <ToolRecoveryPanel failure={failure} />}
           <ToolPayload label="Entrada" value={toolCall.input} />
-          {toolCall.out && <ToolPayload label="Saída" value={toolCall.out} />}
+          {toolCall.out && !htmlRender && <ToolPayload label="Saída" value={toolCall.out} />}
         </div>
       )}
     </div>

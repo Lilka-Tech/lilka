@@ -1,4 +1,5 @@
 import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
+import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum';
 
 export type MessageContentPart =
   | { type: 'text'; text: string }
@@ -50,6 +51,7 @@ export type ToolSetBuildOptions = {
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;
   mcpUseMode?: AgentCapabilityMode;
+  toolExecutionMode?: ToolExecutionMode;
   workspaceCwd?: string;
   skillRefs?: string[];
   attachedSkills?: AttachedSkillMetadata[];
@@ -82,6 +84,15 @@ export type ToolSetBuildOptions = {
         validation?: { status: string; feedback?: string } | null;
       }>
     >;
+    commitTerminalOutcome?: (input: {
+      status: 'completed' | 'failed' | 'cancelled';
+      summary: string;
+      validation?: string | null;
+      revisionId?: string | null;
+      failureCode?: string | null;
+      failureMessage?: string | null;
+      evidence?: Array<{ kind: string; ref: string; label?: string }>;
+    }) => Promise<{ terminalOutcomeId: string; duplicate: boolean; outcome: unknown }>;
   };
   conversationId?: string;
   agentId?: string;
@@ -95,9 +106,7 @@ export type SubagentStreamEvent =
   | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
   | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
 
-export type ConversationStreamEvent =
-  | { type: 'conversation-created'; conversationId: string }
-  | { type: 'conversation-title-updated'; conversationId: string; title: string };
+export type ConversationStreamEvent = { type: 'conversation-created'; conversationId: string };
 
 export type DomainLanguageModelUsage = {
   inputTokens?: number;
@@ -160,5 +169,14 @@ export type DomainToolSet = Record<
 >;
 
 export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] as const;
-export const SUBAGENT_ONLY_TOOL_NAMES = ['send_notification'] as const;
+
+export function isSubagentToolAvailable(toolName: string, context?: { currentDepth?: number; maxDepth?: number; subagentRole?: SubagentRole }): boolean {
+  if (!(SUBAGENT_TOOL_NAMES as readonly string[]).includes(toolName)) return true;
+  if (!context) return false;
+  const depth = context.currentDepth ?? 0;
+  const maxDepth = context.maxDepth ?? 3;
+  if (toolName === 'spawn_subagent_team') return depth === 0;
+  if (toolName === 'spawn_subagent') return depth > 0 && context.subagentRole !== 'worker' && depth + 1 < maxDepth;
+  return true;
+}
 export const SKILL_ACCESS_TOOL_NAMES = ['search_skills', 'read_skill', 'execute_skill_script'] as const;

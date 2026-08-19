@@ -113,6 +113,6 @@ export class CreateRecordingUseCase {
       `Arquivo da gravação: ${filePath}`,
       'Analise a gravação anexada usando suas ferramentas de leitura de arquivos.',
     ].join('\n');
-    void this.fireEventTrigger.execute(TriggerType.RECORDING_COMPLETE, context).catch(() => {});
+    void this.fireEventTrigger.execute({ type: TriggerType.RECORDING_COMPLETE, projectId: recording.projectId, context }).catch(() => {});
   }
 }

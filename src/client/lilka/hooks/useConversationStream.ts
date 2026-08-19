@@ -201,6 +201,16 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
             }
           });
         }, 150);
+        // Poll for title updates (covers both new conversations and periodic regeneration)
+        const pollDelays = [1500, 3000, 5500];
+        for (const delay of pollDelays) {
+          setTimeout(() => {
+            void Promise.all([
+              utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
+              utils.conversationRouter.queryConversations.invalidate(),
+            ]);
+          }, delay);
+        }
       };
 
       const replaceSubscription = (sub: { unsubscribe: () => void }) => {
@@ -311,6 +321,16 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
               resolve();
             });
           }, 150);
+          // Poll for title updates (covers both new conversations and periodic regeneration)
+          const pollDelays = [1500, 3000, 5500];
+          for (const delay of pollDelays) {
+            setTimeout(() => {
+              void Promise.all([
+                utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
+                utils.conversationRouter.queryConversations.invalidate(),
+              ]);
+            }, delay);
+          }
         };
 
         trpcClient.messageRouter.startConversationGeneration
@@ -393,10 +413,7 @@ function subscribeConversationGeneration(input: {
         if (!input.isCurrentConversation()) return;
         if (!part || typeof part !== 'object') return;
         const p = part as { type?: string } & Record<string, unknown>;
-        if (p.type === 'conversation-created') return;
-        if (p.type === 'conversation-title-updated') {
-          void input.utils.conversationRouter.queryConversationById.invalidate({ id: input.conversationId });
-          void input.utils.conversationRouter.queryConversations.invalidate();
+        if (p.type === 'conversation-created') {
           return;
         }
         if (p.type === 'step-start') {

@@ -1,8 +1,12 @@
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
 import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -14,6 +18,7 @@ import { TriggerRuntimeNotifierContract } from './domain/contracts/trigger-runti
 import { TriggerEntity } from './domain/entities/trigger.entity';
 import { TriggerRepository } from './domain/repositories/trigger.repository';
 import { IdleTimerManagerService } from './domain/services/idle-timer-manager.service';
+import { TriggerScopePolicyService } from './domain/services/trigger-scope-policy.service';
 import { ChangeTriggerStatusUseCase } from './domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from './domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from './domain/use-cases/delete-trigger.use-case';
@@ -32,10 +37,17 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
 
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([TriggerEntity]), FilesystemWatcherModule, SchedulerModule, NotificationsModule, ConversationsModule],
+  imports: [
+    TypeOrmModule.forFeature([TriggerEntity, ProjectEntity, AgencyEntity, AgentEntity, ConversationEntity]),
+    FilesystemWatcherModule,
+    SchedulerModule,
+    NotificationsModule,
+    ConversationsModule,
+  ],
   providers: [
     TriggerRouter,
     TriggerRepository,
+    TriggerScopePolicyService,
     QueryTriggersUseCase,
     QueryTriggerByIdUseCase,
     CreateTriggerUseCase,
@@ -91,6 +103,7 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
     IdleTimerRegistryContract,
     FileChangeHandlerContract,
     CronTickHandlerContract,
+    TriggerRuntimeRegistrationAdapter,
   ],
 })
 export class TriggersModule {}

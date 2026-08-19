@@ -12,6 +12,7 @@ export type StepExecutionStatus = 'running' | 'completed' | 'failed' | 'skipped'
 export type ValidationStatus = 'pending' | 'approved' | 'changes_requested';
 
 export interface StepExecutionRecord {
+  visitId?: string;
   stepId: string;
   stepName: string;
   parentStepId?: string | null;
@@ -124,6 +125,34 @@ export function sortStepExecutions(records: StepExecutionRecord[]): StepExecutio
       return left.idx - right.idx;
     })
     .map(({ record }) => record);
+}
+
+export interface StepExecutionVisit {
+  visitId?: string;
+  ambiguousLegacyVisit: boolean;
+  stepId: string;
+  stepName: string;
+  attempts: StepExecutionRecord[];
+}
+
+/** Groups only records carrying the same explicit visit identity. Legacy adjacency is ambiguous. */
+export function groupStepExecutionVisits(records: StepExecutionRecord[]): StepExecutionVisit[] {
+  const visits: StepExecutionVisit[] = [];
+  for (const record of sortStepExecutions(records)) {
+    const current = visits.at(-1);
+    if (record.visitId && current?.visitId === record.visitId && current.stepId === record.stepId) {
+      current.attempts.push(record);
+      continue;
+    }
+    visits.push({
+      visitId: record.visitId,
+      stepId: record.stepId,
+      stepName: record.stepName,
+      attempts: [record],
+      ambiguousLegacyVisit: !record.visitId,
+    });
+  }
+  return visits;
 }
 
 export interface TaskExecutionMessageLike {

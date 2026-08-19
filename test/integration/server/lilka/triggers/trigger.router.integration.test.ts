@@ -15,10 +15,12 @@ afterAll(async () => {
 });
 
 describe('TriggerRouter integration', () => {
+  const projectId = '10000000-0000-4000-8000-000000000001';
   let triggerId: string;
 
   it('creates a trigger through router', async () => {
     const trigger = await triggerRouter.createTrigger({
+      projectId,
       name: 'Test Trigger',
       type: 'cron' as any,
       cronExpression: '* * * * *',
@@ -30,7 +32,7 @@ describe('TriggerRouter integration', () => {
   });
 
   it('queries triggers through router', async () => {
-    const triggers = await triggerRouter.queryTriggers();
+    const triggers = await triggerRouter.queryTriggers({ projectId });
     expect(triggers.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -40,14 +42,14 @@ describe('TriggerRouter integration', () => {
   });
 
   it('updates trigger through router', async () => {
-    const updated = await triggerRouter.updateTrigger({ id: triggerId, isActive: false });
+    const updated = await triggerRouter.updateTrigger({ projectId, id: triggerId, isActive: false });
     expect(updated!.isActive).toBe(false);
   });
 
   it('deletes trigger through router', async () => {
-    const result = await triggerRouter.deleteTrigger({ id: triggerId });
+    const result = await triggerRouter.deleteTrigger({ projectId, id: triggerId });
     expect(result.success).toBe(true);
-    const found = await triggerRouter.queryTriggerById({ id: triggerId });
+    const found = await triggerRouter.queryTriggerById({ projectId, id: triggerId });
     expect(found).toBeNull();
   });
 });

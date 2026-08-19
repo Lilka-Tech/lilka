@@ -177,6 +177,85 @@ describe('TaskStepTraversalService', () => {
     expect(calls[0]).toMatchObject({ terminalStep: true });
   });
 
+  it('keeps a protocol nudge in the current attempt and closes it idempotently', async () => {
+    const events: any[] = [];
+    const { service, calls } = createService(
+      {
+        finalize: ['work completed without terminal tool', { output: 'tool acknowledged', terminalOutcome: { status: 'completed', summary: 'validated' } }],
+      },
+      events,
+    );
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+
+    expect(result.taskOutcome).toMatchObject({ label: 'concluído', output: 'validated' });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatchObject({ stepId: 'finalize', forceTerminalFinish: true, terminalStep: true });
+    expect(runtime.attemptsByStep.get('finalize')).toBe(1);
+    expect(runtime.stepExecutions.filter((record) => record.stepId === 'finalize')).toHaveLength(1);
+    expect(runtime.stepExecutions[0]).toMatchObject({ attempt: 1, status: 'completed', output: 'validated' });
+    expect(events.filter((event) => event.kind === 'step.started' && event.stepId === 'finalize')).toHaveLength(1);
+    expect(events.filter((event) => event.kind === 'step.completed' && event.stepId === 'finalize')).toHaveLength(1);
+  });
+
+  it('gives each self-loop visit its own protocol nudge and causal identities', async () => {
+    const loopStep: ExecutableAgencyStep = {
+      id: 'loop',
+      name: 'Loop',
+      order: 0,
+      agent: { id: 'agent-loop', name: 'Looper' },
+      allowedNextStepIds: ['loop', 'final'],
+    } as any;
+    const { service, calls } = createService({
+      loop: ['first visit omitted the tool', routeTo('loop', 'visit again'), 'second visit omitted the tool', routeTo('final', 'done', 'concluído')],
+    });
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [loopStep, terminalFinalStep], 'input', { finalStepId: 'final' });
+
+    expect(result.output).toBe('[concluído] done');
+    expect(calls).toHaveLength(4);
+    expect(calls.map((call) => call.forceSendTaskHandoff ?? false)).toEqual([false, true, false, true]);
+    expect(calls[0].attemptId).toBe(calls[1].attemptId);
+    expect(calls[0].stepVisitId).toBe(calls[1].stepVisitId);
+    expect(calls[2].attemptId).toBe(calls[3].attemptId);
+    expect(calls[2].stepVisitId).toBe(calls[3].stepVisitId);
+    expect(calls[2].attemptId).not.toBe(calls[0].attemptId);
+    expect(calls[2].stepVisitId).not.toBe(calls[0].stepVisitId);
+  });
+
+  it('keeps the attempt open until a nudge without a protocol tool fails it once', async () => {
+    const events: any[] = [];
+    const { service } = createService({ finalize: ['initial output', 'still no terminal tool'] }, events);
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+
+    expect(result.taskOutcome?.label).toBe('falha');
+    expect(runtime.stepExecutions.find((record) => record.stepId === 'finalize')).toMatchObject({ attempt: 1, status: 'failed' });
+    expect(runtime.completedStepIds.has('finalize')).toBe(false);
+    expect(events.filter((event) => event.kind === 'step.completed' && event.stepId === 'finalize')).toHaveLength(0);
+    expect(events.filter((event) => event.kind === 'step.failed' && event.stepId === 'finalize')).toHaveLength(1);
+  });
+
+  it('records a failed terminal outcome from the nudge without a prior completion', async () => {
+    const events: any[] = [];
+    const { service } = createService(
+      { finalize: ['initial output', { output: 'failure acknowledged', terminalOutcome: { status: 'failed', summary: 'validation failed' } }] },
+      events,
+    );
+    const runtime = createRuntime();
+
+    const result = await service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'input', defaultSequenceOptions);
+
+    expect(result.taskOutcome?.terminalOutcome).toMatchObject({ status: 'failed', summary: 'validation failed' });
+    expect(runtime.stepExecutions[0]).toMatchObject({ attempt: 1, status: 'failed', output: 'validation failed' });
+    expect(runtime.completedStepIds.has('finalize')).toBe(false);
+    expect(events.filter((event) => event.kind === 'step.completed')).toHaveLength(0);
+    expect(events.filter((event) => event.kind === 'step.failed' && event.stepId === 'finalize')).toHaveLength(1);
+  });
+
   it('blocks final and fail send_task targets for collaboration protocol v2', async () => {
     const { service } = createService({
       finalize: [routeTo('final', 'legacy terminal route', 'concluído')],

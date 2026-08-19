@@ -75,6 +75,27 @@ export class ContextCheckpointEntity {
   @Column({ nullable: true })
   traceEventId?: string | null;
 
+  @Column({ nullable: true })
+  modelCallId?: string | null;
+
+  @Column({ nullable: true })
+  resumeModelCallId?: string | null;
+
+  @Column('integer', { nullable: true })
+  sourceExecutionSequenceStart?: number | null;
+
+  @Column('integer', { nullable: true })
+  sourceExecutionSequenceEnd?: number | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  startedAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  completedAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  failedAt?: Date | null;
+
   @Column({ type: 'simple-json', nullable: true })
   failure?: Record<string, unknown> | null;
 

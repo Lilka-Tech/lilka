@@ -11,16 +11,18 @@ export class StepStateManager {
     private readonly abortRegistry: TaskAbortRegistryService,
   ) {}
 
-  async completeStep(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, output: string, attempt: number): Promise<void> {
-    runtime.completedStepIds.add(step.id);
+  async completeStep(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, output: string, attempt: number, visitId?: string): Promise<void> {
     const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    if (existing && existing.status !== 'running' && existing.status !== 'completed') return;
+    const alreadyCompleted = existing?.status === 'completed';
+    runtime.completedStepIds.add(step.id);
     this.upsertStepExecution(runtime.stepExecutions, {
-      ...(existing ?? this.toRunningStepExecution(step, input, attempt)),
+      ...(existing ?? this.toRunningStepExecution(step, input, attempt, visitId)),
       output,
       status: 'completed',
-      completedAt: new Date().toISOString(),
+      completedAt: existing?.completedAt ?? new Date().toISOString(),
     });
-    await this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
+    if (!alreadyCompleted) await this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
     this.abortRegistry.refreshTimeout(runtime.task.id);
     await runtime.persist({
       completedStepIds: [...runtime.completedStepIds],
@@ -31,13 +33,15 @@ export class StepStateManager {
 
   async failStep(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, error: unknown): Promise<void> {
     const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    if (existing && existing.status !== 'running') return;
+    runtime.completedStepIds.delete(step.id);
     this.upsertStepExecution(runtime.stepExecutions, {
       ...(existing ?? this.toRunningStepExecution(step, input, attempt)),
       output: error instanceof Error ? error.message : String(error),
       status: 'failed',
       completedAt: new Date().toISOString(),
     });
-    await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
+    await runtime.persist({ completedStepIds: [...runtime.completedStepIds], stepId: step.id, stepExecutions: runtime.stepExecutions });
     await this.progressPublisher.publishStepFailed(runtime.task.id, step, attempt, error);
   }
 
@@ -60,13 +64,14 @@ export class StepStateManager {
     }
   }
 
-  async markStepRunning(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number): Promise<void> {
-    this.upsertStepExecution(runtime.stepExecutions, this.toRunningStepExecution(step, input, attempt));
+  async markStepRunning(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, visitId?: string): Promise<void> {
+    this.upsertStepExecution(runtime.stepExecutions, this.toRunningStepExecution(step, input, attempt, visitId));
     await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
   }
 
-  toRunningStepExecution(step: ExecutableAgencyStep, input: string, attempt: number): StepExecutionRecord {
+  toRunningStepExecution(step: ExecutableAgencyStep, input: string, attempt: number, visitId?: string): StepExecutionRecord {
     return {
+      visitId,
       stepId: step.id,
       stepName: step.name,
       parentStepId: step.parentId ?? null,

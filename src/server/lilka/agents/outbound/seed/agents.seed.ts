@@ -1,5 +1,6 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
@@ -40,6 +41,7 @@ export class AgentSeed implements OnApplicationBootstrap {
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
+        toolExecutionMode: ToolExecutionMode.SYNC,
       });
       return;
     }
@@ -52,6 +54,7 @@ export class AgentSeed implements OnApplicationBootstrap {
       toolUseMode: AgentCapabilityMode.DIRECT,
       skillUseMode: AgentCapabilityMode.DIRECT,
       mcpUseMode: AgentCapabilityMode.DIRECT,
+      toolExecutionMode: ToolExecutionMode.SYNC,
     });
   }
 
@@ -67,6 +70,7 @@ export class AgentSeed implements OnApplicationBootstrap {
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
+        toolExecutionMode: ToolExecutionMode.ASYNC,
       });
       return;
     }
@@ -79,6 +83,7 @@ export class AgentSeed implements OnApplicationBootstrap {
       toolUseMode: AgentCapabilityMode.DIRECT,
       skillUseMode: AgentCapabilityMode.DIRECT,
       mcpUseMode: AgentCapabilityMode.DIRECT,
+      toolExecutionMode: ToolExecutionMode.ASYNC,
     });
   }
 

@@ -26,11 +26,17 @@ export class CreateAgencyUseCase {
 
     const saved = await this.agencyRepository.create(data);
 
-    await this.agencyVersionContract.createVersion(saved);
-    await this.agencyFinalStepService.ensureFinalStep(saved.id);
+    try {
+      await this.agencyVersionContract.createVersion(saved);
+      await this.agencyFinalStepService.ensureTerminalSteps(saved.id);
 
-    if (saved.projectId && this.projectAgencyLinkContract) {
-      await this.projectAgencyLinkContract.linkAgencyToProject(saved.projectId as UUID, saved.id as UUID);
+      if (saved.projectId && this.projectAgencyLinkContract) {
+        await this.projectAgencyLinkContract.linkAgencyToProject(saved.projectId as UUID, saved.id as UUID);
+      }
+    } catch (error) {
+      await this.projectAgencyLinkContract?.unlinkAgencyFromAllProjects(saved.id as UUID).catch(() => undefined);
+      await this.agencyRepository.delete(saved.id as UUID);
+      throw error;
     }
 
     this.logger.info(`Agency with id ${saved.id} created`);

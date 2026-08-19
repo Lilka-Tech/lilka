@@ -27,9 +27,11 @@ describe('CreateTriggerUseCase', () => {
         },
       } as any,
       triggerRuntimeNotifier,
+      { assertTargets: async () => {} } as any,
     );
 
     const result = await useCase.execute({
+      projectId: 'p-1',
       type: TriggerType.FILE_WATCH,
       folderPath: '/tmp/x',
       agencyId: 'a-1',

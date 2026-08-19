@@ -14,6 +14,8 @@ export type StepExecutionValidation = {
 };
 
 export type StepExecutionRecord = {
+  /** Stable identity for one traversal visit. Re-executions inside that visit share it. */
+  visitId?: string;
   stepId: string;
   stepName: string;
   parentStepId?: string | null;
@@ -142,6 +144,10 @@ export type TaskTerminalOutcome = {
 
 export type TaskStepMessageInput = {
   taskId: string;
+  /** Stable identity of the workflow attempt that owns every backend/model call, including protocol nudges. */
+  attemptId?: string | null;
+  /** Stable identity of one traversal visit; repeated executions in the visit share it. */
+  stepVisitId?: string | null;
   projectId?: string | null;
   stepId?: string | null;
   agentId?: string | null;
@@ -162,6 +168,15 @@ export type TaskStepMessageInput = {
   forceTerminalFinish?: boolean;
   onChunk?: (chunk: MessageStreamChunk) => void;
   resolveStepExecutions?: () => Promise<StepExecutionRecord[]>;
+  commitTerminalOutcome?: (input: {
+    status: 'completed' | 'failed' | 'cancelled';
+    summary: string;
+    validation?: string | null;
+    revisionId?: string | null;
+    failureCode?: string | null;
+    failureMessage?: string | null;
+    evidence?: Array<{ kind: string; ref: string; label?: string }>;
+  }) => Promise<{ terminalOutcomeId: string; duplicate: boolean; outcome: TaskTerminalOutcome }>;
 };
 
 export type TaskStepMessageContentPart =

@@ -3,23 +3,31 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { FileChangeEvent } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
-import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
+import { TriggerRepository } from '../repositories/trigger.repository';
+import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 
 @Injectable()
 export class FireFileWatchTriggerUseCase {
   constructor(
     @InjectPinoLogger(FireFileWatchTriggerUseCase.name)
     private readonly logger: PinoLogger,
-    private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
+    private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,
+    private readonly triggerScopePolicy: TriggerScopePolicyService,
   ) {}
 
   async handle(event: FileChangeEvent): Promise<void> {
     this.logger.info({ subscriberId: event.subscriberId, filePath: event.filePath, event: event.event }, 'File watch trigger fired');
 
-    const trigger = await this.queryTriggerByIdUseCase.execute(event.subscriberId);
+    const trigger = await this.triggerRepository.findRunnableById(event.subscriberId);
     if (!trigger || trigger.type !== TriggerType.FILE_WATCH || !trigger.isActive) {
       this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping inactive or missing file-watch trigger');
+      return;
+    }
+    try {
+      await this.triggerScopePolicy.assertRunnable(trigger);
+    } catch (error) {
+      this.logger.warn({ triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale file-watch trigger');
       return;
     }
 

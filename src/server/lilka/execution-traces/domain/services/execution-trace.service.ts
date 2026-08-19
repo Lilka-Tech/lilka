@@ -2,14 +2,18 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { In, Repository } from 'typeorm';
+import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ContextCheckpointEntity } from '../entities/context-checkpoint.entity';
+import { ContextCheckpointSourceEntity } from '../entities/context-checkpoint-source.entity';
 import { ContextSnapshotEntity } from '../entities/context-snapshot.entity';
 import { ContextSnapshotBodyEntity } from '../entities/context-snapshot-body.entity';
+import { ExecutionModelCallEntity } from '../entities/execution-model-call.entity';
 import { ExecutionTraceEntity } from '../entities/execution-trace.entity';
+import { ResponsePartBatchEntity } from '../entities/response-part-batch.entity';
 import { TraceEventEntity } from '../entities/trace-event.entity';
+import { serializeDataSourceWrite } from './sqlite-write-coordinator';
 import { TraceRedactionService } from './trace-redaction.service';
 import { traceSourceReference } from './trace-source-reference';
 
@@ -25,6 +29,17 @@ export type AppendTraceEventInput = {
   sourceReference?: string | null;
   payload?: unknown;
   occurredAt?: Date;
+  sourceOccurredAt?: Date | null;
+  idempotencyKey?: string | null;
+  modelCallId?: string | null;
+  messageId?: string | null;
+  attemptId?: string | null;
+  stepId?: string | null;
+  stepVisitId?: string | null;
+  toolCallId?: string | null;
+  checkpointId?: string | null;
+  parentEventId?: string | null;
+  status?: string | null;
 };
 
 @Injectable()
@@ -50,18 +65,31 @@ export class ExecutionTraceService {
     @Optional()
     @InjectRepository(ContextSnapshotBodyEntity)
     private readonly snapshotBodies?: Repository<ContextSnapshotBodyEntity>,
+    @Optional()
+    private readonly dataSource?: DataSource,
   ) {}
 
-  async startTask(taskId: string): Promise<ExecutionTraceEntity | null> {
+  async startTask(taskId: string, executionAttemptId?: string): Promise<ExecutionTraceEntity | null> {
     const task = await this.tasks.findOne({ where: { id: taskId } });
     if (!task?.projectId) return null;
     const current = task.debugTraceId ? await this.traces.findOne({ where: { id: task.debugTraceId, projectId: task.projectId } }) : null;
-    const trace = current?.status === 'running' ? current : await this.createTaskTrace(task);
+    if (current?.status === 'running' && executionAttemptId && current.metadata?.executionAttemptId !== executionAttemptId) {
+      if (this.dataSource) {
+        await this.closeExecution(current.id, 'abandoned', { reason: 'superseded_by_new_attempt', executionAttemptId });
+      } else {
+        await this.traces.update(current.id, { status: 'abandoned', completedAt: new Date() });
+      }
+    }
+    const trace =
+      current?.status === 'running' && (!executionAttemptId || current.metadata?.executionAttemptId === executionAttemptId)
+        ? current
+        : await this.createTaskTrace(task, executionAttemptId);
     if (!trace) return null;
     await this.appendEvent(trace.id, {
       type: 'task.started',
       source: 'task',
-      payload: { taskId, agencyId: trace.agencyId },
+      attemptId: executionAttemptId,
+      payload: { taskId, agencyId: trace.agencyId, executionAttemptId: executionAttemptId ?? null },
     });
     return trace;
   }
@@ -70,6 +98,39 @@ export class ExecutionTraceService {
     const trace = await this.ensureTaskTrace(taskId);
     if (!trace) return null;
     return this.appendEvent(trace.id, event);
+  }
+
+  async ensureConversationTrace(input: { projectId: string; conversationId: string; generationRunId?: string | null }): Promise<ExecutionTraceEntity> {
+    const existing = await this.traces.findOne({
+      where: input.generationRunId
+        ? { projectId: input.projectId, conversationId: input.conversationId, generationRunId: input.generationRunId }
+        : { projectId: input.projectId, conversationId: input.conversationId, status: 'running' },
+    });
+    if (existing) return existing;
+    try {
+      return await this.withSqliteWriteRetry(() =>
+        this.traces.save(
+          this.traces.create({
+            projectId: input.projectId,
+            conversationId: input.conversationId,
+            generationRunId: input.generationRunId ?? null,
+            kind: 'conversation',
+            status: 'running',
+            schemaVersion: 2,
+            lastEventSequence: 0,
+            startedAt: new Date(),
+          }),
+        ),
+      );
+    } catch (error) {
+      if (input.generationRunId) {
+        const raced = await this.traces.findOne({
+          where: { projectId: input.projectId, conversationId: input.conversationId, generationRunId: input.generationRunId },
+        });
+        if (raced) return raced;
+      }
+      throw error;
+    }
   }
 
   async captureTaskContext(taskId: string, input: { stepId?: string | null; spanId?: string | null; context: unknown }): Promise<ContextSnapshotEntity | null> {
@@ -120,36 +181,45 @@ export class ExecutionTraceService {
     stepId: string | null | undefined,
     part: unknown,
     sourceReference: string,
-    modelAttempt?: { attempt: number; modelId: string; modelName: string; parentSpanId?: string | null },
+    modelAttempt?: { attempt: number; modelId: string; modelName: string; modelCallId?: string; parentSpanId?: string | null },
   ): Promise<void> {
     if (!part || typeof part !== 'object') return;
     const value = part as Record<string, unknown>;
     const partType = typeof value.type === 'string' ? value.type : 'unknown';
     if (partType === 'tool-call') {
       await this.appendTaskEvent(taskId, {
-        type: 'tool.call',
+        type: 'tool.call.started',
         spanId: typeof value.toolCallId === 'string' ? value.toolCallId : undefined,
         parentSpanId: modelAttempt?.parentSpanId,
         source: 'tool',
         sourceReference,
+        modelCallId: modelAttempt?.modelCallId ?? null,
+        toolCallId: typeof value.toolCallId === 'string' ? value.toolCallId : null,
+        stepId: stepId ?? null,
         payload: { taskId, stepId: stepId ?? null, toolName: value.toolName, input: value.input, modelAttempt },
       });
     } else if (partType === 'tool-result') {
       await this.appendTaskEvent(taskId, {
-        type: 'tool.result',
+        type: 'tool.call.completed',
         spanId: typeof value.toolCallId === 'string' ? `${value.toolCallId}:result` : undefined,
         parentSpanId: typeof value.toolCallId === 'string' ? value.toolCallId : modelAttempt?.parentSpanId,
         source: 'tool',
         sourceReference,
+        modelCallId: modelAttempt?.modelCallId ?? null,
+        toolCallId: typeof value.toolCallId === 'string' ? value.toolCallId : null,
+        stepId: stepId ?? null,
         payload: { taskId, stepId: stepId ?? null, toolName: value.toolName, output: value.output ?? value.result, modelAttempt },
       });
     } else if (partType === 'tool-error') {
       await this.appendTaskEvent(taskId, {
-        type: 'tool.failed',
+        type: 'tool.call.failed',
         spanId: typeof value.toolCallId === 'string' ? `${value.toolCallId}:error` : undefined,
         parentSpanId: typeof value.toolCallId === 'string' ? value.toolCallId : modelAttempt?.parentSpanId,
         source: 'tool',
         sourceReference,
+        modelCallId: modelAttempt?.modelCallId ?? null,
+        toolCallId: typeof value.toolCallId === 'string' ? value.toolCallId : null,
+        stepId: stepId ?? null,
         payload: { taskId, stepId: stepId ?? null, toolName: value.toolName, error: value.error, modelAttempt },
       });
     } else if (partType === 'error' || partType === 'provider-fallback') {
@@ -197,6 +267,283 @@ export class ExecutionTraceService {
     return { trace, events, snapshots, checkpoints };
   }
 
+  async listEvents(input: {
+    projectId: string;
+    executionId?: string;
+    conversationId?: string;
+    taskId?: string;
+    afterSequence?: number;
+    beforeSequence?: number;
+    limit?: number;
+    types?: string[];
+    category?: string;
+    modelCallId?: string;
+    search?: string;
+  }) {
+    const trace = await this.resolveScopedTrace(input);
+    if (!trace) return null;
+    const limit = Math.min(Math.max(input.limit ?? 100, 1), 500);
+    const query = this.events
+      .createQueryBuilder('event')
+      .where('event.traceId = :executionId', { executionId: trace.id })
+      .andWhere(
+        input.beforeSequence ? 'event.sequence < :beforeSequence' : 'event.sequence > :afterSequence',
+        input.beforeSequence ? { beforeSequence: input.beforeSequence } : { afterSequence: input.afterSequence ?? 0 },
+      )
+      .orderBy('event.sequence', input.beforeSequence ? 'DESC' : 'ASC')
+      .take(limit + 1);
+    if (input.types?.length) query.andWhere('event.type IN (:...types)', { types: input.types });
+    this.applyCategoryFilter(query, input.category);
+    if (input.modelCallId) query.andWhere('event.modelCallId = :modelCallId', { modelCallId: input.modelCallId });
+    if (input.search) {
+      query.andWhere(
+        "(LOWER(event.type) LIKE :search OR LOWER(COALESCE(event.source, '')) LIKE :search OR LOWER(COALESCE(event.actorId, '')) LIKE :search OR LOWER(COALESCE(event.toolCallId, '')) LIKE :search OR LOWER(COALESCE(event.payload, '')) LIKE :search)",
+        { search: `%${input.search.toLowerCase()}%` },
+      );
+    }
+    const rows = await query.getMany();
+    const hasMore = rows.length > limit;
+    const events = rows.slice(0, limit).sort((left, right) => left.sequence - right.sequence);
+    const totalQuery = this.events.createQueryBuilder('event').where('event.traceId = :executionId', { executionId: trace.id });
+    if (input.types?.length) totalQuery.andWhere('event.type IN (:...types)', { types: input.types });
+    this.applyCategoryFilter(totalQuery, input.category);
+    if (input.modelCallId) totalQuery.andWhere('event.modelCallId = :modelCallId', { modelCallId: input.modelCallId });
+    if (input.search) {
+      totalQuery.andWhere(
+        "(LOWER(event.type) LIKE :search OR LOWER(COALESCE(event.source, '')) LIKE :search OR LOWER(COALESCE(event.actorId, '')) LIKE :search OR LOWER(COALESCE(event.toolCallId, '')) LIKE :search OR LOWER(COALESCE(event.payload, '')) LIKE :search)",
+        { search: `%${input.search.toLowerCase()}%` },
+      );
+    }
+    const totalCount = await totalQuery.getCount();
+    const latestSequence = trace.lastEventSequence ?? 0;
+    const firstSequence = events[0]?.sequence ?? null;
+    const lastSequence = events.at(-1)?.sequence ?? null;
+    const expectedFirst = input.beforeSequence ? Math.max(1, input.beforeSequence - events.length) : (input.afterSequence ?? 0) + 1;
+    return {
+      execution: trace,
+      events,
+      hasMore,
+      nextAfterSequence: lastSequence ?? input.afterSequence ?? 0,
+      totalCount,
+      firstSequence,
+      lastSequence,
+      latestSequence,
+      gapDetected: !input.search && !input.types?.length && !input.category && !input.modelCallId && firstSequence !== null && firstSequence !== expectedFirst,
+      recoverySequence:
+        !input.search && !input.types?.length && !input.category && !input.modelCallId && firstSequence !== null && firstSequence !== expectedFirst
+          ? firstSequence
+          : null,
+      schemaVersion: 2,
+    };
+  }
+
+  async listRuns(input: { projectId: string; conversationId?: string; taskId?: string; cursor?: string; limit?: number }) {
+    const limit = Math.min(Math.max(input.limit ?? 50, 1), 100);
+    const query = this.traces
+      .createQueryBuilder('trace')
+      .where('trace.projectId = :projectId', { projectId: input.projectId })
+      .andWhere(input.taskId ? 'trace.taskId = :locatorId' : 'trace.conversationId = :locatorId', {
+        locatorId: input.taskId ?? input.conversationId,
+      })
+      .orderBy('trace.createdAt', 'DESC')
+      .addOrderBy('trace.id', 'DESC')
+      .skip(Math.max(0, Number.parseInt(input.cursor ?? '0', 10) || 0))
+      .take(limit + 1);
+    const [totalCount, rows] = await Promise.all([
+      this.traces.count({
+        where: input.taskId ? { projectId: input.projectId, taskId: input.taskId } : { projectId: input.projectId, conversationId: input.conversationId },
+      }),
+      query.getMany(),
+    ]);
+    const hasMore = rows.length > limit;
+    const runs = rows.slice(0, limit);
+    const offset = Math.max(0, Number.parseInt(input.cursor ?? '0', 10) || 0);
+    return { runs, nextCursor: hasMore ? String(offset + runs.length) : null, totalCount };
+  }
+
+  async getEventDetail(input: { projectId: string; executionId: string; eventId: string }) {
+    const trace = await this.traces.findOne({ where: { id: input.executionId, projectId: input.projectId } });
+    if (!trace || !this.dataSource) return null;
+    const event = await this.events.findOne({ where: { id: input.eventId, traceId: trace.id } });
+    if (!event) return null;
+    const manager = this.dataSource.manager;
+    const payload = event.payload as Record<string, unknown> | null;
+    const partIndexStart = typeof payload?.partIndexStart === 'number' ? payload.partIndexStart : -1;
+    const snapshotId = typeof payload?.snapshotId === 'string' ? payload.snapshotId : null;
+    const [batch, modelCall, checkpoint, storedSnapshot] = await Promise.all([
+      manager.getRepository(ResponsePartBatchEntity).findOne({
+        where: [
+          { eventId: event.id, executionId: trace.id },
+          ...(event.modelCallId ? [{ modelCallId: event.modelCallId, executionId: trace.id, partIndexStart }] : []),
+        ],
+      }),
+      event.modelCallId ? manager.getRepository(ExecutionModelCallEntity).findOne({ where: { id: event.modelCallId, executionId: trace.id } }) : null,
+      event.checkpointId ? manager.getRepository(ContextCheckpointEntity).findOne({ where: { id: event.checkpointId, traceId: trace.id } }) : null,
+      snapshotId ? manager.getRepository(ContextSnapshotEntity).findOne({ where: { id: snapshotId, traceId: trace.id } }) : null,
+    ]);
+    let body: unknown = null;
+    if (batch?.body && !batch.purged) {
+      try {
+        body = JSON.parse(batch.body);
+      } catch {
+        body = batch.body;
+      }
+    }
+    const snapshot = storedSnapshot ? await this.hydrateSnapshot(storedSnapshot) : null;
+    return {
+      event,
+      responseBatch: batch
+        ? {
+            id: batch.id,
+            partIndexStart: batch.partIndexStart,
+            partIndexEnd: batch.partIndexEnd,
+            partCount: batch.partCount,
+            byteLength: batch.byteLength,
+            digest: batch.digest,
+            encoding: batch.encoding,
+            schemaVersion: batch.schemaVersion,
+            firstOccurredAt: batch.firstOccurredAt,
+            lastOccurredAt: batch.lastOccurredAt,
+            body,
+            bodyState: batch.purged ? ('purged' as const) : batch.body ? ('available' as const) : ('unavailable' as const),
+            purgedAt: batch.purgedAt ?? null,
+            purgeReason: batch.purgeReason ?? null,
+          }
+        : null,
+      modelCall: modelCall as unknown as Record<string, unknown> | null,
+      checkpoint: checkpoint as unknown as Record<string, unknown> | null,
+      snapshot: snapshot as unknown as Record<string, unknown> | null,
+    };
+  }
+
+  async exportEvents(input: {
+    projectId: string;
+    executionId?: string;
+    conversationId?: string;
+    taskId?: string;
+    types?: string[];
+    category?: string;
+    modelCallId?: string;
+    search?: string;
+    eventIds?: string[];
+  }) {
+    const trace = await this.resolveScopedTrace(input);
+    if (!trace) return null;
+    const page = await this.listEvents({ ...input, conversationId: undefined, taskId: undefined, executionId: trace.id, afterSequence: 0, limit: 500 });
+    const selected = input.eventIds?.length
+      ? await this.events.find({ where: { id: In(input.eventIds), traceId: trace.id }, order: { sequence: 'ASC' } })
+      : (page?.events ?? []);
+    const manager = this.dataSource?.manager;
+    const modelCallIds = [...new Set(selected.map((event) => event.modelCallId).filter((id): id is string => Boolean(id)))];
+    const checkpointIds = [...new Set(selected.map((event) => event.checkpointId).filter((id): id is string => Boolean(id)))];
+    const snapshotIdsFromEvents = selected
+      .map((event) => (event.payload as Record<string, unknown> | null)?.snapshotId)
+      .filter((id): id is string => typeof id === 'string');
+    const [modelCalls, batches, checkpoints, checkpointSources] = manager
+      ? await Promise.all([
+          modelCallIds.length ? manager.getRepository(ExecutionModelCallEntity).findBy({ id: In(modelCallIds), executionId: trace.id }) : [],
+          modelCallIds.length ? manager.getRepository(ResponsePartBatchEntity).findBy({ modelCallId: In(modelCallIds), executionId: trace.id }) : [],
+          checkpointIds.length && this.dataSource?.hasMetadata(ContextCheckpointEntity)
+            ? manager.getRepository(ContextCheckpointEntity).findBy({ id: In(checkpointIds), traceId: trace.id })
+            : [],
+          checkpointIds.length && this.dataSource?.hasMetadata(ContextCheckpointSourceEntity)
+            ? manager.getRepository(ContextCheckpointSourceEntity).findBy({ checkpointId: In(checkpointIds) })
+            : [],
+        ])
+      : [[], [], [], []];
+    const snapshotIds = [
+      ...new Set([...snapshotIdsFromEvents, ...checkpoints.map((checkpoint) => checkpoint.contextSnapshotId).filter((id): id is string => Boolean(id))]),
+    ];
+    const storedSnapshots =
+      manager && snapshotIds.length && this.dataSource?.hasMetadata(ContextSnapshotEntity)
+        ? await manager.getRepository(ContextSnapshotEntity).findBy({ id: In(snapshotIds), traceId: trace.id })
+        : [];
+    const snapshots = await Promise.all(storedSnapshots.map((snapshot) => this.hydrateSnapshot(snapshot)));
+    return {
+      filename: `execution-${trace.id}.json`,
+      contentType: 'application/json' as const,
+      content: JSON.stringify(
+        {
+          schemaVersion: 2,
+          exportedAt: new Date().toISOString(),
+          execution: trace,
+          manifest: {
+            redacted: true,
+            redactionPolicy: 'trace-redaction-v2',
+            maxEvents: 500,
+            filters: {
+              types: input.types ?? [],
+              category: input.category ?? null,
+              modelCallId: input.modelCallId ?? null,
+              search: input.search ?? null,
+              eventIds: input.eventIds ?? [],
+            },
+            selectedCount: selected.length,
+            totalMatching: page?.totalCount ?? 0,
+            limited: !input.eventIds?.length && (page?.totalCount ?? 0) > 500,
+            omittedCount: input.eventIds?.length ? 0 : Math.max(0, (page?.totalCount ?? 0) - selected.length),
+          },
+          events: selected,
+          assemblyManifest: {
+            executionId: trace.id,
+            eventSequenceRange: selected.length ? [selected[0].sequence, selected.at(-1)?.sequence] : null,
+            modelCalls,
+            responseBatches: batches.map((batch) => ({
+              ...batch,
+              body: batch.purged ? null : this.parseJsonBody(batch.body),
+              bodyIncluded: Boolean(batch.body && !batch.purged),
+              bodyState: batch.purged ? 'purged' : batch.body ? 'available' : 'unavailable',
+            })),
+            checkpoints,
+            checkpointSources,
+            snapshots,
+          },
+        },
+        null,
+        2,
+      ),
+    };
+  }
+
+  private resolveScopedTrace(input: { projectId: string; executionId?: string; conversationId?: string; taskId?: string }) {
+    if (input.executionId) return this.traces.findOne({ where: { id: input.executionId, projectId: input.projectId } });
+    if (input.taskId) return this.traces.findOne({ where: { projectId: input.projectId, taskId: input.taskId }, order: { createdAt: 'DESC' } });
+    if (input.conversationId) {
+      return this.traces.findOne({ where: { projectId: input.projectId, conversationId: input.conversationId }, order: { createdAt: 'DESC' } });
+    }
+    return Promise.resolve(null);
+  }
+
+  private async hydrateSnapshot(snapshot: ContextSnapshotEntity): Promise<Record<string, unknown>> {
+    if (snapshot.context || !snapshot.bodyDigest || !this.snapshotBodies) return snapshot as unknown as Record<string, unknown>;
+    const body = await this.snapshotBodies.findOne({ where: { digest: snapshot.bodyDigest } });
+    return { ...snapshot, context: this.parseSnapshotBody(body?.content) } as unknown as Record<string, unknown>;
+  }
+
+  private parseJsonBody(body?: string | null): unknown {
+    if (!body) return null;
+    try {
+      return JSON.parse(body);
+    } catch {
+      return body;
+    }
+  }
+
+  private applyCategoryFilter(query: ReturnType<Repository<TraceEventEntity>['createQueryBuilder']>, category?: string) {
+    const clauses: Record<string, string> = {
+      model: "event.type LIKE 'model.%'",
+      reasoning: "(event.type LIKE 'reasoning.%' OR event.type LIKE 'response.reasoning%')",
+      tool: "event.type LIKE 'tool.%'",
+      message: "(event.type LIKE 'message.%' OR event.type LIKE 'response.text%')",
+      compaction: "(event.type LIKE 'context.compact%' OR event.type LIKE 'checkpoint.%')",
+      workflow: "(event.type LIKE 'task.%' OR event.type LIKE 'step.%')",
+      error: "(event.type LIKE '%error%' OR event.type LIKE '%failed%')",
+    };
+    if (category === 'system') {
+      query.andWhere(`NOT (${Object.values(clauses).join(' OR ')})`);
+    } else if (category && clauses[category]) query.andWhere(clauses[category]);
+  }
+
   async ensureTaskTrace(taskId: string): Promise<ExecutionTraceEntity | null> {
     const task = await this.tasks.findOne({ where: { id: taskId } });
     if (!task?.projectId) return null;
@@ -214,7 +561,7 @@ export class ExecutionTraceService {
     return this.createTaskTrace(task);
   }
 
-  private async createTaskTrace(task: TaskEntity): Promise<ExecutionTraceEntity> {
+  private async createTaskTrace(task: TaskEntity, executionAttemptId?: string): Promise<ExecutionTraceEntity> {
     const trace = await this.traces.save(
       this.traces.create({
         projectId: task.projectId as string,
@@ -222,37 +569,139 @@ export class ExecutionTraceService {
         taskId: task.id,
         taskStepId: task.stepId ?? null,
         status: 'running',
-        schemaVersion: 1,
+        schemaVersion: 2,
+        startedAt: new Date(),
+        metadata: executionAttemptId ? { executionAttemptId } : null,
       }),
     );
     await this.tasks.update(task.id, { debugTraceId: trace.id });
     return trace;
   }
 
+  async appendExecutionEvent(traceId: string, input: AppendTraceEventInput): Promise<TraceEventEntity> {
+    return this.appendEvent(traceId, input);
+  }
+
+  /** Used by compound journal writes so projection and event share one commit. */
+  async appendExecutionEventWithManager(manager: EntityManager, traceId: string, input: AppendTraceEventInput): Promise<TraceEventEntity> {
+    const traceRepository = manager.getRepository(ExecutionTraceEntity);
+    const eventRepository = manager.getRepository(TraceEventEntity);
+    const idempotencyKey = input.idempotencyKey ?? input.sourceReference ?? null;
+    if (idempotencyKey) {
+      const existing = await eventRepository.findOne({ where: { traceId, idempotencyKey } });
+      if (existing) return existing;
+    }
+    const trace = await traceRepository.findOne({ where: { id: traceId } });
+    if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
+    const sequence = (trace.lastEventSequence ?? 0) + 1;
+    const modelCallSequence = input.modelCallId
+      ? ((await eventRepository.findOne({ where: { modelCallId: input.modelCallId }, order: { modelCallSequence: 'DESC' } }))?.modelCallSequence ?? 0) + 1
+      : null;
+    const redactedPayload = this.redaction.sanitizeWithMetadata(input.payload ?? {});
+    const event = await eventRepository.save(
+      eventRepository.create({
+        traceId,
+        sequence,
+        type: input.type,
+        spanId: input.spanId ?? randomUUID(),
+        parentSpanId: input.parentSpanId ?? null,
+        actorType: input.actorType ?? 'system',
+        actorId: input.actorId ?? null,
+        source: input.source ?? 'runtime',
+        sourceReference: input.sourceReference ?? null,
+        idempotencyKey,
+        modelCallId: input.modelCallId ?? null,
+        modelCallSequence,
+        messageId: input.messageId ?? null,
+        attemptId: input.attemptId ?? null,
+        stepId: input.stepId ?? null,
+        stepVisitId: input.stepVisitId ?? null,
+        toolCallId: input.toolCallId ?? null,
+        checkpointId: input.checkpointId ?? null,
+        parentEventId: input.parentEventId ?? null,
+        status: input.status ?? null,
+        payloadVersion: 2,
+        payload: redactedPayload.value,
+        redactionMetadata: redactedPayload.metadata,
+        occurredAt: input.occurredAt ?? new Date(),
+        sourceOccurredAt: input.sourceOccurredAt ?? null,
+        ingestedAt: new Date(),
+      }),
+    );
+    await traceRepository.update(traceId, { lastEventSequence: sequence, schemaVersion: 2 });
+    return event;
+  }
+
+  async closeExecution(traceId: string, status: Exclude<TraceStatus, 'running'>, payload?: unknown): Promise<void> {
+    if (!this.dataSource) throw new Error('Execution close requires a transactional data source');
+    await this.serialize(
+      traceId,
+      () =>
+        this.dataSource?.transaction(async (manager) => {
+          const repository = manager.getRepository(ExecutionTraceEntity);
+          const trace = await repository.findOne({ where: { id: traceId } });
+          if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
+          if (trace.status !== 'running') {
+            if (trace.status !== status) throw new Error(`Execution ${traceId} is already terminal (${trace.status})`);
+            return;
+          }
+          const completedAt = new Date();
+          await repository.update(traceId, { status, completedAt });
+          await this.appendExecutionEventWithManager(manager, traceId, {
+            type: `execution.${status}`,
+            source: 'runtime',
+            status,
+            occurredAt: completedAt,
+            idempotencyKey: `execution:${traceId}:terminal`,
+            payload,
+          });
+        }) ?? Promise.resolve(),
+    );
+  }
+
   private async appendEvent(traceId: string, input: AppendTraceEventInput): Promise<TraceEventEntity> {
     return this.serialize(traceId, async () => {
-      if (input.sourceReference) {
-        const existing = await this.events.findOne({ where: { traceId, sourceReference: input.sourceReference } });
+      const idempotencyKey = input.idempotencyKey ?? input.sourceReference ?? null;
+      if (idempotencyKey) {
+        const existing = await this.events.findOne({ where: { traceId, idempotencyKey } });
         if (existing) return existing;
       }
-      const latest = await this.events.findOne({ where: { traceId }, order: { sequence: 'DESC' } });
-      return this.events.save(
-        this.events.create({
-          traceId,
-          sequence: (latest?.sequence ?? 0) + 1,
-          type: input.type,
-          spanId: input.spanId ?? randomUUID(),
-          parentSpanId: input.parentSpanId ?? null,
-          actorType: input.actorType ?? 'system',
-          actorId: input.actorId ?? null,
-          source: input.source ?? 'runtime',
-          sourceReference: input.sourceReference ?? null,
-          payloadVersion: 1,
-          payload: this.redaction.sanitizeRecord(input.payload ?? {}),
-          occurredAt: input.occurredAt ?? new Date(),
+      const dataSource = this.dataSource;
+      if (!dataSource) return this.appendEventWithRepositories(traceId, input, idempotencyKey);
+      return this.withSqliteWriteRetry(() =>
+        dataSource.transaction(async (manager) => {
+          return this.appendExecutionEventWithManager(manager, traceId, input);
         }),
       );
     });
+  }
+
+  private async appendEventWithRepositories(traceId: string, input: AppendTraceEventInput, idempotencyKey: string | null): Promise<TraceEventEntity> {
+    const trace = await this.traces.findOne({ where: { id: traceId } });
+    if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
+    const sequence = (trace.lastEventSequence ?? 0) + 1;
+    const redactedPayload = this.redaction.sanitizeWithMetadata(input.payload ?? {});
+    const event = await this.events.save(
+      this.events.create({
+        traceId,
+        sequence,
+        type: input.type,
+        spanId: input.spanId ?? randomUUID(),
+        parentSpanId: input.parentSpanId ?? null,
+        actorType: input.actorType ?? 'system',
+        actorId: input.actorId ?? null,
+        source: input.source ?? 'runtime',
+        sourceReference: input.sourceReference ?? null,
+        idempotencyKey,
+        payloadVersion: 2,
+        payload: redactedPayload.value,
+        redactionMetadata: redactedPayload.metadata,
+        occurredAt: input.occurredAt ?? new Date(),
+        ingestedAt: new Date(),
+      }),
+    );
+    await this.traces.update(traceId, { lastEventSequence: sequence, schemaVersion: 2 });
+    return event;
   }
 
   private parseSnapshotBody(content: string | undefined): Record<string, unknown> {
@@ -276,5 +725,25 @@ export class ExecutionTraceService {
     } finally {
       if (this.writeQueues.get(traceId) === next) this.writeQueues.delete(traceId);
     }
+  }
+
+  private async withSqliteWriteRetry<T>(operation: () => Promise<T>): Promise<T> {
+    if (!this.dataSource) return operation();
+    return serializeDataSourceWrite(this.dataSource, () => this.executeSqliteWriteWithRetry(operation));
+  }
+
+  private async executeSqliteWriteWithRetry<T>(operation: () => Promise<T>): Promise<T> {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= 7; attempt += 1) {
+      try {
+        return await operation();
+      } catch (error) {
+        lastError = error;
+        if (!/SQLITE_BUSY|database is locked|UNIQUE constraint failed/i.test(error instanceof Error ? error.message : String(error)) || attempt === 7)
+          throw error;
+        await new Promise((resolve) => setTimeout(resolve, attempt * attempt * 5));
+      }
+    }
+    throw lastError;
   }
 }

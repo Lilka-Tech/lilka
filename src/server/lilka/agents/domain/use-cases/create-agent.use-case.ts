@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
+import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -21,6 +22,7 @@ export class CreateAgentUseCase {
     @InjectPinoLogger(CreateAgentUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
+    private readonly capabilityPermissions: CapabilityPermissionPolicyService,
     @Optional()
     @Inject(ProjectLinkContract)
     private readonly projectLink?: ProjectLinkContract,
@@ -29,17 +31,24 @@ export class CreateAgentUseCase {
   async execute(data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Creating agent with name ${data.name}`);
 
+    await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never);
     const normalizedData = this.normalizeExecutionData(data);
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,
-      ...(modelId ? { model: { id: modelId } } : {}),
+      ...(modelId ? { model: { id: modelId } } : agentData.type === AgentType.ACP ? { model: null } : {}),
       ...(acpProviderId ? { acpProvider: { id: acpProviderId } } : {}),
       ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
 
-    if (this.projectLink && agent.scopeProjectId) {
-      await this.projectLink.linkAgentToProject(agent.scopeProjectId, agent.id as UUID);
+    try {
+      if (this.projectLink && agent.scopeProjectId) {
+        await this.projectLink.linkAgentToProject(agent.scopeProjectId, agent.id as UUID);
+      }
+    } catch (error) {
+      await this.projectLink?.unlinkAgentFromAllProjects(agent.id as UUID).catch(() => undefined);
+      await this.agentRepository.deleteAgent(agent.id as UUID);
+      throw error;
     }
 
     this.logger.info(`Agent ${agent.id} created`);
@@ -76,7 +85,7 @@ export class CreateAgentUseCase {
 
     // Legacy path: build executionSequence from old fields
     const sequence: ExecutionBackendEntry[] = [];
-    const isAcpIntent = data.type === AgentType.ACP || Boolean(data.acpProviderId);
+    const isAcpIntent = data.type === AgentType.ACP || Boolean(data.acpProviderId) || Boolean(data.acpCommand);
 
     if (isAcpIntent) {
       if (data.acpProviderId) sequence.push({ type: 'acp', id: data.acpProviderId as UUID });
@@ -94,6 +103,13 @@ export class CreateAgentUseCase {
 
     return {
       ...data,
+      ...(isAcpIntent
+        ? {
+            type: AgentType.ACP,
+            modelId: null,
+            fallbackModelIds: [],
+          }
+        : {}),
       executionSequence: sequence,
     };
   }

@@ -4,9 +4,17 @@ export type ProgressKind =
   | 'reasoning-delta'
   | 'tool-call'
   | 'tool-result'
+  | 'tool-error'
   | 'step-start'
   | 'step-done'
   | 'quality-gate-result'
+  | 'finish'
+  | 'finish-step'
+  | 'stream-event'
+  | 'provider-fallback'
+  | 'conversation-created'
+  | 'subagent-start'
+  | 'subagent-done'
   | 'error';
 
 export interface LiveProgressLine {
@@ -19,6 +27,7 @@ export interface LiveProgressLine {
   payload?: unknown;
   attempt?: number;
   passed?: boolean;
+  metadata?: Record<string, unknown>;
 }
 
 export interface LiveProgressRecord {
@@ -33,17 +42,93 @@ export interface LiveProgressLane {
   lines: LiveProgressLine[];
 }
 
+const MAX_LIVE_VALUE_BYTES = 256 * 1024;
+
+function boundLiveText(value: string): string {
+  const encoded = new TextEncoder().encode(value);
+  if (encoded.byteLength <= MAX_LIVE_VALUE_BYTES) return value;
+  return utf8Suffix(value, MAX_LIVE_VALUE_BYTES);
+}
+
+function serializedBytes(value: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(value)).byteLength;
+}
+
+function utf8Suffix(value: string, maxBytes: number): string {
+  const encoded = new TextEncoder().encode(value);
+  if (encoded.byteLength <= maxBytes) return value;
+  let offset = encoded.byteLength - maxBytes;
+  while (offset < encoded.byteLength && (encoded[offset] & 0xc0) === 0x80) offset += 1;
+  return new TextDecoder('utf-8', { fatal: true }).decode(encoded.slice(offset));
+}
+
+function boundLivePayload(value: unknown): unknown {
+  if (value === undefined) return undefined;
+  if (typeof value === 'string') return boundLiveText(value);
+  try {
+    const serialized = JSON.stringify(value);
+    const byteLength = new TextEncoder().encode(serialized).byteLength;
+    if (byteLength <= MAX_LIVE_VALUE_BYTES) return value;
+    const base = { truncated: true, byteLength, preview: '' };
+    let low = 0;
+    let high = MAX_LIVE_VALUE_BYTES;
+    let preview = '';
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const candidate = utf8Suffix(serialized, middle);
+      if (serializedBytes({ ...base, preview: candidate }) <= MAX_LIVE_VALUE_BYTES) {
+        preview = candidate;
+        low = middle + 1;
+      } else high = middle - 1;
+    }
+    return { ...base, preview };
+  } catch {
+    return '[unserializable payload]';
+  }
+}
+
 export function toLiveProgressLine(raw: unknown): LiveProgressLine | null {
   if (!raw || typeof raw !== 'object') return null;
   const event = raw as Record<string, unknown>;
-  const kind = typeof event.type === 'string' ? (event.type as ProgressKind | 'done') : null;
+  const rawKind = typeof event.type === 'string' ? event.type : null;
+  const kind = rawKind;
   if (!kind || kind === 'done') return null;
-  if (!['text-delta', 'reasoning', 'reasoning-delta', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error'].includes(kind)) {
+  if (
+    ![
+      'text-delta',
+      'reasoning',
+      'reasoning-delta',
+      'tool-call',
+      'tool-result',
+      'tool-error',
+      'step-start',
+      'step-done',
+      'quality-gate-result',
+      'finish',
+      'finish-step',
+      'stream-event',
+      'provider-fallback',
+      'conversation-created',
+      'subagent-start',
+      'subagent-done',
+      'subagent-text-delta',
+      'subagent-tool-call',
+      'subagent-tool-result',
+      'subagent-tool-error',
+      'subagent-error',
+      'error',
+    ].includes(kind)
+  ) {
     return null;
   }
-  const normalizedKind = kind === 'reasoning-delta' ? 'reasoning' : kind;
+  const normalizedKind = (
+    kind === 'reasoning-delta' ? 'reasoning' : kind.startsWith('subagent-') && !['subagent-start', 'subagent-done'].includes(kind) ? kind.slice(9) : kind
+  ) as ProgressKind;
   return {
-    id: `${normalizedKind}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
+    id:
+      typeof event.id === 'string'
+        ? event.id
+        : `${typeof event.taskId === 'string' ? event.taskId : 'task'}:${typeof event.sequence === 'number' ? event.sequence : `${normalizedKind}:${event.createdAt ?? ''}`}`,
     kind: normalizedKind,
     stepName: typeof event.stepName === 'string' ? event.stepName : undefined,
     agentName: typeof event.agentName === 'string' ? event.agentName : undefined,
@@ -62,13 +147,15 @@ export function toLiveProgressLine(raw: unknown): LiveProgressLine | null {
                   ? ((event.error as { message: string }).message ?? undefined)
                   : undefined,
     toolName: typeof event.toolName === 'string' ? event.toolName : undefined,
-    payload: event.result ?? event.output ?? event.args ?? event.input,
+    payload: boundLivePayload(event.result ?? event.output ?? event.args ?? event.input ?? event.error),
     attempt: typeof event.attempt === 'number' ? event.attempt : undefined,
     passed: typeof event.passed === 'boolean' ? event.passed : undefined,
+    metadata: boundLivePayload(event) as Record<string, unknown>,
   };
 }
 
 export function appendLiveProgressLine(current: LiveProgressLine[], next: LiveProgressLine): LiveProgressLine[] {
+  if (current.some((line) => line.id === next.id)) return current;
   const previous = current.at(-1);
   if (
     previous &&
@@ -77,9 +164,12 @@ export function appendLiveProgressLine(current: LiveProgressLine[], next: LivePr
     previous.stepName === next.stepName &&
     previous.agentName === next.agentName
   ) {
-    return [...current.slice(0, -1), { ...previous, text: `${previous.text ?? ''}${next.text ?? ''}` }];
+    const combined = `${previous.text ?? ''}${next.text ?? ''}`;
+    const bounded = boundLiveText(combined);
+    return [...current.slice(0, -1), { ...previous, text: bounded, metadata: next.metadata }].slice(-2_000);
   }
-  return [...current, next];
+  const boundedNext = next.text ? { ...next, text: boundLiveText(next.text) } : next;
+  return [...current, boundedNext].slice(-2_000);
 }
 
 export function buildLiveProgressLanes(

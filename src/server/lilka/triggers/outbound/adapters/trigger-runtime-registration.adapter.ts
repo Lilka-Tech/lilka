@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { PersistentWatchRegistryContract } from '@/server/lilka/filesystem-watcher/domain/contracts/persistent-watch-registry.contract';
 import { CronJobRegistryContract } from '@/server/lilka/scheduler/domain/contracts/cron-job-registry.contract';
@@ -6,28 +6,38 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { IdleTimerRegistryContract } from '../../domain/contracts/idle-timer-registry.contract';
 import { TriggerRuntimeNotifierContract } from '../../domain/contracts/trigger-runtime-notifier.contract';
 import type { TriggerEntity } from '../../domain/entities/trigger.entity';
-import { QueryTriggersUseCase } from '../../domain/use-cases/query-triggers.use-case';
+import { TriggerRepository } from '../../domain/repositories/trigger.repository';
+import { TriggerScopePolicyService } from '../../domain/services/trigger-scope-policy.service';
 
 @Injectable()
-export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierContract implements OnApplicationBootstrap {
+export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierContract {
   constructor(
     @InjectPinoLogger(TriggerRuntimeRegistrationAdapter.name)
     private readonly logger: PinoLogger,
-    private readonly queryTriggersUseCase: QueryTriggersUseCase,
+    private readonly triggerRepository: TriggerRepository,
     private readonly watchRegistry: PersistentWatchRegistryContract,
     private readonly cronRegistry: CronJobRegistryContract,
     private readonly idleTimerRegistry: IdleTimerRegistryContract,
+    private readonly triggerScopePolicy: TriggerScopePolicyService,
   ) {
     super();
   }
 
-  async onApplicationBootstrap(): Promise<void> {
+  async syncRuntime(): Promise<void> {
     this.logger.info('Syncing active triggers with runtime registries');
-    const triggers = await this.queryTriggersUseCase.execute();
+    const triggers = await this.triggerRepository.findAllOwned();
 
     for (const trigger of triggers) {
       if (trigger.isActive) {
-        this.registerTrigger(trigger);
+        try {
+          await this.triggerScopePolicy.assertRunnable(trigger);
+          this.registerTrigger(trigger);
+        } catch (error) {
+          this.logger.warn(
+            { triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) },
+            'Skipping invalid trigger during runtime sync',
+          );
+        }
       }
     }
 

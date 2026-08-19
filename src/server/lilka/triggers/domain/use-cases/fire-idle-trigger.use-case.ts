@@ -7,18 +7,20 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { IdleTimerRegistryContract } from '../contracts/idle-timer-registry.contract';
 import { type IdleTimerTickEvent, IdleTimerTickHandlerContract } from '../contracts/idle-timer-tick-handler.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
+import { TriggerRepository } from '../repositories/trigger.repository';
+import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
-import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
 
 @Injectable()
 export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
   constructor(
     @InjectPinoLogger(FireIdleTriggerUseCase.name)
     private readonly logger: PinoLogger,
-    private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
+    private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,
     private readonly idleTimerRegistry: IdleTimerRegistryContract,
     private readonly moduleRef: ModuleRef,
+    private readonly triggerScopePolicy: TriggerScopePolicyService,
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
   ) {
     super();
@@ -27,9 +29,15 @@ export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
   async handle(event: IdleTimerTickEvent): Promise<void> {
     this.logger.info({ subscriberId: event.subscriberId }, 'Idle timer expired');
 
-    const trigger = await this.queryTriggerByIdUseCase.execute(event.subscriberId);
+    const trigger = await this.triggerRepository.findRunnableById(event.subscriberId);
     if (!trigger || trigger.type !== TriggerType.IDLE || !trigger.isActive) {
       this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping inactive or missing idle trigger');
+      return;
+    }
+    try {
+      await this.triggerScopePolicy.assertRunnable(trigger);
+    } catch (error) {
+      this.logger.warn({ triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale idle trigger');
       return;
     }
 
@@ -65,8 +73,9 @@ export class FireIdleTriggerUseCase extends IdleTimerTickHandlerContract {
     this.logger.info({ triggerId: trigger.id, taskId: task?.id }, 'Idle trigger executed successfully');
 
     if (trigger.runOnce) {
+      if (!trigger.projectId) return;
       const changeTriggerStatusUseCase = this.moduleRef.get(ChangeTriggerStatusUseCase, { strict: false });
-      await changeTriggerStatusUseCase.execute(trigger.id, false);
+      await changeTriggerStatusUseCase.execute(trigger.projectId, trigger.id, false);
     } else if (trigger.idleDuration) {
       // Re-register the timer for the next cycle
       this.idleTimerRegistry.register(trigger.id, trigger.idleDuration);

@@ -28,4 +28,22 @@ export class UserSettingsEntity {
 
   @Column({ type: 'int', nullable: true })
   lastModelsSyncFailedCount?: number | null;
+
+  @Column({ type: 'boolean', default: true })
+  chatTitleEnabled!: boolean;
+
+  @Column({ type: 'int', default: 1 })
+  chatTitleTriggerMessage!: number;
+
+  @Column({ type: 'int', nullable: true })
+  chatTitleRegenerateEvery?: number | null;
+
+  @Column({ type: 'boolean', default: true })
+  taskTitleEnabled!: boolean;
+
+  @Column({ type: 'int', default: 1 })
+  taskTitleTriggerMessage!: number;
+
+  @Column({ type: 'int', nullable: true })
+  taskTitleRegenerateEvery?: number | null;
 }

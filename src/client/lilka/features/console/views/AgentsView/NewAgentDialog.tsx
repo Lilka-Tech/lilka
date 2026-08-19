@@ -314,16 +314,12 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
 
           <label style={fieldStyle}>
             <span style={fieldLabelStyle}>Backend inicial (opcional)</span>
-            <select
-              value={selectedModelId}
-              onChange={(e) => setSelectedModelId(e.target.value)}
-              disabled={busy}
-              style={controlStyle}
-            >
+            <select value={selectedModelId} onChange={(e) => setSelectedModelId(e.target.value)} disabled={busy} style={controlStyle}>
               <option value="">Nenhum — configurar depois</option>
               {models.map((model) => (
                 <option key={model.id} value={model.id}>
-                  {model.name}{model.provider?.name ? ` (${model.provider.name})` : ''}
+                  {model.name}
+                  {model.provider?.name ? ` (${model.provider.name})` : ''}
                 </option>
               ))}
             </select>

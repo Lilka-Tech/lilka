@@ -5,6 +5,7 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 const AGENCY_ID = '550e8400-e29b-41d4-a716-446655440001';
 const AGENT_ID = '550e8400-e29b-41d4-a716-446655440002';
 const TRIGGER_ID = '550e8400-e29b-41d4-a716-446655440003';
+const PROJECT_ID = '550e8400-e29b-41d4-a716-446655440004';
 
 function createTriggerTools() {
   const registeredTools = new Map<string, any>();
@@ -209,9 +210,9 @@ describe('TriggerTools', () => {
   it('cancels a trigger by deactivating it', async () => {
     const { registeredTools, changeTriggerStatusUseCase } = createTriggerTools();
 
-    const result = await registeredTools.get('cancel_trigger').execute({ id: TRIGGER_ID });
+    const result = await registeredTools.get('cancel_trigger').execute({ id: TRIGGER_ID, projectId: PROJECT_ID });
 
-    expect(changeTriggerStatusUseCase.execute).toHaveBeenCalledWith(TRIGGER_ID, false);
+    expect(changeTriggerStatusUseCase.execute).toHaveBeenCalledWith(PROJECT_ID, TRIGGER_ID, false);
     expect(result).toMatchObject({ success: true, entity: 'trigger', action: 'cancelled', id: TRIGGER_ID });
   });
 });

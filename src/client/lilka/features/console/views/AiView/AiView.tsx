@@ -9,10 +9,12 @@ import { type ModelListItem, modelMetadataStatus } from '@/client/lilka/features
 import { trpc } from '@/client/lilka/service';
 import { ModelsTab } from '../SettingsView/tabs/ModelsTab';
 import { ProvidersTab } from '../SettingsView/tabs/ProvidersTab';
+import { BehaviorTab } from './BehaviorTab';
 
-type AiCategory = 'models' | 'providers' | 'oauth' | 'routing' | 'capabilities' | 'usage';
+type AiCategory = 'behavior' | 'models' | 'providers' | 'oauth' | 'routing' | 'capabilities' | 'usage';
 
 const AI_CATEGORIES: ContextNavItem[] = [
+  { id: 'behavior', label: 'Behavior', icon: 'Settings' },
   { id: 'models', label: 'Models', icon: 'Model' },
   { id: 'providers', label: 'Providers', icon: 'Tool' },
   { id: 'oauth', label: 'OAuth', icon: 'Lock' },
@@ -53,6 +55,12 @@ interface AiExplorerProps {
 
 function AiExplorer({ category, selectedModelId, selectedProviderId, onSelectModel, onSelectProvider }: AiExplorerProps) {
   switch (category) {
+    case 'behavior':
+      return (
+        <ResourceExplorer title="Behavior" icon="Settings">
+          <div style={{ padding: 12, fontSize: 12, color: 'var(--lk-fg-3)' }}>Configurações de comportamento.</div>
+        </ResourceExplorer>
+      );
     case 'models':
       return <ModelExplorer selectedId={selectedModelId} onSelect={onSelectModel} />;
     case 'providers':
@@ -178,6 +186,17 @@ function AiContentArea({ category, selectedModelId, selectedProviderId }: AiCont
   const categoryConfig = AI_CATEGORIES.find((c) => c.id === category);
 
   switch (category) {
+    case 'behavior':
+      return (
+        <ContentShell
+          breadcrumbs={['Console', 'AI', 'Behavior']}
+          title="Behavior"
+          description="Preferências de comportamento da AI e geração automática."
+          icon="Settings"
+        >
+          <BehaviorTab />
+        </ContentShell>
+      );
     case 'models':
       return (
         <ContentShell

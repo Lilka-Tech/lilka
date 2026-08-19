@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
+import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
 
 @Injectable()
@@ -12,13 +13,19 @@ export class ChangeTriggerStatusUseCase {
     private readonly triggerRepository: TriggerRepository,
     private readonly triggerRuntimeNotifier: TriggerRuntimeNotifierContract,
     private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
+    private readonly triggerScopePolicy: TriggerScopePolicyService,
   ) {}
 
-  async execute(id: string, isActive: boolean): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ id, isActive })}`);
+  async execute(projectId: string, id: string, isActive: boolean): Promise<void> {
+    this.logger.info(`input=${JSON.stringify({ projectId, id, isActive })}`);
     try {
-      await this.triggerRepository.update({ id, isActive });
-      const trigger = await this.queryTriggerByIdUseCase.execute(id);
+      if (isActive) {
+        const current = await this.queryTriggerByIdUseCase.execute(projectId, id);
+        if (!current) return;
+        await this.triggerScopePolicy.assertRunnable(current);
+      }
+      await this.triggerRepository.update({ projectId, id, isActive });
+      const trigger = await this.queryTriggerByIdUseCase.execute(projectId, id);
       if (trigger) this.triggerRuntimeNotifier.notifyUpdated(trigger);
       this.logger.info(`completed`);
     } catch (error) {

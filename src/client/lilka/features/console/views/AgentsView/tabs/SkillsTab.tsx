@@ -13,20 +13,31 @@ import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
-import type { ToolResponse } from '@/server/lilka/tools/inbound/dtos/tool.dto';
+import type { CapabilityCatalogResponse } from '@/server/lilka/tools/inbound/dtos/capability-catalog.dto';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { filterConsoleToolCatalog } from '../../toolCatalogFilters';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
   onOpenSkills?: () => void;
 }
 
-type ToolItem = {
+export type ToolItem = {
   id: string;
+  key: string;
   name: string;
   description: string;
+  selectable: boolean;
+  selected: boolean;
+  automatic: boolean;
+  effective: boolean;
+  availability: CapabilityCatalogResponse[number]['availability'];
+  reason: string;
+  origin: CapabilityCatalogResponse[number]['origin'];
+  owner: CapabilityCatalogResponse[number]['owner'];
+  scopes: CapabilityCatalogResponse[number]['scopes'];
+  protocolEffect?: CapabilityCatalogResponse[number]['protocolEffect'];
   groupId?: string | null;
   group?: { id: string; name: string; slug: string; icon: string | null } | null;
 };
@@ -205,13 +216,13 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
   const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
-  const toolsQuery = trpc.toolRouter.queryTools.useQuery();
-  const toolGroupsQuery = trpc.toolGroupRouter.queryToolGroups.useQuery();
+  const capabilityCatalogQuery = trpc.toolRouter.queryCapabilityCatalog.useQuery({ agentId: agent.id });
   const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
   const updateAgent = trpc.agentRouter.updateAgent.useMutation({
     onSuccess: () => {
       void utils.agentRouter.queryAgents.invalidate();
       void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
+      void utils.toolRouter.queryCapabilityCatalog.invalidate({ agentId: agent.id });
     },
   });
 
@@ -224,10 +235,17 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const selectedMcpIds = selectedMcpIdsDraft;
 
   const mcpList = (mcpsQuery.data ?? []) as McpItemData[];
-  const toolList = (toolsQuery.data ?? []) as ToolResponse[];
-  const mcpNames = useMemo(() => mcpList.map((mcp) => mcp.name), [mcpList]);
-  const catalogTools = useMemo(() => filterConsoleToolCatalog(toolList as ToolItem[], mcpNames), [mcpNames, toolList]);
-  const catalogToolIds = useMemo(() => new Set(catalogTools.map((tool) => tool.id)), [catalogTools]);
+  const catalogTools = useMemo(
+    () =>
+      ((capabilityCatalogQuery.data ?? []) as CapabilityCatalogResponse).map((item) => ({
+        ...item,
+        id: item.permission?.kind === 'tool' ? item.permission.id : item.key,
+        groupId: item.group.key,
+        group: { id: item.group.key, name: item.group.name, slug: item.group.key, icon: item.group.icon ?? null },
+      })),
+    [capabilityCatalogQuery.data],
+  );
+  const catalogToolIds = useMemo(() => new Set(catalogTools.filter((tool) => tool.selectable).map((tool) => tool.id)), [catalogTools]);
   const selectedCatalogToolCount = useMemo(() => [...selectedToolIds].filter((toolId) => catalogToolIds.has(toolId)).length, [catalogToolIds, selectedToolIds]);
 
   const skillSections = useMemo(
@@ -235,15 +253,18 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     [skillGroupsQuery.data, skillSearch, skillsQuery.data],
   );
 
-  const toolSections = useMemo(
-    () => groupTools(catalogTools, (toolGroupsQuery.data ?? []) as Array<{ id: string; name: string; slug: string }>, toolSearch),
-    [catalogTools, toolGroupsQuery.data, toolSearch],
-  );
+  const toolSections = useMemo(() => groupTools(catalogTools, toolSearch), [catalogTools, toolSearch]);
 
   const mcps = useMemo(() => filterMcps(mcpList, mcpSearch), [mcpList, mcpSearch]);
   const skillsCatalogError = skillsQuery.isError || skillGroupsQuery.isError;
-  const toolsCatalogError = toolsQuery.isError || toolGroupsQuery.isError;
+  const toolsCatalogError = capabilityCatalogQuery.isError;
   const isSavingCapability = updateAgent.isPending;
+
+  const automaticCapabilityCount = catalogTools.filter((tool) => tool.automatic).length;
+  const effectiveCapabilityCount = catalogTools.filter((tool) => tool.effective).length;
+  const dynamicCapabilityCount = catalogTools.filter((tool) => tool.availability === 'dynamic' || tool.availability === 'error').length;
+
+  const toolExecutionMode = (agent.toolExecutionMode as ToolExecutionMode | null | undefined) ?? ToolExecutionMode.SYNC;
 
   const resetCapabilityDrafts = () => {
     setSelectedSkillIdsDraft(selectedSkillIdsFromAgent);
@@ -259,10 +280,10 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   }, [agent.id]);
 
   useEffect(() => {
-    if (initializedToolGroupsRef.current || toolsQuery.isLoading || toolSections.length === 0) return;
+    if (initializedToolGroupsRef.current || capabilityCatalogQuery.isLoading || toolSections.length === 0) return;
     initializedToolGroupsRef.current = true;
     setCollapsedToolGroupIds(new Set(toolSections.map((section) => section.id)));
-  }, [toolSections, toolsQuery.isLoading]);
+  }, [toolSections, capabilityCatalogQuery.isLoading]);
 
   const toggleSkill = (skillId: string, checked: boolean) => {
     const next = new Set(selectedSkillIds);
@@ -340,8 +361,11 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         }}
       >
         <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>Acesso efetivo</span>
-        {acpAgent ? null : <Chip className="lk-mono">{selectedCatalogToolCount} ferramentas</Chip>}
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>Capacidades do agente</span>
+        <Chip className="lk-mono">{selectedCatalogToolCount} selecionadas</Chip>
+        <Chip className="lk-mono">{automaticCapabilityCount} automáticas</Chip>
+        <Chip className="lk-mono">{effectiveCapabilityCount} efetivas</Chip>
+        {dynamicCapabilityCount ? <Chip className="lk-mono">{dynamicCapabilityCount} dinâmicas/erro</Chip> : null}
         <Chip className="lk-mono">{selectedMcpIds.size} MCPs</Chip>
         <Chip className="lk-mono">{selectedSkillIds.size} skills</Chip>
         <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--lk-fg-3)' }}>Expanda apenas a categoria que deseja revisar.</span>
@@ -357,6 +381,18 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         }
       >
         <div style={{ ...cardContentStyle, gap: 16 }}>
+          {acpAgent ? null : (
+            <ToolExecutionModePicker
+              value={toolExecutionMode}
+              disabled={updateAgent.isPending}
+              onChange={(value) => updateAgent.mutate({ id: agent.id, toolExecutionMode: value })}
+            />
+          )}
+          {acpAgent ? null : toolExecutionMode === ToolExecutionMode.ASYNC ? (
+            <InlineStatus compact>
+              No modo assíncrono, as tools <code>check_process</code> e <code>await_process</code> são adicionadas automaticamente ao tool set do agente.
+            </InlineStatus>
+          ) : null}
           {acpAgent ? null : (
             <AgentCapabilityModePicker
               label="Modo de ferramentas"
@@ -452,9 +488,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               placeholder="Nome, descrição, grupo ou slug"
               onClear={() => setToolSearch('')}
             />
-            {toolsQuery.isLoading || toolGroupsQuery.isLoading ? (
-              <InlineStatus compact>Carregando ferramentas e grupos disponíveis para agentes.</InlineStatus>
-            ) : null}
+            {capabilityCatalogQuery.isLoading ? <InlineStatus compact>Carregando ferramentas e grupos disponíveis para agentes.</InlineStatus> : null}
             {toolsCatalogError ? (
               <EmptyState
                 icon="Flag"
@@ -477,7 +511,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                 onToggle={toggleTool}
               />
             ))}
-            {!toolsQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
+            {!capabilityCatalogQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
               <EmptyState
                 icon="Tool"
                 title={toolSearch.trim() ? 'Nenhuma ferramenta corresponde à busca' : 'Nenhuma ferramenta disponível'}
@@ -513,9 +547,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               placeholder="Nome, descrição, grupo ou slug"
               onClear={() => setToolSearch('')}
             />
-            {toolsQuery.isLoading || toolGroupsQuery.isLoading ? (
-              <InlineStatus compact>Carregando ferramentas e grupos disponíveis para agentes.</InlineStatus>
-            ) : null}
+            {capabilityCatalogQuery.isLoading ? <InlineStatus compact>Carregando ferramentas e grupos disponíveis para agentes.</InlineStatus> : null}
             {toolsCatalogError ? (
               <EmptyState
                 icon="Flag"
@@ -538,7 +570,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                 onToggle={toggleTool}
               />
             ))}
-            {!toolsQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
+            {!capabilityCatalogQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
               <EmptyState
                 icon="Tool"
                 title={toolSearch.trim() ? 'Nenhuma ferramenta corresponde à busca' : 'Nenhuma ferramenta disponível'}
@@ -732,7 +764,7 @@ function ToolSection({
   onGroupPermissionToggle: (toolIds: string[], checked: boolean) => void;
   onToggle: (id: string, checked: boolean) => void;
 }) {
-  const toolIds = section.items.map((tool) => tool.id);
+  const toolIds = section.items.filter((tool) => tool.selectable).map((tool) => tool.id);
   const selectedCount = toolIds.filter((toolId) => selected.has(toolId)).length;
   const allSelected = toolIds.length > 0 && selectedCount === toolIds.length;
   const groupLabel = allSelected ? 'Remover grupo' : 'Permitir grupo';
@@ -747,7 +779,7 @@ function ToolSection({
             {section.title}
           </span>
           <Chip className="lk-mono">
-            {selectedCount}/{section.items.length}
+            {selectedCount}/{toolIds.length} selecionáveis · {section.items.length} visíveis
           </Chip>
         </button>
         <Toggle
@@ -760,16 +792,25 @@ function ToolSection({
       </div>
       {!collapsed
         ? section.items.map((tool) => (
-            <div key={tool.id} style={{ ...itemStyle, borderColor: selected.has(tool.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
-              <Toggle
-                on={selected.has(tool.id)}
-                disabled={disabled}
-                onChange={(checked) => onToggle(tool.id, checked)}
-                ariaLabel={`Alternar ferramenta ${tool.name}`}
-              />
+            <div key={tool.key} style={{ ...itemStyle, borderColor: tool.effective ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
+              {tool.selectable ? (
+                <Toggle
+                  on={selected.has(tool.id)}
+                  disabled={disabled}
+                  onChange={(checked) => onToggle(tool.id, checked)}
+                  ariaLabel={`Alternar ferramenta ${tool.name}`}
+                />
+              ) : (
+                <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0, marginTop: 2 }} />
+              )}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="lk-mono" title={tool.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
-                  {tool.name}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div className="lk-mono" title={tool.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
+                    {tool.name}
+                  </div>
+                  <Chip className="lk-mono">{tool.origin}</Chip>
+                  <Chip className="lk-mono">{tool.effective ? 'efetiva' : tool.availability}</Chip>
+                  {tool.protocolEffect ? <Chip className="lk-mono">{tool.protocolEffect}</Chip> : null}
                 </div>
                 <div
                   className="lk-mono lk-agent-capability-secondary"
@@ -778,10 +819,97 @@ function ToolSection({
                 >
                   {tool.description}
                 </div>
+                <div style={{ ...textWrapStyle, marginTop: 5, fontSize: 10.5, color: 'var(--lk-fg-2)', lineHeight: 1.4 }}>
+                  {tool.reason} · owner: {tool.owner.name ?? tool.owner.type} · escopo: {tool.scopes.join(', ')}
+                </div>
               </div>
             </div>
           ))
         : null}
+    </div>
+  );
+}
+
+const TOOL_EXECUTION_MODE_OPTIONS: Array<{ value: ToolExecutionMode; label: string; help: string }> = [
+  { value: ToolExecutionMode.SYNC, label: 'Sync', help: 'Execução síncrona. Tools sempre bloqueiam até completar.' },
+  { value: ToolExecutionMode.ASYNC, label: 'Async', help: 'Permite execução em background. Inclui check_process e await_process.' },
+];
+
+function ToolExecutionModePicker({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: ToolExecutionMode;
+  onChange: (value: ToolExecutionMode) => void;
+  disabled?: boolean;
+}) {
+  const currentIndex = TOOL_EXECUTION_MODE_OPTIONS.findIndex((option) => option.value === value);
+
+  const moveSelection = (direction: 1 | -1) => {
+    if (disabled) return;
+    const nextIndex = (currentIndex + direction + TOOL_EXECUTION_MODE_OPTIONS.length) % TOOL_EXECUTION_MODE_OPTIONS.length;
+    onChange(TOOL_EXECUTION_MODE_OPTIONS[nextIndex].value);
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>Modo de execução de tools</div>
+        <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+          Controla se ferramentas podem executar em background ou se sempre bloqueiam o agente.
+        </div>
+      </div>
+      <div
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 8 }}
+        role="radiogroup"
+        aria-label="Modo de execução de tools"
+      >
+        {TOOL_EXECUTION_MODE_OPTIONS.map((option) => {
+          const active = option.value === value;
+          return (
+            // biome-ignore lint/a11y/useSemanticElements: custom option buttons preserve existing keyboard/click behavior while exposing radio state
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              aria-label={`${option.label}: ${option.help}`}
+              disabled={disabled}
+              onClick={() => onChange(option.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  moveSelection(1);
+                }
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  moveSelection(-1);
+                }
+              }}
+              style={{
+                minHeight: 56,
+                padding: '10px 12px',
+                borderRadius: 8,
+                border: '1px solid',
+                borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',
+                background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+                cursor: disabled ? 'not-allowed' : 'pointer',
+                textAlign: 'left',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                minWidth: 0,
+                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                opacity: disabled ? 0.65 : 1,
+              }}
+            >
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)' }}>{option.label}</span>
+              <span style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--lk-fg-3)' }}>{option.help}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -797,18 +925,23 @@ function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: 
   return sections;
 }
 
-function groupTools(tools: ToolItem[], groups: Array<{ id: string; name: string; slug: string }>, queryRaw: string): Array<Section<ToolItem>> {
+export function groupTools(tools: ToolItem[], queryRaw: string): Array<Section<ToolItem>> {
   const query = queryRaw.trim().toLowerCase();
   const filtered = tools.filter(
-    (tool) => !query || `${tool.name} ${tool.description} ${tool.group?.name ?? ''} ${tool.group?.slug ?? ''}`.toLowerCase().includes(query),
+    (tool) =>
+      !query ||
+      `${tool.name} ${tool.description} ${tool.group?.name ?? ''} ${tool.origin} ${tool.owner.name ?? tool.owner.type} ${tool.scopes.join(' ')} ${tool.reason}`
+        .toLowerCase()
+        .includes(query),
   );
-  const sections = groups
-    .map((group) => ({ id: group.id, title: group.name, items: filtered.filter((tool) => tool.groupId === group.id || tool.group?.id === group.id) }))
-    .filter((section) => section.items.length > 0);
-  const groupedIds = new Set(sections.flatMap((section) => section.items.map((tool) => tool.id)));
-  const ungrouped = filtered.filter((tool) => !groupedIds.has(tool.id));
-  if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: 'Sem grupo', items: ungrouped });
-  return sections;
+  const groups = new Map<string, Section<ToolItem>>();
+  for (const tool of filtered) {
+    const id = tool.group?.id ?? tool.groupId ?? 'ungrouped';
+    const section = groups.get(id) ?? { id, title: tool.group?.name ?? 'Sem grupo', items: [] };
+    section.items.push(tool);
+    groups.set(id, section);
+  }
+  return [...groups.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 
 function filterMcps(mcps: McpItemData[], queryRaw: string): McpItemData[] {

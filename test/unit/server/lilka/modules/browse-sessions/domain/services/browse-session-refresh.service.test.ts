@@ -70,6 +70,79 @@ describe('BrowseSessionRefreshService', () => {
     expect(repository.update).not.toHaveBeenCalled();
   });
 
+  it('skips every lifecycle status that is not created or active', async () => {
+    for (const status of ['starting', 'stopped', 'error', 'expired'] as const) {
+      const item = session({ status });
+      const repository = {
+        findRefreshable: mock(async () => [item]),
+        findById: mock(async () => item),
+        update: mock(),
+      };
+      const browseCli = { open: mock(), get: mock() };
+      const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+
+      await service.tick(new Date());
+
+      expect(browseCli.open).not.toHaveBeenCalled();
+      expect(browseCli.get).not.toHaveBeenCalled();
+      expect(repository.update).not.toHaveBeenCalled();
+    }
+  });
+
+  it('revalidates opt-in after selection and before calling the CLI', async () => {
+    const selected = session();
+    const repository = {
+      findRefreshable: mock(async () => [selected]),
+      findById: mock(async () => session({ refreshEnabled: false })),
+      update: mock(),
+    };
+    const browseCli = { open: mock(), get: mock() };
+    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+
+    await service.tick(new Date());
+
+    expect(browseCli.open).not.toHaveBeenCalled();
+    expect(browseCli.get).not.toHaveBeenCalled();
+  });
+
+  it('prefers refreshUrl over the last visited URL', async () => {
+    const item = session({ refreshUrl: 'https://example.com/refresh', lastUrl: 'https://example.com/last' });
+    const repository = {
+      findRefreshable: mock(async () => [item]),
+      findById: mock(async () => item),
+      update: mock(async (input) => session(input)),
+    };
+    const browseCli = {
+      open: mock(async () => ({ stdout: '', stderr: '', exitCode: 0, signal: null, command: 'browse open' })),
+      get: mock(),
+    };
+    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+
+    await service.tick(new Date());
+
+    expect(browseCli.open).toHaveBeenCalledWith(item, 'https://example.com/refresh', { wait: 'domcontentloaded', timeoutMs: 20_000 });
+    expect(browseCli.get).not.toHaveBeenCalled();
+  });
+
+  it('uses a title read when no refresh or last URL exists', async () => {
+    const item = session({ refreshUrl: null, lastUrl: null });
+    const repository = {
+      findRefreshable: mock(async () => [item]),
+      findById: mock(async () => item),
+      update: mock(async (input) => session(input)),
+    };
+    const browseCli = {
+      open: mock(),
+      get: mock(async () => ({ stdout: 'Gmail', stderr: '', exitCode: 0, signal: null, command: 'browse get title' })),
+    };
+    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+
+    await service.tick(new Date());
+
+    expect(browseCli.open).not.toHaveBeenCalled();
+    expect(browseCli.get).toHaveBeenCalledWith(item, 'title');
+  });
+
   it('records refresh errors without disabling future retries', async () => {
     const item = session();
     const repository = {

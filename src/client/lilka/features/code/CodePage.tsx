@@ -1,7 +1,7 @@
 import { FolderBrowser } from '@client/lilka/features/code/components/organisms/FolderBrowser/FolderBrowser';
-import { EditorProvider, useEditor } from '@client/lilka/features/code/contexts/EditorContext';
+import { EditorProvider } from '@client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
-import { type CSSProperties, type FormEvent, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/atoms/Icon';
 import { GlobalWorkspaceNotice } from '../../components/molecules/GlobalWorkspaceNotice';
@@ -16,6 +16,7 @@ import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from './components/organisms/CodeExplorerPanel';
+import { EditorTerminalSessionLifetimeOwner } from './components/TerminalSessionLifetimeOwner';
 
 const CodeEditorArea = lazy(() => import('./components/organisms/CodeEditorArea/CodeEditorArea.js').then((module) => ({ default: module.CodeEditorArea })));
 
@@ -199,11 +200,28 @@ function Landing({ onSelect, projectScope = null }: { onSelect?: (path: string) 
   );
 }
 
-interface CodePageProps extends ProjectScopedPageProps {
+export interface CodePageProps extends ProjectScopedPageProps {
   /** Optional project-only panel rendered before the editor, used by Cowork. */
   coworkPanel?: ReactNode;
   /** Keeps the project file boundary but places the tree after the editor. */
   filesPlacement?: 'left' | 'right';
+}
+
+export function CodePageProviders({ projectScope = null, children }: Pick<CodePageProps, 'projectScope'> & { children: ReactNode }) {
+  const configuredRoot = projectScope ? projectScope.project.localFolderPath || '' : undefined;
+  const workspaceBoundaryRoot = projectScope && configuredRoot ? configuredRoot : undefined;
+  return (
+    <ProjectProvider overrideProjectRoot={configuredRoot} workspaceBoundaryRoot={workspaceBoundaryRoot} projectScopeId={projectScope?.projectId}>
+      <EditorProvider>
+        <EditorTerminalSessionLifetimeOwner />
+        {children}
+      </EditorProvider>
+    </ProjectProvider>
+  );
+}
+
+export function CodePageContent({ projectScope = null, coworkPanel, filesPlacement = 'left' }: CodePageProps) {
+  return <CodePageInner projectScope={projectScope} coworkPanel={coworkPanel} filesPlacement={filesPlacement} />;
 }
 
 function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'left' }: CodePageProps) {
@@ -221,32 +239,6 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
   const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [pageVisible, setPageVisible] = useState(() => (typeof document === 'undefined' ? true : document.visibilityState === 'visible'));
-
-  // Terminal lifecycle: destroy all sessions on unmount or page unload
-  const { openTerminals, closeAllTerminals } = useEditor();
-  const openTerminalsRef = useRef(openTerminals);
-  openTerminalsRef.current = openTerminals;
-
-  useEffect(() => {
-    const destroyAllSessions = () => {
-      const terminals = openTerminalsRef.current;
-      for (const term of terminals) {
-        trpcClient.terminalRouter.destroySession.mutate({ sessionId: term.sessionId }).catch(() => {});
-      }
-    };
-
-    const handleBeforeUnload = () => {
-      destroyAllSessions();
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      // Component unmounting (project switch, navigation away): destroy sessions
-      destroyAllSessions();
-      closeAllTerminals();
-    };
-  }, [closeAllTerminals]);
 
   useEffect(() => {
     if (!projectRoot && codeSidebarHidden) setCodeSidebarHidden(false);
@@ -481,13 +473,9 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
 }
 
 export function CodePage({ projectScope = null, coworkPanel, filesPlacement = 'left' }: CodePageProps) {
-  const configuredRoot = projectScope ? projectScope.project.localFolderPath || '' : undefined;
-  const workspaceBoundaryRoot = projectScope && configuredRoot ? configuredRoot : undefined;
   return (
-    <ProjectProvider overrideProjectRoot={configuredRoot} workspaceBoundaryRoot={workspaceBoundaryRoot} projectScopeId={projectScope?.projectId}>
-      <EditorProvider>
-        <CodePageInner projectScope={projectScope} coworkPanel={coworkPanel} filesPlacement={filesPlacement} />
-      </EditorProvider>
-    </ProjectProvider>
+    <CodePageProviders projectScope={projectScope}>
+      <CodePageContent projectScope={projectScope} coworkPanel={coworkPanel} filesPlacement={filesPlacement} />
+    </CodePageProviders>
   );
 }

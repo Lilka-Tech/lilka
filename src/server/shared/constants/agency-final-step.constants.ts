@@ -2,9 +2,11 @@ export const AGENCY_FINAL_STEP_NAME = 'Finalizado';
 
 export const AGENCY_FAIL_STEP_NAME = 'Falha';
 
-export const AGENCY_FINAL_STEP_ORDER = 9999;
+export const AGENCY_FINAL_STEP_ORDER = 2_147_483_646;
 
-export const AGENCY_FAIL_STEP_ORDER = 9998;
+export const AGENCY_FAIL_STEP_ORDER = 2_147_483_647;
+
+export const AGENCY_MAX_EXECUTABLE_STEP_ORDER = AGENCY_FINAL_STEP_ORDER - 1;
 
 export const AGENCY_OUTCOME_LABELS = ['cancelado', 'concluído', 'falha'] as const;
 

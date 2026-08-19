@@ -3,11 +3,12 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { ActionMenu } from '@/client/lilka/features/chat/components/ActionMenu/ActionMenu';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { appModePath } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 
-type ProfileMenuAction = 'login' | 'notifications' | 'logout';
+type ProfileMenuAction = 'login' | 'notifications' | 'toggle-low-memory' | 'logout';
 
 function userInitials(name: string | undefined, email: string | undefined): string {
   const source = name?.trim() || email?.trim() || '?';
@@ -22,11 +23,17 @@ export function ElectronProfileMenu() {
   const navigate = useNavigate();
   const { setMode } = useAppMode();
   const { isAuthenticated, user, logout } = useAuth();
+  const { preferences, updatePreferences } = useWorkspacePreferences();
 
   const displayName = user && 'name' in user ? user.name : undefined;
   const displayEmail = user && 'email' in user ? user.email : undefined;
 
   const items = [
+    {
+      action: 'toggle-low-memory' as const,
+      label: preferences.lowMemoryMode ? 'Desativar modo de baixo consumo' : 'Ativar modo de baixo consumo',
+      icon: <Icon name={preferences.lowMemoryMode ? 'Check' : 'Activity'} size="sm" style={{ width: 14, height: 14 }} />,
+    },
     {
       action: 'notifications' as const,
       label: 'Notificações',
@@ -65,6 +72,10 @@ export function ElectronProfileMenu() {
     if (action === 'notifications') {
       setMode('inbox');
       navigate(appModePath('inbox'));
+      return;
+    }
+    if (action === 'toggle-low-memory') {
+      updatePreferences({ lowMemoryMode: !preferences.lowMemoryMode });
       return;
     }
     await logout();

@@ -20,12 +20,14 @@ describe('UpdateTriggerUseCase', () => {
     const useCase = new UpdateTriggerUseCase(
       loggerStub,
       {
+        findByProjectAndId: async () => ({ id: 't-1', projectId: 'p-1' }),
         update: async () => updatedTrigger,
       } as any,
       triggerRuntimeNotifier,
+      { assertTargets: async () => {}, targetPatch: (data: unknown) => data } as any,
     );
 
-    const result = await useCase.execute({ id: 't-1', filePattern: '.*\\.ts' });
+    const result = await useCase.execute({ projectId: 'p-1', id: 't-1', filePattern: '.*\\.ts' });
     expect(result).toBe(updatedTrigger as any);
     expect(notifiedUpdated).toBe(true);
   });
@@ -44,12 +46,14 @@ describe('UpdateTriggerUseCase', () => {
     const useCase = new UpdateTriggerUseCase(
       loggerStub,
       {
+        findByProjectAndId: async () => null,
         update: async () => null,
       } as any,
       triggerRuntimeNotifier,
+      { assertTargets: async () => {}, targetPatch: (data: unknown) => data } as any,
     );
 
-    const result = await useCase.execute({ id: 'missing' });
+    const result = await useCase.execute({ projectId: 'p-1', id: 'missing' });
     expect(result).toBeNull();
     expect(notifiedUpdated).toBe(false);
   });

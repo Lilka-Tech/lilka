@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
 
 export interface AgencyDagViewProps {
   steps: StepResponse[];
@@ -179,7 +180,13 @@ function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes
       componentOf.set(memberId, components.length);
       component.push(memberId);
     } while (memberId !== id);
-    components.push(component.sort((left, right) => (byId.get(left)?.order ?? 0) - (byId.get(right)?.order ?? 0)));
+    components.push(
+      component.sort((left, right) => {
+        const leftStep = byId.get(left);
+        const rightStep = byId.get(right);
+        return leftStep && rightStep ? compareAgencySteps(leftStep, rightStep) : left.localeCompare(right);
+      }),
+    );
   };
   for (const step of visibleSteps) if (!discovery.has(step.id)) visit(step.id);
 
@@ -199,7 +206,11 @@ function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes
   const componentQueue = components
     .map((_, index) => index)
     .filter((index) => (componentIncoming.get(index) ?? 0) === 0)
-    .sort((left, right) => (byId.get(components[left][0])?.order ?? 0) - (byId.get(components[right][0])?.order ?? 0));
+    .sort((left, right) => {
+      const leftStep = byId.get(components[left][0]);
+      const rightStep = byId.get(components[right][0]);
+      return leftStep && rightStep ? compareAgencySteps(leftStep, rightStep) : left - right;
+    });
   for (const index of componentQueue) componentLayer.set(index, 0);
   for (let index = 0; index < componentQueue.length; index += 1) {
     const componentIndex = componentQueue[index];
@@ -232,7 +243,7 @@ function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes
         if (parents.length === 0) return step.order;
         return parents.reduce((sum, parent) => sum + (previousRanks.get(parent.id) ?? parent.order), 0) / parents.length;
       };
-      return parentRank(left) - parentRank(right) || left.order - right.order || left.name.localeCompare(right.name);
+      return parentRank(left) - parentRank(right) || compareAgencySteps(left, right) || left.name.localeCompare(right.name);
     });
     layerSteps.forEach((step, index) => {
       ranks.set(step.id, index);

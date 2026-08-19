@@ -34,6 +34,19 @@ function session(partial: Partial<BrowseSessionEntity>): BrowseSessionEntity {
 }
 
 describe('browse session use-cases', () => {
+  it('defaults the interval while keeping refresh opt-in omitted for the repository default', async () => {
+    const repository = {
+      create: mock(async (input) => session({ ...input, id: 'created' })),
+    };
+    const useCase = new CreateBrowseSessionUseCase(repository as any, new BrowseSessionNameService(), createPinoLoggerMock() as any);
+
+    await useCase.execute({ name: 'Sem refresh', scope: 'user' });
+
+    const createdInput = repository.create.mock.calls[0]?.[0];
+    expect(createdInput).toEqual(expect.objectContaining({ name: 'Sem refresh', scope: 'user', refreshIntervalMinutes: 30 }));
+    expect(createdInput).not.toHaveProperty('refreshEnabled');
+  });
+
   it('creates a scoped session with deterministic cli session name', async () => {
     const repository = {
       create: mock(async (input) => session({ ...input, id: 'created' })),

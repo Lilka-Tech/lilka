@@ -1,8 +1,13 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
 import { ModelsModule } from '../models/models.module';
+import { ProjectsModule } from '../projects/projects.module';
+import { StepEntity } from '../steps/domain/entities/step.entity';
 import { StepsModule } from '../steps/steps.module';
+import { TaskEntity } from '../tasks/domain/entities/task.entity';
+import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
 import { TriggersModule } from '../triggers/triggers.module';
 import { AgencyCoreModule } from './agencies-core.module';
 import { AgencyVersionContract } from './domain/contracts/agency-version.contract';
@@ -19,7 +24,16 @@ import { AgencyVersionAdapter } from './outbound/adapters/agency-version.adapter
 import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
 
 @Module({
-  imports: [AgencyCoreModule, AgencyVersionsModule, AgentsModule, ModelsModule, StepsModule, TriggersModule],
+  imports: [
+    TypeOrmModule.forFeature([StepEntity, TaskEntity, TriggerEntity]),
+    AgencyCoreModule,
+    AgencyVersionsModule,
+    AgentsModule,
+    ModelsModule,
+    StepsModule,
+    TriggersModule,
+    forwardRef(() => ProjectsModule),
+  ],
   providers: [
     AgencyRouter,
     QueryAgenciesUseCase,
@@ -45,6 +59,7 @@ import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
     UpdateAgencyUseCase,
     DeleteAgencyUseCase,
     CopyAgencyToProjectUseCase,
+    SystemAgenciesSeed,
   ],
 })
 export class AgencyModule {}

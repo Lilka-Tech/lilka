@@ -136,6 +136,33 @@ describe('ExecutionTraceService', () => {
     expect(tasks.rows[0].debugTraceId).toBe(second?.id);
   });
 
+  it('rotates the execution epoch when a new runner attempt starts even if the previous trace was left running', async () => {
+    const projectId = randomUUID();
+    const taskId = randomUUID();
+    const traces = fakeRepository();
+    const tasks = fakeRepository([{ id: taskId, projectId, debugTraceId: null }]);
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      traces as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      tasks as any,
+      fakeRepository([{ id: projectId }]) as any,
+      new TraceRedactionService(),
+    );
+
+    const first = await service.startTask(taskId, 'attempt-1');
+    const idempotent = await service.startTask(taskId, 'attempt-1');
+    const retry = await service.startTask(taskId, 'attempt-2');
+
+    expect(idempotent?.id).toBe(first?.id);
+    expect(retry?.id).not.toBe(first?.id);
+    expect(first?.status).toBe('abandoned');
+    expect(retry?.metadata).toEqual({ executionAttemptId: 'attempt-2' });
+    expect(tasks.rows[0].debugTraceId).toBe(retry?.id);
+  });
+
   it('reconstructs an exact redacted snapshot larger than the inline envelope', async () => {
     const projectId = randomUUID();
     const taskId = randomUUID();

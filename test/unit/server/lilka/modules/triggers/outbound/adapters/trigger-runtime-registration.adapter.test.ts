@@ -37,21 +37,27 @@ describe('TriggerRuntimeRegistrationAdapter', () => {
       update: mock(() => {}),
       unregister: mock(() => {}),
     };
+    const idleTimerRegistry = {
+      register: mock(() => {}),
+      unregister: mock(() => {}),
+    };
 
     const adapter = new TriggerRuntimeRegistrationAdapter(
       createPinoLoggerMock() as any,
-      { execute: async () => [fileWatchTrigger, cronTrigger] } as any,
+      { findAllOwned: async () => [fileWatchTrigger, cronTrigger] } as any,
       watchRegistry as any,
       cronRegistry as any,
+      idleTimerRegistry as any,
+      { assertRunnable: async () => {} } as any,
     );
 
-    return { adapter, watchRegistry, cronRegistry };
+    return { adapter, watchRegistry, cronRegistry, idleTimerRegistry };
   };
 
   it('syncs active triggers on bootstrap', async () => {
     const { adapter, watchRegistry, cronRegistry } = createAdapter();
 
-    await adapter.onApplicationBootstrap();
+    await adapter.syncRuntime();
 
     expect(watchRegistry.register).toHaveBeenCalledWith({
       subscriberId: 't-file',

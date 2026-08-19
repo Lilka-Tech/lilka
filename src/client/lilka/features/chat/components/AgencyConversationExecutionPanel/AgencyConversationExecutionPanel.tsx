@@ -15,8 +15,10 @@ import {
   toShortId,
   toStartedLabel,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
+import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
 
@@ -104,11 +106,16 @@ export function AgencyConversationExecutionPanel({
     },
   );
 
-  const hydratedTask = (taskQuery.data as TaskLike | undefined) ?? activeTask;
+  const queryTask = (taskQuery.data as TaskLike | undefined) ?? activeTask;
   const isTaskLoading = Boolean(resolvedTaskId) && taskQuery.isLoading && !taskQuery.data;
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: queryTask?.id ?? '' }, { enabled: Boolean(queryTask?.id) });
+  const { lines: liveProgressLines, timelineTask } = useLiveTaskProgress<TaskLike>({
+    taskId: resolvedTaskId,
+    enabled: Boolean(resolvedTaskId),
+    subscribe: Boolean(resolvedTaskId),
+  });
+  const hydratedTask = timelineTask ?? queryTask;
   const taskStatus = hydratedTask ? mapTaskStatus(hydratedTask.status) : null;
-
-  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: hydratedTask?.id ?? '' }, { enabled: Boolean(hydratedTask?.id) });
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agentMap = useMemo(() => {
@@ -174,16 +181,6 @@ export function AgencyConversationExecutionPanel({
                 Ver no kanban
               </Button>
             )}
-            {projectId && hydratedTask.debugTraceId && (
-              <Button
-                variant="ghost"
-                size="sm"
-                leftIcon={<Icon name="Console" size="sm" />}
-                onClick={() => navigate(`/projects/${projectId}/debug/runs/${hydratedTask.debugTraceId}`)}
-              >
-                Abrir debug
-              </Button>
-            )}
             {canCancel && (
               <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => cancelTask(hydratedTask.id)}>
                 <Icon name="X" size="sm" /> Cancelar
@@ -227,6 +224,15 @@ export function AgencyConversationExecutionPanel({
       </div>
 
       <div style={panelBodyStyle}>
+        {(liveProgressLines.length > 0 || hydratedTask.status === 'running' || hydratedTask.status === 'pending') && (
+          <div>
+            <div style={sectionTitleStyle}>Execução em tempo real</div>
+            <LiveProgress
+              lines={liveProgressLines}
+              records={historyRecords.map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
+            />
+          </div>
+        )}
         <div>
           <div style={sectionTitleStyle}>Histórico cronológico</div>
           <TaskExecutionHistory

@@ -6,6 +6,7 @@ const streamTextMock = mock((_input: Record<string, unknown>) => ({
 }));
 
 mock.module('ai', () => ({
+  modelMessageSchema: { safeParse: () => ({ success: true }) },
   stepCountIs: (count: number) => ({ kind: 'step-count-is', count }),
   streamText: streamTextMock,
 }));
@@ -25,11 +26,17 @@ describe('AiStreamMapper buildStreamResult', () => {
 
     expect(streamTextMock).toHaveBeenCalledTimes(1);
     const call = streamTextMock.mock.calls[0]?.[0] as {
-      stopWhen?: { kind: string; count: number };
+      stopWhen?: Array<{ kind?: string; count?: number } | ((input: unknown) => boolean)>;
       experimental_continueSteps?: boolean;
       maxSteps?: number;
     };
-    expect(call.stopWhen).toEqual({ kind: 'step-count-is', count: MAX_AGENT_STREAM_STEPS });
+    expect(call.stopWhen).toBeArray();
+    expect(call.stopWhen?.[0]).toEqual({ kind: 'step-count-is', count: MAX_AGENT_STREAM_STEPS });
+    expect(call.stopWhen).toHaveLength(2);
+    expect(call.stopWhen?.[1]).toBeInstanceOf(Function);
+    const terminalStop = call.stopWhen?.[1] as (input: unknown) => boolean;
+    expect(terminalStop({ steps: [{ toolResults: [{ toolName: 'finish_task_with_status', output: { success: false } }] }] })).toBe(false);
+    expect(terminalStop({ steps: [{ toolResults: [{ toolName: 'finish_task_with_status', output: { success: true } }] }] })).toBe(true);
     expect(call.experimental_continueSteps).toBeUndefined();
     expect(call.maxSteps).toBeUndefined();
     expect(MAX_AGENT_STREAM_STEPS).toBe(1_000);

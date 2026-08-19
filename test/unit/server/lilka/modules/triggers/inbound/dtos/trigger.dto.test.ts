@@ -4,6 +4,7 @@ import { CreateTriggerSchema, UpdateTriggerSchema } from '@/server/lilka/trigger
 describe('Trigger DTOs', () => {
   it('validates CreateTriggerSchema with file-watch type', () => {
     const result = CreateTriggerSchema.safeParse({
+      projectId: '550e8400-e29b-41d4-a716-446655440001',
       type: 'file-watch' as any,
       folderPath: '/watch/dir',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
@@ -13,6 +14,7 @@ describe('Trigger DTOs', () => {
 
   it('validates CreateTriggerSchema with cron type', () => {
     const result = CreateTriggerSchema.safeParse({
+      projectId: '550e8400-e29b-41d4-a716-446655440001',
       type: 'cron' as any,
       cronExpression: '0 * * * *',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
@@ -22,6 +24,7 @@ describe('Trigger DTOs', () => {
 
   it('validates UpdateTriggerSchema', () => {
     const result = UpdateTriggerSchema.safeParse({
+      projectId: '550e8400-e29b-41d4-a716-446655440001',
       id: '550e8400-e29b-41d4-a716-446655440000',
       isActive: false,
     });

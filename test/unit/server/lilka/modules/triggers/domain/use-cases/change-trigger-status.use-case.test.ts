@@ -28,10 +28,11 @@ describe('ChangeTriggerStatusUseCase', () => {
       } as any,
       triggerRuntimeNotifier,
       { execute: async () => trigger } as any,
+      { assertRunnable: async () => {} } as any,
     );
 
-    await useCase.execute('t-1', true);
-    expect(updatePayload).toEqual({ id: 't-1', isActive: true });
+    await useCase.execute('p-1', 't-1', true);
+    expect(updatePayload).toEqual({ projectId: 'p-1', id: 't-1', isActive: true });
     expect(notifiedUpdated).toBe(true);
   });
 
@@ -58,10 +59,29 @@ describe('ChangeTriggerStatusUseCase', () => {
       } as any,
       triggerRuntimeNotifier,
       { execute: async () => trigger } as any,
+      { assertRunnable: async () => {} } as any,
     );
 
-    await useCase.execute('t-1', false);
-    expect(updatePayload).toEqual({ id: 't-1', isActive: false });
+    await useCase.execute('p-1', 't-1', false);
+    expect(updatePayload).toEqual({ projectId: 'p-1', id: 't-1', isActive: false });
     expect(notifiedUpdated).toBe(true);
+  });
+
+  it('revalidates a trigger before activation', async () => {
+    let updated = false;
+    const useCase = new ChangeTriggerStatusUseCase(
+      loggerStub,
+      {
+        update: async () => {
+          updated = true;
+        },
+      } as any,
+      { notifyCreated: () => {}, notifyUpdated: () => {}, notifyDeleted: () => {} },
+      { execute: async () => ({ id: 't-1', projectId: 'p-1', isActive: false }) } as any,
+      { assertRunnable: async () => Promise.reject(new Error('TRIGGER_TARGET_OUT_OF_SCOPE')) } as any,
+    );
+
+    await expect(useCase.execute('p-1', 't-1', true)).rejects.toThrow('TRIGGER_TARGET_OUT_OF_SCOPE');
+    expect(updated).toBe(false);
   });
 });

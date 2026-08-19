@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'bun:test';
+import { AcpProcessManager } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+
+describe('AcpProcessManager', () => {
+  it('kills the spawned ACP process when its execution is aborted', async () => {
+    const abortController = new AbortController();
+    const manager = new AcpProcessManager(createPinoLoggerMock() as any);
+    const acpProcess = manager.spawn({ id: 'agent-1', acpCommand: globalThis.process.execPath, acpArgs: null, acpEnv: null } as any, abortController.signal, {
+      args: JSON.stringify(['-e', 'setInterval(() => {}, 1000)']),
+    });
+
+    abortController.abort();
+
+    expect(acpProcess.child.killed).toBe(true);
+    await new Promise<void>((resolve) => acpProcess.child.once('exit', () => resolve()));
+    expect(acpProcess.child.exitCode !== null || acpProcess.child.signalCode === 'SIGTERM').toBe(true);
+  });
+});

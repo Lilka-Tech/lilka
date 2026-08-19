@@ -26,9 +26,14 @@ export class UpdateTaskUseCase {
         this.logger.warn(`error=Task ${data.id} not found for update`);
       } else {
         if (data.status === TaskStatus.COMPLETED) {
-          this.fireEventTrigger?.execute(TriggerType.TASK_COMPLETE, `Task ${task.id} completed.`).catch(() => {});
-          if (task.agencyId) {
-            this.fireAgencyTaskCompleteTrigger?.execute(task.agencyId, `Task ${task.id} from agency ${task.agencyId} completed.`).catch(() => {});
+          if (task.projectId)
+            this.fireEventTrigger
+              ?.execute({ type: TriggerType.TASK_COMPLETE, projectId: task.projectId, context: `Task ${task.id} completed.` })
+              .catch(() => {});
+          if (task.projectId && task.agencyId) {
+            this.fireAgencyTaskCompleteTrigger
+              ?.execute(task.projectId, task.agencyId, `Task ${task.id} from agency ${task.agencyId} completed.`)
+              .catch(() => {});
           }
         }
       }

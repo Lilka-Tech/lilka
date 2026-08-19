@@ -26,11 +26,8 @@ export interface ConfigTabProps {
     saveLabel: string;
     isSaving: boolean;
     saveError?: string | null;
-    duplicatePending: boolean;
-    duplicateError?: string | null;
     isDeleting: boolean;
     onSave: () => void;
-    onDuplicate: () => void;
     onDelete: () => void;
   };
 }
@@ -125,6 +122,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
   // new array/object references from tRPC cache invalidations.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: agent identity intentionally owns the form reset boundary.
   useEffect(() => {
     setName(agent.name ?? '');
     setEmoji(agent.emoji ?? '');
@@ -136,7 +134,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setTopP(agent.topP ?? 0.95);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent.id]);
 
   // --- Model filtering logic (reused for "Adicionar Modelo") ---
@@ -772,15 +769,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               onClick={actions.onSave}
             >
               {actions.saveLabel}
-            </Button>
-            <Button
-              size="sm"
-              leftIcon={<Icon name="Copy" size="sm" />}
-              disabled={actions.duplicatePending}
-              title={actions.duplicateError ?? 'Cria uma cópia editável deste agente'}
-              onClick={actions.onDuplicate}
-            >
-              {actions.duplicatePending ? 'Duplicando agente...' : 'Duplicar agente'}
             </Button>
             <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} disabled={actions.isDeleting} title="Excluir agente" onClick={actions.onDelete}>
               {actions.isDeleting ? 'Excluindo agente...' : 'Excluir agente'}

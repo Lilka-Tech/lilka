@@ -7,6 +7,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { useOptionalAgencyKanban } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
 import { estimateCost } from '@/client/lilka/utils/cost';
@@ -81,7 +82,18 @@ const modeButtonStyle: CSSProperties = {
   overflowWrap: 'anywhere',
 };
 
-export function AgencyTaskCreateForm({
+export function AgencyTaskCreateForm({ ...props }: AgencyTaskCreateFormProps) {
+  const sharedKanban = useOptionalAgencyKanban();
+  if (sharedKanban) return <AgencyTaskCreateFormContent {...props} kanban={sharedKanban} />;
+  return <StandaloneAgencyTaskCreateForm {...props} />;
+}
+
+function StandaloneAgencyTaskCreateForm(props: AgencyTaskCreateFormProps) {
+  const kanban = useAgencyKanban(props.agencyId, { subscribeToVisibleTasks: false });
+  return <AgencyTaskCreateFormContent {...props} kanban={kanban} />;
+}
+
+function AgencyTaskCreateFormContent({
   agencyId,
   projectId,
   repositoryPath,
@@ -93,13 +105,12 @@ export function AgencyTaskCreateForm({
   onLaunchAnimation,
   onCreated,
   onError,
-}: AgencyTaskCreateFormProps) {
+  kanban,
+}: AgencyTaskCreateFormProps & { kanban: ReturnType<typeof useAgencyKanban> }) {
   const isInlineDock = chatDock || inline;
   const formId = useId();
   const utils = trpc.useUtils();
-  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored, refetch } = useAgencyKanban(agencyId, {
-    subscribeToVisibleTasks: false,
-  });
+  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored, refetch, agentOptions } = kanban;
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [startMode, setStartMode] = useState<StartMode>('manual');
@@ -112,8 +123,6 @@ export function AgencyTaskCreateForm({
   const [worktreeCompletionAction, setWorktreeCompletionAction] = useState<WorktreeCompletionAction>('none');
   const [prAgentId, setPrAgentId] = useState('');
 
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
-  const agentOptions = useMemo(() => (agentsQuery.data ?? []) as Array<{ id: string; name: string }>, [agentsQuery.data]);
   const lastStepAgentId = useMemo(() => [...steps].sort((a, b) => a.order - b.order).at(-1)?.agentId ?? '', [steps]);
   const effectivePrAgentId = prAgentId || lastStepAgentId;
 

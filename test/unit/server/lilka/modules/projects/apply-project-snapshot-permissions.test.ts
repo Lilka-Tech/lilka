@@ -3,13 +3,99 @@ import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
-import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 
 describe('ApplyProjectSnapshotUseCase permissions', () => {
-  it('rebuilds only portable MCP and skill permissions for imported agents', async () => {
+  it('reapplies an agent snapshot through its stable mapping without duplicating it', async () => {
+    let creates = 0;
+    let mappedId: string | null = null;
+    const agents = new Map<string, any>();
+    const project: any = { id: projectId, remoteVersion: 1 };
+    const entityRepo = { create: (value: any) => value, save: async (value: any) => value };
+    const agentRepository = {
+      createAgent: async (data: any) => {
+        const agent = { ...data, id: `agent-${++creates}` };
+        agents.set(agent.id, agent);
+        return agent;
+      },
+      findAgentById: async (id: string) => {
+        const agent = agents.get(id);
+        if (!agent) throw new Error('not found');
+        return agent;
+      },
+      updateAgent: async (id: string, data: any) => {
+        const agent = { ...agents.get(id), ...data, id };
+        agents.set(id, agent);
+        return agent;
+      },
+    };
+    const projects = {
+      findById: async () => project,
+      update: async (_id: string, data: any) => Object.assign(project, data),
+    };
+    const refs = {
+      resolveMappedLocalId: async (_project: string, ref: string) => (ref === 'agent:stable' ? mappedId : null),
+      registerMapping: async (input: any) => {
+        if (input.entityType === 'agent') mappedId = input.localId;
+      },
+    };
+    const useCase = new ApplyProjectSnapshotUseCase(
+      { info: () => undefined } as any,
+      projects as any,
+      agentRepository as any,
+      {} as any,
+      {} as any,
+      { upsertScopeSetting: async () => undefined } as any,
+      { execute: async () => ({ id: 'memory' }) } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      refs as any,
+      entityRepo as any,
+      entityRepo as any,
+      entityRepo as any,
+      entityRepo as any,
+      entityRepo as any,
+      entityRepo as any,
+      entityRepo as any,
+      entityRepo as any,
+      entityRepo as any,
+    ) as any;
+    const snapshot = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, name: 'Stable', linkedAgentRefs: ['agent:stable'] },
+      harness: {
+        ...EMPTY_PROJECT_SNAPSHOT.harness,
+        agents: [
+          {
+            ref: 'agent:stable',
+            name: 'Stable agent',
+            description: 'desc',
+            type: AgentType.INTERNAL,
+            toolUseMode: AgentCapabilityMode.DIRECT,
+            skillUseMode: AgentCapabilityMode.DIRECT,
+            mcpUseMode: AgentCapabilityMode.DIRECT,
+            executionSequence: [{ type: 'model', id: '00000000-0000-4000-8000-000000000099' }],
+            mcpRefs: [],
+            skillRefs: [],
+            toolPermissionRefs: [],
+          },
+        ],
+      },
+    };
+
+    await useCase.execute(projectId, snapshot as any);
+    await useCase.execute(projectId, snapshot as any);
+
+    expect(creates).toBe(1);
+    expect(mappedId).toBe('agent-1');
+    expect(agents.get('agent-1')?.scopeProjectId).toBe(projectId);
+    expect(agents.get('agent-1')?.executionSequence).toEqual(snapshot.harness.agents[0]?.executionSequence);
+  });
+
+  it('rejects non-portable internal tool refs before importing portable permissions', async () => {
     const agentUpdates: Array<{ id: string; data: unknown }> = [];
     let createdAgent = 0;
     let createdMcp = 0;
@@ -33,7 +119,7 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
       { createConversation: async () => ({ id: 'conversation-1' }) },
       { createCommand: async (value: any) => ({ ...value, id: 'command-1' }) },
       { create: async () => ({ id: `mcp-${++createdMcp}` }), update: async () => undefined },
-      { registerMapping: async () => undefined },
+      { registerMapping: async () => undefined, resolveMappedLocalId: async () => null },
       entityRepo,
       { create: (value: any) => ({ ...value, id: `skill-${++createdSkill}` }), save: async (value: any) => value },
       entityRepo,
@@ -68,14 +154,7 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
       },
     };
 
-    await useCase.execute(projectId, snapshot);
-
-    expect(agentUpdates).toHaveLength(1);
-    expect(agentUpdates[0]?.data).toEqual({
-      toolCallPermissions: [
-        { kind: ToolCallPermissionKind.MCP, mcpId: 'mcp-1' },
-        { kind: ToolCallPermissionKind.SKILL, skillId: 'skill-1' },
-      ],
-    });
+    await expect(useCase.execute(projectId, snapshot)).rejects.toThrow('Snapshot internal tool permission ref is not portable');
+    expect(agentUpdates).toHaveLength(0);
   });
 });

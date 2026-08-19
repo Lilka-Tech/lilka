@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { ProjectSyncMappingEntity } from '../../domain/entities/project-sync-mapping.entity';
 import { ProjectSyncMappingRepository, type UpsertProjectSyncMappingInput } from '../../domain/repositories/project-sync-mapping.repository';
 
@@ -49,6 +49,27 @@ export class TypeOrmProjectSyncMappingRepository extends ProjectSyncMappingRepos
         remoteRef: input.remoteRef ?? null,
       }),
     );
+  }
+
+  async reserve(input: UpsertProjectSyncMappingInput & { ownerToken: string }): Promise<{ acquired: boolean; localId: string | null }> {
+    await this.repo
+      .createQueryBuilder()
+      .insert()
+      .values({
+        projectId: input.projectId,
+        entityType: input.entityType,
+        harnessRef: input.harnessRef,
+        localId: null,
+        remoteRef: `pending:${input.ownerToken}`,
+      })
+      .orIgnore()
+      .execute();
+    const row = await this.findByHarnessRef(input.projectId, input.harnessRef);
+    return { acquired: row?.remoteRef === `pending:${input.ownerToken}`, localId: row?.localId ?? null };
+  }
+
+  async releaseReservation(projectId: string, harnessRef: string, ownerToken: string): Promise<void> {
+    await this.repo.delete({ projectId, harnessRef, localId: IsNull(), remoteRef: `pending:${ownerToken}` });
   }
 
   async deleteByProjectId(projectId: string): Promise<void> {

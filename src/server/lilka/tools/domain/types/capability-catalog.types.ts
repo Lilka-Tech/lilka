@@ -1,0 +1,37 @@
+import type { ToolParametersSchema } from './tool.types';
+
+export type CapabilityCatalogKind = 'tool' | 'instruction' | 'discovery-proxy' | 'mcp-tool';
+export type CapabilityCatalogOrigin =
+  | 'registry'
+  | 'agency-runtime'
+  | 'skill-runtime'
+  | 'discovery-runtime'
+  | 'subagent-runtime'
+  | 'mcp'
+  | 'execution-runtime'
+  | 'acp';
+export type CapabilityCatalogScope = 'agent' | 'project-workspace' | 'agency-task' | 'subagency' | 'skill' | 'mcp' | 'subagent' | 'system';
+export type CapabilityAvailability = 'available' | 'conditional' | 'unavailable' | 'dynamic' | 'error';
+
+export type CapabilityCatalogItem = {
+  key: string;
+  kind: CapabilityCatalogKind;
+  name: string;
+  description: string;
+  parametersSchema?: ToolParametersSchema;
+  group: { key: string; name: string; icon?: string };
+  origin: CapabilityCatalogOrigin;
+  owner: { type: string; id?: string; name?: string };
+  scopes: CapabilityCatalogScope[];
+  selectable: boolean;
+  selected: boolean;
+  automatic: boolean;
+  availability: CapabilityAvailability;
+  effective: boolean;
+  reasonCode: string;
+  reason: string;
+  effectiveWhen?: string;
+  permission?: { kind: 'tool' | 'skill' | 'mcp'; id: string };
+  protocolEffect?: 'native-tool' | 'fs' | 'terminal' | 'ignored';
+  dynamicState?: 'not-requested' | 'cached' | 'connected' | 'disconnected' | 'failed';
+};

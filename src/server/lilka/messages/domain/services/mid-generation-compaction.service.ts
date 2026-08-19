@@ -67,7 +67,6 @@ export class MidGenerationCompactionService {
     const retainedCount = this.computeRetainedStepCount(steps, contextWindow);
     const stepsToCompact = steps.slice(0, steps.length - retainedCount);
     const retainedSteps = steps.slice(steps.length - retainedCount);
-    await this.persistCompactionSources(input, steps);
 
     const stepsText = this.formatStepsForSummary(stepsToCompact);
     const userPrompt = [
@@ -155,6 +154,10 @@ export class MidGenerationCompactionService {
       modelMetadata: input.modelMetadata,
       policyVersion: 'mid-generation-compaction/v1',
       traceId: trace?.id ?? null,
+      sources: [
+        ...sourceReferences.map((sourcePartId) => ({ disposition: 'compacted' as const, sourcePartId })),
+        ...retainedSourceReferences.map((sourcePartId) => ({ disposition: 'retained' as const, sourcePartId })),
+      ],
       failure,
     });
     await this.executionTraces.appendTaskEvent(input.taskId, {
@@ -195,6 +198,10 @@ export class MidGenerationCompactionService {
       modelMetadata: input.modelMetadata,
       policyVersion: 'mid-generation-compaction/v1',
       traceId: trace?.id ?? null,
+      sources: [
+        ...sourceReferences.map((sourcePartId) => ({ disposition: 'compacted' as const, sourcePartId })),
+        ...retainedSourceReferences.map((sourcePartId) => ({ disposition: 'retained' as const, sourcePartId })),
+      ],
     });
 
     await this.executionTraces.appendTaskEvent(input.taskId, {
@@ -229,13 +236,6 @@ export class MidGenerationCompactionService {
 
   private stepReference(step: StoredStreamPart, index: number): string {
     return traceSourceReference(step, index);
-  }
-
-  private async persistCompactionSources(input: MidGenerationCompactionInput, steps: StoredStreamPart[]): Promise<void> {
-    if (!input.taskId || typeof this.executionTraces.recordGenerationPart !== 'function') return;
-    for (const [index, step] of steps.entries()) {
-      await this.executionTraces.recordGenerationPart(input.taskId, input.stepId, step, this.stepReference(step, index));
-    }
   }
 
   private idempotencyKey(

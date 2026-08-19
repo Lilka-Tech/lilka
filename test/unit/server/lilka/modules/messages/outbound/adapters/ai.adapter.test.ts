@@ -322,6 +322,7 @@ describe('AiAdapter', () => {
         provider: { name: 'lmstudio', baseUrl: 'http://127.0.0.1:1234/v1', apiKey: 'secret-not-in-envelope' },
       },
       taskId: 'task-1',
+      modelCallId: 'journal-call-1',
       onContextReady: (snapshot) => {
         context = snapshot;
       },
@@ -355,8 +356,10 @@ describe('AiAdapter', () => {
       parameters: { type: 'object', required: ['path'] },
     });
     expect(JSON.stringify(context)).not.toContain('secret-not-in-envelope');
-    expect(parts).toContainEqual({ type: 'tool-call', reference: 'stream:tool-call:call-1', attempt: 1 });
-    expect(parts).toContainEqual({ type: 'tool-error', reference: 'stream:tool-error:call-1', attempt: 1 });
+    const modelCallId = (context as any).modelCallId;
+    expect(modelCallId).toBe('journal-call-1');
+    expect(parts).toContainEqual({ type: 'tool-call', reference: `${modelCallId}:stream:tool-call:call-1`, attempt: 1 });
+    expect(parts).toContainEqual({ type: 'tool-error', reference: `${modelCallId}:stream:tool-error:call-1`, attempt: 1 });
   });
 
   it('includes persisted reasoning from assistant stream parts in continuation history', async () => {

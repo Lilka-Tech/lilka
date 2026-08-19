@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { ProjectAgencyLinkContract } from '../agencies/domain/contracts/project-agency-link.contract';
+import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
 import { ProjectLinkContract } from '../agents/domain/contracts/project-link.contract';
 import { BrowseSessionEntity } from '../browse-sessions/domain/entities/browse-session.entity';
@@ -26,6 +27,7 @@ import { TaskRevisionEntity } from '../workspace-lineages/domain/entities/task-r
 import { AgencyLookupContract } from './domain/contracts/agency-lookup.contract';
 import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
 import { ConversationProjectContract } from './domain/contracts/conversation-project.contract';
+import { ProjectSnapshotUnitOfWorkContract } from './domain/contracts/project-snapshot-unit-of-work.contract';
 import { ProjectEntity } from './domain/entities/project.entity';
 import { ProjectSyncMappingEntity } from './domain/entities/project-sync-mapping.entity';
 import { ProjectRepository } from './domain/repositories/project.repository';
@@ -56,6 +58,7 @@ import { AgentLookupAdapter } from './outbound/adapters/agent-lookup.adapter';
 import { AgentProjectLinkAdapter } from './outbound/adapters/agent-project-link.adapter';
 import { ConversationProjectAdapter } from './outbound/adapters/conversation-project.adapter';
 import { ProjectRepositoryAdapter } from './outbound/adapters/project.repository.adapter';
+import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from './outbound/adapters/typeorm-project-snapshot-unit-of-work.adapter';
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
 
@@ -77,6 +80,7 @@ import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphan
       SkillFileEntity,
     ]),
     forwardRef(() => AgencyCoreModule),
+    AgencyVersionsModule,
     forwardRef(() => AgentsModule),
     ConversationsModule,
     CommandsModule,
@@ -91,10 +95,12 @@ import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphan
     ProjectRouter,
     { provide: ProjectRepository, useClass: ProjectRepositoryAdapter },
     { provide: ProjectSyncMappingRepository, useClass: TypeOrmProjectSyncMappingRepository },
+    { provide: ProjectSnapshotUnitOfWorkContract, useClass: TypeOrmProjectSnapshotUnitOfWorkAdapter },
     HarnessRefResolverService,
     CreateProjectUseCase,
     EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
+    EnsureDefaultProjectUseCase,
     QueryProjectByIdUseCase,
     UpdateProjectUseCase,
     DeleteProjectUseCase,
@@ -119,6 +125,9 @@ import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphan
   ],
   exports: [
     ProjectRepository,
+    HarnessRefResolverService,
+    ProjectSnapshotUnitOfWorkContract,
+    EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
     CreateProjectUseCase,
     UpdateProjectUseCase,
@@ -132,6 +141,7 @@ import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphan
     ImportRemoteProjectsUseCase,
     ProjectAgencyLinkContract,
     ProjectLinkContract,
+    AssignOrphansToDefaultProjectSeed,
   ],
 })
 export class ProjectsModule {}

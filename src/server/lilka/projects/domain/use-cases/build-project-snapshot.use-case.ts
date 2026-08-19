@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
+import { AgencyVersionRepository } from '@/server/lilka/agency-versions/domain/repositories/agency-version.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { BrowseSessionEntity } from '@/server/lilka/browse-sessions/domain/entities/browse-session.entity';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
@@ -56,6 +57,7 @@ export class BuildProjectSnapshotUseCase {
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
     @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
+    @Optional() private readonly agencyVersionRepository?: AgencyVersionRepository,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
@@ -94,6 +96,7 @@ export class BuildProjectSnapshotUseCase {
           toolUseMode: agent.toolUseMode,
           skillUseMode: agent.skillUseMode,
           mcpUseMode: agent.mcpUseMode,
+          toolExecutionMode: agent.toolExecutionMode,
           modelRequirement: agent.model
             ? {
                 displayName: agent.model.name,
@@ -135,6 +138,7 @@ export class BuildProjectSnapshotUseCase {
         const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'agency', agency.id);
         agencyRefs.set(agency.id, ref);
         const detailed = await this.agencyRepository.findById(agency.id);
+        const versions = (await this.agencyVersionRepository?.findVersionsByAgency(agency.id)) ?? [];
         const stepRefs = new Map((detailed.steps ?? []).map((s) => [s.id, buildHarnessRef('tool', s.id)]));
         return {
           ref,
@@ -142,6 +146,11 @@ export class BuildProjectSnapshotUseCase {
           description: detailed.description,
           emoji: detailed.emoji ?? null,
           outputFormat: detailed.outputFormat,
+          versions: versions.map((version) => ({
+            version: version.version,
+            snapshotJson: sanitizeObject(version.snapshotJson as Record<string, unknown>) ?? {},
+            isCurrent: version.isCurrent,
+          })),
           steps: (detailed.steps ?? []).map((s) => ({
             ref: stepRefs.get(s.id) ?? buildHarnessRef('tool', s.id),
             name: s.name,
@@ -297,20 +306,25 @@ export class BuildProjectSnapshotUseCase {
         sources: r.sources ?? [],
         createdAt: r.createdAt.toISOString(),
       })),
-      triggers: (await this.triggers.find())
-        .filter((t) => t.projectId === projectId || (t.agencyId && agencyRefs.has(t.agencyId)) || (t.agentId && agentRefs.has(t.agentId)))
-        .map((t) => ({
-          ref: buildHarnessRef('tool', t.id),
-          type: t.type,
-          name: t.name,
-          agencyRef: t.agencyId ? (agencyRefs.get(t.agencyId) ?? null) : null,
-          agentRef: t.agentId ? (agentRefs.get(t.agentId) ?? null) : null,
-          isActive: t.isActive,
-          filePattern: relativePattern(t.filePattern),
-          cronExpression: t.cronExpression,
-          timezone: t.timezone,
-          resumePrompt: t.resumePrompt,
-        })),
+      triggers: (await this.triggers.find({ where: { projectId } })).map((t) => ({
+        ref: buildHarnessRef('tool', t.id),
+        type: t.type,
+        name: t.name,
+        agencyRef: t.agencyId ? (agencyRefs.get(t.agencyId) ?? null) : null,
+        agentRef: t.agentId ? (agentRefs.get(t.agentId) ?? null) : null,
+        sourceAgencyRef: t.sourceAgencyId ? (agencyRefs.get(t.sourceAgencyId) ?? null) : null,
+        conversationRef: t.conversationId ? buildHarnessRef('conversation', t.conversationId) : null,
+        isActive: t.isActive,
+        folderPath: t.folderPath,
+        watchForAdditions: t.watchForAdditions,
+        watchForModifications: t.watchForModifications,
+        filePattern: relativePattern(t.filePattern),
+        cronExpression: t.cronExpression,
+        timezone: t.timezone,
+        resumePrompt: t.resumePrompt,
+        runOnce: t.runOnce,
+        idleDuration: t.idleDuration,
+      })),
       improvements: (await this.improvements.find())
         .filter((i) => i.projectId === projectId || (i.targetId && (agentRefs.has(i.targetId) || agencyRefs.has(i.targetId))))
         .map((i) => ({

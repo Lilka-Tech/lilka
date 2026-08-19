@@ -71,6 +71,12 @@ const GROUPS = [
     icon: 'file-text',
   },
   { name: 'Subagent', slug: 'subagent', description: 'Tools injected only for subagent execution contexts', icon: 'users' },
+  {
+    name: 'Code Mode',
+    slug: 'code_mode',
+    description: 'Code execution sandbox — run JS/Python and render HTML inline.',
+    icon: 'play',
+  },
 ];
 
 @Injectable()

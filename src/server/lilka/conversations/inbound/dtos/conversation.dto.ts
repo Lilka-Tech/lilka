@@ -93,6 +93,11 @@ export const CreateConversationSchema = z.object({
   targetName: z.string().nullable().optional(),
   projectId: UuidSchema.optional(),
   linkedTaskId: UuidSchema.optional(),
+  baselineSha: z
+    .string()
+    .regex(/^[0-9a-f]{7,64}$/i, 'Must be a valid git SHA')
+    .nullable()
+    .optional(),
 });
 
 export const UpdateConversationSchema = z.object({
@@ -102,6 +107,11 @@ export const UpdateConversationSchema = z.object({
   targetName: z.string().nullable().optional(),
   projectId: UuidSchema.nullable().optional(),
   linkedTaskId: UuidSchema.nullable().optional(),
+  baselineSha: z
+    .string()
+    .regex(/^[0-9a-f]{7,64}$/i, 'Must be a valid git SHA')
+    .nullable()
+    .optional(),
   archived: z.boolean().optional(),
 });
 
@@ -128,6 +138,7 @@ export const ConversationListItemResponseSchema = z.object({
   archived: z.boolean().optional(),
   projectId: z.string().nullable().optional(),
   linkedTaskId: z.string().nullable().optional(),
+  baselineSha: z.string().nullable().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

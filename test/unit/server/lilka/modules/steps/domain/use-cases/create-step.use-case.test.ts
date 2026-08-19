@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { StepReferenceValidator } from '@/server/lilka/steps/domain/validators/step-reference.validator';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -25,7 +26,7 @@ function createUseCase(stepsMap: Record<string, any>, options: { agencies?: Reco
       return agent;
     },
   } as any;
-  const referenceValidator = new StepReferenceValidator(makeLogger(), mockRepo, agencyRepo, agentRepo);
+  const referenceValidator = new StepReferenceValidator(makeLogger(), mockRepo, agencyRepo, agentRepo, new AgencyStepOrderService());
   return new CreateStepUseCase(makeLogger(), mockRepo, referenceValidator);
 }
 
@@ -82,6 +83,28 @@ describe('CreateStepUseCase validations', () => {
       agencyId: 'a1',
       name: 'Regular Step',
     });
+
+    expect(result.order).toBe(3);
+  });
+
+  it('ignores terminal destinations when appending a root step', async () => {
+    const useCase = createUseCase({
+      final: { id: 'final', name: 'Finalizado', stepKind: 'final', order: 9999, agencyId: 'a1', parentId: null },
+      fail: { id: 'fail', name: 'Falha', stepKind: 'fail', order: 10000, agencyId: 'a1', parentId: null },
+    });
+
+    const result = await useCase.execute({ agencyId: 'a1', name: 'First executable step' });
+
+    expect(result.order).toBe(0);
+  });
+
+  it('appends after executable siblings even when terminal orders are larger', async () => {
+    const useCase = createUseCase({
+      s1: { id: 's1', name: 'Executor', stepKind: 'normal', order: 2, agencyId: 'a1', parentId: null },
+      final: { id: 'final', name: 'Finalizado', stepKind: 'final', order: 9999, agencyId: 'a1', parentId: null },
+    });
+
+    const result = await useCase.execute({ agencyId: 'a1', name: 'Reviewer' });
 
     expect(result.order).toBe(3);
   });

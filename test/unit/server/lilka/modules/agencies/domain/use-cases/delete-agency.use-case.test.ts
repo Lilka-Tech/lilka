@@ -15,9 +15,41 @@ describe('DeleteAgencyUseCase', () => {
       },
     } as any;
 
-    const useCase = new DeleteAgencyUseCase(createPinoLoggerMock() as any, repo);
+    const emptyReferences = { find: async () => [] };
+    const useCase = new DeleteAgencyUseCase(createPinoLoggerMock() as any, repo, emptyReferences as any, emptyReferences as any, emptyReferences as any);
     await useCase.execute(agencyId);
 
     expect(deletedId).toBe(agencyId);
+  });
+
+  it('does not unlink or delete when a task still references the agency', async () => {
+    let deletes = 0;
+    let unlinks = 0;
+    const useCase = new DeleteAgencyUseCase(
+      createPinoLoggerMock() as any,
+      { delete: async () => deletes++ } as any,
+      { find: async () => [] } as any,
+      { find: async () => [{ id: 'task-1', projectId: 'project-1' }] } as any,
+      { find: async () => [] } as any,
+      { unlinkAgencyFromAllProjects: async () => unlinks++ } as any,
+    );
+
+    await expect(useCase.execute(agencyId)).rejects.toMatchObject({ response: { code: 'RESOURCE_IN_USE' } });
+    expect(deletes).toBe(0);
+    expect(unlinks).toBe(0);
+  });
+
+  it('blocks deletion when a trigger targets or sources the agency', async () => {
+    let deletes = 0;
+    const useCase = new DeleteAgencyUseCase(
+      createPinoLoggerMock() as any,
+      { delete: async () => deletes++ } as any,
+      { find: async () => [] } as any,
+      { find: async () => [] } as any,
+      { find: async () => [{ id: 'trigger-1', name: 'after task', projectId: 'project-1', agencyId: null, sourceAgencyId: agencyId }] } as any,
+    );
+
+    await expect(useCase.execute(agencyId)).rejects.toMatchObject({ response: { code: 'RESOURCE_IN_USE' } });
+    expect(deletes).toBe(0);
   });
 });

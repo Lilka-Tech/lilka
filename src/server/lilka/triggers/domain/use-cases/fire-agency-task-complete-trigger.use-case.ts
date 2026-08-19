@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
+import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 
 @Injectable()
 export class FireAgencyTaskCompleteTriggerUseCase {
@@ -11,10 +12,11 @@ export class FireAgencyTaskCompleteTriggerUseCase {
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,
+    private readonly triggerScopePolicy: TriggerScopePolicyService,
   ) {}
 
-  async execute(sourceAgencyId: string, context?: string): Promise<void> {
-    const triggers = await this.triggerRepository.findByTypeAndSourceAgency(TriggerType.AGENCY_TASK_COMPLETE, sourceAgencyId);
+  async execute(projectId: string, sourceAgencyId: string, context?: string): Promise<void> {
+    const triggers = await this.triggerRepository.findByProjectTypeAndSourceAgency(projectId, TriggerType.AGENCY_TASK_COMPLETE, sourceAgencyId);
     if (!triggers.length) return;
 
     this.logger.info({ sourceAgencyId, count: triggers.length }, 'Firing agency-task-complete triggers');
@@ -23,6 +25,15 @@ export class FireAgencyTaskCompleteTriggerUseCase {
 
     for (const trigger of triggers) {
       if (!trigger.isActive || !trigger.agencyId) continue;
+      try {
+        await this.triggerScopePolicy.assertRunnable(trigger);
+      } catch (error) {
+        this.logger.warn(
+          { triggerId: trigger.id, projectId, reason: error instanceof Error ? error.message : String(error) },
+          'Skipping stale agency completion trigger',
+        );
+        continue;
+      }
 
       const [task, err] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
       if (err) {

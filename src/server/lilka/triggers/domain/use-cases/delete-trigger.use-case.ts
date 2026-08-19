@@ -13,10 +13,10 @@ export class DeleteTriggerUseCase {
     private readonly triggerRuntimeNotifier: TriggerRuntimeNotifierContract,
   ) {}
 
-  async execute(id: string): Promise<TriggerEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async execute(projectId: string, id: string): Promise<TriggerEntity | null> {
+    this.logger.info(`input=${JSON.stringify({ projectId, id })}`);
     try {
-      const trigger = await this.triggerRepository.remove(id);
+      const trigger = await this.triggerRepository.remove(projectId, id);
       if (!trigger) return null;
       this.triggerRuntimeNotifier.notifyDeleted(trigger);
       this.logger.info(`completed`);

@@ -37,6 +37,7 @@ export class TaskLiveEventService implements OnModuleDestroy {
     this.buffers.delete(taskId);
     this.sequences.delete(taskId);
     this.lastActivity.delete(taskId);
+    this.taskAgencies.delete(taskId);
     this.emitter.removeAllListeners(this.eventName(taskId));
   }
 
@@ -74,12 +75,6 @@ export class TaskLiveEventService implements OnModuleDestroy {
     this.logger.info(`taskId="${taskId}", fromSequence=${fromSequence}`);
     let lastSequence = fromSequence;
 
-    for (const event of this.bufferedEventsAfter(taskId, fromSequence)) {
-      yield event;
-      lastSequence = Math.max(lastSequence, event.sequence);
-      if (this.isTerminal(event)) return;
-    }
-
     const iterator = on(this.emitter, this.eventName(taskId)) as AsyncIterableIterator<[TaskExecutionEvent]>;
     const abortCleanup = () => {
       iterator.return?.();
@@ -88,11 +83,16 @@ export class TaskLiveEventService implements OnModuleDestroy {
     signal?.addEventListener('abort', abortCleanup);
 
     try {
+      for (const event of this.bufferedEventsAfter(taskId, fromSequence)) {
+        if (event.sequence <= lastSequence) continue;
+        yield event;
+        lastSequence = event.sequence;
+      }
+
       for await (const [event] of iterator) {
         if (event.sequence <= lastSequence) continue;
         yield event;
         lastSequence = event.sequence;
-        if (this.isTerminal(event)) break;
       }
     } finally {
       signal?.removeEventListener('abort', abortCleanup);
@@ -105,11 +105,6 @@ export class TaskLiveEventService implements OnModuleDestroy {
     this.logger.info(`agencyId="${agencyId}", fromSequence=${fromSequence}`);
     let lastSequence = fromSequence;
 
-    for (const event of this.agencyBufferedEventsAfter(agencyId, fromSequence)) {
-      yield event;
-      lastSequence = Math.max(lastSequence, event.sequence);
-    }
-
     const iterator = on(this.emitter, this.agencyEventName(agencyId)) as AsyncIterableIterator<[TaskExecutionEvent]>;
     const abortCleanup = () => {
       iterator.return?.();
@@ -117,6 +112,12 @@ export class TaskLiveEventService implements OnModuleDestroy {
     signal?.addEventListener('abort', abortCleanup);
 
     try {
+      for (const event of this.agencyBufferedEventsAfter(agencyId, fromSequence)) {
+        if (event.sequence <= lastSequence) continue;
+        yield event;
+        lastSequence = event.sequence;
+      }
+
       for await (const [event] of iterator) {
         if (event.sequence <= lastSequence) continue;
         yield event;
@@ -186,10 +187,6 @@ export class TaskLiveEventService implements OnModuleDestroy {
     const next = (this.agencySequences.get(agencyId) ?? 0) + 1;
     this.agencySequences.set(agencyId, next);
     return next;
-  }
-
-  private isTerminal(event: TaskExecutionEvent): boolean {
-    return event.kind === 'task.completed' || event.kind === 'task.failed' || event.kind === 'task.cancelled';
   }
 
   private eventName(taskId: string): string {

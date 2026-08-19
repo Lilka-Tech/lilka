@@ -6,6 +6,7 @@ import { AgentsModule } from '../agents/agents.module';
 import { StepEntity } from './domain/entities/step.entity';
 import { StepRepository } from './domain/repositories/step.repository';
 import { AgencyFinalStepService } from './domain/services/agency-final-step.service';
+import { AgencyStepOrderService } from './domain/services/agency-step-order.service';
 import { ParallelStepTopologyService } from './domain/services/parallel-step-topology.service';
 import { SequentialAgencyFlowService } from './domain/services/sequential-agency-flow.service';
 import { ApplyModelConfigToAgencyAgentsUseCase } from './domain/use-cases/apply-model-config-to-agency-agents.use-case';
@@ -19,6 +20,7 @@ import { StepReferenceValidator } from './domain/validators/step-reference.valid
 import { StepRouter } from './inbound/routers/step.router';
 
 import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapter';
+import { AgencyStepOrderMigrationSeed } from './outbound/seed/agency-step-order-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([StepEntity]), forwardRef(() => AgencyCoreModule), forwardRef(() => AgentsModule)],
@@ -26,6 +28,7 @@ import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapt
     StepRouter,
     { provide: StepRepository, useClass: StepRepositoryAdapter },
     AgencyFinalStepService,
+    AgencyStepOrderService,
     ParallelStepTopologyService,
     SequentialAgencyFlowService,
     StepReferenceValidator,
@@ -36,6 +39,7 @@ import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapt
     UpdateStepUseCase,
     DeleteStepUseCase,
     ApplyModelConfigToAgencyAgentsUseCase,
+    AgencyStepOrderMigrationSeed,
   ],
   exports: [
     QueryStepByIdUseCase,
@@ -46,6 +50,7 @@ import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapt
     StepRepository,
     ApplyModelConfigToAgencyAgentsUseCase,
     AgencyFinalStepService,
+    AgencyStepOrderService,
     SequentialAgencyFlowService,
   ],
 })

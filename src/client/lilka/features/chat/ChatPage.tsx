@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import lilkaLogo from '@/client/lilka/assets/lilka-logo.png';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
@@ -9,6 +9,7 @@ import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toa
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
+import { ConversationDebugger } from '@/client/lilka/features/conversation-debugger';
 import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
@@ -20,16 +21,20 @@ import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
+import { ChangesPanel, type CommentKey, type CommentsMap } from './components/ChangesPanel';
 import { type ChatAction, ChatActionsMenu } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment } from './components/ChatComposer';
 import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/ChatContextNav';
 import { ChatSidebar } from './components/ChatSidebar';
+import { FeedbackDialog } from './components/FeedbackDialog';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
 import { pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
+import { useConversationChanges } from './hooks/useConversationChanges';
 import { uploadAttachments } from './uploadAttachments';
 
 const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0 bg-bg';
@@ -456,6 +461,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
           onDraftValueChange={(text) => setDraft('new', text, getDraft('new').attachments)}
           draftAttachments={getDraft('new').attachments}
           onDraftAttachmentsChange={(attachments) => setDraft('new', getDraft('new').text, attachments)}
+          projectScope={projectScope}
         />
       );
     }
@@ -595,6 +601,7 @@ function ActiveChatPane({
   const acpProvider = selectedAssistant && isAcpAgent(selectedAssistant as ChatAgent) ? ((selectedAssistant as ChatAgent).acpProvider ?? null) : null;
   const warmAgentId = selectedAssistant?.id ?? null;
   const projectId = projectScope?.projectId ?? conversation.projectId ?? null;
+  const [debugOpen, setDebugOpen] = useState(false);
   const workspaceCwd = projectScope?.project.localFolderPath ?? undefined;
   const acpWarm = useAcpWarmSession({
     projectId,
@@ -608,6 +615,7 @@ function ActiveChatPane({
     agentId: conversation.kind === ConversationKind.AGENT ? selectedAssistant?.id : conversationTargetId,
     warmSessionId: acpWarm.warmSessionId,
     taskId,
+    context: workspaceCwd ? { currentPath: workspaceCwd } : undefined,
   });
   const canManageAgent = conversation.kind === ConversationKind.AGENT && agent ? !isBuiltInChatAgent(agent) : false;
   const promptFileCandidates = useRootPromptFileCandidates('code', {
@@ -659,6 +667,10 @@ function ActiveChatPane({
   }, [conversation.id, isLoading, onInitialSendConsumed, pendingInitialSend, send, streaming]);
 
   const handleMenuAction = (action: ChatAction) => {
+    if (action === 'inspect') {
+      setDebugOpen((value) => !value);
+      return;
+    }
     if (action === 'manage-agent') {
       if (conversationTargetId) onManageAgent(conversationTargetId);
       return;
@@ -696,22 +708,285 @@ function ActiveChatPane({
             flexShrink: 0,
           }}
         >
-          <ChatActionsMenu onAction={handleMenuAction} canManageAgent={false} />
+          <ChatActionsMenu onAction={handleMenuAction} canManageAgent={false} canInspect={Boolean(projectId)} />
         </div>
-        <AgencyConversationExecutionPanel
-          agencyId={conversationTargetId}
-          agencyName={resolvedTargetName}
-          linkedTaskId={resolvedLinkedTaskId}
-          conversationTitle={conversation.title}
-          conversationCreatedAt={conversation.createdAt}
-          projectId={projectScope?.projectId ?? null}
-        />
+        {debugOpen && projectId && (
+          <div style={{ minHeight: 0, flex: 1, padding: '0 12px 12px' }}>
+            <ConversationDebugger projectId={projectId} conversationId={conversation.id} onClose={() => setDebugOpen(false)} />
+          </div>
+        )}
+        {!debugOpen && (
+          <AgencyConversationExecutionPanel
+            agencyId={conversationTargetId}
+            agencyName={resolvedTargetName}
+            linkedTaskId={resolvedLinkedTaskId}
+            conversationTitle={conversation.title}
+            conversationCreatedAt={conversation.createdAt}
+            projectId={projectScope?.projectId ?? null}
+          />
+        )}
       </div>
     );
   }
 
   return (
-    <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
+    <ActiveChatPaneWithChanges
+      conversation={conversation}
+      conversationTargetId={conversationTargetId}
+      resolvedTargetName={resolvedTargetName}
+      canManageAgent={canManageAgent}
+      messages={messages}
+      streaming={streaming}
+      error={error}
+      isLoading={isLoading}
+      send={send}
+      draftValue={draftValue}
+      onDraftValueChange={onDraftValueChange}
+      draftAttachments={draftAttachments}
+      onDraftAttachmentsChange={onDraftAttachmentsChange}
+      onClearDraft={onClearDraft}
+      onToastInfo={onToastInfo}
+      onToastError={onToastError}
+      selectedAssistant={selectedAssistant}
+      updateConversation={updateConversation}
+      handleMenuAction={handleMenuAction}
+      promptFileCandidates={promptFileCandidates}
+      agents={agents}
+      selectedAgentId={selectedAgentId}
+      handleComposerAgentChange={handleComposerAgentChange}
+      acpProvider={acpProvider}
+      warmAgentId={warmAgentId}
+      acpWarm={acpWarm}
+      projectScope={projectScope}
+      debugOpen={debugOpen}
+      onDebugClose={() => setDebugOpen(false)}
+    />
+  );
+}
+
+// ─── Split Layout Constants ────────────────────────────────────────────────────
+
+const CHANGES_PANEL_MIN_WIDTH = 320;
+const CHANGES_PANEL_MAX_WIDTH = 600;
+const CHANGES_PANEL_DEFAULT_WIDTH = 400;
+
+const splitContainerStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'row',
+  flex: 1,
+  minHeight: 0,
+  minWidth: 0,
+  position: 'relative',
+};
+
+const chatColumnStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  minWidth: 0,
+  minHeight: 0,
+  position: 'relative',
+};
+
+const resizeHandleStyle: CSSProperties = {
+  width: 5,
+  cursor: 'col-resize',
+  background: 'transparent',
+  flexShrink: 0,
+  position: 'relative',
+  zIndex: 2,
+};
+
+const resizeHandleBarStyle: CSSProperties = {
+  position: 'absolute',
+  top: 0,
+  bottom: 0,
+  left: 2,
+  width: 1,
+  background: 'var(--lk-border)',
+  transition: 'background 0.15s',
+};
+
+function clampPanelWidth(value: number): number {
+  return Math.min(CHANGES_PANEL_MAX_WIDTH, Math.max(CHANGES_PANEL_MIN_WIDTH, Math.round(value)));
+}
+
+/**
+ * ActiveChatPaneWithChanges — wraps the agent conversation UI with the optional
+ * ChangesPanel split. This separation avoids adding too much state to the main
+ * ActiveChatPane component while keeping props pass-through clean.
+ */
+function ActiveChatPaneWithChanges({
+  conversation,
+  conversationTargetId,
+  resolvedTargetName,
+  canManageAgent,
+  messages,
+  streaming,
+  error,
+  isLoading,
+  send,
+  draftValue,
+  onDraftValueChange,
+  draftAttachments,
+  onDraftAttachmentsChange,
+  onClearDraft,
+  onToastInfo,
+  onToastError,
+  selectedAssistant,
+  updateConversation,
+  handleMenuAction,
+  promptFileCandidates,
+  agents,
+  selectedAgentId,
+  handleComposerAgentChange,
+  acpProvider,
+  warmAgentId,
+  acpWarm,
+  projectScope,
+  debugOpen,
+  onDebugClose,
+}: {
+  conversation: ClientConversationListItem;
+  conversationTargetId: string | undefined;
+  resolvedTargetName: string | null;
+  canManageAgent: boolean;
+  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — messages shape varies by source
+  messages: any[];
+  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — streaming state from useConversationStream
+  streaming: any;
+  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — error shape from hook
+  error: any;
+  isLoading: boolean;
+  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — attachments vary
+  send: (text: string, attachments?: any[]) => Promise<void>;
+  draftValue: string;
+  onDraftValueChange: (value: string) => void;
+  draftAttachments: ChatComposerAttachment[];
+  onDraftAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
+  onClearDraft: () => void;
+  onToastInfo: (message: string) => void;
+  onToastError: (message: string) => void;
+  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — agent shape
+  selectedAssistant: any;
+  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — mutation instance
+  updateConversation: any;
+  handleMenuAction: (action: ChatAction) => void;
+  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — prompt file candidates
+  promptFileCandidates: any;
+  agents: ChatAgent[];
+  selectedAgentId: string | null;
+  handleComposerAgentChange: (agentId: string) => Promise<void>;
+  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — ACP provider shape
+  acpProvider: any;
+  warmAgentId: string | null;
+  // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — ACP warm session shape
+  acpWarm: any;
+  projectScope?: ProjectScope | null;
+  debugOpen: boolean;
+  onDebugClose: () => void;
+}) {
+  const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
+  const { chatChangesPanelHidden, panelSizes, setPanelSize } = useWorkspaceChrome();
+  const showChangesPanel = !chatChangesPanelHidden && Boolean(projectScope);
+  const renderChangesPanel = showChangesPanel && isWorkspaceSurfaceActive;
+
+  // ─── Changes Panel State ───────────────────────────────────────────
+  const projectId = projectScope?.projectId ?? null;
+  const {
+    changes,
+    isLoading: changesLoading,
+    error: changesError,
+  } = useConversationChanges({
+    conversationId: conversation.id,
+    projectId,
+    enabled: renderChangesPanel,
+  });
+
+  const [comments, setComments] = useState<CommentsMap>(new Map());
+  const [showFeedbackDialog, setShowFeedbackDialog] = useState(false);
+
+  const handleAddComment = useCallback((key: CommentKey, text: string) => {
+    setComments((prev) => {
+      const next = new Map(prev);
+      next.set(key, text);
+      return next;
+    });
+  }, []);
+
+  const handleRemoveComment = useCallback((key: CommentKey) => {
+    setComments((prev) => {
+      const next = new Map(prev);
+      next.delete(key);
+      return next;
+    });
+  }, []);
+
+  const handleSubmitFeedback = useCallback(() => {
+    setShowFeedbackDialog(true);
+  }, []);
+
+  const handleFeedbackSend = useCallback(
+    async (message: string) => {
+      await send(message);
+      setComments(new Map());
+      setShowFeedbackDialog(false);
+      onClearDraft();
+    },
+    [send, onClearDraft],
+  );
+
+  // ─── Resize Logic ─────────────────────────────────────────────────
+  const [panelWidth, setPanelWidth] = useState(() => panelSizes.chatChangesSide ?? CHANGES_PANEL_DEFAULT_WIDTH);
+  const dragging = useRef(false);
+  const startX = useRef(0);
+  const startWidth = useRef(CHANGES_PANEL_DEFAULT_WIDTH);
+
+  const handlePointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      dragging.current = true;
+      startX.current = e.clientX;
+      startWidth.current = panelWidth;
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    [panelWidth],
+  );
+
+  const handlePointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragging.current) return;
+    const delta = startX.current - e.clientX;
+    setPanelWidth(clampPanelWidth(startWidth.current + delta));
+  }, []);
+
+  const handlePointerUp = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (!dragging.current) return;
+      dragging.current = false;
+      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      const finalWidth = clampPanelWidth(panelWidth);
+      setPanelSize('chatChangesSide', finalWidth);
+    },
+    [panelWidth, setPanelSize],
+  );
+
+  const handleSeparatorKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const step = e.shiftKey ? 50 : 10;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const delta = e.key === 'ArrowRight' ? -step : step;
+        const next = clampPanelWidth(panelWidth + delta);
+        setPanelWidth(next);
+        setPanelSize('chatChangesSide', next);
+      }
+    },
+    [panelWidth, setPanelSize],
+  );
+
+  // ─── Render ────────────────────────────────────────────────────────
+  const chatContent = (
+    <div style={chatColumnStyle}>
       <div
         style={{
           display: 'flex',
@@ -723,8 +998,14 @@ function ActiveChatPane({
           flexShrink: 0,
         }}
       >
-        <ChatActionsMenu onAction={handleMenuAction} canManageAgent={canManageAgent} />
+        <ChatActionsMenu onAction={handleMenuAction} canManageAgent={canManageAgent} canInspect={Boolean(projectId)} />
       </div>
+
+      {debugOpen && projectId && (
+        <div style={{ minHeight: 280, maxHeight: '58%', padding: '0 12px 8px' }}>
+          <ConversationDebugger projectId={projectId} conversationId={conversation.id} compact onClose={onDebugClose} />
+        </div>
+      )}
 
       <MessagesList
         conversation={
@@ -786,6 +1067,52 @@ function ActiveChatPane({
       />
     </div>
   );
+
+  if (!renderChangesPanel) {
+    return (
+      <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
+        {chatContent}
+        {showFeedbackDialog && <FeedbackDialog comments={comments} onSubmit={handleFeedbackSend} onCancel={() => setShowFeedbackDialog(false)} />}
+      </div>
+    );
+  }
+
+  return (
+    <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'row', height: '100%', minHeight: 0, position: 'relative' }}>
+      <div style={splitContainerStyle}>
+        {chatContent}
+        {/* biome-ignore lint/a11y/useSemanticElements: separator role is semantically correct for a resize handle */}
+        <div
+          style={resizeHandleStyle}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onKeyDown={handleSeparatorKeyDown}
+          role="separator"
+          tabIndex={0}
+          aria-orientation="vertical"
+          aria-valuenow={panelWidth}
+          aria-valuemin={CHANGES_PANEL_MIN_WIDTH}
+          aria-valuemax={CHANGES_PANEL_MAX_WIDTH}
+          aria-label="Redimensionar painel de alterações"
+        >
+          <div style={resizeHandleBarStyle} />
+        </div>
+        <div style={{ width: panelWidth, flexShrink: 0, minWidth: 0, minHeight: 0 }}>
+          <ChangesPanel
+            changes={changes}
+            isLoading={changesLoading}
+            error={changesError}
+            comments={comments}
+            onAddComment={handleAddComment}
+            onRemoveComment={handleRemoveComment}
+            onSubmitFeedback={handleSubmitFeedback}
+          />
+        </div>
+      </div>
+      {showFeedbackDialog && <FeedbackDialog comments={comments} onSubmit={handleFeedbackSend} onCancel={() => setShowFeedbackDialog(false)} />}
+    </div>
+  );
 }
 
 interface EmptyStateProps {
@@ -798,6 +1125,7 @@ interface EmptyStateProps {
   onDraftValueChange: (value: string) => void;
   draftAttachments: ChatComposerAttachment[];
   onDraftAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
+  projectScope?: ProjectScope | null;
 }
 
 /** EmptyState — nova conversa com agente. Tasks de agência ficam na aba Agências. */
@@ -811,12 +1139,23 @@ function EmptyState({
   onDraftValueChange,
   draftAttachments,
   onDraftAttachmentsChange,
+  projectScope = null,
 }: EmptyStateProps) {
   const allowedAgents = useMemo(() => (allowedAgentIds ? agents.filter((agent) => allowedAgentIds.includes(agent.id)) : agents), [agents, allowedAgentIds]);
   const selectedAgent = selectedAgentId ?? allowedAgents[0]?.id ?? null;
   const target: AgentAgencyPickerValue | null = selectedAgent ? { kind: 'agent', id: selectedAgent } : null;
   const resolvedAgent = useMemo(() => (selectedAgent ? (agents.find((a) => a.id === selectedAgent) ?? null) : null), [agents, selectedAgent]);
   const acpProvider = resolvedAgent?.acpProvider ?? null;
+
+  // Temporary conversationId for the warm session — released automatically when EmptyState unmounts.
+  const draftConversationId = useMemo(() => crypto.randomUUID(), []);
+  const acpWarm = useAcpWarmSession({
+    projectId: projectScope?.projectId ?? null,
+    conversationId: draftConversationId,
+    agentId: selectedAgent,
+    workspaceCwd: projectScope?.project?.localFolderPath ?? undefined,
+    enabled: Boolean(acpProvider && selectedAgent && projectScope?.projectId),
+  });
 
   return (
     <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
@@ -843,6 +1182,9 @@ function EmptyState({
         onAgentChange={onSelectedAgentChange}
         acpProvider={acpProvider}
         acpAgentId={selectedAgent}
+        acpDiscovery={acpWarm.discovery}
+        acpWarmStatus={acpWarm.status}
+        onAcpRefresh={acpWarm.refresh}
       />
     </div>
   );

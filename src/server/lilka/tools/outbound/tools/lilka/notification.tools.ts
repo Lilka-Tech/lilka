@@ -23,10 +23,9 @@ export class NotificationTools {
     registerTools(this.toolRegistry, [
       {
         name: 'send_notification',
-        group: 'subagent',
+        group: WORKSPACE_TOOL_GROUP,
         description:
-          'Subagent-only tool. Send a user-facing notification to the Lilka inbox. ' +
-          'Use when a subagent or team leader must proactively inform the user about completed work, insights, or improvement ideas.',
+          'Send a user-facing notification to the Lilka inbox. ' + 'Use to proactively inform the user about completed work, insights, or improvement ideas.',
         parametersSchema: {
           type: 'object',
           properties: {

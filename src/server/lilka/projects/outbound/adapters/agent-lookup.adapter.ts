@@ -7,11 +7,11 @@ import { AgentLookupContract } from '../../domain/contracts/agent-lookup.contrac
 export class AgentLookupAdapter implements AgentLookupContract {
   constructor(private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase) {}
 
-  async findAgentById(id: string): Promise<{ id: string } | null> {
+  async findAgentById(id: string): Promise<{ id: string; scopeProjectId?: string | null } | null> {
     const agent = await this.queryAgentByIdUseCase.execute(id as UUID);
     if (!agent) {
       return null;
     }
-    return { id: agent.id };
+    return { id: agent.id, scopeProjectId: agent.scopeProjectId };
   }
 }

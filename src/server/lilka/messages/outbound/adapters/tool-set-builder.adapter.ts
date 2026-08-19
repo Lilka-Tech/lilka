@@ -8,7 +8,9 @@ import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
+import { getAgencyRuntimeCapability } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
@@ -33,6 +35,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const toolUseMode = options?.toolUseMode ?? AgentCapabilityMode.DIRECT;
     const skillUseMode = options?.skillUseMode ?? AgentCapabilityMode.DIRECT;
     const mcpUseMode = options?.mcpUseMode ?? AgentCapabilityMode.DIRECT;
+    const toolExecutionMode = options?.toolExecutionMode ?? ToolExecutionMode.SYNC;
     const permittedNames = this.domainService.extractPermittedNames(permissions, options);
     const permittedMcpNames = this.domainService.extractPermittedMcpNames(permissions);
     const skillNames = this.domainService.extractSkillAccessNames(options);
@@ -44,26 +47,15 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     ];
 
     const tools: DomainToolSet = {};
-    Object.assign(tools, this.buildDirectTools(directNames, options));
-    Object.assign(tools, this.buildDirectTools(this.domainService.subagentOnlyToolNames(options), options));
+    Object.assign(tools, this.buildDirectTools(directNames, options, toolExecutionMode));
 
     if (options?.taskContext?.agencyId) {
       const finalStepId = options.taskContext.finalStepId ?? null;
       const failStepId = options.taskContext.failStepId ?? null;
+      const sendTaskDefinition = getAgencyRuntimeCapability('send_task');
       tools.send_task = tool({
-        description:
-          'Routes unfinished work to another nonterminal agency step. Never use send_task to finish, fail, or cancel a task; terminal-capable steps use finish_task_with_status.',
-        inputSchema: jsonSchema<{ instruction: string; targetStepId: string }>({
-          type: 'object',
-          properties: {
-            instruction: { type: 'string', description: 'The specific task, instruction or feedback to be processed by the recipient.' },
-            targetStepId: {
-              type: 'string',
-              description: `A nonterminal destination stepId. The terminal step (${finalStepId ?? 'see Team Overview'}) is not a valid send_task target.`,
-            },
-          },
-          required: ['instruction', 'targetStepId'],
-        }),
+        description: sendTaskDefinition.description,
+        inputSchema: jsonSchema<{ instruction: string; targetStepId: string }>(sendTaskDefinition.parametersSchema),
         execute: async ({ instruction, targetStepId }) => {
           if ((finalStepId && targetStepId === finalStepId) || (failStepId && targetStepId === failStepId)) {
             return {
@@ -77,34 +69,14 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         },
       }) as unknown as DomainToolSet[string];
 
+      const postTaskCommentDefinition = getAgencyRuntimeCapability('post_task_comment');
       tools.post_task_comment = tool({
-        description:
-          'Appends a durable collaboration note for later agents and human readers. Keep it concise. Claims about actions should include evidence references.',
+        description: postTaskCommentDefinition.description,
         inputSchema: jsonSchema<{
           type: 'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary';
           body: string;
           evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
-        }>({
-          type: 'object',
-          properties: {
-            type: { type: 'string', enum: ['handoff', 'finding', 'decision', 'risk', 'question', 'validation', 'summary'] },
-            body: { type: 'string', description: 'A concise durable note, at most 8000 characters.' },
-            evidence: {
-              type: 'array',
-              maxItems: 20,
-              items: {
-                type: 'object',
-                properties: {
-                  kind: { type: 'string', enum: ['message', 'trace_event', 'tool_event', 'file', 'revision', 'comment'] },
-                  ref: { type: 'string' },
-                  label: { type: 'string' },
-                },
-                required: ['kind', 'ref'],
-              },
-            },
-          },
-          required: ['type', 'body'],
-        }),
+        }>(postTaskCommentDefinition.parametersSchema),
         execute: async ({ type, body, evidence }) => {
           if (!this.taskComments) return { success: false, code: 'TASK_COMMENTS_UNAVAILABLE', error: 'Task comments are unavailable.' };
           const comment = await this.taskComments.append({
@@ -121,28 +93,16 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         },
       }) as unknown as DomainToolSet[string];
 
+      const listTaskCommentsDefinition = getAgencyRuntimeCapability('list_task_comments');
       tools.list_task_comments = tool({
-        description: 'Reads a bounded page of durable task comments. Filter by type when you need only handoffs, decisions, risks, or validation.',
+        description: listTaskCommentsDefinition.description,
         inputSchema: jsonSchema<{
           types?: Array<'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary'>;
           stepId?: string;
           attempt?: number;
           cursor?: string;
           limit?: number;
-        }>({
-          type: 'object',
-          properties: {
-            types: {
-              type: 'array',
-              maxItems: 7,
-              items: { type: 'string', enum: ['handoff', 'finding', 'decision', 'risk', 'question', 'validation', 'summary'] },
-            },
-            stepId: { type: 'string' },
-            attempt: { type: 'integer', minimum: 1 },
-            cursor: { type: 'string', description: 'Opaque cursor returned by the previous page.' },
-            limit: { type: 'integer', minimum: 1, maximum: 100 },
-          },
-        }),
+        }>(listTaskCommentsDefinition.parametersSchema),
         execute: async ({ types, stepId, attempt, cursor, limit }) => {
           if (!this.taskComments) return { comments: [], nextCursor: null, error: 'Task comments are unavailable.' };
           const page = await this.taskComments.list({
@@ -172,6 +132,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         },
       }) as unknown as DomainToolSet[string];
 
+      const finishTaskDefinition = getAgencyRuntimeCapability('finish_task_with_status');
       tools.finish_task_with_status = tool({
         description: options.taskContext.terminalStep
           ? 'Finishes the current task. Use exactly once after the terminal work is complete.'
@@ -184,43 +145,27 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           failureCode?: string;
           failureMessage?: string;
           evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
-        }>({
-          type: 'object',
-          properties: {
-            status: { type: 'string', enum: ['completed', 'failed', 'cancelled'] },
-            summary: { type: 'string', description: 'Concise terminal summary.' },
-            validation: { type: 'string' },
-            revisionId: { type: 'string' },
-            failureCode: { type: 'string' },
-            failureMessage: { type: 'string' },
-            evidence: {
-              type: 'array',
-              maxItems: 20,
-              items: {
-                type: 'object',
-                properties: {
-                  kind: { type: 'string', enum: ['message', 'trace_event', 'tool_event', 'file', 'revision', 'comment'] },
-                  ref: { type: 'string' },
-                  label: { type: 'string' },
-                },
-                required: ['kind', 'ref'],
-              },
-            },
-          },
-          required: ['status', 'summary'],
-        }),
+        }>(finishTaskDefinition.parametersSchema),
         execute: async ({ status, summary, validation, revisionId, failureCode, failureMessage, evidence }) =>
           options.taskContext?.terminalStep
-            ? {
-                success: true,
-                status,
-                summary,
-                validation: validation ?? null,
-                revisionId: revisionId ?? null,
-                failureCode: failureCode ?? null,
-                failureMessage: failureMessage ?? null,
-                evidence: evidence ?? [],
-              }
+            ? options.taskContext.commitTerminalOutcome
+              ? {
+                  success: true,
+                  ...(await options.taskContext.commitTerminalOutcome({
+                    status,
+                    summary,
+                    validation: validation ?? null,
+                    revisionId: revisionId ?? null,
+                    failureCode: failureCode ?? null,
+                    failureMessage: failureMessage ?? null,
+                    evidence: evidence ?? [],
+                  })),
+                }
+              : {
+                  success: false,
+                  code: 'TASK_TERMINAL_COMMIT_UNAVAILABLE',
+                  error: 'The task outcome could not be committed by this transport.',
+                }
             : {
                 success: false,
                 code: 'TASK_STEP_NOT_TERMINAL',
@@ -229,13 +174,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
               },
       }) as unknown as DomainToolSet[string];
 
+      const listExecutionsDefinition = getAgencyRuntimeCapability('list_executions');
       tools.list_executions = tool({
-        description:
-          'Lists the execution history of the current agency task. Returns a summary of each completed step including step name, agent name, status, and a truncated preview of the output. Use this to understand what previous agents have done before acting.',
-        inputSchema: jsonSchema<Record<string, never>>({
-          type: 'object',
-          properties: {},
-        }),
+        description: listExecutionsDefinition.description,
+        inputSchema: jsonSchema<Record<string, never>>(listExecutionsDefinition.parametersSchema),
         execute: async () => {
           const resolveExecutions = options.taskContext?.resolveStepExecutions;
           if (!resolveExecutions) return { executions: [], message: 'No execution history available.' };
@@ -257,16 +199,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         },
       }) as unknown as DomainToolSet[string];
 
+      const readExecutionDefinition = getAgencyRuntimeCapability('read_execution');
       tools.read_execution = tool({
-        description:
-          'Reads the full input and output of a specific step execution from the current task history. Use the index from list_executions or the stepId to identify which execution to read.',
-        inputSchema: jsonSchema<{ stepId?: string; index?: number }>({
-          type: 'object',
-          properties: {
-            stepId: { type: 'string', description: 'The stepId of the execution to read. Takes priority over index.' },
-            index: { type: 'number', description: 'The 0-based index of the execution in the list (from list_executions).' },
-          },
-        }),
+        description: readExecutionDefinition.description,
+        inputSchema: jsonSchema<{ stepId?: string; index?: number }>(readExecutionDefinition.parametersSchema),
         execute: async ({ stepId, index }) => {
           const resolveExecutions = options.taskContext?.resolveStepExecutions;
           if (!resolveExecutions) return { error: 'No execution history available.' };
@@ -298,17 +234,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }) as unknown as DomainToolSet[string];
 
       if (options.taskContext.canExitSubagency) {
+        const completeSubagencyDefinition = getAgencyRuntimeCapability('complete_subagency');
         tools.complete_subagency = tool({
-          description:
-            'Completes the current sub-agency scope and returns its result to the parent agency. Optionally select an authorized next step in the parent agency.',
-          inputSchema: jsonSchema<{ output: string; targetStepId?: string | null }>({
-            type: 'object',
-            properties: {
-              output: { type: 'string', description: 'The final result or handoff packet for the parent agency.' },
-              targetStepId: { type: 'string', nullable: true, description: 'An authorized next step in the parent agency. Omit for its normal next step.' },
-            },
-            required: ['output'],
-          }),
+          description: completeSubagencyDefinition.description,
+          inputSchema: jsonSchema<{ output: string; targetStepId?: string | null }>(completeSubagencyDefinition.parametersSchema),
           execute: async ({ output, targetStepId }) => `Sub-agency completed${targetStepId ? `; returning to ${targetStepId}` : ''}: ${output.slice(0, 50)}...`,
         }) as unknown as DomainToolSet[string];
       }
@@ -327,15 +256,16 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           permittedSkillRefs: options?.skillRefs ?? [],
           attachedSkills: options?.attachedSkills,
           subagentDiscovery: options?.subagentDiscovery,
+          toolExecutionMode,
         }) as DomainToolSet,
       );
     }
 
     this.logger.info(`completed tools.length=${Object.keys(tools).length}`);
-    return this.injectBackgroundProcessTools(tools, options?.abortSignal);
+    return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
   }
 
-  private buildDirectTools(names: string[], options?: ToolSetBuildOptions): DomainToolSet {
+  private buildDirectTools(names: string[], options?: ToolSetBuildOptions, toolExecutionMode: ToolExecutionMode = ToolExecutionMode.SYNC): DomainToolSet {
     const tools: DomainToolSet = {};
     const abortSignal = options?.abortSignal;
     const workspaceCwd = options?.workspaceCwd;
@@ -369,6 +299,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   if (options?.conversationId && !args.conversationId) args.conversationId = options.conversationId;
                   if (options?.agentId && !args.agentId) args.agentId = options.agentId;
                 }
+                if ((definition.name.includes('trigger') || definition.name.includes('sleep')) && options?.projectId && !args.projectId)
+                  args.projectId = options.projectId;
                 if (definition.name.startsWith('browse_')) {
                   if (options?.projectId && !args.projectId) args.projectId = options.projectId;
                   if (options?.agentId && !args.agentId) args.agentId = options.agentId;
@@ -401,6 +333,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     if (options?.conversationId && !args.conversationId) args.conversationId = options.conversationId;
                     if (options?.agentId && !args.agentId) args.agentId = options.agentId;
                   }
+                  if ((definition.name.includes('trigger') || definition.name.includes('sleep')) && options?.projectId && !args.projectId)
+                    args.projectId = options.projectId;
                   if (definition.name.startsWith('browse_')) {
                     if (options?.projectId && !args.projectId) args.projectId = options.projectId;
                     if (options?.agentId && !args.agentId) args.agentId = options.agentId;
@@ -420,11 +354,24 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                 }
               : undefined;
 
-      const execute = rawExecute ? this.wrapWithBlocking(definition.name, rawExecute, abortSignal) : undefined;
+      const execute = rawExecute
+        ? toolExecutionMode === ToolExecutionMode.ASYNC
+          ? this.wrapWithBlocking(definition.name, rawExecute, abortSignal)
+          : async (input: unknown) => {
+              const args = this.toToolInput(input);
+              delete args.blocking;
+              return rawExecute(args, abortSignal);
+            }
+        : undefined;
+
+      const inputSchema =
+        toolExecutionMode === ToolExecutionMode.ASYNC
+          ? jsonSchema(this.withBlockingParam(definition.parametersSchema) as never)
+          : jsonSchema(definition.parametersSchema as never);
 
       tools[definition.name] = tool({
         description: definition.description,
-        inputSchema: jsonSchema(this.withBlockingParam(definition.parametersSchema) as never),
+        inputSchema,
         ...(execute ? { execute } : {}),
         ...(definition.toModelOutput ? { toModelOutput: definition.toModelOutput } : {}),
       } as never) as unknown as DomainToolSet[string];

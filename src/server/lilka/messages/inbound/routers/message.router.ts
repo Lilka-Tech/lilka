@@ -132,7 +132,10 @@ export class MessageRouter {
   })
   async *subscribeTaskMessageStream(@Input() data: SubscriptionTaskMessageStream, @Options() options: ProcedureOptions) {
     this.logger.info(`input=${JSON.stringify(data)}`);
-    for await (const event of this.messageStream.subscribeTask(data.taskId, options.signal, { fromSequence: data.fromSequence })) {
+    for await (const event of this.messageStream.subscribeTask(data.taskId, options.signal, {
+      executionId: data.executionId,
+      fromSequence: data.fromSequence,
+    })) {
       yield toTaskMessageStreamEvent(event);
     }
   }

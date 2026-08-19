@@ -88,6 +88,7 @@ export class ScheduleTools {
           timezone,
           conversationId,
           agentId,
+          projectId,
         }: {
           delayMinutes?: number;
           cronExpression?: string;
@@ -95,6 +96,7 @@ export class ScheduleTools {
           timezone?: string;
           conversationId?: string;
           agentId?: string;
+          projectId: string;
         }) => {
           if (!conversationId) {
             return WorkspaceToolResultHelper.fail({
@@ -142,6 +144,7 @@ export class ScheduleTools {
 
           const prompt = resumePrompt?.trim() || DEFAULT_RESUME_PROMPT;
           const trigger = await this.createTriggerUseCase.execute({
+            projectId,
             type: TriggerType.CRON,
             name: `Sleep: conversation ${conversationId.slice(0, 8)}`,
             cronExpression: resolvedCron,
@@ -180,8 +183,8 @@ export class ScheduleTools {
             activeOnly: { type: 'boolean', description: 'When true (default), only active triggers are returned.' },
           },
         },
-        execute: async ({ conversationId, activeOnly = true }: { conversationId?: string; activeOnly?: boolean }) => {
-          const triggers = await this.queryTriggersUseCase.execute();
+        execute: async ({ conversationId, activeOnly = true, projectId }: { conversationId?: string; activeOnly?: boolean; projectId: string }) => {
+          const triggers = await this.queryTriggersUseCase.execute(projectId);
           const sleeps = triggers.filter(
             (trigger) =>
               trigger.type === TriggerType.CRON &&
@@ -220,7 +223,7 @@ export class ScheduleTools {
             conversationId: { type: 'string', description: 'Cancel the active sleep for this conversation when triggerId is omitted.' },
           },
         },
-        execute: async ({ triggerId, conversationId }: { triggerId?: string; conversationId?: string }) => {
+        execute: async ({ triggerId, conversationId, projectId }: { triggerId?: string; conversationId?: string; projectId: string }) => {
           if (!triggerId && !conversationId) {
             return WorkspaceToolResultHelper.fail({
               error: 'Provide triggerId or conversationId',
@@ -231,7 +234,7 @@ export class ScheduleTools {
 
           let targetId = triggerId;
           if (!targetId && conversationId) {
-            const triggers = await this.queryTriggersUseCase.execute();
+            const triggers = await this.queryTriggersUseCase.execute(projectId);
             const match = triggers.find(
               (trigger) => trigger.type === TriggerType.CRON && trigger.runOnce && trigger.conversationId === conversationId && trigger.isActive,
             );
@@ -244,7 +247,7 @@ export class ScheduleTools {
             targetId = match.id;
           }
 
-          await this.changeTriggerStatusUseCase.execute(targetId as string, false);
+          await this.changeTriggerStatusUseCase.execute(projectId, targetId as string, false);
           return WorkspaceToolResultHelper.build('sleep_trigger', 'cancelled', { id: targetId });
         },
       },

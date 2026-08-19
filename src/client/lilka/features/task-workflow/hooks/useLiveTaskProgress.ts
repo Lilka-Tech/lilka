@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { appendLiveProgressLine, type LiveProgressLine, toLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import {
-  isTaskLiveStatus,
-  isTerminalExecutionEvent,
-  taskLiveSubscriptionManager,
-} from '@/client/lilka/features/task-workflow/hooks/task-live-subscription.manager';
+import { appendLiveProgressLine, type LiveProgressLine, toLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
+import { isTerminalExecutionEvent, taskLiveSubscriptionManager } from '@/client/lilka/features/task-workflow/hooks/task-live-subscription.manager';
 import { trpc } from '@/client/lilka/service';
 
 export const DISABLED_TASK_PROGRESS_ID = '00000000-0000-0000-0000-000000000000';
@@ -172,8 +168,9 @@ export function useLiveTaskProgress<Task = unknown>({
   );
 
   const timeline = timelineQuery.data as LiveTaskProgressTimeline<Task> | undefined;
-  const taskStatus = readTaskStatus(timeline?.task ?? timelineTask);
-  const shouldSubscribe = isEnabled && subscribe && !liveStopped && isTaskLiveStatus(taskStatus);
+  // Subscribe immediately. Waiting for the first timeline snapshot makes short
+  // tasks miss their entire live phase; cursor replay reconciles late attaches.
+  const shouldSubscribe = isEnabled && subscribe && !liveStopped;
   const refetchTimelineRef = useRef(timelineQuery.refetch);
   refetchTimelineRef.current = timelineQuery.refetch;
 
@@ -202,9 +199,9 @@ export function useLiveTaskProgress<Task = unknown>({
       errorMessage: current.status === 'error' ? current.errorMessage : null,
     }));
 
-    if (!isTaskLiveStatus(nextTaskStatus)) {
-      setLiveStopped(true);
-    }
+    // A terminal timeline snapshot is not a transport watermark. Keep the
+    // message observer alive until the manager sees the provider flush marker;
+    // otherwise a fast final refetch can discard separately delivered chunks.
   }, [timeline]);
 
   const handleExecutionEvent = useCallback(
@@ -212,11 +209,15 @@ export function useLiveTaskProgress<Task = unknown>({
       const event = raw as Record<string, unknown>;
       onEventRef.current?.(event);
       const type = typeof event.type === 'string' ? event.type : null;
+      if (type === 'task-updated' && event.task) {
+        const liveTask = event.task as Task;
+        setTimelineTask(liveTask);
+        onTimelineTaskRef.current?.(liveTask);
+      }
       setState((current) => reduceLiveTaskProgressEvent(current, event));
 
       if (type === 'done') {
         onCompleteRef.current?.(event);
-        setLiveStopped(true);
         if (taskId) taskLiveSubscriptionManager.markTerminal(taskId);
         void refetchTimelineRef.current();
         return;
@@ -225,14 +226,12 @@ export function useLiveTaskProgress<Task = unknown>({
       if (type === 'error') {
         const message = typeof event.error === 'string' ? event.error : 'Agency execution failed';
         onErrorRef.current?.(new Error(message), event);
-        setLiveStopped(true);
         if (taskId) taskLiveSubscriptionManager.markTerminal(taskId);
         void refetchTimelineRef.current();
         return;
       }
 
       if (isTerminalExecutionEvent(event)) {
-        setLiveStopped(true);
         if (taskId) taskLiveSubscriptionManager.markTerminal(taskId);
         void refetchTimelineRef.current();
       }
@@ -243,6 +242,14 @@ export function useLiveTaskProgress<Task = unknown>({
   const handleMessageChunk = useCallback((raw: unknown) => {
     const event = raw as Record<string, unknown>;
     onEventRef.current?.(event);
+    if (event.type === 'stream-gap') {
+      setState((current) => ({
+        ...current,
+        errorMessage: 'Parte do histórico ao vivo expirou; reconciliando com a timeline persistida…',
+      }));
+      void refetchTimelineRef.current();
+      return;
+    }
     setState((current) => reduceLiveTaskProgressEvent(current, event));
   }, []);
 

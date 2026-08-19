@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DataSource, type EntityManager, Repository } from 'typeorm';
+import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { ContextCheckpointEntity, type ContextCheckpointOwnerType } from '../entities/context-checkpoint.entity';
 import { ContextCheckpointPointerEntity } from '../entities/context-checkpoint-pointer.entity';
+import { ContextCheckpointSourceEntity } from '../entities/context-checkpoint-source.entity';
+import { TraceEventEntity } from '../entities/trace-event.entity';
 import { TraceRedactionService } from './trace-redaction.service';
 
 export type AppendContextCheckpointInput = {
@@ -25,6 +27,18 @@ export type AppendContextCheckpointInput = {
   contextSnapshotId?: string | null;
   traceEventId?: string | null;
   failure?: unknown;
+  modelCallId?: string | null;
+  resumeModelCallId?: string | null;
+  sources?: Array<{
+    disposition: ContextCheckpointSourceEntity['disposition'];
+    sourceEventId?: string | null;
+    sourceExecutionSequence?: number | null;
+    sourceMessageId?: string | null;
+    sourcePartId?: string | null;
+    sourceCheckpointId?: string | null;
+    digest?: string | null;
+    tokenEstimate?: number | null;
+  }>;
 };
 
 @Injectable()
@@ -97,6 +111,7 @@ export class ContextCheckpointService {
   private async appendWithManager(manager: EntityManager, ownerKey: string, input: AppendContextCheckpointInput): Promise<ContextCheckpointEntity> {
     const checkpointRepository = manager.getRepository(ContextCheckpointEntity);
     const pointerRepository = manager.getRepository(ContextCheckpointPointerEntity);
+    const sourceRepository = manager.getRepository(ContextCheckpointSourceEntity);
     const existing = await checkpointRepository.findOne({
       where: { ownerType: input.ownerType, ownerId: input.ownerId, idempotencyKey: input.idempotencyKey },
     });
@@ -108,6 +123,10 @@ export class ContextCheckpointService {
     });
     const status = input.status ?? 'completed';
     const sourceReferences = [...input.sourceReferences];
+    const normalizedSources = await this.resolveSourceEvents(manager, input);
+    const sourceSequences = normalizedSources
+      .map((source) => source.sourceExecutionSequence)
+      .filter((sequence): sequence is number => typeof sequence === 'number');
     const checkpoint = await checkpointRepository.save(
       checkpointRepository.create({
         ownerType: input.ownerType,
@@ -131,9 +150,20 @@ export class ContextCheckpointService {
         traceId: input.traceId ?? null,
         contextSnapshotId: input.contextSnapshotId ?? null,
         traceEventId: input.traceEventId ?? null,
+        modelCallId: input.modelCallId ?? null,
+        resumeModelCallId: input.resumeModelCallId ?? null,
+        sourceExecutionSequenceStart: sourceSequences.length ? Math.min(...sourceSequences) : null,
+        sourceExecutionSequenceEnd: sourceSequences.length ? Math.max(...sourceSequences) : null,
+        startedAt: new Date(),
+        completedAt: status === 'completed' ? new Date() : null,
+        failedAt: status === 'failed' ? new Date() : null,
         failure: input.failure ? this.redaction.sanitizeRecord({ error: input.failure }) : null,
       }),
     );
+
+    if (normalizedSources.length) {
+      await sourceRepository.save(normalizedSources.map((source, ordinal) => sourceRepository.create({ ...source, checkpointId: checkpoint.id, ordinal })));
+    }
 
     if (status === 'completed') {
       await pointerRepository.save(
@@ -148,6 +178,36 @@ export class ContextCheckpointService {
       );
     }
     return checkpoint;
+  }
+
+  private async resolveSourceEvents(
+    manager: EntityManager,
+    input: AppendContextCheckpointInput,
+  ): Promise<NonNullable<AppendContextCheckpointInput['sources']>> {
+    const sources = (input.sources ?? []).map((source) => ({ ...source }));
+    if (!input.traceId || !sources.length) return sources;
+    const sourceReferences = sources.map((source) => source.sourcePartId).filter((reference): reference is string => Boolean(reference));
+    const messageIds = sources.map((source) => source.sourceMessageId).filter((id): id is string => Boolean(id));
+    if (!sourceReferences.length && !messageIds.length) return sources;
+    const events = await manager.getRepository(TraceEventEntity).find({
+      where: [
+        ...(sourceReferences.length ? [{ traceId: input.traceId, sourceReference: In(sourceReferences) }] : []),
+        ...(messageIds.length ? [{ traceId: input.traceId, messageId: In(messageIds) }] : []),
+      ],
+      order: { sequence: 'ASC' },
+    });
+    for (const source of sources) {
+      const event = events.find(
+        (candidate) =>
+          (source.sourcePartId && candidate.sourceReference === source.sourcePartId) ||
+          (source.sourceMessageId && candidate.messageId === source.sourceMessageId),
+      );
+      if (event) {
+        source.sourceEventId = event.id;
+        source.sourceExecutionSequence = event.sequence;
+      }
+    }
+    return sources;
   }
 
   private isRetryableSqliteWrite(error: unknown): boolean {

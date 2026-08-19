@@ -3,7 +3,9 @@ import { ToolSetBuilderService } from '@/server/lilka/messages/domain/services/t
 import { ToolSetBuilderAdapter } from '@/server/lilka/messages/outbound/adapters/tool-set-builder.adapter';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
+import { AGENCY_RUNTIME_CAPABILITIES, SUBAGENCY_RUNTIME_CAPABILITY } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ToolSetBuilderAdapter', () => {
@@ -357,7 +359,10 @@ describe('ToolSetBuilderAdapter', () => {
         discoveryService,
         backgroundProcessRegistry as any,
       );
-      const tools = (await adapter.buildToolSet([{ tool: { name: 'run_shell' } }] as any, { abortSignal: parentController.signal })) as Record<string, any>;
+      const tools = (await adapter.buildToolSet([{ tool: { name: 'run_shell' } }] as any, {
+        abortSignal: parentController.signal,
+        toolExecutionMode: ToolExecutionMode.ASYNC,
+      })) as Record<string, any>;
 
       const result = await tools.run_shell.execute({ command: 'echo hi', blocking: false });
 
@@ -389,7 +394,10 @@ describe('ToolSetBuilderAdapter', () => {
         executeMcp: async () => ({}),
       };
       const builder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry as any);
-      const tools = builder.build(['file_read'], [], { abortSignal: parentController.signal }) as Record<string, any>;
+      const tools = builder.build(['file_read'], [], {
+        abortSignal: parentController.signal,
+        toolExecutionMode: ToolExecutionMode.ASYNC,
+      }) as Record<string, any>;
 
       const result = await tools.execute_tool.execute({ name: 'file_read', args: {}, blocking: false });
 
@@ -408,6 +416,11 @@ describe('ToolSetBuilderAdapter', () => {
           agencyId: 'agency-1',
           finalStepId: 'final',
           terminalStep: true,
+          commitTerminalOutcome: async (outcome) => ({
+            terminalOutcomeId: 'outcome-1',
+            duplicate: false,
+            outcome,
+          }),
         },
       })) as Record<string, any>;
 
@@ -420,9 +433,27 @@ describe('ToolSetBuilderAdapter', () => {
       }
       expect(await tools.finish_task_with_status.execute({ status: 'completed', summary: 'Validated on LM Studio.' })).toMatchObject({
         success: true,
-        status: 'completed',
-        summary: 'Validated on LM Studio.',
+        terminalOutcomeId: 'outcome-1',
+        duplicate: false,
+        outcome: { status: 'completed', summary: 'Validated on LM Studio.' },
       });
+    });
+
+    it('builds every agency runtime tool from the shared descriptor schema', async () => {
+      const tools = (await createAdapter().buildToolSet([], {
+        taskContext: {
+          taskId: 'task-1',
+          stepId: 'step-1',
+          agencyId: 'agency-1',
+          terminalStep: true,
+          canExitSubagency: true,
+        },
+      })) as Record<string, { inputSchema: { jsonSchema?: unknown } }>;
+
+      for (const descriptor of [...AGENCY_RUNTIME_CAPABILITIES, SUBAGENCY_RUNTIME_CAPABILITY]) {
+        expect(tools[descriptor.name]).toBeDefined();
+        expect(tools[descriptor.name].inputSchema.jsonSchema).toEqual(descriptor.parametersSchema);
+      }
     });
 
     it('returns an actionable finish error from nonterminal steps', async () => {

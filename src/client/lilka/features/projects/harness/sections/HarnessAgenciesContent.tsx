@@ -10,6 +10,8 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
 import { projectAgenciesPath, projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
 
+type AgencyItem = { id: string; name: string; description?: string | null; projectId?: string | null };
+
 interface HarnessAgenciesContentProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
 }
@@ -20,16 +22,32 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
   const { linkAgency, unlinkAgency } = useProjects();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const agencyTriggerRef = useRef<HTMLButtonElement>(null);
-
   const projectId = scope?.projectId ?? '';
   const project = scope?.project;
   const linkedAgencies = scope?.linkedAgencies ?? [];
-  const agencies = useMemo(() => agenciesQuery.data ?? [], [agenciesQuery.data]);
+  const agencies = useMemo(() => (agenciesQuery.data ?? []) as AgencyItem[], [agenciesQuery.data]);
 
   const availableAgencies = useMemo(() => {
     const ids = new Set(project?.linkedAgencyIds ?? []);
-    return agencies.filter((agency) => !ids.has(agency.id));
+    // Project-owned intelligence is imported from Console. Harness only links global resources.
+    return agencies.filter((agency) => !ids.has(agency.id) && !agency.projectId);
   }, [agencies, project?.linkedAgencyIds]);
+
+  const handleLinkOrCopyAgency = useCallback(
+    (agencyId: string) => {
+      const agency = agencies.find((a) => a.id === agencyId);
+      if (agency && !agency.projectId) {
+        linkAgency.mutate({ projectId, agencyId } as never, {
+          onSuccess: () => {
+            toast.showSuccess('Agência vinculada ao projeto');
+            refetchProject();
+          },
+          onError: (err) => toast.showError(err.message ?? 'Erro ao vincular agência'),
+        });
+      }
+    },
+    [agencies, projectId, linkAgency, refetchProject, toast],
+  );
 
   const mutateProjectRelation = useCallback(
     // biome-ignore lint/suspicious/noExplicitAny: dynamic mutation type
@@ -59,7 +77,7 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
             action: agency.id,
             label: agency.name,
           }))}
-          onAction={(agencyId) => mutateProjectRelation(linkAgency, { projectId, agencyId }, 'Agência vinculada ao projeto', 'Erro ao vincular agência')}
+          onAction={(agencyId) => handleLinkOrCopyAgency(agencyId)}
           trigger={(open, toggle) => (
             <Button ref={agencyTriggerRef} size="sm" onClick={toggle} disabled={availableAgencies.length === 0} aria-haspopup="menu" aria-expanded={open}>
               <Icon name="Plus" size="sm" /> Vincular agência

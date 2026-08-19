@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
+import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 
 @Injectable()
 export class FireEventTriggerUseCase {
@@ -11,10 +12,12 @@ export class FireEventTriggerUseCase {
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,
+    private readonly triggerScopePolicy: TriggerScopePolicyService,
   ) {}
 
-  async execute(eventType: TriggerType, context?: string): Promise<void> {
-    const triggers = await this.triggerRepository.findByType(eventType);
+  async execute(event: { type: TriggerType; projectId: string; context?: string }): Promise<void> {
+    const { type: eventType, projectId, context } = event;
+    const triggers = await this.triggerRepository.findByProjectAndType(projectId, eventType);
     if (!triggers.length) return;
 
     this.logger.info({ eventType, count: triggers.length }, 'Firing event triggers');
@@ -23,6 +26,12 @@ export class FireEventTriggerUseCase {
 
     for (const trigger of triggers) {
       if (!trigger.isActive) continue;
+      try {
+        await this.triggerScopePolicy.assertRunnable(trigger);
+      } catch (error) {
+        this.logger.warn({ triggerId: trigger.id, projectId, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale event trigger');
+        continue;
+      }
 
       if (trigger.agentId) {
         const [task, err] = await this.taskExecution.createAgentTask(trigger.agentId, input);

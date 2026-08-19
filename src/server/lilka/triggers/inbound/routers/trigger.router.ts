@@ -13,6 +13,7 @@ import {
   MutationDeleteTriggerInput,
   MutationUpdateTriggerInput,
   QueryTriggerByIdInput,
+  QueryTriggersInput,
   QueryValidateCronInput,
   TriggerListResponseSchema,
   TriggerResponseSchema,
@@ -35,12 +36,13 @@ export class TriggerRouter {
   ) {}
 
   @Query({
+    input: QueryTriggersInput,
     output: TriggerListResponseSchema,
   })
-  async queryTriggers() {
-    this.logger.info('input={}');
+  async queryTriggers(@Input() data: { projectId: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
 
-    const triggers = await this.queryTriggersUseCase.execute();
+    const triggers = await this.queryTriggersUseCase.execute(data.projectId);
 
     this.logger.info(`completed count=${triggers.length}`);
     return toTriggerListResponse(triggers);
@@ -50,10 +52,10 @@ export class TriggerRouter {
     input: QueryTriggerByIdInput,
     output: TriggerResponseSchema.nullable(),
   })
-  async queryTriggerById(@Input() data: { id: string }) {
+  async queryTriggerById(@Input() data: { projectId: string; id: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
 
-    const trigger = await this.queryTriggerByIdUseCase.execute(data.id);
+    const trigger = await this.queryTriggerByIdUseCase.execute(data.projectId, data.id);
 
     this.logger.info(`completed found=${Boolean(trigger)}`);
     return trigger ? toTriggerResponse(trigger) : null;
@@ -100,10 +102,10 @@ export class TriggerRouter {
     input: MutationDeleteTriggerInput,
     output: DeleteTriggerResponseSchema,
   })
-  async deleteTrigger(@Input() data: { id: string }) {
+  async deleteTrigger(@Input() data: { projectId: string; id: string }) {
     this.logger.info(`Deleting trigger with id ${data.id}`);
 
-    await this.deleteTriggerUseCase.execute(data.id);
+    await this.deleteTriggerUseCase.execute(data.projectId, data.id);
 
     return { success: true };
   }

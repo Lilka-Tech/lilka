@@ -7,10 +7,12 @@ import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/files
 import { CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { ConversationResumeContract } from '@/server/lilka/triggers/domain/contracts/conversation-resume.contract';
+import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { TaskExecutionContract } from '@/server/lilka/triggers/domain/contracts/task-execution.contract';
 import { TriggerRuntimeNotifierContract } from '@/server/lilka/triggers/domain/contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { TriggerRepository } from '@/server/lilka/triggers/domain/repositories/trigger.repository';
+import { TriggerScopePolicyService } from '@/server/lilka/triggers/domain/services/trigger-scope-policy.service';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
@@ -67,6 +69,8 @@ export async function createTriggersTestApp() {
       FireFileWatchTriggerUseCase,
       FireCronTriggerUseCase,
       TriggerRuntimeRegistrationAdapter,
+      { provide: TriggerScopePolicyService, useValue: { assertTargets: async () => {}, assertRunnable: async () => {}, targetPatch: (data: unknown) => data } },
+      { provide: IdleTimerRegistryContract, useValue: { register: () => {}, unregister: () => {} } },
       {
         provide: TriggerRuntimeNotifierContract,
         useExisting: TriggerRuntimeRegistrationAdapter,

@@ -2,7 +2,7 @@ import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { MessageContract } from '../contracts/message.contract';
 import type { TaskEntity } from '../entities/task.entity';
-import type { StepExecutionRecord, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
+import type { StepExecutionRecord, TaskStepMessageInput, TaskTerminalOutcome, TaskUpdatePayload } from '../types/task.types';
 
 export type ExecutableAgencyStep = SharedAgencyStep & {
   agent?: { id: string; name?: string | null } | null;
@@ -28,6 +28,8 @@ export type QualityGateBypass = {
 export type StepRunResult = {
   output: string;
   attempt: number;
+  attemptId?: string;
+  stepVisitId?: string;
   sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: AgencyOutcomeLabel | null }>;
   subagencyExit?: { output: string; targetStepId?: string | null } | null;
   taskOutcome?: { label: AgencyOutcomeLabel; output: string; terminalOutcome?: TaskTerminalOutcome } | null;
@@ -53,4 +55,5 @@ export type ExecutionRuntime = {
   persist: (input: Omit<TaskUpdatePayload, 'id'>) => Promise<TaskEntity | null>;
   agencyStack: string[];
   messageService: MessageContract;
+  commitTerminalOutcome?: TaskStepMessageInput['commitTerminalOutcome'];
 };
