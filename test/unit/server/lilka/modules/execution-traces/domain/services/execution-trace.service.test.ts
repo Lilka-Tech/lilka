@@ -53,6 +53,20 @@ function fakeRepository<T extends Record<string, any>>(seed: T[] = []) {
       }
       return found;
     },
+    createQueryBuilder: () => {
+      let traceId: string | undefined;
+      const builder = {
+        select: () => builder,
+        where: (_clause: string, params: { traceId?: string }) => {
+          traceId = params.traceId;
+          return builder;
+        },
+        orderBy: () => builder,
+        addOrderBy: () => builder,
+        getMany: async () => rows.filter((item) => !traceId || item.traceId === traceId),
+      };
+      return builder;
+    },
   };
 }
 
@@ -109,6 +123,50 @@ describe('ExecutionTraceService', () => {
 
     expect(await service.startTask(taskId)).toBeNull();
     expect(await service.appendTaskEvent(taskId, { type: 'task.started' })).toBeNull();
+  });
+
+  it('captures the complete model request context for a conversation trace', async () => {
+    const projectId = randomUUID();
+    const conversationId = randomUUID();
+    const traces = fakeRepository();
+    const events = fakeRepository();
+    const snapshots = fakeRepository();
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      traces as any,
+      events as any,
+      snapshots as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository([{ id: projectId }]) as any,
+      new TraceRedactionService(),
+    );
+    const trace = await service.ensureConversationTrace({ projectId, conversationId, generationRunId: randomUUID() });
+
+    const snapshot = await service.captureConversationContext(trace.id, {
+      context: {
+        systemPrompt: 'You are the project agent.',
+        messages: [{ role: 'user', content: 'Implement the feature.' }],
+        skills: [{ name: 'project-skill' }],
+        tools: [{ name: 'file_write' }],
+        memoryContext: 'Project conventions',
+        attachments: [{ path: 'brief.md' }],
+        model: { provider: 'ACP' },
+        providerEnvelope: { method: 'session/prompt', apiKey: 'secret-never-store' },
+      },
+    });
+
+    expect(snapshot?.taskId).toBeNull();
+    expect(snapshot?.context).toMatchObject({
+      systemPrompt: 'You are the project agent.',
+      messages: [{ role: 'user', content: 'Implement the feature.' }],
+      skills: [{ name: 'project-skill' }],
+      tools: [{ name: 'file_write' }],
+      memoryContext: 'Project conventions',
+      attachments: [{ path: 'brief.md' }],
+    });
+    expect(JSON.stringify(snapshot?.context)).not.toContain('secret-never-store');
+    expect(events.rows.at(-1)).toMatchObject({ type: 'model.request', payload: { snapshotId: snapshot?.id, taskId: null, stepId: null } });
   });
 
   it('creates a new immutable trace when a completed task is retried', async () => {

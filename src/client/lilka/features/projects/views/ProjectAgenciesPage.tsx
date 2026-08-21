@@ -1,16 +1,19 @@
-import { type CSSProperties, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
-import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
+import { ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
+import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 
 // Task execution and history are intentionally deferred. This leaves the
 // project navigation responsive while the active agency is being resolved.
@@ -58,6 +61,28 @@ const monitorLoadingStyle: CSSProperties = {
   fontSize: 12.5,
 };
 
+const agencyListStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflowY: 'auto',
+  padding: '8px 8px 10px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+};
+
+const agencyFooterStyle: CSSProperties = {
+  flexShrink: 0,
+  borderTop: '1px solid var(--lk-border)',
+  padding: 10,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  background: 'var(--lk-bg-2)',
+  maxHeight: '58%',
+  overflowY: 'auto',
+};
+
 // --- Helpers ---
 
 interface TaskHistorySelection {
@@ -92,10 +117,16 @@ function writeStoredActiveAgency(projectId: string, agencyId: string): void {
 
 // --- Component ---
 
-export function ProjectAgenciesPage() {
+export interface ProjectAgenciesPageProps {
+  hideContextNav?: boolean;
+  archived?: boolean;
+  sidebarHeader?: ReactNode;
+}
+
+export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarHeader }: ProjectAgenciesPageProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { projectId, scope, isLoading, isProjectLoading, isEntitiesLoading } = useActiveProject();
+  const { projectId, scope, isProjectLoading, isEntitiesLoading } = useActiveProject();
   const { toast, hideToast } = useToast();
   const { agenciesSidebarHidden } = useWorkspaceChrome();
 
@@ -104,6 +135,7 @@ export function ProjectAgenciesPage() {
   const [activeAgencyId, setActiveAgencyId] = useState<string | null>(null);
   const [historyTask, setHistoryTask] = useState<TaskHistorySelection | null>(null);
   const [search, setSearch] = useState('');
+  const isArchived = archived ?? activeContext === 'archived';
 
   // Stable ID list to avoid re-triggering effects when the array reference changes
   // but the actual agency IDs haven't changed.
@@ -153,6 +185,22 @@ export function ProjectAgenciesPage() {
     setSearchParams(next, { replace: true });
   }, [activeAgencyId, projectId, setSearchParams]);
 
+  useEffect(() => {
+    const taskId = searchParams.get('task');
+    if (!taskId || !activeAgencyId) return;
+    const agency = linkedAgencies.find((item) => item.id === activeAgencyId);
+    setHistoryTask((current) =>
+      current?.taskId === taskId
+        ? current
+        : {
+            taskId,
+            taskLabel: `Task ${taskId.slice(0, 8)}`,
+            agencyId: activeAgencyId,
+            agencyName: agency?.name ?? 'Agência',
+          },
+    );
+  }, [activeAgencyId, linkedAgencies, searchParams]);
+
   const handleSelectAgency = useCallback((agencyId: string) => {
     setActiveAgencyId(agencyId);
     setHistoryTask(null);
@@ -168,9 +216,19 @@ export function ProjectAgenciesPage() {
         agencyId: activeAgencyId,
         agencyName: agency?.name ?? 'Agência',
       });
+      const next = new URLSearchParams(searchParams);
+      next.set('task', card.taskId);
+      setSearchParams(next, { replace: false });
     },
-    [activeAgencyId, linkedAgencies],
+    [activeAgencyId, linkedAgencies, searchParams, setSearchParams],
   );
+
+  const handleCloseTaskHistory = useCallback(() => {
+    setHistoryTask(null);
+    const next = new URLSearchParams(searchParams);
+    next.delete('task');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   // Context nav counts
   const contextsWithCounts = useMemo(
@@ -208,52 +266,65 @@ export function ProjectAgenciesPage() {
   return (
     <WorkspaceShell>
       {/* Column 1 — Context Nav */}
-      <ContextNav
-        items={contextsWithCounts}
-        footerItems={ARCHIVED_CONTEXTS}
-        activeId={activeContext}
-        onSelect={(id) => setActiveContext(id as AgencyContext)}
-        ariaLabel="Contexto de agências"
-      />
+      {!hideContextNav && (
+        <ContextNav
+          items={contextsWithCounts}
+          footerItems={ARCHIVED_CONTEXTS}
+          activeId={activeContext}
+          onSelect={(id) => setActiveContext(id as AgencyContext)}
+          ariaLabel="Contexto de agências"
+        />
+      )}
 
       {/* Column 2 — Agency List */}
       {!agenciesSidebarHidden && (
-        <ResourceExplorer
-          title="Agências"
-          icon="Agency"
-          count={isEntitiesLoading ? undefined : filteredAgencies.length}
-          searchPlaceholder="Buscar agência..."
-          search={search}
-          onSearchChange={setSearch}
-          onCreateClick={() => navigate(projectHarnessPath(projectId, { section: 'harness-agencies' }))}
-          createLabel="Vincular agência"
-          ariaLabel="Lista de agências do projeto"
-        >
-          {isEntitiesLoading ? (
-            <div style={{ padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: 8 }} role="status" aria-label="Carregando agências">
-              {[1, 2, 3].map((i) => (
-                <div key={i} style={{ height: 40, borderRadius: 6, background: 'var(--lk-bg-2)', animation: 'pulse 1.5s ease-in-out infinite' }} />
-              ))}
-            </div>
-          ) : filteredAgencies.length === 0 && !search.trim() ? (
-            <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência vinculada ao projeto.</div>
-          ) : filteredAgencies.length === 0 ? (
-            <div style={{ padding: '16px 12px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>Nenhuma agência encontrada para "{search}".</div>
-          ) : (
-            filteredAgencies.map((agency) => (
-              <ResourceListItem
-                key={agency.id}
-                id={agency.id}
-                name={agency.name}
-                description={agency.description}
-                isActive={agency.id === activeAgencyId}
-                onSelect={handleSelectAgency}
-                icon="Agency"
-                badges={agency.steps?.length ? [`${agency.steps.length} agentes`] : undefined}
+        <WorkspaceSidebar title="Agências" ariaLabel="Lista de agências do projeto" hideHeader width={288} minWidth={240} maxWidth={420}>
+          {sidebarHeader ? <div style={{ flexShrink: 0, padding: '10px 10px 4px' }}>{sidebarHeader}</div> : null}
+          <div style={agencyListStyle} role="listbox" aria-label="Agências vinculadas">
+            {isEntitiesLoading ? (
+              <div style={{ padding: '8px 4px', display: 'flex', flexDirection: 'column', gap: 8 }} role="status" aria-label="Carregando agências">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} style={{ height: 40, borderRadius: 6, background: 'var(--lk-bg-3)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+                ))}
+              </div>
+            ) : filteredAgencies.length === 0 && !search.trim() ? (
+              <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
+                Nenhuma agência vinculada ao projeto.
+              </div>
+            ) : filteredAgencies.length === 0 ? (
+              <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
+                Nenhuma agência encontrada para "{search}".
+              </div>
+            ) : (
+              filteredAgencies.map((agency) => (
+                <ResourceListItem
+                  key={agency.id}
+                  id={agency.id}
+                  name={agency.name}
+                  description={agency.description}
+                  isActive={agency.id === activeAgencyId}
+                  onSelect={handleSelectAgency}
+                  icon="Agency"
+                  badges={agency.steps?.length ? [`${agency.steps.length} agentes`] : undefined}
+                />
+              ))
+            )}
+          </div>
+
+          <div style={agencyFooterStyle}>
+            <div style={{ position: 'relative' }}>
+              <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar agência"
+                aria-label="Buscar agência"
+                style={{ ...inputStyle, paddingLeft: 32, width: '100%', boxSizing: 'border-box', fontSize: 12 }}
               />
-            ))
-          )}
-        </ResourceExplorer>
+            </div>
+            {!isArchived && activeAgencyId ? <AgencyTaskCreateForm key={activeAgencyId} agencyId={activeAgencyId} projectId={projectId} sidebarDock /> : null}
+          </div>
+        </WorkspaceSidebar>
       )}
 
       {/* Column 3 — Content area */}
@@ -303,7 +374,13 @@ export function ProjectAgenciesPage() {
               </div>
             }
           >
-            <AgencyKanbanMonitorPane agencyId={activeAgencyId} projectId={projectId} archived={activeContext === 'archived'} onSelectTask={handleSelectTask} />
+            <AgencyKanbanMonitorPane
+              agencyId={activeAgencyId}
+              projectId={projectId}
+              archived={isArchived}
+              showTaskForm={false}
+              onSelectTask={handleSelectTask}
+            />
           </Suspense>
         ) : (
           <div style={emptyStyle}>
@@ -327,7 +404,7 @@ export function ProjectAgenciesPage() {
             taskId={historyTask.taskId}
             taskLabel={historyTask.taskLabel}
             projectId={projectId}
-            onClose={() => setHistoryTask(null)}
+            onClose={handleCloseTaskHistory}
           />
         </Suspense>
       )}

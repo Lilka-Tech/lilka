@@ -96,43 +96,6 @@ const canTestProvider = (provider: { name: string; hasApiKey?: boolean; authFiel
 export function ProvidersTab() {
   const utils = trpc.useUtils();
   const providers = trpc.providerRouter.queryProviders.useQuery();
-  const oauthProviders = trpc.oAuthConnectionRouter.oauthSupportedProviders.useQuery();
-  const oauthConnections = trpc.oAuthConnectionRouter.oauthConnections.useQuery();
-  const initOAuth = trpc.oAuthConnectionRouter.initOAuthFlow.useMutation();
-  const completeOAuth = trpc.oAuthConnectionRouter.completeOAuthFlow.useMutation({
-    onSuccess: () => {
-      void utils.oAuthConnectionRouter.oauthConnections.invalidate();
-      void utils.modelRouter.queryModels.invalidate();
-    },
-  });
-  const disconnectOAuth = trpc.oAuthConnectionRouter.disconnectOAuth.useMutation({
-    onSuccess: () => {
-      void utils.oAuthConnectionRouter.oauthConnections.invalidate();
-      void utils.modelRouter.queryModels.invalidate();
-    },
-  });
-
-  const [connectingProvider, setConnectingProvider] = useState<string | null>(null);
-
-  const handleConnect = async (providerName: string) => {
-    setConnectingProvider(providerName);
-    const authWindow = window.open('about:blank', '_blank');
-    try {
-      const { authUrl } = await initOAuth.mutateAsync(providerName);
-      if (authWindow) {
-        authWindow.location.href = authUrl;
-      } else {
-        window.location.href = authUrl;
-      }
-      await completeOAuth.mutateAsync(providerName);
-    } catch {
-      authWindow?.close();
-      // Error handled by mutation state
-    } finally {
-      setConnectingProvider(null);
-    }
-  };
-
   const create = trpc.providerRouter.createProvider.useMutation({
     onSuccess: () => utils.providerRouter.queryProviders.invalidate(),
   });
@@ -232,67 +195,7 @@ export function ProvidersTab() {
         </div>
       </div>
 
-      {/* OAuth Account Connections */}
-      {oauthProviders.data?.length ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 12, fontWeight: 600 }}>Conectar via assinatura</div>
-          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Use modelos incluídos na sua assinatura sem precisar de uma API key separada.</div>
-          {oauthProviders.data.map((op) => {
-            const connection = oauthConnections.data?.find((c) => c.providerName === `${op.name}-account`);
-            const isConnecting = connectingProvider === op.name;
-            return (
-              <div
-                key={op.name}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '10px 12px',
-                  background: 'var(--lk-bg-2)',
-                  border: '1px solid var(--lk-border)',
-                  borderRadius: 'var(--lk-r-sm)',
-                }}
-              >
-                <Icon name="User" size="sm" />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 500 }}>{op.displayName}</div>
-                  {connection?.status === 'connected' && connection.userEmail ? (
-                    <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>Conectado como {connection.userEmail}</div>
-                  ) : connection?.status === 'requires_reauth' ? (
-                    <div style={{ fontSize: 10.5, color: 'var(--lk-err)' }}>Conexão expirada</div>
-                  ) : null}
-                </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {connection?.status === 'connected' ? (
-                    <>
-                      <Chip tone="ok">conectado</Chip>
-                      <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
-                        Desconectar
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={isConnecting}
-                      onClick={() => void handleConnect(op.name)}
-                      leftIcon={<Icon name="LogIn" size="sm" />}
-                    >
-                      {isConnecting ? 'Conectando...' : connection?.status === 'requires_reauth' ? 'Reconectar' : 'Conectar conta'}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          {completeOAuth.isError ? <InlineStatus tone="error">{completeOAuth.error?.message ?? 'Falha ao conectar conta.'}</InlineStatus> : null}
-        </div>
-      ) : null}
-
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 12, fontWeight: 600 }}>Provedores</div>
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Endpoints nativos e customizados com API key ou campos de autenticação.</div>
-
         {providers.isLoading ? <InlineStatus compact>Carregando providers configurados.</InlineStatus> : null}
         {providers.isError ? (
           <EmptyState

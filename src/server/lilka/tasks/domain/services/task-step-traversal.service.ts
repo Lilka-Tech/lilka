@@ -212,6 +212,7 @@ export class TaskStepTraversalService {
       lastAttemptId = attemptId;
       await this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
       await this.state.markStepRunning(runtime, step, currentInput, attempt, visitId);
+      if (step.agent?.id) await runtime.onAgentStepStart?.(step, attemptId);
       try {
         const result = await this.executeAgentStep(
           runtime.task.id,
@@ -232,7 +233,7 @@ export class TaskStepTraversalService {
           runtime.task.projectId,
           attemptId,
           visitId,
-          runtime.commitTerminalOutcome,
+          this.correlateTerminalCommit(runtime, step, currentInput, attempt, visitId),
         );
         if (repeat < repeatCount - 1 || result.subagencyExit || isQualityGateStepKind(step.stepKind)) {
           await this.state.completeStep(runtime, step, currentInput, result.output, attempt, visitId);
@@ -273,6 +274,8 @@ export class TaskStepTraversalService {
         if (isTaskCancelledError(error)) throw error;
         await this.state.failStep(runtime, step, currentInput, attempt, error);
         throw error;
+      } finally {
+        if (step.agent?.id) await runtime.onAgentStepEnd?.(step, attemptId);
       }
     }
 
@@ -572,7 +575,7 @@ export class TaskStepTraversalService {
               runtime.task.projectId,
               result.attemptId,
               result.stepVisitId,
-              runtime.commitTerminalOutcome,
+              this.correlateTerminalCommit(runtime, step, currentInput, attempt, result.stepVisitId),
             );
             if (nudgeResult.terminalOutcome && terminalCapable) {
               const terminalOutput = nudgeResult.terminalOutcome.summary || nudgeResult.output;
@@ -713,6 +716,25 @@ export class TaskStepTraversalService {
     }
 
     return { output: currentInput, bypasses: qualityGateBypasses, routedToChildTasks };
+  }
+
+  private correlateTerminalCommit(
+    runtime: ExecutionRuntime,
+    step: ExecutableAgencyStep,
+    input: string,
+    attempt: number,
+    visitId?: string,
+  ): ExecutionRuntime['commitTerminalOutcome'] {
+    const commitTerminalOutcome = runtime.commitTerminalOutcome;
+    if (!commitTerminalOutcome) return undefined;
+    return async (outcome) => {
+      if (outcome.status === 'completed') {
+        await this.state.completeStep(runtime, step, input, outcome.summary, attempt, visitId);
+      } else {
+        await this.state.failStep(runtime, step, input, attempt, new Error(outcome.summary));
+      }
+      return commitTerminalOutcome(outcome);
+    };
   }
 
   private resolveInitialStepIndex(steps: ExecutableAgencyStep[]): number {

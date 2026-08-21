@@ -213,15 +213,7 @@ export class GenerateTaskStepMessageUseCase {
     const taskPrompt = this.formatTaskPrompt({
       userPrompt: resolvedPrompt.prompt,
       originalTaskInput: input.originalTaskInput,
-      stepName: step.name,
-      stepDescription: step.description,
       inputSource: input.inputSource,
-      agencyWorkflow: step.agencyWorkflow,
-      allowedNextStepIds: step.allowedNextStepIds,
-      finalStepId: step.finalStepId,
-      failStepId: step.failStepId,
-      terminalStep: input.terminalStep ?? false,
-      parallelBranch: Boolean(step.parallelParentId),
       collaborationComments,
     });
 
@@ -248,7 +240,22 @@ export class GenerateTaskStepMessageUseCase {
       })}`,
     );
 
-    const systemPrompt = agent.systemPrompt ?? undefined;
+    const systemPrompt = [
+      agent.systemPrompt?.trim(),
+      this.formatAgencySystemContext({
+        baseSystemPrompt: agent.systemPrompt,
+        stepName: step.name,
+        stepDescription: step.description,
+        agencyWorkflow: step.agencyWorkflow,
+        allowedNextStepIds: step.allowedNextStepIds,
+        finalStepId: step.finalStepId,
+        failStepId: step.failStepId,
+        terminalStep: input.terminalStep ?? false,
+        parallelBranch: Boolean(step.parallelParentId),
+      }),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
 
     // Memory context is built for every agent, ACP included — ACP is an execution backend, not a
     // memory boundary.
@@ -318,7 +325,7 @@ export class GenerateTaskStepMessageUseCase {
                 timestamp: new Date().toISOString(),
               });
               resultStream = this.acpStream.generateStream({
-                agent,
+                agent: { ...agent, systemPrompt },
                 history: [],
                 userPrompt: taskPrompt,
                 workspaceCwd: input.context?.currentPath,
@@ -481,7 +488,7 @@ export class GenerateTaskStepMessageUseCase {
               timestamp: new Date().toISOString(),
             });
             resultStream = this.acpStream.generateStream({
-              agent,
+              agent: { ...agent, systemPrompt },
               history: [],
               userPrompt: taskPrompt,
               workspaceCwd: input.context?.currentPath,
@@ -757,21 +764,10 @@ export class GenerateTaskStepMessageUseCase {
   private formatTaskPrompt(input: {
     userPrompt: string;
     originalTaskInput?: string;
-    stepName?: string;
-    stepDescription?: string | null;
     inputSource?: 'user-input' | 'previous-step-output';
-    agencyWorkflow?: AgencyWorkflowPromptContext | null;
-    allowedNextStepIds?: string[];
-    finalStepId?: string | null;
-    failStepId?: string | null;
-    terminalStep?: boolean;
-    parallelBranch?: boolean;
     collaborationComments?: Array<{ type: string; body: string; authorName?: string | null; createdAt: Date }>;
   }): string {
-    const sections = [
-      ['Task step', input.stepName ?? 'Unspecified step'],
-      ['Step description', input.stepDescription?.trim() || 'No step description provided.'],
-    ];
+    const sections: string[][] = [];
 
     // Original task input is always visible — like the card description in a project board
     if (input.originalTaskInput && input.inputSource !== 'user-input') {
@@ -785,55 +781,58 @@ export class GenerateTaskStepMessageUseCase {
       ]);
     }
 
-    if (input.agencyWorkflow) {
-      const workflowFanOut = !input.terminalStep && (input.allowedNextStepIds?.length ?? 0) > 1;
-      const teamOverview = [
-        `Team Name: ${input.agencyWorkflow.name}`,
-        `Team Goal: ${input.agencyWorkflow.description}`,
-        '',
-        'Team Members:',
-        ...input.agencyWorkflow.members.map(
-          (m) => `- ${m.agentName} (Role: ${m.stepName}${m.stepDescription ? ` - ${m.stepDescription}` : ''}) [stepId: ${m.stepId}]`,
-        ),
-        '',
-        'WORKFLOW RULES:',
-        '',
-        '1. Use post_task_comment for durable findings, decisions, risks, validation, summaries, and handoffs.',
-        '',
-        input.terminalStep
-          ? '2. This is the terminal-capable work step. Finish with finish_task_with_status using completed, failed, or cancelled. Do not route to Finalizado with send_task.'
-          : input.parallelBranch
-            ? '2. This is one task inside an execution-parallel step. Complete only your assigned responsibility. The parent waits for every task and forwards the combined result automatically. Do not call send_task.'
-            : workflowFanOut
-              ? '2. This step fans out to every connected destination. Complete your work; the workflow distributes your output automatically. Do not choose a destination with send_task.'
-              : '2. This is a nonterminal work step. After completing your work, you MUST call send_task to route the task to the configured next step. Do not call finish_task_with_status.',
-        '',
-        workflowFanOut ? '3. Configured next steps (automatic fan-out):' : '3. Configured next step:',
-        ...(input.allowedNextStepIds?.length
-          ? input.allowedNextStepIds.map((id) => {
-              const member = input.agencyWorkflow?.members.find((m) => m.stepId === id);
-              return `   → ${id} (${member?.stepName ?? 'Unknown step'})`;
-            })
-          : ['   → (Check Team Members above for valid stepIds)']),
-        '',
-        `4. The server-owned terminal stepIds are final=${input.finalStepId ?? 'unknown'} and fail=${input.failStepId ?? 'unknown'}; neither is a send_task destination in protocol v2.`,
-        '',
-        '5. Use list_task_comments, list_executions, and read_execution when the concise injected context is insufficient.',
-        '',
-        input.terminalStep
-          ? 'Your turn must report its terminal outcome with finish_task_with_status. The server records unhandled runtime failures automatically.'
-          : input.parallelBranch
-            ? 'Your output is collected with the other parallel tasks before the workflow continues.'
-            : workflowFanOut
-              ? 'Your output is forwarded to every configured next step automatically.'
-              : 'After completing your work, call send_task with the targetStepId and a concise instruction summarizing your output.',
-      ].join('\n');
-      sections.push(['Team Overview', teamOverview]);
-    }
-
     sections.push(['Input source', input.inputSource ?? 'previous-step-output'], ['Input', input.userPrompt]);
 
     return sections.map(([title, content]) => `${title}:\n${content}`).join('\n\n');
+  }
+
+  private formatAgencySystemContext(input: {
+    baseSystemPrompt?: string | null;
+    stepName?: string;
+    stepDescription?: string | null;
+    agencyWorkflow?: AgencyWorkflowPromptContext | null;
+    allowedNextStepIds?: string[];
+    finalStepId?: string | null;
+    failStepId?: string | null;
+    terminalStep: boolean;
+    parallelBranch: boolean;
+  }): string {
+    const roleInstructions = input.stepDescription?.trim();
+    const normalizedBasePrompt = input.baseSystemPrompt?.replace(/\s+/g, ' ').trim().toLocaleLowerCase() ?? '';
+    const normalizedRoleInstructions = roleInstructions?.replace(/\s+/g, ' ').trim().toLocaleLowerCase() ?? '';
+    const includeRoleInstructions = Boolean(roleInstructions) && !normalizedBasePrompt.includes(normalizedRoleInstructions);
+
+    if (!input.agencyWorkflow)
+      return roleInstructions ? `[Role]\nname: ${input.stepName ?? 'Agent'}${includeRoleInstructions ? `\ninstructions: ${roleInstructions}` : ''}` : '';
+
+    const workflowFanOut = !input.terminalStep && (input.allowedNextStepIds?.length ?? 0) > 1;
+    const nextSteps = (input.allowedNextStepIds ?? []).map((id) => {
+      const member = input.agencyWorkflow?.members.find((candidate) => candidate.stepId === id);
+      return `- ${id}: ${member?.stepName ?? 'Unknown step'}`;
+    });
+    const workflowInstruction = input.terminalStep
+      ? 'Finish this task with finish_task_with_status. Do not call send_task.'
+      : input.parallelBranch
+        ? 'Complete only this role. The parallel parent combines results automatically; do not call send_task.'
+        : workflowFanOut
+          ? 'Complete this role. The workflow fans out automatically; do not call send_task.'
+          : 'After completing this role, call send_task for the configured next step. Do not call finish_task_with_status.';
+
+    return [
+      '[Agency membership]',
+      `agency: ${input.agencyWorkflow.name}`,
+      `shared_goal: ${input.agencyWorkflow.description}`,
+      `role: ${input.stepName ?? 'Agent'}`,
+      ...(includeRoleInstructions && roleInstructions ? [`role_instructions: ${roleInstructions}`] : []),
+      'collaborators:',
+      ...input.agencyWorkflow.members.map((member) => `- ${member.agentName} | role=${member.stepName} | stepId=${member.stepId}`),
+      'workflow:',
+      `- ${workflowInstruction}`,
+      '- Use post_task_comment for durable findings, decisions, risks, validation, summaries, and handoffs.',
+      ...(nextSteps.length > 0 ? [`- configured_next_steps:\n  ${nextSteps.join('\n  ')}`] : []),
+      `- terminal_step_ids: final=${input.finalStepId ?? 'unknown'}, fail=${input.failStepId ?? 'unknown'}`,
+      '- Use list_task_comments, list_executions, and read_execution only when the concise context is insufficient.',
+    ].join('\n');
   }
 
   private async resolveStepContext(input: {

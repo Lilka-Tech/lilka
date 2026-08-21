@@ -26,7 +26,7 @@ function surfaceLabel(surface?: string | null): string {
 function surfaceTab(surface?: string | null): ProjectWorkspaceTab {
   if (surface === ConversationSurface.CODE) return 'code';
   if (surface === ConversationSurface.COWORK) return 'code';
-  return 'chat';
+  return 'broker';
 }
 
 export function HarnessConversationsContent() {
@@ -71,10 +71,10 @@ export function HarnessConversationsContent() {
         <EmptyState
           icon="Chat"
           title="Nenhuma conversa neste projeto"
-          description="Inicie uma conversa em Chat ou Cowork com um agente ou agência vinculado."
+          description="Inicie uma conversa no Broker ou no Cowork com um agente ou agência vinculado."
           density="inline"
           role="note"
-          actions={[{ label: 'Ir para Chat', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'chat')) }]}
+          actions={[{ label: 'Abrir Broker', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'broker')) }]}
         />
       )}
     </>

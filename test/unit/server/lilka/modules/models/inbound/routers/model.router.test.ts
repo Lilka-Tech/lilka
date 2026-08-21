@@ -21,6 +21,7 @@ describe('ModelRouter', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
     );
 
     const result = await router.queryModels();

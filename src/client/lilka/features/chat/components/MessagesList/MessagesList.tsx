@@ -8,7 +8,7 @@ import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout'
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
-import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import type { ConversationMessageContentPart, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 export interface MessagesListProps {
   conversation: ConversationResponse;
@@ -109,6 +109,61 @@ const attachmentChipStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
+type ReviewPart = Extract<ConversationMessageContentPart, { type: 'review-comment' }>;
+type IntegrationPart = Extract<ConversationMessageContentPart, { type: 'workspace-integration' }>;
+
+export function semanticMessageParts(content: ConversationResponse['messages'][number]['content']): {
+  visibleContent: ConversationResponse['messages'][number]['content'];
+  reviews: ReviewPart[];
+  integrations: IntegrationPart[];
+} {
+  if (typeof content === 'string') return { visibleContent: content, reviews: [], integrations: [] };
+  return {
+    visibleContent: content.filter((part) => part.type === 'text' || part.type === 'file' || part.type === 'image'),
+    reviews: content.filter((part): part is ReviewPart => part.type === 'review-comment'),
+    integrations: content.filter((part): part is IntegrationPart => part.type === 'workspace-integration'),
+  };
+}
+
+function ReviewCommentChip({ review }: { review: ReviewPart }) {
+  return (
+    <details style={{ ...attachmentChipStyle, display: 'block', borderRadius: 8, whiteSpace: 'normal' }}>
+      <summary style={{ cursor: 'pointer', listStyle: 'none' }}>
+        💬 {review.filePath}:{review.line} · {review.comment}
+      </summary>
+      <pre style={{ margin: '8px 0 0', maxWidth: 520, overflowX: 'auto', whiteSpace: 'pre-wrap', fontSize: 10 }}>{review.hunk}</pre>
+    </details>
+  );
+}
+
+function IntegrationEvent({ event }: { event: IntegrationPart }) {
+  return (
+    <details
+      style={{
+        alignSelf: 'center',
+        width: 'min(100%, 620px)',
+        padding: '8px 10px',
+        border: '1px solid var(--lk-border)',
+        borderRadius: 8,
+        background: 'var(--lk-bg-2)',
+        color: 'var(--lk-fg-2)',
+        fontSize: 11,
+      }}
+    >
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+        ✓ {event.title} · {event.commitSha.slice(0, 8)} · {event.changedFiles.length} arquivo(s)
+      </summary>
+      <div style={{ marginTop: 8, display: 'grid', gap: 4, fontFamily: 'var(--lk-ff-mono)', fontSize: 10 }}>
+        <span>Checkpoint: {event.checkpointSha.slice(0, 12)}</span>
+        <span>Revisão: {event.revisionId}</span>
+        {event.changedFiles.map((file) => (
+          <span key={file}>• {file}</span>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 /**
  * MessagesList — renders the persisted conversation messages plus an
  * in-flight "ghost" AgentMsg while the stream is active.
@@ -178,10 +233,22 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
 
         {conversation.messages.map((msg, i) => {
           if (msg.role === 'user') {
+            const semantic = semanticMessageParts(msg.content);
+            const hasVisibleBody = typeof semantic.visibleContent === 'string' ? semantic.visibleContent.trim().length > 0 : semantic.visibleContent.length > 0;
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
               <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <UserMsg text={msg.content} />
+                {hasVisibleBody && <UserMsg text={semantic.visibleContent} />}
+                {semantic.reviews.length > 0 && (
+                  <fieldset style={{ ...attachmentListStyle, justifyContent: 'flex-end', marginBlock: 0, padding: 0, border: 0 }}>
+                    <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+                      Comentários de revisão anexados
+                    </legend>
+                    {semantic.reviews.map((review) => (
+                      <ReviewCommentChip key={review.id} review={review} />
+                    ))}
+                  </fieldset>
+                )}
                 {msg.attachments && msg.attachments.length > 0 && (
                   <fieldset style={{ ...attachmentListStyle, marginBlock: 0, padding: 0, border: 0 }}>
                     <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Anexos da mensagem</legend>
@@ -193,6 +260,16 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
                     ))}
                   </fieldset>
                 )}
+              </div>
+            );
+          }
+          const integrations = semanticMessageParts(msg.content).integrations;
+          if (integrations.length > 0) {
+            return (
+              <div key={`integration-${msg.id}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {integrations.map((event) => (
+                  <IntegrationEvent key={event.revisionId} event={event} />
+                ))}
               </div>
             );
           }

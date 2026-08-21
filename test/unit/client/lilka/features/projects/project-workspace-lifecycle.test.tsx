@@ -182,10 +182,10 @@ describe('project workspace surface lifecycle', () => {
     });
     window.addEventListener(WORKSPACE_ROUTE_PERFORMANCE_EVENT, (event) => details.push((event as CustomEvent<WorkspaceRoutePerformanceDetail>).detail));
 
-    await act(async () => root.render(<NavigationProbe tab="chat" />));
-    await act(async () => root.render(<NavigationProbe tab="agencies" />));
+    await act(async () => root.render(<NavigationProbe tab="broker" />));
+    await act(async () => root.render(<NavigationProbe tab="code" />));
 
-    expect(details).toEqual([{ from: 'chat', to: 'agencies', durationMs: 16, withinBudget: true }]);
+    expect(details).toEqual([{ from: 'broker', to: 'code', durationMs: 16, withinBudget: true }]);
     expect(details[0].durationMs).toBeLessThanOrEqual(WORKSPACE_ROUTE_PAINT_BUDGET_MS);
   });
 });

@@ -54,6 +54,7 @@ type MockStepOutput =
       output: string;
       sendTasks?: Array<{ instruction: string; targetStepId?: string | null; label?: string }>;
       terminalOutcome?: { status: 'completed' | 'failed' | 'cancelled'; summary: string };
+      throwAfterTerminalCommit?: boolean;
     };
 
 function routeTo(targetStepId: string, output: string, label?: string): MockStepOutput {
@@ -63,7 +64,7 @@ function routeTo(targetStepId: string, output: string, label?: string): MockStep
 function createService(outputs: Record<string, MockStepOutput[]>, events: any[] = []): { service: TaskStepTraversalService; calls: any[] } {
   const calls: any[] = [];
   const messageService = {
-    generateStepMessage: async (input: { stepId: string; input: string }) => {
+    generateStepMessage: async (input: { stepId: string; input: string; commitTerminalOutcome?: (outcome: any) => Promise<unknown> }) => {
       calls.push(input);
       const queue = outputs[input.stepId] ?? [];
       const next = queue.shift();
@@ -71,6 +72,10 @@ function createService(outputs: Record<string, MockStepOutput[]>, events: any[] 
       const output = typeof next === 'string' ? next : next.output;
       const sendTasks = typeof next === 'string' ? undefined : next.sendTasks;
       const terminalOutcome = typeof next === 'string' ? undefined : next.terminalOutcome;
+      if (typeof next !== 'string' && next.throwAfterTerminalCommit && terminalOutcome) {
+        await input.commitTerminalOutcome?.(terminalOutcome);
+        throw new Error('stream failed after terminal tool result');
+      }
       return { messageId: `message-${input.stepId}-${calls.length}`, output, sendTasks, terminalOutcome, usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 } };
     },
   };
@@ -163,6 +168,37 @@ describe('TaskStepTraversalService', () => {
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ terminalStep: true, workspaceLineageId: null });
+  });
+
+  it('reconciles the running step before a terminal tool commit even if the stream fails afterwards', async () => {
+    const persisted: any[] = [];
+    const { service } = createService({
+      finalize: [
+        {
+          output: 'partial output',
+          terminalOutcome: { status: 'completed', summary: 'accepted terminal result' },
+          throwAfterTerminalCommit: true,
+        },
+      ],
+    });
+    const runtime = createRuntime(persisted);
+    const terminalCommits: any[] = [];
+    runtime.commitTerminalOutcome = async (outcome) => {
+      terminalCommits.push(outcome);
+      return { terminalOutcomeId: 'terminal-1', duplicate: false, outcome };
+    };
+
+    await expect(
+      service.executeStepSequence(runtime, [finalizeStep, terminalFinalStep, terminalFailStep], 'initial input', defaultSequenceOptions),
+    ).rejects.toThrow('stream failed after terminal tool result');
+
+    expect(terminalCommits).toEqual([expect.objectContaining({ status: 'completed', summary: 'accepted terminal result' })]);
+    expect(runtime.stepExecutions).toEqual([
+      expect.objectContaining({ stepId: 'finalize', attempt: 1, status: 'completed', output: 'accepted terminal result' }),
+    ]);
+    expect(persisted.at(-1)?.stepExecutions).toEqual([
+      expect.objectContaining({ stepId: 'finalize', attempt: 1, status: 'completed', output: 'accepted terminal result' }),
+    ]);
   });
 
   it('treats the last executable step with no configured exits as terminal-capable', async () => {

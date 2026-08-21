@@ -6,15 +6,19 @@ import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/sh
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { ProjectChangesPane } from '@/client/lilka/features/change-scopes/components/ProjectChangesPane';
 import { CodePageContent, CodePageProviders } from '@/client/lilka/features/code/CodePage';
 import { CodeChatPanel } from '@/client/lilka/features/code/components/organisms/CodeChatPanel';
+import type { TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
+import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkspaceSurfaceActive } from '../contexts/WorkspaceSurfaceActivityContext';
 import type { ProjectScope } from '../types';
 
-type CoworkCategory = 'chat' | 'tasks';
+type CoworkCategory = 'chat' | 'tasks' | 'changes';
 
 const codeSurfaceStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex' };
 
@@ -50,6 +54,7 @@ function ProjectCodePageContent() {
   const coworkCategories: ContextNavItem[] = [
     { id: 'chat', label: 'Chat', icon: 'Chat', status: chatIsRunning ? 'running' : undefined },
     { id: 'tasks', label: 'Tasks', icon: 'Check', status: hasRunningTask ? 'running' : hasUnreadTasks ? 'unread' : undefined },
+    { id: 'changes', label: 'Alterações', icon: 'Git' },
   ];
 
   useEffect(() => {
@@ -173,7 +178,7 @@ function CoworkPanel({
   onChatStreamingChange,
   onBack,
 }: CoworkPanelProps) {
-  const hasDetail = category === 'chat' ? selectedConversationId !== null : Boolean(selectedTaskId || creatingTask);
+  const hasDetail = category === 'chat' ? selectedConversationId !== null : category === 'tasks' ? Boolean(selectedTaskId || creatingTask) : true;
   const showList = !hasDetail || !listCollapsed;
   return (
     <div style={{ display: 'flex', minWidth: 0, minHeight: 0 }}>
@@ -205,6 +210,7 @@ function CoworkPanel({
           onBack={onBack}
         />
       )}
+      {category === 'changes' && <ProjectChangesPane projectId={projectScope.projectId} />}
     </div>
   );
 }
@@ -328,6 +334,7 @@ function TaskDetail({
   onBack: () => void;
 }) {
   const taskQuery = trpc.taskRouter.queryTaskById.useQuery({ id: taskId ?? '00000000-0000-0000-0000-000000000000' }, { enabled: Boolean(taskId) });
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: taskId ?? '' }, { enabled: Boolean(taskId) });
   const [agencyId, setAgencyId] = useState(projectScope.linkedAgencies[0]?.id ?? '');
   const task = taskQuery.data;
   return (
@@ -404,25 +411,26 @@ function TaskDetail({
             <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{task.input || 'Sem descrição'}</p>
           </div>
           {task.stepExecutions?.length ? (
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginBottom: 6 }}>ETAPAS</div>
-              {task.stepExecutions.map((step) => (
-                <div key={step.stepId} style={{ padding: '8px 0', borderTop: '1px solid var(--lk-border)', fontSize: 12 }}>
-                  <strong>{step.stepName}</strong>
-                  <span style={{ color: 'var(--lk-fg-3)', marginLeft: 6 }}>{taskStatusLabel(step.status)}</span>
-                </div>
-              ))}
-            </div>
+            <TaskExecutionHistory
+              records={(timelineQuery.data?.task.stepExecutions ?? task.stepExecutions) as NonNullable<TaskLike['stepExecutions']>}
+              messages={(timelineQuery.data?.messages ?? []) as TaskExecutionMessageLike[]}
+              historyError={timelineQuery.error?.message}
+              originalTaskInput={task.input}
+              agentFinalReport={task.agentFinalReport}
+              task={task as TaskLike}
+              agencyName={projectScope.linkedAgencies.find((agency) => agency.id === task.agencyId)?.name}
+              liveExecution={
+                <LiveProgress
+                  lines={[]}
+                  records={(task.stepExecutions ?? []).map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
+                  status={task.status}
+                />
+              }
+            />
           ) : (
             <InlineStatus compact icon="Clock">
               Aguardando atividade dos agentes...
             </InlineStatus>
-          )}
-          {task.output && (
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginBottom: 4 }}>RESULTADO</div>
-              <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{task.output}</p>
-            </div>
           )}
         </div>
       ) : (

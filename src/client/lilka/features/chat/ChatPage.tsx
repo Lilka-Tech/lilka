@@ -1,4 +1,4 @@
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import lilkaLogo from '@/client/lilka/assets/lilka-logo.png';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
@@ -9,8 +9,8 @@ import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toa
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
-import { ConversationDebugger } from '@/client/lilka/features/conversation-debugger';
-import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
+import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
@@ -23,12 +23,11 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
-import { ChangesPanel, type CommentKey, type CommentsMap } from './components/ChangesPanel';
+import { ChangesPanel, type CommentKey, type CommentsMap, makeCommentKey, type ReviewCommentContext } from './components/ChangesPanel';
 import { type ChatAction, ChatActionsMenu } from './components/ChatActionsMenu';
-import { ChatComposer, type ChatComposerAttachment } from './components/ChatComposer';
+import { ChatComposer, type ChatComposerAttachment, isReviewCommentAttachment, type ReviewCommentAttachment } from './components/ChatComposer';
 import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/ChatContextNav';
 import { ChatSidebar } from './components/ChatSidebar';
-import { FeedbackDialog } from './components/FeedbackDialog';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
@@ -75,7 +74,10 @@ function titleFromPrompt(text: string, attachments: ChatComposerAttachment[]): s
     .split('\n')
     .find((line) => line.trim().length > 0)
     ?.trim();
-  const title = firstLine || attachments[0]?.name || 'Nova conversa';
+  const firstAttachment = attachments[0];
+  const attachmentLabel =
+    firstAttachment && (isReviewCommentAttachment(firstAttachment) ? `${firstAttachment.filePath}:${firstAttachment.line}` : firstAttachment.name);
+  const title = firstLine || attachmentLabel || 'Nova conversa';
   return title.length > 64 ? `${title.slice(0, 61)}...` : title;
 }
 
@@ -128,15 +130,19 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
 
 export interface ChatPageProps {
   projectScope?: ProjectScope | null;
+  hideContextNav?: boolean;
+  category?: ChatCategory;
+  sidebarHeader?: ReactNode;
 }
 
-export function ChatPage({ projectScope = null }: ChatPageProps) {
+export function ChatPage({ projectScope = null, hideContextNav = false, category, sidebarHeader }: ChatPageProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [shareConversationId, setShareConversationId] = useState<string | null>(null);
   const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
-  const [chatCategory, setChatCategory] = useState<ChatCategory>('all');
+  const [internalChatCategory, setInternalChatCategory] = useState<ChatCategory>('all');
+  const chatCategory = category ?? internalChatCategory;
   const { chatSidebarHidden } = useWorkspaceChrome();
   const {
     activeConversationId,
@@ -251,7 +257,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
     }
     if (agencyId) {
       if (projectScope) {
-        navigate(`${projectWorkspacePath(projectScope.projectId, 'agencies')}?agency=${agencyId}`);
+        navigate(projectAgenciesPath(projectScope.projectId, agencyId));
       }
       nextParams.delete('agency');
       changed = true;
@@ -440,6 +446,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
         onConversationAction={handleSidebarConversationAction}
         targetIdentity={targetIdentity}
         groupByAgent={chatCategory === 'by-agent'}
+        header={sidebarHeader}
       />
     );
   };
@@ -497,7 +504,7 @@ export function ChatPage({ projectScope = null }: ChatPageProps) {
 
   return (
     <WorkspaceShell>
-      <ChatContextNav activeCategory={chatCategory} onCategoryChange={setChatCategory} counts={categoryCounts} />
+      {!hideContextNav && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setInternalChatCategory} counts={categoryCounts} />}
       {renderSidebar()}
       <div className={mainColumnClassName}>
         {!projectScope && <GlobalWorkspaceNotice surface="chat" />}
@@ -712,7 +719,7 @@ function ActiveChatPane({
         </div>
         {debugOpen && projectId && (
           <div style={{ minHeight: 0, flex: 1, padding: '0 12px 12px' }}>
-            <ConversationDebugger projectId={projectId} conversationId={conversation.id} onClose={() => setDebugOpen(false)} />
+            <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} onClose={() => setDebugOpen(false)} />
           </div>
         )}
         {!debugOpen && (
@@ -767,8 +774,8 @@ function ActiveChatPane({
 // ─── Split Layout Constants ────────────────────────────────────────────────────
 
 const CHANGES_PANEL_MIN_WIDTH = 320;
-const CHANGES_PANEL_MAX_WIDTH = 600;
 const CHANGES_PANEL_DEFAULT_WIDTH = 400;
+const CHANGES_PANEL_COMPACT_QUERY = '(max-width: 1100px)';
 
 const splitContainerStyle: CSSProperties = {
   display: 'flex',
@@ -808,7 +815,7 @@ const resizeHandleBarStyle: CSSProperties = {
 };
 
 function clampPanelWidth(value: number): number {
-  return Math.min(CHANGES_PANEL_MAX_WIDTH, Math.max(CHANGES_PANEL_MIN_WIDTH, Math.round(value)));
+  return Math.max(CHANGES_PANEL_MIN_WIDTH, Math.round(value));
 }
 
 /**
@@ -887,7 +894,8 @@ function ActiveChatPaneWithChanges({
   onDebugClose: () => void;
 }) {
   const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
-  const { chatChangesPanelHidden, panelSizes, setPanelSize } = useWorkspaceChrome();
+  const { chatChangesPanelHidden, panelSizes, setPanelSize, setChatChangesPanelHidden } = useWorkspaceChrome();
+  const [isCompactViewport, setIsCompactViewport] = useState(() => typeof window !== 'undefined' && window.matchMedia(CHANGES_PANEL_COMPACT_QUERY).matches);
   const showChangesPanel = !chatChangesPanelHidden && Boolean(projectScope);
   const renderChangesPanel = showChangesPanel && isWorkspaceSurfaceActive;
 
@@ -895,45 +903,93 @@ function ActiveChatPaneWithChanges({
   const projectId = projectScope?.projectId ?? null;
   const {
     changes,
+    revisionId,
+    diffVersion,
+    scopeId,
+    snapshotId,
+    changeVersion,
+    lineage,
     isLoading: changesLoading,
     error: changesError,
+    refetch: refetchChanges,
   } = useConversationChanges({
     conversationId: conversation.id,
     projectId,
-    enabled: renderChangesPanel,
+    taskId: conversation.linkedTaskId ?? null,
+    // Lineage metadata drives the integration countdown even while the diff
+    // drawer is hidden. The default project resolves to lineage:null.
+    enabled: Boolean(projectId),
   });
 
-  const [comments, setComments] = useState<CommentsMap>(new Map());
-  const [showFeedbackDialog, setShowFeedbackDialog] = useState(false);
+  const [focusedCommentKey, setFocusedCommentKey] = useState<CommentKey | null>(null);
+  const comments = useMemo<CommentsMap>(
+    () => new Map(draftAttachments.filter(isReviewCommentAttachment).map((attachment) => [makeCommentKey(attachment), attachment.comment])),
+    [draftAttachments],
+  );
 
-  const handleAddComment = useCallback((key: CommentKey, text: string) => {
-    setComments((prev) => {
-      const next = new Map(prev);
-      next.set(key, text);
-      return next;
-    });
+  const setPendingFeedback = trpc.workspaceLineageRouter.setWorkspacePendingFeedback.useMutation({ onSuccess: refetchChanges });
+  const setScopePendingFeedback = trpc.changeScopeRouter.setPendingFeedback.useMutation({ onSuccess: refetchChanges });
+  const pendingFeedbackQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const displayChangesPanel = renderChangesPanel && (changesLoading || Boolean(lineage) || Boolean(changesError));
+
+  useEffect(() => {
+    const media = window.matchMedia(CHANGES_PANEL_COMPACT_QUERY);
+    const update = () => setIsCompactViewport(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
   }, []);
 
-  const handleRemoveComment = useCallback((key: CommentKey) => {
-    setComments((prev) => {
-      const next = new Map(prev);
-      next.delete(key);
-      return next;
-    });
-  }, []);
+  useEffect(() => {
+    if (!displayChangesPanel || !isCompactViewport) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setChatChangesPanelHidden(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [displayChangesPanel, isCompactViewport, setChatChangesPanelHidden]);
 
-  const handleSubmitFeedback = useCallback(() => {
-    setShowFeedbackDialog(true);
-  }, []);
-
-  const handleFeedbackSend = useCallback(
-    async (message: string) => {
-      await send(message);
-      setComments(new Map());
-      setShowFeedbackDialog(false);
-      onClearDraft();
+  const updatePendingFeedback = useCallback(
+    (pending: boolean) => {
+      if (!scopeId && !lineage) return Promise.resolve();
+      pendingFeedbackQueue.current = pendingFeedbackQueue.current
+        .catch(() => undefined)
+        .then(() =>
+          scopeId ? setScopePendingFeedback.mutateAsync({ scopeId, pending }) : setPendingFeedback.mutateAsync({ lineageId: lineage?.id as string, pending }),
+        );
+      return pendingFeedbackQueue.current;
     },
-    [send, onClearDraft],
+    [lineage, scopeId, setPendingFeedback, setScopePendingFeedback],
+  );
+
+  const handleAddComment = useCallback(
+    (key: CommentKey, text: string, context: ReviewCommentContext) => {
+      if (!revisionId || !diffVersion || (scopeId && (!snapshotId || changeVersion == null))) {
+        onToastError('A revisão ainda não está disponível. Aguarde a atualização das alterações.');
+        return;
+      }
+      const attachment: ReviewCommentAttachment = {
+        kind: 'review-comment',
+        id: `review:${revisionId}:${key}`,
+        ...context,
+        comment: text,
+        revisionId,
+        diffVersion,
+        ...(scopeId && snapshotId && changeVersion != null ? { scopeId, snapshotId, changeVersion } : {}),
+      };
+      onDraftAttachmentsChange([...draftAttachments.filter((item) => item.id !== attachment.id), attachment]);
+      updatePendingFeedback(true);
+    },
+    [changeVersion, diffVersion, draftAttachments, onDraftAttachmentsChange, onToastError, revisionId, scopeId, snapshotId, updatePendingFeedback],
+  );
+
+  const handleRemoveComment = useCallback(
+    (key: CommentKey) => {
+      const next = draftAttachments.filter((item) => !isReviewCommentAttachment(item) || makeCommentKey(item) !== key);
+      onDraftAttachmentsChange(next);
+      updatePendingFeedback(next.some(isReviewCommentAttachment));
+    },
+    [draftAttachments, onDraftAttachmentsChange, updatePendingFeedback],
   );
 
   // ─── Resize Logic ─────────────────────────────────────────────────
@@ -1003,7 +1059,7 @@ function ActiveChatPaneWithChanges({
 
       {debugOpen && projectId && (
         <div style={{ minHeight: 280, maxHeight: '58%', padding: '0 12px 8px' }}>
-          <ConversationDebugger projectId={projectId} conversationId={conversation.id} compact onClose={onDebugClose} />
+          <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} compact onClose={onDebugClose} />
         </div>
       )}
 
@@ -1036,6 +1092,13 @@ function ActiveChatPaneWithChanges({
         onValueChange={onDraftValueChange}
         attachments={draftAttachments}
         onAttachmentsChange={onDraftAttachmentsChange}
+        onAttachmentOpen={(attachment) => {
+          if (isReviewCommentAttachment(attachment)) {
+            const key = makeCommentKey(attachment);
+            setFocusedCommentKey(null);
+            window.requestAnimationFrame(() => setFocusedCommentKey(key));
+          }
+        }}
         onSend={async (text, attachments) => {
           const uploaded = await uploadAttachments(attachments, onToastError);
           if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
@@ -1052,6 +1115,7 @@ function ActiveChatPaneWithChanges({
             });
           }
           await send(text, uploaded.length > 0 ? uploaded : undefined);
+          if (attachments.some(isReviewCommentAttachment)) await updatePendingFeedback(false);
           onClearDraft();
         }}
         disabled={isLoading || streaming !== null}
@@ -1068,11 +1132,68 @@ function ActiveChatPaneWithChanges({
     </div>
   );
 
-  if (!renderChangesPanel) {
+  if (!displayChangesPanel) {
     return (
       <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
         {chatContent}
-        {showFeedbackDialog && <FeedbackDialog comments={comments} onSubmit={handleFeedbackSend} onCancel={() => setShowFeedbackDialog(false)} />}
+      </div>
+    );
+  }
+
+  if (isCompactViewport) {
+    return (
+      <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
+        {chatContent}
+        <button
+          type="button"
+          aria-label="Fechar painel de alterações"
+          onClick={() => setChatChangesPanelHidden(true)}
+          style={{ position: 'absolute', inset: 0, border: 0, background: 'color-mix(in oklab, var(--lk-bg) 45%, transparent)', zIndex: 20 }}
+        />
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label="Alterações da conversa"
+          style={{
+            position: 'absolute',
+            inset: '0 0 0 auto',
+            width: 'min(90vw, 440px)',
+            minWidth: 0,
+            zIndex: 21,
+            background: 'var(--lk-bg)',
+            boxShadow: '-12px 0 30px color-mix(in oklab, var(--lk-fg) 18%, transparent)',
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Fechar alterações"
+            onClick={() => setChatChangesPanelHidden(true)}
+            style={{
+              position: 'absolute',
+              top: 7,
+              right: 8,
+              zIndex: 2,
+              width: 32,
+              height: 32,
+              borderRadius: 6,
+              border: '1px solid var(--lk-border)',
+              background: 'var(--lk-panel)',
+              color: 'var(--lk-fg)',
+              cursor: 'pointer',
+            }}
+          >
+            ×
+          </button>
+          <ChangesPanel
+            changes={changes}
+            isLoading={changesLoading}
+            error={changesError}
+            comments={comments}
+            onAddComment={handleAddComment}
+            onRemoveComment={handleRemoveComment}
+            focusedCommentKey={focusedCommentKey}
+          />
+        </aside>
       </div>
     );
   }
@@ -1093,7 +1214,6 @@ function ActiveChatPaneWithChanges({
           aria-orientation="vertical"
           aria-valuenow={panelWidth}
           aria-valuemin={CHANGES_PANEL_MIN_WIDTH}
-          aria-valuemax={CHANGES_PANEL_MAX_WIDTH}
           aria-label="Redimensionar painel de alterações"
         >
           <div style={resizeHandleBarStyle} />
@@ -1106,11 +1226,10 @@ function ActiveChatPaneWithChanges({
             comments={comments}
             onAddComment={handleAddComment}
             onRemoveComment={handleRemoveComment}
-            onSubmitFeedback={handleSubmitFeedback}
+            focusedCommentKey={focusedCommentKey}
           />
         </div>
       </div>
-      {showFeedbackDialog && <FeedbackDialog comments={comments} onSubmit={handleFeedbackSend} onCancel={() => setShowFeedbackDialog(false)} />}
     </div>
   );
 }

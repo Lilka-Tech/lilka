@@ -54,6 +54,7 @@ export const ProjectListItemResponseSchema = z.object({
   emoji: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   localFolderPath: z.string().nullable().optional(),
+  supportsConversationChanges: z.boolean(),
   recordingsTtlDays: z.number().int().nullable().optional(),
   /** Null for local-only projects. Remote projects retain their authoritative owner. */
   ownerId: z.string().nullable(),

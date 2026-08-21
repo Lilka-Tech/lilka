@@ -256,7 +256,10 @@ describe('ExecutionJournalService', () => {
       const parts = [{ partIndex: 0, type: 'reasoning-delta', occurredAt: new Date(), payload: { text: 'safe', authorization: 'Bearer secret-value' } }];
       const first = await journal.appendPartBatch({ executionId: trace.id, modelCallId: call.id, parts });
       const replay = await journal.appendPartBatch({ executionId: trace.id, modelCallId: call.id, parts });
-      await journal.closeModelCall(call.id, 'completed', { finishReason: 'stop' });
+      await journal.closeModelCall(call.id, 'completed', {
+        finishReason: 'stop',
+        usage: { inputTokens: 120, outputTokens: 30, totalTokens: 150, costUsd: 0.004 },
+      });
       const nudgeCall = await journal.startModelCall({
         executionId: trace.id,
         idempotencyKey: 'turn-1:model-nudge',
@@ -280,6 +283,9 @@ describe('ExecutionJournalService', () => {
       const lifecycleEvents = await eventRepository.find({ where: { traceId: trace.id }, order: { sequence: 'ASC' } });
       expect(lifecycleEvents.map((event) => event.sequence)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
       expect(lifecycleEvents.every((event) => event.attemptId === attemptId && event.stepVisitId === stepVisitId && event.stepId === stepId)).toBe(true);
+      expect(await dataSource.getRepository(ExecutionModelCallEntity).findOneByOrFail({ id: call.id })).toMatchObject({
+        usage: { inputTokens: 120, outputTokens: 30, totalTokens: 150, costUsd: 0.004 },
+      });
       expect((await dataSource.getRepository(ExecutionModelCallEntity).find({ order: { preparedAt: 'ASC' } })).map((item) => item.phase)).toEqual([
         'initial',
         'protocol_nudge',

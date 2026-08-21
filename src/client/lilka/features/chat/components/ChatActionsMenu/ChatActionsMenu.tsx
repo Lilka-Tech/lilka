@@ -26,7 +26,7 @@ const BASE_MENU_ITEMS: ActionMenuItem<ChatAction>[] = [
 export function ChatActionsMenu({ onAction, canManageAgent = false, canInspect = false }: ChatActionsMenuProps) {
   const items: ActionMenuItem<ChatAction>[] = [
     ...(canManageAgent ? [{ action: 'manage-agent' as const, label: 'Gerenciar agente' }] : []),
-    ...(canInspect ? [{ action: 'inspect' as const, label: 'Inspecionar conversa' }] : []),
+    ...(canInspect ? [{ action: 'inspect' as const, label: 'Ver atividade' }] : []),
     ...BASE_MENU_ITEMS,
   ];
 

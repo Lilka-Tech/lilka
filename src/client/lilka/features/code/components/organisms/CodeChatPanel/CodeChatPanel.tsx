@@ -14,7 +14,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
+import { ChatComposer, type ChatComposerAttachment, isReviewCommentAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
 import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
@@ -226,7 +226,9 @@ export function CodeChatPanel({
     if (composeRequest.attachmentPath) {
       const path = composeRequest.attachmentPath;
       const name = path.split('/').pop() ?? 'arquivo';
-      setComposerAttachments((prev) => (prev.some((attachment) => attachment.path === path) ? prev : [...prev, toComposerAttachment(name, path)]));
+      setComposerAttachments((prev) =>
+        prev.some((attachment) => !isReviewCommentAttachment(attachment) && attachment.path === path) ? prev : [...prev, toComposerAttachment(name, path)],
+      );
     }
     const prompt = composeRequest.prompt;
     if (prompt) {
@@ -326,7 +328,7 @@ export function CodeChatPanel({
     const dropped = getFileContextDropResult(event.dataTransfer).attachments;
     if (dropped.length === 0) return;
     setComposerAttachments((prev) => {
-      const paths = new Set(prev.map((attachment) => attachment.path));
+      const paths = new Set(prev.filter((attachment) => !isReviewCommentAttachment(attachment)).map((attachment) => attachment.path));
       const next = dropped.filter((attachment) => !paths.has(attachment.path)).map((attachment) => toComposerAttachment(attachment.name, attachment.path));
       return next.length > 0 ? [...prev, ...next] : prev;
     });

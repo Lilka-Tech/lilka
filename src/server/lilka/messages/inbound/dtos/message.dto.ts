@@ -46,7 +46,8 @@ export const StreamContentPartSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
-export const ConversationStreamAttachmentSchema = z.object({
+const FileConversationStreamAttachmentSchema = z.object({
+  kind: z.literal('file').optional(),
   id: z.string().optional(),
   path: z.string().min(1).max(4096).optional(),
   name: z.string().optional(),
@@ -54,18 +55,42 @@ export const ConversationStreamAttachmentSchema = z.object({
   size: z.number().optional(),
 });
 
-export const ConversationStreamInputSchema = z.object({
-  conversationId: UuidSchema.optional(),
-  userPrompt: z.string().min(1, 'User prompt must not be empty').max(100_000),
-  agentId: UuidSchema.optional(),
-  title: z.string().min(1).max(200).optional(),
-  kind: z.enum(ConversationKind).optional(),
-  surface: z.enum(ConversationSurface).optional(),
-  projectId: UuidSchema.optional(),
-  context: WorkspaceContextSchema.optional(),
-  attachments: z.array(ConversationStreamAttachmentSchema).max(10).optional(),
-  warmSessionId: UuidSchema.optional(),
-});
+export const ReviewCommentStreamAttachmentSchema = z
+  .object({
+    kind: z.literal('review-comment'),
+    id: z.string().min(1),
+    filePath: z.string().min(1).max(4096),
+    line: z.number().int().positive(),
+    side: z.enum(['added', 'removed', 'context']),
+    comment: z.string().trim().min(1).max(8_000),
+    hunk: z.string().max(20_000),
+    revisionId: z.string().min(1),
+    diffVersion: z.string().min(1),
+    scopeId: z.string().min(1).optional(),
+    snapshotId: z.string().min(1).optional(),
+    changeVersion: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+
+export const ConversationStreamAttachmentSchema = z.union([FileConversationStreamAttachmentSchema, ReviewCommentStreamAttachmentSchema]);
+
+export const ConversationStreamInputSchema = z
+  .object({
+    conversationId: UuidSchema.optional(),
+    userPrompt: z.string().max(100_000),
+    agentId: UuidSchema.optional(),
+    title: z.string().min(1).max(200).optional(),
+    kind: z.enum(ConversationKind).optional(),
+    surface: z.enum(ConversationSurface).optional(),
+    projectId: UuidSchema.optional(),
+    context: WorkspaceContextSchema.optional(),
+    attachments: z.array(ConversationStreamAttachmentSchema).max(10).optional(),
+    warmSessionId: UuidSchema.optional(),
+  })
+  .refine((input) => input.userPrompt.trim().length > 0 || Boolean(input.attachments?.length), {
+    message: 'A mensagem precisa ter texto ou ao menos um anexo.',
+    path: ['userPrompt'],
+  });
 
 export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'completed', 'error', 'cancelled']);
 export const ConversationGenerationRunIdSchema = z.object({ runId: UuidSchema });

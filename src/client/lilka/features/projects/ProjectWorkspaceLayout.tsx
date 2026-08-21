@@ -12,9 +12,8 @@ import { useWorkspaceNavigationPerformance } from './workspaceNavigationPerforma
 // A project workspace has several large, independent tools. Keep each one
 // outside the shell's initial route graph so a cold visit never blocks the
 // rest of the workspace while unrelated modules are transformed and loaded.
-const ProjectChatPage = lazy(() => import('./views/ProjectChatPage.js').then((module) => ({ default: module.ProjectChatPage })));
+const ProjectBrokerPage = lazy(() => import('./views/ProjectBrokerPage.js').then((module) => ({ default: module.ProjectBrokerPage })));
 const PersistentProjectCodeSurface = lazy(() => import('./views/ProjectCodePage.js').then((module) => ({ default: module.PersistentProjectCodeSurface })));
-const ProjectAgenciesPage = lazy(() => import('./views/ProjectAgenciesPage.js').then((module) => ({ default: module.ProjectAgenciesPage })));
 const HarnessLayout = lazy(() => import('./harness/HarnessLayout.js').then((module) => ({ default: module.HarnessLayout })));
 
 const shellStyle: CSSProperties = {
@@ -39,7 +38,7 @@ const bodyStyle: CSSProperties = {
 const surfaceVisibleStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' };
 const surfaceFallbackStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
-const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code']);
+const PERSISTENT_TABS = new Set<ProjectWorkspaceTab>(['broker', 'code']);
 
 function ProjectSurfaceFallback({ children }: { children: string }) {
   return (
@@ -51,35 +50,36 @@ function ProjectSurfaceFallback({ children }: { children: string }) {
 
 function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   const segment = pathname.split('/').filter(Boolean)[2];
-  if (segment === 'chat' || segment === 'code' || segment === 'agencies' || segment === 'harness') return segment;
+  if (segment === 'broker' || segment === 'code' || segment === 'harness') return segment;
+  if (segment === 'chat' || segment === 'agencies') return 'broker';
   if (segment === 'workshop') return 'harness';
   if (segment === 'cowork') return 'code';
   // Legacy routes map to harness
   if (segment === 'settings' || segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
-  return 'chat';
+  return 'broker';
 }
 
 /**
- * Renders Chat and Code as persistent surfaces (mount once, then toggle visibility).
+ * Renders Broker and Cowork as persistent surfaces (mount once, then toggle visibility).
  * This preserves state (scroll position, typed input, terminal sessions, etc.) when switching tabs.
  */
 function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceTab }) {
   const { preferences } = useWorkspacePreferences();
   const lowMemoryMode = preferences.lowMemoryMode;
-  const [visitedChat, setVisitedChat] = useState(activeTab === 'chat');
+  const [visitedBroker, setVisitedBroker] = useState(activeTab === 'broker');
   const [visitedCode, setVisitedCode] = useState(activeTab === 'code');
 
   const chatRef = useRef<HTMLDivElement | null>(null);
   const codeRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (activeTab === 'chat') setVisitedChat(true);
+    if (activeTab === 'broker') setVisitedBroker(true);
     if (activeTab === 'code') setVisitedCode(true);
   }, [activeTab]);
 
   // Blur elements inside hidden surfaces to avoid capturing keyboard events
   useEffect(() => {
-    if (activeTab === 'chat') return;
+    if (activeTab === 'broker') return;
     const el = document.activeElement;
     if (el instanceof HTMLElement && chatRef.current?.contains(el)) el.blur();
   }, [activeTab]);
@@ -92,12 +92,12 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
 
   return (
     <>
-      {visitedChat && (!lowMemoryMode || activeTab === 'chat') && (
-        <Activity mode={activeTab === 'chat' ? 'visible' : 'hidden'}>
+      {visitedBroker && (!lowMemoryMode || activeTab === 'broker') && (
+        <Activity mode={activeTab === 'broker' ? 'visible' : 'hidden'}>
           <div ref={chatRef} style={surfaceVisibleStyle}>
-            <WorkspaceSurfaceActivityProvider active={activeTab === 'chat'}>
-              <Suspense fallback={<ProjectSurfaceFallback>Abrindo conversa do projeto.</ProjectSurfaceFallback>}>
-                <ProjectChatPage />
+            <WorkspaceSurfaceActivityProvider active={activeTab === 'broker'}>
+              <Suspense fallback={<ProjectSurfaceFallback>Abrindo Broker do projeto.</ProjectSurfaceFallback>}>
+                <ProjectBrokerPage />
               </Suspense>
             </WorkspaceSurfaceActivityProvider>
           </div>
@@ -121,14 +121,6 @@ function TransientRoutes() {
   return (
     <Routes>
       <Route path="settings" element={<Navigate to="../harness/settings/general" replace />} />
-      <Route
-        path="agencies"
-        element={
-          <Suspense fallback={<InlineStatus icon="Refresh">Abrindo agências do projeto.</InlineStatus>}>
-            <ProjectAgenciesPage />
-          </Suspense>
-        }
-      />
       <Route
         path="harness/*"
         element={
@@ -193,7 +185,7 @@ function ProjectWorkspaceShell() {
   return (
     <div style={shellStyle}>
       <div style={bodyStyle}>
-        {/* Persistent surfaces for Chat/Code */}
+        {/* Persistent surfaces for Broker/Cowork */}
         <PersistentProjectSurfaces activeTab={activeTab} />
         {/* Transient routes for other tabs (only render when a non-persistent tab is active) */}
         {!isPersistentTab && (

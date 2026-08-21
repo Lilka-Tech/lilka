@@ -1,17 +1,23 @@
-import { type CSSProperties, useCallback, useMemo, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import type { DiffHunk, DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
+import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
 
 // ─── Comment System Types ──────────────────────────────────────────────────────
 
-export type CommentKey = string; // format: `${filePath}:${lineNumber}`
+export type CommentKey = string;
 export type CommentsMap = Map<CommentKey, string>;
+export type ReviewCommentContext = {
+  filePath: string;
+  line: number;
+  side: 'added' | 'removed' | 'context';
+  hunk: string;
+};
 
-export function makeCommentKey(filePath: string, lineNumber: number): CommentKey {
-  return `${filePath}:${lineNumber}`;
+export function makeCommentKey(context: ReviewCommentContext): CommentKey {
+  return JSON.stringify([context.filePath, context.side, context.line, context.hunk]);
 }
 
 // ─── Props ─────────────────────────────────────────────────────────────────────
@@ -21,21 +27,26 @@ export interface ChangesPanelProps {
   isLoading: boolean;
   error: Error | null;
   comments: CommentsMap;
-  onAddComment: (key: CommentKey, text: string) => void;
+  onAddComment: (key: CommentKey, text: string, context: ReviewCommentContext) => void;
   onRemoveComment: (key: CommentKey) => void;
-  onSubmitFeedback: () => void;
+  focusedCommentKey?: CommentKey | null;
+  commentsEnabled?: boolean;
+  showHeader?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
 
 const panelRootStyle: CSSProperties = {
   display: 'flex',
+  flex: 1,
   flexDirection: 'column',
+  width: '100%',
   height: '100%',
   minHeight: 0,
   minWidth: 0,
   background: 'var(--lk-bg-2)',
-  borderLeft: '1px solid var(--lk-border)',
 };
 
 const panelHeaderStyle: CSSProperties = {
@@ -84,16 +95,6 @@ const scrollerStyle: CSSProperties = {
   minHeight: 0,
 };
 
-const panelFooterStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  gap: 8,
-  padding: '8px 14px',
-  borderTop: '1px solid var(--lk-border)',
-  flexShrink: 0,
-};
-
 const fileCardStyle: CSSProperties = {
   marginBottom: 2,
   minWidth: 0,
@@ -107,6 +108,12 @@ const fileHeaderStyle: CSSProperties = {
   cursor: 'pointer',
   userSelect: 'none',
   minWidth: 0,
+  width: '100%',
+  border: 0,
+  background: 'transparent',
+  color: 'inherit',
+  font: 'inherit',
+  textAlign: 'left',
 };
 
 const filePathStyle: CSSProperties = {
@@ -194,7 +201,7 @@ const lineContentStyle: CSSProperties = {
 };
 
 const lineGutterStyle: CSSProperties = {
-  width: 20,
+  width: 36,
   flexShrink: 0,
   display: 'flex',
   alignItems: 'center',
@@ -202,8 +209,8 @@ const lineGutterStyle: CSSProperties = {
 };
 
 const gutterButtonStyle: CSSProperties = {
-  width: 16,
-  height: 16,
+  width: 32,
+  height: 32,
   borderRadius: 999,
   border: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
@@ -214,7 +221,7 @@ const gutterButtonStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  opacity: 0,
+  opacity: 0.72,
   transition: 'opacity 0.1s',
 };
 
@@ -265,6 +272,42 @@ const emptyWrapStyle: CSSProperties = {
   padding: 24,
 };
 
+const cleanStateStyle: CSSProperties = {
+  width: 'min(100%, 360px)',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  textAlign: 'center',
+  padding: '0 24px',
+};
+
+const cleanStateIconStyle: CSSProperties = {
+  width: 36,
+  height: 36,
+  display: 'grid',
+  placeItems: 'center',
+  borderRadius: 9,
+  background: 'var(--lk-bg-3)',
+  color: 'var(--lk-fg-3)',
+  marginBottom: 14,
+};
+
+const cleanStateTitleStyle: CSSProperties = {
+  margin: 0,
+  color: 'var(--lk-fg)',
+  fontSize: 13,
+  fontWeight: 650,
+  lineHeight: 1.4,
+};
+
+const cleanStateDescriptionStyle: CSSProperties = {
+  margin: '6px 0 0',
+  maxWidth: 300,
+  color: 'var(--lk-fg-3)',
+  fontSize: 11.5,
+  lineHeight: 1.55,
+};
+
 const loadingStyle: CSSProperties = {
   flex: 1,
   display: 'flex',
@@ -300,6 +343,7 @@ function StatusBadge({ status }: { status: FileChangeStatus }) {
 function DiffLineRow({
   line,
   filePath,
+  hunk,
   commentKey,
   hasComment,
   commentText,
@@ -308,27 +352,42 @@ function DiffLineRow({
   onAddComment,
   onRemoveComment,
   onCancelComment,
+  commentsEnabled,
 }: {
   line: DiffLine;
   filePath: string;
+  hunk: string;
   commentKey: CommentKey;
   hasComment: boolean;
   commentText?: string;
   activeCommentKey: CommentKey | null;
   onStartComment: (key: CommentKey) => void;
-  onAddComment: (key: CommentKey, text: string) => void;
+  onAddComment: (key: CommentKey, text: string, context: ReviewCommentContext) => void;
   onRemoveComment: (key: CommentKey) => void;
   onCancelComment: () => void;
+  commentsEnabled: boolean;
 }) {
   const [draft, setDraft] = useState('');
+  const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const isActive = activeCommentKey === commentKey;
   const lineNum = line.type === '-' ? line.oldLineNumber : line.newLineNumber;
 
   const rowStyle = line.type === '+' ? lineAddedStyle : line.type === '-' ? lineRemovedStyle : lineContextStyle;
 
+  useEffect(() => {
+    if (!isActive) return;
+    setDraft(commentText ?? '');
+    window.requestAnimationFrame(() => commentInputRef.current?.focus());
+  }, [commentText, isActive]);
+
   const handleSave = () => {
     if (draft.trim()) {
-      onAddComment(commentKey, draft.trim());
+      onAddComment(commentKey, draft.trim(), {
+        filePath,
+        line: lineNum ?? 1,
+        side: line.type === '+' ? 'added' : line.type === '-' ? 'removed' : 'context',
+        hunk,
+      });
     }
     onCancelComment();
     setDraft('');
@@ -336,31 +395,28 @@ function DiffLineRow({
 
   return (
     <>
-      <div
+      <section
         style={rowStyle}
         className="lk-diff-line-row"
-        onMouseEnter={(e) => {
-          const btn = e.currentTarget.querySelector('.lk-gutter-btn') as HTMLElement | null;
-          if (btn) btn.style.opacity = '1';
-        }}
-        onMouseLeave={(e) => {
-          const btn = e.currentTarget.querySelector('.lk-gutter-btn') as HTMLElement | null;
-          if (btn) btn.style.opacity = '0';
-        }}
+        data-comment-key={commentKey}
+        tabIndex={hasComment ? -1 : undefined}
+        aria-label={hasComment ? `Linha ${lineNum ?? ''} com comentário` : undefined}
       >
-        <div style={lineGutterStyle}>
-          {!hasComment && (
-            <button
-              type="button"
-              className="lk-gutter-btn"
-              style={gutterButtonStyle}
-              onClick={() => onStartComment(commentKey)}
-              aria-label="Adicionar comentário"
-            >
-              +
-            </button>
-          )}
-        </div>
+        {commentsEnabled && (
+          <div style={lineGutterStyle}>
+            {!hasComment && (
+              <button
+                type="button"
+                className="lk-gutter-btn"
+                style={gutterButtonStyle}
+                onClick={() => onStartComment(commentKey)}
+                aria-label="Adicionar comentário"
+              >
+                +
+              </button>
+            )}
+          </div>
+        )}
         <div style={lineNumberStyle}>
           <span>{lineNum ?? ''}</span>
         </div>
@@ -370,12 +426,20 @@ function DiffLineRow({
           </span>
           <span style={{ marginLeft: 4 }}>{line.content}</span>
         </div>
-      </div>
+      </section>
 
       {hasComment && !isActive && (
         <div style={existingCommentStyle}>
           <Icon name="Chat" size="sm" style={{ flexShrink: 0, marginTop: 1, width: 12, height: 12 }} />
           <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{commentText}</span>
+          <button
+            type="button"
+            onClick={() => onStartComment(commentKey)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-fg-3)', fontSize: 10 }}
+            aria-label="Editar comentário"
+          >
+            Editar
+          </button>
           <button
             type="button"
             onClick={() => onRemoveComment(commentKey)}
@@ -390,11 +454,11 @@ function DiffLineRow({
       {isActive && (
         <div style={commentInputContainerStyle}>
           <textarea
+            ref={commentInputRef}
             style={commentTextareaStyle}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Adicione um comentário sobre esta alteração..."
-            autoFocus
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSave();
               if (e.key === 'Escape') {
@@ -434,14 +498,16 @@ function FileChangeCard({
   onAddComment,
   onRemoveComment,
   onCancelComment,
+  commentsEnabled,
 }: {
   entry: FileChangeEntry;
   comments: CommentsMap;
   activeCommentKey: CommentKey | null;
   onStartComment: (key: CommentKey) => void;
-  onAddComment: (key: CommentKey, text: string) => void;
+  onAddComment: (key: CommentKey, text: string, context: ReviewCommentContext) => void;
   onRemoveComment: (key: CommentKey) => void;
   onCancelComment: () => void;
+  commentsEnabled: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -449,14 +515,13 @@ function FileChangeCard({
 
   return (
     <div style={fileCardStyle}>
-      <div
+      <button
+        type="button"
         style={fileHeaderStyle}
         onClick={() => setCollapsed(!collapsed)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') setCollapsed(!collapsed);
         }}
-        role="button"
-        tabIndex={0}
         aria-expanded={!collapsed}
       >
         <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: 'var(--lk-fg-3)' }} />
@@ -464,7 +529,7 @@ function FileChangeCard({
           {displayPath}
         </span>
         <StatusBadge status={entry.status} />
-      </div>
+      </button>
 
       {!collapsed &&
         entry.hunks.map((hunk, hunkIdx) => (
@@ -475,13 +540,20 @@ function FileChangeCard({
             </div>
             {hunk.lines.map((line, lineIdx) => {
               const lineNum = line.type === '-' ? line.oldLineNumber : line.newLineNumber;
-              const key = makeCommentKey(entry.path, lineNum ?? lineIdx);
+              const hunkLabel = `@@ -${hunk.oldStart},${hunk.oldCount} +${hunk.newStart},${hunk.newCount} @@`;
+              const key = makeCommentKey({
+                filePath: entry.path,
+                line: lineNum ?? lineIdx,
+                side: line.type === '+' ? 'added' : line.type === '-' ? 'removed' : 'context',
+                hunk: hunkLabel,
+              });
               return (
                 <DiffLineRow
                   // biome-ignore lint/suspicious/noArrayIndexKey: lines are stable within a hunk
                   key={lineIdx}
                   line={line}
                   filePath={entry.path}
+                  hunk={hunkLabel}
                   commentKey={key}
                   hasComment={comments.has(key)}
                   commentText={comments.get(key)}
@@ -490,6 +562,7 @@ function FileChangeCard({
                   onAddComment={onAddComment}
                   onRemoveComment={onRemoveComment}
                   onCancelComment={onCancelComment}
+                  commentsEnabled={commentsEnabled}
                 />
               );
             })}
@@ -501,10 +574,30 @@ function FileChangeCard({
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 
-export function ChangesPanel({ changes, isLoading, error, comments, onAddComment, onRemoveComment, onSubmitFeedback }: ChangesPanelProps) {
+export function ChangesPanel({
+  changes,
+  isLoading,
+  error,
+  comments,
+  onAddComment,
+  onRemoveComment,
+  focusedCommentKey,
+  commentsEnabled = true,
+  showHeader = true,
+  emptyTitle = 'Nenhuma alteração nesta conversa',
+  emptyDescription = 'Quando o agente editar arquivos, o diff aparecerá aqui para você revisar.',
+}: ChangesPanelProps) {
   const [activeCommentKey, setActiveCommentKey] = useState<CommentKey | null>(null);
   const { containerRef } = useAutoScroll([changes.length]);
   const commentCount = comments.size;
+
+  useEffect(() => {
+    if (!focusedCommentKey) return;
+    const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(focusedCommentKey) : focusedCommentKey.replace(/["\\]/gu, '\\$&');
+    const row = document.querySelector<HTMLElement>(`[data-comment-key="${escapedKey}"]`);
+    row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row?.focus({ preventScroll: true });
+  }, [focusedCommentKey]);
 
   const handleStartComment = useCallback((key: CommentKey) => {
     setActiveCommentKey(key);
@@ -515,8 +608,8 @@ export function ChangesPanel({ changes, isLoading, error, comments, onAddComment
   }, []);
 
   const handleAddComment = useCallback(
-    (key: CommentKey, text: string) => {
-      onAddComment(key, text);
+    (key: CommentKey, text: string, context: ReviewCommentContext) => {
+      onAddComment(key, text, context);
       setActiveCommentKey(null);
     },
     [onAddComment],
@@ -524,11 +617,22 @@ export function ChangesPanel({ changes, isLoading, error, comments, onAddComment
 
   if (isLoading) {
     return (
-      <div style={panelRootStyle}>
-        <div style={panelHeaderStyle}>
-          <span style={panelTitleStyle}>Alterações</span>
+      <div style={panelRootStyle} aria-busy="true">
+        {showHeader && (
+          <div style={panelHeaderStyle}>
+            <span style={panelTitleStyle}>Alterações</span>
+          </div>
+        )}
+        <div style={{ ...loadingStyle, display: 'grid', gap: 9 }}>
+          <span>Carregando alterações...</span>
+          {[0, 1, 2].map((item) => (
+            <span
+              key={item}
+              aria-hidden="true"
+              style={{ display: 'block', height: item === 0 ? 34 : 62, borderRadius: 7, background: 'color-mix(in oklab, var(--lk-fg) 7%, var(--lk-panel))' }}
+            />
+          ))}
         </div>
-        <div style={loadingStyle}>Carregando alterações...</div>
       </div>
     );
   }
@@ -537,9 +641,11 @@ export function ChangesPanel({ changes, isLoading, error, comments, onAddComment
     const isGitError = error.message?.includes('git') || error.message?.includes('Not a git repository');
     return (
       <div style={panelRootStyle}>
-        <div style={panelHeaderStyle}>
-          <span style={panelTitleStyle}>Alterações</span>
-        </div>
+        {showHeader && (
+          <div style={panelHeaderStyle}>
+            <span style={panelTitleStyle}>Alterações</span>
+          </div>
+        )}
         <div style={emptyWrapStyle}>
           <EmptyState
             icon="Git"
@@ -555,19 +661,27 @@ export function ChangesPanel({ changes, isLoading, error, comments, onAddComment
 
   return (
     <div style={panelRootStyle}>
-      <div style={panelHeaderStyle}>
-        <span style={panelTitleStyle}>Alterações</span>
-        {changes.length > 0 && <span style={badgeStyle}>{changes.length}</span>}
-        {commentCount > 0 && (
-          <span style={commentBadgeStyle} title={`${commentCount} comentário(s) pendente(s)`}>
-            {commentCount}
-          </span>
-        )}
-      </div>
+      {showHeader && (
+        <div style={panelHeaderStyle}>
+          <span style={panelTitleStyle}>Alterações</span>
+          {changes.length > 0 && <span style={badgeStyle}>{changes.length}</span>}
+          {commentCount > 0 && (
+            <span style={commentBadgeStyle} title={`${commentCount} comentário(s) pendente(s)`}>
+              {commentCount}
+            </span>
+          )}
+        </div>
+      )}
 
       {changes.length === 0 ? (
         <div style={emptyWrapStyle}>
-          <EmptyState icon="Git" title="Nenhuma alteração detectada" description="Alterações feitas pelo agente aparecerão aqui." density="inline" />
+          <div style={cleanStateStyle} role="status">
+            <div style={cleanStateIconStyle} aria-hidden="true">
+              <Icon name="Git" size="sm" />
+            </div>
+            <h3 style={cleanStateTitleStyle}>{emptyTitle}</h3>
+            <p style={cleanStateDescriptionStyle}>{emptyDescription}</p>
+          </div>
         </div>
       ) : (
         <section ref={containerRef} style={scrollerStyle} aria-label="Lista de alterações">
@@ -581,17 +695,10 @@ export function ChangesPanel({ changes, isLoading, error, comments, onAddComment
               onAddComment={handleAddComment}
               onRemoveComment={onRemoveComment}
               onCancelComment={handleCancelComment}
+              commentsEnabled={commentsEnabled}
             />
           ))}
         </section>
-      )}
-
-      {commentCount > 0 && (
-        <div style={panelFooterStyle}>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Send" size="sm" />} onClick={onSubmitFeedback}>
-            Enviar feedback ({commentCount})
-          </Button>
-        </div>
       )}
     </div>
   );

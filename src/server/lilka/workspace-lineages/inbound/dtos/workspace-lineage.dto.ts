@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { TaskRevisionExecutionStatus, TaskRevisionReviewStatus, WorkspaceLineageStatus } from '../../domain/enums/workspace-lineage.enum';
+import {
+  TaskRevisionExecutionStatus,
+  TaskRevisionReviewStatus,
+  WorkspaceLineageStatus,
+  WorkspaceSessionStatus,
+} from '../../domain/enums/workspace-lineage.enum';
 
 export namespace WorkspaceLineageDto {
   export const Revision = z
@@ -9,6 +14,9 @@ export namespace WorkspaceLineageDto {
       attempt: z.number(),
       executionAttemptId: z.string().nullable().optional(),
       lineageId: z.string(),
+      workspaceSessionId: z.string().nullable().optional(),
+      parentRevisionId: z.string().nullable().optional(),
+      observedStartSha: z.string().nullable().optional(),
       baseSha: z.string(),
       headSha: z.string(),
       branch: z.string(),
@@ -32,7 +40,8 @@ export namespace WorkspaceLineageDto {
       id: z.string(),
       projectId: z.string().nullable().optional(),
       repositoryPath: z.string(),
-      rootTaskId: z.string(),
+      rootTaskId: z.string().nullable().optional(),
+      rootConversationId: z.string().nullable().optional(),
       parentLineageId: z.string().nullable().optional(),
       forkedFromRevisionId: z.string().nullable().optional(),
       destinationBranch: z.string(),
@@ -41,11 +50,33 @@ export namespace WorkspaceLineageDto {
       activeWorktreePath: z.string().nullable().optional(),
       activeBranch: z.string().nullable().optional(),
       activeTaskId: z.string().nullable().optional(),
+      activeSessionId: z.string().nullable().optional(),
       status: z.enum(WorkspaceLineageStatus),
       promotedRevisionId: z.string().nullable().optional(),
       retentionUntil: z.coerce.date().nullable().optional(),
       promotedAt: z.coerce.date().nullable().optional(),
       abandonedAt: z.coerce.date().nullable().optional(),
+      lastMeaningfulActivityAt: z.coerce.date().nullable().optional(),
+      promotionEligibleAt: z.coerce.date().nullable().optional(),
+      pendingFeedback: z.boolean(),
+      promotionError: z.string().nullable().optional(),
+      createdAt: z.coerce.date(),
+      updatedAt: z.coerce.date(),
+    })
+    .strict();
+
+  export const Session = z
+    .object({
+      id: z.string(),
+      lineageId: z.string(),
+      ordinal: z.number(),
+      initialSha: z.string(),
+      finalSha: z.string().nullable().optional(),
+      integrationCommitSha: z.string().nullable().optional(),
+      worktreePath: z.string(),
+      branch: z.string(),
+      status: z.enum(WorkspaceSessionStatus),
+      closedAt: z.coerce.date().nullable().optional(),
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date(),
     })
@@ -68,6 +99,8 @@ export namespace WorkspaceLineageDto {
     })
     .strict();
   export const LineageMutationInput = z.object({ lineageId: z.uuid() });
+  export const Sessions = z.array(Session);
+  export const SetPendingFeedbackInput = z.object({ lineageId: z.uuid(), pending: z.boolean() });
   export const CleanupLineageOutput = z.object({ cleaned: z.boolean(), reason: z.string().optional() }).strict();
 }
 
@@ -78,5 +111,7 @@ export const TaskRevisionSchema = WorkspaceLineageDto.Revision;
 export const PromoteRevisionInput = WorkspaceLineageDto.PromoteRevisionInput;
 export const PromoteRevisionOutput = WorkspaceLineageDto.PromoteRevisionOutput;
 export const LineageMutationInput = WorkspaceLineageDto.LineageMutationInput;
+export const WorkspaceSessionsOutput = WorkspaceLineageDto.Sessions;
+export const SetPendingFeedbackInput = WorkspaceLineageDto.SetPendingFeedbackInput;
 export const WorkspaceLineageSchema = WorkspaceLineageDto.Lineage;
 export const CleanupLineageOutput = WorkspaceLineageDto.CleanupLineageOutput;

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GitWorktreeService } from '@/server/lilka/tasks/domain/services/git-worktree.service';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
+import { WorkspaceSessionGitQueueService } from '@/server/lilka/workspace-lineages/domain/services/workspace-session-git-queue.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const buildService = () => new GitWorktreeService(new BashAdapter(createPinoLoggerMock() as never), createPinoLoggerMock() as never);
@@ -170,7 +171,7 @@ describe('GitWorktreeService', () => {
 
       const result = await service.persistBranchChanges(path, 'should not commit');
 
-      expect(result).toEqual({ committed: false, headSha: initialHead });
+      expect(result).toEqual({ committed: false, previousHeadSha: initialHead, headSha: initialHead });
       const log = await bash.runBashWithArgs('git', ['log', '--oneline', '-3'], undefined, undefined, path);
       expect(log).not.toContain('should not commit');
     });
@@ -188,6 +189,29 @@ describe('GitWorktreeService', () => {
       expect(result.headSha).toBe(head);
       const log = await bash.runBashWithArgs('git', ['log', '-1', '--format=%s'], undefined, undefined, path);
       expect(log.trim()).toBe('persist pending changes');
+    });
+
+    it('forms one ordered commit chain for parallel tasks sharing a worktree', async () => {
+      const service = buildService();
+      const queue = new WorkspaceSessionGitQueueService(createPinoLoggerMock() as never);
+      const { path } = await service.createWorktree(repoPath, 'shared-session-task-id', 'main');
+      await writeFile(join(path, 'agent-a.txt'), 'agent A\n');
+      await writeFile(join(path, 'agent-b.txt'), 'agent B\n');
+
+      const first = queue.runExclusive('session-1', () => service.persistBranchChanges(path, 'parallel boundary A'));
+      const second = queue.runExclusive('session-1', async () => {
+        await writeFile(join(path, 'agent-c.txt'), 'agent C\n');
+        return service.persistBranchChanges(path, 'parallel boundary B');
+      });
+      const [firstResult, secondResult] = await Promise.all([first, second]);
+
+      expect(firstResult.committed).toBe(true);
+      expect(secondResult.previousHeadSha).toBe(firstResult.headSha);
+      const bash = new BashAdapter(createPinoLoggerMock() as never);
+      expect((await bash.runBashWithArgs('git', ['log', '-2', '--format=%s'], undefined, undefined, path)).trim().split('\n')).toEqual([
+        'parallel boundary B',
+        'parallel boundary A',
+      ]);
     });
   });
 });

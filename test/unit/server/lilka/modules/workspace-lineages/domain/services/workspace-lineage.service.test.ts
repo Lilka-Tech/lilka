@@ -16,6 +16,7 @@ function buildService(options: {
   lineage?: Record<string, any>;
   revision?: Record<string, any>;
   git?: Record<string, any>;
+  messages?: Record<string, any>;
 }) {
   const taskUpdates: Array<{ id: string; input: Record<string, unknown> }> = [];
   const lineage = {
@@ -26,6 +27,7 @@ function buildService(options: {
     baseSha: 'base-sha',
     continuationHeadSha: 'parent-head',
     status: WorkspaceLineageStatus.ACTIVE,
+    pendingFeedback: false,
     retentionUntil: new Date(Date.now() + 60_000),
     ...options.lineage,
   };
@@ -63,6 +65,15 @@ function buildService(options: {
       Object.assign(lineage, input);
       return { ...lineage };
     },
+    findPromotionEligible: async (now: Date) =>
+      lineage.status === WorkspaceLineageStatus.ACTIVE && !lineage.pendingFeedback && lineage.promotionEligibleAt && lineage.promotionEligibleAt <= now
+        ? [{ ...lineage }]
+        : [],
+    findInterruptedPromotions: async () =>
+      lineage.status === WorkspaceLineageStatus.PROMOTING ||
+      (lineage.status === WorkspaceLineageStatus.PROMOTION_FAILED && lineage.promotionError?.startsWith('Git ref advanced; database reconciliation pending:'))
+        ? [{ ...lineage }]
+        : [],
     claimContinuation: async (_id: string, taskId: string) => {
       if (lineage.activeTaskId && lineage.activeTaskId !== taskId) return false;
       lineage.activeTaskId = taskId;
@@ -80,6 +91,7 @@ function buildService(options: {
     findByExecutionAttempt: async (taskId: string, executionAttemptId: string) =>
       taskId === revision.taskId && executionAttemptId === revision.executionAttemptId ? { ...revision } : null,
     findByLineageId: async () => [{ ...revision }],
+    findLatestPromotable: async () => (revision.executionStatus === TaskRevisionExecutionStatus.COMPLETED ? { ...revision } : null),
     create: async (input: any) => {
       const created = { ...input, id: 'revision-new', createdAt: new Date() };
       revisions.created.push(created);
@@ -95,20 +107,79 @@ function buildService(options: {
     resolveCommit: async (_repo: string, ref?: string) => (ref === 'main' ? 'base-sha' : 'destination-head'),
     currentBranch: async () => 'main',
     canonicalRepositoryPath: async (path: string) => path,
+    createSafeCheckpoint: async (_repositoryPath: string, baseSha: string) => baseSha,
     changedFiles: async () => ['src/changed.ts'],
     hasUncommittedChanges: async () => false,
     isAncestor: async (_repo: string, ancestor: string) => ancestor === 'base-sha',
     assertMergeable: async () => {},
     promoteRevisionAtomically: async () => 'promoted-head',
     removeCleanWorktree: async () => true,
+    removeMergedTechnicalBranch: async () => true,
     ...options.git,
   };
   const traces = { appendTaskEvent: async () => null };
-  const service = new WorkspaceLineageService(logger, tasks as any, lineages as any, revisions as any, git as any, traces as any);
-  return { service, tasks, taskUpdates, lineages, revisions, git, lineage, revision };
+  const messages = { find: async () => [], save: async (input: any) => input, ...options.messages };
+  const session = {
+    id: 'session-1',
+    lineageId: lineage.id,
+    ordinal: 1,
+    initialSha: lineage.baseSha,
+    worktreePath: '/worktree',
+    branch: revision.branch,
+    status: 'active',
+  };
+  const sessions = {
+    updates: [] as any[],
+    findById: async (id: string) => (id === session.id ? { ...session } : null),
+    findActiveByLineageId: async () => ({ ...session }),
+    nextOrdinal: async () => 2,
+    create: async (input: any) => Object.assign(session, input),
+    update: async (id: string, input: any) => {
+      sessions.updates.push({ id, input });
+      Object.assign(session, input);
+      return { ...session };
+    },
+  };
+  const service = new WorkspaceLineageService(
+    logger,
+    tasks as any,
+    lineages as any,
+    revisions as any,
+    git as any,
+    traces as any,
+    undefined,
+    messages as any,
+    undefined,
+    sessions as any,
+  );
+  return { service, tasks, taskUpdates, lineages, revisions, git, messages, lineage, revision, sessions, session };
 }
 
 describe('WorkspaceLineageService', () => {
+  it('creates a synthetic initial checkpoint before a root task session starts', async () => {
+    let checkpointInput: string | null = null;
+    const fixture = buildService({
+      taskFindOne: async () => null,
+      git: {
+        createSafeCheckpoint: async (_repositoryPath: string, baseSha: string) => {
+          checkpointInput = baseSha;
+          return 'checkpoint-sha';
+        },
+      },
+    });
+
+    const prepared = await fixture.service.prepareTaskWorkspace({
+      id: 'root-task',
+      useWorktree: true,
+      context: { currentPath: '/repo' },
+      workspaceStrategy: WorkspaceStrategy.NEW,
+    } as any);
+
+    expect(checkpointInput).toBe('base-sha');
+    expect(prepared.baseSha).toBe('checkpoint-sha');
+    expect(prepared.lineage.baseSha).toBe('checkpoint-sha');
+  });
+
   it('inherits the exact immutable parent revision SHA without waiting for review', async () => {
     const task = {
       id: 'child-task',
@@ -131,7 +202,7 @@ describe('WorkspaceLineageService', () => {
     });
   });
 
-  it('forks a child lineage when another task is already active on the inherited lineage', async () => {
+  it('keeps parallel children on the inherited lineage when another task is active', async () => {
     let call = 0;
     const fixture = buildService({
       taskFindOne: async () => {
@@ -147,13 +218,12 @@ describe('WorkspaceLineageService', () => {
       workspaceStrategy: WorkspaceStrategy.INHERIT,
     } as any);
 
-    expect(prepared.strategy).toBe(WorkspaceStrategy.FORK);
+    expect(prepared.strategy).toBe(WorkspaceStrategy.INHERIT);
     expect(prepared.baseSha).toBe('parent-head');
-    expect(prepared.lineage.parentLineageId).toBe('lineage-1');
-    expect(prepared.lineage.forkedFromRevisionId).toBe('revision-parent');
+    expect(prepared.lineage.id).toBe('lineage-1');
   });
 
-  it('forks when the atomic continuation claim loses a concurrent race', async () => {
+  it('does not claim exclusive continuation for a parallel child', async () => {
     const fixture = buildService({});
     fixture.lineages.claimContinuation = async () => false;
 
@@ -165,8 +235,8 @@ describe('WorkspaceLineageService', () => {
       workspaceStrategy: WorkspaceStrategy.INHERIT,
     } as any);
 
-    expect(prepared.strategy).toBe(WorkspaceStrategy.FORK);
-    expect(prepared.lineage.parentLineageId).toBe('lineage-1');
+    expect(prepared.strategy).toBe(WorkspaceStrategy.INHERIT);
+    expect(prepared.lineage.id).toBe('lineage-1');
   });
 
   it('rejects inheritance across projects or canonical repositories', async () => {
@@ -212,6 +282,9 @@ describe('WorkspaceLineageService', () => {
 
     expect(created).toMatchObject({
       taskId: 'child-task',
+      workspaceSessionId: 'session-1',
+      parentRevisionId: 'revision-parent',
+      observedStartSha: 'parent-head',
       baseSha: 'parent-head',
       headSha: 'child-head',
       reviewStatus: TaskRevisionReviewStatus.UNREVIEWED,
@@ -263,26 +336,36 @@ describe('WorkspaceLineageService', () => {
     expect(changedFileReads).toBe(1);
   });
 
-  it('leaves an approved revision intact when a dirty destination blocks promotion', async () => {
+  it('preserves a dirty destination for a later retry without invoking Git promotion', async () => {
+    let promotionCalled = false;
     const fixture = buildService({
-      revision: { reviewStatus: TaskRevisionReviewStatus.APPROVED },
-      git: { hasUncommittedChanges: async () => true },
+      lineage: { activeSessionId: 'session-1' },
+      revision: { reviewStatus: TaskRevisionReviewStatus.APPROVED, workspaceSessionId: 'session-1' },
+      git: {
+        hasUncommittedChanges: async () => true,
+        promoteRevisionAtomically: async () => {
+          promotionCalled = true;
+          return 'promoted-head';
+        },
+      },
     });
 
     const result = await fixture.service.promoteRevision('revision-parent');
 
     expect(result.promoted).toBe(false);
-    expect(result.error).toContain('uncommitted changes');
-    expect(result.revision.reviewStatus).toBe(TaskRevisionReviewStatus.APPROVED);
-    expect(result.revision.promotionError).toContain('uncommitted changes');
+    expect(result.error).toContain('preserved for retry');
+    expect(promotionCalled).toBe(false);
   });
 
   it('promotes only an approved immutable SHA after all non-destructive preflights', async () => {
     let mergeInput: string | null = null;
+    let cumulativeBase: string | null = null;
     const fixture = buildService({
-      revision: { reviewStatus: TaskRevisionReviewStatus.APPROVED },
+      lineage: { activeSessionId: 'session-1' },
+      revision: { reviewStatus: TaskRevisionReviewStatus.APPROVED, workspaceSessionId: 'session-1' },
       git: {
-        promoteRevisionAtomically: async (_repo: string, _branch: string, _expected: string, sha: string) => {
+        promoteRevisionAtomically: async (_repo: string, _branch: string, _expected: string, _base: string, sha: string) => {
+          cumulativeBase = _base;
           mergeInput = sha;
           return 'promoted-head';
         },
@@ -292,8 +375,129 @@ describe('WorkspaceLineageService', () => {
     const result = await fixture.service.promoteRevision('revision-parent');
 
     expect(result.promoted).toBe(true);
+    expect(cumulativeBase).toBe('base-sha');
     expect(mergeInput).toBe('parent-head');
     expect(result.revision.reviewStatus).toBe(TaskRevisionReviewStatus.PROMOTED);
+    expect(fixture.sessions.updates.at(-1)).toMatchObject({
+      id: 'session-1',
+      input: { finalSha: 'parent-head', integrationCommitSha: 'promoted-head', status: 'integrated' },
+    });
+  });
+
+  it('persists one semantic integration event for a promoted conversation revision', async () => {
+    const saved: any[] = [];
+    const fixture = buildService({
+      lineage: { rootConversationId: '019b96d2-8488-7c5f-9a91-7e39bb11d951' },
+      revision: { reviewStatus: TaskRevisionReviewStatus.APPROVED, changedFiles: ['src/changed.ts'] },
+      messages: {
+        find: async () => saved,
+        save: async (input: any) => {
+          saved.push(input);
+          return input;
+        },
+      },
+    });
+
+    await fixture.service.promoteRevision('revision-parent');
+    await (fixture.service as any).ensureIntegrationEvent(fixture.lineage, fixture.revision, 'promoted-head', new Date());
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      role: 'system',
+      contextExcluded: true,
+      content: [
+        {
+          type: 'workspace-integration',
+          title: 'Trabalho integrado',
+          revisionId: 'revision-parent',
+          commitSha: 'promoted-head',
+          checkpointSha: 'base-sha',
+          changedFiles: ['src/changed.ts'],
+        },
+      ],
+      providerMetadata: { semanticEventKey: 'workspace-integration:revision-parent' },
+    });
+  });
+
+  it('automatically promotes an unreviewed completed revision after persisted quiescence', async () => {
+    const now = new Date('2026-08-20T12:10:00.000Z');
+    const fixture = buildService({
+      lineage: { promotionEligibleAt: new Date('2026-08-20T12:00:00.000Z') },
+      revision: { reviewStatus: TaskRevisionReviewStatus.UNREVIEWED },
+    });
+
+    const result = await fixture.service.reconcileEligiblePromotions(now);
+
+    expect(result).toEqual({ attempted: 1, promoted: 1 });
+    expect(fixture.revision.reviewStatus).toBe(TaskRevisionReviewStatus.PROMOTED);
+    expect(fixture.lineages.updates.some(({ input }: any) => input.status === WorkspaceLineageStatus.PROMOTED)).toBe(true);
+  });
+
+  it('reconciles an interrupted promotion idempotently after restart', async () => {
+    const fixture = buildService({ lineage: { status: WorkspaceLineageStatus.PROMOTING } });
+
+    const result = await fixture.service.reconcileInterruptedPromotions();
+
+    expect(result).toEqual({ attempted: 1, promoted: 1 });
+    expect(fixture.revision.reviewStatus).toBe(TaskRevisionReviewStatus.PROMOTED);
+    expect(fixture.lineage.status).toBe(WorkspaceLineageStatus.PROMOTED);
+  });
+
+  it('reconciles a promotion-failed row when Git already contains the immutable revision', async () => {
+    const fixture = buildService({
+      lineage: { status: WorkspaceLineageStatus.PROMOTION_FAILED, promotionError: 'Git ref advanced; database reconciliation pending: db busy' },
+      git: { isAncestor: async (_repo: string, ancestor: string) => ancestor === 'parent-head' || ancestor === 'base-sha' },
+    });
+
+    const result = await fixture.service.reconcileInterruptedPromotions();
+
+    expect(result).toEqual({ attempted: 1, promoted: 1 });
+    expect(fixture.lineage.status).toBe(WorkspaceLineageStatus.PROMOTED);
+  });
+
+  it('cleans the lineage after a successful manual integration', async () => {
+    const fixture = buildService({ revision: { reviewStatus: TaskRevisionReviewStatus.APPROVED } });
+
+    const result = await fixture.service.integrateNow('lineage-1');
+
+    expect(result.promoted).toBe(true);
+    expect(fixture.lineages.updates.at(-1)?.input).toMatchObject({ activeWorktreePath: null, activeBranch: null });
+  });
+
+  it('pauses promotion for pending feedback and restarts the deadline when feedback is resolved', async () => {
+    const fixture = buildService({ lineage: { promotionEligibleAt: new Date(0) } });
+
+    const paused = await fixture.service.setPendingFeedback('lineage-1', true);
+    expect(paused.pendingFeedback).toBe(true);
+    expect(paused.promotionEligibleAt).toBeNull();
+    await expect(fixture.service.integrateNow('lineage-1')).rejects.toThrow('pending feedback');
+
+    const resumed = await fixture.service.setPendingFeedback('lineage-1', false);
+    expect(resumed.pendingFeedback).toBe(false);
+    expect(resumed.promotionEligibleAt!.getTime()).toBeGreaterThan(Date.now() + 9 * 60_000);
+  });
+
+  it('clears the promotion deadline while generation is active and schedules it after completion', async () => {
+    const fixture = buildService({ lineage: { promotionEligibleAt: new Date(0) } });
+    const startedAt = new Date('2026-08-20T12:00:00.000Z');
+
+    const active = await fixture.service.beginMeaningfulActivity('lineage-1', startedAt);
+    expect(active.lastMeaningfulActivityAt).toEqual(startedAt);
+    expect(active.promotionEligibleAt).toBeNull();
+
+    const completed = await fixture.service.recordMeaningfulActivity('lineage-1', startedAt);
+    expect(completed.promotionEligibleAt).toEqual(new Date('2026-08-20T12:10:00.000Z'));
+  });
+
+  it('defers promotion by ten minutes and leaves terminal lineages unchanged', async () => {
+    const fixture = buildService({});
+    const at = new Date('2026-08-20T12:00:00.000Z');
+
+    const deferred = await fixture.service.deferPromotion('lineage-1', at);
+    expect(deferred.promotionEligibleAt).toEqual(new Date('2026-08-20T12:10:00.000Z'));
+
+    fixture.lineage.status = WorkspaceLineageStatus.PROMOTED;
+    expect(await fixture.service.deferPromotion('lineage-1', at)).toMatchObject({ status: WorkspaceLineageStatus.PROMOTED });
   });
 
   it('serializes concurrent promotions for the same repository and destination branch', async () => {

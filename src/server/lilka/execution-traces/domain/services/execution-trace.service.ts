@@ -136,6 +136,19 @@ export class ExecutionTraceService {
   async captureTaskContext(taskId: string, input: { stepId?: string | null; spanId?: string | null; context: unknown }): Promise<ContextSnapshotEntity | null> {
     const trace = await this.ensureTaskTrace(taskId);
     if (!trace) return null;
+    return this.captureContextSnapshot(trace, { taskId, stepId: input.stepId, spanId: input.spanId, context: input.context });
+  }
+
+  async captureConversationContext(traceId: string, input: { spanId?: string | null; context: unknown }): Promise<ContextSnapshotEntity | null> {
+    const trace = await this.traces.findOne({ where: { id: traceId, kind: 'conversation' } });
+    if (!trace) return null;
+    return this.captureContextSnapshot(trace, { spanId: input.spanId, context: input.context });
+  }
+
+  private async captureContextSnapshot(
+    trace: ExecutionTraceEntity,
+    input: { taskId?: string | null; stepId?: string | null; spanId?: string | null; context: unknown },
+  ): Promise<ContextSnapshotEntity> {
     const context = this.redaction.sanitizeExactRecord(input.context);
     const serialized = JSON.stringify(context);
     const byteLength = Buffer.byteLength(serialized, 'utf8');
@@ -146,7 +159,7 @@ export class ExecutionTraceService {
     const snapshot = await this.snapshots.save(
       this.snapshots.create({
         traceId: trace.id,
-        taskId,
+        taskId: input.taskId ?? null,
         stepId: input.stepId ?? null,
         spanId: input.spanId ?? null,
         schemaVersion: 1,
@@ -159,7 +172,7 @@ export class ExecutionTraceService {
       type: 'model.request',
       spanId: input.spanId,
       source: 'model',
-      payload: { snapshotId: snapshot.id, taskId, stepId: input.stepId ?? null },
+      payload: { snapshotId: snapshot.id, taskId: input.taskId ?? null, stepId: input.stepId ?? null },
     });
     return snapshot;
   }
@@ -254,8 +267,55 @@ export class ExecutionTraceService {
     if (!trace) return null;
     const [events, storedSnapshots, checkpoints] = await Promise.all([
       this.events.find({ where: { traceId }, order: { sequence: 'ASC' } }),
-      this.snapshots.find({ where: { traceId }, order: { createdAt: 'ASC' } }),
-      this.checkpoints.find({ where: { traceId }, order: { version: 'ASC', createdAt: 'ASC' } }),
+      this.snapshots
+        .createQueryBuilder('snapshot')
+        .select([
+          'snapshot.id',
+          'snapshot.traceId',
+          'snapshot.taskId',
+          'snapshot.stepId',
+          'snapshot.spanId',
+          'snapshot.schemaVersion',
+          'snapshot.context',
+          'snapshot.bodyDigest',
+          'snapshot.byteLength',
+          'snapshot.createdAt',
+        ])
+        .where('snapshot.traceId = :traceId', { traceId })
+        .orderBy('snapshot.createdAt', 'ASC')
+        .getMany(),
+      this.checkpoints
+        .createQueryBuilder('checkpoint')
+        .select([
+          'checkpoint.id',
+          'checkpoint.ownerType',
+          'checkpoint.ownerId',
+          'checkpoint.version',
+          'checkpoint.previousCheckpointId',
+          'checkpoint.idempotencyKey',
+          'checkpoint.reason',
+          'checkpoint.status',
+          'checkpoint.sourceReferences',
+          'checkpoint.sourceStartReference',
+          'checkpoint.sourceEndReference',
+          'checkpoint.summary',
+          'checkpoint.retainedSourceReferences',
+          'checkpoint.tokensBefore',
+          'checkpoint.summaryTokens',
+          'checkpoint.retainedTokens',
+          'checkpoint.tokensAfter',
+          'checkpoint.modelMetadata',
+          'checkpoint.policyVersion',
+          'checkpoint.traceId',
+          'checkpoint.contextSnapshotId',
+          'checkpoint.traceEventId',
+          'checkpoint.failure',
+          'checkpoint.createdAt',
+        ])
+        .where('checkpoint.traceId = :traceId', { traceId })
+        .orderBy('checkpoint.version', 'ASC')
+        .addOrderBy('checkpoint.createdAt', 'ASC')
+        .getMany(),
     ]);
     const bodyDigests = storedSnapshots.map((snapshot) => snapshot.bodyDigest).filter((digest): digest is string => Boolean(digest));
     const bodies = bodyDigests.length > 0 && this.snapshotBodies ? await this.snapshotBodies.findBy({ digest: In(bodyDigests) }) : [];

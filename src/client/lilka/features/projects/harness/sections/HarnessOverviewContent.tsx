@@ -12,7 +12,7 @@ import {
   harnessScopeChipsStyle,
 } from '../../harnessUiShared';
 
-const HARNESS_SCOPE_SURFACES = ['Chat', 'Cowork', 'Tasks', 'Memórias', 'Browser', 'Gravações', 'Triggers'] as const;
+const HARNESS_SCOPE_SURFACES = ['Broker', 'Cowork', 'Tasks', 'Memórias', 'Browser', 'Gravações', 'Triggers'] as const;
 
 interface HarnessOverviewContentProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };

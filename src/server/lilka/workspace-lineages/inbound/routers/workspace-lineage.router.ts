@@ -10,8 +10,10 @@ import {
   QueryRevisionByTaskInput,
   ReviewRevisionInput,
   RevisionWithLineageSchema,
+  SetPendingFeedbackInput,
   TaskRevisionSchema,
   WorkspaceLineageSchema,
+  WorkspaceSessionsOutput,
 } from '../dtos/workspace-lineage.dto';
 
 @Router()
@@ -33,6 +35,11 @@ export class WorkspaceLineageRouter {
     const result = await this.service.queryRevisionByTask(input.taskId);
     this.logger.info(`completed found=${Boolean(result)}`);
     return result;
+  }
+
+  @Query({ input: LineageMutationInput, output: WorkspaceSessionsOutput })
+  async queryWorkspaceSessions(@Input() input: { lineageId: string }) {
+    return this.service.querySessionsByLineage(input.lineageId);
   }
 
   @Mutation({ input: ReviewRevisionInput, output: TaskRevisionSchema })
@@ -60,6 +67,21 @@ export class WorkspaceLineageRouter {
     const result = await this.service.promoteRevision(input.revisionId);
     this.logger.info(`completed promoted=${result.promoted}`);
     return result;
+  }
+
+  @Mutation({ input: LineageMutationInput, output: PromoteRevisionOutput })
+  async integrateWorkspaceNow(@Input() input: { lineageId: string }) {
+    return this.service.integrateNow(input.lineageId);
+  }
+
+  @Mutation({ input: LineageMutationInput, output: WorkspaceLineageSchema })
+  async deferWorkspacePromotion(@Input() input: { lineageId: string }) {
+    return this.service.deferPromotion(input.lineageId);
+  }
+
+  @Mutation({ input: SetPendingFeedbackInput, output: WorkspaceLineageSchema })
+  async setWorkspacePendingFeedback(@Input() input: { lineageId: string; pending: boolean }) {
+    return this.service.setPendingFeedback(input.lineageId, input.pending);
   }
 
   @Mutation({ input: LineageMutationInput, output: WorkspaceLineageSchema })

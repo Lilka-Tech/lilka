@@ -5,11 +5,13 @@ import { ModelEntity } from '../../domain/entities/model.entity';
 import { CreateModelUseCase } from '../../domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '../../domain/use-cases/delete-model.use-case';
 import { EstimateCostUseCase } from '../../domain/use-cases/estimate-cost.use-case';
+import { QueryAiUsageUseCase } from '../../domain/use-cases/query-ai-usage.use-case';
 import { QueryModelByIdUseCase } from '../../domain/use-cases/query-model-by-id.use-case';
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
 import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-models-by-provider.use-case';
 import { UpdateModelUseCase } from '../../domain/use-cases/update-model.use-case';
 import {
+  AiUsageReportSchema,
   type CreateModelInput,
   CreateModelSchema,
   type DeleteModelInput,
@@ -38,6 +40,7 @@ export class ModelRouter {
     private readonly updateModelUseCase: UpdateModelUseCase,
     private readonly deleteModelUseCase: DeleteModelUseCase,
     private readonly estimateCostUseCase: EstimateCostUseCase,
+    private readonly queryAiUsageUseCase: QueryAiUsageUseCase,
   ) {}
 
   @Query({
@@ -49,6 +52,11 @@ export class ModelRouter {
     const models = await this.queryModelsUseCase.execute();
 
     return models;
+  }
+
+  @Query({ output: AiUsageReportSchema })
+  queryAiUsage() {
+    return this.queryAiUsageUseCase.execute();
   }
 
   @Query({

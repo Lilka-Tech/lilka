@@ -49,6 +49,10 @@ export class ConversationEntity {
   @Column({ type: 'text', nullable: true })
   baselineSha?: string | null;
 
+  /** Conversation-owned workspace. baselineSha remains readable for legacy rows. */
+  @Column({ type: 'varchar', nullable: true })
+  workspaceLineageId?: string | null;
+
   @Column({ type: 'datetime', nullable: true })
   lastMemoryExtractionAt?: Date | null;
 

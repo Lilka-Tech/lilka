@@ -56,16 +56,18 @@ describe('AcpWarmSessionService', () => {
       { openConnection, closeConnection, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } as never,
       { queryAgentById: mock(async () => agent) } as never,
       { resolve: mock(async () => ({ skills: [] })) } as never,
+      { resolve: mock(async () => ({ worktreePath: '/conversation-worktree' })) } as never,
       createPinoLoggerMock() as never,
     );
 
-    const first = await service.ensure({ projectId, conversationId, agentId });
-    const second = await service.ensure({ projectId, conversationId, agentId });
+    const first = await service.ensure({ projectId, conversationId, agentId, workspaceCwd: '/shared-project-checkout' });
+    const second = await service.ensure({ projectId, conversationId, agentId, workspaceCwd: '/shared-project-checkout' });
 
     expect(first.ok).toBe(true);
     expect(first.status).toBe('ready');
     expect(first.warmSessionId).toBe(second.warmSessionId);
     expect(openConnection).toHaveBeenCalledTimes(1);
+    expect(openConnection).toHaveBeenCalledWith(expect.objectContaining({ workspaceCwd: '/conversation-worktree' }));
 
     const acquired = service.acquire(first.warmSessionId);
     expect(acquired.sessionId).toBe('sess-1');

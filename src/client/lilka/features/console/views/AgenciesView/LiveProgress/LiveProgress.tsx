@@ -11,38 +11,73 @@ import {
 interface LiveProgressProps {
   lines: LiveProgressLine[];
   records: LiveProgressRecord[];
+  status?: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 }
 
-export function LiveProgress({ lines, records }: LiveProgressProps) {
+export function LiveProgress({ lines, records, status = 'running' }: LiveProgressProps) {
   if (lines.length === 0) {
     return (
-      <EmptyState
-        icon="Clock"
-        title="Aguardando eventos da execução"
-        description="Quando a agência começar a rodar, entradas, chamadas de ferramenta, validações e erros aparecem aqui em ordem."
-        density="inline"
-        role="status"
-      />
+      <div style={consoleShellStyle}>
+        <ConsoleStatus status={status} />
+        <div style={consoleEmptyStyle}>
+          <EmptyState
+            icon={status === 'completed' ? 'Check' : status === 'failed' ? 'Activity' : 'Clock'}
+            title={status === 'completed' ? 'Execução finalizada' : status === 'failed' ? 'Execução finalizada com erro' : 'Aguardando eventos da execução'}
+            description={
+              status === 'completed'
+                ? 'A task terminou sem produzir linhas adicionais no console.'
+                : status === 'failed'
+                  ? 'A task terminou antes de produzir linhas adicionais no console.'
+                  : 'Entradas, chamadas de ferramenta, validações e erros aparecerão aqui em ordem.'
+            }
+            density="inline"
+            role="status"
+          />
+        </div>
+      </div>
     );
   }
 
   const { mainLane, parallelLanes } = buildLiveProgressLanes(lines, records);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <LiveProgressPane lane={mainLane} />
-      {parallelLanes.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
-          {parallelLanes.map((lane) => (
-            <LiveProgressPane key={lane.key} lane={lane} compact />
-          ))}
-        </div>
-      )}
+    <div style={consoleShellStyle}>
+      <ConsoleStatus status={status} />
+      <div style={{ display: 'flex', flex: 1, minHeight: 0, flexDirection: 'column', gap: 10, padding: 10 }}>
+        <LiveProgressPane lane={mainLane} fill />
+        {parallelLanes.length > 0 && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+            {parallelLanes.map((lane) => (
+              <LiveProgressPane key={lane.key} lane={lane} compact />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-function LiveProgressPane({ lane, compact = false }: { lane: LiveProgressLane; compact?: boolean }) {
+function ConsoleStatus({ status }: { status: NonNullable<LiveProgressProps['status']> }) {
+  const terminal = status === 'completed' || status === 'failed' || status === 'cancelled';
+  const label =
+    status === 'completed'
+      ? 'Execução finalizada'
+      : status === 'failed'
+        ? 'Finalizada com erro'
+        : status === 'cancelled'
+          ? 'Execução cancelada'
+          : status === 'pending'
+            ? 'Aguardando execução'
+            : 'Executando em tempo real';
+  return (
+    <div style={consoleStatusStyle}>
+      <span style={{ ...consoleDotStyle, background: status === 'failed' ? 'var(--lk-err)' : terminal ? 'var(--lk-ok)' : 'var(--lk-run)' }} />
+      {label}
+    </div>
+  );
+}
+
+function LiveProgressPane({ lane, compact = false, fill = false }: { lane: LiveProgressLane; compact?: boolean; fill?: boolean }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const progressSignature = lane.lines.map((line) => `${line.id}:${line.text?.length ?? 0}`).join('|');
 
@@ -54,7 +89,19 @@ function LiveProgressPane({ lane, compact = false }: { lane: LiveProgressLane; c
   }, [progressSignature]);
 
   return (
-    <div style={{ border: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)', borderRadius: 8, overflow: 'hidden', minWidth: 0 }}>
+    <div
+      style={{
+        display: 'flex',
+        flex: fill ? 1 : undefined,
+        minHeight: fill ? 0 : undefined,
+        flexDirection: 'column',
+        border: '1px solid color-mix(in oklab, #f4f4f5 15%, transparent)',
+        background: '#111114',
+        borderRadius: 8,
+        overflow: 'hidden',
+        minWidth: 0,
+      }}
+    >
       <div
         style={{
           display: 'flex',
@@ -63,7 +110,8 @@ function LiveProgressPane({ lane, compact = false }: { lane: LiveProgressLane; c
           minWidth: 0,
           padding: compact ? '7px 9px' : '8px 10px',
           borderBottom: '1px solid var(--lk-border)',
-          background: 'var(--lk-panel)',
+          background: '#18181c',
+          color: '#f4f4f5',
         }}
       >
         <span
@@ -89,8 +137,9 @@ function LiveProgressPane({ lane, compact = false }: { lane: LiveProgressLane; c
       <div
         ref={scrollRef}
         style={{
-          minHeight: compact ? 150 : 190,
-          maxHeight: compact ? 220 : 280,
+          flex: fill ? 1 : undefined,
+          minHeight: compact ? 150 : fill ? 300 : 190,
+          maxHeight: compact ? 220 : fill ? 'none' : 280,
           overflowY: 'auto',
           padding: compact ? 9 : 10,
           whiteSpace: 'pre-wrap',
@@ -98,7 +147,7 @@ function LiveProgressPane({ lane, compact = false }: { lane: LiveProgressLane; c
           fontFamily: 'var(--lk-ff-mono)',
           fontSize: compact ? 11 : 11.5,
           lineHeight: 1.65,
-          color: 'var(--lk-fg)',
+          color: '#f4f4f5',
         }}
       >
         {lane.lines.length === 0 ? (
@@ -192,3 +241,29 @@ const progressSegmentLabelStyle: CSSProperties = {
   letterSpacing: 0.6,
   fontWeight: 700,
 };
+
+const consoleShellStyle: CSSProperties = {
+  display: 'flex',
+  flex: 1,
+  minHeight: 420,
+  width: '100%',
+  flexDirection: 'column',
+  overflow: 'hidden',
+  borderRadius: 9,
+  background: '#111114',
+  color: '#f4f4f5',
+};
+const consoleStatusStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  minHeight: 36,
+  padding: '0 12px',
+  borderBottom: '1px solid color-mix(in oklab, #f4f4f5 14%, transparent)',
+  background: '#18181c',
+  fontFamily: 'var(--lk-ff-mono)',
+  fontSize: 11.5,
+  fontWeight: 600,
+};
+const consoleDotStyle: CSSProperties = { width: 8, height: 8, borderRadius: 999, flexShrink: 0 };
+const consoleEmptyStyle: CSSProperties = { display: 'grid', flex: 1, minHeight: 0, placeItems: 'center', padding: 24 };

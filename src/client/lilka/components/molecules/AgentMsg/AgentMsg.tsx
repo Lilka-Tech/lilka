@@ -555,11 +555,24 @@ function ToolRecoveryPanel({ failure }: { failure: ToolFailure }) {
 
 function ToolPayload({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <div style={{ color: 'var(--lk-fg-3)', marginBottom: 2 }}>{label}</div>
+    <section style={{ border: '1px solid var(--lk-border-strong)', borderRadius: 6, overflow: 'hidden', background: 'var(--lk-panel)' }}>
+      <div
+        style={{
+          padding: '6px 9px',
+          borderBottom: '1px solid var(--lk-border-strong)',
+          background: 'var(--lk-bg-3)',
+          color: 'var(--lk-fg)',
+          fontFamily: 'var(--lk-ff)',
+          fontSize: 12,
+          fontWeight: 700,
+        }}
+      >
+        {label} da ferramenta
+      </div>
       <pre
         style={{
           margin: 0,
+          padding: '9px 10px',
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere',
           wordBreak: 'break-word',
@@ -571,7 +584,7 @@ function ToolPayload({ label, value }: { label: string; value: string }) {
       >
         {value || 'Sem dados.'}
       </pre>
-    </div>
+    </section>
   );
 }
 

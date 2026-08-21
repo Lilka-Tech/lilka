@@ -4,6 +4,7 @@ import { WorkspaceLineageStatus } from '../enums/workspace-lineage.enum';
 @Entity()
 @Index(['projectId', 'repositoryPath'])
 @Index(['repositoryPath', 'destinationBranch'])
+@Index(['rootConversationId'], { unique: true, where: 'rootConversationId IS NOT NULL' })
 export class WorkspaceLineageEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -14,8 +15,11 @@ export class WorkspaceLineageEntity {
   @Column('text')
   repositoryPath!: string;
 
-  @Column('text')
-  rootTaskId!: string;
+  @Column('text', { nullable: true })
+  rootTaskId?: string | null;
+
+  @Column('text', { nullable: true })
+  rootConversationId?: string | null;
 
   @Column({ nullable: true })
   parentLineageId?: string | null;
@@ -41,6 +45,9 @@ export class WorkspaceLineageEntity {
   @Column('text', { nullable: true })
   activeTaskId?: string | null;
 
+  @Column('text', { nullable: true })
+  activeSessionId?: string | null;
+
   @Column('text', { default: WorkspaceLineageStatus.ACTIVE })
   status!: WorkspaceLineageStatus;
 
@@ -55,6 +62,18 @@ export class WorkspaceLineageEntity {
 
   @Column({ type: 'datetime', nullable: true })
   abandonedAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  lastMeaningfulActivityAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  promotionEligibleAt?: Date | null;
+
+  @Column({ type: 'boolean', default: false })
+  pendingFeedback!: boolean;
+
+  @Column('text', { nullable: true })
+  promotionError?: string | null;
 
   @CreateDateColumn()
   createdAt!: Date;

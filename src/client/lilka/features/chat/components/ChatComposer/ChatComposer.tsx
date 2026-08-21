@@ -11,7 +11,8 @@ import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSessio
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 
-export interface ChatComposerAttachment {
+export interface FileComposerAttachment {
+  kind?: 'file';
   id: string;
   name: string;
   extension: string;
@@ -19,6 +20,27 @@ export interface ChatComposerAttachment {
   file?: File;
   path?: string;
   mimeType?: string;
+}
+
+export interface ReviewCommentAttachment {
+  kind: 'review-comment';
+  id: string;
+  filePath: string;
+  line: number;
+  side: 'added' | 'removed' | 'context';
+  comment: string;
+  hunk: string;
+  revisionId: string;
+  diffVersion: string;
+  scopeId?: string;
+  snapshotId?: string;
+  changeVersion?: number;
+}
+
+export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttachment;
+
+export function isReviewCommentAttachment(attachment: ChatComposerAttachment): attachment is ReviewCommentAttachment {
+  return attachment.kind === 'review-comment';
 }
 
 export interface ChatComposerProps {
@@ -33,6 +55,7 @@ export interface ChatComposerProps {
   onValueChange?: (value: string) => void;
   attachments?: ChatComposerAttachment[];
   onAttachmentsChange?: (attachments: ChatComposerAttachment[]) => void;
+  onAttachmentOpen?: (attachment: ChatComposerAttachment) => void;
   acpProvider?: { id: string; name: string; command: string } | null;
   acpAgentId?: string | null;
   acpDiscovery?: AcpDiscoveryResultResponse | null;
@@ -58,6 +81,7 @@ export function ChatComposer({
   onValueChange,
   attachments: controlledAttachments,
   onAttachmentsChange,
+  onAttachmentOpen,
   acpProvider = null,
   acpAgentId = null,
   acpDiscovery = null,
@@ -90,13 +114,18 @@ export function ChatComposer({
   const handleSubmit = async () => {
     const trimmed = text.trim();
     if ((!trimmed && attachments.length === 0) || disabled || isSubmitting) return;
+    const submittedText = text;
+    const submittedAttachments = attachments;
     setIsSubmitting(true);
     handleTextChange('');
     handleAttachmentsChange([]);
     try {
-      await onSend(trimmed, attachments);
+      await onSend(trimmed, submittedAttachments);
     } catch (error) {
       console.error('Failed to send message:', error);
+      handleTextChange(submittedText);
+      handleAttachmentsChange(submittedAttachments);
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
     } finally {
       setIsSubmitting(false);
     }
@@ -164,9 +193,38 @@ export function ChatComposer({
         >
           {attachments.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-              {attachments.map((a) => (
-                <FileAttachmentChip key={a.id} name={a.name} extension={a.extension} onRemove={() => removeAttachment(a.id)} />
-              ))}
+              {attachments.map((a) =>
+                isReviewCommentAttachment(a) ? (
+                  <span
+                    key={a.id}
+                    className="inline-flex min-h-8 max-w-full items-center rounded-[var(--radius-sm)] border border-[var(--outline)] bg-[var(--surface-container-high)] text-xs text-[var(--on-surface)]"
+                  >
+                    <button
+                      type="button"
+                      className="min-h-8 min-w-0 cursor-pointer border-none bg-transparent py-1 pl-2 text-left text-inherit focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                      onClick={() => onAttachmentOpen?.(a)}
+                      aria-label={`Ir para comentário em ${a.filePath}, linha ${a.line}`}
+                      title={`${a.filePath}:${a.line} — ${a.comment}`}
+                    >
+                      <span className="block max-w-64 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[10.5px]">
+                        {a.filePath}:{a.line}
+                      </span>
+                      <span className="block max-w-64 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--on-surface-variant)]">{a.comment}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] border-none bg-transparent p-0 text-inherit opacity-70 hover:bg-[var(--surface-container-low)] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                      onClick={() => removeAttachment(a.id)}
+                      aria-label={`Remover comentário em ${a.filePath}, linha ${a.line}`}
+                      title="Remover comentário"
+                    >
+                      <Icon name="X" size="sm" aria-hidden="true" />
+                    </button>
+                  </span>
+                ) : (
+                  <FileAttachmentChip key={a.id} name={a.name} extension={a.extension} onRemove={() => removeAttachment(a.id)} />
+                ),
+              )}
             </div>
           )}
           {acpProvider && acpAgentId && (

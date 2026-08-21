@@ -1,8 +1,12 @@
+import { homedir } from 'node:os';
 import { Injectable, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
-import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
@@ -31,6 +35,8 @@ export class CreateTaskUseCase {
     @InjectPinoLogger(CreateTaskUseCase.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly workspaceLineages?: WorkspaceLineageService,
+    @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
+    @Optional() private readonly conversationWorkspaces?: ConversationWorkspaceResolverService,
   ) {}
 
   async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
@@ -88,24 +94,38 @@ export class CreateTaskUseCase {
     const parentTaskId = data.spawnedByTaskId ?? data.dependsOnTaskId;
     const parentTask = parentTaskId ? await this.taskRepository.findById(parentTaskId) : null;
     if (!next.projectId && parentTask?.projectId) next.projectId = parentTask.projectId;
-    const shouldUseWorktree = data.useWorktree ?? parentTask?.useWorktree ?? false;
+    if (data.conversationId && next.projectId && this.conversationWorkspaces) {
+      const workspace = await this.conversationWorkspaces.resolve(data.conversationId as never, next.projectId as never);
+      if (workspace) {
+        next.useWorktree = true;
+        next.workspaceStrategy = WorkspaceStrategy.INHERIT;
+        next.workspaceLineageId = workspace.lineage.id;
+        next.workspaceBaseSha = workspace.lineage.continuationHeadSha;
+        next.context = { ...(next.context ?? {}), currentPath: workspace.worktreePath };
+      }
+    }
+    const project = next.projectId && this.projects ? await this.projects.findOne({ where: { id: next.projectId } }) : null;
+    const projectRequiresWorkspace = Boolean(project?.localFolderPath && project.localFolderPath !== homedir());
+    if (projectRequiresWorkspace && !next.context?.currentPath) {
+      next.context = { ...(next.context ?? {}), currentPath: project?.localFolderPath ?? undefined };
+    }
+    // Isolation is a server-owned project policy. Legacy persisted tasks may
+    // still carry false, but new tasks in non-default projects always opt in.
+    const shouldUseWorktree = projectRequiresWorkspace || parentTask?.useWorktree || data.useWorktree === true;
     if (shouldUseWorktree) {
       next.useWorktree = true;
-      next.workspaceStrategy = data.workspaceStrategy ?? (parentTask ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);
+      next.workspaceStrategy = next.workspaceStrategy ?? data.workspaceStrategy ?? (parentTask ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);
       if (parentTask) {
+        if (parentTask.workspaceLineageId) {
+          next.workspaceLineageId = parentTask.workspaceLineageId;
+          next.workspaceBaseSha = parentTask.worktreeHeadSha ?? parentTask.workspaceBaseSha ?? undefined;
+          next.workspaceStrategy = WorkspaceStrategy.INHERIT;
+        }
         next.worktreeBaseBranch = next.worktreeBaseBranch ?? parentTask.worktreeBaseBranch ?? undefined;
         next.worktreeCompletionAction = next.worktreeCompletionAction ?? parentTask.worktreeCompletionAction ?? 'none';
         if (!next.context?.currentPath && parentTask.context?.currentPath) {
           next.context = { ...(next.context ?? {}), currentPath: parentTask.context.currentPath };
         }
-      }
-      if (
-        parentTask &&
-        next.workspaceStrategy !== WorkspaceStrategy.NEW &&
-        !next.dependsOnTaskId &&
-        (parentTask.status === TaskStatus.PENDING || parentTask.status === TaskStatus.RUNNING)
-      ) {
-        next.dependsOnTaskId = parentTask.id;
       }
     }
 

@@ -114,7 +114,6 @@ describe('AiAdapter', () => {
       parsedPrompt: [{ type: 'text', text: 'hello' }],
       history: [],
       model: { id: 'model-1', name: 'test-model' },
-      taskId: 'task-1',
     } as any);
 
     await stream.next();
@@ -629,7 +628,7 @@ describe('AiAdapter', () => {
     expect(next.value).toMatchObject({ text: 'partial' });
   });
 
-  it('includes attached skill, tool and mcp metadata in the system prompt when in direct mode', async () => {
+  it('includes attached skill metadata without duplicating native tool and MCP definitions in the system prompt', async () => {
     let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = (input) => {
@@ -676,17 +675,16 @@ describe('AiAdapter', () => {
       parsedPrompt: [{ type: 'text', text: 'hello' }],
       history: [],
       model: { id: 'model-1', name: 'test-model' },
-      taskId: 'task-1',
     } as any);
 
     await stream.next();
 
     expect(buildInput?.systemPrompt).toContain('Skills disponíveis neste agente:');
     expect(buildInput?.systemPrompt).toContain('## Repo implementation workflow');
-    expect(buildInput?.systemPrompt).toContain('Ferramentas operacionais disponíveis:');
-    expect(buildInput?.systemPrompt).toContain('### file_read');
-    expect(buildInput?.systemPrompt).toContain('Servidores MCP disponíveis:');
-    expect(buildInput?.systemPrompt).toContain('### MCP: server-1');
+    expect(buildInput?.systemPrompt).not.toContain('Ferramentas operacionais disponíveis:');
+    expect(buildInput?.systemPrompt).not.toContain('### file_read');
+    expect(buildInput?.systemPrompt).not.toContain('Servidores MCP disponíveis:');
+    expect(buildInput?.systemPrompt).not.toContain('### MCP: server-1');
   });
 
   it('passes OAuth account prompts through OpenAI instructions instead of system messages', async () => {

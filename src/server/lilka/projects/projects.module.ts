@@ -33,6 +33,7 @@ import { ProjectSyncMappingEntity } from './domain/entities/project-sync-mapping
 import { ProjectRepository } from './domain/repositories/project.repository';
 import { ProjectSyncMappingRepository } from './domain/repositories/project-sync-mapping.repository';
 import { HarnessRefResolverService } from './domain/services/harness-ref-resolver.service';
+import { ProjectWorkspacePolicyService } from './domain/services/project-workspace-policy.service';
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from './domain/use-cases/build-project-snapshot.use-case';
@@ -97,6 +98,7 @@ import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphan
     { provide: ProjectSyncMappingRepository, useClass: TypeOrmProjectSyncMappingRepository },
     { provide: ProjectSnapshotUnitOfWorkContract, useClass: TypeOrmProjectSnapshotUnitOfWorkAdapter },
     HarnessRefResolverService,
+    ProjectWorkspacePolicyService,
     CreateProjectUseCase,
     EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,

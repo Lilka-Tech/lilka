@@ -17,6 +17,8 @@ export interface AttachmentItem {
 export interface AttachmentPickerProps {
   onAttachmentsSelected: (attachments: AttachmentItem[]) => void;
   disabled?: boolean;
+  /** Opens the native file chooser directly instead of the mixed attachment menu. */
+  filesOnly?: boolean;
 }
 
 const sectionHeaderStyle: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)', padding: '4px 8px' };
@@ -25,7 +27,7 @@ const hintStyle: CSSProperties = { padding: '4px 8px', fontSize: 12, color: 'var
 const itemStyle: CSSProperties = { justifyContent: 'flex-start', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const labelStyle: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
-export function AttachmentPicker({ onAttachmentsSelected, disabled }: AttachmentPickerProps) {
+export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = false }: AttachmentPickerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const activeProject = useOptionalActiveProject();
@@ -70,6 +72,29 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled }: Attachment
     setMenuOpen(false);
   };
 
+  const selectLocalFiles = async () => {
+    if (window.electronAPI?.selectFiles) {
+      const paths = await window.electronAPI.selectFiles();
+      if (paths.length === 0) return;
+      onAttachmentsSelected(
+        paths.map((filePath) => {
+          const name = filePath.split(/[\\/]/).pop() || filePath;
+          return {
+            id: `local-${filePath}`,
+            name,
+            extension: name.split('.').pop() || '',
+            size: 0,
+            path: filePath,
+            mimeType: 'application/octet-stream',
+          };
+        }),
+      );
+      setMenuOpen(false);
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
   const handleSelectRecording = (recording: NonNullable<typeof recordingsQuery.data>[number]) => {
     onAttachmentsSelected([
       {
@@ -104,8 +129,8 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled }: Attachment
         variant="ghost"
         size="sm"
         disabled={disabled}
-        onClick={() => setMenuOpen(!menuOpen)}
-        aria-label="Anexar arquivo, gravação ou item do harness"
+        onClick={() => (filesOnly ? void selectLocalFiles() : setMenuOpen(!menuOpen))}
+        aria-label={filesOnly ? 'Anexar arquivos' : 'Anexar arquivo, gravação ou item do harness'}
         style={{ minHeight: 44 }}
       >
         <Icon name="Paperclip" size="sm" /> Anexar
@@ -133,7 +158,7 @@ export function AttachmentPicker({ onAttachmentsSelected, disabled }: Attachment
           }}
         >
           <div style={sectionHeaderStyle}>Arquivos</div>
-          <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()} style={{ justifyContent: 'flex-start' }}>
+          <Button variant="ghost" size="sm" onClick={() => void selectLocalFiles()} style={{ justifyContent: 'flex-start' }}>
             <Icon name="Plus" size="sm" /> Escolher arquivo local
           </Button>
 

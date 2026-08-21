@@ -312,6 +312,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                 if (definition.name === 'create_task' && options?.projectId && !args.projectId) {
                   args.projectId = options.projectId;
                 }
+                if (definition.name === 'create_task' && options?.conversationId && !args.conversationId) {
+                  args.conversationId = options.conversationId;
+                }
 
                 return this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal);
               }
@@ -345,6 +348,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   }
                   if (definition.name === 'create_task' && options?.projectId && !args.projectId) {
                     args.projectId = options.projectId;
+                  }
+                  if (definition.name === 'create_task' && options?.conversationId && !args.conversationId) {
+                    args.conversationId = options.conversationId;
                   }
                   try {
                     return await definition.execute?.(args, signal ?? abortSignal);

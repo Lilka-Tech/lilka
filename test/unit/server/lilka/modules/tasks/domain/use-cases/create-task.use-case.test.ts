@@ -104,6 +104,76 @@ describe('CreateTaskUseCase', () => {
     });
   });
 
+  it('inherits the owning conversation workspace for tasks created from chat', async () => {
+    let captured: Record<string, any> | null = null;
+    const useCase = new CreateTaskUseCase(
+      {
+        create: async (data: Record<string, unknown>) => {
+          captured = data;
+          return { id: 'child-task', ...data };
+        },
+      } as any,
+      executeStub,
+      agencyServiceStub,
+      stepPrepStub,
+      loggerStub,
+      { initializeTask: async (task: unknown) => task } as any,
+      { findOne: async () => ({ id: 'project-1', localFolderPath: '/repo' }) } as any,
+      {
+        resolve: async () => ({
+          lineage: { id: 'lineage-1', continuationHeadSha: 'head-1' },
+          worktreePath: '/repo/.lilka-worktrees/conversations/c-1',
+        }),
+      } as any,
+    );
+
+    await useCase.execute({ type: TaskType.RAW, projectId: 'project-1', conversationId: 'conversation-1', autoStart: false } as any);
+
+    expect(captured).toMatchObject({
+      useWorktree: true,
+      workspaceStrategy: 'inherit',
+      workspaceLineageId: 'lineage-1',
+      workspaceBaseSha: 'head-1',
+      context: { currentPath: '/repo/.lilka-worktrees/conversations/c-1' },
+    });
+  });
+
+  it('starts an autonomous child on the active parent worktree without adding a dependency', async () => {
+    let captured: Record<string, any> | null = null;
+    const useCase = new CreateTaskUseCase(
+      {
+        findById: async () => ({
+          id: 'parent-task',
+          projectId: 'project-1',
+          status: 'running',
+          useWorktree: true,
+          workspaceLineageId: 'lineage-1',
+          workspaceBaseSha: 'session-initial',
+          context: { currentPath: '/repo' },
+        }),
+        create: async (data: Record<string, unknown>) => {
+          captured = data;
+          return { id: 'child-task', ...data };
+        },
+      } as any,
+      executeStub,
+      agencyServiceStub,
+      stepPrepStub,
+      loggerStub,
+      { initializeTask: async (task: unknown) => task } as any,
+      { findOne: async () => ({ id: 'project-1', localFolderPath: '/repo' }) } as any,
+    );
+
+    await useCase.execute({ type: TaskType.RAW, spawnedByTaskId: 'parent-task', autoStart: false } as any);
+
+    expect(captured).toMatchObject({
+      workspaceLineageId: 'lineage-1',
+      workspaceBaseSha: 'session-initial',
+      workspaceStrategy: 'inherit',
+    });
+    expect(captured?.dependsOnTaskId).toBeUndefined();
+  });
+
   it('rejects agency tasks without executable steps', async () => {
     const useCase = new CreateTaskUseCase(
       { create: async () => ({ id: 't-1' }) } as any,

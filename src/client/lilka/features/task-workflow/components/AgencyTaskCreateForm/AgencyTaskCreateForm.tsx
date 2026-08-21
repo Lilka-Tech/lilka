@@ -1,11 +1,11 @@
-import { type CSSProperties, type ReactNode, type RefObject, useId, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components/molecules/AttachmentPicker';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
-import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { useOptionalAgencyKanban } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
@@ -14,12 +14,11 @@ import { estimateCost } from '@/client/lilka/utils/cost';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
 type StartMode = 'auto' | 'manual' | 'dependency';
-type WorktreeCompletionAction = 'none' | 'merge_local' | 'open_pr';
 
 export interface AgencyTaskCreateFormProps {
   agencyId: string;
   projectId?: string | null;
-  /** Git repository root used when useWorktree is enabled (project local folder). */
+  /** Kept temporarily for callers migrating from task-owned worktrees. */
   repositoryPath?: string | null;
   disabled?: boolean;
   compact?: boolean;
@@ -27,6 +26,8 @@ export interface AgencyTaskCreateFormProps {
   chatDock?: boolean;
   /** Alias of `chatDock` for project agencies surfaces. */
   inline?: boolean;
+  /** Stacked composer used at the bottom of the Broker agency sidebar. */
+  sidebarDock?: boolean;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   onLaunchAnimation?: (text: string) => void;
   onCreated?: (task: TaskLike, options?: { stayOnForm?: boolean; openNewConversation?: boolean }) => void;
@@ -96,21 +97,21 @@ function StandaloneAgencyTaskCreateForm(props: AgencyTaskCreateFormProps) {
 function AgencyTaskCreateFormContent({
   agencyId,
   projectId,
-  repositoryPath,
   disabled = false,
   compact = false,
   chatDock = false,
   inline = false,
+  sidebarDock = false,
   textareaRef,
   onLaunchAnimation,
   onCreated,
   onError,
   kanban,
 }: AgencyTaskCreateFormProps & { kanban: ReturnType<typeof useAgencyKanban> }) {
-  const isInlineDock = chatDock || inline;
+  const isInlineDock = chatDock || inline || sidebarDock;
   const formId = useId();
   const utils = trpc.useUtils();
-  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored, refetch, agentOptions } = kanban;
+  const { agencyName, currentVersionLabel, tasks, steps, running, done, errored, refetch } = kanban;
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [startMode, setStartMode] = useState<StartMode>('manual');
@@ -118,19 +119,38 @@ function AgencyTaskCreateFormContent({
   const [targetStepId, setTargetStepId] = useState('');
   const [startStepId, setStartStepId] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
-  const [useWorktree, setUseWorktree] = useState(false);
-  const [worktreeBaseBranch, setWorktreeBaseBranch] = useState('');
-  const [worktreeCompletionAction, setWorktreeCompletionAction] = useState<WorktreeCompletionAction>('none');
-  const [prAgentId, setPrAgentId] = useState('');
+  const [configurationOpen, setConfigurationOpen] = useState(false);
+  const [configurationStyle, setConfigurationStyle] = useState<CSSProperties | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
+  const configurationTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const lastStepAgentId = useMemo(() => [...steps].sort((a, b) => a.order - b.order).at(-1)?.agentId ?? '', [steps]);
-  const effectivePrAgentId = prAgentId || lastStepAgentId;
+  const updateConfigurationPosition = useCallback(() => {
+    const composer = composerRef.current;
+    if (!composer) return;
+    const rect = composer.getBoundingClientRect();
+    const edge = 10;
+    const gap = 8;
+    const width = Math.min(380, window.innerWidth - edge * 2);
+    const maxHeight = Math.max(260, Math.min(520, window.innerHeight - edge * 2));
+    const fitsRight = rect.right + gap + width <= window.innerWidth - edge;
+    const left = fitsRight ? rect.right + gap : Math.max(edge, rect.left - gap - width);
+    const top = Math.min(Math.max(edge, rect.top), Math.max(edge, window.innerHeight - maxHeight - edge));
+    setConfigurationStyle({ position: 'fixed', left, top, width, maxHeight, zIndex: 140 });
+  }, []);
 
-  const githubCapabilityQuery = trpc.messageRouter.queryHasGithubPrCapability.useQuery(
-    { agentId: effectivePrAgentId },
-    { enabled: worktreeCompletionAction === 'open_pr' && Boolean(effectivePrAgentId) },
-  );
-  const showGithubMcpWarning = worktreeCompletionAction === 'open_pr' && Boolean(effectivePrAgentId) && githubCapabilityQuery.data?.hasGithubMcp === false;
+  useLayoutEffect(() => {
+    if (!configurationOpen || !sidebarDock) {
+      setConfigurationStyle(null);
+      return;
+    }
+    updateConfigurationPosition();
+    window.addEventListener('resize', updateConfigurationPosition);
+    window.addEventListener('scroll', updateConfigurationPosition, true);
+    return () => {
+      window.removeEventListener('resize', updateConfigurationPosition);
+      window.removeEventListener('scroll', updateConfigurationPosition, true);
+    };
+  }, [configurationOpen, sidebarDock, updateConfigurationPosition]);
 
   const createTask = trpc.taskRouter.createTask.useMutation({
     onSuccess: (task, variables) => {
@@ -149,10 +169,6 @@ function AgencyTaskCreateFormContent({
       setTargetStepId('');
       setStartStepId('');
       setLocalError(null);
-      setUseWorktree(false);
-      setWorktreeBaseBranch('');
-      setWorktreeCompletionAction('none');
-      setPrAgentId('');
       void refetch();
     },
     onError: (err) => {
@@ -167,17 +183,13 @@ function AgencyTaskCreateFormContent({
   const selectedTargetStep = steps.find((step) => step.id === targetStepId) ?? null;
   const selectedInitialStep = steps.find((step) => step.id === startStepId) ?? null;
   const canCreate = !disabled && !createTask.isPending && (startMode !== 'dependency' || Boolean(dependsOnTaskId));
-  const hasDraft = Boolean(input.trim() || attachments.length > 0 || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual' || useWorktree);
+  const hasDraft = Boolean(input.trim() || attachments.length > 0 || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual');
   const controlsDisabled = disabled || createTask.isPending;
   const inputHelpId = `${formId}-input-help`;
   const errorId = `${formId}-error`;
   const dependencyHelpId = `${formId}-dependency-help`;
   const targetStepHelpId = `${formId}-target-step-help`;
   const initialStepHelpId = `${formId}-initial-step-help`;
-  const worktreeHelpId = `${formId}-worktree-help`;
-  const worktreeBaseBranchHelpId = `${formId}-worktree-base-branch-help`;
-  const worktreeCompletionHelpId = `${formId}-worktree-completion-help`;
-  const prAgentHelpId = `${formId}-pr-agent-help`;
 
   const submit = (autoStart: boolean, options: { stayOnForm?: boolean; openNewConversation?: boolean } = {}) => {
     if (!canCreate) return;
@@ -195,11 +207,6 @@ function AgencyTaskCreateFormContent({
       dependsOnTaskId: startMode === 'dependency' ? dependsOnTaskId : undefined,
       targetStepId: startMode === 'dependency' && targetStepId ? targetStepId : undefined,
       startStepId: startStepId || undefined,
-      useWorktree,
-      worktreeBaseBranch: useWorktree ? worktreeBaseBranch.trim() || undefined : undefined,
-      worktreeCompletionAction: useWorktree ? worktreeCompletionAction : undefined,
-      prAgentId: useWorktree && worktreeCompletionAction === 'open_pr' ? effectivePrAgentId || undefined : undefined,
-      context: useWorktree && repositoryPath?.trim() ? { currentPath: repositoryPath.trim() } : undefined,
       ...options,
     } as Parameters<typeof createTask.mutate>[0] & { stayOnForm?: boolean; openNewConversation?: boolean });
   };
@@ -212,10 +219,6 @@ function AgencyTaskCreateFormContent({
     setTargetStepId('');
     setStartStepId('');
     setLocalError(null);
-    setUseWorktree(false);
-    setWorktreeBaseBranch('');
-    setWorktreeCompletionAction('none');
-    setPrAgentId('');
   };
 
   const isDock = isInlineDock || compact;
@@ -225,6 +228,7 @@ function AgencyTaskCreateFormContent({
 
   return (
     <div
+      ref={composerRef}
       style={{
         ...shellStyle,
         minWidth: 0,
@@ -259,8 +263,8 @@ function AgencyTaskCreateFormContent({
       <label
         style={{
           display: 'flex',
-          flexDirection: isInlineDock ? 'row' : 'column',
-          gap: isInlineDock ? 10 : 6,
+          flexDirection: isInlineDock && !sidebarDock ? 'row' : 'column',
+          gap: sidebarDock ? 8 : isInlineDock ? 10 : 6,
           alignItems: isInlineDock ? 'stretch' : undefined,
         }}
       >
@@ -274,15 +278,15 @@ function AgencyTaskCreateFormContent({
           aria-describedby={localError ? `${inputHelpId} ${errorId}` : inputHelpId}
           style={{
             ...inputStyle,
-            flex: isInlineDock ? 1 : undefined,
+            flex: isInlineDock && !sidebarDock ? 1 : undefined,
             height: 'auto',
-            minHeight: isInlineDock ? 44 : compact ? 88 : 112,
+            minHeight: sidebarDock ? 132 : isInlineDock ? 44 : compact ? 88 : 112,
             padding: '9px 10px',
             lineHeight: 1.45,
             resize: isInlineDock ? 'none' : 'vertical',
           }}
         />
-        {isInlineDock && (
+        {isInlineDock && !sidebarDock && (
           <Button
             variant="primary"
             size="sm"
@@ -313,15 +317,102 @@ function AgencyTaskCreateFormContent({
         )}
         {!isInlineDock && (
           <div style={{ marginTop: 4 }}>
-            <AttachmentPicker disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
+            <AttachmentPicker filesOnly disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
           </div>
         )}
       </label>
 
-      {isInlineDock ? (
-        <details style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
-          <summary style={{ cursor: 'pointer', fontWeight: 650, color: 'var(--lk-fg-2)', marginBottom: 6 }}>Mais opções</summary>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4 }}>
+      {sidebarDock ? (
+        <>
+          <Button
+            ref={configurationTriggerRef}
+            variant="default"
+            size="sm"
+            onClick={() => setConfigurationOpen((open) => !open)}
+            aria-haspopup="dialog"
+            aria-expanded={configurationOpen}
+            style={{ width: '100%', justifyContent: 'flex-start' }}
+          >
+            <Icon name="Settings" size="sm" /> Configurar execução e anexos
+          </Button>
+          {configurationOpen &&
+            createPortal(
+              <>
+                <button
+                  type="button"
+                  aria-label="Fechar configurações da task"
+                  onClick={() => setConfigurationOpen(false)}
+                  style={{ position: 'fixed', inset: 0, zIndex: 139, border: 0, padding: 0, background: 'transparent', cursor: 'default' }}
+                />
+                <div
+                  role="dialog"
+                  aria-label="Configurar execução e anexos"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.stopPropagation();
+                      setConfigurationOpen(false);
+                      configurationTriggerRef.current?.focus();
+                    }
+                  }}
+                  style={{
+                    ...configurationStyle,
+                    visibility: configurationStyle ? 'visible' : 'hidden',
+                    overflowY: 'auto',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                    padding: 14,
+                    background: 'var(--lk-panel)',
+                    border: '1px solid var(--lk-border)',
+                    borderRadius: 10,
+                    boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
+                  }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)' }}>Execução e anexos</div>
+                  {attachments.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {attachments.map((attachment) => (
+                        <FileAttachmentChip
+                          key={attachment.id}
+                          name={attachment.name}
+                          extension={attachment.extension}
+                          onRemove={() => setAttachments((items) => items.filter((item) => item.id !== attachment.id))}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  <AttachmentPicker
+                    filesOnly
+                    disabled={controlsDisabled}
+                    onAttachmentsSelected={(next) => setAttachments((current) => [...current, ...next])}
+                  />
+                  <AdvancedTaskOptions
+                    formId={formId}
+                    startMode={startMode}
+                    setStartMode={setStartMode}
+                    dependsOnTaskId={dependsOnTaskId}
+                    setDependsOnTaskId={setDependsOnTaskId}
+                    targetStepId={targetStepId}
+                    setTargetStepId={setTargetStepId}
+                    startStepId={startStepId}
+                    setStartStepId={setStartStepId}
+                    controlsDisabled={controlsDisabled}
+                    dependencyOptions={dependencyOptions}
+                    steps={steps}
+                    agencyName={agencyName || 'Agência'}
+                    dependencyHelpId={dependencyHelpId}
+                    targetStepHelpId={targetStepHelpId}
+                    initialStepHelpId={initialStepHelpId}
+                  />
+                </div>
+              </>,
+              document.body,
+            )}
+        </>
+      ) : isInlineDock ? (
+        <details style={{ fontSize: 12, color: 'var(--lk-fg-3)', border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-bg)' }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 650, color: 'var(--lk-fg-2)', padding: '9px 11px' }}>Configurar execução e anexos</summary>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '2px 11px 11px' }}>
             {attachments.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {attachments.map((a) => (
@@ -334,7 +425,7 @@ function AgencyTaskCreateFormContent({
                 ))}
               </div>
             )}
-            <AttachmentPicker disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
+            <AttachmentPicker filesOnly disabled={controlsDisabled} onAttachmentsSelected={(next) => setAttachments((prev) => [...prev, ...next])} />
             <AdvancedTaskOptions
               formId={formId}
               startMode={startMode}
@@ -345,74 +436,48 @@ function AgencyTaskCreateFormContent({
               setTargetStepId={setTargetStepId}
               startStepId={startStepId}
               setStartStepId={setStartStepId}
-              useWorktree={useWorktree}
-              setUseWorktree={setUseWorktree}
-              worktreeBaseBranch={worktreeBaseBranch}
-              setWorktreeBaseBranch={setWorktreeBaseBranch}
-              worktreeCompletionAction={worktreeCompletionAction}
-              setWorktreeCompletionAction={setWorktreeCompletionAction}
-              setPrAgentId={setPrAgentId}
-              effectivePrAgentId={effectivePrAgentId}
               controlsDisabled={controlsDisabled}
               dependencyOptions={dependencyOptions}
               steps={steps}
-              agentOptions={agentOptions}
-              showGithubMcpWarning={showGithubMcpWarning}
               agencyName={agencyName || 'Agência'}
               dependencyHelpId={dependencyHelpId}
               targetStepHelpId={targetStepHelpId}
               initialStepHelpId={initialStepHelpId}
-              worktreeHelpId={worktreeHelpId}
-              worktreeBaseBranchHelpId={worktreeBaseBranchHelpId}
-              worktreeCompletionHelpId={worktreeCompletionHelpId}
-              prAgentHelpId={prAgentHelpId}
             />
           </div>
         </details>
       ) : (
-        <>
-          <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-            <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência (opcional)</legend>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <ModeButton label="Sem dependência" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
-              <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
-            </div>
-          </fieldset>
+        <AdvancedTaskOptions
+          formId={formId}
+          startMode={startMode}
+          setStartMode={setStartMode}
+          dependsOnTaskId={dependsOnTaskId}
+          setDependsOnTaskId={setDependsOnTaskId}
+          targetStepId={targetStepId}
+          setTargetStepId={setTargetStepId}
+          startStepId={startStepId}
+          setStartStepId={setStartStepId}
+          controlsDisabled={controlsDisabled}
+          dependencyOptions={dependencyOptions}
+          steps={steps}
+          agencyName={agencyName || 'Agência'}
+          dependencyHelpId={dependencyHelpId}
+          targetStepHelpId={targetStepHelpId}
+          initialStepHelpId={initialStepHelpId}
+        />
+      )}
 
-          <AdvancedTaskOptions
-            formId={formId}
-            startMode={startMode}
-            setStartMode={setStartMode}
-            dependsOnTaskId={dependsOnTaskId}
-            setDependsOnTaskId={setDependsOnTaskId}
-            targetStepId={targetStepId}
-            setTargetStepId={setTargetStepId}
-            startStepId={startStepId}
-            setStartStepId={setStartStepId}
-            useWorktree={useWorktree}
-            setUseWorktree={setUseWorktree}
-            worktreeBaseBranch={worktreeBaseBranch}
-            setWorktreeBaseBranch={setWorktreeBaseBranch}
-            worktreeCompletionAction={worktreeCompletionAction}
-            setWorktreeCompletionAction={setWorktreeCompletionAction}
-            setPrAgentId={setPrAgentId}
-            effectivePrAgentId={effectivePrAgentId}
-            controlsDisabled={controlsDisabled}
-            dependencyOptions={dependencyOptions}
-            steps={steps}
-            agentOptions={agentOptions}
-            showGithubMcpWarning={showGithubMcpWarning}
-            agencyName={agencyName || 'Agência'}
-            dependencyHelpId={dependencyHelpId}
-            targetStepHelpId={targetStepHelpId}
-            initialStepHelpId={initialStepHelpId}
-            worktreeHelpId={worktreeHelpId}
-            worktreeBaseBranchHelpId={worktreeBaseBranchHelpId}
-            worktreeCompletionHelpId={worktreeCompletionHelpId}
-            prAgentHelpId={prAgentHelpId}
-            includeDependencyToggle={false}
-          />
-        </>
+      {sidebarDock && (
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={!canCreate}
+          onClick={() => submit(true)}
+          aria-describedby={localError ? errorId : undefined}
+          style={{ width: '100%', justifyContent: 'center' }}
+        >
+          <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
+        </Button>
       )}
 
       {showPreviewCard && (
@@ -490,17 +555,6 @@ function AgencyTaskCreateFormContent({
                 <Icon name="Play" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar task'}
               </Button>
             )}
-            {isInlineDock && !inline && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={!canCreate}
-                onClick={() => submit(true, { openNewConversation: true })}
-                aria-describedby={localError ? errorId : undefined}
-              >
-                <Icon name="Refresh" size="sm" /> {createTask.isPending ? 'Executando...' : 'Executar e nova conversa'}
-              </Button>
-            )}
           </div>
         </div>
       )}
@@ -518,28 +572,13 @@ function AdvancedTaskOptions({
   setTargetStepId,
   startStepId,
   setStartStepId,
-  useWorktree,
-  setUseWorktree,
-  worktreeBaseBranch,
-  setWorktreeBaseBranch,
-  worktreeCompletionAction,
-  setWorktreeCompletionAction,
-  setPrAgentId,
-  effectivePrAgentId,
   controlsDisabled,
   dependencyOptions,
   steps,
-  agentOptions,
-  showGithubMcpWarning,
   agencyName,
   dependencyHelpId,
   targetStepHelpId,
   initialStepHelpId,
-  worktreeHelpId,
-  worktreeBaseBranchHelpId,
-  worktreeCompletionHelpId,
-  prAgentHelpId,
-  includeDependencyToggle = true,
 }: {
   formId: string;
   startMode: StartMode;
@@ -550,146 +589,36 @@ function AdvancedTaskOptions({
   setTargetStepId: (value: string) => void;
   startStepId: string;
   setStartStepId: (value: string) => void;
-  useWorktree: boolean;
-  setUseWorktree: (value: boolean) => void;
-  worktreeBaseBranch: string;
-  setWorktreeBaseBranch: (value: string) => void;
-  worktreeCompletionAction: WorktreeCompletionAction;
-  setWorktreeCompletionAction: (value: WorktreeCompletionAction) => void;
-  setPrAgentId: (value: string) => void;
-  effectivePrAgentId: string;
   controlsDisabled: boolean;
   dependencyOptions: TaskLike[];
   steps: Array<{ id: string; name: string; order: number }>;
-  agentOptions: Array<{ id: string; name: string }>;
-  showGithubMcpWarning: boolean;
   agencyName: string;
   dependencyHelpId: string;
   targetStepHelpId: string;
   initialStepHelpId: string;
-  worktreeHelpId: string;
-  worktreeBaseBranchHelpId: string;
-  worktreeCompletionHelpId: string;
-  prAgentHelpId: string;
-  includeDependencyToggle?: boolean;
 }) {
   return (
-    <>
-      {includeDependencyToggle && (
-        <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-          <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência (opcional)</legend>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <ModeButton label="Sem dependência" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
-            <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
-          </div>
-        </fieldset>
-      )}
-
-      {!includeDependencyToggle && startMode === 'dependency' && (
-        <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-          <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Dependência</legend>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <ModeButton
-              label="Sem dependência"
-              active={(startMode as string) === 'manual'}
-              disabled={controlsDisabled}
-              onClick={() => setStartMode('manual')}
-            />
-            <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
-          </div>
-        </fieldset>
-      )}
-
-      <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Execução isolada (opcional)</legend>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: controlsDisabled ? 'not-allowed' : 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={useWorktree}
-            disabled={controlsDisabled}
-            onChange={(event) => setUseWorktree(event.target.checked)}
-            aria-describedby={worktreeHelpId}
-            style={{ marginTop: 2 }}
-          />
-          <span>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)' }}>Executar em worktree isolada</div>
-            <span id={worktreeHelpId} style={helpTextStyle}>
-              Cria uma branch e um git worktree dedicados para esta execução. Ao concluir, o agente pode gerar um relatório final com o status das alterações,
-              sem afetar o checkout atual do repositório.
-            </span>
-          </span>
-        </label>
-
-        {useWorktree && (
-          <div style={fieldGridStyle}>
-            <Field
-              label="Branch base"
-              htmlFor={`${formId}-worktree-base-branch`}
-              help="Branch de onde o worktree será criado. Deixe em branco para usar HEAD."
-              helpId={worktreeBaseBranchHelpId}
-            >
-              <input
-                id={`${formId}-worktree-base-branch`}
-                type="text"
-                value={worktreeBaseBranch}
-                onChange={(event) => setWorktreeBaseBranch(event.target.value)}
-                placeholder="main"
-                disabled={controlsDisabled}
-                aria-describedby={worktreeBaseBranchHelpId}
-                style={inputStyle}
-              />
-            </Field>
-            <Field
-              label="Ao concluir"
-              htmlFor={`${formId}-worktree-completion`}
-              help="O que fazer com as mudanças da branch isolada quando a tarefa terminar."
-              helpId={worktreeCompletionHelpId}
-            >
-              <select
-                id={`${formId}-worktree-completion`}
-                value={worktreeCompletionAction}
-                onChange={(event) => setWorktreeCompletionAction(event.target.value as WorktreeCompletionAction)}
-                disabled={controlsDisabled}
-                aria-describedby={worktreeCompletionHelpId}
-                style={inputStyle}
-              >
-                <option value="none">Nada (mantém a branch)</option>
-                <option value="merge_local">Mesclar localmente</option>
-                <option value="open_pr">Abrir Pull Request</option>
-              </select>
-            </Field>
-            {worktreeCompletionAction === 'open_pr' && (
-              <Field
-                label="Agente responsável pelo PR"
-                htmlFor={`${formId}-pr-agent`}
-                help="Agente que fará commit, push e abertura do Pull Request via MCP do GitHub."
-                helpId={prAgentHelpId}
-              >
-                <select
-                  id={`${formId}-pr-agent`}
-                  value={effectivePrAgentId}
-                  onChange={(event) => setPrAgentId(event.target.value)}
-                  disabled={controlsDisabled || agentOptions.length === 0}
-                  aria-describedby={prAgentHelpId}
-                  style={inputStyle}
-                >
-                  <option value="">{agentOptions.length === 0 ? 'Nenhum agente disponível' : 'Selecione um agente'}</option>
-                  {agentOptions.map((agent) => (
-                    <option key={agent.id} value={agent.id}>
-                      {agent.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-          </div>
-        )}
-
-        {showGithubMcpWarning && (
-          <InlineStatus tone="warning" compact>
-            Este agente não tem um MCP do GitHub configurado. Adicione um em Console &gt; MCP e anexe-o ao agente para habilitar a abertura automática de PR.
-          </InlineStatus>
-        )}
+    <section
+      style={{
+        border: '1px solid var(--lk-border)',
+        borderRadius: 8,
+        background: 'var(--lk-bg-2)',
+        padding: 11,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+      }}
+    >
+      <div>
+        <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)' }}>Configuração de execução</div>
+        <div style={{ ...helpTextStyle, marginTop: 2 }}>Defina quando a task começa e em qual coluna entra no fluxo.</div>
+      </div>
+      <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Quando iniciar</legend>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <ModeButton label="Iniciar normalmente" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
+          <ModeButton label="Após outra task" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
+        </div>
       </fieldset>
 
       <div style={fieldGridStyle}>
@@ -759,7 +688,7 @@ function AdvancedTaskOptions({
           </select>
         </Field>
       </div>
-    </>
+    </section>
   );
 }
 

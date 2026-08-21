@@ -2,6 +2,7 @@ import { Bolt } from 'lucide-react';
 import type React from 'react';
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -193,10 +194,10 @@ const tabSectionsCss = `
 export interface TriggersViewProps {
   initialTriggerId?: string | null;
   embedded?: boolean;
-  onRegisterActions?: (actions: React.ReactNode | null) => void;
+  headerActionsTarget?: HTMLElement | null;
 }
 
-export function TriggersView({ initialTriggerId = null, embedded = false, onRegisterActions }: TriggersViewProps) {
+export function TriggersView({ initialTriggerId = null, embedded = false, headerActionsTarget = null }: TriggersViewProps) {
   const activeProject = useOptionalActiveProject();
   const projectId = activeProject?.projectId ?? '';
   const utils = trpc.useUtils();
@@ -405,12 +406,6 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
     [refreshTriggers, guardedStartCreate, isCreating, selected, isSaving, cronInvalid, handleSubmit],
   );
 
-  useEffect(() => {
-    if (!embedded || !onRegisterActions) return;
-    onRegisterActions(headerActions);
-    return () => onRegisterActions(null);
-  }, [embedded, headerActions, onRegisterActions]);
-
   return (
     <section style={embedded ? embeddedRootStyle : rootStyle} aria-label="Triggers do Agent Stack">
       <style>{`
@@ -437,6 +432,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, onRegi
         }
       `}</style>
       {!embedded ? <TopBar icon="Bolt" title="Triggers" subtitle="Disparos por arquivo, cron e eventos do sistema." right={headerActions} /> : null}
+      {embedded && headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
 
       <div className="lk-triggers-split" style={splitStyle}>
         {/* ─── Left rail: trigger list ─── */}

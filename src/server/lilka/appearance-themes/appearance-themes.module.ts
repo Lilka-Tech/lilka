@@ -11,6 +11,8 @@ import { AppearanceThemeRouter } from './inbound/routers/appearance-theme.router
 import { AppearanceThemeSeed } from './outbound/seed/appearance-theme.seed';
 import { DefaultAppearanceThemeData } from './outbound/seed/default-appearance-theme.data';
 import { SolarizedAppearanceThemeData } from './outbound/seed/lilka-dark-appearance-theme.data';
+import { LilkaLightAppearanceThemeData } from './outbound/seed/lilka-light-appearance-theme.data';
+import { LilkaMediumLightAppearanceThemeData } from './outbound/seed/lilka-medium-light-appearance-theme.data';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AppearanceThemeEntity])],
@@ -24,6 +26,8 @@ import { SolarizedAppearanceThemeData } from './outbound/seed/lilka-dark-appeara
     SaveAppearanceThemeUseCase,
     DefaultAppearanceThemeData,
     SolarizedAppearanceThemeData,
+    LilkaLightAppearanceThemeData,
+    LilkaMediumLightAppearanceThemeData,
     AppearanceThemeSeed,
   ],
 })

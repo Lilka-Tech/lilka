@@ -8,6 +8,7 @@ import { BulkUpdateCapabilitiesUseCase } from './domain/use-cases/bulk-update-ca
 import { CreateModelUseCase } from './domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from './domain/use-cases/delete-model.use-case';
 import { EstimateCostUseCase } from './domain/use-cases/estimate-cost.use-case';
+import { QueryAiUsageUseCase } from './domain/use-cases/query-ai-usage.use-case';
 import { QueryModelByIdUseCase } from './domain/use-cases/query-model-by-id.use-case';
 import { QueryModelsUseCase } from './domain/use-cases/query-models.use-case';
 import { QueryModelsByIdsUseCase } from './domain/use-cases/query-models-by-ids.use-case';
@@ -27,6 +28,7 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     { provide: ModelsRepository, useClass: ModelsRepositoryAdapter },
     QueryModelsUseCase,
     QueryModelByIdUseCase,
+    QueryAiUsageUseCase,
     QueryModelsByProviderUseCase,
     QueryModelsByIdsUseCase,
     CreateModelUseCase,

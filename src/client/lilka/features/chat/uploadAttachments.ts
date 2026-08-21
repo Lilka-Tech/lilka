@@ -1,12 +1,15 @@
-import type { ChatComposerAttachment } from './components/ChatComposer/ChatComposer';
+import { type ChatComposerAttachment, isReviewCommentAttachment, type ReviewCommentAttachment } from './components/ChatComposer/ChatComposer';
 
-export interface UploadedAttachment {
+export interface UploadedFileAttachment {
+  kind?: 'file';
   id: string;
   name: string;
   mimeType: string;
   size: number;
   path?: string;
 }
+
+export type UploadedAttachment = UploadedFileAttachment | ReviewCommentAttachment;
 
 /**
  * Converts selected ChatComposerAttachments into stream metadata. The current
@@ -15,11 +18,15 @@ export interface UploadedAttachment {
  */
 export async function uploadAttachments(attachments: ChatComposerAttachment[], _onError?: (message: string) => void): Promise<UploadedAttachment[]> {
   if (attachments.length === 0) return [];
-  return attachments.map((attachment) => ({
-    id: attachment.id,
-    name: attachment.name,
-    mimeType: attachment.file?.type || attachment.mimeType || 'application/octet-stream',
-    size: attachment.size,
-    path: attachment.path,
-  }));
+  return attachments.map((attachment) => {
+    if (isReviewCommentAttachment(attachment)) return attachment;
+    return {
+      kind: attachment.kind,
+      id: attachment.id,
+      name: attachment.name,
+      mimeType: attachment.file?.type || attachment.mimeType || 'application/octet-stream',
+      size: attachment.size,
+      path: attachment.path,
+    };
+  });
 }

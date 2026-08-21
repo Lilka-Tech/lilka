@@ -30,6 +30,7 @@ export interface AgencyConversationExecutionPanelProps {
   conversationCreatedAt?: string | Date;
   projectId?: string | null;
   hideKanbanLink?: boolean;
+  hideHeader?: boolean;
 }
 
 const panelRootStyle: CSSProperties = {
@@ -42,7 +43,7 @@ const panelRootStyle: CSSProperties = {
 
 const panelHeaderStyle: CSSProperties = {
   flexShrink: 0,
-  padding: '12px 16px',
+  padding: '16px 22px',
   display: 'flex',
   flexDirection: 'column',
   gap: 10,
@@ -54,19 +55,10 @@ const panelBodyStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
   overflowY: 'auto',
-  padding: '12px 16px 20px',
+  padding: '18px 22px 28px',
   display: 'flex',
   flexDirection: 'column',
   gap: 12,
-};
-
-const sectionTitleStyle: CSSProperties = {
-  fontSize: 10.5,
-  textTransform: 'uppercase',
-  letterSpacing: 0,
-  color: 'var(--lk-fg-4)',
-  fontWeight: 600,
-  marginBottom: 6,
 };
 
 export function AgencyConversationExecutionPanel({
@@ -77,6 +69,7 @@ export function AgencyConversationExecutionPanel({
   conversationCreatedAt,
   projectId,
   hideKanbanLink = false,
+  hideHeader = false,
 }: AgencyConversationExecutionPanelProps) {
   const navigate = useNavigate();
   const {
@@ -163,100 +156,93 @@ export function AgencyConversationExecutionPanel({
 
   return (
     <section style={panelRootStyle} aria-live="polite" aria-label="Execução da task da agência">
-      <div style={panelHeaderStyle}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
-              {displayTaskLabel(hydratedTask, resolvedAgencyName, conversationTitle)}
+      {!hideHeader && (
+        <div style={panelHeaderStyle}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
+                {displayTaskLabel(hydratedTask, resolvedAgencyName, conversationTitle)}
+              </div>
+              <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
+                <span>{toStartedLabel(hydratedTask.createdAt)}</span>
+                {taskStatus && <StatusChip status={taskStatus} />}
+              </div>
             </div>
-            <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-              <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
-              <span>{toStartedLabel(hydratedTask.createdAt)}</span>
-              {taskStatus && <StatusChip status={taskStatus} />}
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            {projectId && !hideKanbanLink && (
-              <Button variant="ghost" size="sm" leftIcon={<Icon name="Grid" size="sm" />} onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}>
-                Ver no kanban
-              </Button>
-            )}
-            {canCancel && (
-              <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => cancelTask(hydratedTask.id)}>
-                <Icon name="X" size="sm" /> Cancelar
-              </Button>
-            )}
-            {canRetry && (
-              <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => retryTask(hydratedTask.id)}>
-                <Icon name="Refresh" size="sm" /> Executar novamente
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={isActionPending || canCancel}
-              onClick={async () => {
-                if (window.confirm('Tem certeza que deseja excluir esta task?')) {
-                  try {
-                    await deleteTask(hydratedTask.id);
-                    if (projectId) {
-                      navigate(projectAgenciesPath(projectId, agencyId));
-                    } else {
-                      navigate(-1);
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              {projectId && !hideKanbanLink && (
+                <Button variant="ghost" size="sm" leftIcon={<Icon name="Grid" size="sm" />} onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}>
+                  Ver no kanban
+                </Button>
+              )}
+              {canCancel && (
+                <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => cancelTask(hydratedTask.id)}>
+                  <Icon name="X" size="sm" /> Cancelar
+                </Button>
+              )}
+              {canRetry && (
+                <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => retryTask(hydratedTask.id)}>
+                  <Icon name="Refresh" size="sm" /> Executar novamente
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isActionPending || canCancel}
+                onClick={async () => {
+                  if (window.confirm('Tem certeza que deseja excluir esta task?')) {
+                    try {
+                      await deleteTask(hydratedTask.id);
+                      if (projectId) {
+                        navigate(projectAgenciesPath(projectId, agencyId));
+                      } else {
+                        navigate(-1);
+                      }
+                    } catch {
+                      // Keep this task view open when deletion fails so its execution details remain available.
                     }
-                  } catch {
-                    // Keep this task view open when deletion fails so its execution details remain available.
                   }
-                }
-              }}
-            >
-              <Icon name="Trash" size="sm" /> Excluir
-            </Button>
+                }}
+              >
+                <Icon name="Trash" size="sm" /> Excluir
+              </Button>
+            </div>
           </div>
-        </div>
 
-        {resolvedErrorMessage && (
-          <div role="alert" style={alertStyle}>
-            <div style={{ fontWeight: 700, marginBottom: 4 }}>Execução interrompida</div>
-            {resolvedErrorMessage}
-          </div>
-        )}
-      </div>
+          {resolvedErrorMessage && (
+            <div role="alert" style={alertStyle}>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>Execução interrompida</div>
+              {resolvedErrorMessage}
+            </div>
+          )}
+        </div>
+      )}
 
       <div style={panelBodyStyle}>
-        {(liveProgressLines.length > 0 || hydratedTask.status === 'running' || hydratedTask.status === 'pending') && (
-          <div>
-            <div style={sectionTitleStyle}>Execução em tempo real</div>
+        <TaskExecutionHistory
+          records={historyRecords}
+          messages={timelineMessages}
+          historyError={timelineQuery.error?.message}
+          originalTaskInput={hydratedTask.input}
+          task={hydratedTask}
+          relatedTasks={tasks}
+          agencyName={resolvedAgencyName}
+          agentFinalReport={hydratedTask.agentFinalReport}
+          liveExecution={
             <LiveProgress
               lines={liveProgressLines}
               records={historyRecords.map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
+              status={hydratedTask.status}
             />
-          </div>
-        )}
-        <div>
-          <div style={sectionTitleStyle}>Histórico cronológico</div>
-          <TaskExecutionHistory
-            records={historyRecords}
-            messages={timelineMessages}
-            originalTaskInput={hydratedTask.input}
-            task={hydratedTask}
-            relatedTasks={tasks}
-            agencyName={resolvedAgencyName}
-            agentFinalReport={hydratedTask.agentFinalReport}
-            worktreeBranch={hydratedTask.worktreeBranch}
-            worktreeHeadSha={hydratedTask.worktreeHeadSha}
-            worktreePersistedAt={hydratedTask.worktreePersistedAt}
-            worktreeCompletionAction={hydratedTask.worktreeCompletionAction}
-            useWorktree={hydratedTask.useWorktree}
-            emptyText={
-              hydratedTask.status === 'failed'
-                ? 'Nenhum passo chegou a ser registrado antes da falha.'
-                : hydratedTask.status === 'running' || hydratedTask.status === 'pending'
-                  ? 'Aguardando o primeiro passo ser registrado…'
-                  : 'Nenhum passo registrado para esta execução.'
-            }
-          />
-        </div>
+          }
+          emptyText={
+            hydratedTask.status === 'failed'
+              ? 'Nenhum passo chegou a ser registrado antes da falha.'
+              : hydratedTask.status === 'running' || hydratedTask.status === 'pending'
+                ? 'Aguardando o primeiro passo ser registrado…'
+                : 'Nenhum passo registrado para esta execução.'
+          }
+        />
       </div>
     </section>
   );

@@ -1,19 +1,19 @@
-import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { TriggersView } from '@/client/lilka/features/console/views/TriggersView';
 
 interface HarnessTriggersContentProps {
-  onRegisterActions?: (actions: ReactNode | null) => void;
+  headerActionsTarget?: HTMLElement | null;
 }
 
 /**
  * Inner content for the Triggers harness section.
  * Renders TriggersView in embedded mode — HarnessContentShell provides the outer card/header.
- * Actions (save button) are registered to the shell header via onRegisterActions.
+ * Actions are rendered into the shell header through a portal so child state
+ * never feeds a ReactNode back into parent state.
  */
-export function HarnessTriggersContent({ onRegisterActions }: HarnessTriggersContentProps) {
+export function HarnessTriggersContent({ headerActionsTarget }: HarnessTriggersContentProps) {
   const [searchParams] = useSearchParams();
   const initialTriggerId = searchParams.get('trigger');
 
-  return <TriggersView embedded initialTriggerId={initialTriggerId} onRegisterActions={onRegisterActions} />;
+  return <TriggersView embedded initialTriggerId={initialTriggerId} headerActionsTarget={headerActionsTarget} />;
 }

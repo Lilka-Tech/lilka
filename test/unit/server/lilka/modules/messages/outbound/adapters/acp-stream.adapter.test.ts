@@ -174,7 +174,19 @@ describe('AcpStreamAdapter', () => {
       },
     ];
 
-    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go', skills: skills as any }));
+    let contextSnapshot: Record<string, any> | undefined;
+    await drain(
+      adapter.generateStream({
+        agent,
+        history: [],
+        userPrompt: 'go',
+        skills: skills as any,
+        memoryContext: 'Remember the project conventions.',
+        onContextReady: (snapshot) => {
+          contextSnapshot = snapshot;
+        },
+      }),
+    );
 
     const promptRequest = received.find((m) => m.method === 'session/prompt');
     const text = promptRequest.params.prompt[0].text as string;
@@ -185,6 +197,11 @@ describe('AcpStreamAdapter', () => {
     expect(text).toContain('user: go');
     expect(text.indexOf('[System instructions]')).toBeLessThan(text.indexOf('[Attached skills]'));
     expect(text.indexOf('[Attached skills]')).toBeLessThan(text.indexOf('user: go'));
+    expect(contextSnapshot?.systemPrompt).toContain('[System instructions]\nBe extremely concise.');
+    expect(contextSnapshot?.systemPrompt).toContain('[Memory context]\nRemember the project conventions.');
+    expect(contextSnapshot?.messages).toEqual([{ role: 'user', content: 'go' }]);
+    expect(contextSnapshot?.skills).toMatchObject([{ id: 'skill-1', name: 'Deploy' }]);
+    expect(contextSnapshot?.providerEnvelope.prompt[0].text).toBe(text);
   });
 
   it('builds mcpServers for stdio and http transports on session/new', async () => {

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActionMenu } from '@/client/lilka/features/chat/components/ActionMenu';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { trpc } from '@/client/lilka/service';
@@ -86,6 +87,10 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
         />
       </div>
 
+      <InlineStatus compact role="note">
+        Neste projeto, cada conversa executa os agentes em um workspace Git isolado. O trabalho é integrado automaticamente após o período de inatividade.
+      </InlineStatus>
+
       <div style={harnessEntityGridStyle}>
         {linkedAgents.map((agent) => (
           <div key={agent.id} style={harnessLinkedEntityStyle}>
@@ -122,7 +127,7 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
           title="Nenhum agente vinculado"
           description={
             availableAgents.length > 0
-              ? 'Vincule um agente para iniciar conversas em Chat ou Cowork com o harness deste projeto.'
+              ? 'Vincule um agente para iniciar conversas no Broker ou no Cowork com o harness deste projeto.'
               : 'Crie agentes no Workshop antes de vinculá-los a este projeto.'
           }
           density="inline"

@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
@@ -19,6 +19,7 @@ export interface ChatSidebarProps {
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
   targetIdentity: TargetIdentityMap;
   groupByAgent?: boolean;
+  header?: ReactNode;
 }
 
 type TargetIdentityMap = Map<string, { name: string; emoji?: string | null }>;
@@ -253,6 +254,7 @@ export function ChatSidebar({
   onConversationAction,
   targetIdentity,
   groupByAgent = false,
+  header,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
 
@@ -268,6 +270,7 @@ export function ChatSidebar({
 
   return (
     <WorkspaceSidebar title="Chat" ariaLabel="Lista de conversas" hideHeader>
+      {header ? <div style={{ flexShrink: 0, padding: '10px 10px 4px' }}>{header}</div> : null}
       <div style={listStyle} aria-live="polite">
         {sections.map((section, sectionIndex) => (
           <section key={section.key} aria-label={section.label}>

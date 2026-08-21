@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
+import { DataSource, LessThanOrEqual, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { ExecutionModelCallEntity } from '../entities/execution-model-call.entity';
 import { ExecutionTraceEntity } from '../entities/execution-trace.entity';
 import { ResponsePartBatchEntity } from '../entities/response-part-batch.entity';
@@ -333,7 +333,8 @@ export class ExecutionJournalService {
         const at = new Date();
         const timestampField =
           status === 'completed' || status === 'compacted' || status === 'abandoned' ? 'completedAt' : status === 'failed' ? 'failedAt' : 'cancelledAt';
-        await repository.update(modelCallId, { status, [timestampField]: at });
+        const usage = extractModelCallUsage(payload);
+        await repository.update(modelCallId, { status, [timestampField]: at, ...(usage ? { usage } : {}) } as QueryDeepPartialEntity<ExecutionModelCallEntity>);
         await this.traces.appendExecutionEventWithManager(manager, call.executionId, {
           type: `model.response.${status}`,
           modelCallId,
@@ -411,4 +412,10 @@ export class ExecutionJournalService {
     }
     throw lastError;
   }
+}
+
+function extractModelCallUsage(payload: unknown): Record<string, unknown> | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const usage = (payload as Record<string, unknown>).usage;
+  return usage && typeof usage === 'object' && !Array.isArray(usage) ? (usage as Record<string, unknown>) : null;
 }

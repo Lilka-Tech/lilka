@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { findAgencyConversationByTaskId, type TaskLike, taskLabel } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { projectWorkspacePath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { projectAgencyTaskPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -26,9 +26,14 @@ export function useAgencyTaskConversation({ projectId, agencies, conversations }
 
   const openConversationInChat = useCallback(
     (conversationId: string) => {
-      navigate(`${projectWorkspacePath(projectId, 'chat')}?conversation=${conversationId}`);
+      const conversation = conversations.find((item) => item.id === conversationId);
+      if (conversation?.kind === ConversationKind.AGENCY && conversation.targetId && conversation.linkedTaskId) {
+        navigate(projectAgencyTaskPath(projectId, conversation.targetId, conversation.linkedTaskId));
+        return;
+      }
+      navigate(`/projects/${projectId}/broker?conversation=${encodeURIComponent(conversationId)}`);
     },
-    [navigate, projectId],
+    [conversations, navigate, projectId],
   );
 
   const ensureConversationForTask = useCallback(

@@ -3,13 +3,22 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { ChangeScopeEntity } from '@/server/lilka/change-scopes/domain/entities/change-scope.entity';
+import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
+import { ChangeScopeLiveTrackingService } from '@/server/lilka/change-scopes/domain/services/change-scope-live-tracking.service';
+import { ChangeSnapshotService } from '@/server/lilka/change-scopes/domain/services/change-snapshot.service';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { GitWorktreeService } from '@/server/lilka/tasks/domain/services/git-worktree.service';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
+import { TaskRevisionExecutionStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
+import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
+import { WorkspaceSessionGitQueueService } from '@/server/lilka/workspace-lineages/domain/services/workspace-session-git-queue.service';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
@@ -115,6 +124,9 @@ export class GenerateConversationStreamUseCase {
       yield { type: 'conversation-created', conversationId };
     }
     const conversation = await this.conversationService.touch(conversationId);
+    const effectiveWorkspace = await this.resolveEffectiveWorkspace(conversationId, (conversation.projectId ?? input.projectId) as UUID | undefined);
+    if (effectiveWorkspace) await this.beginWorkspaceActivity(effectiveWorkspace.lineage.id);
+    const effectiveContext = effectiveWorkspace ? { ...input.context, currentPath: effectiveWorkspace.worktreePath } : input.context;
 
     // Reset idle timers on every chat message (not agency/task executions)
     if (conversation.kind !== ConversationKind.AGENCY) {
@@ -192,6 +204,16 @@ export class GenerateConversationStreamUseCase {
     const userMessage = await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt);
     const projectId = conversation.projectId ?? input.projectId;
     const generationRunId = randomUUID();
+    const directChangeScope =
+      effectiveWorkspace && conversation.kind !== ConversationKind.AGENCY
+        ? await this.prepareDirectChangeScope({
+            projectId: projectId as UUID,
+            conversationId,
+            agentId: input.agentId,
+            generationRunId,
+            workspace: effectiveWorkspace,
+          })
+        : null;
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!conversationTrace || !this.executionJournal) return null;
@@ -255,7 +277,7 @@ export class GenerateConversationStreamUseCase {
             agent,
             history,
             userPrompt: input.userPrompt,
-            workspaceCwd: input.context?.currentPath,
+            workspaceCwd: effectiveContext?.currentPath,
             abortSignal: input.abortSignal,
             skills,
             permittedMcps: this.resolvePermittedMcps(agent),
@@ -263,6 +285,14 @@ export class GenerateConversationStreamUseCase {
             acpCommand: acpProviders[0].command,
             acpArgs: acpProviders[0].args?.length ? JSON.stringify(acpProviders[0].args) : null,
             acpEnv: acpProviders[0].envData ? JSON.stringify(acpProviders[0].envData) : null,
+            onContextReady: (contextSnapshot) =>
+              this.captureConversationTraceContext(
+                conversationTrace?.id,
+                contextSnapshot,
+                { ...input, context: effectiveContext },
+                memoryContext,
+                userMessage.id,
+              ),
           });
         } else if (agent.model) {
           await startJournalAttempt(1, 'model', agent.model.id);
@@ -273,7 +303,7 @@ export class GenerateConversationStreamUseCase {
             parsedPrompt,
             history,
             model: agent.model,
-            context: input.context,
+            context: effectiveContext,
             memoryContext,
             conversationContext,
             projectId: conversation.projectId ?? input.projectId,
@@ -281,6 +311,14 @@ export class GenerateConversationStreamUseCase {
             modelCallId: journalState.call?.id,
             conversationId,
             agentId: input.agentId,
+            onContextReady: (contextSnapshot) =>
+              this.captureConversationTraceContext(
+                conversationTrace?.id,
+                contextSnapshot,
+                { ...input, context: effectiveContext },
+                memoryContext,
+                userMessage.id,
+              ),
           });
         } else {
           throw new Error(`Agent ${agent.id} has no execution backend configured`);
@@ -323,7 +361,7 @@ export class GenerateConversationStreamUseCase {
                   agent,
                   history: activeContextHistory,
                   userPrompt: input.userPrompt,
-                  workspaceCwd: input.context?.currentPath,
+                  workspaceCwd: effectiveContext?.currentPath,
                   abortSignal: input.abortSignal,
                   skills,
                   permittedMcps: this.resolvePermittedMcps(agent),
@@ -333,6 +371,14 @@ export class GenerateConversationStreamUseCase {
                   acpEnv: entry.entity.envData ? JSON.stringify(entry.entity.envData) : null,
                   connection: index === 0 ? warmConnection : undefined,
                   keepAlive: index === 0 && Boolean(warmConnection),
+                  onContextReady: (contextSnapshot) =>
+                    this.captureConversationTraceContext(
+                      conversationTrace?.id,
+                      contextSnapshot,
+                      { ...input, context: effectiveContext },
+                      memoryContext,
+                      userMessage.id,
+                    ),
                 });
               } else {
                 const backendContext = await this.prepareConversationContext.execute({
@@ -351,7 +397,7 @@ export class GenerateConversationStreamUseCase {
                   parsedPrompt,
                   history: backendContext.history,
                   model: entry.entity,
-                  context: input.context,
+                  context: effectiveContext,
                   memoryContext,
                   conversationContext: backendContext.conversationContext,
                   projectId: conversation.projectId ?? input.projectId,
@@ -359,6 +405,14 @@ export class GenerateConversationStreamUseCase {
                   modelCallId: journalState.call?.id,
                   conversationId,
                   agentId: input.agentId,
+                  onContextReady: (contextSnapshot) =>
+                    this.captureConversationTraceContext(
+                      conversationTrace?.id,
+                      contextSnapshot,
+                      { ...input, context: effectiveContext },
+                      memoryContext,
+                      userMessage.id,
+                    ),
                 });
               }
 
@@ -451,12 +505,25 @@ export class GenerateConversationStreamUseCase {
       assistantPersisted = true;
       if (conversationTrace) await this.executionTraces?.closeExecution(conversationTrace.id, 'completed');
 
+      if (effectiveWorkspace) {
+        await this.persistConversationRevision({
+          conversationId,
+          projectId: conversation.projectId ?? input.projectId ?? null,
+          generationRunId,
+          workspace: effectiveWorkspace,
+        });
+      }
+      if (directChangeScope) {
+        await this.finalizeDirectChangeScope(directChangeScope, generationRunId, true);
+      }
+
       this.fireConversationEndTrigger(conversationId, conversation.projectId ?? input.projectId);
       if (conversation.kind !== ConversationKind.AGENCY) {
         this.resetIdleTimers();
       }
 
       await this.conversationService.touch(conversationId);
+      if (effectiveWorkspace) await this.completeWorkspaceActivity(effectiveWorkspace.lineage.id);
 
       // Title generation starts AFTER the main stream completes.
       // This avoids contention with local models that serialize inference requests.
@@ -500,6 +567,10 @@ export class GenerateConversationStreamUseCase {
         });
         await this.conversationService.touch(resolvedConversationId);
       }
+      if (effectiveWorkspace) await this.completeWorkspaceActivity(effectiveWorkspace.lineage.id).catch(() => undefined);
+      // Failed runs may still have changed files. Preserve that partial result in
+      // the run-owned scope so Cowork never silently loses agent output.
+      if (directChangeScope) await this.finalizeDirectChangeScope(directChangeScope, generationRunId, true);
 
       this.logger.error(
         `Failed to generate conversation message stream: ${JSON.stringify({ conversationId: input.conversationId, error: this.errorMessage(error) })}`,
@@ -605,6 +676,132 @@ export class GenerateConversationStreamUseCase {
       idleTimerRegistry.resetAll();
     } catch {
       // Idle timer registry not available — skip silently
+    }
+  }
+
+  private async captureConversationTraceContext(
+    traceId: string | undefined,
+    contextSnapshot: Record<string, unknown>,
+    input: { attachments?: LocalAttachmentRef[]; uploadedAttachmentParts?: ParsedUserPrompt[]; context?: WorkspaceContext },
+    memoryContext: string,
+    userMessageId: string,
+  ): Promise<void> {
+    if (!traceId || !this.executionTraces) return;
+    await this.executionTraces.captureConversationContext(traceId, {
+      context: {
+        ...contextSnapshot,
+        canonicalMessageIds: [userMessageId],
+        memoryContext,
+        workspace: input.context ?? null,
+        attachments: [...(input.attachments ?? []), ...(input.uploadedAttachmentParts ?? [])],
+        timestamp: new Date().toISOString(),
+      },
+    });
+  }
+
+  private async resolveEffectiveWorkspace(conversationId: UUID, projectId?: UUID) {
+    if (!projectId) return null;
+    const resolver = this.moduleRef.get(ConversationWorkspaceResolverService, { strict: false });
+    return resolver.resolve(conversationId, projectId);
+  }
+
+  private async beginWorkspaceActivity(lineageId: string): Promise<void> {
+    const service = this.moduleRef.get(WorkspaceLineageService, { strict: false });
+    await service.beginMeaningfulActivity(lineageId);
+  }
+
+  private async completeWorkspaceActivity(lineageId: string): Promise<void> {
+    const service = this.moduleRef.get(WorkspaceLineageService, { strict: false });
+    await service.recordMeaningfulActivity(lineageId);
+  }
+
+  private async persistConversationRevision(input: {
+    conversationId: UUID;
+    projectId: UUID | null;
+    generationRunId: string;
+    workspace: Awaited<ReturnType<ConversationWorkspaceResolverService['resolve']>> & {};
+  }): Promise<void> {
+    const git = this.moduleRef.get(GitWorktreeService, { strict: false });
+    const lineages = this.moduleRef.get(WorkspaceLineageService, { strict: false });
+    let queue: WorkspaceSessionGitQueueService | null = null;
+    try {
+      queue = this.moduleRef.get(WorkspaceSessionGitQueueService, { strict: false });
+    } catch {
+      queue = null;
+    }
+    const persist = async () => {
+      const gitState = await git.persistBranchChanges(
+        input.workspace.worktreePath,
+        `Lilka conversation ${input.conversationId.slice(0, 8)}: persist agent changes`,
+      );
+      await lineages.recordRevision({
+        task: {
+          id: `conversation:${input.conversationId}`,
+          projectId: input.projectId,
+          context: { currentPath: input.workspace.worktreePath },
+        } as never,
+        executionAttemptId: input.generationRunId,
+        lineageId: input.workspace.lineage.id,
+        baseSha: gitState.previousHeadSha,
+        observedStartSha: input.workspace.lineage.continuationHeadSha,
+        headSha: gitState.headSha,
+        branch: input.workspace.lineage.activeBranch ?? input.workspace.lineage.destinationBranch,
+        worktreePath: input.workspace.worktreePath,
+        executionStatus: TaskRevisionExecutionStatus.COMPLETED,
+        validationSummary: `Conversation generation ${input.generationRunId} completed.`,
+      });
+    };
+    if (queue) await queue.runExclusive(input.workspace.lineage.activeSessionId ?? input.workspace.lineage.id, persist);
+    else await persist();
+  }
+
+  private async prepareDirectChangeScope(input: {
+    projectId: UUID;
+    conversationId: UUID;
+    agentId: UUID;
+    generationRunId: string;
+    workspace: NonNullable<Awaited<ReturnType<ConversationWorkspaceResolverService['resolve']>>>;
+  }): Promise<ChangeScopeEntity | null> {
+    try {
+      const scopes = this.moduleRef.get(ChangeScopeService, { strict: false });
+      const scope = await scopes.ensureAgentRunScope({
+        projectId: input.projectId,
+        agentId: input.agentId,
+        conversationId: input.conversationId,
+        generationRunId: input.generationRunId,
+        repositoryPath: input.workspace.repositoryPath,
+        destinationBranch: input.workspace.lineage.destinationBranch,
+        baseSha: input.workspace.lineage.continuationHeadSha,
+        headSha: input.workspace.lineage.continuationHeadSha,
+        workspacePath: input.workspace.worktreePath,
+        legacyLineageId: input.workspace.lineage.id,
+      });
+      await scopes.openLease({
+        scopeId: scope.id,
+        executionId: input.generationRunId,
+        agentId: input.agentId,
+        attemptId: input.generationRunId,
+      });
+      this.moduleRef.get(ChangeScopeLiveTrackingService, { strict: false }).start(scope.id, input.workspace.worktreePath, input.generationRunId);
+      return scope;
+    } catch (error) {
+      this.logger.warn(`Direct change scope unavailable: ${this.errorMessage(error)}`);
+      return null;
+    }
+  }
+
+  private async finalizeDirectChangeScope(scope: ChangeScopeEntity, generationRunId: string, capture: boolean): Promise<void> {
+    try {
+      const scopes = this.moduleRef.get(ChangeScopeService, { strict: false });
+      await this.moduleRef.get(ChangeScopeLiveTrackingService, { strict: false }).stop(scope.id, generationRunId, false);
+      if (capture) {
+        await scopes.markFilesystemChanged(scope.id, []);
+        const snapshots = this.moduleRef.get(ChangeSnapshotService, { strict: false });
+        await snapshots.capture(scope.id, { executionId: generationRunId, attemptId: generationRunId });
+      }
+      await scopes.closeLease(scope.id, generationRunId, generationRunId);
+    } catch (error) {
+      this.logger.warn(`Direct change scope finalization failed: ${this.errorMessage(error)}`);
     }
   }
 

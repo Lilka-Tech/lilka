@@ -16,6 +16,7 @@ import { AppearanceIconsModule } from './appearance-icons/appearance-icons.modul
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
 import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
 import { BrowseSessionsModule } from './browse-sessions/browse-sessions.module';
+import { ChangeScopesModule } from './change-scopes/change-scopes.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationChangesModule } from './conversation-changes/conversation-changes.module';
@@ -122,6 +123,7 @@ const DomainModules = [
   ConversationChangesModule,
   AppleIntelligenceModule,
   WorkspaceLineagesModule,
+  ChangeScopesModule,
 ];
 
 function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {

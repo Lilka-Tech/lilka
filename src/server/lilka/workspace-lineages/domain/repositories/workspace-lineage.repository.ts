@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { LessThanOrEqual, Repository } from 'typeorm';
 import { WorkspaceLineageEntity } from '../entities/workspace-lineage.entity';
+import { WorkspaceLineageStatus } from '../enums/workspace-lineage.enum';
 
 @Injectable()
 export class WorkspaceLineageRepository {
@@ -25,6 +26,33 @@ export class WorkspaceLineageRepository {
     const result = await this.repository.findOne({ where: { id } });
     this.logger.info(`completed found=${Boolean(result)}`);
     return result;
+  }
+
+  async findPromotionEligible(now: Date): Promise<WorkspaceLineageEntity[]> {
+    return this.repository.find({
+      where: {
+        promotionEligibleAt: LessThanOrEqual(now),
+        pendingFeedback: false,
+        status: WorkspaceLineageStatus.ACTIVE,
+      },
+      order: { promotionEligibleAt: 'ASC' },
+    });
+  }
+
+  async findInterruptedPromotions(): Promise<WorkspaceLineageEntity[]> {
+    return this.repository
+      .createQueryBuilder('lineage')
+      .where('lineage.status = :promoting', { promoting: WorkspaceLineageStatus.PROMOTING })
+      .orWhere('(lineage.status = :failed AND lineage.promotionError LIKE :recoveryMarker)', {
+        failed: WorkspaceLineageStatus.PROMOTION_FAILED,
+        recoveryMarker: 'Git ref advanced; database reconciliation pending:%',
+      })
+      .orderBy('lineage.updatedAt', 'ASC')
+      .getMany();
+  }
+
+  async findByRootConversationId(conversationId: string): Promise<WorkspaceLineageEntity | null> {
+    return this.repository.findOne({ where: { rootConversationId: conversationId } });
   }
 
   async update(id: string, input: Partial<WorkspaceLineageEntity>): Promise<WorkspaceLineageEntity | null> {

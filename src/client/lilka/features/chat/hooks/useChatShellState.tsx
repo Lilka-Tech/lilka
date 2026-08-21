@@ -1,14 +1,10 @@
 import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
 import type { SidebarView } from '@/client/lilka/components/molecules/SidebarViewToggle';
+import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { writeStoredSidebarView } from '../chatPageStorage';
 import type { ChatComposerAttachment } from '../components/ChatComposer';
 
-export type UploadedChatAttachment = {
-  id: string;
-  name: string;
-  mimeType: string;
-  size: number;
-};
+export type UploadedChatAttachment = ConversationStreamAttachmentInput;
 
 export type PendingInitialSend = {
   conversationId: string;
