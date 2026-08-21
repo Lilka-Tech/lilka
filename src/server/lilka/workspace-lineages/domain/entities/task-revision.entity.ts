@@ -2,8 +2,8 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 
 import { TaskRevisionExecutionStatus, TaskRevisionReviewStatus } from '../enums/workspace-lineage.enum';
 
 @Entity()
-@Index(['taskId', 'attempt'], { unique: true })
-@Index(['taskId', 'executionAttemptId'], { unique: true })
+@Index(['taskId', 'attempt', 'lineageId'], { unique: true })
+@Index(['taskId', 'executionAttemptId', 'lineageId'], { unique: true })
 @Index(['workspaceSessionId', 'createdAt'])
 export class TaskRevisionEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -23,6 +23,9 @@ export class TaskRevisionEntity {
    */
   @Column('text', { nullable: true })
   executionAttemptId?: string | null;
+
+  @Column('text', { nullable: true })
+  revisionSetId?: string | null;
 
   @Column('text')
   lineageId!: string;

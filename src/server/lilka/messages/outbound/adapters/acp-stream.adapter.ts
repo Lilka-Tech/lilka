@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -86,8 +88,38 @@ export type AcpDiscoveryResult = {
 
 type AcpTerminalExitStatus = { exitCode: number | null; signal: string | null };
 
+type SandboxedCommand = { command: string; args: string[] };
+
 const TERMINAL_METHODS = new Set(['terminal/create', 'terminal/output', 'terminal/wait_for_exit', 'terminal/kill', 'terminal/release']);
 const ACP_DISCOVERY_TIMEOUT_MS = 45_000;
+
+function escapeSandboxLiteral(value: string): string {
+  return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+}
+
+/**
+ * Native ACP terminals must inherit a filesystem policy, not only a validated
+ * initial cwd. Otherwise `cd ..` or an absolute path escapes the project after
+ * the process starts.
+ */
+export function createSandboxedTerminalCommand(command: string, args: string[], workspaceCwd: string): SandboxedCommand {
+  const workspaceRoot = realpathSync(resolve(workspaceCwd));
+  if (process.platform === 'darwin') {
+    const quotedRoot = escapeSandboxLiteral(workspaceRoot);
+    const quotedHome = escapeSandboxLiteral(realpathSync(homedir()));
+    const profile = [
+      '(version 1)',
+      '(allow default)',
+      `(deny file-read-data (require-all (subpath "${quotedHome}") (require-not (subpath "${quotedRoot}")) (require-not (subpath "${quotedHome}/.nvm")) (require-not (subpath "${quotedHome}/.bun")) (require-not (subpath "${quotedHome}/.local/bin")) (require-not (subpath "${quotedHome}/Library")) (require-not (literal "${quotedHome}/.CFUserTextEncoding"))))`,
+      `(deny file-read-data (require-all (subpath "/private/tmp") (require-not (subpath "${quotedRoot}"))))`,
+      `(deny file-read-data (require-all (subpath "/private/var/folders") (require-not (subpath "${quotedRoot}"))))`,
+      `(deny file-read-data (require-all (subpath "/Volumes") (require-not (subpath "${quotedRoot}"))))`,
+      `(deny file-write* (require-not (subpath "${quotedRoot}")))`,
+    ].join(' ');
+    return { command: '/usr/bin/sandbox-exec', args: ['-p', profile, command, ...args] };
+  }
+  throw new Error(`ACP native terminal sandbox is unavailable on ${process.platform}; terminal execution was blocked.`);
+}
 
 export type OpenAcpConnectionParams = {
   agent: AgentEntity;
@@ -501,20 +533,31 @@ export class AcpStreamAdapter {
 
   // ----- terminal/* handlers -----
 
-  private handleCreateTerminal(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): { terminalId: string } {
+  private async handleCreateTerminal(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Promise<{ terminalId: string }> {
     const command = params?.command;
     if (typeof command !== 'string') throw new Error('terminal/create requires a "command" string');
 
     const args = Array.isArray(params?.args) ? params.args.filter((arg): arg is string => typeof arg === 'string') : [];
-    const cwd = typeof params?.cwd === 'string' ? params.cwd : context.workspaceCwd;
+    const requestedCwd = typeof params?.cwd === 'string' ? params.cwd : context.workspaceCwd;
+    if (!requestedCwd || !context.workspaceCwd) throw new Error('terminal/create requires a workspace cwd');
+    const cwd = await this.fileValidator.validatePath(requestedCwd, context.workspaceCwd);
     const envEntries = Array.isArray(params?.env) ? (params.env as Array<{ name?: unknown; value?: unknown }>) : [];
-    const env: NodeJS.ProcessEnv = { ...process.env };
+    const sandboxTmp = resolve(context.workspaceCwd, '.lilka-tmp');
+    await mkdir(sandboxTmp, { recursive: true });
+    const env: NodeJS.ProcessEnv = {
+      HOME: context.workspaceCwd,
+      TMPDIR: sandboxTmp,
+      PATH: process.env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin',
+      LANG: process.env.LANG ?? 'en_US.UTF-8',
+      TERM: process.env.TERM ?? 'xterm-256color',
+    };
     for (const entry of envEntries) {
-      if (entry && typeof entry.name === 'string') env[entry.name] = String(entry.value ?? '');
+      if (entry && typeof entry.name === 'string' && !['HOME', 'TMPDIR', 'PATH'].includes(entry.name)) env[entry.name] = String(entry.value ?? '');
     }
     const outputByteLimit = typeof params?.outputByteLimit === 'number' ? params.outputByteLimit : Number.POSITIVE_INFINITY;
 
-    const child = spawn(command, args, { cwd, env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const sandboxed = createSandboxedTerminalCommand(command, args, context.workspaceCwd);
+    const child = spawn(sandboxed.command, sandboxed.args, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     const terminalId = randomUUID();
     const handle: AcpTerminalHandle = { child, output: [], truncated: false, exitStatus: null, outputByteLimit };
 

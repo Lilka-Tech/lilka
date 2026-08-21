@@ -234,7 +234,11 @@ export function HarnessGeneralContent() {
             <Icon name="FolderOpen" size="sm" />
           </Button>
         </div>
-        <p style={helperStyle}>Opcional. Aceita ~/ para representar a pasta home.</p>
+        <p style={helperStyle}>
+          {project.workspaceKind === 'repository_container'
+            ? `Workspace compartilhado com ${project.gitRepositories.length} repositório(s). O Lilka não altera a estrutura Git e não cria worktrees por conversa neste modo.`
+            : 'Selecione a raiz de um repositório Git ou uma pasta que contenha repositórios.'}
+        </p>
       </div>
 
       <FolderPickerDialog

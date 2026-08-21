@@ -71,6 +71,7 @@ export type CreateTaskInput = {
   prAgentId?: string | null;
   workspaceStrategy?: WorkspaceStrategy;
   workspaceLineageId?: string | null;
+  workspaceBundleId?: string | null;
   workspaceBaseSha?: string | null;
 };
 
@@ -127,6 +128,7 @@ export type TaskUpdatePayload = {
   agentFinalReport?: string | null;
   worktreePersistedAt?: Date | null;
   workspaceLineageId?: string | null;
+  workspaceBundleId?: string | null;
   workspaceStrategy?: WorkspaceStrategy | null;
   workspaceBaseSha?: string | null;
   parentRevisionId?: string | null;

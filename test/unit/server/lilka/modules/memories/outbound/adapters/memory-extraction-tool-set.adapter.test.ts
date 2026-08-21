@@ -7,12 +7,7 @@ const agentId = '00000000-0000-0000-0000-000000000002';
 const projectId = '00000000-0000-0000-0000-000000000003';
 const agencyId = '00000000-0000-0000-0000-000000000004';
 
-const scopes = [
-  { scopeType: MemoryScopeType.USER, scopeId: null, label: 'Usuário / global', reason: 'User preferences' },
-  { scopeType: MemoryScopeType.PROJECT, scopeId: projectId, label: 'Projeto', reason: 'Project context' },
-  { scopeType: MemoryScopeType.AGENCY, scopeId: agencyId, label: 'Agência', reason: 'Agency workflow' },
-  { scopeType: MemoryScopeType.AGENT, scopeId: agentId, label: 'Agente', reason: 'Agent behavior' },
-];
+const scopes = [{ scopeType: MemoryScopeType.PROJECT, scopeId: projectId, label: 'Projeto', reason: 'Project context' }];
 
 describe('MemoryExtractionToolSetAdapter', () => {
   it('creates granular memories with conversation metadata and records the change', async () => {
@@ -27,22 +22,23 @@ describe('MemoryExtractionToolSetAdapter', () => {
       createMemoryUseCase as any,
       { execute: async () => null } as any,
       { execute: async () => null } as any,
-      { deleteMemory: async () => undefined } as any,
+      { queryMemories: async () => [], deleteMemory: async () => undefined } as any,
     );
 
     const { tools, changes } = adapter.build({ conversationId: conversationId as any, agentId: agentId as any, projectId: projectId as any, scopes });
     const result = await (tools as any).create_memory.execute({
-      title: 'Resposta direta',
-      content: 'O usuário prefere respostas diretas.',
-      scopeType: MemoryScopeType.USER,
-      tags: ['preference'],
+      title: 'Validação focada',
+      content: 'O projeto executa testes focados antes da suíte ampla.',
+      scopeType: MemoryScopeType.PROJECT,
+      tags: ['validation'],
     });
 
-    expect(result).toMatchObject({ success: true, title: 'Resposta direta' });
+    expect(result).toMatchObject({ success: true, title: 'Validação focada' });
     expect(createMemoryUseCase.execute).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: 'Resposta direta',
-        scopeType: MemoryScopeType.USER,
+        title: 'Validação focada',
+        scopeType: MemoryScopeType.PROJECT,
+        scopeId: projectId,
         source: `memory-manager.conversation.${conversationId}`,
         metadata: expect.objectContaining({ conversationId, agentId, projectId }),
       }),
@@ -50,13 +46,13 @@ describe('MemoryExtractionToolSetAdapter', () => {
     expect(changes).toEqual([
       expect.objectContaining({
         type: 'memory-created',
-        title: 'Resposta direta',
-        scopeType: MemoryScopeType.USER,
+        title: 'Validação focada',
+        scopeType: MemoryScopeType.PROJECT,
       }),
     ]);
   });
 
-  it('creates contextual memories for every active scope with scoped metadata', async () => {
+  it('creates contextual memories only for the active project', async () => {
     const createMemoryUseCase = {
       execute: mock(async (input: any) => ({
         id: `memory-${input.scopeType}`,
@@ -68,7 +64,7 @@ describe('MemoryExtractionToolSetAdapter', () => {
       createMemoryUseCase as any,
       { execute: async () => null } as any,
       { execute: async () => null } as any,
-      { deleteMemory: async () => undefined } as any,
+      { queryMemories: async () => [], deleteMemory: async () => undefined } as any,
     );
 
     const { tools, changes } = adapter.build({
@@ -81,31 +77,23 @@ describe('MemoryExtractionToolSetAdapter', () => {
 
     const result = await (tools as any).create_contextual_memories.execute({
       memories: [
-        { scopeType: MemoryScopeType.USER, title: 'Resposta direta', content: 'O usuário prefere respostas diretas.' },
         { scopeType: MemoryScopeType.PROJECT, scopeId: projectId, title: 'Resposta direta', content: 'Neste projeto, respostas devem preservar paths.' },
-        { scopeType: MemoryScopeType.AGENCY, scopeId: agencyId, title: 'Resposta direta', content: 'Nesta agência, resumir validações por etapa.' },
-        { scopeType: MemoryScopeType.AGENT, scopeId: agentId, title: 'Resposta direta', content: 'Este agente deve responder de forma direta.' },
       ],
     });
 
-    expect(result.created).toHaveLength(4);
-    expect(createMemoryUseCase.execute).toHaveBeenCalledTimes(4);
+    expect(result.created).toHaveLength(1);
+    expect(createMemoryUseCase.execute).toHaveBeenCalledTimes(1);
     expect(createMemoryUseCase.execute).toHaveBeenCalledWith(
       expect.objectContaining({
-        scopeType: MemoryScopeType.AGENCY,
-        scopeId: agencyId,
-        metadata: expect.objectContaining({ conversationId, agentId, agencyId, projectId, scopeReason: 'Agency workflow' }),
+        scopeType: MemoryScopeType.PROJECT,
+        scopeId: projectId,
+        metadata: expect.objectContaining({ conversationId, agentId, agencyId, projectId, scopeReason: 'Project context' }),
       }),
     );
-    expect(changes).toEqual([
-      expect.objectContaining({ type: 'memory-created', scopeType: MemoryScopeType.USER }),
-      expect.objectContaining({ type: 'memory-created', scopeType: MemoryScopeType.PROJECT, scopeId: projectId }),
-      expect.objectContaining({ type: 'memory-created', scopeType: MemoryScopeType.AGENCY, scopeId: agencyId }),
-      expect.objectContaining({ type: 'memory-created', scopeType: MemoryScopeType.AGENT, scopeId: agentId }),
-    ]);
+    expect(changes).toEqual([expect.objectContaining({ type: 'memory-created', scopeType: MemoryScopeType.PROJECT, scopeId: projectId })]);
   });
 
-  it('updates principal agent memory profiles and records the change', async () => {
+  it('updates the principal project memory profile and records the change', async () => {
     const upsertMemoryProfileUseCase = {
       execute: mock(async (input: any) => ({
         id: '00000000-0000-0000-0000-000000000011',
@@ -124,15 +112,15 @@ describe('MemoryExtractionToolSetAdapter', () => {
 
     const { tools, changes } = adapter.build({ conversationId: conversationId as any, agentId: agentId as any, projectId: projectId as any, scopes });
     await (tools as any).update_memory_profile.execute({
-      scopeType: MemoryScopeType.AGENT,
-      scopeId: agentId,
+      scopeType: MemoryScopeType.PROJECT,
+      scopeId: projectId,
       content: 'Prefer focused validation before broad checks.',
     });
 
     expect(upsertMemoryProfileUseCase.execute).toHaveBeenCalledWith(
       expect.objectContaining({
-        scopeType: MemoryScopeType.AGENT,
-        scopeId: agentId,
+        scopeType: MemoryScopeType.PROJECT,
+        scopeId: projectId,
         updatedBy: 'memory-manager',
         source: `memory-manager.conversation.${conversationId}`,
       }),
@@ -140,9 +128,56 @@ describe('MemoryExtractionToolSetAdapter', () => {
     expect(changes).toEqual([
       expect.objectContaining({
         type: 'profile-updated',
-        scopeType: MemoryScopeType.AGENT,
-        scopeId: agentId,
+        scopeType: MemoryScopeType.PROJECT,
+        scopeId: projectId,
       }),
     ]);
+  });
+
+  it('rejects writes outside the active project scope', async () => {
+    const adapter = new MemoryExtractionToolSetAdapter(
+      { queryConversationHistory: async () => [], queryAgentDetails: async () => null, queryMemories: async () => [], queryProfiles: async () => [] } as any,
+      { execute: async () => null } as any,
+      { execute: async () => null } as any,
+      { execute: async () => null } as any,
+      { findMemoryById: async () => null, deleteMemory: async () => undefined } as any,
+    );
+    const { tools } = adapter.build({ conversationId: conversationId as any, agentId: agentId as any, projectId: projectId as any, scopes });
+
+    expect((tools as any).create_memory.execute({ title: 'Wrong scope', content: 'Must not be written.', scopeType: MemoryScopeType.USER })).rejects.toThrow(
+      'only project-scoped memory',
+    );
+  });
+
+  it('reuses an identical memory from the same conversation instead of duplicating it', async () => {
+    const createMemoryUseCase = { execute: mock(async () => null) };
+    const existing = {
+      id: 'existing-memory',
+      title: 'Validation rule',
+      content: 'Run focused tests first.',
+      scopeType: MemoryScopeType.PROJECT,
+      scopeId: projectId,
+      tags: ['validation'],
+      source: `memory-manager.conversation.${conversationId}`,
+    };
+    const adapter = new MemoryExtractionToolSetAdapter(
+      { queryConversationHistory: async () => [], queryAgentDetails: async () => null, queryMemories: async () => [], queryProfiles: async () => [] } as any,
+      createMemoryUseCase as any,
+      { execute: async () => null } as any,
+      { execute: async () => null } as any,
+      { queryMemories: async () => [existing], deleteMemory: async () => undefined } as any,
+    );
+    const { tools, changes } = adapter.build({ conversationId: conversationId as any, projectId: projectId as any, scopes });
+
+    const result = await (tools as any).create_memory.execute({
+      title: existing.title,
+      content: existing.content,
+      scopeType: MemoryScopeType.PROJECT,
+      tags: existing.tags,
+    });
+
+    expect(result).toMatchObject({ success: true, id: existing.id });
+    expect(createMemoryUseCase.execute).not.toHaveBeenCalled();
+    expect(changes).toEqual([]);
   });
 });

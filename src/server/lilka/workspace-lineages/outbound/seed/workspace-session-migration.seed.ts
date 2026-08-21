@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export const WORKSPACE_SESSION_MIGRATION_ID = '202608210001-immutable-workspace-sessions';
 
@@ -13,6 +14,10 @@ export class WorkspaceSessionMigrationSeed implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    await serializeDataSourceWrite(this.dataSource, () => this.runMigration());
+  }
+
+  private async runMigration(): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [WORKSPACE_SESSION_MIGRATION_ID])) as unknown[];

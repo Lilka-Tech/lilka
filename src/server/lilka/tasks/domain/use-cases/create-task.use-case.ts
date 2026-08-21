@@ -6,8 +6,10 @@ import type { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
+import { TaskCompositeWorkspaceService } from '@/server/lilka/workspace-lineages/domain/services/task-composite-workspace.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import { type GitWorkspaceInspection, GitWorkspaceKind, inspectGitWorkspace } from '@/server/shared/helpers/git-workspace.helper';
 import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
@@ -37,6 +39,7 @@ export class CreateTaskUseCase {
     @Optional() private readonly workspaceLineages?: WorkspaceLineageService,
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
     @Optional() private readonly conversationWorkspaces?: ConversationWorkspaceResolverService,
+    @Optional() private readonly taskCompositeWorkspaces?: TaskCompositeWorkspaceService,
   ) {}
 
   async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
@@ -59,8 +62,24 @@ export class CreateTaskUseCase {
         this.logger.info(`completed`);
         return task;
       }
-      if (task.useWorktree && this.workspaceLineages) {
-        task = await this.workspaceLineages.initializeTask(task, payload.workspaceStrategy);
+      if (task.useWorktree && this.workspaceLineages && !task.workspaceBundleId) {
+        const configuredRoot = task.context?.currentPath;
+        const inspection = configuredRoot ? await inspectGitWorkspace(configuredRoot, { fresh: true }).catch(() => null) : null;
+        if (inspection?.kind === GitWorkspaceKind.RepositoryContainer) {
+          if (!this.taskCompositeWorkspaces) throw new Error('Composite task workspace service is unavailable.');
+          const prepared = await this.taskCompositeWorkspaces.prepare(task, inspection.root, inspection.repositories);
+          await this.taskRepository.update({
+            id: task.id,
+            workspaceBundleId: prepared.bundle.id,
+            workspaceLineageId: prepared.primary.id,
+            workspaceBaseSha: prepared.primary.baseSha,
+            worktreePath: prepared.root,
+            worktreeBranch: prepared.primary.activeBranch,
+          });
+          task = (await this.taskRepository.findById(task.id)) ?? task;
+        } else if (!task.workspaceBundleId) {
+          task = await this.workspaceLineages.initializeTask(task, payload.workspaceStrategy);
+        }
       }
 
       if (!task.dependsOnTaskId && data.autoStart !== false) {
@@ -100,22 +119,40 @@ export class CreateTaskUseCase {
         next.useWorktree = true;
         next.workspaceStrategy = WorkspaceStrategy.INHERIT;
         next.workspaceLineageId = workspace.lineage.id;
+        next.workspaceBundleId = workspace.bundle?.id ?? workspace.lineage.workspaceBundleId ?? null;
         next.workspaceBaseSha = workspace.lineage.continuationHeadSha;
         next.context = { ...(next.context ?? {}), currentPath: workspace.worktreePath };
       }
     }
     const project = next.projectId && this.projects ? await this.projects.findOne({ where: { id: next.projectId } }) : null;
-    const projectRequiresWorkspace = Boolean(project?.localFolderPath && project.localFolderPath !== homedir());
-    if (projectRequiresWorkspace && !next.context?.currentPath) {
+    const projectHasLocalWorkspace = Boolean(project?.localFolderPath && project.localFolderPath !== homedir());
+    let projectWorkspace: GitWorkspaceInspection | null = null;
+    if (projectHasLocalWorkspace && project?.localFolderPath) {
+      try {
+        projectWorkspace = await inspectGitWorkspace(project.localFolderPath, { fresh: true });
+      } catch {
+        // Preserve legacy behavior for temporarily unavailable paths. Execution
+        // will still report the authoritative filesystem/Git failure.
+      }
+    }
+    const projectSupportsWorktree =
+      (projectWorkspace?.kind === GitWorkspaceKind.SingleRepository && projectWorkspace.repositories[0] === projectWorkspace.root) ||
+      projectWorkspace?.kind === GitWorkspaceKind.RepositoryContainer;
+    if (projectHasLocalWorkspace && !next.context?.currentPath) {
       next.context = { ...(next.context ?? {}), currentPath: project?.localFolderPath ?? undefined };
     }
     // Isolation is a server-owned project policy. Legacy persisted tasks may
     // still carry false, but new tasks in non-default projects always opt in.
-    const shouldUseWorktree = projectRequiresWorkspace || parentTask?.useWorktree || data.useWorktree === true;
+    const shouldUseWorktree =
+      projectSupportsWorktree ||
+      (!projectWorkspace && projectHasLocalWorkspace) ||
+      parentTask?.useWorktree ||
+      (data.useWorktree === true && !projectHasLocalWorkspace);
     if (shouldUseWorktree) {
       next.useWorktree = true;
       next.workspaceStrategy = next.workspaceStrategy ?? data.workspaceStrategy ?? (parentTask ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);
       if (parentTask) {
+        if (parentTask.workspaceBundleId) next.workspaceBundleId = parentTask.workspaceBundleId;
         if (parentTask.workspaceLineageId) {
           next.workspaceLineageId = parentTask.workspaceLineageId;
           next.workspaceBaseSha = parentTask.worktreeHeadSha ?? parentTask.workspaceBaseSha ?? undefined;

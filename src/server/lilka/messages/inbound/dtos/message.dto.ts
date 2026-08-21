@@ -69,6 +69,9 @@ export const ReviewCommentStreamAttachmentSchema = z
     scopeId: z.string().min(1).optional(),
     snapshotId: z.string().min(1).optional(),
     changeVersion: z.number().int().nonnegative().optional(),
+    repositoryId: z.string().min(1).optional(),
+    repositoryRelativePath: z.string().optional(),
+    workspaceRelativePath: z.string().optional(),
   })
   .strict();
 

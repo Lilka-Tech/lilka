@@ -144,6 +144,8 @@ export class WorkspaceLineageService {
     worktreePath: string;
     executionStatus: TaskRevisionExecutionStatus;
     validationSummary?: string | null;
+    revisionSetId?: string | null;
+    attempt?: number;
   }): Promise<TaskRevisionEntity> {
     this.logger.info(
       `input=${JSON.stringify({
@@ -155,7 +157,7 @@ export class WorkspaceLineageService {
     );
     const lineage = await this.requireLineage(input.lineageId);
     await this.assertTaskCanUseLineage(input.task, lineage);
-    const existingAttempt = await this.revisions.findByExecutionAttempt(input.task.id, input.executionAttemptId);
+    const existingAttempt = await this.revisions.findByExecutionAttempt(input.task.id, input.executionAttemptId, input.lineageId);
     if (existingAttempt) this.assertRevisionAttemptMatches(existingAttempt, input);
     // Reconciliation must not depend on the worktree still being readable after
     // the original transaction committed. Reuse the immutable snapshot for an
@@ -262,12 +264,12 @@ export class WorkspaceLineageService {
     return result;
   }
 
-  async integrateNow(lineageId: string): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
+  async integrateNow(lineageId: string, options?: { cleanup?: boolean }): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
     await this.requireLineage(lineageId);
     const revision = await this.revisions.findLatestPromotable(lineageId);
     if (!revision) throw new Error(`Workspace lineage ${lineageId} has no completed revision to promote.`);
     const result = await this.promoteRevision(revision.id);
-    if (result.promoted) await this.cleanupLineage(lineageId);
+    if (result.promoted && options?.cleanup !== false) await this.cleanupLineage(lineageId);
     return result;
   }
 
@@ -275,8 +277,14 @@ export class WorkspaceLineageService {
     const eligible = await this.lineages.findPromotionEligible(now);
     let promoted = 0;
     for (const lineage of eligible) {
+      const activeStatuses = In([TaskStatus.PENDING, TaskStatus.RUNNING]);
       const activeTasks = await this.tasks.count({
-        where: { workspaceLineageId: lineage.id, status: In([TaskStatus.PENDING, TaskStatus.RUNNING]) },
+        where: lineage.workspaceBundleId
+          ? [
+              { workspaceBundleId: lineage.workspaceBundleId, status: activeStatuses },
+              { workspaceLineageId: lineage.id, status: activeStatuses },
+            ]
+          : { workspaceLineageId: lineage.id, status: activeStatuses },
       });
       if (activeTasks > 0) continue;
       try {
@@ -476,8 +484,14 @@ export class WorkspaceLineageService {
   async cleanupLineage(lineageId: string): Promise<{ cleaned: boolean; reason?: string }> {
     this.logger.info(`input=lineageId="${lineageId}"`);
     const lineage = await this.requireLineage(lineageId);
+    const activeStatuses = In([TaskStatus.PENDING, TaskStatus.RUNNING]);
     const activeTasks = await this.tasks.count({
-      where: { workspaceLineageId: lineageId, status: In([TaskStatus.PENDING, TaskStatus.RUNNING]) },
+      where: lineage.workspaceBundleId
+        ? [
+            { workspaceBundleId: lineage.workspaceBundleId, status: activeStatuses },
+            { workspaceLineageId: lineageId, status: activeStatuses },
+          ]
+        : { workspaceLineageId: lineageId, status: activeStatuses },
     });
     if (activeTasks > 0) return { cleaned: false, reason: `${activeTasks} task(s) still active in this lineage.` };
     const revisions = await this.revisions.findByLineageId(lineageId);
@@ -643,6 +657,12 @@ export class WorkspaceLineageService {
         `Task ${task.id} belongs to project "${taskProjectId ?? 'none'}" and cannot use lineage ${lineage.id} from project "${lineageProjectId ?? 'none'}".`,
       );
     }
+    if (task.workspaceBundleId || lineage.workspaceBundleId) {
+      if (!task.workspaceBundleId || task.workspaceBundleId !== lineage.workspaceBundleId) {
+        throw new Error(`Task ${task.id} cannot use lineage ${lineage.id} from a different workspace bundle.`);
+      }
+      return;
+    }
     const requestedPath = task.context?.currentPath;
     if (!requestedPath) throw new Error(`Task ${task.id} has no repository path.`);
     const [requestedRepository, lineageRepository] = await Promise.all([
@@ -689,6 +709,8 @@ export class WorkspaceLineageService {
       workspaceSessionId?: string | null;
       parentRevisionId?: string | null;
       observedStartSha?: string | null;
+      revisionSetId?: string | null;
+      attempt?: number;
     },
     changedFiles: string[],
     retentionUntil: Date,
@@ -700,7 +722,7 @@ export class WorkspaceLineageService {
       return await this.dataSource.transaction(async (manager) => {
         const revisionRepository = manager.getRepository(TaskRevisionEntity);
         const existing = await revisionRepository.findOne({
-          where: { taskId: input.task.id, executionAttemptId: input.executionAttemptId },
+          where: { taskId: input.task.id, executionAttemptId: input.executionAttemptId, lineageId: input.lineageId },
         });
         let revision = existing;
         if (revision) {
@@ -713,8 +735,9 @@ export class WorkspaceLineageService {
           revision = await revisionRepository.save(
             revisionRepository.create({
               taskId: input.task.id,
-              attempt: (latest?.attempt ?? 0) + 1,
+              attempt: input.attempt ?? (latest?.attempt ?? 0) + 1,
               executionAttemptId: input.executionAttemptId,
+              revisionSetId: input.revisionSetId ?? null,
               lineageId: input.lineageId,
               workspaceSessionId: input.workspaceSessionId ?? null,
               parentRevisionId: input.parentRevisionId ?? null,
@@ -750,7 +773,7 @@ export class WorkspaceLineageService {
         return revision;
       });
     } catch (error) {
-      const existing = await this.revisions.findByExecutionAttempt(input.task.id, input.executionAttemptId);
+      const existing = await this.revisions.findByExecutionAttempt(input.task.id, input.executionAttemptId, input.lineageId);
       if (!existing) throw error;
       this.assertRevisionAttemptMatches(existing, input);
       return this.dataSource.transaction(async (manager) => {
@@ -789,13 +812,15 @@ export class WorkspaceLineageService {
       workspaceSessionId?: string | null;
       parentRevisionId?: string | null;
       observedStartSha?: string | null;
+      revisionSetId?: string | null;
+      attempt?: number;
     },
     changedFiles: string[],
     retentionUntil: Date,
     activityAt: Date,
     promotionEligibleAt: Date | null,
   ): Promise<TaskRevisionEntity> {
-    const existing = await this.revisions.findByExecutionAttempt(input.task.id, input.executionAttemptId);
+    const existing = await this.revisions.findByExecutionAttempt(input.task.id, input.executionAttemptId, input.lineageId);
     let revision = existing;
     if (revision) {
       this.assertRevisionAttemptMatches(revision, input);
@@ -803,8 +828,9 @@ export class WorkspaceLineageService {
       const latest = await this.revisions.findByTaskId(input.task.id);
       revision = await this.revisions.create({
         taskId: input.task.id,
-        attempt: (latest?.attempt ?? 0) + 1,
+        attempt: input.attempt ?? (latest?.attempt ?? 0) + 1,
         executionAttemptId: input.executionAttemptId,
+        revisionSetId: input.revisionSetId ?? null,
         lineageId: input.lineageId,
         workspaceSessionId: input.workspaceSessionId ?? null,
         parentRevisionId: input.parentRevisionId ?? null,

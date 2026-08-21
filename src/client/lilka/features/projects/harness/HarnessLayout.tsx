@@ -11,6 +11,7 @@ import { WorkshopEmptyEditor } from '@/client/lilka/features/workshop/WorkshopEm
 import { WorkshopExplorer } from '@/client/lilka/features/workshop/WorkshopExplorer';
 import type { WorkshopResourceType } from '@/client/lilka/features/workshop/workshop.types';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
+import { ProjectRecordingsSection } from '../views/sections/ProjectRecordingsSection';
 import { HarnessCategoryNav } from './HarnessCategoryNav';
 import { HarnessContentShell } from './HarnessContentShell';
 import { HarnessSectionExplorer } from './HarnessSectionExplorer';
@@ -272,6 +273,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   commands: 'Comandos disponíveis neste projeto para agentes e automações.',
   memories: 'Memórias persistentes e contexto do projeto.',
   browser: 'Sessões de navegação mantidas pelos agentes deste projeto.',
+  recordings: 'Vídeos capturados e salvos neste projeto. Inicie novas gravações e gerencie o histórico em um só lugar.',
   triggers: 'Automações e gatilhos configurados para o projeto.',
   general: 'Nome, pasta local e configurações gerais do projeto.',
   team: 'Convites, sincronização e prévia do snapshot remoto.',
@@ -331,6 +333,8 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessMemoriesContent />;
     case 'browser':
       return <HarnessBrowserContent />;
+    case 'recordings':
+      return <ProjectRecordingsSection embedded />;
     case 'triggers':
       return null; // Handled directly in HarnessContentArea with flush mode
     case 'general':

@@ -6,6 +6,7 @@ import { getElectronAPI, isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import { HarnessSection } from '../../components/HarnessSection';
 import { RecordingPanel } from '../../components/RecordingPanel';
+import { RecordingSetupModal } from '../../components/RecordingSetupModal';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import {
   harnessRecordingActionsStyle,
@@ -57,13 +58,14 @@ function directoryOf(filePath: string): string {
   return idx > 0 ? filePath.slice(0, idx) : filePath;
 }
 
-export function ProjectRecordingsSection() {
+export function ProjectRecordingsSection({ embedded = false }: { embedded?: boolean } = {}) {
   const { projectId, project } = useActiveProject();
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId });
   const deleteMutation = trpc.recordingRouter.deleteRecording.useMutation({ onSuccess: () => recordingsQuery.refetch() });
   const sendToChat = useSendRecordingToChat();
   const [sessions, setSessions] = useState<string[]>([]);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [setupModalOpen, setSetupModalOpen] = useState(false);
   const managerVersion = useSyncExternalStore(
     (listener) => globalRecordingSessionManager.subscribe(listener),
     () => globalRecordingSessionManager.getVersion(),
@@ -85,7 +87,7 @@ export function ProjectRecordingsSection() {
     });
   }, [managerVersion, projectId]);
 
-  const addSession = () => setSessions((s) => [...s, globalRecordingSessionManager.createSession(projectId)]);
+  const addSession = () => setSetupModalOpen(true);
   const removeSession = (id: string) => {
     globalRecordingSessionManager.removeSession(id);
     setSessions((s) => s.filter((sid) => sid !== id));
@@ -100,18 +102,18 @@ export function ProjectRecordingsSection() {
     void getElectronAPI()?.openPath?.(directoryOf(filePath));
   };
 
-  return (
-    <HarnessSection
-      id="harness-recordings"
-      icon="PlayO"
-      title="Gravações"
-      description={`Vídeos salvos neste projeto${project?.name ? ` (${project.name})` : ''}. Gravações de outros projetos não aparecem aqui.`}
-      actions={
-        <Button variant="outline" size="sm" onClick={addSession}>
-          <Icon name="Plus" size="sm" /> Nova gravação
-        </Button>
-      }
-    >
+  const content = (
+    <>
+      {setupModalOpen ? <RecordingSetupModal projectId={projectId} onClose={() => setSetupModalOpen(false)} /> : null}
+
+      {embedded ? (
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button variant="outline" size="sm" onClick={addSession}>
+            <Icon name="Plus" size="sm" /> Nova gravação
+          </Button>
+        </div>
+      ) : null}
+
       {sessions.map((id) => (
         <RecordingPanel key={id} sessionId={id} projectId={projectId} onRemove={() => removeSession(id)} onSaved={handleSaved(id)} />
       ))}
@@ -221,6 +223,24 @@ export function ProjectRecordingsSection() {
           density="inline"
         />
       ) : null}
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <HarnessSection
+      id="harness-recordings"
+      icon="PlayO"
+      title="Gravações"
+      description={`Vídeos salvos neste projeto${project?.name ? ` (${project.name})` : ''}. Gravações de outros projetos não aparecem aqui.`}
+      actions={
+        <Button variant="outline" size="sm" onClick={addSession}>
+          <Icon name="Plus" size="sm" /> Nova gravação
+        </Button>
+      }
+    >
+      {content}
     </HarnessSection>
   );
 }

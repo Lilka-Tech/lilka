@@ -2,6 +2,7 @@ import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, ty
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 
 @Entity()
@@ -53,8 +54,36 @@ export class ConversationEntity {
   @Column({ type: 'varchar', nullable: true })
   workspaceLineageId?: string | null;
 
+  /** Composite workspace aggregate. workspaceLineageId remains for legacy/single-repo rows. */
+  @Column({ type: 'varchar', nullable: true })
+  workspaceBundleId?: string | null;
+
   @Column({ type: 'datetime', nullable: true })
   lastMemoryExtractionAt?: Date | null;
+
+  @Column({ type: 'varchar', default: MemoryExtractionStatus.IDLE })
+  memoryExtractionStatus!: MemoryExtractionStatus;
+
+  @Column({ type: 'datetime', nullable: true })
+  memoryExtractionAttemptedAt?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  memoryExtractionSourceUpdatedAt?: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  memoryExtractionError?: string | null;
+
+  @Column({ type: 'simple-json', nullable: true })
+  memoryExtractionSummary?: Record<string, unknown> | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  memoryExtractionPolicyVersion?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  memoryExtractionProfileId?: UUID | null;
+
+  @Column({ type: 'integer', nullable: true })
+  memoryExtractionProfileVersion?: number | null;
 
   @CreateDateColumn()
   createdAt!: Date;

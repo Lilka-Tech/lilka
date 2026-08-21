@@ -227,7 +227,8 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return prompt
       .map((part) => {
         if (part.type === 'text') return part.text;
-        if (part.type === 'review-comment') return `${part.comment} ${part.filePath}:${part.line}`;
+        if (part.type === 'review-comment')
+          return `${part.comment} ${part.repositoryRelativePath ? `${part.repositoryRelativePath}/` : ''}${part.filePath}:${part.line}`;
         return part.textPreview || part.url || part.name || '';
       })
       .join(' ')

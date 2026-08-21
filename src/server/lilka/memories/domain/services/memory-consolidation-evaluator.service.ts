@@ -26,6 +26,9 @@ export class MemoryConsolidationEvaluatorService {
   }
 
   async consolidateScope(scope: MemoryScope, config?: MemoryManagementConfig): Promise<MemoryConsolidationResult> {
+    if (scope.scopeType !== MemoryScopeType.PROJECT || !scope.scopeId) {
+      return { processed: true, changes: [], skippedReason: 'project-scope-required' };
+    }
     const resolvedConfig = config ?? (await this.queryConfig());
     if (!resolvedConfig) return { processed: false, changes: [], skippedReason: 'memory-manager-model-missing' };
 
@@ -72,13 +75,7 @@ export class MemoryConsolidationEvaluatorService {
       '',
       'You are a Knowledge Architect. Your goal is to distill individual granular logs into a cohesive, high-signal "operational manual" for this scope.',
       '',
-      'This principal profile is injected as a complement to the system prompt. It must be durable, directly actionable, and extremely useful for shaping future agent behavior.',
-      '',
-      '## Scope rules',
-      `- ${MemoryScopeType.USER}: Global user preferences, high-level communication style, recurring operational context, and daily-use facts.`,
-      `- ${MemoryScopeType.AGENT}: Specific instructions, persona traits, and lessons that must follow this exact agent (habits, strengths, specific failures).`,
-      `- ${MemoryScopeType.AGENCY}: Workflow rules, quality gates, and execution behavior that apply only inside this agency.`,
-      `- ${MemoryScopeType.PROJECT}: Project conventions, architectural decisions, file paths, specific library versions, and local engineering standards.`,
+      'This principal project profile is injected as a separate complement to an ordinary agent system prompt. It must describe durable project behavior and must not rewrite user or agent instructions.',
       '',
       '## Consolidation Strategy',
       '- **Transform Logs into Directives**: Do NOT summarize what happened. Instead, transform recent events into durable "Rules", "Conventions", or "Methodologies".',
@@ -88,7 +85,7 @@ export class MemoryConsolidationEvaluatorService {
       '',
       '## Output rules',
       '- Return ONLY the full new principal profile content in Markdown.',
-      '- Use bullet points and clear, descriptive headings.',
+      '- Use the canonical project-profile headings from the Memory Manager system prompt and omit empty sections.',
       '- Keep it under 2500 characters if possible, focusing on the highest-impact signal.',
       '- Never include secrets, tokens, passwords, private keys, or payment data.',
       '- If the current profile is already perfect and no new info changes it, return exactly <NO_CHANGE>.',

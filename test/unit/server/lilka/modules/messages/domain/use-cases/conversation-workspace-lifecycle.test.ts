@@ -1,9 +1,67 @@
 import { describe, expect, it } from 'bun:test';
+import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
+import { ChangeScopeLiveTrackingService } from '@/server/lilka/change-scopes/domain/services/change-scope-live-tracking.service';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { GitWorktreeService } from '@/server/lilka/tasks/domain/services/git-worktree.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 
 describe('conversation workspace lifecycle', () => {
+  it('attaches every composite repository before tracking direct conversation changes', async () => {
+    const attached: any[] = [];
+    const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
+    useCase.logger = { warn: () => undefined };
+    useCase.moduleRef = {
+      get(token: unknown) {
+        if (token === ChangeScopeService)
+          return {
+            ensureAgentRunScope: async () => ({ id: 'scope-1' }),
+            attachRepositoryWorkspace: async (_scopeId: string, input: any) => attached.push(input),
+            openLease: async () => ({}),
+          };
+        if (token === ChangeScopeLiveTrackingService) return { start: () => undefined };
+        throw new Error('unexpected provider');
+      },
+    };
+
+    const scope = await useCase.prepareDirectChangeScope({
+      projectId: 'project-1',
+      conversationId: 'conversation-1',
+      agentId: 'agent-1',
+      generationRunId: 'run-1',
+      workspace: {
+        repositoryPath: '/project',
+        worktreePath: '/bundle',
+        bundle: { id: 'bundle-1' },
+        lineage: { id: 'lineage-api', destinationBranch: 'main', continuationHeadSha: 'api-base' },
+        lineages: [
+          {
+            id: 'lineage-api',
+            repositoryId: 'repo-api',
+            repositoryRelativePath: 'api',
+            repositoryPath: '/project/api',
+            activeWorktreePath: '/bundle/api',
+            destinationBranch: 'main',
+            baseSha: 'api-base',
+            continuationHeadSha: 'api-base',
+          },
+          {
+            id: 'lineage-web',
+            repositoryId: 'repo-web',
+            repositoryRelativePath: 'web',
+            repositoryPath: '/project/web',
+            activeWorktreePath: '/bundle/web',
+            destinationBranch: 'main',
+            baseSha: 'web-base',
+            continuationHeadSha: 'web-base',
+          },
+        ],
+      },
+    });
+
+    expect(scope?.id).toBe('scope-1');
+    expect(attached.map((item) => item.repositoryId)).toEqual(['repo-api', 'repo-web']);
+  });
+
   it('persists an immutable revision for the generation before quiescence starts', async () => {
     const calls: Array<{ kind: string; input: any }> = [];
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;

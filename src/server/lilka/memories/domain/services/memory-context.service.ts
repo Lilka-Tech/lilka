@@ -51,7 +51,7 @@ export class MemoryContextService {
       const lines = [`### Escopo: ${scope.scopeType}${scope.scopeId ? `/${scope.scopeId}` : ''}`];
 
       if (profile?.active && profile.content.trim()) {
-        lines.push('#### Memória principal (injetada — siga estas diretrizes)');
+        lines.push(`#### Memória principal (injetada — siga estas diretrizes)${profile.id ? ` [profile=${profile.id}; version=${profile.version ?? 1}]` : ''}`);
         lines.push(profile.content.trim());
       }
 

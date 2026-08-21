@@ -8,10 +8,12 @@ import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain
 import { WorkspaceLineagesModule } from '@/server/lilka/workspace-lineages/workspace-lineages.module';
 import { ChangeScopeEntity } from './domain/entities/change-scope.entity';
 import { ChangeScopeEventEntity } from './domain/entities/change-scope-event.entity';
+import { ChangeScopeRepositoryEntity } from './domain/entities/change-scope-repository.entity';
 import { ChangeSnapshotEntity } from './domain/entities/change-snapshot.entity';
 import { WorkspaceLeaseEntity } from './domain/entities/workspace-lease.entity';
 import { ChangeScopeRepository } from './domain/repositories/change-scope.repository';
 import { ChangeScopeEventRepository } from './domain/repositories/change-scope-event.repository';
+import { ChangeScopeRepositoryRepository } from './domain/repositories/change-scope-repository.repository';
 import { ChangeSnapshotRepository } from './domain/repositories/change-snapshot.repository';
 import { WorkspaceLeaseRepository } from './domain/repositories/workspace-lease.repository';
 import { ChangeScopeService } from './domain/services/change-scope.service';
@@ -27,6 +29,7 @@ import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reco
   imports: [
     TypeOrmModule.forFeature([
       ChangeScopeEntity,
+      ChangeScopeRepositoryEntity,
       WorkspaceLeaseEntity,
       ChangeSnapshotEntity,
       ChangeScopeEventEntity,
@@ -40,6 +43,7 @@ import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reco
   providers: [
     ChangeScopeRouter,
     ChangeScopeRepository,
+    ChangeScopeRepositoryRepository,
     WorkspaceLeaseRepository,
     ChangeSnapshotRepository,
     ChangeScopeEventRepository,
@@ -52,6 +56,13 @@ import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reco
     ChangeScopeMigrationSeed,
     ChangeScopeReconciliationSeed,
   ],
-  exports: [ChangeScopeService, ChangeScopeLiveTrackingService, ChangeSnapshotService, ProjectChangeIndexService, ChangeScopeEventService],
+  exports: [
+    ChangeScopeService,
+    ChangeScopeRepositoryRepository,
+    ChangeScopeLiveTrackingService,
+    ChangeSnapshotService,
+    ProjectChangeIndexService,
+    ChangeScopeEventService,
+  ],
 })
 export class ChangeScopesModule {}

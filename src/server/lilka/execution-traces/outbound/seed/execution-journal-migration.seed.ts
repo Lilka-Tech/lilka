@@ -3,6 +3,7 @@ import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ExecutionJournalService } from '../../domain/services/execution-journal.service';
 
 const MIGRATION_ID = '202608190001-execution-journal-v2';
@@ -19,6 +20,10 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    await serializeDataSourceWrite(this.dataSource, () => this.runMigrations());
+  }
+
+  private async runMigrations(): Promise<void> {
     await this.dataSource.query(
       'CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)',
     );

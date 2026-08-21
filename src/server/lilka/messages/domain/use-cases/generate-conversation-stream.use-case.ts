@@ -11,6 +11,7 @@ import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/d
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
+import { ProjectMemoryExtractionCoordinatorService } from '@/server/lilka/memories/domain/services/project-memory-extraction-coordinator.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { GitWorktreeService } from '@/server/lilka/tasks/domain/services/git-worktree.service';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
@@ -527,7 +528,7 @@ export class GenerateConversationStreamUseCase {
 
       // Title generation starts AFTER the main stream completes.
       // This avoids contention with local models that serialize inference requests.
-      this.conversationTitleService
+      const titleGeneration = this.conversationTitleService
         .generateAndUpdate({
           conversationId,
           agentId: input.agentId,
@@ -539,6 +540,7 @@ export class GenerateConversationStreamUseCase {
         .catch((err) => {
           this.logger.warn(`Title generation failed (fire-and-forget): ${this.errorMessage(err)}`);
         });
+      void titleGeneration.finally(() => this.scheduleProjectMemoryExtraction(conversationId));
 
       this.logger.info(
         `Generated conversation message stream: ${JSON.stringify({
@@ -670,6 +672,15 @@ export class GenerateConversationStreamUseCase {
     }
   }
 
+  private scheduleProjectMemoryExtraction(conversationId: UUID): void {
+    try {
+      const coordinator = this.moduleRef.get(ProjectMemoryExtractionCoordinatorService, { strict: false });
+      coordinator.schedule(conversationId);
+    } catch (error) {
+      this.logger.warn(`Project memory extraction unavailable: ${this.errorMessage(error)}`);
+    }
+  }
+
   private resetIdleTimers(): void {
     try {
       const idleTimerRegistry = this.moduleRef.get(IdleTimerRegistryContract, { strict: false });
@@ -730,28 +741,34 @@ export class GenerateConversationStreamUseCase {
       queue = null;
     }
     const persist = async () => {
-      const gitState = await git.persistBranchChanges(
-        input.workspace.worktreePath,
-        `Lilka conversation ${input.conversationId.slice(0, 8)}: persist agent changes`,
-      );
-      await lineages.recordRevision({
-        task: {
-          id: `conversation:${input.conversationId}`,
-          projectId: input.projectId,
-          context: { currentPath: input.workspace.worktreePath },
-        } as never,
-        executionAttemptId: input.generationRunId,
-        lineageId: input.workspace.lineage.id,
-        baseSha: gitState.previousHeadSha,
-        observedStartSha: input.workspace.lineage.continuationHeadSha,
-        headSha: gitState.headSha,
-        branch: input.workspace.lineage.activeBranch ?? input.workspace.lineage.destinationBranch,
-        worktreePath: input.workspace.worktreePath,
-        executionStatus: TaskRevisionExecutionStatus.COMPLETED,
-        validationSummary: `Conversation generation ${input.generationRunId} completed.`,
-      });
+      const commitMessage = `Lilka conversation ${input.conversationId.slice(0, 8)}: persist agent changes`;
+      if (input.workspace.workspaceFiles) await git.persistBranchChanges(input.workspace.workspaceFiles.workspacePath, commitMessage);
+      for (const lineage of input.workspace.lineages) {
+        if (!lineage.activeWorktreePath) throw new Error(`Workspace lineage ${lineage.id} has no active worktree.`);
+        const gitState = await git.persistBranchChanges(lineage.activeWorktreePath, commitMessage);
+        await lineages.recordRevision({
+          task: {
+            id: `conversation:${input.conversationId}`,
+            projectId: input.projectId,
+            context: { currentPath: input.workspace.worktreePath },
+          } as never,
+          executionAttemptId: input.generationRunId,
+          lineageId: lineage.id,
+          baseSha: gitState.previousHeadSha,
+          observedStartSha: lineage.continuationHeadSha,
+          headSha: gitState.headSha,
+          branch: lineage.activeBranch ?? lineage.destinationBranch,
+          worktreePath: lineage.activeWorktreePath,
+          executionStatus: TaskRevisionExecutionStatus.COMPLETED,
+          validationSummary: `Conversation generation ${input.generationRunId} completed.`,
+        });
+      }
     };
-    if (queue) await queue.runExclusive(input.workspace.lineage.activeSessionId ?? input.workspace.lineage.id, persist);
+    if (queue)
+      await queue.runExclusiveMany(
+        input.workspace.lineages.map((lineage) => lineage.activeSessionId ?? lineage.id),
+        persist,
+      );
     else await persist();
   }
 
@@ -776,6 +793,32 @@ export class GenerateConversationStreamUseCase {
         workspacePath: input.workspace.worktreePath,
         legacyLineageId: input.workspace.lineage.id,
       });
+      if (input.workspace.lineages.length > 1 || input.workspace.bundle) {
+        for (const lineage of input.workspace.lineages) {
+          if (!lineage.activeWorktreePath) throw new Error(`Workspace lineage ${lineage.id} has no active worktree.`);
+          await scopes.attachRepositoryWorkspace(scope.id, {
+            repositoryId: lineage.repositoryId ?? lineage.id,
+            repositoryRelativePath: lineage.repositoryRelativePath ?? '.',
+            repositoryPath: lineage.repositoryPath,
+            workspacePath: lineage.activeWorktreePath,
+            workspaceBundleId: input.workspace.bundle?.id ?? lineage.workspaceBundleId ?? null,
+            lineageId: lineage.id,
+            workspaceSessionId: lineage.activeSessionId ?? null,
+            destinationBranch: lineage.destinationBranch,
+            baseSha: lineage.continuationHeadSha || lineage.baseSha,
+            headSha: lineage.continuationHeadSha || lineage.baseSha,
+          });
+        }
+        if (input.workspace.workspaceFiles) {
+          await scopes.attachRepositoryWorkspace(scope.id, {
+            ...input.workspace.workspaceFiles,
+            workspaceBundleId: input.workspace.bundle?.id ?? null,
+            lineageId: null,
+            workspaceSessionId: null,
+            headSha: input.workspace.workspaceFiles.baseSha,
+          });
+        }
+      }
       await scopes.openLease({
         scopeId: scope.id,
         executionId: input.generationRunId,

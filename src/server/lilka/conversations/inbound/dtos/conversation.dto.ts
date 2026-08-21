@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 // File/image parts are persisted in the domain shape produced by the prompt
@@ -34,6 +35,9 @@ export const ConversationMessageContentPartSchema = z.discriminatedUnion('type',
     hunk: z.string(),
     revisionId: z.string(),
     diffVersion: z.string(),
+    repositoryId: z.string().optional(),
+    repositoryRelativePath: z.string().optional(),
+    workspaceRelativePath: z.string().optional(),
   }),
   z.object({
     type: z.literal('workspace-integration'),
@@ -162,6 +166,15 @@ export const ConversationListItemResponseSchema = z.object({
   linkedTaskId: z.string().nullable().optional(),
   baselineSha: z.string().nullable().optional(),
   workspaceLineageId: z.string().nullable().optional(),
+  lastMemoryExtractionAt: z.coerce.date().nullable().optional(),
+  memoryExtractionStatus: z.enum(MemoryExtractionStatus).optional(),
+  memoryExtractionAttemptedAt: z.coerce.date().nullable().optional(),
+  memoryExtractionSourceUpdatedAt: z.coerce.date().nullable().optional(),
+  memoryExtractionError: z.string().nullable().optional(),
+  memoryExtractionSummary: z.record(z.string(), z.unknown()).nullable().optional(),
+  memoryExtractionPolicyVersion: z.string().nullable().optional(),
+  memoryExtractionProfileId: z.string().nullable().optional(),
+  memoryExtractionProfileVersion: z.number().int().nullable().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

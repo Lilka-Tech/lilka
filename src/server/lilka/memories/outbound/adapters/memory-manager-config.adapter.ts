@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import { type MemoryManagementConfig, MemoryManagementConfigContract } from '../../domain/contracts/memory-management-ai.contract';
 
@@ -15,20 +17,18 @@ export class MemoryManagerConfigAdapter implements MemoryManagementConfigContrac
 
   async query(): Promise<MemoryManagementConfig | null> {
     const agents = await this.agentRepository.findAllAgents();
-    const agent = agents.find((a) => a.type === 'system' || a.name === 'Assistente Geral') ?? agents[0];
+    const agent = agents.find((candidate) => candidate.type === AgentType.SYSTEM && candidate.name === MEMORY_MANAGER_AGENT_NAME);
     if (!agent?.systemPrompt) return null;
 
-    const model = agent.model ?? agents.find((a) => a.name === 'Assistente Geral' && a.model)?.model ?? agents.find((a) => a.model)?.model;
+    const model = agent.model;
     if (!model) return null;
 
     return {
       agentId: agent.id,
       model: this.toModelConfig(model as AgentModel),
-      fallbackModels: this.resolveFallbackModels(model as AgentModel, [
-        ...(agent.fallbackModels ?? []),
-        agents.find((a) => a.name === 'Assistente Geral' && a.model)?.model,
-        ...agents.map((a) => a.model),
-      ]).map((fallbackModel) => this.toModelConfig(fallbackModel as AgentModel)),
+      fallbackModels: this.resolveFallbackModels(model as AgentModel, agent.fallbackModels ?? []).map((fallbackModel) =>
+        this.toModelConfig(fallbackModel as AgentModel),
+      ),
       systemPrompt: agent.systemPrompt,
       temperature: agent.temperature,
       reasoningEffort: agent.reasoningEffort,

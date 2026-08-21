@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { AcpStreamAdapter, createSandboxedTerminalCommand } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -627,5 +628,48 @@ describe('AcpStreamAdapter', () => {
       expect(result.configOptions).toEqual([]);
       expect(result.modes).toBeNull();
     });
+  });
+});
+
+describe('ACP native terminal filesystem sandbox', () => {
+  it.skipIf(process.platform !== 'darwin')('allows workspace writes and rejects writes outside the project boundary', () => {
+    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-workspace-')));
+    const outside = join(realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-outside-'))), 'escaped.txt');
+    const inside = join(workspace, 'inside.txt');
+    const script = 'printf inside > "$1"; printf outside > "$2"';
+    const sandboxed = createSandboxedTerminalCommand('/bin/sh', ['-c', script, 'lilka-sandbox', inside, outside], workspace);
+
+    const result = spawnSync(sandboxed.command, sandboxed.args, { cwd: workspace, encoding: 'utf8' });
+
+    expect(result.status).not.toBe(0);
+    expect(readFileSync(inside, 'utf8')).toBe('inside');
+    expect(() => readFileSync(outside, 'utf8')).toThrow();
+  });
+
+  it.skipIf(process.platform !== 'darwin')('rejects reads outside the project boundary', () => {
+    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-workspace-')));
+    const secretDirectory = mkdtempSync(join(process.cwd(), '.lilka-acp-secret-'));
+    const secret = join(secretDirectory, 'token.txt');
+    writeFileSync(secret, 'must-not-leak');
+    const sandboxed = createSandboxedTerminalCommand('/bin/cat', [secret], workspace);
+
+    const result = spawnSync(sandboxed.command, sandboxed.args, { cwd: workspace, encoding: 'utf8' });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).not.toContain('must-not-leak');
+    rmSync(secretDirectory, { recursive: true, force: true });
+  });
+
+  it.skipIf(process.platform !== 'darwin')('rejects reads from the shared temporary filesystem', () => {
+    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-workspace-')));
+    const secretDirectory = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-acp-secret-')));
+    const secret = join(secretDirectory, 'token.txt');
+    writeFileSync(secret, 'temporary-secret');
+    const sandboxed = createSandboxedTerminalCommand('/bin/cat', [secret], workspace);
+
+    const result = spawnSync(sandboxed.command, sandboxed.args, { cwd: workspace, encoding: 'utf8' });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).not.toContain('temporary-secret');
   });
 });

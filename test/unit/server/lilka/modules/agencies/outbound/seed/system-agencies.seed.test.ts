@@ -13,7 +13,7 @@ import {
 import { IMPROVEMENT_MANAGER_PROMPT_VERSION } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.prompt';
 import { shouldMigrateImprovementManagerPrompt } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.seed';
 import { MEMORY_MANAGER_PROMPT_VERSION } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
-import { shouldMigrateMemoryManagerPrompt } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
+import { resolveUniqueConfiguredModelId, shouldMigrateMemoryManagerPrompt } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
@@ -126,8 +126,20 @@ describe('shouldMigrateMemoryManagerPrompt', () => {
     ).toBe(true);
   });
 
-  it('skips prompts already on the inbox notification version', () => {
+  it('skips prompts already on the current system-owned version', () => {
     expect(shouldMigrateMemoryManagerPrompt(`Some prompt content\n${MEMORY_MANAGER_PROMPT_VERSION}`)).toBe(false);
+  });
+
+  it('migrates customized prompts because Memory Manager policy is system-owned', () => {
+    expect(shouldMigrateMemoryManagerPrompt('Custom memory prompt without the system-owned version')).toBe(true);
+  });
+});
+
+describe('resolveUniqueConfiguredModelId', () => {
+  it('bootstraps Memory Manager only when one unambiguous configured model exists', () => {
+    expect(resolveUniqueConfiguredModelId([{ model: null }, { model: { id: 'model-1' } }, { model: { id: 'model-1' } }])).toBe('model-1');
+    expect(resolveUniqueConfiguredModelId([{ model: { id: 'model-1' } }, { model: { id: 'model-2' } }])).toBeNull();
+    expect(resolveUniqueConfiguredModelId([{ model: null }])).toBeNull();
   });
 });
 

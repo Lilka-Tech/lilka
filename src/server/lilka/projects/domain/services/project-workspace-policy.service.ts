@@ -1,19 +1,20 @@
-import { execFile } from 'node:child_process';
 import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { promisify } from 'node:util';
 import { BadRequestException, Injectable } from '@nestjs/common';
-
-const execFileAsync = promisify(execFile);
+import { type GitWorkspaceInspection, GitWorkspaceKind, inspectGitWorkspace } from '@/server/shared/helpers/git-workspace.helper';
 
 /**
  * Defines the repository boundary accepted by project-scoped workspaces.
  * The home project is the sole non-Git exception; every other project must
- * point at the canonical root of a Git repository, never at a subdirectory.
+ * point at either a canonical Git root or a container with descendant Git roots.
  */
 @Injectable()
 export class ProjectWorkspacePolicyService {
   async validateAndNormalize(localFolderPath: string | null | undefined): Promise<string | null> {
+    return (await this.validate(localFolderPath)).root;
+  }
+
+  async validate(localFolderPath: string | null | undefined): Promise<GitWorkspaceInspection> {
     if (!localFolderPath?.trim()) {
       throw new BadRequestException('Selecione a pasta raiz de um repositório Git.');
     }
@@ -26,24 +27,21 @@ export class ProjectWorkspacePolicyService {
     }
 
     const canonicalHome = await realpath(homedir());
-    if (canonicalPath === canonicalHome) return canonicalPath;
+    if (canonicalPath === canonicalHome) return { root: canonicalPath, kind: GitWorkspaceKind.Home, repositories: [] };
 
-    let repositoryRoot: string;
+    let inspection: GitWorkspaceInspection;
     try {
-      const { stdout } = await execFileAsync('git', ['rev-parse', '--show-toplevel'], {
-        cwd: canonicalPath,
-        encoding: 'utf8',
-        maxBuffer: 1024 * 1024,
-      });
-      repositoryRoot = await realpath(stdout.trim());
+      inspection = await inspectGitWorkspace(canonicalPath);
     } catch {
-      throw new BadRequestException('A pasta selecionada precisa ser um repositório Git válido.');
+      throw new BadRequestException('Não foi possível inspecionar os repositórios Git da pasta selecionada.');
     }
 
-    if (repositoryRoot !== canonicalPath) {
-      throw new BadRequestException(`Selecione a raiz do repositório Git: ${repositoryRoot}`);
+    if (inspection.kind === GitWorkspaceKind.SingleRepository && inspection.repositories[0] !== canonicalPath) {
+      throw new BadRequestException(`Selecione a raiz do repositório Git: ${inspection.repositories[0]}`);
     }
-
-    return canonicalPath;
+    if (inspection.kind === GitWorkspaceKind.RepositoryContainer && inspection.repositories.length === 0) {
+      throw new BadRequestException('A pasta selecionada precisa ser um repositório Git ou conter pelo menos um repositório Git.');
+    }
+    return inspection;
   }
 }

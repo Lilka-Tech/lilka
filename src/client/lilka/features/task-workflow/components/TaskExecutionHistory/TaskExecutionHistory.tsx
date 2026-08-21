@@ -51,6 +51,10 @@ export function TaskExecutionHistory({
     { scopeId: taskScope?.id ?? '' },
     { enabled: Boolean(taskScope?.id), staleTime: 1_000 },
   );
+  const promotionQuery = trpc.workspaceLineageRouter.queryTaskBundlePromotion.useQuery(
+    { taskId: task?.id ?? '' },
+    { enabled: Boolean(task?.id), staleTime: 1_000, refetchInterval: task?.id ? 5_000 : false },
+  );
   const tabs: ActivityTab[] = ['comments', 'live', 'actions', 'changes'];
 
   return (
@@ -100,6 +104,12 @@ export function TaskExecutionHistory({
                 ? 'As mudanças da task estão sendo reconciliadas.'
                 : 'Esta task não produziu mudanças em arquivos do projeto.'
             }
+            freshness={changesQuery.data?.freshness ?? taskScope?.freshness ?? null}
+            repositoryIssues={(changesQuery.data?.repositories ?? []).filter(
+              (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
+                repository.freshness === 'stale' || repository.freshness === 'failed',
+            )}
+            promotion={promotionQuery.data ?? null}
           />
         </div>
       )}

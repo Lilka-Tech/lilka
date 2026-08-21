@@ -31,4 +31,18 @@ describe('WorkspaceSessionGitQueueService', () => {
     await Promise.all([first, second]);
     expect(events).toEqual(['first:start', 'first:end', 'second:start', 'second:end']);
   });
+
+  it('normalizes multi-key acquisition order before running the operation', async () => {
+    const queue = new WorkspaceSessionGitQueueService(createPinoLoggerMock() as never);
+    const acquisitionOrder: string[] = [];
+    const original = queue.runExclusive.bind(queue);
+    queue.runExclusive = ((key: string, operation: () => Promise<unknown>) => {
+      acquisitionOrder.push(key);
+      return original(key, operation);
+    }) as typeof queue.runExclusive;
+
+    await queue.runExclusiveMany(['repo:z', 'repo:a', 'repo:z', 'repo:m'], async () => undefined);
+
+    expect(acquisitionOrder).toEqual(['repo:a', 'repo:m', 'repo:z']);
+  });
 });

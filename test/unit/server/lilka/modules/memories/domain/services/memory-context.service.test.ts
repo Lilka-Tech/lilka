@@ -21,7 +21,9 @@ describe('MemoryContextService', () => {
       findProfile: async (scope: any) => {
         scopes.push(scope);
         if (scope.scopeType === MemoryScopeType.USER) return { active: true, content: 'Prefere respostas diretas.' };
-        if (scope.scopeType === MemoryScopeType.PROJECT) return { active: true, content: 'Lilka usa NestJS e tRPC.' };
+        if (scope.scopeType === MemoryScopeType.PROJECT) {
+          return { id: 'profile-project', version: 3, active: true, content: 'Lilka usa NestJS e tRPC.' };
+        }
         return null;
       },
       queryMemories: async (input: any) => {
@@ -44,6 +46,7 @@ describe('MemoryContextService', () => {
     expect(context).toContain('query_memories');
     expect(context).toContain('### Escopo: user');
     expect(context).toContain('#### Memória principal');
+    expect(context).toContain('[profile=profile-project; version=3]');
     expect(context).toContain('Prefere respostas diretas.');
     expect(context).toContain('### Escopo: project/00000000-0000-0000-0000-000000000001');
     expect(context).toContain('#### Memórias granulares');

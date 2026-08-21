@@ -56,15 +56,54 @@ export class GetConversationChangesUseCase {
       this.logger.info('Conversation has no Git workspace (default or unscoped project)');
       return { version: 1, changes: [], revisionId: null, diffVersion: 'none', lineage: null };
     }
-    const diffOutput = await this.git.diffIncludingUntracked(workspace.worktreePath, workspace.baseSha);
-    const entries = this.diffParserService.parse(diffOutput);
+    const workspaceLineages = workspace.lineages?.length ? workspace.lineages : [workspace.lineage];
+    const repositoryDiffs = await Promise.all(
+      workspaceLineages.map(async (lineage) => {
+        const worktreePath = lineage.activeWorktreePath ?? workspace.worktreePath;
+        const baseSha = lineage.baseSha ?? workspace.baseSha;
+        if (!worktreePath) throw new Error(`Workspace lineage ${lineage.id} has no active worktree.`);
+        const diff = await this.git.diffIncludingUntracked(worktreePath, baseSha);
+        return { lineage, diff };
+      }),
+    );
+    const gitEntries = repositoryDiffs.flatMap(({ lineage, diff }) =>
+      this.diffParserService.parse(diff).map((entry) => ({
+        ...entry,
+        ...(workspaceLineages.length > 1
+          ? {
+              repositoryId: lineage.repositoryId ?? lineage.id,
+              repositoryRelativePath: lineage.repositoryRelativePath ?? '.',
+              workspaceRelativePath: [lineage.repositoryRelativePath === '.' ? '' : lineage.repositoryRelativePath, entry.path].filter(Boolean).join('/'),
+            }
+          : {}),
+      })),
+    );
+    const workspaceFilesDiff = workspace.workspaceFiles
+      ? await this.git.diffIncludingUntracked(workspace.workspaceFiles.workspacePath, workspace.workspaceFiles.baseSha)
+      : null;
+    const workspaceFileEntries = workspace.workspaceFiles
+      ? this.diffParserService.parse(workspaceFilesDiff ?? '').map((entry) => ({
+          ...entry,
+          repositoryId: workspace.workspaceFiles?.repositoryId,
+          repositoryRelativePath: workspace.workspaceFiles?.repositoryRelativePath,
+          workspaceRelativePath: entry.path,
+        }))
+      : [];
+    const entries = [...workspaceFileEntries, ...gitEntries];
     const latestRevision = (await this.revisions.findByLineageId(workspace.lineage.id)).at(-1) ?? null;
-    const diffVersion = createHash('sha256').update(`${workspace.baseSha}\0${workspace.lineage.continuationHeadSha}\0${diffOutput}`).digest('hex');
+    const diffVersion = createHash('sha256')
+      .update(
+        [
+          workspace.workspaceFiles ? `${workspace.workspaceFiles.repositoryId}\0${workspace.workspaceFiles.baseSha}\0${workspaceFilesDiff ?? ''}` : '',
+          ...repositoryDiffs.map(({ lineage, diff }) => `${lineage.id}\0${lineage.continuationHeadSha}\0${diff}`),
+        ].join('\0'),
+      )
+      .digest('hex');
     this.logger.info(`Found ${entries.length} file change(s)`);
     return {
       version: 1,
       changes: entries,
-      revisionId: latestRevision?.id ?? null,
+      revisionId: workspaceLineages.length === 1 ? (latestRevision?.id ?? null) : null,
       diffVersion,
       lineage: {
         id: workspace.lineage.id,

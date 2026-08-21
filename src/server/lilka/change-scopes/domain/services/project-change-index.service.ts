@@ -6,6 +6,7 @@ import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ChangeScopeOwnerKind } from '../enums/change-scope.enum';
 import { ChangeScopeRepository } from '../repositories/change-scope.repository';
 import { ChangeScopeEventRepository } from '../repositories/change-scope-event.repository';
+import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-repository.repository';
 import { ChangeSnapshotRepository } from '../repositories/change-snapshot.repository';
 import { WorkspaceLeaseRepository } from '../repositories/workspace-lease.repository';
 
@@ -15,6 +16,7 @@ export class ProjectChangeIndexService {
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     @InjectRepository(AgentEntity) private readonly agents: Repository<AgentEntity>,
     private readonly scopes: ChangeScopeRepository,
+    private readonly scopeRepositories: ChangeScopeRepositoryRepository,
     private readonly snapshots: ChangeSnapshotRepository,
     private readonly leases: WorkspaceLeaseRepository,
     private readonly events: ChangeScopeEventRepository,
@@ -30,10 +32,30 @@ export class ProjectChangeIndexService {
     const agentById = new Map<string, AgentEntity>(agents.map((agent) => [agent.id, agent]));
     const summaries = await Promise.all(
       scopes.map(async (scope) => {
-        const [snapshot, activeLeases] = await Promise.all([
+        const [snapshot, activeLeases, repositories] = await Promise.all([
           scope.latestSnapshotId ? this.snapshots.findById(scope.latestSnapshotId) : this.snapshots.findLatestByScopeId(scope.id),
           this.leases.findActiveByScopeId(scope.id),
+          this.scopeRepositories.findByScopeId(scope.id),
         ]);
+        const repositorySummaries = await Promise.all(
+          repositories.map(async (repository) => {
+            const repositorySnapshot = repository.latestSnapshotId
+              ? await this.snapshots.findById(repository.latestSnapshotId)
+              : await this.snapshots.findLatestByRepositoryId(repository.id);
+            return {
+              id: repository.id,
+              repositoryId: repository.repositoryId,
+              repositoryRelativePath: repository.repositoryRelativePath,
+              status: repository.status,
+              freshness: repository.freshness,
+              statusReason: repository.statusReason ?? null,
+              snapshotId: repositorySnapshot?.id ?? null,
+              changeVersion: repository.changeVersion,
+              fileCount: repositorySnapshot?.changes?.length ?? 0,
+              changedFiles: repositorySnapshot?.changedFiles ?? [],
+            };
+          }),
+        );
         const task = scope.taskId ? taskById.get(scope.taskId) : null;
         const agent = scope.agentId ? agentById.get(scope.agentId) : null;
         return {
@@ -57,8 +79,15 @@ export class ProjectChangeIndexService {
           pendingFeedback: scope.pendingFeedback,
           changeVersion: scope.changeVersion,
           snapshotId: snapshot?.id ?? null,
-          fileCount: snapshot?.changes?.length ?? 0,
-          changedFiles: snapshot?.changedFiles ?? [],
+          fileCount: repositorySummaries.length
+            ? repositorySummaries.reduce((total, repository) => total + repository.fileCount, 0)
+            : (snapshot?.changes?.length ?? 0),
+          changedFiles: repositorySummaries.length
+            ? repositorySummaries.flatMap((repository) =>
+                repository.changedFiles.map((file) => [repository.repositoryRelativePath, file].filter(Boolean).join('/')),
+              )
+            : (snapshot?.changedFiles ?? []),
+          repositories: repositorySummaries,
           activeAgents: activeLeases.map((lease) => ({ agentId: lease.agentId, stepId: lease.stepId ?? null, executionId: lease.executionId })),
           lastMeaningfulActivityAt: scope.lastMeaningfulActivityAt ?? scope.updatedAt,
           integrationEligibleAt: scope.integrationEligibleAt ?? null,
@@ -77,7 +106,28 @@ export class ProjectChangeIndexService {
   async queryScopeDiff(scopeId: string) {
     const scope = await this.scopes.findById(scopeId);
     if (!scope) throw new Error(`Change scope ${scopeId} not found.`);
-    const snapshot = scope.latestSnapshotId ? await this.snapshots.findById(scope.latestSnapshotId) : await this.snapshots.findLatestByScopeId(scopeId);
+    const [snapshot, repositoryScopes] = await Promise.all([
+      scope.latestSnapshotId ? this.snapshots.findById(scope.latestSnapshotId) : this.snapshots.findLatestByScopeId(scopeId),
+      this.scopeRepositories.findByScopeId(scopeId),
+    ]);
+    const repositories = await Promise.all(
+      repositoryScopes.map(async (repository) => {
+        const repositorySnapshot = repository.latestSnapshotId
+          ? await this.snapshots.findById(repository.latestSnapshotId)
+          : await this.snapshots.findLatestByRepositoryId(repository.id);
+        return {
+          id: repository.id,
+          repositoryId: repository.repositoryId,
+          repositoryRelativePath: repository.repositoryRelativePath,
+          snapshotId: repositorySnapshot?.id ?? null,
+          changeVersion: repository.changeVersion,
+          freshness: repository.freshness,
+          status: repository.status,
+          statusReason: repository.statusReason ?? null,
+          changes: repositorySnapshot?.changes ?? [],
+        };
+      }),
+    );
     return {
       scopeId,
       owner:
@@ -93,7 +143,8 @@ export class ProjectChangeIndexService {
       snapshotId: snapshot?.id ?? null,
       freshness: scope.freshness,
       pendingFeedback: scope.pendingFeedback,
-      changes: snapshot?.changes ?? [],
+      changes: repositories.length ? repositories.flatMap((repository) => repository.changes) : (snapshot?.changes ?? []),
+      repositories,
     };
   }
 }

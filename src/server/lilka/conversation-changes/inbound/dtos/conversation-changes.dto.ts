@@ -26,6 +26,9 @@ export const DiffHunkSchema = z.object({
 });
 
 export const FileChangeEntrySchema = z.object({
+  repositoryId: z.string().min(1).optional(),
+  repositoryRelativePath: z.string().optional(),
+  workspaceRelativePath: z.string().optional(),
   path: z.string(),
   status: z.enum(['added', 'modified', 'deleted', 'renamed']),
   hunks: z.array(DiffHunkSchema),
