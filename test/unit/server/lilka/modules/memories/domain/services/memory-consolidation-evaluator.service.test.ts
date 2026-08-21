@@ -3,7 +3,7 @@ import { MemoryConsolidationEvaluatorService } from '@/server/lilka/memories/dom
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-const agentId = '00000000-0000-0000-0000-000000000002';
+const projectId = '00000000-0000-0000-0000-000000000002';
 
 function createService(overrides: Record<string, any> = {}) {
   const config = {
@@ -47,17 +47,17 @@ describe('MemoryConsolidationEvaluatorService', () => {
   it('consolidates granular memories into the principal profile for a scope', async () => {
     const { service, managementAi, repository } = createService();
 
-    const result = await service.consolidateScope({ scopeType: MemoryScopeType.AGENT, scopeId: agentId });
+    const result = await service.consolidateScope({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
 
     expect(managementAi.generateText).toHaveBeenCalledWith(
       expect.objectContaining({
-        userPrompt: expect.stringContaining('complement to the system prompt'),
+        userPrompt: expect.stringContaining('principal project profile'),
       }),
     );
     expect(repository.upsertProfile).toHaveBeenCalledWith(
       expect.objectContaining({
-        scopeType: MemoryScopeType.AGENT,
-        scopeId: agentId,
+        scopeType: MemoryScopeType.PROJECT,
+        scopeId: projectId,
         content: '## Response style\n- Prefer direct, technical answers.',
         source: 'memory-manager.consolidation',
         updatedBy: 'memory-manager',
@@ -65,7 +65,7 @@ describe('MemoryConsolidationEvaluatorService', () => {
     );
     expect(result).toEqual({
       processed: true,
-      changes: [expect.objectContaining({ type: 'profile-updated', scopeType: MemoryScopeType.AGENT, scopeId: agentId })],
+      changes: [expect.objectContaining({ type: 'profile-updated', scopeType: MemoryScopeType.PROJECT, scopeId: projectId })],
     });
   });
 
@@ -74,9 +74,19 @@ describe('MemoryConsolidationEvaluatorService', () => {
       managementAi: { generateText: mock(async () => '<NO_CHANGE>') },
     });
 
-    const result = await service.consolidateScope({ scopeType: MemoryScopeType.USER, scopeId: null });
+    const result = await service.consolidateScope({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
 
     expect(repository.upsertProfile).not.toHaveBeenCalled();
     expect(result).toEqual({ processed: true, changes: [] });
+  });
+
+  it('does not consolidate user, agent, or agency profiles', async () => {
+    const { service, managementAi, repository } = createService();
+
+    const result = await service.consolidateScope({ scopeType: MemoryScopeType.AGENT, scopeId: projectId });
+
+    expect(result).toEqual({ processed: true, changes: [], skippedReason: 'project-scope-required' });
+    expect(managementAi.generateText).not.toHaveBeenCalled();
+    expect(repository.queryMemories).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ProjectMemoryExtractionCoordinatorService } from '@/server/lilka/memories/domain/services/project-memory-extraction-coordinator.service';
 import { FireAgencyTaskCompleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-agency-task-complete-trigger.use-case';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -16,6 +18,7 @@ export class UpdateTaskUseCase {
     private readonly logger: PinoLogger,
     @Optional() private readonly fireEventTrigger?: FireEventTriggerUseCase,
     @Optional() private readonly fireAgencyTaskCompleteTrigger?: FireAgencyTaskCompleteTriggerUseCase,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async execute(data: UpdateTaskInput): Promise<TaskEntity | null> {
@@ -34,6 +37,12 @@ export class UpdateTaskUseCase {
             this.fireAgencyTaskCompleteTrigger
               ?.execute(task.projectId, task.agencyId, `Task ${task.id} from agency ${task.agencyId} completed.`)
               .catch(() => {});
+          }
+          try {
+            const coordinator = this.moduleRef?.get(ProjectMemoryExtractionCoordinatorService, { strict: false });
+            void coordinator?.scheduleLinkedTask(task.id).catch(() => {});
+          } catch {
+            // Memory extraction is best-effort and must not block task completion.
           }
         }
       }

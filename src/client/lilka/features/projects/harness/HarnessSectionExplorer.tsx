@@ -134,6 +134,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
+  const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
 
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === activeCategory)!;
   const allSections = getSectionsForCategory(activeCategory);
@@ -155,6 +156,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
       agencies: linkedAgencies,
       conversations: conversations.length,
       commands: commandsQuery.data?.length ?? 0,
+      recordings: recordingsQuery.data?.length ?? 0,
       'workshop-agents': workshopAgents,
       'workshop-agencies': workshopAgencies,
       'workshop-commands': workshopCommands,
@@ -164,6 +166,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
     scope?.linkedAgencies?.length,
     conversations.length,
     commandsQuery.data?.length,
+    recordingsQuery.data?.length,
     agentsQuery.data,
     agenciesQuery.data,
     projectId,

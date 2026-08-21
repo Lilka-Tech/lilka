@@ -133,4 +133,28 @@ describe('ConversationWorkspaceResolverService', () => {
     );
     expect(resolver.resolve('conversation-1', 'project-2')).rejects.toThrow('CONVERSATION_PROJECT_MISMATCH');
   });
+
+  it('checks each concurrent caller project before sharing an in-flight resolution', async () => {
+    let releaseProject!: () => void;
+    const projectBlocked = new Promise<void>((resolve) => {
+      releaseProject = resolve;
+    });
+    const resolver = new ConversationWorkspaceResolverService(
+      createPinoLoggerMock() as any,
+      { findOne: async () => ({ id: 'conversation-1', projectId: 'project-1' }) } as any,
+      {
+        findOne: async () => {
+          await projectBlocked;
+          return { id: 'project-1', localFolderPath: os.homedir() };
+        },
+      } as any,
+      {} as any,
+      {} as any,
+    );
+
+    const valid = resolver.resolve('conversation-1', 'project-1');
+    await expect(resolver.resolve('conversation-1', 'project-2')).rejects.toThrow('CONVERSATION_PROJECT_MISMATCH');
+    releaseProject();
+    expect(await valid).toBeNull();
+  });
 });

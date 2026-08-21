@@ -55,6 +55,10 @@ export class WorkspaceLineageRepository {
     return this.repository.findOne({ where: { rootConversationId: conversationId } });
   }
 
+  async findByBundleId(workspaceBundleId: string): Promise<WorkspaceLineageEntity[]> {
+    return this.repository.find({ where: { workspaceBundleId }, order: { repositoryRelativePath: 'ASC' } });
+  }
+
   async update(id: string, input: Partial<WorkspaceLineageEntity>): Promise<WorkspaceLineageEntity | null> {
     this.logger.info(`input=${JSON.stringify({ id, fields: Object.keys(input) })}`);
     await this.repository.update(id, input);

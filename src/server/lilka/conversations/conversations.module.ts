@@ -13,6 +13,7 @@ import { QueryConversationsUseCase } from './domain/use-cases/query-conversation
 import { UpdateConversationUseCase } from './domain/use-cases/update-conversation.use-case';
 import { ConversationRouter } from './inbound/routers/conversation.router';
 import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.repository.adapter';
+import { ConversationMemoryExtractionMigrationSeed } from './outbound/seed/conversation-memory-extraction-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ConversationEntity, TaskEntity, ProjectEntity]), ToolsModule],
@@ -25,6 +26,7 @@ import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.
     CreateConversationUseCase,
     UpdateConversationUseCase,
     DeleteConversationUseCase,
+    ConversationMemoryExtractionMigrationSeed,
   ],
   exports: [ConversationRepository, CreateConversationUseCase, QueryConversationsUseCase, QueryConversationByIdUseCase, UpdateConversationUseCase],
 })

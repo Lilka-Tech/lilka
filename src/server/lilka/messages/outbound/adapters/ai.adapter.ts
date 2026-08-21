@@ -656,6 +656,7 @@ export class AiAdapter implements AiContract {
   private formatReviewComment(part: Extract<ParsedUserPrompt, { type: 'review-comment' }>): string {
     return [
       'Comentário de revisão anexado:',
+      ...(part.repositoryId ? [`Repositório: ${part.repositoryRelativePath || part.repositoryId} (${part.repositoryId})`] : []),
       `Arquivo: ${part.filePath}`,
       `Linha: ${part.line} (${part.side})`,
       `Revisão: ${part.revisionId}`,

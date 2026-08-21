@@ -77,6 +77,40 @@ export class WorkspaceGitService {
     return { path, branch };
   }
 
+  /** Creates or reopens a Lilka-managed worktree at an explicitly owned path. */
+  async createManagedWorktree(repositoryPath: string, targetPath: string, branch: string, baseSha: string): Promise<{ path: string; branch: string }> {
+    await mkdir(dirname(targetPath), { recursive: true });
+    const registered = await this.registeredWorktreeBranch(repositoryPath, targetPath);
+    if (registered) {
+      if (registered !== branch) throw new Error(`Managed worktree ${targetPath} is registered for unexpected branch ${registered}.`);
+      try {
+        await stat(targetPath);
+        return { path: targetPath, branch };
+      } catch {
+        await this.bash.runBashWithArgs('git', ['worktree', 'prune'], undefined, undefined, repositoryPath);
+      }
+    }
+
+    try {
+      await stat(targetPath);
+      throw new Error(`Managed worktree path already exists and is not registered: ${targetPath}`);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+
+    try {
+      await this.bash.runBashWithArgs('git', ['worktree', 'add', targetPath, '-b', branch, baseSha], undefined, undefined, repositoryPath);
+    } catch (error) {
+      if (!/already exists/i.test(error instanceof Error ? error.message : String(error))) throw error;
+      const existingSha = await this.resolveCommit(repositoryPath, branch);
+      if (existingSha !== baseSha) {
+        throw new Error(`Managed branch ${branch} already exists at ${existingSha}, expected ${baseSha}; it was preserved for recovery.`);
+      }
+      await this.bash.runBashWithArgs('git', ['worktree', 'add', targetPath, branch], undefined, undefined, repositoryPath);
+    }
+    return { path: targetPath, branch };
+  }
+
   /**
    * Captures safe local edits on top of baseSha without touching the user's
    * index, worktree, branch or refs. Ignored files never enter the candidate

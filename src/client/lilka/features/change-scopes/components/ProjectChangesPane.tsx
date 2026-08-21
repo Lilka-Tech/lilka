@@ -22,6 +22,10 @@ export function ProjectChangesPane({ projectId, selectedTaskId }: { projectId: s
   }, [scopes, selectedScopeId]);
 
   const diff = trpc.changeScopeRouter.queryChangeScopeDiff.useQuery({ scopeId: selected?.id ?? '' }, { enabled: Boolean(selected?.id), staleTime: 1_000 });
+  const promotion = trpc.workspaceLineageRouter.queryTaskBundlePromotion.useQuery(
+    { taskId: selected?.owner.kind === 'agency_task' ? selected.owner.taskId : '' },
+    { enabled: selected?.owner.kind === 'agency_task', staleTime: 1_000, refetchInterval: selected?.owner.kind === 'agency_task' ? 5_000 : false },
+  );
   const integrate = trpc.changeScopeRouter.integrateNow.useMutation({ onSuccess: () => index.refetch() });
   const defer = trpc.changeScopeRouter.deferIntegration.useMutation({ onSuccess: () => index.refetch() });
   const totalFiles = scopes.reduce((total, scope) => total + scope.fileCount, 0);
@@ -97,6 +101,12 @@ export function ProjectChangesPane({ projectId, selectedTaskId }: { projectId: s
               showHeader={false}
               emptyTitle="Nenhuma alteração neste grupo"
               emptyDescription="O scope está ativo, mas seu snapshot atual não contém mudanças em arquivos."
+              freshness={diff.data?.freshness ?? selected.freshness}
+              repositoryIssues={(diff.data?.repositories ?? []).filter(
+                (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
+                  repository.freshness === 'stale' || repository.freshness === 'failed',
+              )}
+              promotion={promotion.data ?? null}
             />
           </div>
         )}

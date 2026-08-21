@@ -42,11 +42,12 @@ export class MemoryExtractionEvaluatorService {
 
     const conversation = await this.context.queryConversation(conversationId);
     if (!conversation) return { processed: false, changes: [], skippedReason: 'conversation-not-found' };
+    if (!conversation.projectId) return { processed: true, changes: [], skippedReason: 'project-scope-missing' };
 
     const history = await this.context.queryConversationHistory(conversationId);
     if (history.length === 0) return { processed: true, changes: [] };
 
-    const activeScopes = await this.resolveActiveScopes(conversation);
+    const activeScopes = this.resolveActiveScopes(conversation);
     const agentId = this.resolveAgentId(conversation);
     const agencyId = this.resolveAgencyId(conversation);
     const { tools, changes } = this.toolSet.build({
@@ -111,80 +112,29 @@ export class MemoryExtractionEvaluatorService {
       '## Active memory scopes for this extraction',
       formattedScopes,
       '',
-      '## Required behavior',
-      'You are the Lilka Memory Agent, an expert at capturing and replicating durable technical and behavioral knowledge.',
-      '',
-      '### Core Directives',
-      '- **Tone and Style**: ALWAYS write memories in the **third person**, using an objective, declarative, and impersonal tone. (e.g., "The user implemented feature X using library Y", instead of "I think we should use Y").',
-      '- **Factual and Detailed**: Capture specific technical decisions, architectural patterns, exact file paths, shell commands, recurring errors, and precise user preferences. Avoid vague generalizations.',
-      '- **Contextual Explanation**: Each granular memory must explain "what was done", "how it was done", and "why it was decided".',
-      '- **Multi-Level Replication**: When a lesson is learned, it MUST be replicated across ALL active scopes using `create_contextual_memories`. Tailor the content slightly: User (global preferences), Project (local conventions), Agency (workflow/quality), Agent (personality/habits).',
-      '- **No Conversational Noise**: Exclude any chat-specific fluff, greetings, questions, doubts, or transient chatter. If the user asks a question that leads to a decision, record only the decision and its rationale.',
-      '- **Append-Only Mindset**: Granular memories (MemPalace) are append-only logs. Do not delete them unless they are factually incorrect. Consolidation happens later.',
-      '- **Inspect Before Writing**: Use `query_memories` and `query_memory_profiles` to avoid redundant duplicates.',
-      '',
-      '### Constraints',
-      '- Never store secrets, tokens, passwords, private keys, or payment data.',
-      '- Do not modify the agent systemPrompt field directly.',
-      '- Principal profiles are consolidated after granular writes; do not update a principal profile during extraction unless explicitly requested.',
+      '## Execution contract',
+      '- Follow the canonical project-memory curation policy from your system prompt.',
+      `- Read and write only project scope ${MemoryScopeType.PROJECT}/${conversation.projectId}.`,
+      '- Query the current project memories and principal profile before writing.',
+      '- Update the complete principal project profile in this run only when durable project knowledge changed.',
+      '- If nothing durable changed, call `finish_memory_extraction` without mutating memory.',
+      '- Never create or update user, agent, or agency memory in this workflow.',
       '',
       '## Conversation history',
       formattedHistory,
     ].join('\n');
   }
 
-  private async resolveActiveScopes(conversation: MemoryExtractionConversation): Promise<MemoryExtractionScope[]> {
-    const scopes: MemoryExtractionScope[] = [
+  private resolveActiveScopes(conversation: MemoryExtractionConversation): MemoryExtractionScope[] {
+    if (!conversation.projectId) return [];
+    return [
       {
-        scopeType: MemoryScopeType.USER,
-        scopeId: null,
-        label: 'Usuário / global',
-        reason: 'Cross-project user preferences, communication style, daily-use expectations, and durable operating habits.',
-      },
-    ];
-
-    if (conversation.projectId) {
-      scopes.push({
         scopeType: MemoryScopeType.PROJECT,
         scopeId: conversation.projectId,
         label: `Projeto ${conversation.projectId}`,
-        reason: 'Project-specific conventions, decisions, paths, commands, technical context, and recurring project workflow.',
-      });
-    }
-
-    const agencyId = this.resolveAgencyId(conversation);
-    if (agencyId) {
-      scopes.push({
-        scopeType: MemoryScopeType.AGENCY,
-        scopeId: agencyId,
-        label: conversation.targetName ? `Agência ${conversation.targetName}` : `Agência ${agencyId}`,
-        reason: 'Agency workflow rules, execution behavior, step conventions, quality gates, and agency-specific corrections.',
-      });
-
-      const agentIds = await this.context.queryAgencyAgents(agencyId);
-      for (const agentId of agentIds) {
-        scopes.push({
-          scopeType: MemoryScopeType.AGENT,
-          scopeId: agentId,
-          label: `Agente (via Agência) ${agentId}`,
-          reason: 'Agent-specific response style, validation habits, tool-use corrections, failures, and behavior that should follow this agent.',
-        });
-      }
-    }
-
-    const agentId = this.resolveAgentId(conversation);
-    if (agentId) {
-      if (!scopes.find((s) => s.scopeType === MemoryScopeType.AGENT && s.scopeId === agentId)) {
-        scopes.push({
-          scopeType: MemoryScopeType.AGENT,
-          scopeId: agentId,
-          label: conversation.targetName ? `Agente ${conversation.targetName}` : `Agente ${agentId}`,
-          reason: 'Agent-specific response style, validation habits, tool-use corrections, failures, and behavior that should follow this agent.',
-        });
-      }
-    }
-
-    return scopes;
+        reason: 'Project-specific architecture, decisions, paths, commands, constraints, validation rules, and recurring pitfalls.',
+      },
+    ];
   }
 
   private resolveAgentId(conversation: MemoryExtractionConversation): UUID | null {

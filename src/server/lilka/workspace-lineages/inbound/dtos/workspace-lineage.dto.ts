@@ -102,6 +102,27 @@ export namespace WorkspaceLineageDto {
   export const Sessions = z.array(Session);
   export const SetPendingFeedbackInput = z.object({ lineageId: z.uuid(), pending: z.boolean() });
   export const CleanupLineageOutput = z.object({ cleaned: z.boolean(), reason: z.string().optional() }).strict();
+  export const QueryTaskBundlePromotionInput = z.object({ taskId: z.string().min(1) });
+  export const TaskBundlePromotion = z
+    .object({
+      id: z.string(),
+      taskId: z.string(),
+      status: z.enum(['pending', 'running', 'blocked', 'partial', 'failed', 'conflicted', 'complete']),
+      error: z.string().nullable(),
+      completedAt: z.coerce.date().nullable(),
+      updatedAt: z.coerce.date(),
+      members: z.array(
+        z.object({
+          repositoryId: z.string(),
+          repositoryRelativePath: z.string(),
+          status: z.enum(['pending', 'running', 'complete', 'conflicted', 'failed']),
+          error: z.string().nullable(),
+          promotedSha: z.string().nullable(),
+          completedAt: z.coerce.date().nullable(),
+        }),
+      ),
+    })
+    .strict();
 }
 
 export const QueryRevisionByTaskInput = WorkspaceLineageDto.QueryRevisionByTaskInput;
@@ -115,3 +136,5 @@ export const WorkspaceSessionsOutput = WorkspaceLineageDto.Sessions;
 export const SetPendingFeedbackInput = WorkspaceLineageDto.SetPendingFeedbackInput;
 export const WorkspaceLineageSchema = WorkspaceLineageDto.Lineage;
 export const CleanupLineageOutput = WorkspaceLineageDto.CleanupLineageOutput;
+export const QueryTaskBundlePromotionInput = WorkspaceLineageDto.QueryTaskBundlePromotionInput;
+export const TaskBundlePromotionSchema = WorkspaceLineageDto.TaskBundlePromotion;

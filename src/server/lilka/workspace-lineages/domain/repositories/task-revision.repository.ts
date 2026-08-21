@@ -35,9 +35,9 @@ export class TaskRevisionRepository {
     return result;
   }
 
-  async findByExecutionAttempt(taskId: string, executionAttemptId: string): Promise<TaskRevisionEntity | null> {
+  async findByExecutionAttempt(taskId: string, executionAttemptId: string, lineageId?: string): Promise<TaskRevisionEntity | null> {
     this.logger.info(`input=${JSON.stringify({ taskId, executionAttemptId })}`);
-    const result = await this.repository.findOne({ where: { taskId, executionAttemptId } });
+    const result = await this.repository.findOne({ where: { taskId, executionAttemptId, ...(lineageId ? { lineageId } : {}) } });
     this.logger.info(`completed found=${Boolean(result)}`);
     return result;
   }
@@ -47,6 +47,10 @@ export class TaskRevisionRepository {
     const result = await this.repository.find({ where: { lineageId }, order: { createdAt: 'ASC' } });
     this.logger.info(`completed count=${result.length}`);
     return result;
+  }
+
+  async findByRevisionSetId(revisionSetId: string): Promise<TaskRevisionEntity[]> {
+    return this.repository.find({ where: { revisionSetId }, order: { createdAt: 'ASC' } });
   }
 
   async findLatestPromotable(lineageId: string): Promise<TaskRevisionEntity | null> {

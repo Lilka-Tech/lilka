@@ -10,14 +10,30 @@ import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka
 export type CommentKey = string;
 export type CommentsMap = Map<CommentKey, string>;
 export type ReviewCommentContext = {
+  repositoryId?: string;
+  repositoryRelativePath?: string;
+  workspaceRelativePath?: string;
   filePath: string;
   line: number;
   side: 'added' | 'removed' | 'context';
   hunk: string;
 };
 
+export type BundlePromotionStatus = {
+  status: 'pending' | 'running' | 'blocked' | 'partial' | 'failed' | 'conflicted' | 'complete';
+  error: string | null;
+  members: Array<{
+    repositoryId: string;
+    repositoryRelativePath: string;
+    status: 'pending' | 'running' | 'complete' | 'conflicted' | 'failed';
+    error: string | null;
+  }>;
+};
+
 export function makeCommentKey(context: ReviewCommentContext): CommentKey {
-  return JSON.stringify([context.filePath, context.side, context.line, context.hunk]);
+  return context.repositoryId
+    ? JSON.stringify([context.repositoryId, context.filePath, context.side, context.line, context.hunk])
+    : JSON.stringify([context.filePath, context.side, context.line, context.hunk]);
 }
 
 // ─── Props ─────────────────────────────────────────────────────────────────────
@@ -34,6 +50,9 @@ export interface ChangesPanelProps {
   showHeader?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
+  freshness?: 'live' | 'reconciling' | 'stale' | 'failed' | null;
+  repositoryIssues?: Array<{ repositoryRelativePath: string; freshness: 'stale' | 'failed'; statusReason?: string | null }>;
+  promotion?: BundlePromotionStatus | null;
 }
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
@@ -343,6 +362,7 @@ function StatusBadge({ status }: { status: FileChangeStatus }) {
 function DiffLineRow({
   line,
   filePath,
+  reviewIdentity,
   hunk,
   commentKey,
   hasComment,
@@ -356,6 +376,7 @@ function DiffLineRow({
 }: {
   line: DiffLine;
   filePath: string;
+  reviewIdentity?: Pick<ReviewCommentContext, 'repositoryId' | 'repositoryRelativePath' | 'workspaceRelativePath'>;
   hunk: string;
   commentKey: CommentKey;
   hasComment: boolean;
@@ -383,6 +404,7 @@ function DiffLineRow({
   const handleSave = () => {
     if (draft.trim()) {
       onAddComment(commentKey, draft.trim(), {
+        ...reviewIdentity,
         filePath,
         line: lineNum ?? 1,
         side: line.type === '+' ? 'added' : line.type === '-' ? 'removed' : 'context',
@@ -542,6 +564,9 @@ function FileChangeCard({
               const lineNum = line.type === '-' ? line.oldLineNumber : line.newLineNumber;
               const hunkLabel = `@@ -${hunk.oldStart},${hunk.oldCount} +${hunk.newStart},${hunk.newCount} @@`;
               const key = makeCommentKey({
+                repositoryId: entry.repositoryId,
+                repositoryRelativePath: entry.repositoryRelativePath,
+                workspaceRelativePath: entry.workspaceRelativePath,
                 filePath: entry.path,
                 line: lineNum ?? lineIdx,
                 side: line.type === '+' ? 'added' : line.type === '-' ? 'removed' : 'context',
@@ -553,6 +578,11 @@ function FileChangeCard({
                   key={lineIdx}
                   line={line}
                   filePath={entry.path}
+                  reviewIdentity={{
+                    repositoryId: entry.repositoryId,
+                    repositoryRelativePath: entry.repositoryRelativePath,
+                    workspaceRelativePath: entry.workspaceRelativePath,
+                  }}
                   hunk={hunkLabel}
                   commentKey={key}
                   hasComment={comments.has(key)}
@@ -586,10 +616,21 @@ export function ChangesPanel({
   showHeader = true,
   emptyTitle = 'Nenhuma alteração nesta conversa',
   emptyDescription = 'Quando o agente editar arquivos, o diff aparecerá aqui para você revisar.',
+  freshness = null,
+  repositoryIssues = [],
+  promotion = null,
 }: ChangesPanelProps) {
   const [activeCommentKey, setActiveCommentKey] = useState<CommentKey | null>(null);
   const { containerRef } = useAutoScroll([changes.length]);
   const commentCount = comments.size;
+  const repositoryGroups = changes.reduce<Array<{ id: string; label: string; changes: FileChangeEntry[] }>>((groups, change) => {
+    const id = change.repositoryId ?? '__legacy__';
+    const existing = groups.find((group) => group.id === id);
+    if (existing) existing.changes.push(change);
+    else groups.push({ id, label: change.repositoryRelativePath || 'Repositório', changes: [change] });
+    return groups;
+  }, []);
+  const showRepositoryGroups = repositoryGroups.length > 1 || repositoryGroups.some((group) => group.id !== '__legacy__');
 
   useEffect(() => {
     if (!focusedCommentKey) return;
@@ -673,33 +714,171 @@ export function ChangesPanel({
         </div>
       )}
 
+      {promotion && <PromotionStatus promotion={promotion} />}
+
+      {repositoryIssues.length > 0 && (
+        <div role="alert" style={repositoryWarningStyle}>
+          {repositoryIssues.map((repository) => (
+            <div key={`${repository.repositoryRelativePath}:${repository.freshness}`}>
+              <strong>{repository.repositoryRelativePath || 'Repositório'}:</strong>{' '}
+              {repository.freshness === 'failed' ? repository.statusReason || 'não foi possível atualizar o diff' : 'o diff pode estar desatualizado'}
+            </div>
+          ))}
+        </div>
+      )}
+
       {changes.length === 0 ? (
         <div style={emptyWrapStyle}>
           <div style={cleanStateStyle} role="status">
             <div style={cleanStateIconStyle} aria-hidden="true">
               <Icon name="Git" size="sm" />
             </div>
-            <h3 style={cleanStateTitleStyle}>{emptyTitle}</h3>
-            <p style={cleanStateDescriptionStyle}>{emptyDescription}</p>
+            <h3 style={cleanStateTitleStyle}>
+              {freshness === 'reconciling' ? 'Atualizando alterações…' : freshness === 'stale' ? 'Alterações desatualizadas' : emptyTitle}
+            </h3>
+            <p style={cleanStateDescriptionStyle}>
+              {freshness === 'reconciling'
+                ? 'O workspace mudou e um novo snapshot está sendo preparado.'
+                : freshness === 'stale'
+                  ? 'Ainda não foi possível confirmar o estado mais recente dos repositórios.'
+                  : emptyDescription}
+            </p>
           </div>
         </div>
       ) : (
         <section ref={containerRef} style={scrollerStyle} aria-label="Lista de alterações">
-          {changes.map((entry) => (
-            <FileChangeCard
-              key={entry.path}
-              entry={entry}
-              comments={comments}
-              activeCommentKey={activeCommentKey}
-              onStartComment={handleStartComment}
-              onAddComment={handleAddComment}
-              onRemoveComment={onRemoveComment}
-              onCancelComment={handleCancelComment}
-              commentsEnabled={commentsEnabled}
-            />
+          {repositoryGroups.map((group) => (
+            <div key={group.id}>
+              {showRepositoryGroups && (
+                <div style={repositoryHeaderStyle}>
+                  <Icon name="Git" size="sm" />
+                  <span title={group.label}>{group.label || '.'}</span>
+                  <span style={badgeStyle}>{group.changes.length}</span>
+                </div>
+              )}
+              {group.changes.map((entry) => (
+                <FileChangeCard
+                  key={`${entry.repositoryId ?? ''}:${entry.path}`}
+                  entry={entry}
+                  comments={comments}
+                  activeCommentKey={activeCommentKey}
+                  onStartComment={handleStartComment}
+                  onAddComment={handleAddComment}
+                  onRemoveComment={onRemoveComment}
+                  onCancelComment={handleCancelComment}
+                  commentsEnabled={commentsEnabled}
+                />
+              ))}
+            </div>
           ))}
         </section>
       )}
     </div>
   );
 }
+
+function PromotionStatus({ promotion }: { promotion: BundlePromotionStatus }) {
+  const label = promotionLabel(promotion.status);
+  const tone = promotionTone(promotion.status);
+  return (
+    <details style={promotionRootStyle} open={promotion.status === 'blocked' || promotion.status === 'failed' || promotion.status === 'conflicted'}>
+      <summary style={promotionSummaryStyle}>
+        <span aria-hidden="true" style={{ ...promotionDotStyle, background: tone }} />
+        <span style={{ flex: 1 }}>Integração multi-repo</span>
+        <span style={{ ...promotionBadgeStyle, color: tone, background: `color-mix(in oklab, ${tone} 12%, transparent)` }}>{label}</span>
+      </summary>
+      <div style={promotionMembersStyle}>
+        {promotion.error && <p style={promotionErrorStyle}>{promotion.error}</p>}
+        {promotion.members.map((member) => (
+          <div key={member.repositoryId} style={promotionMemberStyle}>
+            <span title={member.repositoryRelativePath} style={promotionPathStyle}>
+              {member.repositoryRelativePath || '.'}
+            </span>
+            <span style={{ color: promotionTone(member.status), fontWeight: 600 }}>{promotionLabel(member.status)}</span>
+            {member.error && <span style={promotionMemberErrorStyle}>{member.error}</span>}
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function promotionLabel(status: BundlePromotionStatus['status'] | BundlePromotionStatus['members'][number]['status']) {
+  if (status === 'running') return 'Integrando';
+  if (status === 'blocked') return 'Bloqueada';
+  if (status === 'partial') return 'Parcial';
+  if (status === 'failed') return 'Falhou';
+  if (status === 'conflicted') return 'Conflito';
+  if (status === 'complete') return 'Concluída';
+  return 'Pendente';
+}
+
+function promotionTone(status: BundlePromotionStatus['status'] | BundlePromotionStatus['members'][number]['status']) {
+  if (status === 'complete') return 'var(--lk-ok)';
+  if (status === 'failed' || status === 'conflicted') return 'var(--lk-err)';
+  return 'var(--lk-run)';
+}
+
+const repositoryHeaderStyle: CSSProperties = {
+  position: 'sticky',
+  top: 0,
+  zIndex: 1,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 7,
+  minHeight: 32,
+  padding: '6px 14px',
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg-2)',
+  fontSize: 11.5,
+  fontWeight: 600,
+};
+const promotionRootStyle: CSSProperties = {
+  flexShrink: 0,
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-panel)',
+};
+const promotionSummaryStyle: CSSProperties = {
+  minHeight: 36,
+  padding: '7px 14px',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  color: 'var(--lk-fg-2)',
+  fontSize: 11.5,
+  fontWeight: 600,
+  cursor: 'pointer',
+};
+const promotionDotStyle: CSSProperties = { width: 7, height: 7, borderRadius: 999, flexShrink: 0 };
+const promotionBadgeStyle: CSSProperties = { padding: '2px 7px', borderRadius: 999, fontSize: 10.5, fontWeight: 650 };
+const promotionMembersStyle: CSSProperties = { padding: '0 14px 8px 29px', display: 'grid', gap: 5 };
+const promotionMemberStyle: CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 };
+const promotionPathStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  color: 'var(--lk-fg-2)',
+  fontFamily: 'var(--lk-ff-mono)',
+};
+const promotionErrorStyle: CSSProperties = { margin: 0, color: 'var(--lk-err)', fontSize: 10.5 };
+const promotionMemberErrorStyle: CSSProperties = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  maxWidth: '45%',
+  color: 'var(--lk-fg-3)',
+};
+
+const repositoryWarningStyle: CSSProperties = {
+  flexShrink: 0,
+  display: 'grid',
+  gap: 3,
+  padding: '8px 12px',
+  borderBottom: '1px solid color-mix(in oklab, var(--lk-warning) 35%, var(--lk-border))',
+  background: 'color-mix(in oklab, var(--lk-warning) 9%, var(--lk-bg-2))',
+  color: 'var(--lk-fg-2)',
+  fontSize: 11,
+};

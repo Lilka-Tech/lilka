@@ -1,13 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
+import { WorkspaceBundleRepository } from '@/server/lilka/workspace-lineages/domain/repositories/workspace-bundle.repository';
+import { CompositeWorkspaceFilesService } from '@/server/lilka/workspace-lineages/domain/services/composite-workspace-files.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import { ChangeScopeEntity } from '../entities/change-scope.entity';
+import { ChangeScopeRepositoryEntity } from '../entities/change-scope-repository.entity';
 import { WorkspaceLeaseEntity } from '../entities/workspace-lease.entity';
 import { ChangeScopeEventType, ChangeScopeFreshness, ChangeScopeOwnerKind, ChangeScopeStatus, WorkspaceLeaseMode } from '../enums/change-scope.enum';
 import { ChangeScopeRepository } from '../repositories/change-scope.repository';
+import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-repository.repository';
 import { WorkspaceLeaseRepository } from '../repositories/workspace-lease.repository';
 import { ChangeScopeEventService } from './change-scope-event.service';
 
@@ -23,10 +27,13 @@ export class ChangeScopeService {
   constructor(
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     private readonly scopes: ChangeScopeRepository,
+    private readonly scopeRepositories: ChangeScopeRepositoryRepository,
     private readonly leases: WorkspaceLeaseRepository,
     @InjectRepository(WorkspaceLineageEntity) private readonly lineages: Repository<WorkspaceLineageEntity>,
     private readonly workspaceLineages: WorkspaceLineageService,
     private readonly events: ChangeScopeEventService,
+    @Optional() private readonly workspaceBundles?: WorkspaceBundleRepository,
+    @Optional() private readonly workspaceFiles?: CompositeWorkspaceFilesService,
   ) {}
 
   async ensureAgencyTaskScope(taskId: string): Promise<ChangeScopeEntity> {
@@ -103,6 +110,52 @@ export class ChangeScopeService {
     return updated;
   }
 
+  /** Registers one immutable repository identity under a logical task/run scope. */
+  async attachRepositoryWorkspace(
+    scopeId: string,
+    input: Pick<ChangeScopeRepositoryEntity, 'repositoryId' | 'repositoryRelativePath' | 'repositoryPath' | 'workspacePath' | 'destinationBranch' | 'baseSha'> &
+      Partial<
+        Pick<ChangeScopeRepositoryEntity, 'workspaceBundleId' | 'lineageId' | 'workspaceSessionId' | 'headSha' | 'status' | 'freshness' | 'statusReason'>
+      >,
+  ): Promise<ChangeScopeRepositoryEntity> {
+    await this.requireScope(scopeId);
+    const existing = await this.scopeRepositories.findByScopeAndRepository(scopeId, input.repositoryId);
+    if (existing) {
+      const updated = await this.scopeRepositories.update(existing.id, input);
+      if (!updated) throw new Error(`Repository scope ${existing.id} disappeared while attaching workspace.`);
+      return updated;
+    }
+    return this.scopeRepositories.create({
+      ...input,
+      scopeId,
+      headSha: input.headSha ?? input.baseSha,
+      status: input.status ?? ChangeScopeStatus.ACTIVE,
+      freshness: input.freshness ?? ChangeScopeFreshness.RECONCILING,
+    });
+  }
+
+  async markRepositoryFilesystemChanged(
+    scopeId: string,
+    repositoryId: string,
+    changedPaths: string[],
+    observedAt = new Date(),
+  ): Promise<ChangeScopeRepositoryEntity> {
+    const repository = await this.scopeRepositories.findByScopeAndRepository(scopeId, repositoryId);
+    if (!repository) throw new Error(`Repository ${repositoryId} is not attached to change scope ${scopeId}.`);
+    const updated = await this.scopeRepositories.recordFilesystemChange(repository.id, {
+      freshness: ChangeScopeFreshness.RECONCILING,
+      status: ChangeScopeStatus.ACTIVE,
+      statusReason: null,
+    });
+    if (!updated) throw new Error(`Repository scope ${repository.id} disappeared while recording filesystem changes.`);
+    await this.recordScopeFilesystemChanged(
+      scopeId,
+      changedPaths.map((changedPath) => `${repository.repositoryRelativePath}/${changedPath}`.replace(/^\.\//u, '')),
+      observedAt,
+    );
+    return updated;
+  }
+
   async openLease(input: {
     scopeId: string;
     executionId: string;
@@ -159,6 +212,37 @@ export class ChangeScopeService {
   }
 
   async markFilesystemChanged(scopeId: string, changedPaths: string[], observedAt = new Date()): Promise<ChangeScopeEntity> {
+    const repositories = await this.scopeRepositories.findByScopeId(scopeId);
+    if (repositories.length) {
+      const normalizedPaths = changedPaths.map((changedPath) => changedPath.replaceAll('\\', '/').replace(/^\.\//u, ''));
+      const gitPrefixes = repositories
+        .filter((repository) => repository.repositoryId !== '__workspace_files__')
+        .map((repository) => repository.repositoryRelativePath.replaceAll('\\', '/').replace(/^\.\/?$/u, ''))
+        .filter(Boolean);
+      const affected =
+        normalizedPaths.length === 0
+          ? repositories
+          : repositories.filter((repository) => {
+              if (repository.repositoryId === '__workspace_files__') {
+                return normalizedPaths.some((changedPath) => !gitPrefixes.some((prefix) => changedPath === prefix || changedPath.startsWith(`${prefix}/`)));
+              }
+              const prefix = repository.repositoryRelativePath.replaceAll('\\', '/').replace(/^\.\/?$/u, '');
+              return prefix.length > 0 && normalizedPaths.some((changedPath) => changedPath === prefix || changedPath.startsWith(`${prefix}/`));
+            });
+      await Promise.all(
+        affected.map((repository) =>
+          this.scopeRepositories.recordFilesystemChange(repository.id, {
+            freshness: ChangeScopeFreshness.RECONCILING,
+            status: ChangeScopeStatus.ACTIVE,
+            statusReason: null,
+          }),
+        ),
+      );
+    }
+    return this.recordScopeFilesystemChanged(scopeId, changedPaths, observedAt);
+  }
+
+  private async recordScopeFilesystemChanged(scopeId: string, changedPaths: string[], observedAt: Date): Promise<ChangeScopeEntity> {
     const scope = await this.requireScope(scopeId);
     const updated = await this.scopes.recordFilesystemChange(scopeId, {
       freshness: ChangeScopeFreshness.RECONCILING,
@@ -236,21 +320,41 @@ export class ChangeScopeService {
       occurredAt: now,
     });
     try {
-      const result = await this.workspaceLineages.integrateNow(scope.legacyLineageId);
-      const status = result.promoted ? ChangeScopeStatus.INTEGRATED : ChangeScopeStatus.CONFLICTED;
+      const repositoryScopes = await this.scopeRepositories.findByScopeId(scopeId);
+      const lineageIds = [...new Set(repositoryScopes.map((repository) => repository.lineageId).filter((value): value is string => Boolean(value)))];
+      if (!lineageIds.includes(scope.legacyLineageId)) lineageIds.unshift(scope.legacyLineageId);
+      const results: Awaited<ReturnType<WorkspaceLineageService['integrateNow']>>[] = [];
+      // A composite manual integration is one recoverable operation. Keep every
+      // worktree until all repository refs and workspace files have succeeded;
+      // a retry can then reconcile already-promoted revisions idempotently.
+      for (const lineageId of lineageIds) results.push(await this.workspaceLineages.integrateNow(lineageId, { cleanup: false }));
+      const failed = results.find((result) => !result.promoted);
+      const result = failed ?? results[0];
+      if (!result) throw new Error(`Change scope ${scopeId} has no repository revisions to integrate.`);
+      if (!failed) {
+        const workspaceBundleId = repositoryScopes.find((repository) => repository.workspaceBundleId)?.workspaceBundleId;
+        const synthetic = repositoryScopes.find((repository) => repository.repositoryId === '__workspace_files__');
+        if (workspaceBundleId && synthetic && this.workspaceBundles && this.workspaceFiles) {
+          const bundle = await this.workspaceBundles.findById(workspaceBundleId);
+          if (!bundle?.activeCompositeRootPath) throw new Error(`Workspace bundle ${workspaceBundleId} has no active composite root.`);
+          await this.workspaceFiles.promote({ projectRoot: bundle.sourceRootPath, workspaceRoot: bundle.activeCompositeRootPath });
+        }
+        for (const lineageId of lineageIds) await this.workspaceLineages.cleanupLineage(lineageId);
+      }
+      const status = !failed ? ChangeScopeStatus.INTEGRATED : ChangeScopeStatus.CONFLICTED;
       await this.scopes.update(scopeId, {
         status,
-        statusReason: result.error ?? null,
-        integratedSnapshotId: result.promoted ? scope.latestSnapshotId : null,
-        integratedAt: result.promoted ? new Date() : null,
+        statusReason: failed?.error ?? null,
+        integratedSnapshotId: !failed ? scope.latestSnapshotId : null,
+        integratedAt: !failed ? new Date() : null,
         integrationEligibleAt: null,
       });
       await this.events.publish({
         projectId: scope.projectId,
         scopeId,
-        type: result.promoted ? ChangeScopeEventType.INTEGRATION_COMPLETED : ChangeScopeEventType.INTEGRATION_CONFLICTED,
+        type: !failed ? ChangeScopeEventType.INTEGRATION_COMPLETED : ChangeScopeEventType.INTEGRATION_CONFLICTED,
         idempotencyKey: `integration-result:${scopeId}:${result.revision.id}`,
-        payload: { promoted: result.promoted, revisionId: result.revision.id, error: result.error ?? null },
+        payload: { promoted: !failed, revisionId: result.revision.id, error: failed?.error ?? null, memberCount: results.length },
       });
       return result;
     } catch (error) {

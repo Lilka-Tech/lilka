@@ -6,6 +6,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { MemoryExplainerCard } from '@/client/lilka/features/memories/components/MemoryExplainerCard';
 import { MemoryInjectionPreview } from '@/client/lilka/features/memories/components/MemoryInjectionPreview';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
+import { MemoryTriggerInfoCard } from '@/client/lilka/features/memories/components/MemoryTriggerInfoCard';
 import { describeMemoryContentSummary } from '@/client/lilka/features/memories/memoryUiShared';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
@@ -137,7 +138,7 @@ export function ProjectMemoriesSection() {
         <EmptyState
           icon="DB"
           title="MemPalace vazio neste projeto"
-          description="As memórias surgem após conversas com agentes. O Memory Manager extrai fatos e consolida a memória principal conforme o agendamento em Triggers."
+          description="Ao concluir uma conversa ou tarefa, o Memory Manager analisa o histórico em segundo plano. Se houver conhecimento durável, ele cria ou atualiza a memória principal deste projeto."
           density="inline"
           role="note"
           actions={[
@@ -147,6 +148,7 @@ export function ProjectMemoriesSection() {
         />
       )}
 
+      <MemoryTriggerInfoCard />
       <MemoryExplainerCard compact focus="project" />
       <MemoryInjectionPreview projectId={projectId} title="O que os agentes recebem neste projeto" />
       <MemoryScopeDetail scopeType={MemoryScopeType.PROJECT} scopeId={projectId} ready={Boolean(projectId)} showInjectionPreview={false} />

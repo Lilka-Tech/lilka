@@ -67,6 +67,9 @@ export const BuildMemoryContextSchema = z.object({
   query: z.string().optional(),
 });
 
+export const RetryProjectMemoryExtractionSchema = z.object({ projectId: z.uuid() });
+export const RetryProjectMemoryExtractionResponseSchema = z.object({ scheduledCount: z.number().int().nonnegative() });
+
 export const MemoryResponseSchema = z.object({
   id: z.uuid(),
   scopeType: z.enum(MemoryScopeType),
@@ -122,6 +125,7 @@ export type CreateMemoryInput = z.infer<typeof CreateMemorySchema>;
 export type UpdateMemoryInput = z.infer<typeof UpdateMemorySchema>;
 export type UpsertMemoryProfileInput = z.infer<typeof UpsertMemoryProfileSchema>;
 export type BuildMemoryContextInput = z.infer<typeof BuildMemoryContextSchema>;
+export type RetryProjectMemoryExtractionInput = z.infer<typeof RetryProjectMemoryExtractionSchema>;
 export type MemoryResponse = z.infer<typeof MemoryResponseSchema>;
 export type MemoryProfileResponse = z.infer<typeof MemoryProfileResponseSchema>;
 export type MemoryScopeSettingResponse = z.infer<typeof MemoryScopeSettingResponseSchema>;

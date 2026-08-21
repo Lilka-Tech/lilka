@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { ChangeSnapshotEntity } from '../entities/change-snapshot.entity';
 
 @Injectable()
@@ -12,11 +12,19 @@ export class ChangeSnapshotRepository {
   }
 
   findByScopeAndVersion(scopeId: string, version: number): Promise<ChangeSnapshotEntity | null> {
-    return this.repository.findOne({ where: { scopeId, version } });
+    return this.repository.findOne({ where: { scopeId, repositoryScopeId: IsNull(), version } });
+  }
+
+  findByRepositoryAndVersion(repositoryScopeId: string, version: number): Promise<ChangeSnapshotEntity | null> {
+    return this.repository.findOne({ where: { repositoryScopeId, version } });
   }
 
   findLatestByScopeId(scopeId: string): Promise<ChangeSnapshotEntity | null> {
-    return this.repository.findOne({ where: { scopeId }, order: { version: 'DESC' } });
+    return this.repository.findOne({ where: { scopeId, repositoryScopeId: IsNull() }, order: { version: 'DESC' } });
+  }
+
+  findLatestByRepositoryId(repositoryScopeId: string): Promise<ChangeSnapshotEntity | null> {
+    return this.repository.findOne({ where: { repositoryScopeId }, order: { version: 'DESC' } });
   }
 
   create(input: Partial<ChangeSnapshotEntity>): Promise<ChangeSnapshotEntity> {

@@ -20,6 +20,7 @@ import { MemoryRepository } from './domain/repositories/memory.repository';
 import { MemoryConsolidationEvaluatorService } from './domain/services/memory-consolidation-evaluator.service';
 import { MemoryContextService } from './domain/services/memory-context.service';
 import { MemoryExtractionEvaluatorService } from './domain/services/memory-extraction-evaluator.service';
+import { ProjectMemoryExtractionCoordinatorService } from './domain/services/project-memory-extraction-coordinator.service';
 import { BuildMemoryContextUseCase } from './domain/use-cases/build-memory-context.use-case';
 import { CreateMemoryUseCase } from './domain/use-cases/create-memory.use-case';
 import { QueryMemoriesUseCase } from './domain/use-cases/query-memories.use-case';
@@ -52,6 +53,7 @@ import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notif
     MemoryContextService,
     MemoryConsolidationEvaluatorService,
     MemoryExtractionEvaluatorService,
+    ProjectMemoryExtractionCoordinatorService,
     QueryMemoryScopeSettingsUseCase,
     UpdateMemoryScopeSettingUseCase,
     QueryMemoryProfilesUseCase,
@@ -76,6 +78,7 @@ import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notif
     UpsertMemoryProfileUseCase,
     MemoryManagementConfigContract,
     MemoryManagementAiContract,
+    ProjectMemoryExtractionCoordinatorService,
   ],
 })
 export class MemoriesModule {}

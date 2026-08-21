@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { discoverGitRepositories, invalidateGitRepositoryDiscoveryCache } from '@/server/lilka/git-status/outbound/helpers/git-repo-discovery.helper';
+
+const execFileAsync = promisify(execFile);
+
+async function initializeRepository(repositoryPath: string): Promise<void> {
+  await mkdir(repositoryPath, { recursive: true });
+  await execFileAsync('git', ['init'], { cwd: repositoryPath });
+}
 
 describe('discoverGitRepositories caching', () => {
   let workspaceRoot: string;
@@ -18,21 +27,26 @@ describe('discoverGitRepositories caching', () => {
   });
 
   test('discovers a repo at the workspace root', async () => {
-    await mkdir(join(workspaceRoot, '.git'));
+    await initializeRepository(workspaceRoot);
 
     const repos = await discoverGitRepositories(workspaceRoot);
     expect(repos).toHaveLength(1);
   });
 
+  test('does not treat an arbitrary .git entry as a valid repository', async () => {
+    await mkdir(join(workspaceRoot, 'broken', '.git'), { recursive: true });
+
+    expect(await discoverGitRepositories(workspaceRoot)).toEqual([]);
+  });
+
   test('serves a cached result on the second call instead of re-walking the tree', async () => {
-    await mkdir(join(workspaceRoot, '.git'));
+    await initializeRepository(workspaceRoot);
 
     const first = await discoverGitRepositories(workspaceRoot);
 
     // A repo created after the first discovery must NOT show up while the cache is warm —
     // this is exactly what proves the second call did not re-walk the filesystem tree.
-    await mkdir(join(workspaceRoot, 'nested-pkg'));
-    await mkdir(join(workspaceRoot, 'nested-pkg', '.git'));
+    await initializeRepository(join(workspaceRoot, 'nested-pkg'));
 
     const second = await discoverGitRepositories(workspaceRoot);
     expect(second).toEqual(first);
@@ -40,11 +54,10 @@ describe('discoverGitRepositories caching', () => {
   });
 
   test('re-walks the tree again after the cache is explicitly invalidated', async () => {
-    await mkdir(join(workspaceRoot, '.git'));
+    await initializeRepository(join(workspaceRoot, 'first-pkg'));
     await discoverGitRepositories(workspaceRoot);
 
-    await mkdir(join(workspaceRoot, 'nested-pkg'));
-    await mkdir(join(workspaceRoot, 'nested-pkg', '.git'));
+    await initializeRepository(join(workspaceRoot, 'second-pkg'));
 
     await invalidateGitRepositoryDiscoveryCache(workspaceRoot);
 
@@ -52,10 +65,20 @@ describe('discoverGitRepositories caching', () => {
     expect(afterInvalidate).toHaveLength(2);
   });
 
+  test('stops descending after a repository root so nested repos and submodules remain owned by it', async () => {
+    await initializeRepository(join(workspaceRoot, 'parent'));
+    await initializeRepository(join(workspaceRoot, 'parent', 'nested'));
+
+    const repositories = await discoverGitRepositories(workspaceRoot);
+
+    expect(repositories).toHaveLength(1);
+    expect(repositories[0]).toEndWith('/parent');
+  });
+
   test('keeps separate cache entries per workspace root', async () => {
     const otherRoot = await mkdtemp(join(tmpdir(), 'lilka-git-discovery-other-'));
     try {
-      await mkdir(join(workspaceRoot, '.git'));
+      await initializeRepository(workspaceRoot);
       // otherRoot has no .git — should discover zero repos, independent of workspaceRoot's cache.
 
       const reposA = await discoverGitRepositories(workspaceRoot);

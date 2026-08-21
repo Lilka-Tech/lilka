@@ -4,13 +4,24 @@ import { WorkspaceLineageStatus } from '../enums/workspace-lineage.enum';
 @Entity()
 @Index(['projectId', 'repositoryPath'])
 @Index(['repositoryPath', 'destinationBranch'])
-@Index(['rootConversationId'], { unique: true, where: 'rootConversationId IS NOT NULL' })
+@Index(['workspaceBundleId', 'repositoryRelativePath'], { unique: true, where: 'workspaceBundleId IS NOT NULL' })
 export class WorkspaceLineageEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ nullable: true })
   projectId?: string | null;
+
+  @Column({ nullable: true })
+  workspaceBundleId?: string | null;
+
+  /** Stable path of this repository relative to the bundle source root. */
+  @Column('text', { nullable: true })
+  repositoryRelativePath?: string | null;
+
+  /** Stable member identity; independent from mutable filesystem paths. */
+  @Column('text', { nullable: true })
+  repositoryId?: string | null;
 
   @Column('text')
   repositoryPath!: string;

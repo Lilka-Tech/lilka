@@ -7,7 +7,17 @@ import { ChangeSnapshotService } from '@/server/lilka/change-scopes/domain/servi
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
-import { TaskRevisionExecutionStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import type { TaskRevisionEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision.entity';
+import { TaskRevisionExecutionStatus, TaskRevisionSetStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import { TaskRevisionRepository } from '@/server/lilka/workspace-lineages/domain/repositories/task-revision.repository';
+import { TaskRevisionSetRepository } from '@/server/lilka/workspace-lineages/domain/repositories/task-revision-set.repository';
+import { WorkspaceBundleRepository } from '@/server/lilka/workspace-lineages/domain/repositories/workspace-bundle.repository';
+import { WorkspaceLineageRepository } from '@/server/lilka/workspace-lineages/domain/repositories/workspace-lineage.repository';
+import {
+  CompositeWorkspaceFilesService,
+  type CompositeWorkspaceFilesState,
+} from '@/server/lilka/workspace-lineages/domain/services/composite-workspace-files.service';
+import { WorkspaceBundlePromotionService } from '@/server/lilka/workspace-lineages/domain/services/workspace-bundle-promotion.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import { WorkspaceSessionGitQueueService } from '@/server/lilka/workspace-lineages/domain/services/workspace-session-git-queue.service';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
@@ -47,6 +57,19 @@ type WorktreeExecutionInfo = {
   sessionId?: string;
   baseSha?: string;
   scopeId?: string;
+  bundleId?: string;
+  members?: Array<{
+    repositoryId: string;
+    repositoryRelativePath: string;
+    repoPath: string;
+    path: string;
+    branch: string;
+    baseBranch: string;
+    baseSha: string;
+    lineageId: string;
+    sessionId?: string;
+  }>;
+  workspaceFiles?: CompositeWorkspaceFilesState;
 };
 
 @Injectable()
@@ -76,6 +99,12 @@ export class ExecuteTaskUseCase {
     @Optional() private readonly changeScopes?: ChangeScopeService,
     @Optional() private readonly changeSnapshots?: ChangeSnapshotService,
     @Optional() private readonly changeScopeTracking?: ChangeScopeLiveTrackingService,
+    @Optional() private readonly workspaceBundles?: WorkspaceBundleRepository,
+    @Optional() private readonly workspaceLineageRepository?: WorkspaceLineageRepository,
+    @Optional() private readonly taskRevisionSets?: TaskRevisionSetRepository,
+    @Optional() private readonly taskRevisionRepository?: TaskRevisionRepository,
+    @Optional() private readonly workspaceBundlePromotions?: WorkspaceBundlePromotionService,
+    @Optional() private readonly compositeWorkspaceFiles?: CompositeWorkspaceFilesService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -172,6 +201,11 @@ export class ExecuteTaskUseCase {
       if (worktreeInfo?.scopeId) {
         await this.changeScopeTracking?.stop(worktreeInfo.scopeId, runnerId, false).catch(() => undefined);
         if (rootLeaseOpened) await this.changeScopes?.closeLease(worktreeInfo.scopeId, task.id, runnerId).catch(() => undefined);
+      }
+      if (worktreeInfo?.bundleId && worktreeInfo.members && this.workspaceLineageRepository) {
+        await Promise.all(worktreeInfo.members.map((member) => this.workspaceLineageRepository?.releaseContinuation(member.lineageId, task.id))).catch(
+          () => undefined,
+        );
       }
       this.abortRegistry.unregister(task.id);
       stopLeaseHeartbeat();
@@ -611,6 +645,10 @@ export class ExecuteTaskUseCase {
 
   private async prepareWorktree(task: TaskEntity): Promise<WorktreeExecutionInfo | null> {
     if (!task.useWorktree) return null;
+    if (task.workspaceBundleId && this.workspaceBundles) {
+      const bundle = await this.workspaceBundles.findById(task.workspaceBundleId);
+      if (bundle && bundle.schemaVersion > 0) return this.prepareCompositeWorkspace(task);
+    }
     if (!this.gitWorktreeService) {
       throw new Error(`Task ${task.id} has useWorktree enabled, but GitWorktreeService is not available.`);
     }
@@ -683,6 +721,114 @@ export class ExecuteTaskUseCase {
     };
   }
 
+  private async prepareCompositeWorkspace(task: TaskEntity): Promise<WorktreeExecutionInfo> {
+    if (!this.workspaceBundles || !this.workspaceLineageRepository)
+      throw new Error(`Task ${task.id} references a workspace bundle, but composite workspace services are unavailable.`);
+    const bundle = await this.workspaceBundles.findById(task.workspaceBundleId as string);
+    if (!bundle?.activeCompositeRootPath) throw new Error(`Workspace bundle ${task.workspaceBundleId} has no active composite root.`);
+    const lineages = await this.workspaceLineageRepository.findByBundleId(bundle.id);
+    if (lineages.length === 0) throw new Error(`Workspace bundle ${bundle.id} has no repository lineages.`);
+    const members = lineages.map((lineage) => {
+      if (!lineage.activeWorktreePath || !lineage.activeBranch) throw new Error(`Workspace lineage ${lineage.id} has no active worktree.`);
+      return {
+        repositoryId: lineage.repositoryId ?? lineage.id,
+        repositoryRelativePath: lineage.repositoryRelativePath ?? '.',
+        repoPath: lineage.repositoryPath,
+        path: lineage.activeWorktreePath,
+        branch: lineage.activeBranch,
+        baseBranch: lineage.destinationBranch,
+        baseSha: lineage.continuationHeadSha || lineage.baseSha,
+        lineageId: lineage.id,
+        sessionId: lineage.activeSessionId ?? undefined,
+      };
+    });
+    const primary = members[0];
+    if (!primary) throw new Error(`Workspace bundle ${bundle.id} has no primary repository.`);
+    const workspaceFiles = await this.compositeWorkspaceFiles?.prepare({
+      projectRoot: bundle.sourceRootPath,
+      workspaceRoot: bundle.activeCompositeRootPath,
+      repositoryRelativePaths: members.map((member) => member.repositoryRelativePath),
+    });
+    await this.repo.update({
+      id: task.id,
+      worktreeBranch: primary.branch,
+      worktreePath: bundle.activeCompositeRootPath,
+      workspaceBundleId: bundle.id,
+      workspaceLineageId: primary.lineageId,
+      workspaceBaseSha: primary.baseSha,
+    });
+    const scope =
+      task.agencyId && task.projectId && this.changeScopes
+        ? await this.changeScopes.attachTaskWorkspace({
+            taskId: task.id,
+            projectId: task.projectId,
+            repositoryPath: primary.repoPath,
+            destinationBranch: primary.baseBranch,
+            baseSha: primary.baseSha,
+            headSha: primary.baseSha,
+            workspacePath: bundle.activeCompositeRootPath,
+            legacyLineageId: primary.lineageId,
+          })
+        : null;
+    if (scope && this.changeScopes) {
+      for (const member of members) {
+        await this.changeScopes.attachRepositoryWorkspace(scope.id, {
+          repositoryId: member.repositoryId,
+          repositoryRelativePath: member.repositoryRelativePath,
+          repositoryPath: member.repoPath,
+          workspacePath: member.path,
+          workspaceBundleId: bundle.id,
+          lineageId: member.lineageId,
+          workspaceSessionId: member.sessionId ?? null,
+          destinationBranch: member.baseBranch,
+          baseSha: member.baseSha,
+          headSha: member.baseSha,
+        });
+      }
+      if (workspaceFiles) {
+        await this.changeScopes.attachRepositoryWorkspace(scope.id, {
+          ...workspaceFiles,
+          workspaceBundleId: bundle.id,
+          lineageId: null,
+          workspaceSessionId: null,
+          headSha: workspaceFiles.baseSha,
+        });
+      }
+    }
+    await this.traceSafely(task.id, () =>
+      this.executionTraces?.appendTaskEvent(task.id, {
+        type: 'workspace.created',
+        source: 'workspace',
+        payload: { bundleId: bundle.id, worktreePath: bundle.activeCompositeRootPath, repositories: members.length },
+      }),
+    );
+    const claimed: string[] = [];
+    try {
+      for (const member of members) {
+        if (!(await this.workspaceLineageRepository.claimContinuation(member.lineageId, task.id))) {
+          throw new Error(`Composite workspace ${bundle.id} is already in use by another task.`);
+        }
+        claimed.push(member.lineageId);
+      }
+    } catch (error) {
+      await Promise.all(claimed.map((lineageId) => this.workspaceLineageRepository?.releaseContinuation(lineageId, task.id)));
+      throw error;
+    }
+    return {
+      path: bundle.activeCompositeRootPath,
+      branch: primary.branch,
+      repoPath: bundle.sourceRootPath,
+      baseBranch: primary.baseBranch,
+      lineageId: primary.lineageId,
+      sessionId: primary.sessionId,
+      baseSha: primary.baseSha,
+      scopeId: scope?.id,
+      bundleId: bundle.id,
+      members,
+      workspaceFiles,
+    };
+  }
+
   private async traceSafely(taskId: string, operation: () => Promise<unknown> | undefined): Promise<void> {
     try {
       await operation();
@@ -715,12 +861,169 @@ export class ExecuteTaskUseCase {
       usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
     },
   ): Promise<{ outputSuffix: string; agentFinalReport: string; worktreeHeadSha: string; worktreePersistedAt: Date; taskRevisionId: string | null }> {
+    if (worktreeInfo.bundleId && worktreeInfo.members?.length) {
+      await this.refreshCompositeMembers(worktreeInfo);
+      const operation = () => this.finalizeCompositeWorkspace(task, worktreeInfo, input);
+      return this.workspaceGitQueue
+        ? this.workspaceGitQueue.runExclusiveMany(
+            [`bundle:${worktreeInfo.bundleId}`, ...worktreeInfo.members.map((member) => member.sessionId ?? member.lineageId)],
+            operation,
+          )
+        : operation();
+    }
     if (worktreeInfo.lineageId && this.workspaceGitQueue) {
       return this.workspaceGitQueue.runExclusive(worktreeInfo.sessionId ?? worktreeInfo.lineageId, () =>
         this.finalizeWorktreeExecutionSerialized(task, worktreeInfo, input),
       );
     }
     return this.finalizeWorktreeExecutionSerialized(task, worktreeInfo, input);
+  }
+
+  private async refreshCompositeMembers(worktreeInfo: WorktreeExecutionInfo): Promise<void> {
+    if (!worktreeInfo.bundleId || !worktreeInfo.members || !this.workspaceLineageRepository) return;
+    const latestLineages = await this.workspaceLineageRepository.findByBundleId(worktreeInfo.bundleId);
+    if (!latestLineages.length) return;
+    const existingByLineage = new Map(worktreeInfo.members.map((member) => [member.lineageId, member]));
+    worktreeInfo.members = latestLineages.map((lineage) => {
+      const existing = existingByLineage.get(lineage.id);
+      if (existing) return existing;
+      if (!lineage.activeWorktreePath || !lineage.activeBranch) throw new Error(`Workspace lineage ${lineage.id} has no active worktree.`);
+      return {
+        repositoryId: lineage.repositoryId ?? lineage.id,
+        repositoryRelativePath: lineage.repositoryRelativePath ?? '.',
+        repoPath: lineage.repositoryPath,
+        path: lineage.activeWorktreePath,
+        branch: lineage.activeBranch,
+        baseBranch: lineage.destinationBranch,
+        baseSha: lineage.continuationHeadSha || lineage.baseSha,
+        lineageId: lineage.id,
+        sessionId: lineage.activeSessionId ?? undefined,
+      };
+    });
+  }
+
+  private async finalizeCompositeWorkspace(
+    task: TaskEntity,
+    worktreeInfo: WorktreeExecutionInfo,
+    input: {
+      executionAttemptId: string;
+      executionOutput: string;
+      terminalStatus: TaskStatus;
+      usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
+    },
+  ): Promise<{ outputSuffix: string; agentFinalReport: string; worktreeHeadSha: string; worktreePersistedAt: Date; taskRevisionId: string | null }> {
+    if (!this.gitWorktreeService || !this.workspaceLineages || !this.taskRevisionSets || !worktreeInfo.bundleId || !worktreeInfo.members?.length)
+      throw new Error(`Composite workspace ${worktreeInfo.bundleId ?? 'unknown'} cannot be finalized because required services are unavailable.`);
+    const executionStatus =
+      input.terminalStatus === TaskStatus.FAILED
+        ? TaskRevisionExecutionStatus.FAILED
+        : input.terminalStatus === TaskStatus.CANCELLED
+          ? TaskRevisionExecutionStatus.CANCELLED
+          : TaskRevisionExecutionStatus.COMPLETED;
+    let revisionSet = await this.taskRevisionSets.findByExecutionAttempt(task.id, input.executionAttemptId);
+    if (!revisionSet) {
+      revisionSet = await this.taskRevisionSets.create({
+        taskId: task.id,
+        attempt: await this.taskRevisionSets.nextAttempt(task.id),
+        executionAttemptId: input.executionAttemptId,
+        workspaceBundleId: worktreeInfo.bundleId,
+        status: TaskRevisionSetStatus.OPEN,
+        executionStatus,
+        expectedMemberCount: worktreeInfo.members.length,
+        capturedMemberCount: 0,
+      });
+    }
+    const commitMessage = `Lilka task ${task.id.slice(0, 8)}: persist uncommitted changes`;
+    const existingRevisions = this.taskRevisionRepository ? await this.taskRevisionRepository.findByRevisionSetId(revisionSet.id) : [];
+    const revisions: TaskRevisionEntity[] = [...existingRevisions];
+    let primaryGitState: Awaited<ReturnType<GitWorktreeService['persistBranchChanges']>> | null = null;
+    try {
+      if (worktreeInfo.workspaceFiles) {
+        await this.gitWorktreeService.persistBranchChanges(worktreeInfo.workspaceFiles.workspacePath, commitMessage);
+      }
+      for (const member of worktreeInfo.members) {
+        const existingRevision = existingRevisions.find((revision) => revision.lineageId === member.lineageId);
+        if (existingRevision) {
+          primaryGitState ??= {
+            previousHeadSha: existingRevision.baseSha,
+            headSha: existingRevision.headSha,
+            committed: existingRevision.baseSha !== existingRevision.headSha,
+          };
+          continue;
+        }
+        const gitState = await this.gitWorktreeService.persistBranchChanges(member.path, commitMessage);
+        primaryGitState ??= gitState;
+        const revision = await this.workspaceLineages.recordRevision({
+          task,
+          executionAttemptId: input.executionAttemptId,
+          lineageId: member.lineageId,
+          revisionSetId: revisionSet.id,
+          attempt: revisionSet.attempt,
+          baseSha: gitState.previousHeadSha,
+          observedStartSha: member.baseSha,
+          headSha: gitState.headSha,
+          branch: member.branch,
+          worktreePath: member.path,
+          executionStatus,
+        });
+        revisions.push(revision);
+        await this.taskRevisionSets.update(revisionSet.id, { capturedMemberCount: revisions.length });
+      }
+      await this.taskRevisionSets.update(revisionSet.id, { status: TaskRevisionSetStatus.COMPLETE, capturedMemberCount: revisions.length });
+      await this.workspaceBundlePromotions?.ensure(revisionSet.id, worktreeInfo.bundleId, revisions);
+    } catch (error) {
+      await this.taskRevisionSets.update(revisionSet.id, {
+        status: revisions.length ? TaskRevisionSetStatus.PARTIAL : TaskRevisionSetStatus.FAILED,
+        capturedMemberCount: revisions.length,
+      });
+      throw error;
+    }
+    if (!primaryGitState) throw new Error(`Composite workspace ${worktreeInfo.bundleId} produced no Git state.`);
+    const worktreePersistedAt = new Date();
+    const refreshedTask = (await this.repo.findById(task.id)) ?? task;
+    const agentFinalReport = this.taskFinalReportService
+      ? await this.taskFinalReportService.generateFinalReport({
+          task: refreshedTask,
+          worktreeInfo,
+          terminalStatus: input.terminalStatus,
+          gitState: primaryGitState,
+          executionOutput: input.executionOutput,
+        })
+      : buildTaskFinalReportFallback({
+          task: refreshedTask,
+          worktreeInfo,
+          terminalStatus: input.terminalStatus,
+          gitState: primaryGitState,
+          executionOutput: input.executionOutput,
+        });
+    const primaryRevision = revisions[0] ?? null;
+    await this.repo.update({
+      id: task.id,
+      agentFinalReport,
+      worktreeHeadSha: primaryGitState.headSha,
+      worktreePersistedAt,
+      worktreePath: worktreeInfo.path,
+      taskRevisionId: primaryRevision?.id ?? null,
+    });
+    await this.traceSafely(task.id, () =>
+      this.executionTraces?.appendTaskEvent(task.id, {
+        type: 'workspace.persisted',
+        source: 'workspace',
+        payload: {
+          bundleId: worktreeInfo.bundleId,
+          revisionSetId: revisionSet.id,
+          revisions: revisions.map((revision) => ({ revisionId: revision.id, lineageId: revision.lineageId, headSha: revision.headSha })),
+          persistedAt: worktreePersistedAt,
+        },
+      }),
+    );
+    return {
+      outputSuffix: `\n\n[Lilka] Revisão composta ${revisionSet.id.slice(0, 8)} criada em ${revisions.length} repositório(s). Os worktrees foram preservados para revisão e promoção assíncronas.`,
+      agentFinalReport,
+      worktreeHeadSha: primaryGitState.headSha,
+      worktreePersistedAt,
+      taskRevisionId: primaryRevision?.id ?? null,
+    };
   }
 
   private async finalizeWorktreeExecutionSerialized(

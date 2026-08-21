@@ -43,7 +43,7 @@ function createService(overrides: Record<string, any> = {}) {
     queryAgencyAgents: mock(async () => []),
     ...overrides.context,
   };
-  const changes = overrides.changes ?? [{ type: 'profile-updated', scopeType: MemoryScopeType.AGENT, scopeId: agentId }];
+  const changes = overrides.changes ?? [{ type: 'profile-updated', scopeType: MemoryScopeType.PROJECT, scopeId: projectId }];
   const toolSet = {
     build: mock(() => ({ tools: { finish_memory_extraction: {} }, changes })),
     ...overrides.toolSet,
@@ -72,21 +72,17 @@ describe('MemoryExtractionEvaluatorService', () => {
       agentId,
       agencyId: null,
       projectId,
-      scopes: [
-        expect.objectContaining({ scopeType: MemoryScopeType.USER, scopeId: null }),
-        expect.objectContaining({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId }),
-        expect.objectContaining({ scopeType: MemoryScopeType.AGENT, scopeId: agentId }),
-      ],
+      scopes: [expect.objectContaining({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId })],
     });
     expect(managementAi.run).toHaveBeenCalledWith(
       expect.objectContaining({
-        userPrompt: expect.stringContaining('Tone and Style'),
+        userPrompt: expect.stringContaining('canonical project-memory curation policy'),
         maxSteps: 30,
       }),
     );
   });
 
-  it('resolves agency conversations into agency scope instead of agent scope', async () => {
+  it('keeps agency conversations restricted to their persisted project scope', async () => {
     const { service, toolSet } = createService({
       context: {
         queryConversation: mock(async () => ({
@@ -110,13 +106,33 @@ describe('MemoryExtractionEvaluatorService', () => {
         agentId: null,
         agencyId,
         projectId,
-        scopes: [
-          expect.objectContaining({ scopeType: MemoryScopeType.USER, scopeId: null }),
-          expect.objectContaining({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId }),
-          expect.objectContaining({ scopeType: MemoryScopeType.AGENCY, scopeId: agencyId }),
-        ],
+        scopes: [expect.objectContaining({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId })],
       }),
     );
+  });
+
+  it('skips conversations without a project instead of writing global memory', async () => {
+    const { service, managementAi, toolSet } = createService({
+      context: {
+        queryConversation: mock(async () => ({
+          id: conversationId,
+          title: 'Global chat',
+          kind: 'agent',
+          surface: 'chat',
+          targetId: agentId,
+          targetName: 'Assistente Geral',
+          projectId: null,
+          createdAt: new Date('2026-06-09T10:00:00.000Z'),
+          updatedAt: new Date('2026-06-09T10:05:00.000Z'),
+        })),
+      },
+    });
+
+    const result = await service.evaluateConversation(conversationId as any);
+
+    expect(result).toEqual({ processed: true, changes: [], skippedReason: 'project-scope-missing' });
+    expect(toolSet.build).not.toHaveBeenCalled();
+    expect(managementAi.run).not.toHaveBeenCalled();
   });
 
   it('skips extraction when Memory Manager has no model configuration', async () => {

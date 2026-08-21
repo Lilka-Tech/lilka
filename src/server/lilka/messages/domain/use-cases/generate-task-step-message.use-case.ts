@@ -262,6 +262,7 @@ export class GenerateTaskStepMessageUseCase {
     const memoryContext = await this.memoryContext.buildContext({
       agentId: step.agentId as UUID,
       agencyId: (step.agencyId ?? null) as UUID | null,
+      projectId: (input.projectId ?? null) as UUID | null,
       conversationId: null,
       query: input.input,
     });

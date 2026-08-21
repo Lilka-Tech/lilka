@@ -129,7 +129,8 @@ function ReviewCommentChip({ review }: { review: ReviewPart }) {
   return (
     <details style={{ ...attachmentChipStyle, display: 'block', borderRadius: 8, whiteSpace: 'normal' }}>
       <summary style={{ cursor: 'pointer', listStyle: 'none' }}>
-        💬 {review.filePath}:{review.line} · {review.comment}
+        💬 {review.repositoryRelativePath ? `${review.repositoryRelativePath}/` : ''}
+        {review.filePath}:{review.line} · {review.comment}
       </summary>
       <pre style={{ margin: '8px 0 0', maxWidth: 520, overflowX: 'auto', whiteSpace: 'pre-wrap', fontSize: 10 }}>{review.hunk}</pre>
     </details>

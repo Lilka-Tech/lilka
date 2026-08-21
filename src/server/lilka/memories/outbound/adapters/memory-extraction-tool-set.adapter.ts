@@ -8,6 +8,7 @@ import {
   MemoryExtractionToolSetContract,
   type MemoryExtractionToolSetInput,
 } from '../../domain/contracts/memory-extraction-tool-set.contract';
+import type { MemoryEntryEntity } from '../../domain/entities/memory-entry.entity';
 import { MemoryRepository } from '../../domain/repositories/memory.repository';
 import { CreateMemoryUseCase } from '../../domain/use-cases/create-memory.use-case';
 import { UpdateMemoryUseCase } from '../../domain/use-cases/update-memory.use-case';
@@ -27,12 +28,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
     const changes: MemoryExtractionChange[] = [];
     const source = `memory-manager.conversation.${input.conversationId}`;
     const activeScopes = new Map(input.scopes.map((scope) => [this.scopeKey(scope.scopeType, scope.scopeId ?? null), scope]));
-    const scopesByType = new Map<MemoryScopeType, MemoryExtractionToolSetInput['scopes']>();
-    for (const scope of input.scopes) {
-      const bucket = scopesByType.get(scope.scopeType) ?? [];
-      bucket.push(scope);
-      scopesByType.set(scope.scopeType, bucket);
-    }
+    const projectScope = input.scopes.find((scope) => scope.scopeType === MemoryScopeType.PROJECT && scope.scopeId === input.projectId);
 
     const tools: ToolSet = {
       // biome-ignore lint/style/useNamingConvention: LLM tool name
@@ -49,7 +45,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       query_memories: tool({
-        description: 'Query existing MemPalace memories before creating duplicates.',
+        description: 'Query existing memories for the active project before creating duplicates.',
         inputSchema: jsonSchema<{ scopeType?: MemoryScopeType; scopeId?: string | null; search?: string; active?: boolean; take?: number }>({
           type: 'object',
           properties: {
@@ -60,19 +56,20 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
             take: { type: 'number' },
           },
         }),
-        execute: async ({ scopeType, scopeId, search, active, take }) =>
-          this.context.queryMemories({
-            scopeType: scopeType ?? MemoryScopeType.USER,
-            scopeId: (scopeId as UUID | null | undefined) ?? null,
+        execute: async ({ scopeType, scopeId, search, active, take }) => {
+          const requestedScope = this.requireProjectScope(projectScope, scopeType, scopeId);
+          return this.context.queryMemories({
+            scopeType: requestedScope.scopeType,
+            scopeId: requestedScope.scopeId as UUID,
             search,
             active: active ?? true,
             take: take ?? 20,
-          }),
+          });
+        },
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       create_memory: tool({
-        description:
-          'Create a new granular MemPalace memory entry for one scope. During conversation extraction, prefer create_contextual_memories so every active scope is evaluated independently.',
+        description: 'Create a granular memory entry for the active project.',
         inputSchema: jsonSchema<{
           title: string;
           content: string;
@@ -91,25 +88,28 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
           required: ['title', 'content', 'scopeType'],
         }),
         execute: async (data) => {
-          const memory = await this.createMemoryUseCase.execute({
-            ...data,
-            scopeId: data.scopeId ?? null,
-            tags: data.tags ?? null,
-            source,
-            metadata: {
-              conversationId: input.conversationId,
-              agentId: input.agentId ?? null,
-              projectId: input.projectId ?? null,
+          const scope = this.requireProjectScope(projectScope, data.scopeType, data.scopeId);
+          const memory = await this.upsertConversationMemory(
+            {
+              ...data,
+              scopeType: scope.scopeType,
+              scopeId: scope.scopeId as UUID,
+              tags: data.tags ?? null,
+              source,
+              metadata: {
+                conversationId: input.conversationId,
+                agentId: input.agentId ?? null,
+                projectId: input.projectId ?? null,
+              },
             },
-          });
-          changes.push({ type: 'memory-created', id: memory.id, title: memory.title, scopeType: memory.scopeType, scopeId: memory.scopeId ?? null });
+            changes,
+          );
           return { success: true, id: memory.id, title: memory.title };
         },
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       create_contextual_memories: tool({
-        description:
-          'Create granular MemPalace memories for multiple active conversation scopes in one audited operation. MANDATORY: Use this to replicate every durable lesson across all active scopes (User, Project, Agency, Agents) as applicable.',
+        description: 'Create one or more granular memories for the active project in one audited operation.',
         inputSchema: jsonSchema<{
           memories: Array<{
             scopeType: MemoryScopeType;
@@ -126,7 +126,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
               items: {
                 type: 'object',
                 properties: {
-                  scopeType: { type: 'string', enum: [MemoryScopeType.USER, MemoryScopeType.PROJECT, MemoryScopeType.AGENCY, MemoryScopeType.AGENT] },
+                  scopeType: { type: 'string', enum: [MemoryScopeType.PROJECT] },
                   scopeId: { type: 'string', nullable: true },
                   title: { type: 'string' },
                   content: { type: 'string' },
@@ -140,37 +140,31 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
         }),
         execute: async ({ memories }) => {
           const created: Array<{ id: UUID; title: string; scopeType: MemoryScopeType; scopeId: UUID | null }> = [];
-          const skipped: Array<{ scopeType: MemoryScopeType; scopeId: UUID | null; title: string }> = [];
           for (const item of memories) {
-            const requestedScopeId = (item.scopeId as UUID | null | undefined) ?? null;
-            const scope = this.resolveActiveScope(activeScopes, scopesByType, item.scopeType, requestedScopeId);
-            if (!scope) {
-              skipped.push({ scopeType: item.scopeType, scopeId: requestedScopeId, title: item.title });
-              continue;
-            }
-            // Use the active scope's id (not the model-supplied one) so an
-            // omitted/mismatched scopeId still lands on the correct scope.
-            const scopeId = (scope.scopeId as UUID | null | undefined) ?? null;
-            const memory = await this.createMemoryUseCase.execute({
-              title: item.title,
-              content: item.content,
-              scopeType: item.scopeType,
-              scopeId,
-              tags: item.tags ?? null,
-              source,
-              metadata: {
-                conversationId: input.conversationId,
-                agentId: input.agentId ?? null,
-                agencyId: input.agencyId ?? null,
-                projectId: input.projectId ?? null,
-                scopeLabel: scope.label,
-                scopeReason: scope.reason,
+            const scope = this.requireProjectScope(projectScope, item.scopeType, item.scopeId);
+            const scopeId = scope.scopeId as UUID;
+            const memory = await this.upsertConversationMemory(
+              {
+                title: item.title,
+                content: item.content,
+                scopeType: item.scopeType,
+                scopeId,
+                tags: item.tags ?? null,
+                source,
+                metadata: {
+                  conversationId: input.conversationId,
+                  agentId: input.agentId ?? null,
+                  agencyId: input.agencyId ?? null,
+                  projectId: input.projectId ?? null,
+                  scopeLabel: scope.label,
+                  scopeReason: scope.reason,
+                },
               },
-            });
-            changes.push({ type: 'memory-created', id: memory.id, title: memory.title, scopeType: memory.scopeType, scopeId: memory.scopeId ?? null });
+              changes,
+            );
             created.push({ id: memory.id, title: memory.title, scopeType: memory.scopeType, scopeId: memory.scopeId ?? null });
           }
-          return { success: true, created, ...(skipped.length ? { skipped } : {}) };
+          return { success: true, created };
         },
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
@@ -188,6 +182,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
           required: ['id'],
         }),
         execute: async (data) => {
+          await this.requireOwnedMemory(data.id as UUID, activeScopes);
           const memory = await this.updateMemoryUseCase.execute({ ...data, id: data.id as UUID, source });
           changes.push({ type: 'memory-updated', id: memory.id, title: memory.title, scopeType: memory.scopeType, scopeId: memory.scopeId ?? null });
           return { success: true, id: memory.id, title: memory.title };
@@ -202,6 +197,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
           required: ['id'],
         }),
         execute: async ({ id }) => {
+          await this.requireOwnedMemory(id as UUID, activeScopes);
           await this.memoryRepository.deleteMemory(id as UUID);
           changes.push({ type: 'memory-deleted', id });
           return { success: true, id };
@@ -209,7 +205,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       query_memory_profiles: tool({
-        description: 'Query principal MemPalace memory profiles injected into prompts.',
+        description: 'Query the principal memory profile injected for the active project.',
         inputSchema: jsonSchema<{ scopeType?: MemoryScopeType; scopeId?: string | null }>({
           type: 'object',
           properties: {
@@ -217,19 +213,18 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
             scopeId: { type: 'string', nullable: true },
           },
         }),
-        execute: async ({ scopeType, scopeId }) =>
-          this.context.queryProfiles({
-            ...(scopeType ? { scopeType } : {}),
-            ...(scopeId !== undefined ? { scopeId: (scopeId as UUID | null) ?? null } : {}),
-          }),
+        execute: async ({ scopeType, scopeId }) => {
+          const scope = this.requireProjectScope(projectScope, scopeType, scopeId);
+          return this.context.queryProfiles({ scopeType: scope.scopeType, scopeId: scope.scopeId as UUID });
+        },
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       update_memory_profile: tool({
-        description: 'Create or update a principal MemPalace memory profile for user, project, agency, or agent scope.',
+        description: 'Create or replace the principal memory profile for the active project.',
         inputSchema: jsonSchema<{ scopeType: MemoryScopeType; scopeId?: string | null; content: string; active?: boolean }>({
           type: 'object',
           properties: {
-            scopeType: { type: 'string', enum: [MemoryScopeType.USER, MemoryScopeType.PROJECT, MemoryScopeType.AGENCY, MemoryScopeType.AGENT] },
+            scopeType: { type: 'string', enum: [MemoryScopeType.PROJECT] },
             scopeId: { type: 'string', nullable: true },
             content: { type: 'string' },
             active: { type: 'boolean' },
@@ -237,9 +232,11 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
           required: ['scopeType', 'content'],
         }),
         execute: async (data) => {
+          const scope = this.requireProjectScope(projectScope, data.scopeType, data.scopeId);
           const profile = await this.upsertMemoryProfileUseCase.execute({
             ...data,
-            scopeId: data.scopeId ?? null,
+            scopeType: scope.scopeType,
+            scopeId: scope.scopeId as UUID,
             source,
             updatedBy: 'memory-manager',
           });
@@ -269,20 +266,59 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
     return `${scopeType}:${scopeId ?? ''}`;
   }
 
-  // Resolves the active scope for a model-supplied memory item. Prefers an exact
-  // scopeType+scopeId match; when the model omits or mismatches the scopeId but
-  // exactly one active scope of that type exists, falls back to it so
-  // project/agency/agent memories are no longer silently discarded.
-  private resolveActiveScope(
-    activeScopes: Map<string, MemoryExtractionToolSetInput['scopes'][number]>,
-    scopesByType: Map<MemoryScopeType, MemoryExtractionToolSetInput['scopes']>,
-    scopeType: MemoryScopeType,
-    scopeId: UUID | null,
-  ): MemoryExtractionToolSetInput['scopes'][number] | undefined {
-    const exact = activeScopes.get(this.scopeKey(scopeType, scopeId));
-    if (exact) return exact;
-    const sameType = scopesByType.get(scopeType);
-    if (sameType && sameType.length === 1) return sameType[0];
-    return undefined;
+  private requireProjectScope(
+    projectScope: MemoryExtractionToolSetInput['scopes'][number] | undefined,
+    requestedType?: MemoryScopeType,
+    requestedId?: string | null,
+  ): MemoryExtractionToolSetInput['scopes'][number] {
+    if (!projectScope) throw new Error('Project memory extraction requires an active project scope');
+    if (requestedType && requestedType !== MemoryScopeType.PROJECT) throw new Error('Memory Manager may write only project-scoped memory');
+    if (requestedId && requestedId !== projectScope.scopeId) throw new Error('Memory Manager may access only the active project scope');
+    return projectScope;
+  }
+
+  private async requireOwnedMemory(id: UUID, activeScopes: Map<string, MemoryExtractionToolSetInput['scopes'][number]>): Promise<void> {
+    const memory = await this.memoryRepository.findMemoryById(id);
+    if (!memory || !activeScopes.has(this.scopeKey(memory.scopeType, memory.scopeId ?? null))) {
+      throw new Error('Memory Manager may mutate only memory from the active project scope');
+    }
+  }
+
+  private async upsertConversationMemory(
+    data: {
+      title: string;
+      content: string;
+      scopeType: MemoryScopeType;
+      scopeId: UUID;
+      tags?: string[] | null;
+      source: string;
+      metadata?: Record<string, unknown> | null;
+    },
+    changes: MemoryExtractionChange[],
+  ): Promise<MemoryEntryEntity> {
+    const candidates = await this.memoryRepository.queryMemories({
+      scopeType: data.scopeType,
+      scopeId: data.scopeId,
+      query: data.title,
+      take: 20,
+    });
+    const existing = candidates.find((memory) => memory.source === data.source && memory.title === data.title);
+    if (existing) {
+      if (existing.content === data.content && JSON.stringify(existing.tags ?? null) === JSON.stringify(data.tags ?? null)) return existing;
+      const updated = await this.updateMemoryUseCase.execute({
+        id: existing.id,
+        content: data.content,
+        tags: data.tags ?? null,
+        metadata: data.metadata ?? null,
+        active: true,
+        source: data.source,
+      });
+      changes.push({ type: 'memory-updated', id: updated.id, title: updated.title, scopeType: updated.scopeType, scopeId: updated.scopeId ?? null });
+      return updated;
+    }
+
+    const created = await this.createMemoryUseCase.execute(data);
+    changes.push({ type: 'memory-created', id: created.id, title: created.title, scopeType: created.scopeType, scopeId: created.scopeId ?? null });
+    return created;
   }
 }

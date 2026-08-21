@@ -14,6 +14,30 @@ describe('ProjectSnapshotSchema V3', () => {
     expect(ProjectSnapshotSchema.safeParse({ ...EMPTY_PROJECT_SNAPSHOT, schemaVersion: 2 }).success).toBe(false);
   });
 
+  test('defaults the workspace section for snapshots produced before multi-repo export', () => {
+    const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as Record<string, unknown>;
+    delete legacy.workspaces;
+
+    expect(ProjectSnapshotSchema.parse(legacy).workspaces).toEqual({ bundles: [], lineages: [], revisionSets: [], promotions: [] });
+  });
+
+  test.each(['/tmp/repo', '../repo', 'C:\\repo'])('rejects non-portable workspace repository path %s', (repositoryRelativePath) => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.workspaces.bundles.push({ ref: 'tool:bundle', status: 'active', schemaVersion: 1 });
+    snapshot.workspaces.lineages.push({
+      ref: 'tool:lineage',
+      bundleRef: 'tool:bundle',
+      repositoryRelativePath,
+      destinationBranch: 'main',
+      baseSha: 'base',
+      continuationHeadSha: 'head',
+      status: 'active',
+      pendingFeedback: false,
+    });
+
+    expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(false);
+  });
+
   test('rejects provider and credential-shaped legacy sections', () => {
     expect(ProjectSnapshotSchema.safeParse({ ...EMPTY_PROJECT_SNAPSHOT, providers: [{ baseUrl: 'http://secret' }] }).success).toBe(false);
   });

@@ -25,6 +25,20 @@ export const ChangeScopeSummarySchema = z.object({
   snapshotId: z.string().nullable(),
   fileCount: z.number().int().nonnegative(),
   changedFiles: z.array(z.string()),
+  repositories: z.array(
+    z.object({
+      id: z.string(),
+      repositoryId: z.string(),
+      repositoryRelativePath: z.string(),
+      status: z.enum(ChangeScopeStatus),
+      freshness: z.enum(ChangeScopeFreshness),
+      statusReason: z.string().nullable(),
+      snapshotId: z.string().nullable(),
+      changeVersion: z.number().int().nonnegative(),
+      fileCount: z.number().int().nonnegative(),
+      changedFiles: z.array(z.string()),
+    }),
+  ),
   activeAgents: z.array(z.object({ agentId: z.string(), stepId: z.string().nullable(), executionId: z.string() })),
   lastMeaningfulActivityAt: z.coerce.date(),
   integrationEligibleAt: z.coerce.date().nullable(),
@@ -48,6 +62,19 @@ export const ChangeScopeDiffResponseSchema = z.object({
   freshness: z.enum(ChangeScopeFreshness),
   pendingFeedback: z.boolean(),
   changes: z.array(FileChangeEntrySchema),
+  repositories: z.array(
+    z.object({
+      id: z.string(),
+      repositoryId: z.string(),
+      repositoryRelativePath: z.string(),
+      snapshotId: z.string().nullable(),
+      changeVersion: z.number().int().nonnegative(),
+      freshness: z.enum(ChangeScopeFreshness),
+      status: z.enum(ChangeScopeStatus),
+      statusReason: z.string().nullable(),
+      changes: z.array(FileChangeEntrySchema),
+    }),
+  ),
 });
 
 export const SubscribeProjectChangesSchema = z.object({ projectId: UuidSchema, fromSequence: z.number().int().nonnegative().optional() });

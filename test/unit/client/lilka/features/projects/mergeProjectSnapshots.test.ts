@@ -48,4 +48,15 @@ describe('mergeProjectSnapshots', () => {
     const { conflicts } = mergeProjectSnapshots(local, remote);
     expect(conflicts.some((conflict) => conflict.section === 'meta' && conflict.key === 'name')).toBe(true);
   });
+
+  it('merges portable workspace aggregates by ref', () => {
+    const local = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    const remote = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    local.workspaces.bundles.push({ ref: 'bundle:local', status: 'active', schemaVersion: 1 });
+    remote.workspaces.bundles.push({ ref: 'bundle:remote', status: 'degraded', schemaVersion: 1 });
+
+    const { merged } = mergeProjectSnapshots(local, remote);
+
+    expect(merged.workspaces.bundles.map((bundle) => bundle.ref).sort()).toEqual(['bundle:local', 'bundle:remote']);
+  });
 });

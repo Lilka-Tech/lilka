@@ -1,5 +1,7 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import type { UUID } from '@/server/shared/types/uuid';
+import { ProjectMemoryExtractionCoordinatorService } from '../../domain/services/project-memory-extraction-coordinator.service';
 import { BuildMemoryContextUseCase } from '../../domain/use-cases/build-memory-context.use-case';
 import { CreateMemoryUseCase } from '../../domain/use-cases/create-memory.use-case';
 import { QueryMemoriesUseCase } from '../../domain/use-cases/query-memories.use-case';
@@ -26,6 +28,9 @@ import {
   QueryMemoryProfilesSchema,
   type QueryMemoryScopeSettingsInput,
   QueryMemoryScopeSettingsSchema,
+  type RetryProjectMemoryExtractionInput,
+  RetryProjectMemoryExtractionResponseSchema,
+  RetryProjectMemoryExtractionSchema,
   toMemoryListResponse,
   toMemoryProfileListResponse,
   toMemoryProfileResponse,
@@ -53,6 +58,7 @@ export class MemoryRouter {
     private readonly createMemoryUseCase: CreateMemoryUseCase,
     private readonly updateMemoryUseCase: UpdateMemoryUseCase,
     private readonly buildMemoryContextUseCase: BuildMemoryContextUseCase,
+    private readonly projectMemoryExtraction: ProjectMemoryExtractionCoordinatorService,
   ) {}
 
   @Query({ input: QueryMemoryScopeSettingsSchema, output: MemoryScopeSettingListResponseSchema })
@@ -109,5 +115,11 @@ export class MemoryRouter {
     this.logger.info(`Building memory context ${JSON.stringify({ agentId: input.agentId, projectId: input.projectId })}`);
     const context = await this.buildMemoryContextUseCase.execute(input);
     return { context };
+  }
+
+  @Mutation({ input: RetryProjectMemoryExtractionSchema, output: RetryProjectMemoryExtractionResponseSchema })
+  async retryProjectExtraction(@Input() input: RetryProjectMemoryExtractionInput) {
+    this.logger.info(`Scheduling pending project memory extraction ${input.projectId}`);
+    return { scheduledCount: await this.projectMemoryExtraction.scheduleProjectPending(input.projectId as UUID) };
   }
 }

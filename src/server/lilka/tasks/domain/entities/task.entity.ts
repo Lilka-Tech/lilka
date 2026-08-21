@@ -126,6 +126,9 @@ export class TaskEntity {
   workspaceLineageId?: string | null;
 
   @Column('text', { nullable: true })
+  workspaceBundleId?: string | null;
+
+  @Column('text', { nullable: true })
   workspaceStrategy?: WorkspaceStrategy | null;
 
   @Column('text', { nullable: true })

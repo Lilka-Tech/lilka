@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } f
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { WorkspaceBundlePromotionService } from '../../domain/services/workspace-bundle-promotion.service';
 import { WorkspaceLineageService } from '../../domain/services/workspace-lineage.service';
 
 const MIGRATION_ID = '202608200003-workspace-auto-promotion';
@@ -17,6 +18,7 @@ export class WorkspacePromotionCoordinatorSeed implements OnApplicationBootstrap
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(WorkspacePromotionCoordinatorSeed.name) private readonly logger: PinoLogger,
     private readonly workspaces: WorkspaceLineageService,
+    private readonly bundlePromotions: WorkspaceBundlePromotionService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -74,11 +76,12 @@ export class WorkspacePromotionCoordinatorSeed implements OnApplicationBootstrap
     if (this.reconciling) return;
     this.reconciling = true;
     try {
+      const bundles = await this.bundlePromotions.reconcile();
       const recovered = await this.workspaces.reconcileInterruptedPromotions();
       const result = await this.workspaces.reconcileEligiblePromotions();
-      if (recovered.attempted || result.attempted) {
+      if (bundles.attempted || recovered.attempted || result.attempted) {
         this.logger.info(
-          `workspace promotion reconciled interrupted=${recovered.attempted} attempted=${result.attempted} promoted=${recovered.promoted + result.promoted}`,
+          `workspace promotion reconciled bundles=${bundles.attempted} interrupted=${recovered.attempted} attempted=${result.attempted} promoted=${recovered.promoted + result.promoted}`,
         );
       }
     } catch (error) {

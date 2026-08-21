@@ -25,4 +25,19 @@ export class WorkspaceSessionGitQueueService {
       this.logger.info(`completed sessionKey="${sessionKey}"`);
     }
   }
+
+  /**
+   * Acquires several Git boundaries in canonical order. Keeping the ordering in
+   * this shared primitive prevents two composite-workspace preparations from
+   * deadlocking when they contain the same repositories in a different order.
+   */
+  async runExclusiveMany<T>(sessionKeys: string[], operation: () => Promise<T>): Promise<T> {
+    const keys = [...new Set(sessionKeys)].sort((left, right) => left.localeCompare(right));
+    const acquire = async (index: number): Promise<T> => {
+      const key = keys[index];
+      if (key === undefined) return operation();
+      return this.runExclusive(key, () => acquire(index + 1));
+    };
+    return acquire(0);
+  }
 }

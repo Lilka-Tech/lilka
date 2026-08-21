@@ -1,6 +1,7 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { TaskRevisionReviewStatus } from '../../domain/enums/workspace-lineage.enum';
+import { WorkspaceBundlePromotionService } from '../../domain/services/workspace-bundle-promotion.service';
 import { WorkspaceLineageService } from '../../domain/services/workspace-lineage.service';
 import {
   CleanupLineageOutput,
@@ -8,9 +9,11 @@ import {
   PromoteRevisionInput,
   PromoteRevisionOutput,
   QueryRevisionByTaskInput,
+  QueryTaskBundlePromotionInput,
   ReviewRevisionInput,
   RevisionWithLineageSchema,
   SetPendingFeedbackInput,
+  TaskBundlePromotionSchema,
   TaskRevisionSchema,
   WorkspaceLineageSchema,
   WorkspaceSessionsOutput,
@@ -27,7 +30,13 @@ export class WorkspaceLineageRouter {
     @InjectPinoLogger(WorkspaceLineageRouter.name)
     private readonly logger: PinoLogger,
     private readonly service: WorkspaceLineageService,
+    private readonly bundlePromotions: WorkspaceBundlePromotionService,
   ) {}
+
+  @Query({ input: QueryTaskBundlePromotionInput, output: TaskBundlePromotionSchema.nullable() })
+  queryTaskBundlePromotion(@Input() input: { taskId: string }) {
+    return this.bundlePromotions.queryByTask(input.taskId);
+  }
 
   @Query({ input: QueryRevisionByTaskInput, output: RevisionWithLineageSchema.nullable() })
   async queryRevisionByTask(@Input() input: { taskId: string }) {

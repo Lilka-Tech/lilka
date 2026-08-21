@@ -74,7 +74,8 @@ export class ConversationHistoryWindowService {
       prompt
         .map((part) => {
           if (part.type === 'text') return part.text;
-          if (part.type === 'review-comment') return [part.filePath, String(part.line), part.comment, part.hunk].join('\n');
+          if (part.type === 'review-comment')
+            return [part.repositoryId, part.repositoryRelativePath, part.filePath, String(part.line), part.comment, part.hunk].filter(Boolean).join('\n');
           return [part.name, part.url, part.path, part.mediaType, part.textPreview].filter(Boolean).join('\n');
         })
         .join('\n'),

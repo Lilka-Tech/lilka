@@ -11,6 +11,7 @@ import {
   AGENCY_FINAL_STEP_ORDER,
 } from '@/server/shared/constants/agency-final-step.constants';
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { StepEntity } from '../../domain/entities/step.entity';
 
@@ -30,7 +31,7 @@ export class AgencyStepOrderMigrationSeed implements OnApplicationBootstrap {
     }
     const backup = await this.createVerifiedBackup();
     this.logger.warn({ backup }, 'Running explicitly enabled agency step-order repair');
-    await this.runRepair();
+    await serializeDataSourceWrite(this.dataSource, () => this.runRepair());
   }
 
   async runRepair(): Promise<number> {

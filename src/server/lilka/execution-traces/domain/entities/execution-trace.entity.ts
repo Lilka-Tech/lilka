@@ -44,6 +44,9 @@ export class ExecutionTraceEntity {
   @Column({ nullable: true })
   workspaceLineageId?: string | null;
 
+  @Column({ nullable: true })
+  workspaceBundleId?: string | null;
+
   @Column('text', { default: 'running' })
   status!: 'running' | 'completed' | 'failed' | 'cancelled' | 'abandoned';
 

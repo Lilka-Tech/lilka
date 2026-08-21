@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { BadRequestException } from '@nestjs/common';
 import { ProjectWorkspacePolicyService } from '@/server/lilka/projects/domain/services/project-workspace-policy.service';
+import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
 
 const execFileAsync = promisify(execFile);
 const temporaryDirectories: string[] = [];
@@ -39,6 +40,24 @@ describe('ProjectWorkspacePolicyService', () => {
     await execFileAsync('git', ['init'], { cwd: repository });
 
     await expect(service.validateAndNormalize(nested)).rejects.toThrow(repository);
+  });
+
+  it('accepts a plain folder containing independent Git repositories', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'lilka-project-workspace-'));
+    temporaryDirectories.push(workspace);
+    const apiRepository = join(workspace, 'api');
+    const webRepository = join(workspace, 'apps', 'web');
+    await mkdir(apiRepository, { recursive: true });
+    await mkdir(webRepository, { recursive: true });
+    await execFileAsync('git', ['init'], { cwd: apiRepository });
+    await execFileAsync('git', ['init'], { cwd: webRepository });
+
+    const inspection = await service.validate(workspace);
+
+    expect(inspection.root).toBe(await realpath(workspace));
+    expect(inspection.kind).toBe(GitWorkspaceKind.RepositoryContainer);
+    expect(inspection.repositories.toSorted()).toEqual([await realpath(apiRepository), await realpath(webRepository)].toSorted());
+    expect(await service.validateAndNormalize(workspace)).toBe(await realpath(workspace));
   });
 
   it('rejects missing and non-Git folders', async () => {

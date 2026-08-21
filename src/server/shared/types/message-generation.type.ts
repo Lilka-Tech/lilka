@@ -28,6 +28,9 @@ export type ReviewCommentContentPart = {
   hunk: string;
   revisionId: string;
   diffVersion: string;
+  repositoryId?: string;
+  repositoryRelativePath?: string;
+  workspaceRelativePath?: string;
 };
 
 export type WorkspaceIntegrationContentPart = {

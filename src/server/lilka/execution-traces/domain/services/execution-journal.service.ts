@@ -2,12 +2,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThanOrEqual, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ExecutionModelCallEntity } from '../entities/execution-model-call.entity';
 import { ExecutionTraceEntity } from '../entities/execution-trace.entity';
 import { ResponsePartBatchEntity } from '../entities/response-part-batch.entity';
 import { TraceEventEntity } from '../entities/trace-event.entity';
 import { type AppendTraceEventInput, ExecutionTraceService } from './execution-trace.service';
-import { serializeDataSourceWrite } from './sqlite-write-coordinator';
 import { TraceRedactionService } from './trace-redaction.service';
 import { traceSourceReference } from './trace-source-reference';
 

@@ -202,13 +202,107 @@ export const RevisionSnapshotSchema = z.object({
   ref: RefSchema,
   taskRef: RefSchema,
   lineageRef: RefSchema,
+  attempt: z.number().int().positive().default(1),
+  executionAttemptRef: RefSchema.nullable().optional(),
   baseSha: z.string(),
   headSha: z.string(),
   branch: z.string(),
   changedFiles: z.array(z.string().max(4096)).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
   executionStatus: z.string(),
   reviewStatus: z.string(),
+  revisionSetRef: RefSchema.nullable().optional(),
+  parentRevisionRef: RefSchema.nullable().optional(),
+  observedStartSha: z.string().nullable().optional(),
+  validationSummary: SafeTextSchema.nullable().optional(),
+  traceRef: RefSchema.nullable().optional(),
+  reviewedBy: z.string().max(500).nullable().optional(),
+  reviewNote: SafeTextSchema.nullable().optional(),
+  reviewedAt: z.string().nullable().optional(),
+  promotedAt: z.string().nullable().optional(),
+  promotionError: SafeTextSchema.nullable().optional(),
   createdAt: z.string(),
+});
+
+const PortableRelativePathSchema = z
+  .string()
+  .max(4096)
+  .refine((value) => !value.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(value) && !value.split(/[\\/]/).includes('..'), {
+    message: 'Workspace repository path must be relative and cannot escape the project root',
+  });
+
+export const WorkspaceBundleSnapshotSchema = z.object({
+  ref: RefSchema,
+  rootTaskRef: RefSchema.nullable().optional(),
+  rootConversationRef: RefSchema.nullable().optional(),
+  status: z.string(),
+  schemaVersion: z.number().int().positive().default(1),
+  retentionUntil: z.string().nullable().optional(),
+  lastMeaningfulActivityAt: z.string().nullable().optional(),
+});
+
+export const WorkspaceLineageSnapshotSchema = z.object({
+  ref: RefSchema,
+  bundleRef: RefSchema,
+  repositoryRelativePath: PortableRelativePathSchema,
+  repositoryId: RefSchema.nullable().optional(),
+  rootTaskRef: RefSchema.nullable().optional(),
+  rootConversationRef: RefSchema.nullable().optional(),
+  parentLineageRef: RefSchema.nullable().optional(),
+  forkedFromRevisionRef: RefSchema.nullable().optional(),
+  destinationBranch: z.string().min(1).max(1024),
+  baseSha: z.string().max(512),
+  continuationHeadSha: z.string().max(512),
+  status: z.string(),
+  promotedRevisionRef: RefSchema.nullable().optional(),
+  retentionUntil: z.string().nullable().optional(),
+  promotedAt: z.string().nullable().optional(),
+  abandonedAt: z.string().nullable().optional(),
+  lastMeaningfulActivityAt: z.string().nullable().optional(),
+  promotionEligibleAt: z.string().nullable().optional(),
+  pendingFeedback: z.boolean().default(false),
+  promotionError: SafeTextSchema.nullable().optional(),
+});
+
+export const TaskRevisionSetSnapshotSchema = z.object({
+  ref: RefSchema,
+  taskRef: RefSchema,
+  bundleRef: RefSchema,
+  attempt: z.number().int().positive(),
+  executionAttemptRef: RefSchema.nullable().optional(),
+  status: z.string(),
+  executionStatus: z.string().nullable().optional(),
+  expectedMemberCount: z.number().int().nonnegative(),
+  capturedMemberCount: z.number().int().nonnegative(),
+});
+
+export const WorkspacePromotionSnapshotSchema = z.object({
+  ref: RefSchema,
+  bundleRef: RefSchema,
+  revisionSetRef: RefSchema,
+  status: z.string(),
+  error: SafeTextSchema.nullable().optional(),
+  completedAt: z.string().nullable().optional(),
+  members: z
+    .array(
+      z.object({
+        ref: RefSchema,
+        lineageRef: RefSchema,
+        revisionRef: RefSchema,
+        status: z.string(),
+        promotedSha: z.string().max(512).nullable().optional(),
+        error: SafeTextSchema.nullable().optional(),
+        completedAt: z.string().nullable().optional(),
+      }),
+    )
+    .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
+    .default([]),
+});
+
+export const ProjectSnapshotWorkspacesSchema = z.object({
+  bundles: z.array(WorkspaceBundleSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
+  lineages: z.array(WorkspaceLineageSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
+  revisionSets: z.array(TaskRevisionSetSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
+  promotions: z.array(WorkspacePromotionSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
 });
 export const TraceReferenceSnapshotSchema = z.object({
   ref: RefSchema,
@@ -290,6 +384,7 @@ const ProjectSnapshotPayloadSchema = z
       comments: z.array(TaskCommentSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
       traces: z.array(TraceReferenceSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
     }),
+    workspaces: ProjectSnapshotWorkspacesSchema.default({ bundles: [], lineages: [], revisionSets: [], promotions: [] }),
     browserSessions: z.array(BrowserSessionSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
     recordings: z.array(RecordingMetadataSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
     triggers: z.array(TriggerSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
@@ -320,6 +415,7 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
   memories: { entries: [], scopeSetting: null },
   conversations: { items: [] },
   tasks: { items: [], revisions: [], comments: [], traces: [] },
+  workspaces: { bundles: [], lineages: [], revisionSets: [], promotions: [] },
   browserSessions: [],
   recordings: [],
   triggers: [],

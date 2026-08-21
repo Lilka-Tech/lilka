@@ -5,6 +5,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ContextCheckpointEntity } from '../entities/context-checkpoint.entity';
 import { ContextCheckpointSourceEntity } from '../entities/context-checkpoint-source.entity';
 import { ContextSnapshotEntity } from '../entities/context-snapshot.entity';
@@ -13,7 +14,6 @@ import { ExecutionModelCallEntity } from '../entities/execution-model-call.entit
 import { ExecutionTraceEntity } from '../entities/execution-trace.entity';
 import { ResponsePartBatchEntity } from '../entities/response-part-batch.entity';
 import { TraceEventEntity } from '../entities/trace-event.entity';
-import { serializeDataSourceWrite } from './sqlite-write-coordinator';
 import { TraceRedactionService } from './trace-redaction.service';
 import { traceSourceReference } from './trace-source-reference';
 

@@ -36,6 +36,7 @@ import {
 import { toProjectDetailResponse, toProjectListResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
+import { ProjectWorkspacePolicyService } from '../../domain/services/project-workspace-policy.service';
 import { AddConversationToProjectUseCase } from '../../domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from '../../domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '../../domain/use-cases/build-project-snapshot.use-case';
@@ -77,6 +78,7 @@ export class ProjectRouter {
     private readonly importRemoteProjectsUseCase: ImportRemoteProjectsUseCase,
     private readonly queryProjectProvidersUseCase: QueryProjectProvidersUseCase,
     private readonly queryProjectMcpsUseCase: QueryProjectMcpsUseCase,
+    private readonly projectWorkspacePolicy: ProjectWorkspacePolicyService,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
@@ -84,7 +86,26 @@ export class ProjectRouter {
   private async toProjectDetail(project: ProjectEntity) {
     const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(project.id);
     if (queryErr) throw queryErr;
-    return toProjectDetailResponse(project, queryResult?.conversationIds ?? []);
+    const workspace = await this.inspectWorkspace(project);
+    return toProjectDetailResponse(project, queryResult?.conversationIds ?? [], workspace);
+  }
+
+  private async inspectWorkspace(project: ProjectEntity) {
+    if (!project.localFolderPath) return undefined;
+    try {
+      return await this.projectWorkspacePolicy.validate(project.localFolderPath);
+    } catch (error) {
+      this.logger.warn(`Could not inspect project workspace ${project.id}: ${error instanceof Error ? error.message : String(error)}`);
+      return undefined;
+    }
+  }
+
+  private async toProjectList(projects: ProjectEntity[]) {
+    const inspections = await Promise.all(projects.map(async (project) => [project.id, await this.inspectWorkspace(project)] as const));
+    return toProjectListResponse(
+      projects,
+      new Map(inspections.filter((entry): entry is readonly [string, NonNullable<(typeof entry)[1]>] => Boolean(entry[1]))),
+    );
   }
 
   @Query({ output: ProjectListResponseSchema })
@@ -92,7 +113,7 @@ export class ProjectRouter {
     this.logger.info('input={}');
     const projects = await this.queryProjectsUseCase.execute();
     this.logger.info(`completed count=${projects.length}`);
-    return toProjectListResponse(projects);
+    return this.toProjectList(projects);
   }
 
   @Query({ input: QueryProjectByIdInput, output: ProjectDetailResponseSchema.nullable() })
@@ -101,7 +122,7 @@ export class ProjectRouter {
     const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(data.id);
     if (queryErr) throw queryErr;
     if (!queryResult) return null;
-    return toProjectDetailResponse(queryResult.project, queryResult.conversationIds);
+    return this.toProjectDetail(queryResult.project);
   }
 
   @Mutation({ input: MutationCreateProjectInput, output: ProjectDetailResponseSchema })
@@ -217,7 +238,7 @@ export class ProjectRouter {
   ) {
     this.logger.info(`Importing ${remotes.length} remote projects`);
     const projects = await this.importRemoteProjectsUseCase.execute(remotes as never);
-    return toProjectListResponse(projects);
+    return this.toProjectList(projects);
   }
 
   @Mutation({ input: SaveRemoteProjectsInputSchema, output: ProjectListResponseSchema })
@@ -235,7 +256,7 @@ export class ProjectRouter {
   ) {
     this.logger.info(`Saving ${remotes.length} remote projects locally (legacy endpoint)`);
     const projects = await this.importRemoteProjectsUseCase.execute(remotes as never);
-    return toProjectListResponse(projects);
+    return this.toProjectList(projects);
   }
 
   @Query({

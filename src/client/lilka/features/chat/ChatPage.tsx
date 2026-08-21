@@ -908,7 +908,10 @@ function ActiveChatPaneWithChanges({
     scopeId,
     snapshotId,
     changeVersion,
+    freshness,
+    repositories,
     lineage,
+    promotion,
     isLoading: changesLoading,
     error: changesError,
     refetch: refetchChanges,
@@ -930,7 +933,7 @@ function ActiveChatPaneWithChanges({
   const setPendingFeedback = trpc.workspaceLineageRouter.setWorkspacePendingFeedback.useMutation({ onSuccess: refetchChanges });
   const setScopePendingFeedback = trpc.changeScopeRouter.setPendingFeedback.useMutation({ onSuccess: refetchChanges });
   const pendingFeedbackQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const displayChangesPanel = renderChangesPanel && (changesLoading || Boolean(lineage) || Boolean(changesError));
+  const displayChangesPanel = renderChangesPanel && (changesLoading || Boolean(scopeId) || Boolean(lineage) || Boolean(changesError));
 
   useEffect(() => {
     const media = window.matchMedia(CHANGES_PANEL_COMPACT_QUERY);
@@ -1192,6 +1195,12 @@ function ActiveChatPaneWithChanges({
             onAddComment={handleAddComment}
             onRemoveComment={handleRemoveComment}
             focusedCommentKey={focusedCommentKey}
+            freshness={freshness}
+            repositoryIssues={repositories.filter(
+              (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
+                repository.freshness === 'stale' || repository.freshness === 'failed',
+            )}
+            promotion={promotion}
           />
         </aside>
       </div>
@@ -1227,6 +1236,12 @@ function ActiveChatPaneWithChanges({
             onAddComment={handleAddComment}
             onRemoveComment={handleRemoveComment}
             focusedCommentKey={focusedCommentKey}
+            freshness={freshness}
+            repositoryIssues={repositories.filter(
+              (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
+                repository.freshness === 'stale' || repository.freshness === 'failed',
+            )}
+            promotion={promotion}
           />
         </div>
       </div>

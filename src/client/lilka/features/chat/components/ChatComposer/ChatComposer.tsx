@@ -35,6 +35,9 @@ export interface ReviewCommentAttachment {
   scopeId?: string;
   snapshotId?: string;
   changeVersion?: number;
+  repositoryId?: string;
+  repositoryRelativePath?: string;
+  workspaceRelativePath?: string;
 }
 
 export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttachment;
