@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
+import { Card, CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -137,12 +137,7 @@ export function ThemeManager() {
 
   return (
     <div style={responsiveManagerGridStyle}>
-      <CollapsibleCard
-        defaultExpanded={false}
-        title="Temas disponíveis"
-        subtitle={`${availableThemes.length} itens instalados`}
-        right={<Chip>{availableThemes.length}</Chip>}
-      >
+      <Card title="Temas disponíveis" subtitle={`${availableThemes.length} itens instalados`} right={<Chip>{availableThemes.length}</Chip>} pad={false}>
         <div style={listBodyStyle}>
           {errorMessage ? (
             <InlineStatus tone="error" icon="X" compact>
@@ -175,9 +170,9 @@ export function ThemeManager() {
             />
           ))}
         </div>
-      </CollapsibleCard>
+      </Card>
 
-      <CollapsibleCard defaultExpanded title="Editor visual" subtitle={selectedTheme?.name ?? 'Tema custom'}>
+      <CollapsibleCard defaultExpanded title="Editor visual" subtitle={selectedTheme?.name ?? 'Tema custom'} pad>
         <ThemeSurfaceEditorBody draft={draft} busy={busy} onChange={setDraft} onSave={() => void handleSaveTheme()} saving={busy} />
       </CollapsibleCard>
     </div>

@@ -76,35 +76,12 @@ export function notificationMetadataChips(type: string, metadata: Record<string,
   const taskId = readMetadataString(metadata, 'taskId');
   const agencyId = readMetadataString(metadata, 'agencyId');
   const agencyName = readMetadataString(metadata, 'agencyName');
-  const worktreeBranch = readMetadataString(metadata, 'worktreeBranch');
-  const worktreeHeadSha = readMetadataString(metadata, 'worktreeHeadSha');
-  const worktreePersistedAt = readMetadataString(metadata, 'worktreePersistedAt');
-  const worktreeCompletionAction = readMetadataString(metadata, 'worktreeCompletionAction');
   const proposalId = readMetadataString(metadata, 'proposalId');
   const spawnedTaskIds = readMetadataStringArray(metadata, 'spawnedTaskIds');
 
   if (agencyName) chips.push({ key: 'agencyName', label: 'Agência', value: agencyName });
   if (taskId) chips.push({ key: 'taskId', label: 'Task', value: shortId(taskId) });
   if (agencyId && !agencyName) chips.push({ key: 'agencyId', label: 'Agência ID', value: shortId(agencyId) });
-  if (worktreeBranch) chips.push({ key: 'worktreeBranch', label: 'Branch', value: worktreeBranch });
-  if (worktreeHeadSha) chips.push({ key: 'worktreeHeadSha', label: 'Commit', value: worktreeHeadSha.slice(0, 8) });
-  if (worktreePersistedAt) {
-    const date = new Date(worktreePersistedAt);
-    if (!Number.isNaN(date.getTime())) {
-      chips.push({
-        key: 'worktreePersistedAt',
-        label: 'Persistido',
-        value: new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date),
-      });
-    }
-  }
-  if (worktreeCompletionAction && worktreeCompletionAction !== 'none') {
-    const actionLabels: Record<string, string> = {
-      merge_local: 'Merge local',
-      open_pr: 'Abrir PR',
-    };
-    chips.push({ key: 'worktreeCompletionAction', label: 'Pós-exec', value: actionLabels[worktreeCompletionAction] ?? worktreeCompletionAction });
-  }
   if (spawnedTaskIds.length > 0) {
     chips.push({
       key: 'spawnedTaskIds',

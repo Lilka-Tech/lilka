@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { WebContents } from 'electron';
-import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
 import type { BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
@@ -132,6 +132,10 @@ app.whenReady().then(() => {
     if (error) throw new Error(error);
     return { success: true };
   });
+  ipcMain.handle('select-files', async () => {
+    const result = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] });
+    return result.canceled ? [] : result.filePaths;
+  });
   ipcMain.handle('get-desktop-sources', () => listDesktopSources());
   ipcMain.handle('get-screen-access', () => getScreenAccess());
   ipcMain.handle('set-pending-desktop-capture-source', (_event, sourceId: string | null) => {
@@ -200,6 +204,7 @@ app.whenReady().then(() => {
   app.on('before-quit', () => {
     ipcMain.removeHandler('get-app-version');
     ipcMain.removeHandler('open-path');
+    ipcMain.removeHandler('select-files');
     ipcMain.removeHandler('get-desktop-sources');
     ipcMain.removeHandler('get-screen-access');
     ipcMain.removeHandler('set-pending-desktop-capture-source');

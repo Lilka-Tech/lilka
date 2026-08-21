@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { toResolvedColorTheme } from '@/client/lilka/contexts/ThemeContext';
+import { resolveThemeMode, toResolvedColorTheme } from '@/client/lilka/contexts/ThemeContext';
 import { BUILTIN_COLOR_THEME_ID } from '@/server/shared/schemas/appearance-schemas';
 
 describe('toResolvedColorTheme', () => {
@@ -21,6 +21,26 @@ describe('toResolvedColorTheme', () => {
       tokens: { '--lk-bg': '#111111' },
       warnings: ['missing token'],
     });
+  });
+
+  it('infers light mode from a persisted theme background when uiTheme is absent', () => {
+    const theme = toResolvedColorTheme({
+      id: 'lilka.light',
+      name: 'Lilka Light',
+      tokens: { '--lk-bg': '#fcfcfd' },
+    });
+
+    expect(resolveThemeMode(theme)).toBe('light');
+  });
+
+  it('keeps dark persisted themes in dark mode when uiTheme is absent', () => {
+    const theme = toResolvedColorTheme({
+      id: 'lilka.dark',
+      name: 'Lilka Dark',
+      tokens: { '--lk-bg': '#0a0a0a' },
+    });
+
+    expect(resolveThemeMode(theme)).toBe('dark');
   });
 
   it('normalizes legacy light theme payloads without artifact fields', () => {

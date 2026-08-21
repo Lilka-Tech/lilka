@@ -115,10 +115,10 @@ try {
     const moreActions = page.getByRole('button', { name: 'Mais ações' }).last();
     if (await moreActions.isVisible().catch(() => false)) {
       await moreActions.click();
-      const inspect = page.getByText('Inspecionar conversa', { exact: true });
+      const inspect = page.getByText('Ver atividade', { exact: true });
       if (await inspect.isVisible().catch(() => false)) {
         await inspect.click();
-        await page.getByText('Inspector da conversa', { exact: true }).waitFor({ timeout: 10_000 });
+        await page.getByText('Atividade', { exact: true }).waitFor({ timeout: 10_000 });
         await page.getByRole('button', { name: 'Fechar inspector' }).click();
         coverage.debuggerCycles += 1;
       }

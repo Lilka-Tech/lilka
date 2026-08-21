@@ -48,6 +48,6 @@ import { NodeFsSyncWatchAdapter } from './outbound/adapters/node-fs-sync-watch.a
       useExisting: PersistentWatchManagerService,
     },
   ],
-  exports: [PersistentWatchRegistryContract],
+  exports: [PersistentWatchRegistryContract, SyncWatchContract],
 })
 export class FilesystemWatcherModule {}

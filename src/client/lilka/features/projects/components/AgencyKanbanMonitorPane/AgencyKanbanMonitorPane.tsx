@@ -40,9 +40,17 @@ export interface AgencyKanbanMonitorPaneProps {
   archived?: boolean;
   onSelectTask: (taskId: string, card: StepExecutionCardData) => void;
   onTaskCreated?: (task: TaskLike) => void;
+  showTaskForm?: boolean;
 }
 
-export function AgencyKanbanMonitorPane({ agencyId, projectId, archived = false, onSelectTask, onTaskCreated }: AgencyKanbanMonitorPaneProps) {
+export function AgencyKanbanMonitorPane({
+  agencyId,
+  projectId,
+  archived = false,
+  onSelectTask,
+  onTaskCreated,
+  showTaskForm = true,
+}: AgencyKanbanMonitorPaneProps) {
   const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived });
   const { columns, steps, isLoading, refetch, agencyName } = kanban;
 
@@ -92,7 +100,7 @@ export function AgencyKanbanMonitorPane({ agencyId, projectId, archived = false,
         ))}
       </div>
 
-      {!archived && (
+      {!archived && showTaskForm && (
         <div style={taskFormBarStyle}>
           <AgencyKanbanProvider value={kanban}>
             <AgencyTaskCreateForm

@@ -126,6 +126,7 @@ export class AcpStreamAdapter {
     acpEnv?: string | null;
     connection?: AcpLiveConnection;
     keepAlive?: boolean;
+    onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     const {
       agent,
@@ -157,7 +158,26 @@ export class AcpStreamAdapter {
     let accumulatedText = '';
 
     try {
-      const promptText = `${this.buildSystemPreamble(agent, skills, memoryContext, Boolean(connection.orchestrationBridge))}${this.buildPrompt(history, userPrompt)}`;
+      const systemPrompt = this.buildSystemPreamble(agent, skills, memoryContext, Boolean(connection.orchestrationBridge));
+      const messagePrompt = this.buildPrompt(history, userPrompt);
+      const promptText = `${systemPrompt}${messagePrompt}`;
+      await params.onContextReady?.({
+        systemPrompt,
+        messages: [...history, { role: 'user', content: userPrompt }],
+        skills: skills.map((skill) => ({ id: skill.id, name: skill.name, description: skill.description, files: skill.files ?? [] })),
+        tools: params.permittedMcps ?? [],
+        memoryContext,
+        model: {
+          provider: agent.acpProvider?.name ?? agent.acpProvider?.command ?? agent.acpCommand ?? 'ACP',
+          command: params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand ?? null,
+        },
+        providerEnvelope: {
+          method: 'session/prompt',
+          sessionId: connection.sessionId,
+          prompt: [{ type: 'text', text: promptText }],
+        },
+        workspace: { cwd: params.workspaceCwd ?? connection.requestContext.workspaceCwd ?? null },
+      });
       const promptRequest = connection.writeRequest('session/prompt', {
         sessionId: connection.sessionId,
         prompt: [{ type: 'text', text: promptText }],

@@ -12,6 +12,7 @@ import {
   type StepExecutionRecord,
   type StepExecutionStatus,
   sortStepExecutions,
+  type TaskExecutionMessageLike,
   type TaskLike,
   upsertTaskCache,
   type ValidationStatus,
@@ -599,14 +600,16 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
     context.card.attempt != null
       ? context.task.stepExecutions?.find((item) => item.stepId === context.card.stepId && (item.attempt ?? 1) === context.card.attempt)
       : latestRecordForStep(context.task, context.card.stepId);
-  const history = useMemo(() => sortStepExecutions(context.task.stepExecutions ?? []), [context.task.stepExecutions]);
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: context.task.id });
   const { lines: progressLines, timelineTask } = useLiveTaskProgress({
     taskId: context.task.id,
     subscribe: context.task.status === 'running',
   });
   const liveTask = (timelineTask as TaskLike | null) ?? context.task;
+  const history = useMemo(() => sortStepExecutions(liveTask.stepExecutions ?? []), [liveTask.stepExecutions]);
+  const timelineMessages = ((timelineQuery.data as { messages?: TaskExecutionMessageLike[] } | undefined)?.messages ?? []) as TaskExecutionMessageLike[];
 
   useEffect(() => {
     setValidationStatus(record?.validation?.status ?? context.card.validationStatus);
@@ -636,12 +639,6 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: 'clamp(12px, 3vw, 16px)', display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-          {(liveTask.status === 'running' || progressLines.length > 0) && (
-            <Section title="Tempo real">
-              <LiveProgress lines={progressLines} records={history} />
-            </Section>
-          )}
-
           <Section title="Input">
             <div style={codeBlockStyle}>{context.card.input || 'Sem input registrado para este passo.'}</div>
           </Section>
@@ -653,16 +650,14 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
           <Section title="Histórico de passos">
             <TaskExecutionHistory
               records={history}
+              messages={timelineMessages}
+              historyError={timelineQuery.error?.message}
               task={liveTask}
               relatedTasks={relatedTasks}
               agencyName={agencyName}
               originalTaskInput={liveTask.input}
               agentFinalReport={liveTask.agentFinalReport}
-              worktreeBranch={liveTask.worktreeBranch}
-              worktreeHeadSha={liveTask.worktreeHeadSha}
-              worktreePersistedAt={liveTask.worktreePersistedAt}
-              worktreeCompletionAction={liveTask.worktreeCompletionAction}
-              useWorktree={liveTask.useWorktree}
+              liveExecution={<LiveProgress lines={progressLines} records={history} status={liveTask.status} />}
             />
           </Section>
 

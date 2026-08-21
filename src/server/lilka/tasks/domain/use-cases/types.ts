@@ -55,5 +55,7 @@ export type ExecutionRuntime = {
   persist: (input: Omit<TaskUpdatePayload, 'id'>) => Promise<TaskEntity | null>;
   agencyStack: string[];
   messageService: MessageContract;
+  onAgentStepStart?: (step: ExecutableAgencyStep, attemptId: string) => Promise<void>;
+  onAgentStepEnd?: (step: ExecutableAgencyStep, attemptId: string) => Promise<void>;
   commitTerminalOutcome?: TaskStepMessageInput['commitTerminalOutcome'];
 };

@@ -24,6 +24,26 @@ const ConversationMediaPartSchema = z.object({
 
 export const ConversationMessageContentPartSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
+  z.object({
+    type: z.literal('review-comment'),
+    id: z.string(),
+    filePath: z.string(),
+    line: z.number().int().positive(),
+    side: z.enum(['added', 'removed', 'context']),
+    comment: z.string(),
+    hunk: z.string(),
+    revisionId: z.string(),
+    diffVersion: z.string(),
+  }),
+  z.object({
+    type: z.literal('workspace-integration'),
+    title: z.literal('Trabalho integrado'),
+    revisionId: z.string(),
+    commitSha: z.string(),
+    checkpointSha: z.string(),
+    changedFiles: z.array(z.string()),
+    promotedAt: z.string(),
+  }),
   ConversationMediaPartSchema.extend({ type: z.literal('image') }),
   ConversationMediaPartSchema.extend({ type: z.literal('file') }),
 ]);
@@ -98,6 +118,7 @@ export const CreateConversationSchema = z.object({
     .regex(/^[0-9a-f]{7,64}$/i, 'Must be a valid git SHA')
     .nullable()
     .optional(),
+  workspaceLineageId: z.string().uuid().nullable().optional(),
 });
 
 export const UpdateConversationSchema = z.object({
@@ -112,6 +133,7 @@ export const UpdateConversationSchema = z.object({
     .regex(/^[0-9a-f]{7,64}$/i, 'Must be a valid git SHA')
     .nullable()
     .optional(),
+  workspaceLineageId: z.string().uuid().nullable().optional(),
   archived: z.boolean().optional(),
 });
 
@@ -139,6 +161,7 @@ export const ConversationListItemResponseSchema = z.object({
   projectId: z.string().nullable().optional(),
   linkedTaskId: z.string().nullable().optional(),
   baselineSha: z.string().nullable().optional(),
+  workspaceLineageId: z.string().nullable().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

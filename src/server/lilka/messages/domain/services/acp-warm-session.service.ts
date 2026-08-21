@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException, OnModuleDestroy } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AcpLiveConnection } from '../../outbound/adapters/acp-live-connection.type';
@@ -51,6 +52,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     private readonly acpStream: AcpStreamAdapter,
     private readonly agentService: AgentContract,
     private readonly capabilityResolver: AgentCapabilityResolverService,
+    private readonly workspaceResolver: ConversationWorkspaceResolverService,
     @InjectPinoLogger(AcpWarmSessionService.name)
     private readonly logger: PinoLogger,
   ) {
@@ -158,7 +160,10 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
   private async warmSession(entry: WarmSessionEntry, agent: AgentEntity, input: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionSnapshot> {
     try {
-      const { skills } = await this.capabilityResolver.resolve(input.agentId, input.projectId);
+      const [{ skills }, workspace] = await Promise.all([
+        this.capabilityResolver.resolve(input.agentId, input.projectId),
+        this.workspaceResolver.resolve(input.conversationId, input.projectId),
+      ]);
       const provider = this.resolvePrimaryProvider(agent);
       if (!provider) {
         throw new Error(`Agent ${agent.id} has no ACP provider configured`);
@@ -168,7 +173,10 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
       const connection = await this.acpStream.openConnection({
         agent,
-        workspaceCwd: input.workspaceCwd,
+        // The server-owned conversation worktree is authoritative. The client still
+        // sends workspaceCwd for backwards compatibility, but that path is the Cowork
+        // project root and must never replace the isolated chat workspace.
+        workspaceCwd: workspace?.worktreePath ?? input.workspaceCwd,
         skills,
         permittedMcps: this.resolvePermittedMcps(agent),
         acpCommand: provider.command,

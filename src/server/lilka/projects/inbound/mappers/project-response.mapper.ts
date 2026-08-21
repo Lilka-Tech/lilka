@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import type { ProjectEntity } from '../../domain/entities/project.entity';
 import type { ProjectDetailResponse, ProjectListItemResponse } from '../dtos/project.dto';
 
@@ -8,6 +9,7 @@ export function toProjectListItemResponse(entity: ProjectEntity): ProjectListIte
     emoji: entity.emoji ?? null,
     description: entity.description ?? null,
     localFolderPath: entity.localFolderPath ?? null,
+    supportsConversationChanges: Boolean(entity.localFolderPath && entity.localFolderPath !== homedir()),
     recordingsTtlDays: entity.recordingsTtlDays ?? null,
     ownerId: entity.ownerId ?? null,
     remoteId: entity.remoteId ?? null,

@@ -4,6 +4,8 @@ import { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.en
 import { AppearanceThemeRepository } from '../../domain/repositories/appearance-theme.repository';
 import { DefaultAppearanceThemeData } from './default-appearance-theme.data';
 import { SolarizedAppearanceThemeData } from './lilka-dark-appearance-theme.data';
+import { LilkaLightAppearanceThemeData } from './lilka-light-appearance-theme.data';
+import { LilkaMediumLightAppearanceThemeData } from './lilka-medium-light-appearance-theme.data';
 
 type SeededThemeData = {
   readonly name: string;
@@ -16,12 +18,16 @@ export class AppearanceThemeSeed implements OnApplicationBootstrap {
     private readonly themeRepository: AppearanceThemeRepository,
     private readonly defaultThemeData: DefaultAppearanceThemeData,
     private readonly solarizedThemeData: SolarizedAppearanceThemeData,
+    private readonly lightThemeData: LilkaLightAppearanceThemeData,
+    private readonly mediumLightThemeData: LilkaMediumLightAppearanceThemeData,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
     await this.migrateLegacyLilkaDarkTheme();
     const defaultTheme = await this.upsertTheme(this.defaultThemeData);
     await this.upsertTheme(this.solarizedThemeData);
+    await this.upsertTheme(this.lightThemeData);
+    await this.upsertTheme(this.mediumLightThemeData);
     await this.activateDefaultWhenNoThemeIsActive(defaultTheme.id);
   }
 

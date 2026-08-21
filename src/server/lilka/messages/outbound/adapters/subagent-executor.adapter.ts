@@ -27,7 +27,7 @@ import { SubagentExecutorContract } from '../../domain/contracts/subagent-execut
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
-import { formatDirectMcpMetadata, formatDirectSkillMetadata, formatDirectToolMetadata } from '../../domain/services/capability-context.formatter';
+import { formatDirectSkillMetadata } from '../../domain/services/capability-context.formatter';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 
 type SubagentToolCallArgs = {
@@ -374,15 +374,12 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
 
   private async buildSystemPrompt(systemPrompt: string, parentAgent: AgentEntity, resolvedCapabilities: ResolvedAgentCapabilities): Promise<string> {
     const toolInstructions = parentAgent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
-    const toolMetadata = parentAgent.toolUseMode === AgentCapabilityMode.DIRECT ? formatDirectToolMetadata(resolvedCapabilities.toolPermissions) : '';
 
     const skillInstructions =
       parentAgent.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
     const skillMetadata = parentAgent.skillUseMode === AgentCapabilityMode.DIRECT ? formatDirectSkillMetadata(resolvedCapabilities.skills) : '';
 
     const mcpInstructions = parentAgent.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
-    const mcpMetadata = parentAgent.mcpUseMode === AgentCapabilityMode.DIRECT ? formatDirectMcpMetadata(resolvedCapabilities.toolPermissions) : '';
-
-    return [systemPrompt, toolInstructions, toolMetadata, skillMetadata, skillInstructions, mcpInstructions, mcpMetadata].filter(Boolean).join('\n\n');
+    return [systemPrompt, toolInstructions, skillMetadata, skillInstructions, mcpInstructions].filter(Boolean).join('\n\n');
   }
 }

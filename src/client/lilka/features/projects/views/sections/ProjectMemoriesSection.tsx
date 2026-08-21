@@ -141,7 +141,7 @@ export function ProjectMemoriesSection() {
           density="inline"
           role="note"
           actions={[
-            { label: 'Iniciar conversa', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'chat')) },
+            { label: 'Iniciar conversa', variant: 'primary', onClick: () => navigate(projectWorkspacePath(projectId, 'broker')) },
             { label: 'Ver Triggers', variant: 'secondary', onClick: () => navigate(projectHarnessPath(projectId, { section: 'harness-triggers' })) },
           ]}
         />

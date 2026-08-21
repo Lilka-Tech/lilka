@@ -31,7 +31,7 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import { MessageEntity } from '../../domain/entities/message.entity';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
-import { formatDirectMcpMetadata, formatDirectSkillMetadata, formatDirectToolMetadata } from '../../domain/services/capability-context.formatter';
+import { formatDirectSkillMetadata } from '../../domain/services/capability-context.formatter';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { formatAssistantHistoryContent } from '../../domain/services/message-history-context.formatter';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
@@ -426,23 +426,18 @@ export class AiAdapter implements AiContract {
     conversationContext?: string,
   ): Promise<string> {
     const toolInstructions = agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
-    const toolMetadata = agent.toolUseMode === AgentCapabilityMode.DIRECT ? formatDirectToolMetadata(resolvedCapabilities.toolPermissions) : '';
-
     const skillInstructions = agent.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
     const skillMetadata = agent.skillUseMode === AgentCapabilityMode.DIRECT ? formatDirectSkillMetadata(resolvedCapabilities.skills) : '';
 
     const mcpInstructions = agent.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
-    const mcpMetadata = agent.mcpUseMode === AgentCapabilityMode.DIRECT ? formatDirectMcpMetadata(resolvedCapabilities.toolPermissions) : '';
 
     return [
       agent.systemPrompt || '',
       agent.toolExecutionMode === ToolExecutionMode.ASYNC ? BACKGROUND_PROCESS_SECTION : '',
       toolInstructions,
-      toolMetadata,
       skillMetadata,
       skillInstructions,
       mcpInstructions,
-      mcpMetadata,
       this.formatMemoryContext(memoryContext),
       this.formatConversationContext(conversationContext),
       this.formatWorkspaceContext(context),
@@ -608,6 +603,10 @@ export class AiAdapter implements AiContract {
               return { type: 'text', text: this.formatFileAsText(part as ParsedFilePrompt, true) };
             }
             if (part.type === 'text' && typeof part.text === 'string') return { type: 'text', text: part.text };
+            if (part.type === 'review-comment')
+              return { type: 'text', text: this.formatReviewComment(part as Extract<ParsedUserPrompt, { type: 'review-comment' }>) };
+            if (part.type === 'workspace-integration')
+              return { type: 'text', text: this.formatWorkspaceIntegration(part as { commitSha: string; changedFiles: string[] }) };
             return part;
           })
         : msg.content;
@@ -625,6 +624,7 @@ export class AiAdapter implements AiContract {
       role: 'user',
       content: currentPrompt.map((part) => {
         if (part.type === 'text') return { type: 'text', text: part.text };
+        if (part.type === 'review-comment') return { type: 'text', text: this.formatReviewComment(part) };
         if (part.delivery === 'native' && part.dataUrl) {
           if (part.mediaType.startsWith('image/')) return { type: 'image', image: part.dataUrl, mediaType: part.mediaType };
           return { type: 'file', data: part.dataUrl, mediaType: part.mediaType, filename: part.name };
@@ -651,6 +651,21 @@ export class AiAdapter implements AiContract {
         ? `\n${part.url}`
         : '';
     return `${label}${path}\nMIME: ${part.mediaType}${size}${preview}`;
+  }
+
+  private formatReviewComment(part: Extract<ParsedUserPrompt, { type: 'review-comment' }>): string {
+    return [
+      'Comentário de revisão anexado:',
+      `Arquivo: ${part.filePath}`,
+      `Linha: ${part.line} (${part.side})`,
+      `Revisão: ${part.revisionId}`,
+      `Comentário: ${part.comment}`,
+      `Trecho:\n${part.hunk}`,
+    ].join('\n');
+  }
+
+  private formatWorkspaceIntegration(part: { commitSha: string; changedFiles: string[] }): string {
+    return `Trabalho integrado no commit ${part.commitSha}. Arquivos: ${part.changedFiles.join(', ') || 'nenhum'}.`;
   }
 
   private isReasoningModel(modelName: string): boolean {

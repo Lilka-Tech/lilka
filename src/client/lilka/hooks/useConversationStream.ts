@@ -10,7 +10,7 @@ import {
   type StreamUiToolCall,
 } from '@/client/lilka/utils/stream-event-state';
 import type { ConversationMessageInput } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
-import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import type { ConversationStreamAttachmentInput, WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { AgentMsgPart, AgentMsgProps, AgentMsgToolCall } from '../components/molecules/AgentMsg/AgentMsg';
@@ -74,7 +74,7 @@ export interface UseConversationStreamReturn {
   /** Whether the conversation query is loading. */
   isLoading: boolean;
   /** Send a user prompt with optional persisted attachments (uploaded beforehand). */
-  send: (userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>) => Promise<void>;
+  send: (userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => Promise<void>;
   /** Cancel the in-flight stream (no-op if nothing is streaming). */
   cancel: () => void;
 }
@@ -278,9 +278,9 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
   }, [resetStreaming]);
 
   const send = useCallback(
-    (userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>) => {
+    (userPrompt: string, attachments?: ConversationStreamAttachmentInput[]) => {
       const trimmed = userPrompt.trim();
-      if (!trimmed) {
+      if (!trimmed && !attachments?.length) {
         setError(new Error('Prompt vazio: digite uma mensagem antes de enviar.'));
         return Promise.resolve();
       }
@@ -505,12 +505,23 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
   input.settle();
 }
 
-function buildPendingUserMessage(userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>): ConversationMessage {
+function buildPendingUserMessage(userPrompt: string, attachments?: ConversationStreamAttachmentInput[]): ConversationMessage {
+  const fileAttachments = attachments
+    ?.filter((attachment) => attachment.kind !== 'review-comment')
+    .map((attachment) => ({
+      id: attachment.id ?? crypto.randomUUID(),
+      name: attachment.name ?? attachment.path?.split('/').pop() ?? 'Arquivo',
+      mimeType: attachment.mimeType ?? 'application/octet-stream',
+      size: attachment.size ?? 0,
+    }));
   return {
     id: `pending-${Date.now()}` as ConversationMessage['id'],
     role: MessageRole.USER,
-    content: [{ type: 'text', text: userPrompt }],
-    attachments,
+    content: [
+      { type: 'text', text: userPrompt },
+      ...(attachments ?? []).flatMap((attachment) => (attachment.kind === 'review-comment' ? [{ type: 'review-comment' as const, ...attachment }] : [])),
+    ],
+    attachments: fileAttachments,
     createdAt: new Date(),
   };
 }

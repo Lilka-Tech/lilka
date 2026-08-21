@@ -60,6 +60,8 @@ export type CreateTaskInput = {
   startStepId?: string;
   dependsOnTaskId?: string;
   spawnedByTaskId?: string;
+  /** Runtime-owned conversation context used to inherit its workspace lineage. */
+  conversationId?: string;
   attachments?: Array<{ path: string; mimeType?: string }>;
   context?: { currentPath?: string };
   autoStart?: boolean;
@@ -68,6 +70,8 @@ export type CreateTaskInput = {
   worktreeCompletionAction?: WorktreeCompletionAction;
   prAgentId?: string | null;
   workspaceStrategy?: WorkspaceStrategy;
+  workspaceLineageId?: string | null;
+  workspaceBaseSha?: string | null;
 };
 
 export type UpdateTaskInput = {

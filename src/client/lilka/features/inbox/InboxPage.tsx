@@ -17,7 +17,7 @@ const PREF_TOGGLES = [
   { key: 'improvementProposal', label: 'Proposta de melhoria' },
   { key: 'autoApplyImprovementProposals', label: 'Aplicar propostas automaticamente' },
   { key: 'agencyCompleted', label: 'Agência concluída' },
-  { key: 'taskReportReady', label: 'Relatório de worktree pronto' },
+  { key: 'taskReportReady', label: 'Relatório de execução pronto' },
 ] as const;
 
 function navigateToAgencyTask(

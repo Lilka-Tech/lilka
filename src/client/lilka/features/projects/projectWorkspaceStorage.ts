@@ -4,11 +4,12 @@ const LAST_TAB_PREFIX = 'lilka:project:';
 const LAST_TAB_SUFFIX = ':lastTab';
 const LAST_ACTIVE_PROJECT_KEY = 'lilka:lastActiveProjectId';
 
-const VALID_TABS = new Set<ProjectWorkspaceTab>(['chat', 'code', 'agencies', 'harness']);
+const VALID_TABS = new Set<ProjectWorkspaceTab>(['broker', 'code', 'harness']);
 
 export function readProjectLastTab(projectId: string): ProjectWorkspaceTab {
   try {
     const stored = localStorage.getItem(`${LAST_TAB_PREFIX}${projectId}${LAST_TAB_SUFFIX}`);
+    if (stored === 'chat' || stored === 'agencies') return 'broker';
     if (stored === 'workshop') return 'harness';
     if (stored === 'settings' || stored === 'cowork' || stored === 'browser' || stored === 'memories' || stored === 'providers' || stored === 'recordings')
       return 'harness';
@@ -16,7 +17,7 @@ export function readProjectLastTab(projectId: string): ProjectWorkspaceTab {
   } catch {
     /* ignore */
   }
-  return 'chat';
+  return 'broker';
 }
 
 export function writeProjectLastTab(projectId: string, tab: ProjectWorkspaceTab): void {
@@ -32,9 +33,19 @@ export function projectWorkspacePath(projectId: string, tab: ProjectWorkspaceTab
 }
 
 export function projectAgenciesPath(projectId: string, agencyId?: string | null): string {
-  const base = projectWorkspacePath(projectId, 'agencies');
+  const base = `${projectWorkspacePath(projectId, 'broker')}?view=agencies`;
   if (!agencyId) return base;
-  return `${base}?agency=${agencyId}`;
+  return `${base}&agency=${agencyId}`;
+}
+
+export function projectBrokerConversationPath(projectId: string, conversationId?: string | null): string {
+  const base = projectWorkspacePath(projectId, 'broker');
+  if (!conversationId) return base;
+  return `${base}?conversation=${encodeURIComponent(conversationId)}`;
+}
+
+export function projectAgencyTaskPath(projectId: string, agencyId: string, taskId: string): string {
+  return `${projectAgenciesPath(projectId, agencyId)}&task=${encodeURIComponent(taskId)}`;
 }
 
 export function projectHarnessWorkshopPath(projectId: string, resourceType?: string, resourceId?: string, section?: string): string {

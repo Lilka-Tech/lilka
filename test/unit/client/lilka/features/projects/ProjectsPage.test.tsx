@@ -23,7 +23,7 @@ describe('ProjectsListLayout', () => {
     const code = source();
     expect(code).toContain("gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))'");
     expect(code).toContain('onClick={() => openProject(project.id)}');
-    expect(code).toContain("navigate(projectWorkspacePath(projectId, 'chat'))");
+    expect(code).toContain("navigate(projectWorkspacePath(projectId, 'broker'))");
     expect(code).not.toContain('ProjectDetailContent');
     expect(code).not.toContain('Abrir projeto');
   });

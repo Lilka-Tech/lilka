@@ -68,7 +68,7 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 4 }}>
         {linkedAgencies.length > 0 && (
           <Button variant="default" size="sm" onClick={() => navigate(projectAgenciesPath(projectId))}>
-            <Icon name="Grid" size="sm" /> Abrir Agências
+            <Icon name="Grid" size="sm" /> Abrir no Broker
           </Button>
         )}
         <ActionMenu
@@ -124,7 +124,7 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
           title="Nenhuma agência vinculada"
           description={
             availableAgencies.length > 0
-              ? 'Vincule uma agência para executar e monitorar workflows na aba Agências.'
+              ? 'Vincule uma agência para executar e monitorar workflows no Broker.'
               : 'Crie agências no Workshop antes de vinculá-las a este projeto.'
           }
           density="inline"

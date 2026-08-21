@@ -1,6 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
+import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
+import { ProjectChangeIndexService } from '@/server/lilka/change-scopes/domain/services/project-change-index.service';
+import { GetConversationChangesUseCase } from '@/server/lilka/conversation-changes/domain/use-cases/get-conversation-changes.use-case';
+import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
@@ -32,6 +36,56 @@ import {
   UpdateMessageInputSchema,
 } from '../dtos/message.dto';
 
+function toUploadedAttachmentPart(attachment: ConversationStreamAttachmentInput) {
+  if (attachment.kind === 'review-comment') {
+    const { kind: _kind, ...reviewComment } = attachment;
+    return { type: 'review-comment' as const, ...reviewComment };
+  }
+  if (!attachment.id) throw new BadRequestException('Conversation stream attachments require id or path');
+  return {
+    type: 'file' as const,
+    mediaType: attachment.mimeType ?? 'application/octet-stream',
+    url: `attachment://${attachment.id}`,
+    delivery: 'text' as const,
+    textPreview: attachment.name ? `Uploaded attachment: ${attachment.name}` : `Uploaded attachment: ${attachment.id}`,
+    name: attachment.name,
+    size: attachment.size,
+  };
+}
+
+async function assertReviewCommentsAreCurrent(
+  data: ConversationStreamInput,
+  conversationChanges: GetConversationChangesUseCase,
+  conversations: ConversationRepository,
+  scopeIndex: ProjectChangeIndexService,
+  scopes: ChangeScopeService,
+): Promise<void> {
+  const comments = (data.attachments ?? []).filter((attachment) => attachment.kind === 'review-comment');
+  if (comments.length === 0) return;
+  if (!data.conversationId) throw new ConflictException('O comentário de revisão precisa estar associado a uma conversa existente.');
+  const conversation = await conversations.findConversationById(data.conversationId);
+  const projectId = conversation.projectId ?? data.projectId;
+  if (!projectId) throw new ConflictException('Não foi possível validar a versão das alterações deste comentário.');
+  const scopedComments = comments.filter((comment) => comment.scopeId);
+  if (scopedComments.length) {
+    const staleScope = await Promise.all(
+      scopedComments.map(async (comment) => {
+        const scope = await scopes.requireScope(comment.scopeId as string);
+        if (scope.projectId !== projectId) return true;
+        const current = await scopeIndex.queryScopeDiff(scope.id);
+        return comment.snapshotId !== current.snapshotId || comment.changeVersion !== current.changeVersion;
+      }),
+    );
+    if (staleScope.some(Boolean))
+      throw new ConflictException('As alterações mudaram desde que o comentário foi criado. Atualize o diff e revise o comentário antes de enviar.');
+  }
+  const legacyComments = comments.filter((comment) => !comment.scopeId);
+  if (!legacyComments.length) return;
+  const current = await conversationChanges.execute(data.conversationId, projectId);
+  const stale = legacyComments.some((comment) => comment.revisionId !== current.revisionId || comment.diffVersion !== current.diffVersion);
+  if (stale) throw new ConflictException('As alterações mudaram desde que o comentário foi criado. Atualize o diff e revise o comentário antes de enviar.');
+}
+
 @Router()
 export class MessageRouter {
   constructor(
@@ -42,6 +96,10 @@ export class MessageRouter {
     private readonly updateMessageUseCase: UpdateMessageUseCase,
     private readonly messageStream: MessageStreamService,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
+    private readonly conversationChanges: GetConversationChangesUseCase,
+    private readonly conversations: ConversationRepository,
+    private readonly scopeIndex: ProjectChangeIndexService,
+    private readonly scopes: ChangeScopeService,
   ) {}
 
   @Mutation({
@@ -53,10 +111,14 @@ export class MessageRouter {
     if (!data.agentId) {
       throw new BadRequestException('agentId is required to start an assistant reply');
     }
-    const attachments = (data.attachments ?? []).filter((attachment) => Boolean(attachment.path)).map((attachment) => ({ path: attachment.path as string }));
+    await assertReviewCommentsAreCurrent(data, this.conversationChanges, this.conversations, this.scopeIndex, this.scopes);
+    const attachments = (data.attachments ?? []).flatMap((attachment) => {
+      if (attachment.kind === 'review-comment' || !attachment.path) return [];
+      return [{ path: attachment.path }];
+    });
     const uploadedAttachmentParts = (data.attachments ?? [])
-      .filter((attachment) => !attachment.path)
-      .map((attachment) => this.toUploadedAttachmentPart(attachment));
+      .filter((attachment) => attachment.kind === 'review-comment' || !attachment.path)
+      .map(toUploadedAttachmentPart);
     const run = await this.conversationGenerationRuns.start({
       ...data,
       agentId: data.agentId,
@@ -148,20 +210,5 @@ export class MessageRouter {
     this.logger.info(`input=${JSON.stringify(data)}`);
     const hasGithubMcp = await this.agentCapabilityResolver.hasGithubPrCapableMcp(data.agentId);
     return { hasGithubMcp };
-  }
-
-  private toUploadedAttachmentPart(attachment: ConversationStreamAttachmentInput) {
-    if (!attachment.id) {
-      throw new BadRequestException('Conversation stream attachments require id or path');
-    }
-    return {
-      type: 'file' as const,
-      mediaType: attachment.mimeType ?? 'application/octet-stream',
-      url: `attachment://${attachment.id}`,
-      delivery: 'text' as const,
-      textPreview: attachment.name ? `Uploaded attachment: ${attachment.name}` : `Uploaded attachment: ${attachment.id}`,
-      name: attachment.name,
-      size: attachment.size,
-    };
   }
 }

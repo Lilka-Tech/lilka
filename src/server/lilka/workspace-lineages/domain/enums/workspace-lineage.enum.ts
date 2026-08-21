@@ -6,7 +6,16 @@ export enum WorkspaceStrategy {
 
 export enum WorkspaceLineageStatus {
   ACTIVE = 'active',
+  PROMOTING = 'promoting',
   PROMOTED = 'promoted',
+  PROMOTION_FAILED = 'promotion_failed',
+  CONFLICTED = 'conflicted',
+  ABANDONED = 'abandoned',
+}
+
+export enum WorkspaceSessionStatus {
+  ACTIVE = 'active',
+  INTEGRATED = 'integrated',
   ABANDONED = 'abandoned',
 }
 

@@ -26,6 +26,7 @@ export interface ElectronAPI {
   appVersion: string;
   isElectron: true;
   openPath?: (path: string) => Promise<{ success: boolean }>;
+  selectFiles?: () => Promise<string[]>;
   getDesktopSources?: () => Promise<DesktopSource[]>;
   getScreenAccess?: () => Promise<boolean>;
   /** Must be set before getDisplayMedia() so the main process picks the right source. */

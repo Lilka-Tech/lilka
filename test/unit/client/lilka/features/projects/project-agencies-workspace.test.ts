@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'bun:test';
 import { projectWorkspaceHeading, projectWorkspaceTabLabel } from '@/client/lilka/features/projects/projectWorkspacePresentation';
-import { projectAgenciesPath, projectWorkspacePath, readProjectLastTab, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import {
+  projectAgenciesPath,
+  projectAgencyTaskPath,
+  projectWorkspacePath,
+  readProjectLastTab,
+  writeProjectLastTab,
+} from '@/client/lilka/features/projects/projectWorkspaceStorage';
 
 describe('project agencies workspace', () => {
   it('builds agencies tab paths with optional agency query', () => {
-    expect(projectWorkspacePath('project-1', 'agencies')).toBe('/projects/project-1/agencies');
-    expect(projectAgenciesPath('project-1')).toBe('/projects/project-1/agencies');
-    expect(projectAgenciesPath('project-1', 'agency-abc')).toBe('/projects/project-1/agencies?agency=agency-abc');
+    expect(projectWorkspacePath('project-1', 'broker')).toBe('/projects/project-1/broker');
+    expect(projectAgenciesPath('project-1')).toBe('/projects/project-1/broker?view=agencies');
+    expect(projectAgenciesPath('project-1', 'agency-abc')).toBe('/projects/project-1/broker?view=agencies&agency=agency-abc');
+    expect(projectAgencyTaskPath('project-1', 'agency-abc', 'task-123')).toBe('/projects/project-1/broker?view=agencies&agency=agency-abc&task=task-123');
   });
 
-  it('persists agencies as a valid last tab', () => {
+  it('persists broker as a valid last tab', () => {
     const store = new Map<string, string>();
     const original = globalThis.localStorage;
     Object.defineProperty(globalThis, 'localStorage', {
@@ -26,15 +33,15 @@ describe('project agencies workspace', () => {
     });
 
     try {
-      writeProjectLastTab('project-a', 'agencies');
-      expect(readProjectLastTab('project-a')).toBe('agencies');
+      writeProjectLastTab('project-a', 'broker');
+      expect(readProjectLastTab('project-a')).toBe('broker');
     } finally {
       Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original });
     }
   });
 
-  it('exposes agencies tab labels in presentation helpers', () => {
-    expect(projectWorkspaceTabLabel('agencies')).toBe('Agências');
-    expect(projectWorkspaceHeading('agencies')).toBe('Agências · Projeto');
+  it('exposes broker tab labels in presentation helpers', () => {
+    expect(projectWorkspaceTabLabel('broker')).toBe('Broker');
+    expect(projectWorkspaceHeading('broker')).toBe('Broker · Projeto');
   });
 });

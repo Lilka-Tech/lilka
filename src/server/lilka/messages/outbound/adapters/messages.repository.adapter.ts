@@ -225,7 +225,11 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
   private stringifyPrompt(prompt: ParsedUserPrompt[]): string {
     return prompt
-      .map((part) => (part.type === 'text' ? part.text : part.textPreview || part.url || part.name || ''))
+      .map((part) => {
+        if (part.type === 'text') return part.text;
+        if (part.type === 'review-comment') return `${part.comment} ${part.filePath}:${part.line}`;
+        return part.textPreview || part.url || part.name || '';
+      })
       .join(' ')
       .trim();
   }

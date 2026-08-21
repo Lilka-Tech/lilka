@@ -3,14 +3,26 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, In, Repository } from 'typeorm';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { TaskRevisionEntity } from '../entities/task-revision.entity';
 import { WorkspaceLineageEntity } from '../entities/workspace-lineage.entity';
-import { TaskRevisionExecutionStatus, TaskRevisionReviewStatus, WorkspaceLineageStatus, WorkspaceStrategy } from '../enums/workspace-lineage.enum';
+import { WorkspaceSessionEntity } from '../entities/workspace-session.entity';
+import {
+  TaskRevisionExecutionStatus,
+  TaskRevisionReviewStatus,
+  WorkspaceLineageStatus,
+  WorkspaceSessionStatus,
+  WorkspaceStrategy,
+} from '../enums/workspace-lineage.enum';
 import { TaskRevisionRepository } from '../repositories/task-revision.repository';
 import { WorkspaceLineageRepository } from '../repositories/workspace-lineage.repository';
+import { WorkspaceSessionRepository } from '../repositories/workspace-session.repository';
 import { WorkspaceGitConcurrentRefUpdateError, WorkspaceGitService } from './workspace-git.service';
+import { WorkspacePromotionLeaseBusyError, WorkspacePromotionLeaseService } from './workspace-promotion-lease.service';
 
 type PreparedWorkspace = {
   lineage: WorkspaceLineageEntity;
@@ -22,7 +34,9 @@ type PreparedWorkspace = {
 @Injectable()
 export class WorkspaceLineageService {
   static readonly DEFAULT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+  static readonly DEFAULT_QUIESCENCE_MS = 10 * 60 * 1000;
   private readonly promotionQueues = new Map<string, Promise<void>>();
+  private readonly sessionQueues = new Map<string, Promise<void>>();
 
   constructor(
     @InjectPinoLogger(WorkspaceLineageService.name)
@@ -34,6 +48,9 @@ export class WorkspaceLineageService {
     private readonly git: WorkspaceGitService,
     @Optional() private readonly traces?: ExecutionTraceService,
     @Optional() private readonly dataSource?: DataSource,
+    @Optional() @InjectRepository(MessageEntity) private readonly messages?: Repository<MessageEntity>,
+    @Optional() private readonly promotionLeases?: WorkspacePromotionLeaseService,
+    @Optional() private readonly sessions?: WorkspaceSessionRepository,
   ) {}
 
   async initializeTask(task: TaskEntity, requestedStrategy?: WorkspaceStrategy): Promise<TaskEntity> {
@@ -56,10 +73,6 @@ export class WorkspaceLineageService {
       const existing = await this.lineages.findById(task.workspaceLineageId);
       if (existing) {
         await this.assertTaskCanUseLineage(task, existing);
-        const claimed = await this.claimInheritedLineage(existing, task.id);
-        if (!claimed) {
-          throw new Error(`Workspace lineage ${existing.id} is already being continued by another active task.`);
-        }
         return {
           lineage: existing,
           strategy: task.workspaceStrategy ?? WorkspaceStrategy.NEW,
@@ -71,33 +84,19 @@ export class WorkspaceLineageService {
 
     const parent = await this.resolveParentTask(task);
     let strategy = task.workspaceStrategy ?? (parent ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);
+    if (strategy === WorkspaceStrategy.FORK) strategy = WorkspaceStrategy.INHERIT;
     const parentRevision = parent ? await this.revisions.findByTaskId(parent.id) : null;
     if (parent && !parentRevision) {
       throw new Error(`Task ${task.id} cannot continue workspace from task ${parent.id} before the parent has an immutable revision.`);
-    }
-
-    if (strategy === WorkspaceStrategy.INHERIT && parentRevision) {
-      const activeSibling = await this.tasks.findOne({
-        where: {
-          workspaceLineageId: parentRevision.lineageId,
-          status: In([TaskStatus.PENDING, TaskStatus.RUNNING]),
-        },
-      });
-      if (activeSibling && activeSibling.id !== task.id) strategy = WorkspaceStrategy.FORK;
     }
 
     let prepared: PreparedWorkspace;
     if (strategy === WorkspaceStrategy.INHERIT && parentRevision) {
       const inherited = await this.prepareInherited(parentRevision);
       await this.assertTaskCanUseLineage(task, inherited.lineage);
-      if (await this.claimInheritedLineage(inherited.lineage, task.id)) {
-        prepared = inherited;
-      } else {
-        strategy = WorkspaceStrategy.FORK;
-        prepared = await this.prepareFork(task, parentRevision);
-      }
+      prepared = inherited;
     } else {
-      prepared = strategy === WorkspaceStrategy.FORK && parentRevision ? await this.prepareFork(task, parentRevision) : await this.prepareNew(task);
+      prepared = await this.prepareNew(task);
     }
 
     await this.tasks.update(task.id, {
@@ -116,11 +115,22 @@ export class WorkspaceLineageService {
     return prepared;
   }
 
-  async registerWorktree(taskId: string, lineageId: string, worktreePath: string, branch: string): Promise<void> {
+  async registerWorktree(taskId: string, lineageId: string, worktreePath: string, branch: string): Promise<string | null> {
     this.logger.info(`input=${JSON.stringify({ taskId, lineageId, worktreePath, branch })}`);
-    await this.lineages.update(lineageId, { activeWorktreePath: worktreePath, activeBranch: branch });
-    await this.trace(taskId, 'workspace.worktree.retained', { lineageId, worktreePath, branch });
+    const lineage = await this.requireLineage(lineageId);
+    const session = await this.openWorkspaceSession(lineage, worktreePath, branch, lineage.continuationHeadSha);
+    await this.lineages.update(lineageId, {
+      activeWorktreePath: worktreePath,
+      activeBranch: branch,
+      lastMeaningfulActivityAt: new Date(),
+      promotionEligibleAt: null,
+      promotionError: null,
+      status: WorkspaceLineageStatus.ACTIVE,
+      activeSessionId: session?.id ?? lineage.activeSessionId ?? null,
+    });
+    await this.trace(taskId, 'workspace.worktree.retained', { lineageId, sessionId: session?.id ?? null, worktreePath, branch });
     this.logger.info('completed');
+    return session?.id ?? lineage.activeSessionId ?? null;
   }
 
   async recordRevision(input: {
@@ -128,6 +138,7 @@ export class WorkspaceLineageService {
     executionAttemptId: string;
     lineageId: string;
     baseSha: string;
+    observedStartSha?: string | null;
     headSha: string;
     branch: string;
     worktreePath: string;
@@ -149,11 +160,25 @@ export class WorkspaceLineageService {
     // Reconciliation must not depend on the worktree still being readable after
     // the original transaction committed. Reuse the immutable snapshot for an
     // already-recorded attempt; only a genuinely new attempt reads Git.
+    const session = this.sessions
+      ? ((lineage.activeSessionId ? await this.sessions.findById(lineage.activeSessionId) : null) ??
+        (await this.openWorkspaceSession(lineage, input.worktreePath, input.branch, lineage.baseSha)))
+      : null;
+    const previousRevision = (await this.revisions.findByLineageId(input.lineageId)).at(-1) ?? null;
+    const enrichedInput = {
+      ...input,
+      workspaceSessionId: session?.id ?? null,
+      parentRevisionId: previousRevision?.id ?? null,
+      observedStartSha: input.observedStartSha ?? input.baseSha,
+    };
     const changedFiles = existingAttempt?.changedFiles ?? (await this.git.changedFiles(input.worktreePath, input.baseSha, input.headSha));
     const retentionUntil = new Date(Date.now() + WorkspaceLineageService.DEFAULT_RETENTION_MS);
+    const activityAt = new Date();
+    const promotionEligibleAt =
+      input.executionStatus === TaskRevisionExecutionStatus.COMPLETED ? new Date(activityAt.getTime() + WorkspaceLineageService.DEFAULT_QUIESCENCE_MS) : null;
     const revision = this.dataSource
-      ? await this.persistRevisionTransaction(input, changedFiles, retentionUntil)
-      : await this.persistRevisionFallback(input, changedFiles, retentionUntil);
+      ? await this.persistRevisionTransaction(enrichedInput, changedFiles, retentionUntil, activityAt, promotionEligibleAt)
+      : await this.persistRevisionFallback(enrichedInput, changedFiles, retentionUntil, activityAt, promotionEligibleAt);
     await this.trace(input.task.id, 'workspace.revision.created', {
       revisionId: revision.id,
       lineageId: input.lineageId,
@@ -176,6 +201,144 @@ export class WorkspaceLineageService {
     const result = lineage ? { revision, lineage } : null;
     this.logger.info(`completed found=${Boolean(result)}`);
     return result;
+  }
+
+  async querySessionsByLineage(lineageId: string): Promise<WorkspaceSessionEntity[]> {
+    this.logger.info(`input=lineageId="${lineageId}"`);
+    await this.requireLineage(lineageId);
+    const result = this.sessions ? await this.sessions.findByLineageId(lineageId) : [];
+    this.logger.info(`completed count=${result.length}`);
+    return result;
+  }
+
+  async recordMeaningfulActivity(lineageId: string, at = new Date()): Promise<WorkspaceLineageEntity> {
+    const result = await this.lineages.update(lineageId, {
+      lastMeaningfulActivityAt: at,
+      promotionEligibleAt: new Date(at.getTime() + WorkspaceLineageService.DEFAULT_QUIESCENCE_MS),
+      promotionError: null,
+      status: WorkspaceLineageStatus.ACTIVE,
+    });
+    if (!result) throw new Error(`Workspace lineage ${lineageId} not found.`);
+    return result;
+  }
+
+  /** Prevent promotion while an agent generation is actively using this workspace. */
+  async beginMeaningfulActivity(lineageId: string, at = new Date()): Promise<WorkspaceLineageEntity> {
+    const result = await this.lineages.update(lineageId, {
+      lastMeaningfulActivityAt: at,
+      promotionEligibleAt: null,
+      promotionError: null,
+      status: WorkspaceLineageStatus.ACTIVE,
+    });
+    if (!result) throw new Error(`Workspace lineage ${lineageId} not found.`);
+    return result;
+  }
+
+  async setPendingFeedback(lineageId: string, pending: boolean): Promise<WorkspaceLineageEntity> {
+    const now = new Date();
+    const result = await this.lineages.update(lineageId, {
+      pendingFeedback: pending,
+      lastMeaningfulActivityAt: now,
+      promotionEligibleAt: pending ? null : new Date(now.getTime() + WorkspaceLineageService.DEFAULT_QUIESCENCE_MS),
+      promotionError: null,
+      status: WorkspaceLineageStatus.ACTIVE,
+    });
+    if (!result) throw new Error(`Workspace lineage ${lineageId} not found.`);
+    return result;
+  }
+
+  async deferPromotion(lineageId: string, at = new Date()): Promise<WorkspaceLineageEntity> {
+    const lineage = await this.requireLineage(lineageId);
+    if (lineage.status === WorkspaceLineageStatus.PROMOTED || lineage.status === WorkspaceLineageStatus.ABANDONED) return lineage;
+    const result = await this.lineages.update(lineageId, {
+      lastMeaningfulActivityAt: at,
+      promotionEligibleAt: new Date(at.getTime() + WorkspaceLineageService.DEFAULT_QUIESCENCE_MS),
+      promotionError: null,
+      status: WorkspaceLineageStatus.ACTIVE,
+    });
+    if (!result) throw new Error(`Workspace lineage ${lineageId} not found.`);
+    if (lineage.rootTaskId)
+      await this.trace(lineage.rootTaskId, 'workspace.promotion.deferred', { lineageId, promotionEligibleAt: result.promotionEligibleAt });
+    return result;
+  }
+
+  async integrateNow(lineageId: string): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
+    await this.requireLineage(lineageId);
+    const revision = await this.revisions.findLatestPromotable(lineageId);
+    if (!revision) throw new Error(`Workspace lineage ${lineageId} has no completed revision to promote.`);
+    const result = await this.promoteRevision(revision.id);
+    if (result.promoted) await this.cleanupLineage(lineageId);
+    return result;
+  }
+
+  async reconcileEligiblePromotions(now = new Date()): Promise<{ attempted: number; promoted: number }> {
+    const eligible = await this.lineages.findPromotionEligible(now);
+    let promoted = 0;
+    for (const lineage of eligible) {
+      const activeTasks = await this.tasks.count({
+        where: { workspaceLineageId: lineage.id, status: In([TaskStatus.PENDING, TaskStatus.RUNNING]) },
+      });
+      if (activeTasks > 0) continue;
+      try {
+        const result = await this.integrateNow(lineage.id);
+        if (result.promoted) {
+          promoted += 1;
+        }
+      } catch (error) {
+        if (error instanceof WorkspacePromotionLeaseBusyError) continue;
+        const message = error instanceof Error ? error.message : String(error);
+        await this.lineages.update(lineage.id, {
+          promotionEligibleAt: null,
+          promotionError: message,
+          status: WorkspaceLineageStatus.PROMOTION_FAILED,
+          lastMeaningfulActivityAt: now,
+        });
+        this.logger.warn(`lineageId="${lineage.id}" promotion reconciliation failed: ${message}`);
+      }
+    }
+    return { attempted: eligible.length, promoted };
+  }
+
+  /** Recovers a crash before or after the Git ref CAS but before DB reconciliation. */
+  async reconcileInterruptedPromotions(): Promise<{ attempted: number; promoted: number }> {
+    const interrupted = await this.lineages.findInterruptedPromotions();
+    let promoted = 0;
+    for (const lineage of interrupted) {
+      const revision = await this.revisions.findLatestPromotable(lineage.id);
+      if (!revision) {
+        await this.lineages.update(lineage.id, {
+          status: WorkspaceLineageStatus.PROMOTION_FAILED,
+          promotionError: 'Interrupted promotion has no completed immutable revision to reconcile.',
+          promotionEligibleAt: null,
+        });
+        continue;
+      }
+      try {
+        if (lineage.status === WorkspaceLineageStatus.PROMOTION_FAILED) {
+          const destinationSha = await this.git.resolveCommit(lineage.repositoryPath, lineage.destinationBranch);
+          if (!(await this.git.isAncestor(lineage.repositoryPath, revision.headSha, destinationSha))) {
+            await this.lineages.update(lineage.id, {
+              promotionError: 'Promotion recovery checked: destination does not contain the revision; retry manually after resolving the original failure.',
+            });
+            continue;
+          }
+        }
+        const result = await this.promoteRevision(revision.id);
+        if (result.promoted) {
+          promoted += 1;
+          await this.cleanupLineage(lineage.id);
+        }
+      } catch (error) {
+        if (error instanceof WorkspacePromotionLeaseBusyError) continue;
+        const message = error instanceof Error ? error.message : String(error);
+        await this.lineages.update(lineage.id, {
+          status: WorkspaceLineageStatus.PROMOTION_FAILED,
+          promotionError: message,
+          promotionEligibleAt: null,
+        });
+      }
+    }
+    return { attempted: interrupted.length, promoted };
   }
 
   async reviewRevision(
@@ -211,16 +374,22 @@ export class WorkspaceLineageService {
     const initialRevision = await this.requireRevision(revisionId);
     const initialLineage = await this.requireLineage(initialRevision.lineageId);
     const lockKey = `${await this.git.canonicalRepositoryPath(initialLineage.repositoryPath)}\0${initialLineage.destinationBranch}`;
-    return this.serializePromotion(lockKey, () => this.promoteRevisionSerialized(revisionId));
+    return this.serializePromotion(lockKey, () =>
+      this.promotionLeases
+        ? this.promotionLeases.withLease(lockKey, () => this.promoteRevisionSerialized(revisionId))
+        : this.promoteRevisionSerialized(revisionId),
+    );
   }
 
   private async promoteRevisionSerialized(revisionId: string): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
     const revision = await this.requireRevision(revisionId);
     const lineage = await this.requireLineage(revision.lineageId);
-    if (revision.reviewStatus !== TaskRevisionReviewStatus.APPROVED && revision.reviewStatus !== TaskRevisionReviewStatus.PROMOTED) {
-      throw new Error(`Revision ${revisionId} must be approved before promotion.`);
-    }
+    const session = revision.workspaceSessionId && this.sessions ? await this.sessions.findById(revision.workspaceSessionId) : null;
+    const promotionBaseSha = session?.initialSha ?? lineage.baseSha;
+    if (revision.reviewStatus === TaskRevisionReviewStatus.REJECTED) throw new Error(`Revision ${revisionId} was rejected and cannot be promoted.`);
+    if (lineage.pendingFeedback) throw new Error(`Workspace lineage ${lineage.id} has pending feedback.`);
     try {
+      await this.lineages.update(lineage.id, { status: WorkspaceLineageStatus.PROMOTING, promotionEligibleAt: null, promotionError: null });
       const currentBranch = await this.git.currentBranch(lineage.repositoryPath);
       if (currentBranch !== lineage.destinationBranch) {
         throw new Error(`Destination branch "${lineage.destinationBranch}" is not checked out (current: "${currentBranch || 'detached'}").`);
@@ -231,32 +400,41 @@ export class WorkspaceLineageService {
         if (!(await this.git.isAncestor(lineage.repositoryPath, revision.headSha, currentDestinationSha))) {
           throw new Error(`Revision ${revision.id} is marked promoted but ${revision.headSha} is not reachable from ${lineage.destinationBranch}.`);
         }
-        return { promoted: true, revision };
+        const reconciled = await this.persistPromotionReconciliation(revision, lineage, revision.promotedAt ?? new Date(), currentDestinationSha);
+        if (!reconciled) throw new Error(`Revision ${revision.id} disappeared during promotion reconciliation.`);
+        await this.ensureIntegrationEvent(lineage, reconciled, currentDestinationSha, reconciled.promotedAt ?? new Date());
+        return { promoted: true, revision: reconciled };
       }
       if (await this.git.isAncestor(lineage.repositoryPath, revision.headSha, currentDestinationSha)) {
-        const reconciled = await this.persistPromotionReconciliation(revision, lineage, new Date());
+        const reconciled = await this.persistPromotionReconciliation(revision, lineage, new Date(), currentDestinationSha);
         if (!reconciled) throw new Error(`Revision ${revision.id} disappeared during promotion reconciliation.`);
+        await this.ensureIntegrationEvent(lineage, reconciled, currentDestinationSha, reconciled.promotedAt ?? new Date());
         return { promoted: true, revision: reconciled };
       }
       if (await this.git.hasUncommittedChanges(lineage.repositoryPath)) {
-        throw new Error(`Destination repository "${lineage.repositoryPath}" has uncommitted changes.`);
+        throw new Error(`Destination repository "${lineage.repositoryPath}" has uncommitted changes; promotion was preserved for retry.`);
       }
       let promotedHeadSha = '';
       for (let attempt = 1; attempt <= 3; attempt += 1) {
         const destinationSha = await this.git.resolveCommit(lineage.repositoryPath, lineage.destinationBranch);
-        if (!(await this.git.isAncestor(lineage.repositoryPath, lineage.baseSha, destinationSha))) {
-          throw new Error(`Destination branch no longer descends from lineage base ${lineage.baseSha}.`);
-        }
         try {
-          promotedHeadSha = await this.git.promoteRevisionAtomically(lineage.repositoryPath, lineage.destinationBranch, destinationSha, revision.headSha);
+          promotedHeadSha = await this.git.promoteRevisionAtomically(
+            lineage.repositoryPath,
+            lineage.destinationBranch,
+            destinationSha,
+            promotionBaseSha,
+            revision.headSha,
+            true,
+          );
           break;
         } catch (error) {
           if (!(error instanceof WorkspaceGitConcurrentRefUpdateError) || attempt === 3) throw error;
         }
       }
       const promotedAt = new Date();
-      const promoted = await this.persistPromotionReconciliation(revision, lineage, promotedAt);
+      const promoted = await this.persistPromotionReconciliation(revision, lineage, promotedAt, promotedHeadSha);
       if (!promoted) throw new Error(`Revision ${revision.id} disappeared during promotion.`);
+      await this.ensureIntegrationEvent(lineage, promoted, promotedHeadSha, promotedAt);
       await this.trace(revision.taskId, 'workspace.revision.promoted', {
         revisionId,
         lineageId: lineage.id,
@@ -266,7 +444,15 @@ export class WorkspaceLineageService {
       this.logger.info('completed promoted=true');
       return { promoted: true, revision: promoted };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      let message = error instanceof Error ? error.message : String(error);
+      try {
+        const destinationSha = await this.git.resolveCommit(lineage.repositoryPath, lineage.destinationBranch);
+        if (await this.git.isAncestor(lineage.repositoryPath, revision.headSha, destinationSha)) {
+          message = `Git ref advanced; database reconciliation pending: ${message}`;
+        }
+      } catch {
+        // Preserve the original failure when Git itself cannot be inspected.
+      }
       const retained = await this.revisions.updateReview(revision.id, {
         reviewStatus: revision.reviewStatus,
         promotionError: message,
@@ -275,6 +461,12 @@ export class WorkspaceLineageService {
         revisionId,
         lineageId: lineage.id,
         error: message,
+      });
+      await this.lineages.update(lineage.id, {
+        status: /conflict|merge tree/i.test(message) ? WorkspaceLineageStatus.CONFLICTED : WorkspaceLineageStatus.PROMOTION_FAILED,
+        promotionEligibleAt: null,
+        promotionError: message,
+        lastMeaningfulActivityAt: new Date(),
       });
       this.logger.warn(`revisionId="${revisionId}" promotion failed: ${message}`);
       return { promoted: false, revision: retained ?? revision, error: message };
@@ -291,7 +483,7 @@ export class WorkspaceLineageService {
     const revisions = await this.revisions.findByLineageId(lineageId);
     const insideRetention = Boolean(lineage.retentionUntil && lineage.retentionUntil.getTime() > Date.now());
     const hasUnpromoted = revisions.some((revision) => revision.reviewStatus !== TaskRevisionReviewStatus.PROMOTED);
-    if (lineage.status !== WorkspaceLineageStatus.ABANDONED && hasUnpromoted && insideRetention) {
+    if (![WorkspaceLineageStatus.ABANDONED, WorkspaceLineageStatus.PROMOTED].includes(lineage.status) && hasUnpromoted && insideRetention) {
       return { cleaned: false, reason: 'Unpromoted revisions are still inside the retention window.' };
     }
 
@@ -301,7 +493,10 @@ export class WorkspaceLineageService {
       const removed = await this.git.removeCleanWorktree(lineage.repositoryPath, path);
       if (!removed) return { cleaned: false, reason: `Worktree "${path}" is dirty and was preserved.` };
     }
-    await this.lineages.update(lineageId, { activeWorktreePath: null, activeBranch: null });
+    if (lineage.activeBranch) {
+      await this.git.removeMergedTechnicalBranch(lineage.repositoryPath, lineage.activeBranch, lineage.destinationBranch);
+    }
+    await this.lineages.update(lineageId, { activeWorktreePath: null, activeBranch: null, activeSessionId: null });
     this.logger.info('completed cleaned=true');
     return { cleaned: true };
   }
@@ -313,6 +508,13 @@ export class WorkspaceLineageService {
       abandonedAt: new Date(),
     });
     if (!result) throw new Error(`Workspace lineage ${lineageId} not found.`);
+    if (this.sessions && result.activeSessionId) {
+      await this.sessions.update(result.activeSessionId, {
+        finalSha: result.continuationHeadSha,
+        status: WorkspaceSessionStatus.ABANDONED,
+        closedAt: new Date(),
+      });
+    }
     this.logger.info('completed');
     return result;
   }
@@ -327,31 +529,14 @@ export class WorkspaceLineageService {
     };
   }
 
-  private async prepareFork(task: TaskEntity, parentRevision: TaskRevisionEntity): Promise<PreparedWorkspace> {
-    const parentLineage = await this.requireLineage(parentRevision.lineageId);
-    await this.assertTaskCanUseLineage(task, parentLineage);
-    const lineage = await this.lineages.create({
-      projectId: parentLineage.projectId ?? null,
-      repositoryPath: parentLineage.repositoryPath,
-      rootTaskId: task.id,
-      parentLineageId: parentLineage.id,
-      forkedFromRevisionId: parentRevision.id,
-      destinationBranch: parentLineage.destinationBranch,
-      baseSha: parentRevision.headSha,
-      continuationHeadSha: parentRevision.headSha,
-      activeTaskId: task.id,
-      status: WorkspaceLineageStatus.ACTIVE,
-    });
-    return { lineage, strategy: WorkspaceStrategy.FORK, baseSha: parentRevision.headSha, destinationBranch: lineage.destinationBranch };
-  }
-
   private async prepareNew(task: TaskEntity): Promise<PreparedWorkspace> {
     const repositoryPath = task.context?.currentPath;
     if (!repositoryPath) throw new Error(`Task ${task.id} has no repository path.`);
     const canonicalRepositoryPath = await this.git.canonicalRepositoryPath(repositoryPath);
     const destinationBranch = task.worktreeBaseBranch?.trim() || (await this.git.currentBranch(canonicalRepositoryPath));
     if (!destinationBranch) throw new Error(`Task ${task.id} cannot create a lineage from a detached repository.`);
-    const baseSha = await this.git.resolveCommit(canonicalRepositoryPath, destinationBranch);
+    const repositoryHeadSha = await this.git.resolveCommit(canonicalRepositoryPath, destinationBranch);
+    const baseSha = await this.git.createSafeCheckpoint(canonicalRepositoryPath, repositoryHeadSha);
     const lineage = await this.lineages.create({
       projectId: task.projectId ?? null,
       repositoryPath: canonicalRepositoryPath,
@@ -376,13 +561,72 @@ export class WorkspaceLineageService {
     return revision;
   }
 
-  private async claimInheritedLineage(lineage: WorkspaceLineageEntity, taskId: string): Promise<boolean> {
-    if (lineage.activeTaskId && lineage.activeTaskId !== taskId) {
-      const activeTask = await this.tasks.findOne({ where: { id: lineage.activeTaskId } });
-      if (activeTask && (activeTask.status === TaskStatus.PENDING || activeTask.status === TaskStatus.RUNNING)) return false;
-      await this.lineages.releaseContinuation(lineage.id, lineage.activeTaskId);
+  async openWorkspaceSession(
+    lineage: WorkspaceLineageEntity,
+    worktreePath: string,
+    branch: string,
+    initialSha: string,
+  ): Promise<WorkspaceSessionEntity | null> {
+    if (!this.sessions) return null;
+    return this.serializeSessionOpening(lineage.id, () => this.openWorkspaceSessionSerialized(lineage, worktreePath, branch, initialSha));
+  }
+
+  private async openWorkspaceSessionSerialized(
+    lineage: WorkspaceLineageEntity,
+    worktreePath: string,
+    branch: string,
+    initialSha: string,
+  ): Promise<WorkspaceSessionEntity> {
+    if (!this.sessions) throw new Error('Workspace session repository is unavailable.');
+    const active = await this.sessions.findActiveByLineageId(lineage.id);
+    if (active && active.worktreePath === worktreePath && active.branch === branch) return active;
+    if (active) {
+      await this.sessions.update(active.id, {
+        finalSha: lineage.continuationHeadSha,
+        status: WorkspaceSessionStatus.ABANDONED,
+        closedAt: new Date(),
+      });
     }
-    return this.lineages.claimContinuation(lineage.id, taskId);
+    const session = await this.sessions.create({
+      lineageId: lineage.id,
+      ordinal: await this.sessions.nextOrdinal(lineage.id),
+      initialSha,
+      worktreePath,
+      branch,
+      status: WorkspaceSessionStatus.ACTIVE,
+    });
+    await this.lineages.update(lineage.id, { activeSessionId: session.id });
+    return session;
+  }
+
+  private async serializeSessionOpening<T>(lineageId: string, operation: () => Promise<T>): Promise<T> {
+    const previous = this.sessionQueues.get(lineageId) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.catch(() => undefined).then(() => current);
+    this.sessionQueues.set(lineageId, tail);
+    await previous.catch(() => undefined);
+    try {
+      return await operation();
+    } finally {
+      release();
+      if (this.sessionQueues.get(lineageId) === tail) this.sessionQueues.delete(lineageId);
+    }
+  }
+
+  private async closeIntegratedSession(lineage: WorkspaceLineageEntity, revision: TaskRevisionEntity, commitSha: string, promotedAt: Date): Promise<void> {
+    if (!this.sessions || revision.headSha !== lineage.continuationHeadSha) return;
+    const sessionId = revision.workspaceSessionId ?? lineage.activeSessionId;
+    if (!sessionId) return;
+    await this.sessions.update(sessionId, {
+      finalSha: revision.headSha,
+      integrationCommitSha: commitSha,
+      status: WorkspaceSessionStatus.INTEGRATED,
+      closedAt: promotedAt,
+    });
+    await this.lineages.update(lineage.id, { activeSessionId: null });
   }
 
   private async requireLineage(id: string): Promise<WorkspaceLineageEntity> {
@@ -442,9 +686,14 @@ export class WorkspaceLineageService {
       worktreePath: string;
       executionStatus: TaskRevisionExecutionStatus;
       validationSummary?: string | null;
+      workspaceSessionId?: string | null;
+      parentRevisionId?: string | null;
+      observedStartSha?: string | null;
     },
     changedFiles: string[],
     retentionUntil: Date,
+    activityAt: Date,
+    promotionEligibleAt: Date | null,
   ): Promise<TaskRevisionEntity> {
     if (!this.dataSource) throw new Error('Data source is required for transactional revision persistence.');
     try {
@@ -467,6 +716,9 @@ export class WorkspaceLineageService {
               attempt: (latest?.attempt ?? 0) + 1,
               executionAttemptId: input.executionAttemptId,
               lineageId: input.lineageId,
+              workspaceSessionId: input.workspaceSessionId ?? null,
+              parentRevisionId: input.parentRevisionId ?? null,
+              observedStartSha: input.observedStartSha ?? input.baseSha,
               baseSha: input.baseSha,
               headSha: input.headSha,
               branch: input.branch,
@@ -485,6 +737,9 @@ export class WorkspaceLineageService {
           activeBranch: input.branch,
           activeTaskId: null,
           retentionUntil,
+          lastMeaningfulActivityAt: activityAt,
+          promotionEligibleAt,
+          promotionError: null,
           status: WorkspaceLineageStatus.ACTIVE,
         });
         await manager.getRepository(TaskEntity).update(input.task.id, {
@@ -505,6 +760,9 @@ export class WorkspaceLineageService {
           activeBranch: input.branch,
           activeTaskId: null,
           retentionUntil,
+          lastMeaningfulActivityAt: activityAt,
+          promotionEligibleAt,
+          promotionError: null,
           status: WorkspaceLineageStatus.ACTIVE,
         });
         await manager.getRepository(TaskEntity).update(input.task.id, {
@@ -528,9 +786,14 @@ export class WorkspaceLineageService {
       worktreePath: string;
       executionStatus: TaskRevisionExecutionStatus;
       validationSummary?: string | null;
+      workspaceSessionId?: string | null;
+      parentRevisionId?: string | null;
+      observedStartSha?: string | null;
     },
     changedFiles: string[],
     retentionUntil: Date,
+    activityAt: Date,
+    promotionEligibleAt: Date | null,
   ): Promise<TaskRevisionEntity> {
     const existing = await this.revisions.findByExecutionAttempt(input.task.id, input.executionAttemptId);
     let revision = existing;
@@ -543,6 +806,9 @@ export class WorkspaceLineageService {
         attempt: (latest?.attempt ?? 0) + 1,
         executionAttemptId: input.executionAttemptId,
         lineageId: input.lineageId,
+        workspaceSessionId: input.workspaceSessionId ?? null,
+        parentRevisionId: input.parentRevisionId ?? null,
+        observedStartSha: input.observedStartSha ?? input.baseSha,
         baseSha: input.baseSha,
         headSha: input.headSha,
         branch: input.branch,
@@ -560,6 +826,9 @@ export class WorkspaceLineageService {
       activeBranch: input.branch,
       activeTaskId: null,
       retentionUntil,
+      lastMeaningfulActivityAt: activityAt,
+      promotionEligibleAt,
+      promotionError: null,
       status: WorkspaceLineageStatus.ACTIVE,
     });
     await this.tasks.update(input.task.id, {
@@ -575,6 +844,7 @@ export class WorkspaceLineageService {
     revision: TaskRevisionEntity,
     lineage: WorkspaceLineageEntity,
     promotedAt: Date,
+    commitSha: string,
   ): Promise<TaskRevisionEntity | null> {
     if (!this.dataSource) {
       const promoted = await this.revisions.updateReview(revision.id, {
@@ -585,8 +855,11 @@ export class WorkspaceLineageService {
       await this.lineages.update(lineage.id, {
         promotedRevisionId: revision.id,
         promotedAt,
+        promotionEligibleAt: null,
+        promotionError: null,
         status: revision.headSha === lineage.continuationHeadSha ? WorkspaceLineageStatus.PROMOTED : WorkspaceLineageStatus.ACTIVE,
       });
+      await this.closeIntegratedSession(lineage, revision, commitSha, promotedAt);
       return promoted;
     }
     return this.dataSource.transaction(async (manager) => {
@@ -598,9 +871,67 @@ export class WorkspaceLineageService {
       await manager.getRepository(WorkspaceLineageEntity).update(lineage.id, {
         promotedRevisionId: revision.id,
         promotedAt,
+        promotionEligibleAt: null,
+        promotionError: null,
         status: revision.headSha === lineage.continuationHeadSha ? WorkspaceLineageStatus.PROMOTED : WorkspaceLineageStatus.ACTIVE,
       });
+      if (revision.headSha === lineage.continuationHeadSha && revision.workspaceSessionId) {
+        await manager.getRepository(WorkspaceSessionEntity).update(revision.workspaceSessionId, {
+          finalSha: revision.headSha,
+          integrationCommitSha: commitSha,
+          status: WorkspaceSessionStatus.INTEGRATED,
+          closedAt: promotedAt,
+        });
+        await manager.getRepository(WorkspaceLineageEntity).update(lineage.id, { activeSessionId: null });
+      }
+      await this.persistIntegrationEvent(manager.getRepository(MessageEntity), lineage, revision, commitSha, promotedAt);
       return manager.getRepository(TaskRevisionEntity).findOne({ where: { id: revision.id } });
+    });
+  }
+
+  private async ensureIntegrationEvent(lineage: WorkspaceLineageEntity, revision: TaskRevisionEntity, commitSha: string, promotedAt: Date): Promise<void> {
+    if (!lineage.rootConversationId) return;
+    if (!this.messages) return;
+    try {
+      await this.persistIntegrationEvent(this.messages, lineage, revision, commitSha, promotedAt);
+    } catch (error) {
+      this.logger.warn(`revisionId="${revision.id}" integration event persistence failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private async persistIntegrationEvent(
+    messages: Repository<MessageEntity>,
+    lineage: WorkspaceLineageEntity,
+    revision: TaskRevisionEntity,
+    commitSha: string,
+    promotedAt: Date,
+  ): Promise<void> {
+    if (!lineage.rootConversationId) return;
+    const eventKey = `workspace-integration:${revision.id}`;
+    const existing = await messages.find({ where: { conversationId: lineage.rootConversationId as UUID }, select: ['id', 'providerMetadata'] });
+    if (existing.some((message) => message.providerMetadata?.semanticEventKey === eventKey)) return;
+    await messages.save({
+      role: MessageRole.SYSTEM,
+      conversationId: lineage.rootConversationId,
+      conversation: { id: lineage.rootConversationId },
+      content: [
+        {
+          type: 'workspace-integration',
+          title: 'Trabalho integrado',
+          revisionId: revision.id,
+          commitSha,
+          checkpointSha: revision.baseSha,
+          changedFiles: revision.changedFiles ?? [],
+          promotedAt: promotedAt.toISOString(),
+        },
+      ],
+      providerMetadata: { semanticEventKey: eventKey },
+      contextExcluded: true,
+      contextExclusionReason: 'semantic_workspace_event',
+      contextExcludedAt: promotedAt,
+      completedAt: promotedAt,
+      persistedAt: promotedAt,
+      lifecycleStatus: 'completed',
     });
   }
 

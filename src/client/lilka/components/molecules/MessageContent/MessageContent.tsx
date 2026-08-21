@@ -3,7 +3,7 @@ import { Icon } from '../../atoms/Icon';
 
 export type RenderableMessageContent = string | ConversationMessageContentPart[];
 
-type MediaPart = Exclude<ConversationMessageContentPart, { type: 'text' }>;
+type MediaPart = Extract<ConversationMessageContentPart, { type: 'file' | 'image' }>;
 
 function mediaName(part: MediaPart): string {
   if (part.name) return part.name;
@@ -27,7 +27,8 @@ export function messageContentToText(content: RenderableMessageContent | null | 
   return content
     .map((part) => {
       if (part.type === 'text') return part.text;
-      return `[arquivo: ${mediaName(part as MediaPart)}]`;
+      if (part.type === 'file' || part.type === 'image') return `[arquivo: ${mediaName(part)}]`;
+      return '';
     })
     .filter(Boolean)
     .join('\n');
@@ -35,7 +36,7 @@ export function messageContentToText(content: RenderableMessageContent | null | 
 
 export function MessageContent({ content }: { content: RenderableMessageContent }) {
   const parts = typeof content === 'string' ? [{ type: 'text' as const, text: content }] : content;
-  const visibleParts = parts.filter((part) => part.type !== 'text' || part.text.trim().length > 0);
+  const visibleParts = parts.filter((part) => (part.type === 'text' ? part.text.trim().length > 0 : part.type === 'file' || part.type === 'image'));
   if (visibleParts.length === 0) {
     return (
       <span style={{ color: 'var(--lk-fg-3)' }} role="note">

@@ -110,7 +110,7 @@ describe('SubagentExecutorAdapter', () => {
   });
 
   describe('buildSystemPrompt', () => {
-    it('includes attached skill, tool and mcp metadata in the system prompt when in direct mode', async () => {
+    it('includes attached skill metadata without duplicating native tool and MCP definitions', async () => {
       const mockBindingResolverWithCapabilities = {
         resolve: async () => ({
           skills: [{ id: 'skill-1', name: 'Research', description: 'Deep research workflows', files: [{ path: 'SKILL.md' }] }],
@@ -143,10 +143,10 @@ describe('SubagentExecutorAdapter', () => {
       expect(systemPrompt).toContain('You are a delegated agent.');
       expect(systemPrompt).toContain('Skills disponíveis neste agente:');
       expect(systemPrompt).toContain('## Research');
-      expect(systemPrompt).toContain('Ferramentas operacionais disponíveis:');
-      expect(systemPrompt).toContain('### file_read');
-      expect(systemPrompt).toContain('Servidores MCP disponíveis:');
-      expect(systemPrompt).toContain('### MCP: server-1');
+      expect(systemPrompt).not.toContain('Ferramentas operacionais disponíveis:');
+      expect(systemPrompt).not.toContain('### file_read');
+      expect(systemPrompt).not.toContain('Servidores MCP disponíveis:');
+      expect(systemPrompt).not.toContain('### MCP: server-1');
     });
   });
 

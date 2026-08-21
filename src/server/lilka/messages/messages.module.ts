@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { ChangeScopesModule } from '@/server/lilka/change-scopes/change-scopes.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
+import { ConversationChangesModule } from '@/server/lilka/conversation-changes/conversation-changes.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
@@ -15,6 +17,7 @@ import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { WorkspaceLineagesModule } from '@/server/lilka/workspace-lineages/workspace-lineages.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { AgentContract } from './domain/contracts/agent.contract';
@@ -88,12 +91,15 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     SkillsModule,
     FilesystemModule,
     ConversationsModule,
+    ConversationChangesModule,
+    WorkspaceLineagesModule,
     StepsModule,
     MemoriesModule,
     OAuthConnectionsModule,
     SchedulerModule,
     ExecutionTracesModule,
     TaskCommentsModule,
+    ChangeScopesModule,
   ],
   providers: [
     AiPort,

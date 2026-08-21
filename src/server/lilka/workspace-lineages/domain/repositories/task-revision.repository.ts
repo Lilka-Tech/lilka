@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { TaskRevisionEntity } from '../entities/task-revision.entity';
+import { TaskRevisionExecutionStatus } from '../enums/workspace-lineage.enum';
 
 @Injectable()
 export class TaskRevisionRepository {
@@ -46,6 +47,13 @@ export class TaskRevisionRepository {
     const result = await this.repository.find({ where: { lineageId }, order: { createdAt: 'ASC' } });
     this.logger.info(`completed count=${result.length}`);
     return result;
+  }
+
+  async findLatestPromotable(lineageId: string): Promise<TaskRevisionEntity | null> {
+    return this.repository.findOne({
+      where: { lineageId, executionStatus: TaskRevisionExecutionStatus.COMPLETED },
+      order: { createdAt: 'DESC', attempt: 'DESC' },
+    });
   }
 
   async updateReview(id: string, input: Pick<TaskRevisionEntity, 'reviewStatus'> & Partial<TaskRevisionEntity>): Promise<TaskRevisionEntity | null> {

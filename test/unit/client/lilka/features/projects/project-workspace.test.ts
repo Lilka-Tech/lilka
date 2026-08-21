@@ -12,7 +12,7 @@ import { filterLinkedEntities } from '@/client/lilka/features/projects/types';
 
 describe('project workspace storage', () => {
   it('builds stable project workspace paths', () => {
-    expect(projectWorkspacePath('project-1', 'chat')).toBe('/projects/project-1/chat');
+    expect(projectWorkspacePath('project-1', 'broker')).toBe('/projects/project-1/broker');
     expect(projectWorkspacePath('project-1', 'harness')).toBe('/projects/project-1/harness');
   });
 
@@ -79,7 +79,7 @@ describe('project workspace storage', () => {
 describe('project workspace presentation', () => {
   it('builds stable project headings', () => {
     expect(projectWorkspaceHeading('harness')).toBe('Harness · Projeto');
-    expect(projectWorkspaceHeading('chat')).toBe('Chat · Projeto');
+    expect(projectWorkspaceHeading('broker')).toBe('Broker · Projeto');
   });
 });
 

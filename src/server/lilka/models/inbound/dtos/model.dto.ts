@@ -62,6 +62,31 @@ export const BulkUpdateCapabilitiesSchema = z.object({
   updates: z.array(UpdateCapabilitiesSchema),
 });
 
+const AiUsageTotalsSchema = z.object({
+  calls: z.number().int().nonnegative(),
+  inputTokens: z.number().nonnegative(),
+  outputTokens: z.number().nonnegative(),
+  totalTokens: z.number().nonnegative(),
+  cachedInputTokens: z.number().nonnegative(),
+  reasoningTokens: z.number().nonnegative(),
+  costUsd: z.number().nonnegative(),
+});
+
+const AiUsageModelSchema = AiUsageTotalsSchema.extend({
+  modelId: z.string().nullable(),
+  modelName: z.string(),
+});
+
+const AiUsageProviderSchema = AiUsageTotalsSchema.extend({
+  providerId: z.string().nullable(),
+  providerName: z.string(),
+  models: z.array(AiUsageModelSchema),
+});
+
+export const AiUsageReportSchema = AiUsageTotalsSchema.extend({
+  providers: z.array(AiUsageProviderSchema),
+});
+
 const ProviderResponseSchema = z
   .object({
     id: z.string(),

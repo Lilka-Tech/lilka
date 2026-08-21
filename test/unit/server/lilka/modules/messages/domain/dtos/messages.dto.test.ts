@@ -28,4 +28,27 @@ describe('Messages DTOs', () => {
     });
     expect(result.success).toBe(true);
   });
+
+  it('accepts a structured review comment without duplicating it into prompt text', () => {
+    const result = ConversationStreamInputSchema.safeParse({
+      conversationId: '550e8400-e29b-41d4-a716-446655440000',
+      agentId: '550e8400-e29b-41d4-a716-446655440001',
+      userPrompt: '',
+      attachments: [
+        {
+          kind: 'review-comment',
+          id: 'review-1',
+          filePath: 'src/example.ts',
+          line: 12,
+          side: 'added',
+          comment: 'Trate o erro aqui.',
+          hunk: '+ riskyCall();',
+          revisionId: 'revision-1',
+          diffVersion: 'diff-1',
+        },
+      ],
+    });
+
+    expect(result.success).toBe(true);
+  });
 });

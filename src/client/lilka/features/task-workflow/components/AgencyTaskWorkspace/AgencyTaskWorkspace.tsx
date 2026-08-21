@@ -162,18 +162,20 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                   {errorMessage ?? activeTask.stepExecutions?.find((record) => record.status === 'failed')?.output ?? 'A task falhou durante a execução.'}
                 </div>
               )}
-              {(progressLines.length > 0 || activeTask.status === 'running' || activeTask.status === 'pending') && (
+              {(activeTask.status === 'running' ||
+                activeTask.status === 'completed' ||
+                activeTask.status === 'failed' ||
+                activeTask.status === 'cancelled') && (
                 <LiveProgress
                   lines={progressLines}
+                  status={activeTask.status}
                   records={(activeTask.stepExecutions ?? []).map((record) => ({
                     stepName: record.stepName,
                     parentStepId: record.parentStepId,
                   }))}
                 />
               )}
-              {progressLines.length === 0 && (activeTask.status === 'running' || activeTask.status === 'pending') && (
-                <EmptyBlock text="Aguardando atividade dos agentes..." />
-              )}
+              {progressLines.length === 0 && activeTask.status === 'running' && <EmptyBlock text="Aguardando atividade dos agentes..." />}
               {progressStatus === 'error' && activeTask.status !== 'failed' && errorMessage && <EmptyBlock text={errorMessage} />}
               <TaskRelationChain
                 task={activeTask}
@@ -184,17 +186,7 @@ export function AgencyTaskWorkspace({ agencyId, projectId }: AgencyTaskWorkspace
                   resetProgress();
                 }}
               />
-              {(activeTask.useWorktree || activeTask.agentFinalReport?.trim()) && (
-                <AgentFinalReportPanel
-                  taskId={activeTask.id}
-                  report={activeTask.agentFinalReport ?? ''}
-                  worktreeBranch={activeTask.worktreeBranch}
-                  worktreeHeadSha={activeTask.worktreeHeadSha}
-                  worktreePersistedAt={activeTask.worktreePersistedAt}
-                  worktreeCompletionAction={activeTask.worktreeCompletionAction}
-                  emptyWhenMissing={Boolean(activeTask.useWorktree)}
-                />
-              )}
+              {activeTask.agentFinalReport?.trim() && <AgentFinalReportPanel report={activeTask.agentFinalReport} />}
               {steps.length === 0 ? (
                 <EmptyBlock text="Esta agência ainda não tem etapas no fluxo." />
               ) : (

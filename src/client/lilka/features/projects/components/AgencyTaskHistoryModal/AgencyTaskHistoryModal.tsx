@@ -1,8 +1,10 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { AgencyConversationExecutionPanel } from '@/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
+import { trpc } from '@/client/lilka/service';
 
 export interface AgencyTaskHistoryModalProps {
   isOpen: boolean;
@@ -26,8 +28,8 @@ const overlayStyle: CSSProperties = {
 };
 
 const dialogStyle: CSSProperties = {
-  width: 'min(920px, 100%)',
-  height: 'min(86vh, 920px)',
+  width: 'min(1180px, 96vw)',
+  height: 'min(90vh, 980px)',
   display: 'flex',
   flexDirection: 'column',
   borderRadius: 12,
@@ -42,8 +44,8 @@ const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 10,
-  padding: '12px 14px',
-  borderBottom: '1px solid var(--lk-border)',
+  padding: '15px 20px',
+  borderBottom: '1px solid var(--lk-border-strong)',
   background: 'var(--lk-panel)',
 };
 
@@ -59,6 +61,17 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const utils = trpc.useUtils();
+  const deleteTask = trpc.taskRouter.deleteTask.useMutation({
+    onSuccess: async () => {
+      await utils.taskRouter.queryTasksByAgency.invalidate({ agencyId });
+      setDeleteConfirmOpen(false);
+      onClose();
+    },
+    onError: (error) => setDeleteError(error.message || 'Não foi possível excluir a task.'),
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -75,7 +88,7 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
     if (!isOpen) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !deleteConfirmOpen) {
         event.preventDefault();
         onClose();
       }
@@ -83,7 +96,7 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [deleteConfirmOpen, isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -94,23 +107,50 @@ export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, t
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               id={titleId}
-              style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              style={{ fontSize: 15, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
             >
               {taskLabel?.trim() || 'Histórico da task'}
             </div>
             {agencyName && (
-              <div style={{ marginTop: 2, fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {agencyName}
               </div>
             )}
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="Excluir task"
+            disabled={deleteTask.isPending}
+            onClick={() => {
+              setDeleteError(null);
+              setDeleteConfirmOpen(true);
+            }}
+            style={{ color: 'var(--lk-err)' }}
+          >
+            <Icon name="Trash" size="sm" />
+          </Button>
           <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label="Fechar histórico da task" onClick={onClose}>
             <Icon name="X" size="sm" />
           </Button>
         </div>
         <div style={bodyStyle}>
-          <AgencyConversationExecutionPanel agencyId={agencyId} agencyName={agencyName} linkedTaskId={taskId} projectId={projectId} hideKanbanLink />
+          <AgencyConversationExecutionPanel agencyId={agencyId} agencyName={agencyName} linkedTaskId={taskId} projectId={projectId} hideKanbanLink hideHeader />
         </div>
+        <ConfirmDialog
+          isOpen={deleteConfirmOpen}
+          title="Excluir esta task?"
+          message="A task será removida permanentemente do board e não poderá ser aberta novamente. Se ela estiver em execução, o processamento será interrompido."
+          confirmLabel="Excluir task"
+          isPending={deleteTask.isPending}
+          errorMessage={deleteError}
+          onConfirm={() => deleteTask.mutate({ id: taskId })}
+          onCancel={() => {
+            setDeleteConfirmOpen(false);
+            setDeleteError(null);
+          }}
+        />
       </section>
     </div>
   );

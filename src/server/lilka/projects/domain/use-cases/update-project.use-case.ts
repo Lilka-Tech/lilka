@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
+import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 
 export type UpdateProjectInput = {
   id: string;
@@ -19,6 +20,7 @@ export class UpdateProjectUseCase {
     @InjectPinoLogger(UpdateProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
+    private readonly workspacePolicy?: ProjectWorkspacePolicyService,
   ) {}
 
   async execute(data: UpdateProjectInput): Promise<ProjectEntity> {
@@ -44,7 +46,7 @@ export class UpdateProjectUseCase {
         updateData.description = fields.description;
       }
       if (fields.localFolderPath !== undefined) {
-        updateData.localFolderPath = fields.localFolderPath;
+        updateData.localFolderPath = this.workspacePolicy ? await this.workspacePolicy.validateAndNormalize(fields.localFolderPath) : fields.localFolderPath;
       }
       if (fields.recordingsTtlDays !== undefined) {
         updateData.recordingsTtlDays = fields.recordingsTtlDays;

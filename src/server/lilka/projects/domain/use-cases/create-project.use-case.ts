@@ -5,6 +5,7 @@ import type { Result } from '@/server/shared/types/result-helper.type';
 
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
+import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
 
 export type CreateProjectInput = {
   name: string;
@@ -20,6 +21,7 @@ export class CreateProjectUseCase {
     @InjectPinoLogger(CreateProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
+    private readonly workspacePolicy?: ProjectWorkspacePolicyService,
   ) {}
 
   async execute(data: CreateProjectInput): Promise<Result<ProjectEntity>> {
@@ -31,11 +33,14 @@ export class CreateProjectUseCase {
       if (data.description && data.description.length > 500) {
         throw new BadRequestException('Project description must be at most 500 characters');
       }
+      // The optional fallback keeps direct legacy use-case construction working
+      // while Nest always injects and enforces the production policy.
+      const localFolderPath = this.workspacePolicy ? await this.workspacePolicy.validateAndNormalize(data.localFolderPath) : (data.localFolderPath ?? null);
       return this.projectRepository.create({
         name: data.name,
         emoji: null,
         description: data.description ?? null,
-        localFolderPath: data.localFolderPath ?? null,
+        localFolderPath,
         recordingsTtlDays: data.recordingsTtlDays ?? null,
       });
     });

@@ -63,14 +63,14 @@ function surfaceLabel(surface?: string | null): string {
 function surfaceTab(surface?: string | null): ProjectWorkspaceTab {
   if (surface === ConversationSurface.CODE) return 'code';
   if (surface === ConversationSurface.COWORK) return 'code';
-  return 'chat';
+  return 'broker';
 }
 
 function entityGlyph(emoji: unknown): string {
   return typeof emoji === 'string' && emoji ? emoji : '•';
 }
 
-const HARNESS_SCOPE_SURFACES = ['Chat', 'Cowork', 'Tasks', 'Memórias', 'Browser', 'Gravações', 'Triggers'] as const;
+const HARNESS_SCOPE_SURFACES = ['Broker', 'Cowork', 'Tasks', 'Memórias', 'Browser', 'Gravações', 'Triggers'] as const;
 
 const sharedBoundaryItems = [
   'Prompts, Commands, skills e requisitos de modelo',
@@ -520,13 +520,13 @@ export function ProjectHarnessSection() {
         <HarnessPageGroup
           groupKey="linked-resources"
           title="Recursos vinculados"
-          description="Escolha quais agentes e agências podem operar neste projeto. O vínculo expõe o recurso em Chat e Cowork com o harness compartilhado."
+          description="Escolha quais agentes e agências podem operar neste projeto. O vínculo expõe o recurso no Broker e no Cowork com o harness compartilhado."
         >
           <HarnessSection
             id="harness-agents"
             icon="Agents"
             title="Agentes vinculados"
-            description="Disponíveis em Chat e Cowork neste projeto. Usam skills, MCPs e memórias do harness sem mudar a configuração global do agente."
+            description="Disponíveis no Broker e no Cowork deste projeto. Usam skills, MCPs e memórias do harness sem mudar a configuração global do agente."
             actions={
               <div style={harnessSectionActionsStyle}>
                 <ActionMenu
@@ -572,7 +572,7 @@ export function ProjectHarnessSection() {
                 title="Nenhum agente vinculado"
                 description={
                   availableAgents.length > 0
-                    ? 'Vincule um agente para iniciar conversas em Chat ou Cowork com o harness deste projeto.'
+                    ? 'Vincule um agente para iniciar conversas no Broker ou no Cowork com o harness deste projeto.'
                     : 'Crie agentes no Workshop antes de vinculá-los a este projeto.'
                 }
                 density="inline"
@@ -590,12 +590,12 @@ export function ProjectHarnessSection() {
             id="harness-agencies"
             icon="Agency"
             title="Agências vinculadas"
-            description="Workflows executados neste projeto. Monitore tasks na aba Agências; o histórico detalhado fica no Chat."
+            description="Workflows executados neste projeto. Crie e monitore tasks na área Agências do Broker."
             actions={
               <div style={harnessSectionActionsStyle}>
                 {linkedAgencies.length > 0 && (
                   <Button variant="default" size="sm" onClick={() => navigate(projectAgenciesPath(scope.projectId))}>
-                    <Icon name="Grid" size="sm" /> Abrir Agências
+                    <Icon name="Grid" size="sm" /> Abrir no Broker
                   </Button>
                 )}
                 <ActionMenu
@@ -649,7 +649,7 @@ export function ProjectHarnessSection() {
                 title="Nenhuma agência vinculada"
                 description={
                   availableAgencies.length > 0
-                    ? 'Vincule uma agência para executar e monitorar workflows na aba Agências.'
+                    ? 'Vincule uma agência para executar e monitorar workflows no Broker.'
                     : 'Crie agências no Workshop antes de vinculá-las a este projeto.'
                 }
                 density="inline"
@@ -675,7 +675,7 @@ export function ProjectHarnessSection() {
             id="harness-conversations"
             icon="Chat"
             title="Conversas do projeto"
-            description="Histórico de conversas em Chat e Cowork que usam o harness deste projeto."
+            description="Histórico de conversas do Broker e do Cowork que usam o harness deste projeto."
           >
             <div style={harnessEntityGridStyle}>
               {conversations.map((conversation) => (
@@ -701,10 +701,10 @@ export function ProjectHarnessSection() {
               <EmptyState
                 icon="Chat"
                 title="Nenhuma conversa neste projeto"
-                description="Inicie uma conversa em Chat ou Cowork com um agente ou agência vinculado."
+                description="Inicie uma conversa no Broker ou no Cowork com um agente ou agência vinculado."
                 density="inline"
                 role="note"
-                actions={[{ label: 'Ir para Chat', variant: 'primary', onClick: () => navigate(projectWorkspacePath(scope.projectId, 'chat')) }]}
+                actions={[{ label: 'Abrir Broker', variant: 'primary', onClick: () => navigate(projectWorkspacePath(scope.projectId, 'broker')) }]}
               />
             )}
           </HarnessSection>

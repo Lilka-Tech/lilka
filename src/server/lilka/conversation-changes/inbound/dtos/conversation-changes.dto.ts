@@ -6,6 +6,10 @@ export const QueryConversationChangesSchema = z.object({
   projectId: UuidSchema,
 });
 
+export const QueryTaskChangesSchema = z.object({
+  taskId: z.string().min(1),
+});
+
 export const DiffLineSchema = z.object({
   type: z.enum(['+', '-', ' ']),
   content: z.string(),
@@ -28,6 +32,27 @@ export const FileChangeEntrySchema = z.object({
   oldPath: z.string().optional(),
 });
 
-export const ConversationChangesResponseSchema = z.array(FileChangeEntrySchema);
+export const ConversationChangesResponseSchema = z.object({
+  version: z.literal(1),
+  changes: z.array(FileChangeEntrySchema),
+  revisionId: z.string().nullable(),
+  diffVersion: z.string(),
+  lineage: z
+    .object({
+      id: z.string(),
+      status: z.enum(['active', 'promoting', 'promoted', 'promotion_failed', 'conflicted', 'abandoned']),
+      pendingFeedback: z.boolean(),
+      promotionEligibleAt: z.date().nullable(),
+      promotionError: z.string().nullable(),
+      promotedRevisionId: z.string().nullable(),
+    })
+    .nullable(),
+});
+
+export const TaskChangesResponseSchema = z.object({
+  changes: z.array(FileChangeEntrySchema),
+  revisionId: z.string().nullable(),
+});
 
 export type QueryConversationChangesInput = z.infer<typeof QueryConversationChangesSchema>;
+export type QueryTaskChangesInput = z.infer<typeof QueryTaskChangesSchema>;

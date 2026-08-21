@@ -1,8 +1,7 @@
 import type { ProjectWorkspaceTab } from './types';
 
 export const PROJECT_WORKSPACE_TAB_LABELS: Record<ProjectWorkspaceTab, string> = {
-  chat: 'Chat',
-  agencies: 'Agências',
+  broker: 'Broker',
   code: 'Cowork',
   harness: 'Harness',
 };

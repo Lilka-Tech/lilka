@@ -4,6 +4,7 @@ import { TaskRevisionExecutionStatus, TaskRevisionReviewStatus } from '../enums/
 @Entity()
 @Index(['taskId', 'attempt'], { unique: true })
 @Index(['taskId', 'executionAttemptId'], { unique: true })
+@Index(['workspaceSessionId', 'createdAt'])
 export class TaskRevisionEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -25,6 +26,15 @@ export class TaskRevisionEntity {
 
   @Column('text')
   lineageId!: string;
+
+  @Column('text', { nullable: true })
+  workspaceSessionId?: string | null;
+
+  @Column('text', { nullable: true })
+  parentRevisionId?: string | null;
+
+  @Column('text', { nullable: true })
+  observedStartSha?: string | null;
 
   @Column('text')
   baseSha!: string;

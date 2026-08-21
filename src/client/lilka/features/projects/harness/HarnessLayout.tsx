@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -266,9 +266,9 @@ interface ContentAreaProps {
 const SECTION_DESCRIPTIONS: Record<string, string> = {
   overview: 'Objetivo e métricas do harness compartilhado.',
   sharing: 'Ao publicar o projeto, o pacote remoto preserva a continuidade do trabalho sem transportar credenciais ou acesso local.',
-  agents: 'Disponíveis em Chat e Cowork neste projeto. Usam skills, MCPs e memórias do harness sem mudar a configuração global do agente.',
-  agencies: 'Workflows executados neste projeto. Monitore tasks na aba Agências; o histórico detalhado fica no Chat.',
-  conversations: 'Histórico de conversas em Chat e Cowork que usam o harness deste projeto.',
+  agents: 'Disponíveis no Broker e no Cowork deste projeto. Usam skills, MCPs e memórias do harness sem mudar a configuração global do agente.',
+  agencies: 'Workflows executados neste projeto. Crie e monitore tasks na área Agências do Broker.',
+  conversations: 'Histórico de conversas do Broker e do Cowork que usam o harness deste projeto.',
   commands: 'Comandos disponíveis neste projeto para agentes e automações.',
   memories: 'Memórias persistentes e contexto do projeto.',
   browser: 'Sessões de navegação mantidas pelos agentes deste projeto.',
@@ -278,10 +278,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
 };
 
 function HarnessContentArea({ section, category, toast }: ContentAreaProps) {
-  const [triggerHeaderActions, setTriggerHeaderActions] = useState<ReactNode>(null);
-  const handleRegisterTriggerActions = useCallback((actions: ReactNode | null) => {
-    setTriggerHeaderActions(actions);
-  }, []);
+  const [triggerHeaderActionsTarget, setTriggerHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
 
   if (!section) {
     const overviewSection = HARNESS_SECTIONS.find((s) => s.id === 'overview');
@@ -297,8 +294,14 @@ function HarnessContentArea({ section, category, toast }: ContentAreaProps) {
 
   if (section.id === 'triggers') {
     return (
-      <HarnessContentShell section={section} category={category} description={description} headerActions={triggerHeaderActions} flush>
-        <HarnessTriggersContent onRegisterActions={handleRegisterTriggerActions} />
+      <HarnessContentShell
+        section={section}
+        category={category}
+        description={description}
+        headerActions={<div ref={setTriggerHeaderActionsTarget} style={{ display: 'contents' }} />}
+        flush
+      >
+        <HarnessTriggersContent headerActionsTarget={triggerHeaderActionsTarget} />
       </HarnessContentShell>
     );
   }

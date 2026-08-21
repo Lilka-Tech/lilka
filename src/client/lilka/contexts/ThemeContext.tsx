@@ -31,7 +31,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const appliedTokenNames = useRef<string[]>([]);
   const colorTheme: ResolvedColorTheme | null = effectiveColorTheme.data ? toResolvedColorTheme(effectiveColorTheme.data) : null;
   const activeTheme = colorTheme?.id === BUILTIN_COLOR_THEME_ID ? null : colorTheme;
-  const effectiveTheme = activeTheme?.uiTheme === 'vs-light' || activeTheme?.uiTheme === 'hc-light' ? 'light' : activeTheme ? 'dark' : theme;
+  const effectiveTheme = activeTheme ? resolveThemeMode(activeTheme) : theme;
   const themeTokens = useMemo(() => activeTheme?.tokens ?? {}, [activeTheme?.tokens]);
 
   useEffect(() => {
@@ -118,4 +118,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isColorUiTheme(value: unknown): value is ResolvedColorTheme['uiTheme'] {
   return value === 'vs-dark' || value === 'vs-light' || value === 'hc-black' || value === 'hc-light';
+}
+
+export function resolveThemeMode(theme: ResolvedColorTheme): Theme {
+  if (theme.uiTheme === 'vs-light' || theme.uiTheme === 'hc-light') return 'light';
+  if (theme.uiTheme === 'vs-dark' || theme.uiTheme === 'hc-black') return 'dark';
+
+  return isLightColor(theme.tokens['--lk-bg']) ? 'light' : 'dark';
+}
+
+function isLightColor(value: string | undefined): boolean {
+  const match = value?.match(/^#([0-9a-f]{6})$/i);
+  if (!match) return false;
+
+  const rgb = [0, 2, 4].map((offset) => Number.parseInt(match[1].slice(offset, offset + 2), 16) / 255);
+  const linear = rgb.map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  return luminance > 0.5;
 }

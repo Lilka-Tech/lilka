@@ -24,7 +24,18 @@ function createAcpStream() {
   } as any;
 }
 
-function createStepContext(step: Partial<{ id: string; name: string; description: string | null; agentId: string }> = {}) {
+function createStepContext(
+  step: Partial<{
+    id: string;
+    name: string;
+    description: string | null;
+    agentId: string;
+    agencyWorkflow: Record<string, unknown>;
+    allowedNextStepIds: string[];
+    finalStepId: string;
+    failStepId: string;
+  }> = {},
+) {
   return {
     queryTaskStepContext: async () => ({
       id: step.id ?? 'step-1',
@@ -32,15 +43,20 @@ function createStepContext(step: Partial<{ id: string; name: string; description
       description: step.description ?? 'Write the response',
       agentId: step.agentId ?? 'agent-1',
       agentName: 'Agent',
+      agencyWorkflow: step.agencyWorkflow,
+      allowedNextStepIds: step.allowedNextStepIds,
+      finalStepId: step.finalStepId,
+      failStepId: step.failStepId,
     }),
   } as any;
 }
 
 describe('GenerateTaskStepMessageUseCase', () => {
-  it('builds model context from the step description and current input', async () => {
+  it('puts the agent role in system context and keeps the current input in the user message', async () => {
     let capturedParsedPrompt: any = null;
     let capturedHistory: any[] = [];
     let capturedMemoryContext: string | undefined;
+    let capturedSystemPrompt: string | undefined;
     const logger = createLogger();
 
     const useCase = new GenerateTaskStepMessageUseCase(
@@ -52,6 +68,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
           capturedParsedPrompt = data.parsedPrompt;
           capturedHistory = data.history;
           capturedMemoryContext = data.memoryContext;
+          capturedSystemPrompt = data.agent.systemPrompt;
           yield { type: 'text-delta', text: '' } as any;
           return { text: 'assistant output', streamParts: [] };
         },
@@ -66,9 +83,21 @@ describe('GenerateTaskStepMessageUseCase', () => {
         findHistoryByTaskId: async () => [],
       } as any,
       {
-        queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }),
+        queryAgentById: async () => ({ id: 'agent-1', systemPrompt: 'Write the response', model: { name: 'test-model' } }),
       } as any,
-      createStepContext(),
+      createStepContext({
+        agencyWorkflow: {
+          name: 'Delivery team',
+          description: 'Ship a validated change',
+          members: [
+            { stepId: 'step-1', stepName: 'Draft', stepDescription: 'Write the response', agentName: 'Agent', allowedNextStepIds: ['step-2'] },
+            { stepId: 'step-2', stepName: 'Review', stepDescription: 'Review the response', agentName: 'Reviewer', allowedNextStepIds: [] },
+          ],
+        },
+        allowedNextStepIds: ['step-2'],
+        finalStepId: 'step-final',
+        failStepId: 'step-fail',
+      }),
       {
         resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }),
       } as any,
@@ -89,9 +118,14 @@ describe('GenerateTaskStepMessageUseCase', () => {
     });
 
     expect(result.output).toBe('assistant output');
-    expect(capturedParsedPrompt[0].text).toContain('Task step:\nDraft');
-    expect(capturedParsedPrompt[0].text).toContain('Step description:\nWrite the response');
+    expect(capturedParsedPrompt[0].text).not.toContain('Task step:');
+    expect(capturedParsedPrompt[0].text).not.toContain('Step description:');
     expect(capturedParsedPrompt[0].text).toContain('Input:\nnew prompt');
+    expect(capturedSystemPrompt).toContain('[Agency membership]');
+    expect(capturedSystemPrompt).toContain('role: Draft');
+    expect(capturedSystemPrompt).toContain('- Reviewer | role=Review | stepId=step-2');
+    expect(capturedSystemPrompt).not.toContain('role_instructions: Write the response');
+    expect(capturedSystemPrompt?.match(/Write the response/g)).toHaveLength(1);
     expect(capturedHistory).toEqual([]);
     expect(capturedMemoryContext).toBe('Use focused tests.');
   });
@@ -177,7 +211,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
     });
 
     expect(result.output).toBe('ok');
-    expect(captured.parsedPrompt[0].text).toContain('Task step:\nDraft');
+    expect(captured.parsedPrompt[0].text).not.toContain('Task step:');
     expect(captured.parsedPrompt[0].text).toContain('Input:\n/Summarize keep this concise');
     expect(captured.parsedPrompt).toContainEqual({
       type: 'file',
@@ -203,7 +237,8 @@ describe('GenerateTaskStepMessageUseCase', () => {
       textPreview: 'quoted path content',
       delivery: 'text',
     });
-    expect(captured.agent.systemPrompt).toBe('Base system prompt');
+    expect(captured.agent.systemPrompt).toContain('Base system prompt');
+    expect(captured.agent.systemPrompt).toContain('[Role]\nname: Draft\ninstructions: Write the response');
     expect(captured.agent.systemPrompt).not.toContain('Full SKILL.md instructions');
   });
 

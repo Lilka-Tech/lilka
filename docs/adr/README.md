@@ -10,7 +10,7 @@ conversation.
 | --- | --- | --- | --- |
 | [0001](0001-durable-execution-traces-and-debug-surface.md) | Durable execution traces and a contextual debug surface | Proposed | 2026-07-29 |
 | [0002](0002-append-only-context-checkpoints.md) | Append-only context checkpoints and lossless compaction | Proposed | 2026-07-29 |
-| [0003](0003-workspace-lineage-and-asynchronous-promotion.md) | Workspace lineage and asynchronous revision promotion | Proposed | 2026-07-29 |
+| [0003](0003-workspace-lineage-and-asynchronous-promotion.md) | Workspace lineage and asynchronous revision promotion | Accepted | 2026-07-29; amended 2026-08-20 |
 | [0004](0004-autonomous-task-collaboration-protocol.md) | Autonomous task collaboration and explicit terminal semantics | Proposed | 2026-07-29 |
 
 ## Status lifecycle
@@ -30,4 +30,3 @@ An ADR is ready to become accepted when:
 - security, storage, migration, cleanup, and failure behavior are explicit;
 - implementation and acceptance criteria are testable;
 - related ADRs and ordering constraints are linked.
-

@@ -110,20 +110,20 @@ export class GitWorktreeService {
     );
   }
 
-  async persistBranchChanges(worktreePath: string, message: string): Promise<{ committed: boolean; headSha: string }> {
+  async persistBranchChanges(worktreePath: string, message: string): Promise<{ committed: boolean; previousHeadSha: string; headSha: string }> {
     this.logger.info(`input=${JSON.stringify({ worktreePath, message })}`);
+    const previousHeadSha = await this.headSha(worktreePath);
     const hasChanges = await this.hasUncommittedChanges(worktreePath);
     if (!hasChanges) {
-      const headSha = await this.headSha(worktreePath);
-      this.logger.info(`completed committed=false headSha=${headSha}`);
-      return { committed: false, headSha };
+      this.logger.info(`completed committed=false headSha=${previousHeadSha}`);
+      return { committed: false, previousHeadSha, headSha: previousHeadSha };
     }
 
     await this.bashAdapter.runBashWithArgs('git', ['add', '-A'], undefined, undefined, worktreePath);
     await this.bashAdapter.runBashWithArgs('git', ['commit', '-m', message], undefined, undefined, worktreePath);
     const headSha = await this.headSha(worktreePath);
     this.logger.info(`completed committed=true headSha=${headSha}`);
-    return { committed: true, headSha };
+    return { committed: true, previousHeadSha, headSha };
   }
 
   private async headSha(worktreePath: string): Promise<string> {

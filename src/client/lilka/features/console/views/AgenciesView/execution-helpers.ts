@@ -45,6 +45,7 @@ export interface TaskLike {
   id: string;
   status: TaskStatus;
   input: string | null;
+  attachments?: Array<{ path: string; mimeType?: string }> | null;
   output?: string | null;
   agencyId?: string | null;
   projectId?: string | null;

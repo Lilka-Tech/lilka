@@ -3,11 +3,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ChangeScopesModule } from '@/server/lilka/change-scopes/change-scopes.module';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
@@ -67,7 +69,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TaskEntity, UserSettingsEntity, AgentEntity]),
+    TypeOrmModule.forFeature([TaskEntity, UserSettingsEntity, AgentEntity, ProjectEntity]),
     AgencyCoreModule,
     AgencyVersionsModule,
     MessagesModule,
@@ -79,6 +81,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     ExecutionTracesModule,
     WorkspaceLineagesModule,
     TaskCommentsModule,
+    ChangeScopesModule,
   ],
 
   providers: [

@@ -1,6 +1,6 @@
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 
-export type ProjectWorkspaceTab = 'chat' | 'code' | 'agencies' | 'harness';
+export type ProjectWorkspaceTab = 'broker' | 'code' | 'harness';
 
 export type ProjectHarnessAgent = {
   id: string;

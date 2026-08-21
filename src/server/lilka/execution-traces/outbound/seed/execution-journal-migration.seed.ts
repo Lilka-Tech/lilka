@@ -6,6 +6,8 @@ import { DataSource } from 'typeorm';
 import { ExecutionJournalService } from '../../domain/services/execution-journal.service';
 
 const MIGRATION_ID = '202608190001-execution-journal-v2';
+const CORRELATION_MIGRATION_ID = '202608200001-execution-event-correlation-columns';
+const TIMELINE_MIGRATION_ID = '202608200002-task-timeline-message-columns';
 
 /** Versioned, transactional data migration. Schema changes are owned by the database bootstrap. */
 @Injectable()
@@ -49,9 +51,106 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
         JSON.stringify({ kind: 'structural-and-data', schemaVersion: 2, rollback: 'restore pre-migration VACUUM backup' }),
       ]);
     });
+    await this.applyCorrelationMigration();
+    await this.applyTimelineMigration();
     const recovered = await this.journal.recoverOpenLifecycles(new Date(Date.now() - 5 * 60_000));
     if (recovered) this.logger.warn(`Recovered ${recovered} stale execution model calls`);
     this.logger.info(`Execution journal migration checked: ${MIGRATION_ID}`);
+  }
+
+  private async applyTimelineMigration(): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [TIMELINE_MIGRATION_ID])) as Array<{ id: string }>;
+      if (applied.length) return;
+      const existing = new Set(((await manager.query('PRAGMA table_info("message_entity")')) as Array<{ name: string }>).map((column) => column.name));
+      const columns: Array<[string, string]> = [
+        ['revisionOfMessageId', 'varchar'],
+        ['firstPartAt', 'datetime'],
+        ['cancelledAt', 'datetime'],
+      ];
+      for (const [name, definition] of columns) {
+        if (!existing.has(name)) await manager.query(`ALTER TABLE "message_entity" ADD COLUMN "${name}" ${definition}`);
+      }
+      await manager.query('CREATE INDEX IF NOT EXISTS idx_message_revision ON message_entity(revisionOfMessageId)');
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        TIMELINE_MIGRATION_ID,
+        JSON.stringify({ kind: 'structural', schemaVersion: 2, table: 'message_entity' }),
+      ]);
+    });
+  }
+
+  private async applyCorrelationMigration(): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [CORRELATION_MIGRATION_ID])) as Array<{ id: string }>;
+      if (applied.length) return;
+      const existing = new Set(((await manager.query('PRAGMA table_info("trace_event_entity")')) as Array<{ name: string }>).map((column) => column.name));
+      const columns: Array<[string, string]> = [
+        ['attemptId', 'varchar'],
+        ['stepId', 'varchar'],
+        ['stepVisitId', 'varchar'],
+        ['toolCallId', 'varchar'],
+        ['parentEventId', 'varchar'],
+        ['status', 'varchar'],
+        ['sourceOccurredAt', 'datetime'],
+      ];
+      for (const [name, definition] of columns) {
+        if (!existing.has(name)) await manager.query(`ALTER TABLE "trace_event_entity" ADD COLUMN "${name}" ${definition}`);
+      }
+      await manager.query('CREATE INDEX IF NOT EXISTS idx_trace_event_attempt ON trace_event_entity(traceId, attemptId, sequence)');
+      await manager.query('CREATE INDEX IF NOT EXISTS idx_trace_event_step_visit ON trace_event_entity(traceId, stepVisitId, sequence)');
+      await manager.query('CREATE INDEX IF NOT EXISTS idx_trace_event_tool_call ON trace_event_entity(toolCallId)');
+      const repairedTerminalTasks = await this.reconcileTerminalStepExecutions(manager);
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        CORRELATION_MIGRATION_ID,
+        JSON.stringify({ kind: 'structural-and-data', schemaVersion: 2, table: 'trace_event_entity', repairedTerminalTasks }),
+      ]);
+    });
+  }
+
+  private async reconcileTerminalStepExecutions(manager: import('typeorm').EntityManager): Promise<number> {
+    const taskTable = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='task_entity'")) as Array<{ name: string }>;
+    if (!taskTable.length) return 0;
+    const tasks = (await manager.query(
+      "SELECT id, status, output, terminalOutcome, stepExecutions, updatedAt FROM task_entity WHERE status IN ('completed','failed','cancelled') AND stepExecutions IS NOT NULL",
+    )) as Array<{
+      id: string;
+      status: 'completed' | 'failed' | 'cancelled';
+      output?: string | null;
+      terminalOutcome?: string | null;
+      stepExecutions: string;
+      updatedAt: string;
+    }>;
+    let repaired = 0;
+    for (const task of tasks) {
+      let records: Array<Record<string, unknown>>;
+      try {
+        records = JSON.parse(task.stepExecutions) as Array<Record<string, unknown>>;
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(records) || !records.some((record) => record.status === 'running')) continue;
+      let terminalSummary = task.output ?? null;
+      try {
+        const outcome = task.terminalOutcome ? (JSON.parse(task.terminalOutcome) as { summary?: unknown }) : null;
+        if (typeof outcome?.summary === 'string') terminalSummary = outcome.summary;
+      } catch {
+        // Preserve the task output when legacy terminalOutcome JSON is malformed.
+      }
+      const terminalStepStatus = task.status === 'completed' ? 'completed' : 'failed';
+      const reconciled = records.map((record) =>
+        record.status === 'running'
+          ? {
+              ...record,
+              status: terminalStepStatus,
+              output: typeof terminalSummary === 'string' && terminalSummary.trim() ? terminalSummary : record.output,
+              completedAt: record.completedAt ?? task.updatedAt,
+            }
+          : record,
+      );
+      await manager.query('UPDATE task_entity SET stepExecutions = ? WHERE id = ?', [JSON.stringify(reconciled), task.id]);
+      repaired += 1;
+    }
+    return repaired;
   }
 
   private async applyStructuralMigration(manager: import('typeorm').EntityManager): Promise<void> {

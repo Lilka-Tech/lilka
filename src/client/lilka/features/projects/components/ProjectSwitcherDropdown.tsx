@@ -147,7 +147,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const handleSelect = (projectId: string) => {
     if (projectId !== currentProjectId) {
       writeLastActiveProjectId(projectId);
-      navigate(projectWorkspacePath(projectId, 'chat'));
+      navigate(projectWorkspacePath(projectId, 'broker'));
     }
     setOpen(false);
   };

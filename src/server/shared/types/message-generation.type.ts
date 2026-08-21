@@ -3,6 +3,8 @@ import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum
 
 export type MessageContentPart =
   | { type: 'text'; text: string }
+  | ReviewCommentContentPart
+  | WorkspaceIntegrationContentPart
   | {
       type: 'file';
       mediaType: string;
@@ -15,6 +17,28 @@ export type MessageContentPart =
       size?: number;
     }
   | ({ type: string } & Record<string, unknown>);
+
+export type ReviewCommentContentPart = {
+  type: 'review-comment';
+  id: string;
+  filePath: string;
+  line: number;
+  side: 'added' | 'removed' | 'context';
+  comment: string;
+  hunk: string;
+  revisionId: string;
+  diffVersion: string;
+};
+
+export type WorkspaceIntegrationContentPart = {
+  type: 'workspace-integration';
+  title: 'Trabalho integrado';
+  revisionId: string;
+  commitSha: string;
+  checkpointSha: string;
+  changedFiles: string[];
+  promotedAt: string;
+};
 
 export type LocalAttachmentRef = {
   path: string;
@@ -31,7 +55,7 @@ export type WorkspaceContext = {
   };
 };
 
-export type ParsedUserPrompt = Extract<MessageContentPart, { type: 'text' | 'file' }>;
+export type ParsedUserPrompt = Extract<MessageContentPart, { type: 'text' | 'file' | 'review-comment' }>;
 
 export type AttachedSkillMetadata = {
   id: string;

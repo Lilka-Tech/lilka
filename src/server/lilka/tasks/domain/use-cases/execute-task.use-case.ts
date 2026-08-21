@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
+import { ChangeScopeLiveTrackingService } from '@/server/lilka/change-scopes/domain/services/change-scope-live-tracking.service';
+import { ChangeSnapshotService } from '@/server/lilka/change-scopes/domain/services/change-snapshot.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { TaskRevisionExecutionStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
+import { WorkspaceSessionGitQueueService } from '@/server/lilka/workspace-lineages/domain/services/workspace-session-git-queue.service';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -40,7 +44,9 @@ type WorktreeExecutionInfo = {
   repoPath: string;
   baseBranch: string;
   lineageId?: string;
+  sessionId?: string;
   baseSha?: string;
+  scopeId?: string;
 };
 
 @Injectable()
@@ -66,6 +72,10 @@ export class ExecuteTaskUseCase {
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly workspaceLineages?: WorkspaceLineageService,
     @Optional() private readonly taskTerminal?: TaskTerminalService,
+    @Optional() private readonly workspaceGitQueue?: WorkspaceSessionGitQueueService,
+    @Optional() private readonly changeScopes?: ChangeScopeService,
+    @Optional() private readonly changeSnapshots?: ChangeSnapshotService,
+    @Optional() private readonly changeScopeTracking?: ChangeScopeLiveTrackingService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -103,9 +113,22 @@ export class ExecuteTaskUseCase {
     let terminalStatus: TaskStatus = TaskStatus.COMPLETED;
     let outputSuffix = '';
     let caughtError: unknown = null;
+    let rootLeaseOpened = false;
 
     try {
       worktreeInfo = await this.prepareWorktree(task);
+      if (worktreeInfo?.scopeId && task.agentId) {
+        await this.changeScopes?.openLease({
+          scopeId: worktreeInfo.scopeId,
+          executionId: task.id,
+          agentId: task.agentId ?? `agency:${task.agencyId ?? 'unknown'}`,
+          attemptId: runnerId,
+        });
+        rootLeaseOpened = true;
+      }
+      if (worktreeInfo?.scopeId) {
+        this.changeScopeTracking?.start(worktreeInfo.scopeId, worktreeInfo.path, runnerId);
+      }
       executionResult = await this.runExecution(task, usage, abortController.signal, worktreeInfo, runnerId);
       terminalStatus = executionResult.terminalStatus ?? TaskStatus.COMPLETED;
     } catch (err) {
@@ -129,6 +152,14 @@ export class ExecuteTaskUseCase {
           if (executionResult?.terminalOutcome && finalized.taskRevisionId) {
             executionResult.terminalOutcome.revisionId = finalized.taskRevisionId;
           }
+          if (worktreeInfo.scopeId && this.changeScopes && this.changeSnapshots) {
+            await this.changeScopes.markFilesystemChanged(worktreeInfo.scopeId, []);
+            await this.changeSnapshots.capture(worktreeInfo.scopeId, {
+              executionId: task.id,
+              attemptId: runnerId,
+              validationSummary: finalized.agentFinalReport,
+            });
+          }
         } catch (finalizeErr) {
           this.logger.error(`Task ${task.id} worktree finalization failed: ${finalizeErr}`);
           const finalizeMessage = finalizeErr instanceof Error ? finalizeErr.message : String(finalizeErr);
@@ -137,6 +168,10 @@ export class ExecuteTaskUseCase {
             terminalStatus = TaskStatus.FAILED;
           }
         }
+      }
+      if (worktreeInfo?.scopeId) {
+        await this.changeScopeTracking?.stop(worktreeInfo.scopeId, runnerId, false).catch(() => undefined);
+        if (rootLeaseOpened) await this.changeScopes?.closeLease(worktreeInfo.scopeId, task.id, runnerId).catch(() => undefined);
       }
       this.abortRegistry.unregister(task.id);
       stopLeaseHeartbeat();
@@ -433,6 +468,25 @@ export class ExecuteTaskUseCase {
       persist,
       agencyStack: [agency.id],
       messageService: this.messageService,
+      onAgentStepStart:
+        worktreeInfo?.scopeId && this.changeScopes
+          ? async (step, attemptId) => {
+              if (!step.agent?.id) return;
+              await this.changeScopes?.openLease({
+                scopeId: worktreeInfo.scopeId as string,
+                executionId: `${executionTask.id}:${step.id}`,
+                agentId: step.agent.id,
+                stepId: step.id,
+                attemptId,
+              });
+            }
+          : undefined,
+      onAgentStepEnd:
+        worktreeInfo?.scopeId && this.changeScopes
+          ? async (step, attemptId) => {
+              await this.changeScopes?.closeLease(worktreeInfo.scopeId as string, `${executionTask.id}:${step.id}`, attemptId);
+            }
+          : undefined,
       commitTerminalOutcome:
         this.taskTerminal && executionAttemptId
           ? async (outcome) => {
@@ -573,7 +627,12 @@ export class ExecuteTaskUseCase {
     const prepared = this.workspaceLineages ? await this.workspaceLineages.prepareTaskWorkspace(task) : null;
     const repoPath = prepared?.lineage.repositoryPath ?? configuredRepoPath;
     const baseRef = prepared?.baseSha ?? task.worktreeBaseBranch ?? undefined;
-    const { path, branch } = await this.gitWorktreeService.createWorktree(repoPath, task.id, baseRef);
+    // A lineage session owns one mutable workspace shared by every descendant.
+    const existingLineageWorkspace =
+      prepared?.lineage.activeWorktreePath && prepared.lineage.activeBranch
+        ? { path: prepared.lineage.activeWorktreePath, branch: prepared.lineage.activeBranch }
+        : null;
+    const { path, branch } = existingLineageWorkspace ?? (await this.gitWorktreeService.createWorktree(repoPath, task.id, baseRef));
     await this.repo.update({
       id: task.id,
       worktreeBranch: branch,
@@ -582,9 +641,20 @@ export class ExecuteTaskUseCase {
       workspaceStrategy: prepared?.strategy,
       workspaceBaseSha: prepared?.baseSha,
     });
-    if (prepared) {
-      await this.workspaceLineages?.registerWorktree(task.id, prepared.lineage.id, path, branch);
-    }
+    const sessionId = prepared ? await this.workspaceLineages?.registerWorktree(task.id, prepared.lineage.id, path, branch) : null;
+    const scope =
+      task.agencyId && task.projectId && prepared?.baseSha && this.changeScopes
+        ? await this.changeScopes.attachTaskWorkspace({
+            taskId: task.id,
+            projectId: task.projectId,
+            repositoryPath: repoPath,
+            destinationBranch: prepared.destinationBranch,
+            baseSha: prepared.baseSha,
+            headSha: prepared.lineage.continuationHeadSha,
+            workspacePath: path,
+            legacyLineageId: prepared.lineage.id,
+          })
+        : null;
     await this.traceSafely(task.id, () =>
       this.executionTraces?.appendTaskEvent(task.id, {
         type: 'workspace.created',
@@ -596,6 +666,7 @@ export class ExecuteTaskUseCase {
           baseBranch: prepared?.destinationBranch ?? (task.worktreeBaseBranch?.trim() || 'main'),
           baseSha: prepared?.baseSha ?? null,
           lineageId: prepared?.lineage.id ?? null,
+          sessionId: sessionId ?? prepared?.lineage.activeSessionId ?? null,
           strategy: prepared?.strategy ?? null,
         },
       }),
@@ -606,7 +677,9 @@ export class ExecuteTaskUseCase {
       repoPath,
       baseBranch: prepared?.destinationBranch ?? (task.worktreeBaseBranch?.trim() || 'main'),
       lineageId: prepared?.lineage.id,
+      sessionId: sessionId ?? prepared?.lineage.activeSessionId ?? undefined,
       baseSha: prepared?.baseSha,
+      scopeId: scope?.id,
     };
   }
 
@@ -642,6 +715,24 @@ export class ExecuteTaskUseCase {
       usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
     },
   ): Promise<{ outputSuffix: string; agentFinalReport: string; worktreeHeadSha: string; worktreePersistedAt: Date; taskRevisionId: string | null }> {
+    if (worktreeInfo.lineageId && this.workspaceGitQueue) {
+      return this.workspaceGitQueue.runExclusive(worktreeInfo.sessionId ?? worktreeInfo.lineageId, () =>
+        this.finalizeWorktreeExecutionSerialized(task, worktreeInfo, input),
+      );
+    }
+    return this.finalizeWorktreeExecutionSerialized(task, worktreeInfo, input);
+  }
+
+  private async finalizeWorktreeExecutionSerialized(
+    task: TaskEntity,
+    worktreeInfo: WorktreeExecutionInfo,
+    input: {
+      executionAttemptId: string;
+      executionOutput: string;
+      terminalStatus: TaskStatus;
+      usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
+    },
+  ): Promise<{ outputSuffix: string; agentFinalReport: string; worktreeHeadSha: string; worktreePersistedAt: Date; taskRevisionId: string | null }> {
     if (!this.gitWorktreeService) {
       return { outputSuffix: '', agentFinalReport: '', worktreeHeadSha: '', worktreePersistedAt: new Date(), taskRevisionId: null };
     }
@@ -668,7 +759,8 @@ export class ExecuteTaskUseCase {
           task,
           executionAttemptId: input.executionAttemptId,
           lineageId: worktreeInfo.lineageId,
-          baseSha: worktreeInfo.baseSha ?? worktreeInfo.baseBranch,
+          baseSha: gitState.previousHeadSha,
+          observedStartSha: worktreeInfo.baseSha ?? gitState.previousHeadSha,
           headSha: gitState.headSha,
           branch: worktreeInfo.branch,
           worktreePath: worktreeInfo.path,

@@ -1,8 +1,15 @@
-import { realpath } from 'node:fs/promises';
-import { basename, dirname } from 'node:path';
+import { mkdir, mkdtemp, realpath, rename, rm, stat } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
+import { ExecHelper } from '@/server/shared/helpers/exec.helper';
+
+const CHECKPOINT_MAX_FILES = 500;
+const CHECKPOINT_MAX_FILE_BYTES = 2 * 1024 * 1024;
+const SENSITIVE_PATH =
+  /(^|\/)(\.env(?:\..*)?|\.npmrc|\.pypirc|\.netrc|credentials(?:\.[^/]*)?|secrets?(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|.*\.(?:pem|key|p12|pfx))$/i;
 
 export class WorkspaceGitConcurrentRefUpdateError extends Error {
   constructor(branch: string) {
@@ -13,6 +20,8 @@ export class WorkspaceGitConcurrentRefUpdateError extends Error {
 
 @Injectable()
 export class WorkspaceGitService {
+  private readonly workspacesRoot = join(process.env.LILKA_HOME?.trim() || join(homedir(), '.lilka'), 'workspaces');
+
   constructor(
     private readonly bash: BashAdapter,
     @InjectPinoLogger(WorkspaceGitService.name)
@@ -31,6 +40,174 @@ export class WorkspaceGitService {
     const result = (await this.bash.runBashWithArgs('git', ['branch', '--show-current'], undefined, undefined, repositoryPath)).trim();
     this.logger.info(`completed branch="${result}"`);
     return result;
+  }
+
+  async createConversationWorktree(repositoryPath: string, conversationId: string, baseSha: string): Promise<{ path: string; branch: string }> {
+    const branch = `lilka/conversation-${conversationId.slice(0, 8)}`;
+    const path = join(this.workspacesRoot, conversationId);
+    await mkdir(dirname(path), { recursive: true });
+
+    const registered = await this.registeredWorktreeBranch(repositoryPath, path);
+    if (registered) {
+      if (registered !== branch) throw new Error(`Conversation worktree ${path} is registered for unexpected branch ${registered}.`);
+      try {
+        await stat(path);
+        return { path, branch };
+      } catch {
+        await this.bash.runBashWithArgs('git', ['worktree', 'prune'], undefined, undefined, repositoryPath);
+      }
+    }
+
+    try {
+      await stat(path);
+      const quarantinePath = `${path}.orphan-${Date.now()}`;
+      await rename(path, quarantinePath);
+      this.logger.warn(`Unregistered workspace path was preserved at "${quarantinePath}" before repair.`);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+
+    try {
+      await this.bash.runBashWithArgs('git', ['worktree', 'add', path, '-b', branch, baseSha], undefined, undefined, repositoryPath);
+    } catch (error) {
+      if (!/already exists/i.test(error instanceof Error ? error.message : String(error))) throw error;
+      await this.bash.runBashWithArgs('git', ['branch', '-f', branch, baseSha], undefined, undefined, repositoryPath);
+      await this.bash.runBashWithArgs('git', ['worktree', 'add', path, branch], undefined, undefined, repositoryPath);
+    }
+    return { path, branch };
+  }
+
+  /**
+   * Captures safe local edits on top of baseSha without touching the user's
+   * index, worktree, branch or refs. Ignored files never enter the candidate
+   * list; sensitive and oversized files are deliberately left behind.
+   */
+  async createSafeCheckpoint(repositoryPath: string, baseSha: string): Promise<string> {
+    const output = await this.bash.runBashWithArgs(
+      'git',
+      ['ls-files', '-z', '--modified', '--deleted', '--others', '--exclude-standard'],
+      undefined,
+      undefined,
+      repositoryPath,
+    );
+    const stagedOutput = await this.bash.runBashWithArgs('git', ['diff', '--cached', '--name-only', '-z', baseSha], undefined, undefined, repositoryPath);
+    const candidates = [...new Set([...output.split('\0'), ...stagedOutput.split('\0')].filter(Boolean))];
+    if (candidates.length > CHECKPOINT_MAX_FILES) {
+      throw new Error(`Local checkpoint has ${candidates.length} changed files; the safety limit is ${CHECKPOINT_MAX_FILES}.`);
+    }
+
+    const safe: string[] = [];
+    let skippedSensitive = 0;
+    let skippedOversized = 0;
+    for (const path of candidates) {
+      if (SENSITIVE_PATH.test(path)) {
+        skippedSensitive += 1;
+        continue;
+      }
+      try {
+        const info = await stat(join(repositoryPath, path));
+        if (info.isFile() && info.size > CHECKPOINT_MAX_FILE_BYTES) {
+          skippedOversized += 1;
+          continue;
+        }
+      } catch {
+        // Deleted tracked files are safe to stage in the temporary index.
+      }
+      safe.push(path);
+    }
+    if (!safe.length) {
+      this.logger.info(`checkpoint unchanged skippedSensitive=${skippedSensitive} skippedOversized=${skippedOversized}`);
+      return baseSha;
+    }
+
+    const directory = await mkdtemp(join(tmpdir(), 'lilka-checkpoint-'));
+    const indexPath = join(directory, 'index');
+    try {
+      await this.runGitWithIndex(repositoryPath, indexPath, ['read-tree', baseSha]);
+      await this.runGitWithIndex(repositoryPath, indexPath, ['add', '-A', '--', ...safe]);
+      const treeSha = (await this.runGitWithIndex(repositoryPath, indexPath, ['write-tree'])).trim();
+      const checkpointSha = (
+        await this.runGitWithIndex(repositoryPath, indexPath, ['commit-tree', treeSha, '-p', baseSha, '-m', 'Lilka local workspace checkpoint'])
+      ).trim();
+      this.logger.info(
+        `checkpoint created files=${safe.length} skippedSensitive=${skippedSensitive} skippedOversized=${skippedOversized} sha="${checkpointSha}"`,
+      );
+      return checkpointSha;
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+
+  /** Produces a patch for tracked and untracked worktree changes via an isolated index. */
+  async diffIncludingUntracked(worktreePath: string, baseSha: string): Promise<string> {
+    const tracked = await this.bash.runBashWithArgs('git', ['diff', '--unified=3', baseSha], undefined, undefined, worktreePath);
+    const untrackedOutput = await this.bash.runBashWithArgs('git', ['ls-files', '-z', '--others', '--exclude-standard'], undefined, undefined, worktreePath);
+    const untracked = untrackedOutput.split('\0').filter(Boolean);
+    if (untracked.length > CHECKPOINT_MAX_FILES) {
+      throw new Error(`Workspace diff has ${untracked.length} untracked files; the safety limit is ${CHECKPOINT_MAX_FILES}.`);
+    }
+    const patches = [tracked];
+    for (const path of untracked) patches.push(await this.diffUntrackedFile(worktreePath, path));
+    return patches.filter(Boolean).join('\n');
+  }
+
+  private async diffUntrackedFile(worktreePath: string, path: string): Promise<string> {
+    const result = await ExecHelper.execFile('git', ['diff', '--no-index', '--unified=3', '--', '/dev/null', path], {
+      cwd: worktreePath,
+      timeout: BashAdapter.DEFAULT_TIMEOUT,
+      env: process.env,
+    });
+    // git diff deliberately returns 1 when it found a difference.
+    if (result.exitCode !== 0 && result.exitCode !== 1) {
+      throw new Error(result.stderr || result.stdout || `Git exited with code ${result.exitCode}`);
+    }
+    return result.stdout;
+  }
+
+  private async runGitWithIndex(repositoryPath: string, indexPath: string, args: string[]): Promise<string> {
+    const gitDir = (await this.bash.runBashWithArgs('git', ['rev-parse', '--path-format=absolute', '--git-dir'], undefined, undefined, repositoryPath)).trim();
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    const overrides: Array<[string, string]> = [
+      ['GIT_DIR', gitDir],
+      ['GIT_WORK_TREE', repositoryPath],
+      ['GIT_INDEX_FILE', indexPath],
+      ['GIT_AUTHOR_NAME', process.env.GIT_AUTHOR_NAME || 'Lilka'],
+      ['GIT_AUTHOR_EMAIL', process.env.GIT_AUTHOR_EMAIL || 'lilka@localhost'],
+      ['GIT_COMMITTER_NAME', process.env.GIT_COMMITTER_NAME || 'Lilka'],
+      ['GIT_COMMITTER_EMAIL', process.env.GIT_COMMITTER_EMAIL || 'lilka@localhost'],
+    ];
+    for (const [key, value] of overrides) env[key] = value;
+    const result = await ExecHelper.execFile('git', args, {
+      cwd: repositoryPath,
+      timeout: BashAdapter.DEFAULT_TIMEOUT,
+      env,
+    });
+    if (result.exitCode !== 0) throw new Error(result.stderr || result.stdout || `Git exited with code ${result.exitCode}`);
+    return result.stdout;
+  }
+
+  private async registeredWorktreeBranch(repositoryPath: string, targetPath: string): Promise<string | null> {
+    const output = await this.bash.runBashWithArgs('git', ['worktree', 'list', '--porcelain'], undefined, undefined, repositoryPath);
+    let currentPath: string | null = null;
+    for (const line of output.split('\n')) {
+      if (line.startsWith('worktree ')) currentPath = line.slice('worktree '.length);
+      else if (currentPath === targetPath && line.startsWith('branch refs/heads/')) return line.slice('branch refs/heads/'.length);
+      else if (currentPath === targetPath && line === 'detached') throw new Error(`Conversation worktree ${targetPath} is unexpectedly detached.`);
+    }
+    return null;
+  }
+
+  async isRegisteredWorktree(repositoryPath: string, targetPath: string, expectedBranch: string): Promise<boolean> {
+    try {
+      await stat(targetPath);
+    } catch {
+      return false;
+    }
+    return (await this.registeredWorktreeBranch(repositoryPath, targetPath)) === expectedBranch;
+  }
+
+  async registeredWorktreeBranchForPath(repositoryPath: string, targetPath: string): Promise<string | null> {
+    return this.registeredWorktreeBranch(repositoryPath, targetPath);
   }
 
   async canonicalRepositoryPath(repositoryPath: string): Promise<string> {
@@ -52,6 +229,19 @@ export class WorkspaceGitService {
       .map((file) => file.trim())
       .filter(Boolean);
     this.logger.info(`completed count=${result.length}`);
+    return result;
+  }
+
+  async diffBetween(repositoryPath: string, baseSha: string, headSha: string): Promise<string> {
+    this.logger.info(`input=${JSON.stringify({ repositoryPath, baseSha, headSha })}`);
+    const result = await this.bash.runBashWithArgs(
+      'git',
+      ['diff', '--no-ext-diff', '--find-renames', '--binary', baseSha, headSha, '--'],
+      undefined,
+      undefined,
+      repositoryPath,
+    );
+    this.logger.info(`completed bytes=${result.length}`);
     return result;
   }
 
@@ -84,22 +274,39 @@ export class WorkspaceGitService {
     this.logger.info('completed');
   }
 
-  async promoteRevisionAtomically(repositoryPath: string, destinationBranch: string, expectedDestinationSha: string, revisionSha: string): Promise<string> {
-    this.logger.info(`input=${JSON.stringify({ repositoryPath, destinationBranch, expectedDestinationSha, revisionSha })}`);
+  async promoteRevisionAtomically(
+    repositoryPath: string,
+    destinationBranch: string,
+    expectedDestinationSha: string,
+    revisionBaseSha: string,
+    revisionSha: string,
+    synchronizeCheckout = true,
+  ): Promise<string> {
+    this.logger.info(`input=${JSON.stringify({ repositoryPath, destinationBranch, expectedDestinationSha, revisionBaseSha, revisionSha })}`);
     if (await this.isAncestor(repositoryPath, revisionSha, expectedDestinationSha)) {
       this.logger.info(`completed headSha="${expectedDestinationSha}" alreadyContained=true`);
       return expectedDestinationSha;
     }
 
-    const mergeTreeOutput = await this.bash.runBashWithArgs(
-      'git',
-      ['merge-tree', '--write-tree', expectedDestinationSha, revisionSha],
-      undefined,
-      undefined,
-      repositoryPath,
-    );
-    const treeSha = mergeTreeOutput.trim().split('\n')[0]?.trim();
-    if (!treeSha) throw new Error(`Git did not produce a merge tree for revision ${revisionSha}.`);
+    const directory = await mkdtemp(join(tmpdir(), 'lilka-promotion-'));
+    const indexPath = join(directory, 'index');
+    const patchPath = join(directory, 'agent.patch');
+    let treeSha = '';
+    try {
+      await this.runGitWithIndex(repositoryPath, indexPath, ['read-tree', expectedDestinationSha]);
+      await this.bash.runBashWithArgs(
+        'git',
+        ['diff', '--binary', '--full-index', `--output=${patchPath}`, revisionBaseSha, revisionSha],
+        undefined,
+        undefined,
+        repositoryPath,
+      );
+      await this.runGitWithIndex(repositoryPath, indexPath, ['apply', '--cached', '--3way', patchPath]);
+      treeSha = (await this.runGitWithIndex(repositoryPath, indexPath, ['write-tree'])).trim();
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+    if (!treeSha) throw new Error(`Git did not produce an integration tree for revision ${revisionSha}.`);
     const commitMessage = `Promote Lilka revision ${revisionSha.slice(0, 12)}`;
     const mergeCommitSha = (
       await this.bash.runBashWithArgs(
@@ -122,7 +329,7 @@ export class WorkspaceGitService {
     } catch {
       throw new WorkspaceGitConcurrentRefUpdateError(destinationBranch);
     }
-    if ((await this.currentBranch(repositoryPath)) === destinationBranch) {
+    if (synchronizeCheckout && (await this.currentBranch(repositoryPath)) === destinationBranch) {
       try {
         // update-ref gives us an atomic compare-and-swap. A two-tree read-tree
         // then updates the checked-out index/worktree only where it still
@@ -154,11 +361,34 @@ export class WorkspaceGitService {
 
   async removeCleanWorktree(repositoryPath: string, worktreePath: string): Promise<boolean> {
     this.logger.info(`input=${JSON.stringify({ repositoryPath, worktreePath })}`);
+    try {
+      await stat(worktreePath);
+    } catch {
+      await this.bash.runBashWithArgs('git', ['worktree', 'prune'], undefined, undefined, repositoryPath);
+      return true;
+    }
     if (await this.hasUncommittedChanges(worktreePath)) {
       this.logger.warn(`worktreePath="${worktreePath}" cleanup skipped because it is dirty`);
       return false;
     }
     await this.bash.runBashWithArgs('git', ['worktree', 'remove', worktreePath], undefined, undefined, repositoryPath);
+    this.logger.info('completed removed=true');
+    return true;
+  }
+
+  /** Deletes only Lilka-owned branches that are already reachable from destination. */
+  async removeMergedTechnicalBranch(repositoryPath: string, branch: string, destinationBranch: string): Promise<boolean> {
+    this.logger.info(`input=${JSON.stringify({ repositoryPath, branch, destinationBranch })}`);
+    if (!branch.startsWith('lilka/')) return false;
+    let branchSha: string;
+    let destinationSha: string;
+    try {
+      [branchSha, destinationSha] = await Promise.all([this.resolveCommit(repositoryPath, branch), this.resolveCommit(repositoryPath, destinationBranch)]);
+    } catch {
+      return false;
+    }
+    if (!(await this.isAncestor(repositoryPath, branchSha, destinationSha))) return false;
+    await this.bash.runBashWithArgs('git', ['branch', '-d', branch], undefined, undefined, repositoryPath);
     this.logger.info('completed removed=true');
     return true;
   }

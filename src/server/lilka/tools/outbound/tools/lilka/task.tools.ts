@@ -94,28 +94,13 @@ export class TaskTools {
             agencyId: { type: 'string', description: 'The unique ID of the agency to execute (required for type="agency").' },
             commandId: { type: 'string', description: 'The unique ID of the command to execute (required for type="command").' },
             input: { type: 'string', description: 'The initial prompt or data payload for the task.' },
-            useWorktree: {
-              type: 'boolean',
-              description: 'When true, isolates execution in a dedicated git worktree under .lilka-worktrees/<taskId> with a task branch.',
-            },
-            worktreeBaseBranch: {
-              type: 'string',
-              description:
-                'Base branch for the worktree (e.g. "dev" or "main"). Required when useWorktree is true unless inherited from a prior task in the same agency.',
-            },
-            worktreeCompletionAction: {
-              type: 'string',
-              enum: ['none', 'merge_local', 'open_pr'],
-              description: 'What to do with the worktree branch after the task completes. Defaults to "none".',
-            },
-            repositoryPath: {
-              type: 'string',
-              description:
-                'Absolute path to the git repository root (maps to task context.currentPath). Required when useWorktree is true unless inherited from a prior task in the same agency.',
-            },
             spawnedByTaskId: {
               type: 'string',
               description: 'Optional parent task ID when this task was spawned during another task execution. Usually injected automatically.',
+            },
+            conversationId: {
+              type: 'string',
+              description: 'Owning conversation id. Injected automatically when the task is created from chat.',
             },
             workspaceStrategy: {
               type: 'string',
@@ -130,11 +115,8 @@ export class TaskTools {
           agencyId,
           commandId,
           input,
-          useWorktree,
-          worktreeBaseBranch,
-          worktreeCompletionAction,
-          repositoryPath,
           spawnedByTaskId,
+          conversationId,
           projectId,
           workspaceStrategy,
         }: {
@@ -142,11 +124,8 @@ export class TaskTools {
           agencyId?: string;
           commandId?: string;
           input?: string;
-          useWorktree?: boolean;
-          worktreeBaseBranch?: string;
-          worktreeCompletionAction?: 'none' | 'merge_local' | 'open_pr';
-          repositoryPath?: string;
           spawnedByTaskId?: string;
+          conversationId?: string;
           projectId?: string;
           workspaceStrategy?: WorkspaceStrategy;
         }) => {
@@ -155,13 +134,10 @@ export class TaskTools {
             agencyId,
             commandId,
             input,
-            useWorktree,
-            worktreeBaseBranch,
-            worktreeCompletionAction,
             spawnedByTaskId,
+            conversationId,
             projectId,
             workspaceStrategy,
-            context: repositoryPath ? { currentPath: repositoryPath } : undefined,
             autoStart: false,
           });
           return WorkspaceToolResultHelper.build('task', 'created', {
