@@ -194,7 +194,7 @@ export function ResourceEditorShell({
   readOnly,
   children,
 }: ResourceEditorShellProps) {
-  const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType)!;
+  const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
 
   // Group sections by group
   const groups = groupSections(sections);
@@ -259,9 +259,9 @@ export function ResourceEditorShell({
           ))}
         </nav>
 
-        <div style={contentStyle} role="main" aria-label="Conteúdo do editor">
+        <main style={contentStyle} aria-label="Conteúdo do editor">
           {children}
-        </div>
+        </main>
       </div>
     </div>
   );

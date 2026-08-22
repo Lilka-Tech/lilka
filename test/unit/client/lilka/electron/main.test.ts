@@ -96,6 +96,12 @@ const mockSystemPreferences = {
   getMediaAccessStatus: mock((_type: string) => 'granted'),
 };
 
+const mockDialog = {
+  showOpenDialog: mock(async (_opts: unknown) => ({ canceled: true, filePaths: [] })),
+  showSaveDialog: mock(async (_opts: unknown) => ({ canceled: true, filePath: '' })),
+  showMessageBox: mock(async (_opts: unknown) => ({ response: 0 })),
+};
+
 const mockWebContents = {
   fromId: mock((_id: number) => ({
     capturePage: mock(async () => ({
@@ -117,6 +123,7 @@ mock.module('electron', () => ({
     session: mockSession,
     desktopCapturer: mockDesktopCapturer,
     systemPreferences: mockSystemPreferences,
+    dialog: mockDialog,
     webContents: mockWebContents,
   },
   app: mockApp,
@@ -128,6 +135,7 @@ mock.module('electron', () => ({
   session: mockSession,
   desktopCapturer: mockDesktopCapturer,
   systemPreferences: mockSystemPreferences,
+  dialog: mockDialog,
   webContents: mockWebContents,
 }));
 

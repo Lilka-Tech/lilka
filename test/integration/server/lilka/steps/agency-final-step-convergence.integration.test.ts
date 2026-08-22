@@ -89,7 +89,7 @@ async function fixture() {
     preparedAt: new Date(),
     usage: { routedStepId: ids.duplicate },
   });
-  const logger = { info: () => {}, warn: () => {} } as never;
+  const logger = { info: () => {}, warn: () => {}, debug: () => {}, error: () => {} } as never;
   const adapter = new StepRepositoryAdapter(logger, steps, dataSource);
   return {
     dataSource,

@@ -20,12 +20,13 @@ export class QuerySkillsUseCase {
   ) {}
 
   async execute(options: QuerySkillsOptions = {}): Promise<Result<SkillWithFiles[]>> {
-    this.logger.info(`input=${JSON.stringify(options)}`);
+    this.logger.debug(`input=${JSON.stringify(options)}`);
     const result = await ResultHelper.execute(async () => {
       const skills = await this.skillRepository.findAll();
       return options.includeInvalid ? skills : skills.filter((s) => !this.validator.isInvalid(s));
     });
-    this.logger.info(result[1] ? `error=${result[1].message}` : 'completed');
+    if (result[1]) this.logger.warn(`error=${result[1].message}`);
+    else this.logger.debug('completed');
     return result;
   }
 }

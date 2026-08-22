@@ -17,7 +17,7 @@ export class UpdateStepUseCase {
   ) {}
 
   async execute(data: StepUpdateData): Promise<StepEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
     try {
       const validatedData = await this.stepReferenceValidator.validateUpdate(data);
       const { parallelAgentIds, parallelTasks, ...stepData } = validatedData;
@@ -27,7 +27,7 @@ export class UpdateStepUseCase {
       if (result && parallelTasks === undefined && parallelAgentIds === undefined && (stepData.agentId !== undefined || stepData.subAgencyId !== undefined)) {
         await this.parallelStepTopologyService.clearParallelAgents(result.id);
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

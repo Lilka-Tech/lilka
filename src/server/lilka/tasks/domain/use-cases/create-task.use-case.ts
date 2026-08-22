@@ -43,7 +43,7 @@ export class CreateTaskUseCase {
   ) {}
 
   async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ type: data.type })}`);
+    this.logger.debug(`input=${JSON.stringify({ type: data.type })}`);
     try {
       if (data.type === TaskType.AGENCY && data.agencyId) {
         await this.assertAgencyHasExecutableSteps(data.agencyId);
@@ -59,7 +59,7 @@ export class CreateTaskUseCase {
       let task = await this.taskRepository.create(payload);
       if (!task) {
         this.logger.warn(`error=Failed to create task`);
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return task;
       }
       if (task.useWorktree && this.workspaceLineages && !task.workspaceBundleId) {
@@ -88,7 +88,7 @@ export class CreateTaskUseCase {
           this.logger.error(`Execution error for task ${task.id}: ${stack}`, err);
         });
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return task;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

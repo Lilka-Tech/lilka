@@ -3,7 +3,7 @@ import { ConflictException } from '@nestjs/common';
 import { TypeOrmCatalogPublishingRepository } from '@/server/api/catalog-publishing/outbound/adapters/typeorm-catalog-publishing.repository';
 
 describe('TypeOrmCatalogPublishingRepository', () => {
-  const loggerMock = { info: () => {} };
+  const loggerMock = { info: () => {}, debug: () => {} };
 
   it('returns existing artifact when payload is unchanged', async () => {
     const existing = {

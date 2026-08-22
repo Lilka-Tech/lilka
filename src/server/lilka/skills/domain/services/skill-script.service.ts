@@ -25,20 +25,20 @@ export class SkillScriptService {
   ) {}
 
   async getSkillScripts(skillId: string): Promise<ManifestScript[]> {
-    this.logger.info(`input=skillId="${skillId}"`);
+    this.logger.debug(`input=skillId="${skillId}"`);
     const files = await this.fileRepo.findBySkillId(skillId);
     const manifest = files.find((file: { path: string; content: string }) => file.path === 'manifest.json');
     if (!manifest) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return [];
     }
     const result = SkillScriptService.parseManifestScripts(manifest.content);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 
   async executeScript(skillId: string, scriptName: string, args: Record<string, string>): Promise<{ stdout: string; stderr: string }> {
-    this.logger.info(`input=skillId="${skillId}", scriptName="${scriptName}"`);
+    this.logger.debug(`input=skillId="${skillId}", scriptName="${scriptName}"`);
     const [skill, scripts] = await Promise.all([this.repo.findById(skillId), this.getSkillScripts(skillId)]);
     if (!skill) throw new Error('Skill not found');
 
@@ -59,7 +59,7 @@ export class SkillScriptService {
       cwd: process.cwd(),
     });
 
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return { stdout, stderr };
   }
 

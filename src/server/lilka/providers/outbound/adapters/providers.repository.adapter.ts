@@ -18,33 +18,33 @@ export class ProvidersRepositoryAdapter implements ProvidersRepository {
   async findAll(): Promise<ProviderEntity[]> {
     this.logger.info('input={}');
     const result = this.repo.find();
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findById(id: string): Promise<ProviderEntity | null> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = this.repo.findOne({ where: { id: id as string } });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async create(data: ProviderCreateData): Promise<ProviderEntity> {
-    this.logger.info(`input=${JSON.stringify(sanitizeProviderForLog(data))}`);
+    this.logger.debug(`input=${JSON.stringify(sanitizeProviderForLog(data))}`);
     const result = this.repo.save(this.repo.create(data));
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async update(id: string, data: ProviderUpdatePayload): Promise<void> {
-    this.logger.info(`input=${JSON.stringify(sanitizeProviderForLog({ id, ...data }))}`);
+    this.logger.debug(`input=${JSON.stringify(sanitizeProviderForLog({ id, ...data }))}`);
     await this.repo.update(id as string, data);
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   async delete(id: string): Promise<void> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     await this.repo.delete(id as string);
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 }

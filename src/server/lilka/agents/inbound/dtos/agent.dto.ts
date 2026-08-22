@@ -6,7 +6,6 @@ import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dt
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';

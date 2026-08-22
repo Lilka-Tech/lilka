@@ -23,7 +23,7 @@ function createMemoryContext() {
   return { buildContext: async () => '' } as any;
 }
 
-function createFireEventTrigger() {
+function _createFireEventTrigger() {
   return { execute: async () => ({}) } as any;
 }
 

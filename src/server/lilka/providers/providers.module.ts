@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ModelsModule } from '../models/models.module';
+import { ModelsSeed } from '../models/outbound/seed/models.seed';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { ModelSyncContract } from './domain/contracts/model-sync.contract';
+import { ProviderConnectionTester } from './domain/contracts/provider-connection-tester.contract';
 import { ProviderEntity } from './domain/entities/provider.entity';
 import { ProvidersRepository } from './domain/repositories/providers.repository';
 
@@ -36,6 +38,10 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
     {
       provide: ModelSyncContract,
       useClass: ModelSyncAdapter,
+    },
+    {
+      provide: ProviderConnectionTester,
+      useExisting: ModelsSeed,
     },
   ],
   exports: [ProvidersRepository, QueryProvidersUseCase, QueryProviderByIdUseCase, CreateProviderUseCase, UpdateProviderUseCase, DeleteProviderUseCase],

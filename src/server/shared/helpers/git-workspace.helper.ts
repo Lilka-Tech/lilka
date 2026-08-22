@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { PathHelper } from './path.helper';
 
 const execFileAsync = promisify(execFile);
-const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', 'build', 'coverage', '.next', '.nuxt', 'vendor', '.turbo', '.cache']);
+export const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', 'build', 'coverage', '.next', '.nuxt', 'vendor', '.turbo', '.cache']);
 const MAX_REPOS = 24;
 const MAX_DEPTH = 6;
 const DISCOVERY_CACHE_TTL_MS = 15_000;

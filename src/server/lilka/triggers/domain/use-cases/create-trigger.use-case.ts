@@ -16,12 +16,12 @@ export class CreateTriggerUseCase {
   ) {}
 
   async execute(data: TriggerCreateData): Promise<TriggerEntity> {
-    this.logger.info(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
+    this.logger.debug(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
     try {
       await this.triggerScopePolicy.assertTargets(data.projectId, data);
       const saved = await this.triggerRepository.create(this.normalize(data));
       this.triggerRuntimeNotifier.notifyCreated(saved);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return saved;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

@@ -4,7 +4,7 @@ import { PromptDirectiveResolverService } from '@/server/lilka/messages/domain/s
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 
 function createLogger() {
-  return { setContext: () => {}, info: () => {}, warn: () => {}, error: () => {} } as any;
+  return { setContext: () => {}, info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any;
 }
 
 function createStreamCollector() {

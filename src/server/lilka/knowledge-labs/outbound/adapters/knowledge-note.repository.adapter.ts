@@ -15,7 +15,7 @@ export class KnowledgeNoteRepositoryAdapter implements KnowledgeNoteRepository {
   ) {}
 
   async findByLabId(labId: UUID, options?: { status?: string }): Promise<KnowledgeNoteEntity[]> {
-    const where: any = { labId };
+    const where: Record<string, unknown> = { labId };
     if (options?.status) where.status = options.status;
     return this.repository.find({ where, order: { updatedAt: 'DESC' } });
   }
@@ -33,7 +33,7 @@ export class KnowledgeNoteRepositoryAdapter implements KnowledgeNoteRepository {
 
   async update(id: UUID, data: DeepPartial<KnowledgeNoteEntity>): Promise<KnowledgeNoteEntity> {
     await this.findById(id);
-    await this.repository.update(id, data as any);
+    await this.repository.update(id, data as unknown as Record<string, unknown>);
     return this.findById(id);
   }
 

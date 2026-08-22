@@ -16,7 +16,7 @@ export class UpdateTriggerUseCase {
   ) {}
 
   async execute(data: TriggerUpdateData): Promise<TriggerEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
     try {
       const current = await this.triggerRepository.findByProjectAndId(data.projectId, data.id);
       if (!current) return null;
@@ -29,7 +29,7 @@ export class UpdateTriggerUseCase {
       const updated = await this.triggerRepository.update(data);
       if (!updated) return null;
       this.triggerRuntimeNotifier.notifyUpdated(updated);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return updated;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

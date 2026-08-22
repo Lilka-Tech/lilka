@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
-import type { TestProviderResponse } from '../../inbound/dtos/provider.dto';
+import { ProviderConnectionTester } from '../contracts/provider-connection-tester.contract';
+import type { TestProviderResult } from '../dtos/test-provider-result';
 import { ProvidersRepository } from '../repositories/providers.repository';
 
 @Injectable()
@@ -10,10 +10,10 @@ export class TestProviderUseCase {
     @InjectPinoLogger(TestProviderUseCase.name)
     private readonly logger: PinoLogger,
     private readonly providersRepository: ProvidersRepository,
-    private readonly modelsSeed: ModelsSeed,
+    private readonly connectionTester: ProviderConnectionTester,
   ) {}
 
-  async execute(id: string): Promise<TestProviderResponse> {
+  async execute(id: string): Promise<TestProviderResult> {
     this.logger.info(`Testing provider ${id}`);
 
     const provider = await this.providersRepository.findById(id);
@@ -21,7 +21,7 @@ export class TestProviderUseCase {
       return { ok: false, error: 'Provider não encontrado.' };
     }
 
-    return this.modelsSeed.testProviderConnection(
+    return this.connectionTester.testProviderConnection(
       {
         name: provider.name,
         baseUrl: provider.baseUrl,

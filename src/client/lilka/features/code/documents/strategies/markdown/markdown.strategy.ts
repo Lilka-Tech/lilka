@@ -2,7 +2,7 @@ import { lazy } from 'react';
 import type { DocumentViewerStrategy } from '../../types';
 
 /**
- * Notion-style Markdown viewer/editor. Skips files under `/.specs/` so the
+ * Markdown preview + plain-text editor. Skips files under `/.specs/` so the
  * AI spec-driven flow keeps opening them in Monaco.
  */
 export const markdownStrategy: DocumentViewerStrategy = {

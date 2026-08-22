@@ -13,7 +13,7 @@ export class DeleteSkillFileUseCase {
   ) {}
 
   async execute(fileId: string): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ fileId })}`);
+    this.logger.debug(`input=${JSON.stringify({ fileId })}`);
     try {
       const file = await this.skillFileRepository.findById(fileId);
       if (!file) {
@@ -25,7 +25,7 @@ export class DeleteSkillFileUseCase {
       if (skillId) {
         await this.fileSyncService.syncPromptTemplateAndFilesystem(skillId);
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

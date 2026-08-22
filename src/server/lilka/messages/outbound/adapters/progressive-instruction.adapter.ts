@@ -31,10 +31,10 @@ export class ProgressiveInstructionAdapter implements ProgressiveInstructionCont
   }
 
   private async queryInstruction(name: string): Promise<string> {
-    this.logger.info(`input=${JSON.stringify({ name })}`);
+    this.logger.debug(`input=${JSON.stringify({ name })}`);
     const [tool] = await this.queryToolsUseCase.execute({ name });
     const instruction = tool?.description?.trim() ?? '';
-    this.logger.info(`completed=${JSON.stringify({ name, found: Boolean(instruction), length: instruction.length })}`);
+    this.logger.debug(`completed=${JSON.stringify({ name, found: Boolean(instruction), length: instruction.length })}`);
     return instruction;
   }
 }

@@ -20,15 +20,15 @@ export class AgentAdapter implements AgentContract {
     try {
       const agent = await this.queryAgentByIdUseCase.execute(id as UUID);
       if (!agent) {
-        this.logger.info(`completed (not found)`);
+        this.logger.debug(`completed (not found)`);
         throw new Error(`Agent ${id} not found`);
       }
       const usesExternalAcp = agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
       if (!agent.model && !usesExternalAcp) {
-        this.logger.info(`completed (model not found)`);
+        this.logger.debug(`completed (model not found)`);
         throw new Error(`Agent ${id} has no model configured`);
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return agent as AgentEntity & { model: ModelEntity | null };
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));

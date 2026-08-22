@@ -42,8 +42,7 @@ describe('UpdateAgentUseCase', () => {
 
     expect(agent.type).toBe(AgentType.ACP);
     expect(agent.systemPrompt).toBe('ACP preamble prompt');
-    expect(agent.model).toBeNull();
-    expect(agent.fallbackModelIds).toEqual([]);
+    expect(agent.model).toEqual({ id: 'model-1' });
   });
 
   it('treats an already-ACP agent as ACP even when the update payload omits type/acpCommand', async () => {

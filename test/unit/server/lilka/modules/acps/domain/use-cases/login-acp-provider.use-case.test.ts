@@ -20,7 +20,7 @@ const { LoginAcpProviderUseCase } = require('@/server/lilka/acps/domain/use-case
 describe('LoginAcpProviderUseCase', () => {
   it('starts the Cursor CLI login flow detached from the app', async () => {
     const useCase = new LoginAcpProviderUseCase(
-      { info: () => {} },
+      { info: () => {}, debug: () => {} },
       { findById: async () => ({ id: 'cursor-id', name: 'Cursor', command: '/tmp/cursor-agent', registryId: 'cursor', envData: { CURSOR_ENV: '1' } }) },
     );
 
@@ -34,7 +34,7 @@ describe('LoginAcpProviderUseCase', () => {
 
   it('does not run login commands for providers without a supported external login flow', async () => {
     const useCase = new LoginAcpProviderUseCase(
-      { info: () => {} },
+      { info: () => {}, debug: () => {} },
       { findById: async () => ({ id: 'other-id', name: 'Outro', command: 'other', registryId: 'other' }) },
     );
 

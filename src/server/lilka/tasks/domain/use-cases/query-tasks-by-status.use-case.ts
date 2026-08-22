@@ -12,10 +12,10 @@ export class QueryTasksByStatusUseCase {
   ) {}
 
   async execute(status: TaskEntity['status']): Promise<TaskEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ status })}`);
+    this.logger.debug(`input=${JSON.stringify({ status })}`);
     try {
       const tasks = await this.taskRepository.findByStatus(status);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return tasks;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

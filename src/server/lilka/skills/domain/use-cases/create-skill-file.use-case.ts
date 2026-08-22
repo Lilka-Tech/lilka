@@ -17,7 +17,7 @@ export class CreateSkillFileUseCase {
   ) {}
 
   async execute(data: SkillFileCreateData): Promise<SkillFileEntity> {
-    this.logger.info(`input=${JSON.stringify({ skillId: data.skillId, path: data.path })}`);
+    this.logger.debug(`input=${JSON.stringify({ skillId: data.skillId, path: data.path })}`);
     try {
       this.fileSyncService.assertSafeRelativePath(data.path);
       const file = await this.skillFileRepository.create({
@@ -26,7 +26,7 @@ export class CreateSkillFileUseCase {
         skill: { id: data.skillId },
       });
       await this.fileSyncService.syncPromptTemplateAndFilesystem(data.skillId);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return file;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

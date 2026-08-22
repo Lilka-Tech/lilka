@@ -6,7 +6,6 @@ import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/sh
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { ProjectChangesPane } from '@/client/lilka/features/change-scopes/components/ProjectChangesPane';
 import { CodePageContent, CodePageProviders } from '@/client/lilka/features/code/CodePage';
 import { CodeChatPanel } from '@/client/lilka/features/code/components/organisms/CodeChatPanel';
 import type { TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
@@ -18,7 +17,7 @@ import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkspaceSurfaceActive } from '../contexts/WorkspaceSurfaceActivityContext';
 import type { ProjectScope } from '../types';
 
-type CoworkCategory = 'chat' | 'tasks' | 'changes';
+type CoworkCategory = 'chat' | 'tasks';
 
 const codeSurfaceStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex' };
 
@@ -54,7 +53,6 @@ function ProjectCodePageContent() {
   const coworkCategories: ContextNavItem[] = [
     { id: 'chat', label: 'Chat', icon: 'Chat', status: chatIsRunning ? 'running' : undefined },
     { id: 'tasks', label: 'Tasks', icon: 'Check', status: hasRunningTask ? 'running' : hasUnreadTasks ? 'unread' : undefined },
-    { id: 'changes', label: 'Alterações', icon: 'Git' },
   ];
 
   useEffect(() => {
@@ -178,7 +176,7 @@ function CoworkPanel({
   onChatStreamingChange,
   onBack,
 }: CoworkPanelProps) {
-  const hasDetail = category === 'chat' ? selectedConversationId !== null : category === 'tasks' ? Boolean(selectedTaskId || creatingTask) : true;
+  const hasDetail = category === 'chat' ? selectedConversationId !== null : Boolean(selectedTaskId || creatingTask);
   const showList = !hasDetail || !listCollapsed;
   return (
     <div style={{ display: 'flex', minWidth: 0, minHeight: 0 }}>
@@ -210,7 +208,6 @@ function CoworkPanel({
           onBack={onBack}
         />
       )}
-      {category === 'changes' && <ProjectChangesPane projectId={projectScope.projectId} />}
     </div>
   );
 }

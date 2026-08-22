@@ -3,7 +3,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { DeleteProviderUseCase } from '@/server/lilka/providers/domain/use-cases/delete-provider.use-case';
 
 describe('DeleteProviderUseCase', () => {
-  const loggerMock = { setContext: () => {}, info: () => {} };
+  const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
 
   it('delegates deletion to the repository for custom providers', async () => {
     const captured: { id: string | null } = { id: null };

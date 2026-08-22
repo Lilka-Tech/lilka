@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -179,6 +179,8 @@ describe('CompositeWorkspaceMembershipCoordinatorSeed', () => {
           updates.push(input);
           return bundle;
         },
+        recordReconciliationFailure: async () => undefined,
+        recordReconciliationSuccess: async () => undefined,
       } as never,
       { resolve: async () => expect.unreachable('conflicted repository must not reconcile') } as never,
       {} as never,
@@ -195,5 +197,82 @@ describe('CompositeWorkspaceMembershipCoordinatorSeed', () => {
     expect(await readFile(join(workspaceRoot, 'new-service', 'created.txt'), 'utf8')).toBe('agent version\n');
     expect(updates).toEqual([expect.objectContaining({ status: 'degraded', preparationError: expect.stringContaining('new-service') })]);
     expect(await stat(join(workspaceRoot, 'new-service', '.git'))).toBeTruthy();
+  });
+
+  it('records a reconciliation failure with the error message when a bundle fails to reconcile', async () => {
+    const sourceRoot = await mkdtemp(join(tmpdir(), 'lilka-membership-source-'));
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'lilka-membership-workspace-'));
+    roots.push(sourceRoot, workspaceRoot);
+    await writeFile(join(workspaceRoot, '.lilka-workspace.json'), JSON.stringify({ repositories: [] }));
+    await mkdir(join(workspaceRoot, 'new-service', '.git'), { recursive: true });
+    await mkdir(join(sourceRoot, 'new-service'), { recursive: true });
+    const bundle = {
+      id: 'bundle-fail',
+      membershipReconciliationFailureCount: 0,
+      rootConversationId: 'conversation-1',
+      activeCompositeRootPath: workspaceRoot,
+      sourceRootPath: sourceRoot,
+    };
+    const recordReconciliationFailure = mock(async () => undefined);
+    const recordReconciliationSuccess = mock(async () => undefined);
+    const coordinator = new CompositeWorkspaceMembershipCoordinatorSeed(
+      {
+        findReconcilable: async () => [bundle],
+        update: async () => bundle,
+        recordReconciliationFailure,
+        recordReconciliationSuccess,
+      } as never,
+      { resolve: async () => expect.unreachable('conflicted repository must not reconcile') } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { runExclusive: async (_key: string, operation: () => Promise<unknown>) => operation() } as never,
+      createPinoLoggerMock() as never,
+    );
+
+    expect(await coordinator.reconcile()).toBe(0);
+    expect(recordReconciliationFailure).toHaveBeenCalledWith('bundle-fail', expect.stringContaining('new-service'));
+    expect(recordReconciliationSuccess).not.toHaveBeenCalled();
+  });
+
+  it('resets the failure count once a previously-failing bundle reconciles successfully', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-membership-coordinator-'));
+    const sourceRoot = await mkdtemp(join(tmpdir(), 'lilka-membership-source-'));
+    roots.push(root, sourceRoot);
+    await writeFile(join(root, '.lilka-workspace.json'), JSON.stringify({ repositories: [{ repositoryRelativePath: 'api' }] }));
+    const bundle = {
+      id: 'bundle-recovering',
+      membershipReconciliationFailureCount: 3,
+      projectId: 'project-1',
+      rootConversationId: 'conversation-1',
+      activeCompositeRootPath: root,
+      sourceRootPath: sourceRoot,
+    };
+    const recordReconciliationSuccess = mock(async () => undefined);
+    const scopeMemberRepository = {
+      find: async () => [],
+      createQueryBuilder: () => ({ insert: () => ({ values: () => ({ orIgnore: () => ({ execute: async () => undefined }) }) }) }),
+    };
+    const coordinator = new CompositeWorkspaceMembershipCoordinatorSeed(
+      {
+        findReconcilable: async () => [bundle],
+        findById: async () => bundle,
+        recordReconciliationFailure: mock(async () => undefined),
+        recordReconciliationSuccess,
+      } as never,
+      { resolve: async () => undefined } as never,
+      {} as never,
+      { findByBundleId: async () => [] } as never,
+      {} as never,
+      { createQueryBuilder: () => ({ where: () => ({ andWhere: () => ({ getMany: async () => [] }) }) }) } as never,
+      scopeMemberRepository as never,
+      { runExclusive: async (_key: string, operation: () => Promise<unknown>) => operation() } as never,
+      createPinoLoggerMock() as never,
+    );
+
+    expect(await coordinator.reconcile()).toBe(0);
+    expect(recordReconciliationSuccess).toHaveBeenCalledWith('bundle-recovering');
   });
 });

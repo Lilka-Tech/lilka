@@ -13,9 +13,9 @@ export class MessageQueryService {
   ) {}
 
   async queryTaskHistory(taskId: UUID): Promise<MessageEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ taskId })}`);
+    this.logger.debug(`input=${JSON.stringify({ taskId })}`);
     const messages = await this.messagesRepository.findHistoryByTaskId(taskId);
-    this.logger.info(`completed=${JSON.stringify({ taskId, messages: messages.length })}`);
+    this.logger.debug(`completed=${JSON.stringify({ taskId, messages: messages.length })}`);
     return messages;
   }
 }

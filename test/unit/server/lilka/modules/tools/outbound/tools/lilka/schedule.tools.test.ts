@@ -154,7 +154,7 @@ describe('ScheduleTools.cancel_scheduled_sleep', () => {
 
     const result = await registeredTools.get('cancel_scheduled_sleep')!.execute({ triggerId: TRIGGER_ID });
 
-    expect(changeTriggerStatusUseCase.execute).toHaveBeenCalledWith(TRIGGER_ID, false);
+    expect(changeTriggerStatusUseCase.execute).toHaveBeenCalledWith(undefined, TRIGGER_ID, false);
     expect(result).toMatchObject({ success: true, entity: 'sleep_trigger', action: 'cancelled', id: TRIGGER_ID });
   });
 });

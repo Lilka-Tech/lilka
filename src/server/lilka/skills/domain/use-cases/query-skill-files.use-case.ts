@@ -12,10 +12,10 @@ export class QuerySkillFilesUseCase {
   ) {}
 
   async execute(skillId: string): Promise<SkillFileEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ skillId })}`);
+    this.logger.debug(`input=${JSON.stringify({ skillId })}`);
     try {
       const files = await this.skillFileRepository.findBySkillId(skillId);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return files;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

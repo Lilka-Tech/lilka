@@ -13,7 +13,7 @@ describe('UpdateMessageUseCase', () => {
         return { id, role: MessageRole.USER, content: data.content, input: data.input, conversationId };
       },
     };
-    const logger: any = { info: () => {}, warn: () => {}, error: () => {} };
+    const logger: any = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
 
     const useCase = new UpdateMessageUseCase(repo, logger);
 

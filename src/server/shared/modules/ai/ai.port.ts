@@ -18,9 +18,9 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { createOllama } from 'ollama-ai-provider-v2';
-import type { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import type { AiModelConfig, ProviderFactory } from '@/server/shared/types/ai-provider.type';
+import type { OAuthProviderPort } from '@/server/shared/types/oauth-provider.port';
 import { CustomOpenAiCompatibleProviderFactory } from './custom-openai.port';
 
 export const OAUTH_PROVIDER_ADAPTER = Symbol('OAUTH_PROVIDER_ADAPTER');
@@ -33,7 +33,7 @@ export class AiPort {
     private readonly customOpenAiCompatibleProviderFactory: CustomOpenAiCompatibleProviderFactory,
     @Inject(OAUTH_PROVIDER_ADAPTER)
     @Optional()
-    private readonly oauthProviderAdapter?: OAuthProviderAdapter,
+    private readonly oauthProviderAdapter?: OAuthProviderPort,
   ) {}
 
   async getModelInstanceAsync(model: AiModelConfig): Promise<LanguageModel> {

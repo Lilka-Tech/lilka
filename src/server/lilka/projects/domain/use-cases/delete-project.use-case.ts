@@ -14,7 +14,7 @@ export class DeleteProjectUseCase {
   ) {}
 
   async execute(id: string): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const existing = await this.projectRepository.findById(id);
       if (!existing) {
@@ -26,7 +26,7 @@ export class DeleteProjectUseCase {
       this.logger.info(`cleared projectId from associated conversations for project=${id}`);
 
       await this.projectRepository.delete(id);
-      this.logger.info(`completed id=${id}`);
+      this.logger.debug(`completed id=${id}`);
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

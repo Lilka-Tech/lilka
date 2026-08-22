@@ -1,7 +1,7 @@
 import type { Interface as ReadlineInterface } from 'node:readline';
 import type { AcpOrchestrationBridge } from './acp-orchestration-bridge';
 import type { AcpProcess } from './acp-process-manager.adapter';
-import type { AcpClientCapabilities, AcpDiscoveryResult } from './acp-stream.adapter';
+import type { AcpClientCapabilities, AcpDiscoveryResult } from './acp-types';
 import type { AcpWorkspaceBridge } from './acp-workspace-bridge';
 
 type JsonRpcRequest = {

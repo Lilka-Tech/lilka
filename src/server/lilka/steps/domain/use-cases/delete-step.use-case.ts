@@ -13,7 +13,7 @@ export class DeleteStepUseCase {
   ) {}
 
   async execute(id: string): Promise<DeleteResult> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const step = await this.stepRepository.findById(id);
       if (step?.stepKind === 'final') {
@@ -27,7 +27,7 @@ export class DeleteStepUseCase {
       await Promise.all(children.map((child) => this.stepRepository.update({ id: child.id, parentId: null })));
 
       const result = await this.stepRepository.delete(id);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (error) {
       if (this.isRestrictForeignKeyError(error)) {

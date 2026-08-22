@@ -12,7 +12,7 @@ describe('UpdateUserSettingsUseCase', () => {
     const getByIdMock = {
       execute: async (id: string) => ({ id, defaultTemperature: 0.5 }),
     };
-    const loggerMock = { setContext: () => {}, info: () => {} };
+    const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
 
     const useCase = new UpdateUserSettingsUseCase(loggerMock as any, repoMock as any, getByIdMock as any);
 

@@ -18,11 +18,11 @@ export class FileContentAdapter implements FileContentContract {
   ) {}
 
   async readText(path: string): Promise<string> {
-    this.logger.info(`input=${JSON.stringify({ path })}`);
+    this.logger.debug(`input=${JSON.stringify({ path })}`);
     try {
       const file = await this.readFileUseCase.execute(path);
       const result = typeof file.content === 'string' ? file.content : (file.stringContent ?? '');
-      this.logger.info('completed');
+      this.logger.debug('completed');
       return result;
     } catch (err) {
       this.logError(err);
@@ -31,12 +31,12 @@ export class FileContentAdapter implements FileContentContract {
   }
 
   async readBinary(path: string): Promise<BinaryFileContent> {
-    this.logger.info(`input=${JSON.stringify({ path })}`);
+    this.logger.debug(`input=${JSON.stringify({ path })}`);
     try {
       const file = await this.readFileBinaryUseCase.execute(path);
       const content = Buffer.isBuffer(file.content) ? file.content.toString('base64') : (file.base64 ?? '');
       const result = { base64: content, mimeType: MimeHelper.normalize(file.mimeType) };
-      this.logger.info('completed');
+      this.logger.debug('completed');
       return result;
     } catch (err) {
       this.logError(err);
@@ -45,11 +45,11 @@ export class FileContentAdapter implements FileContentContract {
   }
 
   async stat(path: string): Promise<{ size: number; isFile: boolean }> {
-    this.logger.info(`input=${JSON.stringify({ path })}`);
+    this.logger.debug(`input=${JSON.stringify({ path })}`);
     try {
       const stat = await this.getFileStatUseCase.execute(path);
       const result = { size: stat.size, isFile: stat.isFile === true };
-      this.logger.info('completed');
+      this.logger.debug('completed');
       return result;
     } catch (err) {
       this.logError(err);

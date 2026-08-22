@@ -12,13 +12,13 @@ export class QueryTaskByIdUseCase {
   ) {}
 
   async execute(id: string): Promise<TaskEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const task = await this.taskRepository.findById(id);
       if (!task) {
         this.logger.warn(`error=Task ${id} not found`);
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return task;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

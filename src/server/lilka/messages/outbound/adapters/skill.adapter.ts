@@ -21,7 +21,7 @@ export class SkillAdapter implements SkillContract {
         this.logger.error(`error=${error.message}`);
         throw error;
       }
-      this.logger.info('completed');
+      this.logger.debug('completed');
       return skills;
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));

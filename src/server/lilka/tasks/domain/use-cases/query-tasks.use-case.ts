@@ -15,10 +15,10 @@ export class QueryTasksUseCase {
   ) {}
 
   async execute(filter?: QueryTasksFilter): Promise<TaskEntity[]> {
-    this.logger.info(`input=${JSON.stringify(filter ?? {})}`);
+    this.logger.debug(`input=${JSON.stringify(filter ?? {})}`);
     try {
       const tasks = await this.taskRepository.findAll(filter);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return tasks;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

@@ -25,7 +25,7 @@ export class ToolRouter {
 
     const tools = await this.queryToolsUseCase.execute();
 
-    this.logger.info(`completed count=${tools.length}`);
+    this.logger.debug(`completed count=${tools.length}`);
     return toToolListResponse(tools);
   }
 
@@ -34,11 +34,11 @@ export class ToolRouter {
     output: ToolResponseSchema.nullable(),
   })
   async queryToolById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
 
     const tool = await this.queryToolByIdUseCase.execute(id);
 
-    this.logger.info(`completed found=${Boolean(tool)}`);
+    this.logger.debug(`completed found=${Boolean(tool)}`);
     return tool ? toToolResponse(tool) : null;
   }
 
@@ -46,9 +46,9 @@ export class ToolRouter {
   async queryCapabilityCatalog(
     @Input() input: { agentId: string; projectId?: string; currentDepth?: number; maxDepth?: number; subagentRole?: 'team-leader' | 'worker' },
   ) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     const capabilities = await this.capabilityCatalog.query(input);
-    this.logger.info(`completed count=${capabilities.length}`);
+    this.logger.debug(`completed count=${capabilities.length}`);
     return capabilities;
   }
 }

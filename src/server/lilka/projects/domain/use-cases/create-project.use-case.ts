@@ -25,7 +25,7 @@ export class CreateProjectUseCase {
   ) {}
 
   async execute(data: CreateProjectInput): Promise<Result<ProjectEntity>> {
-    this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
+    this.logger.debug(`input=${JSON.stringify({ name: data.name })}`);
     const result = await ResultHelper.execute(async () => {
       if (!data.name || data.name.length > 100) {
         throw new BadRequestException('Project name must be between 1 and 100 characters');
@@ -44,7 +44,7 @@ export class CreateProjectUseCase {
         recordingsTtlDays: data.recordingsTtlDays ?? null,
       });
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 }

@@ -12,9 +12,9 @@ export class InstallCatalogSkillUseCase {
   ) {}
 
   async execute(input: InstallCatalogSkillInput): Promise<InstallCatalogSkillOutput> {
-    this.logger.info(`input=${JSON.stringify({ ref: input.ref })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref: input.ref })}`);
     const result = await this.skillCatalogService.install(input);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 }

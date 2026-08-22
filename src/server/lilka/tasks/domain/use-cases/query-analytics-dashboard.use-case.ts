@@ -32,7 +32,7 @@ export class QueryAnalyticsDashboardUseCase {
   ) {}
 
   async execute(days = 7): Promise<AnalyticsDashboard> {
-    this.logger.info(`input=${JSON.stringify({ days })}`);
+    this.logger.debug(`input=${JSON.stringify({ days })}`);
     const since = new Date(Date.now() - Math.max(1, days) * 24 * 60 * 60 * 1000);
     const userProfileId = await this.userProfileQuery.findCurrentProfileId();
 
@@ -82,7 +82,7 @@ export class QueryAnalyticsDashboardUseCase {
     const totalDuration = agents.reduce((s, a) => s + a.avgDurationMs * a.executions, 0);
     const totalCompleted = agents.reduce((s, a) => s + a.completedCount, 0);
 
-    this.logger.info(`completed agents=${agents.length} totalExecutions=${totalExecutions}`);
+    this.logger.debug(`completed agents=${agents.length} totalExecutions=${totalExecutions}`);
 
     return {
       period: { days, since: since.toISOString() },

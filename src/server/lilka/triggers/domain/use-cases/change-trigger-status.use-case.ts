@@ -17,7 +17,7 @@ export class ChangeTriggerStatusUseCase {
   ) {}
 
   async execute(projectId: string, id: string, isActive: boolean): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ projectId, id, isActive })}`);
+    this.logger.debug(`input=${JSON.stringify({ projectId, id, isActive })}`);
     try {
       if (isActive) {
         const current = await this.queryTriggerByIdUseCase.execute(projectId, id);
@@ -27,7 +27,7 @@ export class ChangeTriggerStatusUseCase {
       await this.triggerRepository.update({ projectId, id, isActive });
       const trigger = await this.queryTriggerByIdUseCase.execute(projectId, id);
       if (trigger) this.triggerRuntimeNotifier.notifyUpdated(trigger);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

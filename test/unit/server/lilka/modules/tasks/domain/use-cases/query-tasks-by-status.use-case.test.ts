@@ -12,7 +12,7 @@ describe('QueryTasksByStatusUseCase', () => {
           return [];
         },
       } as any,
-      { info: () => {}, warn: () => {}, error: () => {} } as any,
+      { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
     );
 
     const result = await useCase.execute(TaskStatus.PENDING);

@@ -2,7 +2,7 @@ import { type CSSProperties, useMemo, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
-import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
+import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc } from '@/client/lilka/service';
 import { projectWorkspacePath } from '../projectWorkspaceStorage';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';

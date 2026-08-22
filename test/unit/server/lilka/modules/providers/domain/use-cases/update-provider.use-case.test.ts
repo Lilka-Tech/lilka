@@ -3,7 +3,7 @@ import { UpdateProviderUseCase } from '@/server/lilka/providers/domain/use-cases
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('UpdateProviderUseCase', () => {
-  const loggerMock = { setContext: () => {}, info: () => {} };
+  const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
 
   it('returns null when the provider does not exist', async () => {
     const queryByIdMock = { execute: async () => null };

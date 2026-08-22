@@ -101,10 +101,13 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
   const [tab, setTab] = useState<Tab>('sources');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // biome-ignore lint/suspicious/noExplicitAny: tRPC UUID type coercion
   const labQuery = trpc.knowledgeLabsRouter.queryLabById.useQuery({ id: labId as any });
   const deleteMutation = trpc.knowledgeLabsRouter.deleteLab.useMutation({ onSuccess: onDelete });
+  // biome-ignore lint/suspicious/noExplicitAny: tRPC UUID type coercion
   const notesQuery = trpc.knowledgeLabsRouter.queryNotes.useQuery({ labId: labId as any });
   const searchMutation = trpc.knowledgeLabsRouter.searchKnowledge.useQuery(
+    // biome-ignore lint/suspicious/noExplicitAny: tRPC UUID type coercion
     { labId: labId as any, query: searchQuery },
     { enabled: tab === 'search' && searchQuery.length > 1 },
   );
@@ -126,6 +129,7 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
           <div style={headerTitleStyle}>{lab.name}</div>
           {lab.description && <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 2 }}>{lab.description}</div>}
         </div>
+        {/* biome-ignore lint/suspicious/noExplicitAny: tRPC UUID type coercion */}
         <button type="button" style={deleteBtnStyle} onClick={() => deleteMutation.mutate({ id: labId as any })}>
           Delete Lab
         </button>
@@ -189,7 +193,7 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
                               color: 'var(--lk-accent)',
                               borderColor: 'var(--lk-accent)',
                             }}
-                            onClick={() => processMutation.mutate({ id: source.id as any })}
+                            onClick={() => processMutation.mutate({ id: source.id as unknown as string })}
                           >
                             Process
                           </button>

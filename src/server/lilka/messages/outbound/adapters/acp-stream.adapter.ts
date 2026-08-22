@@ -32,10 +32,9 @@ type JsonRpcRequest = {
 
 type JsonRpcMessage = JsonRpcMessageType;
 
-export type AcpClientCapabilities = {
-  fs?: { readTextFile?: boolean; writeTextFile?: boolean };
-  terminal?: boolean;
-};
+export type { AcpClientCapabilities, AcpConfigOption, AcpConfigOptionValue, AcpDiscoveryResult, AcpSessionMode, AcpSessionModeState } from './acp-types';
+
+import type { AcpClientCapabilities, AcpConfigOption, AcpConfigOptionValue, AcpDiscoveryResult, AcpSessionModeState } from './acp-types';
 
 export type AcpPermittedMcp = {
   name: string;
@@ -50,41 +49,6 @@ type AcpMcpServerConfig =
   | { type: 'http'; name: string; url: string; headers: { name: string; value: string }[] }
   | { type: 'sse'; name: string; url: string; headers: { name: string; value: string }[] }
   | { type: 'stdio'; name: string; command: string; args: string[]; env: { name: string; value: string }[] };
-
-/**
- * A single value of an ACP `select`-type session configuration option
- * (see protocol docs: Session Config Options).
- */
-export type AcpConfigOptionValue = { value: string; name: string; description?: string | null };
-
-/**
- * One entry of the ACP's own dynamic configuration surface, discovered from the `configOptions`
- * returned by `session/new` (protocol v1 "Session Config Options"). `category` is a UX hint the
- * ACP may set (e.g. `"model"`, `"mode"`, `"model_config"`, `"thought_level"`) — it is NEVER the
- * Lilka model selector (`ModelEntity`/`ProviderEntity`), which never applies to ACP agents.
- */
-export type AcpConfigOption = {
-  id: string;
-  name: string;
-  description?: string | null;
-  category?: string | null;
-  type: 'select' | 'boolean';
-  currentValue?: string | boolean | null;
-  options?: AcpConfigOptionValue[];
-};
-
-/** A mode the ACP can operate in (legacy `modes`/`session/set_mode` surface, still used by some ACPs). */
-export type AcpSessionMode = { id: string; name: string; description?: string | null };
-
-export type AcpSessionModeState = { currentModeId: string | null; availableModes: AcpSessionMode[] };
-
-export type AcpDiscoveryResult = {
-  ok: boolean;
-  error?: string | null;
-  agentCapabilities?: Record<string, unknown> | null;
-  configOptions: AcpConfigOption[];
-  modes: AcpSessionModeState | null;
-};
 
 type AcpTerminalExitStatus = { exitCode: number | null; signal: string | null };
 
@@ -545,10 +509,15 @@ export class AcpStreamAdapter {
     const sandboxTmp = resolve(context.workspaceCwd, '.lilka-tmp');
     await mkdir(sandboxTmp, { recursive: true });
     const env: NodeJS.ProcessEnv = {
+      // biome-ignore lint/style/useNamingConvention: environment variable name
       HOME: context.workspaceCwd,
+      // biome-ignore lint/style/useNamingConvention: environment variable name
       TMPDIR: sandboxTmp,
+      // biome-ignore lint/style/useNamingConvention: environment variable name
       PATH: process.env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin',
+      // biome-ignore lint/style/useNamingConvention: environment variable name
       LANG: process.env.LANG ?? 'en_US.UTF-8',
+      // biome-ignore lint/style/useNamingConvention: environment variable name
       TERM: process.env.TERM ?? 'xterm-256color',
     };
     for (const entry of envEntries) {

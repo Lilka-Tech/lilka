@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 
-const loggerStub = { info: () => {}, warn: () => {}, error: () => {} } as any;
+const loggerStub = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any;
 const executeStub = { execute: async () => {} } as any;
 const agencyServiceStub = {
   queryAgencyById: async () => ({

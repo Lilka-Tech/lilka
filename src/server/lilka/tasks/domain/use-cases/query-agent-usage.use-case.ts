@@ -13,11 +13,11 @@ export class QueryAgentUsageUseCase {
   ) {}
 
   async execute(agentId: string, days: number) {
-    this.logger.info(`input=${JSON.stringify({ agentId, days })}`);
+    this.logger.debug(`input=${JSON.stringify({ agentId, days })}`);
     const since = new Date(Date.now() - Math.max(1, days) * 24 * 60 * 60 * 1000);
     const userProfileId = await this.userProfileQuery.findCurrentProfileId();
     const result = await this.repo.findUsageForAgent(agentId, since, userProfileId ?? undefined);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 }

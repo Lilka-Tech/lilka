@@ -8,8 +8,8 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { isSubagentToolAvailable, type SubagentRole } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AGENCY_RUNTIME_CAPABILITIES, SUBAGENCY_RUNTIME_CAPABILITY } from '../../outbound/descriptors/runtime-capability.descriptors';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
+import { AGENCY_RUNTIME_CAPABILITIES, SUBAGENCY_RUNTIME_CAPABILITY } from '../descriptors/runtime-capability.descriptors';
 import { ToolRepository } from '../repositories/tool.repository';
 import type { CapabilityCatalogItem, CapabilityCatalogOrigin } from '../types/capability-catalog.types';
 import type { ToolDefinition, ToolParametersSchema } from '../types/tool.types';

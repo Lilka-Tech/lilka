@@ -42,7 +42,7 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
       },
     };
     const useCase = new ApplyProjectSnapshotUseCase(
-      { info: () => undefined } as any,
+      { info: () => undefined, debug: () => undefined } as any,
       projects as any,
       agentRepository as any,
       {} as any,
@@ -103,7 +103,7 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     const project = { id: projectId, remoteVersion: 1 };
     const entityRepo = { create: (value: any) => value, save: async (value: any) => value };
     const useCase = new ApplyProjectSnapshotUseCase(
-      { info: () => undefined } as any,
+      { info: () => undefined, debug: () => undefined } as any,
       { findById: async () => project, update: async () => undefined },
       {
         createAgent: async () => ({ id: `agent-${++createdAgent}` }),

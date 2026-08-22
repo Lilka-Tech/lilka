@@ -30,7 +30,7 @@ describe('RetryTaskUseCase', () => {
           executedId = id;
         },
       } as any,
-      { info: () => {}, warn: () => {}, error: () => {} } as any,
+      { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
     );
 
     const result = await useCase.execute('t-1');
@@ -49,7 +49,7 @@ describe('RetryTaskUseCase', () => {
         publishTask: () => {},
       } as any,
       { execute: async () => {} } as any,
-      { info: () => {}, warn: () => {}, error: () => {} } as any,
+      { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
     );
 
     const result = await useCase.execute('t-1');
@@ -63,7 +63,7 @@ describe('RetryTaskUseCase', () => {
         publishTask: () => {},
       } as any,
       { execute: async () => {} } as any,
-      { info: () => {}, warn: () => {}, error: () => {} } as any,
+      { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
     );
 
     const result = await useCase.execute('missing');

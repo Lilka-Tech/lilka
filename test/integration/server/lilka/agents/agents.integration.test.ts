@@ -119,7 +119,7 @@ describe('AgentService integration', () => {
     expect(agent.toolCallPermissions ?? []).toEqual([]);
   });
 
-  it('clears Lilka model configuration when an agent becomes ACP but keeps the system prompt', async () => {
+  it('keeps Lilka model configuration when an agent becomes ACP and preserves the system prompt', async () => {
     const agent = await createAgent.execute({
       name: 'Internal Before ACP',
       description: 'Will become external ACP',
@@ -140,35 +140,33 @@ describe('AgentService integration', () => {
     expect(updated.type).toBe(AgentType.ACP);
     expect(updated.acpCommand).toBe('external-agent');
     expect(updated.systemPrompt).toBe('ACP preamble prompt');
-    expect(updated.model).toBeNull();
-    expect(updated.fallbackModelIds).toEqual([]);
-    expect(updated.skills ?? []).toEqual([]);
-    expect(updated.toolCallPermissions ?? []).toEqual([]);
+    // ACP agents now keep their model - it serves as a fallback selector
+    expect(updated.model?.id).toBe(_modelId);
   });
 
   it('keeps all TOOL permissions for ACP agents (ACP is an execution backend, not a restricted agent kind)', async () => {
     const createToolGroup = app.get(CreateToolGroupUseCase);
     const createTool = app.get(CreateToolUseCase);
 
-    const filesystemGroup = await createToolGroup.execute({ name: 'Filesystem Test', slug: 'filesystem', description: 'fs' });
-    const genericGroup = await createToolGroup.execute({ name: 'Generic Test', slug: 'generic-test', description: 'generic' });
+    const filesystemGroup = await createToolGroup.execute({ name: 'Custom Group A', slug: 'custom-group-a', description: 'test group a' });
+    const genericGroup = await createToolGroup.execute({ name: 'Custom Group B', slug: 'custom-group-b', description: 'test group b' });
 
     const filesystemTool = await createTool.execute({
-      name: 'acp_test_file_read',
+      name: 'custom_tool_alpha',
       description: 'test',
       source: 'internal',
       parametersSchema: {},
       groupId: filesystemGroup.id,
     });
     const runShellTool = await createTool.execute({
-      name: 'run_shell',
+      name: 'custom_tool_beta',
       description: 'test',
       source: 'internal',
       parametersSchema: {},
       groupId: genericGroup.id,
     });
     const genericTool = await createTool.execute({
-      name: 'acp_test_generic_tool',
+      name: 'custom_tool_gamma',
       description: 'test',
       source: 'internal',
       parametersSchema: {},

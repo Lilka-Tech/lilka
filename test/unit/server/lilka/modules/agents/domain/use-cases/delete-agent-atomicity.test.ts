@@ -39,7 +39,7 @@ describe('DeleteAgentUseCase transaction boundary', () => {
       synchronize: true,
       entities: [ProjectEntity, AgentSchema],
     }).initialize();
-    const logger = { info: () => undefined, setContext: () => undefined } as never;
+    const logger = { info: () => undefined, setContext: () => undefined, debug: () => undefined } as never;
     const projectRepo = new ProjectRepositoryAdapter(logger, dataSource.getRepository(ProjectEntity));
     const projectLink = new AgentProjectLinkAdapter(logger, projectRepo);
     const agentRepo = new FailingDeleteAgentAdapter(dataSource.getRepository(AgentSchema));

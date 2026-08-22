@@ -3,7 +3,7 @@ import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.s
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('ProvidersSeed', () => {
-  const loggerMock = { info: () => {}, warn: () => {} };
+  const loggerMock = { info: () => {}, warn: () => {}, debug: () => {} };
 
   it('seeds provider records', async () => {
     const created: string[] = [];

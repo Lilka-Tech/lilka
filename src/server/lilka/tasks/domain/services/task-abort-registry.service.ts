@@ -21,34 +21,34 @@ export class TaskAbortRegistryService {
   ) {}
 
   register(taskId: string, timeoutMs = TaskAbortRegistryService.DEFAULT_STEP_TIMEOUT_MS): AbortController {
-    this.logger.info(`input=taskId="${taskId}", timeoutMs=${timeoutMs}`);
+    this.logger.debug(`input=taskId="${taskId}", timeoutMs=${timeoutMs}`);
     this.unregister(taskId);
     const controller = new AbortController();
     const timeout = this.scheduleTimeout(taskId, controller, timeoutMs);
     this.registrations.set(taskId, { controller, timeout });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return controller;
   }
 
   refreshTimeout(taskId: string, timeoutMs = TaskAbortRegistryService.DEFAULT_STEP_TIMEOUT_MS): void {
     const registration = this.registrations.get(taskId);
     if (!registration || registration.controller.signal.aborted) return;
-    this.logger.info(`input=taskId="${taskId}", timeoutMs=${timeoutMs}`);
+    this.logger.debug(`input=taskId="${taskId}", timeoutMs=${timeoutMs}`);
     if (registration.timeout) clearTimeout(registration.timeout);
     registration.timedOut = false;
     registration.timeout = this.scheduleTimeout(taskId, registration.controller, timeoutMs);
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   abort(taskId: string): void {
-    this.logger.info(`input=taskId="${taskId}"`);
+    this.logger.debug(`input=taskId="${taskId}"`);
     const registration = this.registrations.get(taskId);
     if (!registration) {
       this.logger.info('completed controller=missing');
       return;
     }
     if (!registration.controller.signal.aborted) registration.controller.abort();
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   getSignal(taskId: string): AbortSignal | undefined {

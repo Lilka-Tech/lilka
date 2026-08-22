@@ -15,11 +15,11 @@ export class CreateStepUseCase {
   ) {}
 
   async execute(data: StepCreateData): Promise<StepEntity> {
-    this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
+    this.logger.debug(`input=${JSON.stringify({ name: data.name })}`);
     try {
       const validatedData = await this.stepReferenceValidator.validateCreate(data);
       const result = await this.stepRepository.create(validatedData);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

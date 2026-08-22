@@ -112,13 +112,13 @@ export class ProjectRouter {
   async queryProjects() {
     this.logger.info('input={}');
     const projects = await this.queryProjectsUseCase.execute();
-    this.logger.info(`completed count=${projects.length}`);
+    this.logger.debug(`completed count=${projects.length}`);
     return this.toProjectList(projects);
   }
 
   @Query({ input: QueryProjectByIdInput, output: ProjectDetailResponseSchema.nullable() })
   async queryProjectById(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(data.id);
     if (queryErr) throw queryErr;
     if (!queryResult) return null;

@@ -25,7 +25,7 @@ export class UpdateProjectUseCase {
 
   async execute(data: UpdateProjectInput): Promise<ProjectEntity> {
     if (data.name && data.name.length > 100) throw new BadRequestException('Name too long (max 100)');
-    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
     try {
       const existing = await this.projectRepository.findById(data.id);
       if (!existing) {
@@ -62,7 +62,7 @@ export class UpdateProjectUseCase {
         throw new NotFoundException(`Project ${id} not found after update`);
       }
 
-      this.logger.info(`completed id=${updated.id}`);
+      this.logger.debug(`completed id=${updated.id}`);
       return updated;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

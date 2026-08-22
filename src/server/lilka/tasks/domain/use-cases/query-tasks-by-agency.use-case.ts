@@ -12,10 +12,10 @@ export class QueryTasksByAgencyUseCase {
   ) {}
 
   async execute(agencyId: string, limit?: number): Promise<TaskEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ agencyId, limit })}`);
+    this.logger.debug(`input=${JSON.stringify({ agencyId, limit })}`);
     try {
       const tasks = await this.taskRepository.findByAgencyId(agencyId, limit);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return tasks;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

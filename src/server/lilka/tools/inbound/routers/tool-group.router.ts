@@ -18,11 +18,11 @@ export class ToolGroupRouter {
     output: ToolGroupListResponseSchema,
   })
   async queryToolGroups() {
-    this.logger.info(`input={}`);
+    this.logger.debug(`input={}`);
     try {
       const groups = await this.queryToolGroupsUseCase.execute();
       const result = toToolGroupListResponse(groups);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -35,11 +35,11 @@ export class ToolGroupRouter {
     output: ToolGroupResponseSchema.nullable(),
   })
   async queryToolGroupBySlug(@Input() slug: string) {
-    this.logger.info(`input=${JSON.stringify({ slug })}`);
+    this.logger.debug(`input=${JSON.stringify({ slug })}`);
     try {
       const group = await this.findToolGroupBySlugUseCase.execute(slug);
       const result = group ? toToolGroupResponse(group) : null;
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);

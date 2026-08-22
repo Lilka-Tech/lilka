@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { QueryModelsByProviderUseCase } from '@/server/lilka/models/domain/use-cases/query-models-by-provider.use-case';
 
-const loggerMock = { info: () => {}, warn: () => {}, error: () => {} };
+const loggerMock = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
 
 describe('QueryModelsByProviderUseCase', () => {
   it('delegates to repository findByProvider', async () => {

@@ -1,18 +1,18 @@
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
+import { BashExecutionPort } from '@/server/lilka/tools/domain/contracts/bash-execution.port';
 
 @Injectable()
 export class GitWorktreeService {
   constructor(
-    private readonly bashAdapter: BashAdapter,
+    private readonly bashAdapter: BashExecutionPort,
     @InjectPinoLogger(GitWorktreeService.name)
     private readonly logger: PinoLogger,
   ) {}
 
   async createWorktree(repoPath: string, taskId: string, baseBranch?: string): Promise<{ path: string; branch: string }> {
-    this.logger.info(`input=${JSON.stringify({ repoPath, taskId, baseBranch })}`);
+    this.logger.debug(`input=${JSON.stringify({ repoPath, taskId, baseBranch })}`);
     await this.assertIsGitRepo(repoPath);
 
     const branch = `lilka/task-${taskId.slice(0, 8)}`;
@@ -48,7 +48,7 @@ export class GitWorktreeService {
       }
     }
 
-    this.logger.info(`completed path=${path} branch=${branch}`);
+    this.logger.debug(`completed path=${path} branch=${branch}`);
     return { path, branch };
   }
 
@@ -74,10 +74,10 @@ export class GitWorktreeService {
   }
 
   async removeWorktree(repoPath: string, worktreePath: string): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ repoPath, worktreePath })}`);
+    this.logger.debug(`input=${JSON.stringify({ repoPath, worktreePath })}`);
     try {
       await this.bashAdapter.runBashWithArgs('git', ['worktree', 'remove', '--force', worktreePath], undefined, undefined, repoPath);
-      this.logger.info('completed');
+      this.logger.debug('completed');
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Failed to remove worktree "${worktreePath}" (continuing): ${message}`);
@@ -85,7 +85,7 @@ export class GitWorktreeService {
   }
 
   async mergeLocal(repoPath: string, branch: string, baseBranch: string): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ repoPath, branch, baseBranch })}`);
+    this.logger.debug(`input=${JSON.stringify({ repoPath, branch, baseBranch })}`);
     const hasUncommitted = await this.hasUncommittedChanges(repoPath);
     if (hasUncommitted) {
       this.logger.warn(`Repo "${repoPath}" has uncommitted changes before merging branch "${branch}".`);
@@ -95,7 +95,7 @@ export class GitWorktreeService {
 
     await this.bashAdapter.runBashWithArgs('git', ['checkout', targetBranch], undefined, undefined, repoPath);
     await this.bashAdapter.runBashWithArgs('git', ['merge', '--no-ff', branch], undefined, undefined, repoPath);
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   async hasUncommittedChanges(worktreePath: string): Promise<boolean> {
@@ -111,18 +111,18 @@ export class GitWorktreeService {
   }
 
   async persistBranchChanges(worktreePath: string, message: string): Promise<{ committed: boolean; previousHeadSha: string; headSha: string }> {
-    this.logger.info(`input=${JSON.stringify({ worktreePath, message })}`);
+    this.logger.debug(`input=${JSON.stringify({ worktreePath, message })}`);
     const previousHeadSha = await this.headSha(worktreePath);
     const hasChanges = await this.hasUncommittedChanges(worktreePath);
     if (!hasChanges) {
-      this.logger.info(`completed committed=false headSha=${previousHeadSha}`);
+      this.logger.debug(`completed committed=false headSha=${previousHeadSha}`);
       return { committed: false, previousHeadSha, headSha: previousHeadSha };
     }
 
     await this.bashAdapter.runBashWithArgs('git', ['add', '-A'], undefined, undefined, worktreePath);
     await this.bashAdapter.runBashWithArgs('git', ['commit', '-m', message], undefined, undefined, worktreePath);
     const headSha = await this.headSha(worktreePath);
-    this.logger.info(`completed committed=true headSha=${headSha}`);
+    this.logger.debug(`completed committed=true headSha=${headSha}`);
     return { committed: true, previousHeadSha, headSha };
   }
 

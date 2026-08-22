@@ -16,11 +16,11 @@ export class SkillGroupRouter {
     output: SkillGroupListResponseSchema,
   })
   async querySkillGroups() {
-    this.logger.info(`input={}`);
+    this.logger.debug(`input={}`);
     try {
       const groups = await this.skillGroupService.findAll();
       const result = toSkillGroupListResponse(groups);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -33,11 +33,11 @@ export class SkillGroupRouter {
     output: SkillGroupResponseSchema,
   })
   async createSkillGroup(@Input() data: { name: string; description?: string; icon?: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const group = await this.skillGroupService.create(data);
       const result = toSkillGroupResponse(group);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -50,12 +50,12 @@ export class SkillGroupRouter {
     output: SkillGroupResponseSchema,
   })
   async updateSkillGroup(@Input() data: { id: string; name?: string; description?: string; icon?: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const group = await this.skillGroupService.update(data);
       if (!group) throw new Error('Skill group not found after update');
       const result = toSkillGroupResponse(group);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -68,11 +68,11 @@ export class SkillGroupRouter {
     output: SkillGroupResponseSchema.nullable(),
   })
   async deleteSkillGroup(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const group = await this.skillGroupService.delete(id);
       const result = group ? toSkillGroupResponse(group) : null;
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);

@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
-import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { constants, cp, lstat, mkdir, readdir, readFile, readlink, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
+import { SKIP_DIR_NAMES } from '@/server/shared/helpers/git-workspace.helper';
 
 const execFileAsync = promisify(execFile);
 
@@ -52,8 +53,9 @@ export class CompositeWorkspaceFilesService {
     const projectRoot = await realpath(input.projectRoot);
     const workspaceRoot = await realpath(input.workspaceRoot);
     const repositories = input.repositoryRelativePaths.map((value) => this.normalizeRelative(value));
+    const prunedPaths = await this.pruneFilesDeletedUpstream(projectRoot, workspaceRoot, repositories);
     const copiedPaths = await this.mirrorLooseFiles(projectRoot, workspaceRoot, repositories);
-    const repository = await this.ensureRepository(workspaceRoot, repositories, copiedPaths);
+    const repository = await this.ensureRepository(workspaceRoot, repositories, [...prunedPaths, ...copiedPaths]);
     const metadataPath = join(workspaceRoot, WORKSPACE_FILES_METADATA);
     const stored = await this.readMetadata(metadataPath);
     const baseSha = repository.baselineAdvanced || !stored ? repository.headSha : stored.baseSha;
@@ -82,8 +84,8 @@ export class CompositeWorkspaceFilesService {
       const workspacePath = this.safeJoin(workspaceRoot, change.path);
       const [baseline, source, desired] = await Promise.all([
         this.gitBlob(workspaceRoot, metadata.baseSha, change.path),
-        this.readBytes(sourcePath),
-        change.deleted ? Promise.resolve(null) : this.readBytes(workspacePath),
+        this.readEntryContent(sourcePath),
+        change.deleted ? Promise.resolve(null) : this.readEntryContent(workspacePath),
       ]);
       if (!change.deleted && desired === null) throw new Error(`Workspace file disappeared during promotion: ${change.path}`);
       if (!this.equalBytes(source, baseline) && !this.equalBytes(source, desired)) conflicts.push(change.path);
@@ -96,12 +98,16 @@ export class CompositeWorkspaceFilesService {
         await rm(sourcePath, { force: true });
         continue;
       }
-      const desired = await this.readBytes(workspacePath);
-      const current = await this.readBytes(sourcePath);
+      const desired = await this.readEntryContent(workspacePath);
+      const current = await this.readEntryContent(sourcePath);
       if (this.equalBytes(current, desired)) continue;
       await mkdir(dirname(sourcePath), { recursive: true });
       const temporaryPath = `${sourcePath}.lilka-${process.pid}-${Date.now()}`;
-      await cp(workspacePath, temporaryPath, { recursive: false, preserveTimestamps: true });
+      if ((await lstat(workspacePath)).isSymbolicLink()) {
+        await symlink(await readlink(workspacePath), temporaryPath);
+      } else {
+        await cp(workspacePath, temporaryPath, { recursive: false, preserveTimestamps: true, mode: constants.COPYFILE_FICLONE });
+      }
       await rename(temporaryPath, sourcePath);
     }
     return { changedFiles: changes.map((change) => change.path), headSha };
@@ -114,21 +120,27 @@ export class CompositeWorkspaceFilesService {
       for (const entry of entries) {
         const sourcePath = join(sourceDirectory, entry.name);
         const relativePath = this.normalizeRelative(relative(projectRoot, sourcePath));
-        if (RESERVED_NAMES.has(entry.name) || this.isRepositoryPath(relativePath, repositories)) continue;
+        if (RESERVED_NAMES.has(entry.name) || SKIP_DIR_NAMES.has(entry.name) || this.isRepositoryPath(relativePath, repositories)) continue;
         const destinationPath = join(workspaceRoot, relativePath);
+        // Mirror symlinks as symlinks, the same way Git stores them (a 120000 blob
+        // holding the target path) — dereferencing would silently drop directory
+        // symlinks and symlinks pointing outside the project entirely.
+        if (entry.isSymbolicLink()) {
+          if (!(await this.exists(destinationPath))) {
+            await mkdir(dirname(destinationPath), { recursive: true });
+            await symlink(await readlink(sourcePath), destinationPath);
+            copiedPaths.push(relativePath);
+          }
+          continue;
+        }
         if (entry.isDirectory()) {
           await mkdir(destinationPath, { recursive: true });
           await visit(sourcePath);
           continue;
         }
-        if (entry.isSymbolicLink()) {
-          const target = await realpath(sourcePath);
-          if (target !== projectRoot && !target.startsWith(`${projectRoot}${sep}`)) continue;
-          if ((await lstat(target)).isDirectory()) continue;
-        }
         if (!(await this.exists(destinationPath))) {
           await mkdir(dirname(destinationPath), { recursive: true });
-          await cp(sourcePath, destinationPath, { recursive: false, preserveTimestamps: true, dereference: entry.isSymbolicLink() });
+          await cp(sourcePath, destinationPath, { recursive: false, preserveTimestamps: true, mode: constants.COPYFILE_FICLONE });
           copiedPaths.push(relativePath);
         }
       }
@@ -137,11 +149,43 @@ export class CompositeWorkspaceFilesService {
     return copiedPaths;
   }
 
-  private async ensureRepository(
-    workspaceRoot: string,
-    repositories: string[],
-    copiedPaths: string[],
-  ): Promise<{ headSha: string; baselineAdvanced: boolean }> {
+  /**
+   * Removes workspace mirror files whose source under `projectRoot` was deleted
+   * since the last `prepare()`. Only prunes copies that still match the last
+   * commit (untouched by an agent); a copy an agent has edited is left in place
+   * so its work is never silently discarded, and the drift resolves itself once
+   * that path is promoted or the source reappears.
+   */
+  private async pruneFilesDeletedUpstream(projectRoot: string, workspaceRoot: string, repositories: string[]): Promise<string[]> {
+    if (!(await this.exists(join(workspaceRoot, '.git')))) return [];
+    const tracked = (await this.git(workspaceRoot, ['ls-files']))
+      .split('\n')
+      .filter(Boolean)
+      .filter((path) => !RESERVED_NAMES.has(path) && !this.isRepositoryPath(path, repositories));
+    const prunedPaths: string[] = [];
+    for (const relativePath of tracked) {
+      const sourcePath = this.safeJoin(projectRoot, relativePath);
+      const workspacePath = this.safeJoin(workspaceRoot, relativePath);
+      if (await this.exists(sourcePath)) continue;
+      if (!(await this.exists(workspacePath))) continue;
+      const unchangedSinceBaseline = await this.git(workspaceRoot, ['diff', '--quiet', 'HEAD', '--', relativePath], true);
+      if (!unchangedSinceBaseline) continue;
+      await rm(workspacePath, { recursive: true, force: false });
+      prunedPaths.push(relativePath);
+    }
+    return prunedPaths;
+  }
+
+  /**
+   * Advances the immutable baseline only for pure environmental sync (loose
+   * files that newly appeared in, or were removed from, the source project —
+   * nothing an agent did, so there is nothing to promote back). Anything else
+   * touched directly inside the workspace — an agent editing a loose file in
+   * place — is captured in a second, separate commit that does NOT move the
+   * baseline, so promote() (which diffs commits, not the working tree) still
+   * sees it as a pending change instead of silently absorbing and dropping it.
+   */
+  private async ensureRepository(workspaceRoot: string, repositories: string[], syncPaths: string[]): Promise<{ headSha: string; baselineAdvanced: boolean }> {
     const gitDirectory = join(workspaceRoot, '.git');
     if (!(await this.exists(gitDirectory))) {
       await this.git(workspaceRoot, ['init', '-b', COMPOSITE_WORKSPACE_FILES_BRANCH]);
@@ -159,10 +203,16 @@ export class CompositeWorkspaceFilesService {
       await this.git(workspaceRoot, ['commit', '--allow-empty', '--no-gpg-sign', '-m', 'Lilka workspace files baseline']);
       return { headSha: (await this.git(workspaceRoot, ['rev-parse', 'HEAD'])).trim(), baselineAdvanced: true };
     }
-    if (copiedPaths.length) await this.git(workspaceRoot, ['add', '--', ...copiedPaths]);
-    const staged = await this.git(workspaceRoot, ['diff', '--cached', '--quiet'], true);
-    if (!staged) await this.git(workspaceRoot, ['commit', '--no-gpg-sign', '-m', 'Sync project workspace files']);
-    return { headSha: (await this.git(workspaceRoot, ['rev-parse', 'HEAD'])).trim(), baselineAdvanced: !staged };
+    if (syncPaths.length) await this.git(workspaceRoot, ['add', '--', ...syncPaths]);
+    const syncStagedEmpty = await this.git(workspaceRoot, ['diff', '--cached', '--quiet'], true);
+    if (!syncStagedEmpty) await this.git(workspaceRoot, ['commit', '--no-gpg-sign', '-m', 'Sync project workspace files']);
+    const headSha = (await this.git(workspaceRoot, ['rev-parse', 'HEAD'])).trim();
+
+    await this.git(workspaceRoot, ['add', '-A']);
+    const driftStagedEmpty = await this.git(workspaceRoot, ['diff', '--cached', '--quiet'], true);
+    if (!driftStagedEmpty) await this.git(workspaceRoot, ['commit', '--no-gpg-sign', '-m', 'Capture workspace edits']);
+
+    return { headSha, baselineAdvanced: !syncStagedEmpty };
   }
 
   private async changedPaths(workspaceRoot: string, baseSha: string, headSha: string): Promise<Array<{ path: string; deleted: boolean }>> {
@@ -203,9 +253,11 @@ export class CompositeWorkspaceFilesService {
     return target;
   }
 
-  private async readBytes(path: string): Promise<Buffer | null> {
+  /** Reads a symlink's recorded target (matching how Git diffs a 120000 blob) rather than dereferencing it like readFile would. */
+  private async readEntryContent(path: string): Promise<Buffer | null> {
     try {
-      return await readFile(path);
+      const stats = await lstat(path);
+      return stats.isSymbolicLink() ? Buffer.from(await readlink(path), 'utf8') : await readFile(path);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw error;

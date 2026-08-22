@@ -15,7 +15,7 @@ export class DeleteSkillWithFileUseCase {
   ) {}
 
   async execute(id: string): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const skill = await this.skillRepository.findById(id);
       if (!skill) {
@@ -24,7 +24,7 @@ export class DeleteSkillWithFileUseCase {
       }
       await this.fileSyncService.removeSkillDirectory(skill.name);
       await this.deleteSkillUseCase.execute(id);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

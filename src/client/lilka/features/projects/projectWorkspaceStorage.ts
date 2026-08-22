@@ -1,4 +1,8 @@
-import type { ProjectWorkspaceTab } from './types';
+import type { ProjectWorkspaceTab } from '@/client/lilka/lib/routes';
+import { projectWorkspacePath } from '@/client/lilka/lib/routes';
+
+export type { ProjectWorkspaceTab } from '@/client/lilka/lib/routes';
+export { projectWorkspacePath } from '@/client/lilka/lib/routes';
 
 const LAST_TAB_PREFIX = 'lilka:project:';
 const LAST_TAB_SUFFIX = ':lastTab';
@@ -26,10 +30,6 @@ export function writeProjectLastTab(projectId: string, tab: ProjectWorkspaceTab)
   } catch {
     /* ignore */
   }
-}
-
-export function projectWorkspacePath(projectId: string, tab: ProjectWorkspaceTab): string {
-  return `/projects/${projectId}/${tab}`;
 }
 
 export function projectAgenciesPath(projectId: string, agencyId?: string | null): string {

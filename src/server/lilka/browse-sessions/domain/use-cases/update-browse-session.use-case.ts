@@ -12,7 +12,7 @@ export class UpdateBrowseSessionUseCase {
   ) {}
 
   async execute(input: UpdateBrowseSessionInput) {
-    this.logger.info(`input=${JSON.stringify({ id: input.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: input.id })}`);
     if (input.name !== undefined && !input.name.trim()) throw new Error('Browse session name is required');
     if (input.refreshIntervalMinutes !== undefined) {
       const interval = input.refreshIntervalMinutes;
@@ -25,7 +25,7 @@ export class UpdateBrowseSessionUseCase {
       name: input.name?.trim(),
       refreshUrl: input.refreshUrl?.trim() || input.refreshUrl,
     });
-    this.logger.info(`completed found=${Boolean(result)}`);
+    this.logger.debug(`completed found=${Boolean(result)}`);
     return result;
   }
 }

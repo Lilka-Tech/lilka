@@ -16,12 +16,12 @@ export class RetryTaskUseCase {
   ) {}
 
   async execute(id: string): Promise<TaskEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const task = await this.repo.findById(id);
       if (!task || (task.status !== 'failed' && task.status !== 'cancelled')) {
         this.logger.warn(`error=Task ${id} cannot be retried (not found or not in failed/cancelled state)`);
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return null;
       }
 
@@ -29,7 +29,7 @@ export class RetryTaskUseCase {
       const saved = await this.repo.findById(task.id);
 
       if (!saved) {
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return null;
       }
 
@@ -39,7 +39,7 @@ export class RetryTaskUseCase {
         this.logger.error(`Execution error for task ${saved.id}: ${stack}`, err);
       });
 
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return saved;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

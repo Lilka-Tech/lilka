@@ -13,3 +13,4 @@ src/client/lilka/dist-electron/
 test/e2e/lilka/chat/.server-url
 test/e2e/lilka/agency/.server-url
 test-results/
+.fallow/

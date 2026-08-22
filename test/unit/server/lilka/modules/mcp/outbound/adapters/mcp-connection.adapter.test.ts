@@ -53,7 +53,7 @@ describe('McpConnectionAdapter security', () => {
   it('does not inherit process.env when launching stdio MCPs', async () => {
     process.env.LILKA_MCP_STDIO_ALLOWLIST = 'node';
     process.env.SECRET_FROM_PROCESS = 'do-not-copy';
-    const adapter = new McpConnectionAdapter({ info: () => {}, error: () => {} } as any, new McpSecurityPolicyService());
+    const adapter = new McpConnectionAdapter({ info: () => {}, error: () => {}, debug: () => {} } as any, new McpSecurityPolicyService());
 
     try {
       await adapter.connect({
@@ -72,7 +72,7 @@ describe('McpConnectionAdapter security', () => {
   });
 
   it('rejects private remote URLs before creating HTTP transports', async () => {
-    const adapter = new McpConnectionAdapter({ info: () => {}, error: () => {} } as any, new McpSecurityPolicyService());
+    const adapter = new McpConnectionAdapter({ info: () => {}, error: () => {}, debug: () => {} } as any, new McpSecurityPolicyService());
 
     await expect(
       adapter.connect({

@@ -3,9 +3,10 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
+import { BashExecutionPort } from '@/server/lilka/tools/domain/contracts/bash-execution.port';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 
+const BASH_DEFAULT_TIMEOUT = 30_000;
 const CHECKPOINT_MAX_FILES = 500;
 const CHECKPOINT_MAX_FILE_BYTES = 2 * 1024 * 1024;
 const SENSITIVE_PATH =
@@ -23,22 +24,22 @@ export class WorkspaceGitService {
   private readonly workspacesRoot = join(process.env.LILKA_HOME?.trim() || join(homedir(), '.lilka'), 'workspaces');
 
   constructor(
-    private readonly bash: BashAdapter,
+    private readonly bash: BashExecutionPort,
     @InjectPinoLogger(WorkspaceGitService.name)
     private readonly logger: PinoLogger,
   ) {}
 
   async resolveCommit(repositoryPath: string, ref = 'HEAD'): Promise<string> {
-    this.logger.info(`input=${JSON.stringify({ repositoryPath, ref })}`);
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, ref })}`);
     const result = (await this.bash.runBashWithArgs('git', ['rev-parse', '--verify', `${ref}^{commit}`], undefined, undefined, repositoryPath)).trim();
-    this.logger.info(`completed sha="${result}"`);
+    this.logger.debug(`completed sha="${result}"`);
     return result;
   }
 
   async currentBranch(repositoryPath: string): Promise<string> {
-    this.logger.info(`input=repositoryPath="${repositoryPath}"`);
+    this.logger.debug(`input=repositoryPath="${repositoryPath}"`);
     const result = (await this.bash.runBashWithArgs('git', ['branch', '--show-current'], undefined, undefined, repositoryPath)).trim();
-    this.logger.info(`completed branch="${result}"`);
+    this.logger.debug(`completed branch="${result}"`);
     return result;
   }
 
@@ -188,7 +189,7 @@ export class WorkspaceGitService {
   private async diffUntrackedFile(worktreePath: string, path: string): Promise<string> {
     const result = await ExecHelper.execFile('git', ['diff', '--no-index', '--unified=3', '--', '/dev/null', path], {
       cwd: worktreePath,
-      timeout: BashAdapter.DEFAULT_TIMEOUT,
+      timeout: BASH_DEFAULT_TIMEOUT,
       env: process.env,
     });
     // git diff deliberately returns 1 when it found a difference.
@@ -213,7 +214,7 @@ export class WorkspaceGitService {
     for (const [key, value] of overrides) env[key] = value;
     const result = await ExecHelper.execFile('git', args, {
       cwd: repositoryPath,
-      timeout: BashAdapter.DEFAULT_TIMEOUT,
+      timeout: BASH_DEFAULT_TIMEOUT,
       env,
     });
     if (result.exitCode !== 0) throw new Error(result.stderr || result.stdout || `Git exited with code ${result.exitCode}`);
@@ -245,29 +246,29 @@ export class WorkspaceGitService {
   }
 
   async canonicalRepositoryPath(repositoryPath: string): Promise<string> {
-    this.logger.info(`input=repositoryPath="${repositoryPath}"`);
+    this.logger.debug(`input=repositoryPath="${repositoryPath}"`);
     const commonDir = (
       await this.bash.runBashWithArgs('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], undefined, undefined, repositoryPath)
     ).trim();
     const canonicalCommonDir = await realpath(commonDir);
     const result = basename(canonicalCommonDir) === '.git' ? dirname(canonicalCommonDir) : canonicalCommonDir;
-    this.logger.info(`completed repositoryPath="${result}"`);
+    this.logger.debug(`completed repositoryPath="${result}"`);
     return result;
   }
 
   async changedFiles(worktreePath: string, baseSha: string, headSha: string): Promise<string[]> {
-    this.logger.info(`input=${JSON.stringify({ worktreePath, baseSha, headSha })}`);
+    this.logger.debug(`input=${JSON.stringify({ worktreePath, baseSha, headSha })}`);
     const output = await this.bash.runBashWithArgs('git', ['diff', '--name-only', baseSha, headSha], undefined, undefined, worktreePath);
     const result = output
       .split('\n')
       .map((file) => file.trim())
       .filter(Boolean);
-    this.logger.info(`completed count=${result.length}`);
+    this.logger.debug(`completed count=${result.length}`);
     return result;
   }
 
   async diffBetween(repositoryPath: string, baseSha: string, headSha: string): Promise<string> {
-    this.logger.info(`input=${JSON.stringify({ repositoryPath, baseSha, headSha })}`);
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, baseSha, headSha })}`);
     const result = await this.bash.runBashWithArgs(
       'git',
       ['diff', '--no-ext-diff', '--find-renames', '--binary', baseSha, headSha, '--'],
@@ -275,23 +276,23 @@ export class WorkspaceGitService {
       undefined,
       repositoryPath,
     );
-    this.logger.info(`completed bytes=${result.length}`);
+    this.logger.debug(`completed bytes=${result.length}`);
     return result;
   }
 
   async hasUncommittedChanges(repositoryPath: string): Promise<boolean> {
-    this.logger.info(`input=repositoryPath="${repositoryPath}"`);
+    this.logger.debug(`input=repositoryPath="${repositoryPath}"`);
     const output = await this.bash.runBashWithArgs('git', ['status', '--porcelain'], undefined, undefined, repositoryPath);
     const result = output
       .split('\n')
       .filter(Boolean)
       .some((line) => !line.endsWith(' .lilka-worktrees/') && !line.endsWith(' .lilka-worktrees'));
-    this.logger.info(`completed dirty=${result}`);
+    this.logger.debug(`completed dirty=${result}`);
     return result;
   }
 
   async isAncestor(repositoryPath: string, ancestorSha: string, descendantSha: string): Promise<boolean> {
-    this.logger.info(`input=${JSON.stringify({ repositoryPath, ancestorSha, descendantSha })}`);
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, ancestorSha, descendantSha })}`);
     try {
       await this.bash.runBashWithArgs('git', ['merge-base', '--is-ancestor', ancestorSha, descendantSha], undefined, undefined, repositoryPath);
       this.logger.info('completed ancestor=true');
@@ -303,9 +304,9 @@ export class WorkspaceGitService {
   }
 
   async assertMergeable(repositoryPath: string, destinationSha: string, revisionSha: string): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ repositoryPath, destinationSha, revisionSha })}`);
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, destinationSha, revisionSha })}`);
     await this.bash.runBashWithArgs('git', ['merge-tree', '--write-tree', destinationSha, revisionSha], undefined, undefined, repositoryPath);
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   async promoteRevisionAtomically(
@@ -316,9 +317,9 @@ export class WorkspaceGitService {
     revisionSha: string,
     synchronizeCheckout = true,
   ): Promise<string> {
-    this.logger.info(`input=${JSON.stringify({ repositoryPath, destinationBranch, expectedDestinationSha, revisionBaseSha, revisionSha })}`);
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, destinationBranch, expectedDestinationSha, revisionBaseSha, revisionSha })}`);
     if (await this.isAncestor(repositoryPath, revisionSha, expectedDestinationSha)) {
-      this.logger.info(`completed headSha="${expectedDestinationSha}" alreadyContained=true`);
+      this.logger.debug(`completed headSha="${expectedDestinationSha}" alreadyContained=true`);
       return expectedDestinationSha;
     }
 
@@ -389,12 +390,12 @@ export class WorkspaceGitService {
         throw error;
       }
     }
-    this.logger.info(`completed headSha="${mergeCommitSha}" alreadyContained=false`);
+    this.logger.debug(`completed headSha="${mergeCommitSha}" alreadyContained=false`);
     return mergeCommitSha;
   }
 
   async removeCleanWorktree(repositoryPath: string, worktreePath: string): Promise<boolean> {
-    this.logger.info(`input=${JSON.stringify({ repositoryPath, worktreePath })}`);
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, worktreePath })}`);
     try {
       await stat(worktreePath);
     } catch {
@@ -412,7 +413,7 @@ export class WorkspaceGitService {
 
   /** Deletes only Lilka-owned branches that are already reachable from destination. */
   async removeMergedTechnicalBranch(repositoryPath: string, branch: string, destinationBranch: string): Promise<boolean> {
-    this.logger.info(`input=${JSON.stringify({ repositoryPath, branch, destinationBranch })}`);
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, branch, destinationBranch })}`);
     if (!branch.startsWith('lilka/')) return false;
     let branchSha: string;
     let destinationSha: string;

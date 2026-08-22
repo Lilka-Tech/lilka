@@ -65,6 +65,8 @@ describe('ProjectWorkspacePolicyService', () => {
     temporaryDirectories.push(directory);
 
     await expect(service.validateAndNormalize(null)).rejects.toBeInstanceOf(BadRequestException);
-    await expect(service.validateAndNormalize(directory)).rejects.toBeInstanceOf(BadRequestException);
+    // Plain (non-git) folders are now accepted as Unconfigured workspaces
+    const result = await service.validateAndNormalize(directory);
+    expect(result).toBe(await realpath(directory));
   });
 });

@@ -54,18 +54,18 @@ export class WorkspaceLineageService {
   ) {}
 
   async initializeTask(task: TaskEntity, requestedStrategy?: WorkspaceStrategy): Promise<TaskEntity> {
-    this.logger.info(`input=${JSON.stringify({ taskId: task.id, requestedStrategy })}`);
+    this.logger.debug(`input=${JSON.stringify({ taskId: task.id, requestedStrategy })}`);
     if (!task.useWorktree) return task;
     const parent = await this.resolveParentTask(task);
     const workspaceStrategy = requestedStrategy ?? (parent ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);
     await this.tasks.update(task.id, { workspaceStrategy });
     const result = (await this.tasks.findOne({ where: { id: task.id }, relations: ['agency'] })) ?? { ...task, workspaceStrategy };
-    this.logger.info(`completed strategy="${workspaceStrategy}"`);
+    this.logger.debug(`completed strategy="${workspaceStrategy}"`);
     return result;
   }
 
   async prepareTaskWorkspace(task: TaskEntity): Promise<PreparedWorkspace> {
-    this.logger.info(`input=taskId="${task.id}"`);
+    this.logger.debug(`input=taskId="${task.id}"`);
     if (!task.useWorktree || !task.context?.currentPath) {
       throw new Error(`Task ${task.id} has no repository workspace configured.`);
     }
@@ -111,12 +111,12 @@ export class WorkspaceLineageService {
       baseSha: prepared.baseSha,
       parentRevisionId: parentRevision?.id ?? null,
     });
-    this.logger.info(`completed lineageId="${prepared.lineage.id}" strategy="${prepared.strategy}"`);
+    this.logger.debug(`completed lineageId="${prepared.lineage.id}" strategy="${prepared.strategy}"`);
     return prepared;
   }
 
   async registerWorktree(taskId: string, lineageId: string, worktreePath: string, branch: string): Promise<string | null> {
-    this.logger.info(`input=${JSON.stringify({ taskId, lineageId, worktreePath, branch })}`);
+    this.logger.debug(`input=${JSON.stringify({ taskId, lineageId, worktreePath, branch })}`);
     const lineage = await this.requireLineage(lineageId);
     const session = await this.openWorkspaceSession(lineage, worktreePath, branch, lineage.continuationHeadSha);
     await this.lineages.update(lineageId, {
@@ -129,7 +129,7 @@ export class WorkspaceLineageService {
       activeSessionId: session?.id ?? lineage.activeSessionId ?? null,
     });
     await this.trace(taskId, 'workspace.worktree.retained', { lineageId, sessionId: session?.id ?? null, worktreePath, branch });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return session?.id ?? lineage.activeSessionId ?? null;
   }
 
@@ -191,25 +191,25 @@ export class WorkspaceLineageService {
       reviewStatus: revision.reviewStatus,
       retentionUntil,
     });
-    this.logger.info(`completed revisionId="${revision.id}"`);
+    this.logger.debug(`completed revisionId="${revision.id}"`);
     return revision;
   }
 
   async queryRevisionByTask(taskId: string): Promise<{ revision: TaskRevisionEntity; lineage: WorkspaceLineageEntity } | null> {
-    this.logger.info(`input=taskId="${taskId}"`);
+    this.logger.debug(`input=taskId="${taskId}"`);
     const revision = await this.revisions.findByTaskId(taskId);
     if (!revision) return null;
     const lineage = await this.lineages.findById(revision.lineageId);
     const result = lineage ? { revision, lineage } : null;
-    this.logger.info(`completed found=${Boolean(result)}`);
+    this.logger.debug(`completed found=${Boolean(result)}`);
     return result;
   }
 
   async querySessionsByLineage(lineageId: string): Promise<WorkspaceSessionEntity[]> {
-    this.logger.info(`input=lineageId="${lineageId}"`);
+    this.logger.debug(`input=lineageId="${lineageId}"`);
     await this.requireLineage(lineageId);
     const result = this.sessions ? await this.sessions.findByLineageId(lineageId) : [];
-    this.logger.info(`completed count=${result.length}`);
+    this.logger.debug(`completed count=${result.length}`);
     return result;
   }
 
@@ -354,7 +354,7 @@ export class WorkspaceLineageService {
     status: TaskRevisionReviewStatus.APPROVED | TaskRevisionReviewStatus.REJECTED,
     input?: { reviewedBy?: string | null; note?: string | null },
   ): Promise<TaskRevisionEntity> {
-    this.logger.info(`input=${JSON.stringify({ revisionId, status })}`);
+    this.logger.debug(`input=${JSON.stringify({ revisionId, status })}`);
     const revision = await this.requireRevision(revisionId);
     if (revision.reviewStatus === TaskRevisionReviewStatus.PROMOTED) {
       throw new Error(`Revision ${revisionId} is already promoted and its review state is immutable.`);
@@ -373,12 +373,12 @@ export class WorkspaceLineageService {
       reviewedBy: input?.reviewedBy ?? null,
       note: input?.note ?? null,
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async promoteRevision(revisionId: string): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
-    this.logger.info(`input=revisionId="${revisionId}"`);
+    this.logger.debug(`input=revisionId="${revisionId}"`);
     const initialRevision = await this.requireRevision(revisionId);
     const initialLineage = await this.requireLineage(initialRevision.lineageId);
     const lockKey = `${await this.git.canonicalRepositoryPath(initialLineage.repositoryPath)}\0${initialLineage.destinationBranch}`;
@@ -482,7 +482,7 @@ export class WorkspaceLineageService {
   }
 
   async cleanupLineage(lineageId: string): Promise<{ cleaned: boolean; reason?: string }> {
-    this.logger.info(`input=lineageId="${lineageId}"`);
+    this.logger.debug(`input=lineageId="${lineageId}"`);
     const lineage = await this.requireLineage(lineageId);
     const activeStatuses = In([TaskStatus.PENDING, TaskStatus.RUNNING]);
     const activeTasks = await this.tasks.count({
@@ -516,7 +516,7 @@ export class WorkspaceLineageService {
   }
 
   async abandonLineage(lineageId: string): Promise<WorkspaceLineageEntity> {
-    this.logger.info(`input=lineageId="${lineageId}"`);
+    this.logger.debug(`input=lineageId="${lineageId}"`);
     const result = await this.lineages.update(lineageId, {
       status: WorkspaceLineageStatus.ABANDONED,
       abandonedAt: new Date(),
@@ -529,7 +529,7 @@ export class WorkspaceLineageService {
         closedAt: new Date(),
       });
     }
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 

@@ -4,6 +4,7 @@ import { In, Repository } from 'typeorm';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskRevisionEntity } from '../entities/task-revision.entity';
+import { isCompositeWorkspaceBundle } from '../entities/workspace-bundle.entity';
 import {
   TaskRevisionReviewStatus,
   WorkspaceBundlePromotionMemberStatus,
@@ -165,7 +166,7 @@ export class WorkspaceBundlePromotionService {
           promotion.workspaceBundleId,
         );
         try {
-          if (bundle?.activeCompositeRootPath && this.workspaceFiles) {
+          if (bundle?.activeCompositeRootPath && this.workspaceFiles && isCompositeWorkspaceBundle(bundle)) {
             await this.workspaceFiles.promote({ projectRoot: bundle.sourceRootPath, workspaceRoot: bundle.activeCompositeRootPath });
           }
         } catch (error) {

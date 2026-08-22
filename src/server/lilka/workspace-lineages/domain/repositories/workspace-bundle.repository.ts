@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { WorkspaceBundleEntity } from '../entities/workspace-bundle.entity';
 import { WorkspaceBundleStatus } from '../enums/workspace-lineage.enum';
+
+const MEMBERSHIP_BACKOFF_BASE_MS = 1_000;
+const MEMBERSHIP_BACKOFF_MAX_MS = 10 * 60_000;
 
 @Injectable()
 export class WorkspaceBundleRepository {
@@ -24,9 +27,14 @@ export class WorkspaceBundleRepository {
     return this.repository.findOne({ where: { rootTaskId } });
   }
 
+  /** Only real composite bundles (schemaVersion > 0) that are not in membership-reconciliation backoff. */
   findReconcilable(): Promise<WorkspaceBundleEntity[]> {
+    const base = { status: In([WorkspaceBundleStatus.ACTIVE, WorkspaceBundleStatus.DEGRADED]), schemaVersion: MoreThan(0) };
     return this.repository.find({
-      where: { status: In([WorkspaceBundleStatus.ACTIVE, WorkspaceBundleStatus.DEGRADED]) },
+      where: [
+        { ...base, membershipReconciliationBackoffUntil: IsNull() },
+        { ...base, membershipReconciliationBackoffUntil: LessThanOrEqual(new Date()) },
+      ],
       order: { updatedAt: 'ASC' },
     });
   }
@@ -34,5 +42,22 @@ export class WorkspaceBundleRepository {
   async update(id: string, input: Partial<WorkspaceBundleEntity>): Promise<WorkspaceBundleEntity | null> {
     await this.repository.update(id, input);
     return this.findById(id);
+  }
+
+  /** Exponential backoff (1s .. 10min) so a permanently broken bundle degrades instead of retrying every tick forever. */
+  async recordReconciliationFailure(id: string, message: string): Promise<void> {
+    const bundle = await this.findById(id);
+    if (!bundle) return;
+    const failureCount = (bundle.membershipReconciliationFailureCount ?? 0) + 1;
+    const backoffMs = Math.min(MEMBERSHIP_BACKOFF_BASE_MS * 2 ** (failureCount - 1), MEMBERSHIP_BACKOFF_MAX_MS);
+    await this.repository.update(id, {
+      membershipReconciliationFailureCount: failureCount,
+      membershipReconciliationBackoffUntil: new Date(Date.now() + backoffMs),
+      preparationError: message,
+    });
+  }
+
+  async recordReconciliationSuccess(id: string): Promise<void> {
+    await this.repository.update(id, { membershipReconciliationFailureCount: 0, membershipReconciliationBackoffUntil: null });
   }
 }

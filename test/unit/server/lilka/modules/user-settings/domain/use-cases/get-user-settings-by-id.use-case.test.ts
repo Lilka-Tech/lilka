@@ -12,7 +12,7 @@ describe('GetUserSettingsByIdUseCase', () => {
       },
     };
 
-    const loggerMock = { setContext: () => {}, info: () => {} };
+    const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
 
     const useCase = new GetUserSettingsByIdUseCase(loggerMock as any, userSettingsRepositoryMock as any);
 

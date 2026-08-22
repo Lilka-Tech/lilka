@@ -138,13 +138,13 @@ export function HarnessContentShell({ section, category, description, headerActi
 
       {/* Content */}
       {flush ? (
-        <div style={contentFlushStyle} role="main" aria-label={`Conteúdo: ${section.label}`}>
+        <main style={contentFlushStyle} aria-label={`Conteúdo: ${section.label}`}>
           {children}
-        </div>
+        </main>
       ) : (
-        <div style={contentStyle} role="main" aria-label={`Conteúdo: ${section.label}`}>
+        <main style={contentStyle} aria-label={`Conteúdo: ${section.label}`}>
           <div style={contentInnerStyle}>{children}</div>
-        </div>
+        </main>
       )}
     </div>
   );

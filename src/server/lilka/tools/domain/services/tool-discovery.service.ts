@@ -32,7 +32,7 @@ export class ToolDiscoveryService {
   ) {}
 
   search(query: string, includeSchema: boolean, permissions: string[]): SearchResult[] {
-    this.logger.info(`input=query="${query}", includeSchema=${includeSchema}, permissions=${permissions.length}`);
+    this.logger.debug(`input=query="${query}", includeSchema=${includeSchema}, permissions=${permissions.length}`);
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     const allTools = this.getAllPermittedTools(permissions);
 
@@ -59,7 +59,7 @@ export class ToolDiscoveryService {
         return r;
       });
     }
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 
@@ -71,80 +71,80 @@ export class ToolDiscoveryService {
     permittedSkillRefs: string[] = [],
     context?: ToolDiscoveryExecuteContext,
   ): Promise<unknown> {
-    this.logger.info(`input=name="${name}", args=${summarizeToolArgs(args)}, permissions=${permissions.length}`);
+    this.logger.debug(`input=name="${name}", args=${summarizeToolArgs(args)}, permissions=${permissions.length}`);
     if ((SUBAGENT_TOOL_NAMES as readonly string[]).includes(name)) {
       if (!permissions.includes(name)) {
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return { error: `Permission denied for tool "${name}"` };
       }
       if (!context?.subagentDiscovery) {
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return { error: `Subagent tool "${name}" requires discovery execution context` };
       }
       try {
         const result = await context.subagentDiscovery.executeSubagent(name, args);
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return result;
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return this.toToolFailure(name, `Execution error: ${message}`, err);
       }
     }
 
     if (name === 'search_skills') {
       if (!permissions.includes(name)) {
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return { error: `Permission denied for tool "${name}"` };
       }
       if (!context?.attachedSkills?.length) {
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return { error: 'No skills are attached to this agent' };
       }
       const result = this.searchAttachedSkills(String(args.query ?? ''), context.attachedSkills);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     }
 
     if (name === 'list_skills' && Array.isArray(context?.attachedSkills)) {
       if (!permissions.includes(name)) {
-        this.logger.info(`completed`);
+        this.logger.debug(`completed`);
         return { error: `Permission denied for tool "${name}"` };
       }
       const result = this.formatAttachedSkills(context.attachedSkills);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     }
 
     const tool = this.resolve(name);
     if (!tool) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { error: `Tool "${name}" not found` };
     }
 
     if (tool.group === 'mcp') {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { error: `MCP tool "${name}" must be executed with execute_mcp` };
     }
 
     if (!permissions.includes(name)) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { error: `Permission denied for tool "${name}"` };
     }
 
     if (this.isSkillAccessTool(name) && permittedSkillRefs.length === 0) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { error: `Permission denied for skill tool "${name}"` };
     }
 
     if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, permittedSkillRefs)) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
     }
 
     const validation = this.validate(tool.parametersSchema, args);
     if (!validation.valid) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { error: `Validation error: ${validation.message}` };
     }
 
@@ -157,17 +157,17 @@ export class ToolDiscoveryService {
       } else {
         result = { error: `Tool "${name}" has no execute handler` };
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return this.toToolFailure(name, `Execution error: ${message}`, err);
     }
   }
 
   async findMcp(query: string, includeSchema: boolean, permittedMcpNames: string[]): Promise<SearchResult[]> {
-    this.logger.info(`input=query="${query}", includeSchema=${includeSchema}, permittedMcpNames=${permittedMcpNames.length}`);
+    this.logger.debug(`input=query="${query}", includeSchema=${includeSchema}, permittedMcpNames=${permittedMcpNames.length}`);
     const terms = this.extractMcpSearchTerms(query);
     const allTools = await this.mcpToolClient.listTools(permittedMcpNames);
 
@@ -185,32 +185,32 @@ export class ToolDiscoveryService {
       if (includeSchema) item.parameters = tool.parametersSchema;
       return item;
     });
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 
   async executeMcp(name: string, args: Record<string, unknown>, permittedMcpNames: string[], abortSignal?: AbortSignal): Promise<unknown> {
-    this.logger.info(`input=name="${name}", args=${summarizeToolArgs(args)}, permittedMcpNames=${permittedMcpNames.length}`);
+    this.logger.debug(`input=name="${name}", args=${summarizeToolArgs(args)}, permittedMcpNames=${permittedMcpNames.length}`);
     const tools = await this.mcpToolClient.listTools(permittedMcpNames);
     const tool = this.resolveMcpTool(name, tools);
     if (!tool) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { error: `MCP tool "${name}" not found` };
     }
 
     if (!this.isMcpToolPermitted(tool, permittedMcpNames)) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { error: `Permission denied for MCP tool "${tool.name}"` };
     }
 
     const validation = this.validate(tool.parametersSchema, args);
     if (!validation.valid) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { error: `Validation error: ${validation.message}` };
     }
 
     const result = await this.mcpToolClient.executeTool(tool.name, args, abortSignal);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 

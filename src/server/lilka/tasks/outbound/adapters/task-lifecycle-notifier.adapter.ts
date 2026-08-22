@@ -36,7 +36,7 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
     } else {
       await this.createTaskCompletedNotification(taskId);
     }
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
   }
 
   async notifyFailed(taskId: string, _agencyId: string | null): Promise<void> {
@@ -46,7 +46,7 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
 
   async notifyUpdated(task: TaskEntity): Promise<void> {
     this.logger.info(`Task ${task.id} updated`);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
   }
 
   private async createTaskCompletedNotification(taskId: string): Promise<void> {

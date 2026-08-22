@@ -13,6 +13,16 @@ const VISIBLE_STATUSES = [
   ChangeScopeStatus.INTEGRATING,
   ChangeScopeStatus.CONFLICTED,
   ChangeScopeStatus.FAILED,
+  ChangeScopeStatus.INTEGRATED,
+];
+
+const REUSABLE_STATUSES = [
+  ChangeScopeStatus.PREPARING,
+  ChangeScopeStatus.ACTIVE,
+  ChangeScopeStatus.QUIESCENT,
+  ChangeScopeStatus.REVIEW_PENDING,
+  ChangeScopeStatus.INTEGRATION_PENDING,
+  ChangeScopeStatus.INTEGRATING,
 ];
 
 @Injectable()
@@ -31,6 +41,13 @@ export class ChangeScopeRepository {
     return this.repository.findOne({ where: { generationRunId } });
   }
 
+  findActiveByConversationId(conversationId: string): Promise<ChangeScopeEntity | null> {
+    return this.repository.findOne({
+      where: { conversationId, status: In(REUSABLE_STATUSES) },
+      order: { lastMeaningfulActivityAt: 'DESC' },
+    });
+  }
+
   findByLegacyLineageId(legacyLineageId: string): Promise<ChangeScopeEntity | null> {
     return this.repository.findOne({ where: { legacyLineageId } });
   }
@@ -39,6 +56,7 @@ export class ChangeScopeRepository {
     return this.repository.find({
       where: { projectId, status: In(VISIBLE_STATUSES), workspacePath: Not(IsNull()) },
       order: { lastMeaningfulActivityAt: 'DESC', updatedAt: 'DESC' },
+      take: 50,
     });
   }
 

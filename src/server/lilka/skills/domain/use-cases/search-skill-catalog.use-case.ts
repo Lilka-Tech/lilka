@@ -12,9 +12,9 @@ export class SearchSkillCatalogUseCase {
   ) {}
 
   async execute(input: SearchSkillCatalogInput): Promise<SkillCatalogResult[]> {
-    this.logger.info(`input=${JSON.stringify({ query: input.query })}`);
+    this.logger.debug(`input=${JSON.stringify({ query: input.query })}`);
     const result = await this.skillCatalogService.search(input);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 }

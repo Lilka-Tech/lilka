@@ -25,7 +25,7 @@ describe('ResolveAppearanceIconsUseCase', () => {
         folderOpen: 'folderOpen',
       },
     };
-    const useCase = new ResolveAppearanceIconsUseCase({ execute: async () => theme } as any, { info: () => undefined } as any);
+    const useCase = new ResolveAppearanceIconsUseCase({ execute: async () => theme } as any, { info: () => undefined, debug: () => undefined } as any);
 
     const result = await useCase.execute({
       icons: [

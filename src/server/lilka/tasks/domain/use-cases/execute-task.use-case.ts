@@ -8,6 +8,7 @@ import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/se
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import type { TaskRevisionEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision.entity';
+import { isCompositeWorkspaceBundle } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle.entity';
 import { TaskRevisionExecutionStatus, TaskRevisionSetStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { TaskRevisionRepository } from '@/server/lilka/workspace-lineages/domain/repositories/task-revision.repository';
 import { TaskRevisionSetRepository } from '@/server/lilka/workspace-lineages/domain/repositories/task-revision-set.repository';
@@ -108,10 +109,10 @@ export class ExecuteTaskUseCase {
   ) {}
 
   async execute(taskId: string): Promise<void> {
-    this.logger.info(`input=taskId="${taskId}"`);
+    this.logger.debug(`input=taskId="${taskId}"`);
     const task = await this.repo.findById(taskId);
     if (!task || task.status !== TaskStatus.PENDING) {
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return;
     }
     if (!(await this.isDependencyReady(task))) {
@@ -238,7 +239,7 @@ export class ExecuteTaskUseCase {
       }
       await this.closeTaskExecution(task.id, terminalStatus, runnerId, caughtError);
       await this.releaseExecutionLease(task.id, runnerId);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return;
     }
 
@@ -292,7 +293,7 @@ export class ExecuteTaskUseCase {
       await this.closeTaskExecution(task.id, terminalStatus, runnerId);
       await this.releaseExecutionLease(task.id, runnerId);
     }
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
   }
 
   private async closeTaskExecution(taskId: string, status: TaskStatus, executionAttemptId: string, error?: unknown): Promise<void> {
@@ -376,7 +377,7 @@ export class ExecuteTaskUseCase {
     output?: string | null,
     terminal?: Partial<TaskTerminalOutcome> & { executionAttemptId?: string | null },
   ): Promise<void> {
-    this.logger.info(`input=taskId="${task.id}", status="${status}"`);
+    this.logger.debug(`input=taskId="${task.id}", status="${status}"`);
     task.status = status;
     if (output !== undefined) {
       task.output = output;
@@ -417,7 +418,7 @@ export class ExecuteTaskUseCase {
     if (refreshed) {
       await this.notifyUpdated(refreshed);
     }
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
   }
 
   private async runExecution(
@@ -647,7 +648,7 @@ export class ExecuteTaskUseCase {
     if (!task.useWorktree) return null;
     if (task.workspaceBundleId && this.workspaceBundles) {
       const bundle = await this.workspaceBundles.findById(task.workspaceBundleId);
-      if (bundle && bundle.schemaVersion > 0) return this.prepareCompositeWorkspace(task);
+      if (bundle && isCompositeWorkspaceBundle(bundle)) return this.prepareCompositeWorkspace(task);
     }
     if (!this.gitWorktreeService) {
       throw new Error(`Task ${task.id} has useWorktree enabled, but GitWorktreeService is not available.`);

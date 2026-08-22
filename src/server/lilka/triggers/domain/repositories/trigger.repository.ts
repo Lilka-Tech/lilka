@@ -77,7 +77,7 @@ export class TriggerRepository {
   findAllByProject(projectId: string): Promise<TriggerEntity[]> {
     this.logger.info('input={}');
     const result = this.repo.find({ where: { projectId } });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
@@ -109,22 +109,22 @@ export class TriggerRepository {
   }
 
   findByProjectAndId(projectId: string, id: string): Promise<TriggerEntity | null> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = this.repo.findOne({ where: { id: id as string, projectId } });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async create(data: TriggerCreateData): Promise<TriggerEntity> {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const trigger = this.repo.create(data);
     const result = this.repo.save(trigger);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async update(data: TriggerUpdateData): Promise<TriggerEntity | null> {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const trigger = await this.repo.findOne({ where: { id: data.id as string, projectId: data.projectId } });
     if (!trigger) return null;
 
@@ -136,16 +136,16 @@ export class TriggerRepository {
     }
 
     const result = this.repo.save(trigger);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async remove(projectId: string, id: string): Promise<TriggerEntity | null> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const trigger = await this.repo.findOne({ where: { id: id as string, projectId } });
     if (!trigger) return null;
     await this.repo.remove(trigger);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return trigger;
   }
 }

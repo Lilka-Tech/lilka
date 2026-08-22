@@ -9,7 +9,9 @@ import { GenerateConversationStreamUseCase } from '../use-cases/generate-convers
 import { isConversationGenerationActiveStatus } from './conversation-orphan.helper';
 
 export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
-export type ConversationGenerationStatus = 'pending' | 'running' | 'completed' | 'error' | 'cancelled';
+export type { ConversationGenerationStatus } from '../types/conversation-generation.types';
+
+import type { ConversationGenerationStatus } from '../types/conversation-generation.types';
 export type ConversationGenerationRunSnapshot = {
   runId: UUID;
   conversationId: UUID;
@@ -100,7 +102,7 @@ export class ConversationGenerationRunService {
   }
 
   async start(input: StartConversationGenerationInput): Promise<ConversationGenerationRunSnapshot> {
-    this.logger.info(`input=${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, promptLength: input.userPrompt.length })}`);
+    this.logger.debug(`input=${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, promptLength: input.userPrompt.length })}`);
     if (!input.agentId) throw new BadRequestException('agentId is required to start conversation generation');
     const agentId = input.agentId;
     if (input.conversationId && this.activeByConversationId.has(input.conversationId)) {
@@ -132,12 +134,12 @@ export class ConversationGenerationRunService {
 
     this.execute(run, input);
     const conversationId = run.conversationId ?? (await this.waitForConversationId(run));
-    this.logger.info(`completed runId="${runId}", conversationId="${conversationId}"`);
+    this.logger.debug(`completed runId="${runId}", conversationId="${conversationId}"`);
     return this.toResponse({ ...run, conversationId });
   }
 
   cancel(runId: UUID): ConversationGenerationRunSnapshot {
-    this.logger.info(`input=runId="${runId}"`);
+    this.logger.debug(`input=runId="${runId}"`);
     const run = this.requireRun(runId);
     if (this.isActive(run)) {
       run.status = 'cancelled';
@@ -147,17 +149,17 @@ export class ConversationGenerationRunService {
       this.publishDone(run.runId);
       void this.persistRunState(run);
     }
-    this.logger.info(`completed runId="${runId}", status="${run.status}"`);
+    this.logger.debug(`completed runId="${runId}", status="${run.status}"`);
     return this.toResponse(run);
   }
 
   queryActiveByConversationId(conversationId: UUID): ConversationGenerationRunSnapshot | null {
-    this.logger.info(`input=conversationId="${conversationId}"`);
+    this.logger.debug(`input=conversationId="${conversationId}"`);
     const runId = this.activeByConversationId.get(conversationId);
     if (runId) {
       const run = this.runs.get(runId);
       if (run && this.isActive(run)) {
-        this.logger.info(`completed active=true, runId="${runId}"`);
+        this.logger.debug(`completed active=true, runId="${runId}"`);
         return this.toResponse(run);
       }
       this.activeByConversationId.delete(conversationId);
@@ -204,7 +206,7 @@ export class ConversationGenerationRunService {
 
   async *subscribe(runId: UUID, signal?: AbortSignal, options?: { fromEventIndex?: number }): AsyncIterable<MessageStreamChunk> {
     const fromEventIndex = Math.max(0, options?.fromEventIndex ?? 0);
-    this.logger.info(`input=runId="${runId}", fromEventIndex=${fromEventIndex}`);
+    this.logger.debug(`input=runId="${runId}", fromEventIndex=${fromEventIndex}`);
     const run = this.requireRun(runId);
     const iterator = on(this.emitter, this.eventName(runId)) as AsyncIterableIterator<[ConversationGenerationInternalEvent]>;
     const abortCleanup = () => {

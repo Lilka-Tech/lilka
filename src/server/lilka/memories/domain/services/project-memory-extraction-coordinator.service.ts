@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, Repository } from 'typeorm';
-import { MEMORY_MANAGER_PROMPT_VERSION } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { MEMORY_MANAGER_PROMPT_VERSION } from '../constants/memory-prompt-version';
 import { MemoryRepository } from '../repositories/memory.repository';
 import { MemoryExtractionEvaluatorService } from './memory-extraction-evaluator.service';
 

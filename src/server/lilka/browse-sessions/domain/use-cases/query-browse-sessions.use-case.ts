@@ -12,9 +12,9 @@ export class QueryBrowseSessionsUseCase {
   ) {}
 
   async execute(input?: BrowseSessionQuery) {
-    this.logger.info(`input=${JSON.stringify(input ?? {})}`);
+    this.logger.debug(`input=${JSON.stringify(input ?? {})}`);
     const result = await this.repository.findAll(input);
-    this.logger.info(`completed count=${result.length}`);
+    this.logger.debug(`completed count=${result.length}`);
     return result;
   }
 }

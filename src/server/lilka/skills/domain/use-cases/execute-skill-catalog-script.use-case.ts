@@ -12,9 +12,9 @@ export class ExecuteSkillCatalogScriptUseCase {
   ) {}
 
   async execute(input: ExecuteSkillCatalogScriptInput): Promise<ExecuteSkillCatalogScriptOutput> {
-    this.logger.info(`input=${JSON.stringify({ ref: input.ref, scriptName: input.scriptName })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref: input.ref, scriptName: input.scriptName })}`);
     const result = await this.skillCatalogService.executeScript(input);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 }

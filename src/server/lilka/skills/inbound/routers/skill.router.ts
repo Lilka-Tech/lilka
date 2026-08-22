@@ -95,7 +95,7 @@ export class SkillRouter {
     output: SkillListResponseSchema,
   })
   async querySkills(@Input() input?: { includeInvalid?: boolean }) {
-    this.logger.info(`input=${JSON.stringify(input ?? {})}`);
+    this.logger.debug(`input=${JSON.stringify(input ?? {})}`);
     const [result, error] = await ResultHelper.execute(async () => {
       const [skills, err] = await this.querySkillsUseCase.execute({ includeInvalid: input?.includeInvalid });
       if (err) throw err;
@@ -104,7 +104,7 @@ export class SkillRouter {
     });
 
     if (error) throw error;
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
@@ -113,7 +113,7 @@ export class SkillRouter {
     output: SkillResponseSchema.nullable(),
   })
   async querySkillById(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const [result, error] = await ResultHelper.execute(async () => {
       const [skill, err] = await this.querySkillByIdUseCase.execute(data.id);
       if (err) throw err;
@@ -121,7 +121,7 @@ export class SkillRouter {
     });
 
     if (error) throw error;
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
@@ -130,10 +130,10 @@ export class SkillRouter {
     output: OnlineSkillListResponseSchema,
   })
   async findOnlineSkills(@Input() input: { query: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     try {
       const result = await this.findOnlineSkillsUseCase.execute(input.query);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -146,10 +146,10 @@ export class SkillRouter {
     output: SearchSkillCatalogOutput,
   })
   async searchSkillCatalog(@Input() input: SearchSkillCatalogInput) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     try {
       const result = await this.searchSkillCatalogUseCase.execute(input);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -162,10 +162,10 @@ export class SkillRouter {
     output: ReadSkillCatalogOutput,
   })
   async readSkillCatalogFile(@Input() input: ReadSkillCatalogInput) {
-    this.logger.info(`input=${JSON.stringify({ ref: input.ref, path: input.path ?? 'SKILL.md' })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref: input.ref, path: input.path ?? 'SKILL.md' })}`);
     try {
       const result = await this.readSkillCatalogFileUseCase.execute(input);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -178,10 +178,10 @@ export class SkillRouter {
     output: InstallCatalogSkillOutput,
   })
   async installCatalogSkill(@Input() input: InstallCatalogSkillInput) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     try {
       const result = await this.installCatalogSkillUseCase.execute(input);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -194,7 +194,7 @@ export class SkillRouter {
     output: InstallCatalogSkillOutput,
   })
   async saveRemoteSkill(@Input() input: SaveRemoteSkillInput) {
-    this.logger.info(`input=${JSON.stringify({ name: input.name, files: input.files.length })}`);
+    this.logger.debug(`input=${JSON.stringify({ name: input.name, files: input.files.length })}`);
     const result = await this.remoteSkillImportService.importFiles(input);
     return { success: true, skillId: result.skillId };
   }
@@ -204,10 +204,10 @@ export class SkillRouter {
     output: ExecuteSkillCatalogScriptOutput,
   })
   async executeSkillCatalogScript(@Input() input: ExecuteSkillCatalogScriptInput) {
-    this.logger.info(`input=${JSON.stringify({ ref: input.ref, scriptName: input.scriptName })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref: input.ref, scriptName: input.scriptName })}`);
     try {
       const result = await this.executeSkillCatalogScriptUseCase.execute(input);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -220,12 +220,12 @@ export class SkillRouter {
     output: SkillResponseSchema.nullable(),
   })
   async createSkill(@Input() data: CreateSkillInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const [skill, createError] = await this.createSkillUseCase.execute(data);
       if (createError) throw createError;
       const result = skill ? toSkillResponse(skill) : null;
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -238,12 +238,12 @@ export class SkillRouter {
     output: SkillResponseSchema.nullable(),
   })
   async updateSkill(@Input() data: UpdateSkillInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const [skill, updateError] = await this.updateSkillUseCase.execute(data);
       if (updateError) throw updateError;
       const result = skill ? toSkillResponse(skill) : null;
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -256,12 +256,12 @@ export class SkillRouter {
     output: DeleteSkillResponseSchema,
   })
   async deleteSkill(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const deleteResult = await this.deleteSkillUseCase.execute(data.id);
       const affected = deleteResult.affected ?? 0;
       const result = { success: affected > 0, affected };
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -274,11 +274,11 @@ export class SkillRouter {
     output: InstallSkillResponseSchema,
   })
   async installSkill(@Input() input: { repo: string; skillName?: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     try {
       await this.installSkillUseCase.execute(input.repo, input.skillName);
       const result = { success: true };
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -291,11 +291,11 @@ export class SkillRouter {
     output: DeleteSkillFileResponseSchema,
   })
   async deleteSkillFile(@Input() input: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     try {
       await this.deleteSkillWithFileUseCase.execute(input.id);
       const result = { success: true };
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -308,11 +308,11 @@ export class SkillRouter {
     output: SkillFileResponseSchema.array(),
   })
   async querySkillFiles(@Input() data: { skillId: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const files = await this.querySkillFilesUseCase.execute(data.skillId);
       const result = toSkillFileListResponse(files);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -325,11 +325,11 @@ export class SkillRouter {
     output: SkillFileResponseSchema,
   })
   async createSkillFile(@Input() data: CreateSkillFileInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const file = await this.createSkillFileUseCase.execute(data);
       const result = toSkillFileResponse(file);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -342,12 +342,12 @@ export class SkillRouter {
     output: SkillFileResponseSchema,
   })
   async updateSkillFile(@Input() data: UpdateSkillFileInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const file = await this.updateSkillFileUseCase.execute(data);
       if (!file) throw new Error('File not found after update');
       const result = toSkillFileResponse(file);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -359,10 +359,10 @@ export class SkillRouter {
     input: DeleteSkillFileByIdInput,
   })
   async deleteSkillFileById(@Input() data: { fileId: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const result = await this.deleteSkillFileUseCase.execute(data.fileId);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);

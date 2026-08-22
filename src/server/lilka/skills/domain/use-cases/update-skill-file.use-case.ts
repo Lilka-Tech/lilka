@@ -17,7 +17,7 @@ export class UpdateSkillFileUseCase {
   ) {}
 
   async execute(data: SkillFileUpdateData): Promise<SkillFileEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
     try {
       if (data.path) {
         this.fileSyncService.assertSafeRelativePath(data.path);
@@ -36,7 +36,7 @@ export class UpdateSkillFileUseCase {
       if (existing.skill) {
         await this.fileSyncService.syncPromptTemplateAndFilesystem(existing.skill.id);
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return updated;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

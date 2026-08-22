@@ -14,11 +14,12 @@ export class QuerySkillByIdUseCase {
   ) {}
 
   async execute(id: string): Promise<Result<SkillEntity | null>> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     const result = await ResultHelper.execute(async () => {
       return this.skillRepository.findById(id);
     });
-    this.logger.info(result[1] ? `error=${result[1].message}` : 'completed');
+    if (result[1]) this.logger.warn(`error=${result[1].message}`);
+    else this.logger.debug('completed');
     return result;
   }
 }

@@ -1,0 +1,101 @@
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import type { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { MessageEntity } from '../entities/message.entity';
+
+// --- ACP types ---
+
+export type AcpConfigOptionValue = { value: string; name: string; description?: string | null };
+
+export type AcpConfigOption = {
+  id: string;
+  name: string;
+  description?: string | null;
+  category?: string | null;
+  type: 'select' | 'boolean';
+  currentValue?: string | boolean | null;
+  options?: AcpConfigOptionValue[];
+};
+
+export type AcpSessionMode = { id: string; name: string; description?: string | null };
+
+export type AcpSessionModeState = { currentModeId: string | null; availableModes: AcpSessionMode[] };
+
+export type AcpDiscoveryResult = {
+  ok: boolean;
+  error?: string | null;
+  agentCapabilities?: Record<string, unknown> | null;
+  configOptions: AcpConfigOption[];
+  modes: AcpSessionModeState | null;
+};
+
+export type AcpPermittedMcp = {
+  name: string;
+  transport: McpTransport;
+  command?: string | null;
+  args?: string[] | null;
+  url?: string | null;
+  envData?: Record<string, string> | null;
+};
+
+export type AcpClientCapabilities = {
+  fs?: { readTextFile?: boolean; writeTextFile?: boolean };
+  terminal?: boolean;
+};
+
+/** Opaque handle to a live ACP connection. Implementations define the internal structure. */
+export type AcpLiveConnectionHandle = unknown;
+
+export type OpenAcpConnectionParams = {
+  acpCommand?: string | null;
+  acpArgs?: string | null;
+  acpEnv?: string | null;
+  workspaceCwd?: string;
+  sessionId?: string;
+  autoApprove?: boolean;
+  modeId?: string | null;
+  permittedMcps?: AcpPermittedMcp[];
+  agent?: AgentEntity;
+  skills?: SkillWithFiles[];
+  abortSignal?: AbortSignal;
+  orchestration?: unknown;
+};
+
+export type AcpGenerateStreamParams = {
+  agent: AgentEntity;
+  history: MessageEntity[];
+  userPrompt: string;
+  workspaceCwd?: string;
+  abortSignal?: AbortSignal;
+  skills?: SkillWithFiles[];
+  permissions?: ToolCallPermissionEntity[];
+  permittedMcps?: AcpPermittedMcp[];
+  memoryContext?: string;
+  conversationId?: string;
+  autoApprove?: boolean;
+  modeId?: string | null;
+  acpConnectionOverride?: AcpLiveConnectionHandle;
+  orchestration?: unknown;
+  memoryContextInjection?: string;
+  configOverrides?: Record<string, string | boolean>;
+  connection?: AcpLiveConnectionHandle;
+  keepAlive?: boolean;
+  onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+  acpCommand?: string | null;
+  acpArgs?: string | null;
+  acpEnv?: string | null;
+  input?: string;
+};
+
+/**
+ * Port for ACP stream operations. Concrete adapters live in outbound.
+ */
+export abstract class AcpStreamPort {
+  abstract discoverOptions(params: { acpCommand: string; acpArgs?: string | null; acpEnv?: string | null }): Promise<AcpDiscoveryResult>;
+  abstract openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnectionHandle>;
+  abstract closeConnection(connection: AcpLiveConnectionHandle, options?: { closeSession?: boolean; killProcess?: boolean }): Promise<void>;
+  abstract toDiscoveryResult(connection: AcpLiveConnectionHandle): AcpDiscoveryResult;
+  abstract generateStream(params: AcpGenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult | undefined, unknown>;
+}

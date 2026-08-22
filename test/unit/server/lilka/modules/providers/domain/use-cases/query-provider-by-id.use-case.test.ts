@@ -4,7 +4,7 @@ import { QueryProviderByIdUseCase } from '@/server/lilka/providers/domain/use-ca
 describe('QueryProviderByIdUseCase', () => {
   it('delegates lookup to the repository', async () => {
     const captured: { id: string | null } = { id: null };
-    const loggerMock = { setContext: () => {}, info: () => {} };
+    const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
     const repoMock = {
       findById: async (id: string) => {
         captured.id = id;
@@ -20,7 +20,7 @@ describe('QueryProviderByIdUseCase', () => {
   });
 
   it('returns null when the provider is missing', async () => {
-    const loggerMock = { setContext: () => {}, info: () => {} };
+    const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
     const repoMock = { findById: async () => null };
 
     const useCase = new QueryProviderByIdUseCase(loggerMock as any, repoMock as any);

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BrowseCliPort } from './domain/contracts/browse-cli.port';
 import { BrowseSessionEntity } from './domain/entities/browse-session.entity';
 import { BrowseSessionRepository } from './domain/repositories/browse-session.repository';
 import { BrowseSessionNameService } from './domain/services/browse-session-name.service';
@@ -20,6 +21,7 @@ import { BrowseSessionRepositoryAdapter } from './outbound/adapters/browse-sessi
     BrowseSessionNameService,
     BrowseSessionRefreshService,
     BrowseCliAdapter,
+    { provide: BrowseCliPort, useClass: BrowseCliAdapter },
     CreateBrowseSessionUseCase,
     QueryBrowseSessionsUseCase,
     QueryBrowseSessionByIdUseCase,
@@ -30,6 +32,7 @@ import { BrowseSessionRepositoryAdapter } from './outbound/adapters/browse-sessi
   exports: [
     BrowseSessionRepository,
     BrowseCliAdapter,
+    BrowseCliPort,
     CreateBrowseSessionUseCase,
     QueryBrowseSessionsUseCase,
     QueryBrowseSessionByIdUseCase,

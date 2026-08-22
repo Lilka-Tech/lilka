@@ -81,7 +81,7 @@ function createHarness(snapshotTerminalKinds: Array<'final' | 'fail'>) {
   };
   const entityRepository = { create: (value: any) => value, save: async (value: any) => value };
   const useCase = new ApplyProjectSnapshotUseCase(
-    { info: () => undefined } as any,
+    { info: () => undefined, debug: () => undefined } as any,
     { findById: async () => project, update: async (_id: string, data: any) => Object.assign(project, data) } as any,
     {} as any,
     {

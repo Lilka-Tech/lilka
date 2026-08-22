@@ -67,12 +67,13 @@ export class ConversationWorkspaceResolverService {
     if (!project?.localFolderPath || project.localFolderPath === os.homedir()) return null;
     try {
       const projectWorkspace = await inspectGitWorkspace(project.localFolderPath, { fresh: true });
-      if (projectWorkspace.kind === GitWorkspaceKind.RepositoryContainer)
-        return this.resolveComposite(conversation, project, projectWorkspace.root, projectWorkspace.repositories);
+      if (projectWorkspace.kind === GitWorkspaceKind.RepositoryContainer) {
+        if (projectWorkspace.repositories.length > 0) return this.resolveComposite(conversation, project, projectWorkspace.root, projectWorkspace.repositories);
+        return null;
+      }
       if (projectWorkspace.kind !== GitWorkspaceKind.SingleRepository || projectWorkspace.repositories[0] !== projectWorkspace.root) return null;
     } catch {
-      // Legacy/tests may reference a temporarily unavailable checkout. Preserve the
-      // existing Git service error path instead of changing it into a silent no-op.
+      return null;
     }
 
     const existing = conversation.workspaceLineageId

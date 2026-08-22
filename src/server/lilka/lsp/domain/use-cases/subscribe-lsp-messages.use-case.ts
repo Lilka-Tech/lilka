@@ -12,14 +12,14 @@ export class SubscribeLspMessagesUseCase {
   ) {}
 
   async *execute(input: LspEntity, signal?: AbortSignal): AsyncGenerator<LspEntity, void, unknown> {
-    this.logger.info(`input=${JSON.stringify({ rootPath: input.rootPath, languageId: input.languageId })}`);
+    this.logger.debug(`input=${JSON.stringify({ rootPath: input.rootPath, languageId: input.languageId })}`);
     try {
       yield* this.lsp.subscribeLsp(input, signal);
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;
     } finally {
-      this.logger.info(`completed languageId=${input.languageId}`);
+      this.logger.debug(`completed languageId=${input.languageId}`);
     }
   }
 }

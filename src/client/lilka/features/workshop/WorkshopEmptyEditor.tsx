@@ -17,7 +17,7 @@ interface WorkshopEmptyEditorProps {
 }
 
 export function WorkshopEmptyEditor({ resourceType }: WorkshopEmptyEditorProps) {
-  const config = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType)!;
+  const config = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
 
   return (
     <div style={rootStyle}>

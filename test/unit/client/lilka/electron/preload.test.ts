@@ -180,6 +180,7 @@ describe('Electron Preload Script', () => {
         'isElectron',
         'openPath',
         'platform',
+        'selectFiles',
         'setPendingDesktopCaptureSource',
       ]);
     });

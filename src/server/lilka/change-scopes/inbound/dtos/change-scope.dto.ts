@@ -43,6 +43,7 @@ export const ChangeScopeSummarySchema = z.object({
   lastMeaningfulActivityAt: z.coerce.date(),
   integrationEligibleAt: z.coerce.date().nullable(),
   updatedAt: z.coerce.date(),
+  readOnly: z.boolean(),
 });
 
 export const QueryProjectChangeIndexSchema = z.object({ projectId: UuidSchema });
@@ -75,6 +76,7 @@ export const ChangeScopeDiffResponseSchema = z.object({
       changes: z.array(FileChangeEntrySchema),
     }),
   ),
+  readOnly: z.boolean(),
 });
 
 export const SubscribeProjectChangesSchema = z.object({ projectId: UuidSchema, fromSequence: z.number().int().nonnegative().optional() });

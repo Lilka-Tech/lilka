@@ -19,7 +19,7 @@ export class LinkAgentToProjectUseCase {
   ) {}
 
   async execute(data: LinkAgentInput): Promise<ProjectEntity> {
-    this.logger.info(`input=${JSON.stringify({ projectId: data.projectId, agentId: data.agentId })}`);
+    this.logger.debug(`input=${JSON.stringify({ projectId: data.projectId, agentId: data.agentId })}`);
     try {
       const { projectId, agentId } = data;
       const existing = await this.projectRepository.findById(projectId);
@@ -47,7 +47,7 @@ export class LinkAgentToProjectUseCase {
         throw new NotFoundException(`Project ${projectId} not found after update`);
       }
 
-      this.logger.info(`completed projectId=${projectId} linkedAgentIds=${linkedAgentIds.length}`);
+      this.logger.debug(`completed projectId=${projectId} linkedAgentIds=${linkedAgentIds.length}`);
       return updated;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

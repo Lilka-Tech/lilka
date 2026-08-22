@@ -9,7 +9,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import type { CreateRecordingInputType } from '../../inbound/dtos/recording.dto';
+import type { CreateRecordingInput } from '../dtos/create-recording.input';
 import type { RecordingEntity } from '../entities/recording.entity';
 import { RecordingRepository } from '../repositories/recording.repository';
 
@@ -21,7 +21,7 @@ export class CreateRecordingUseCase {
     @Optional() private readonly fireEventTrigger?: FireEventTriggerUseCase,
   ) {}
 
-  async execute(input: CreateRecordingInputType): Promise<RecordingEntity> {
+  async execute(input: CreateRecordingInput): Promise<RecordingEntity> {
     const dir = path.join(os.homedir(), '.lilka', 'recordings', input.projectId);
     await fs.mkdir(dir, { recursive: true });
 

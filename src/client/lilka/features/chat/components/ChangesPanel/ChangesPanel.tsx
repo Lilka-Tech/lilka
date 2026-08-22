@@ -47,6 +47,7 @@ export interface ChangesPanelProps {
   onRemoveComment: (key: CommentKey) => void;
   focusedCommentKey?: CommentKey | null;
   commentsEnabled?: boolean;
+  readOnly?: boolean;
   showHeader?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -105,6 +106,12 @@ const commentBadgeStyle: CSSProperties = {
   ...badgeStyle,
   background: 'color-mix(in oklab, var(--lk-warning) 15%, transparent)',
   color: 'var(--lk-warning)',
+};
+
+const integratedBadgeStyle: CSSProperties = {
+  ...badgeStyle,
+  background: 'color-mix(in oklab, var(--lk-ok) 15%, transparent)',
+  color: 'var(--lk-ok)',
 };
 
 const scrollerStyle: CSSProperties = {
@@ -220,7 +227,7 @@ const lineContentStyle: CSSProperties = {
 };
 
 const lineGutterStyle: CSSProperties = {
-  width: 36,
+  width: 22,
   flexShrink: 0,
   display: 'flex',
   alignItems: 'center',
@@ -228,24 +235,23 @@ const lineGutterStyle: CSSProperties = {
 };
 
 const gutterButtonStyle: CSSProperties = {
-  width: 32,
-  height: 32,
-  borderRadius: 999,
+  width: 16,
+  height: 16,
+  borderRadius: 4,
   border: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
   color: 'var(--lk-accent)',
-  fontSize: 11,
-  fontWeight: 700,
   cursor: 'pointer',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  opacity: 0.72,
-  transition: 'opacity 0.1s',
+  padding: 0,
+  flexShrink: 0,
+  transition: 'opacity 0.1s, border-color 0.1s, background 0.1s',
 };
 
 const commentInputContainerStyle: CSSProperties = {
-  padding: '6px 14px 6px 56px',
+  padding: '6px 14px 6px 42px',
   background: 'color-mix(in oklab, var(--lk-warning) 5%, var(--lk-bg-2))',
   borderTop: '1px solid color-mix(in oklab, var(--lk-warning) 20%, var(--lk-border))',
   borderBottom: '1px solid color-mix(in oklab, var(--lk-warning) 20%, var(--lk-border))',
@@ -273,7 +279,7 @@ const commentActionsStyle: CSSProperties = {
 };
 
 const existingCommentStyle: CSSProperties = {
-  padding: '4px 14px 4px 56px',
+  padding: '4px 14px 4px 42px',
   background: 'color-mix(in oklab, var(--lk-warning) 5%, var(--lk-bg-2))',
   borderTop: '1px solid color-mix(in oklab, var(--lk-warning) 15%, var(--lk-border))',
   fontSize: 11,
@@ -434,7 +440,7 @@ function DiffLineRow({
                 onClick={() => onStartComment(commentKey)}
                 aria-label="Adicionar comentário"
               >
-                +
+                <Icon name="Plus" size="sm" style={{ width: 10, height: 10 }} />
               </button>
             )}
           </div>
@@ -613,6 +619,7 @@ export function ChangesPanel({
   onRemoveComment,
   focusedCommentKey,
   commentsEnabled = true,
+  readOnly = false,
   showHeader = true,
   emptyTitle = 'Nenhuma alteração nesta conversa',
   emptyDescription = 'Quando o agente editar arquivos, o diff aparecerá aqui para você revisar.',
@@ -711,6 +718,7 @@ export function ChangesPanel({
               {commentCount}
             </span>
           )}
+          {readOnly && <span style={integratedBadgeStyle}>Integrado</span>}
         </div>
       )}
 
@@ -766,7 +774,7 @@ export function ChangesPanel({
                   onAddComment={handleAddComment}
                   onRemoveComment={onRemoveComment}
                   onCancelComment={handleCancelComment}
-                  commentsEnabled={commentsEnabled}
+                  commentsEnabled={commentsEnabled && !readOnly}
                 />
               ))}
             </div>

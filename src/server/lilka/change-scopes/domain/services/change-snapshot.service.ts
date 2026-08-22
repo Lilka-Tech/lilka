@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { DiffParserService } from '@/server/lilka/conversation-changes/domain/services/diff-parser.service';
 import { WorkspaceGitService } from '@/server/lilka/workspace-lineages/domain/services/workspace-git.service';
 import type { ChangeScopeRepositoryEntity } from '../entities/change-scope-repository.entity';
 import { ChangeSnapshotEntity } from '../entities/change-snapshot.entity';
 import { ChangeScopeEventType, ChangeScopeFreshness } from '../enums/change-scope.enum';
+import { ChangeBaselineManifestRepository } from '../repositories/change-baseline-manifest.repository';
 import { ChangeScopeRepository } from '../repositories/change-scope.repository';
 import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-repository.repository';
 import { ChangeSnapshotRepository } from '../repositories/change-snapshot.repository';
 import { ChangeScopeEventService } from './change-scope-event.service';
+import { HashManifestService } from './hash-manifest.service';
 
 @Injectable()
 export class ChangeSnapshotService {
@@ -21,6 +23,8 @@ export class ChangeSnapshotService {
     private readonly git: WorkspaceGitService,
     private readonly diffParser: DiffParserService,
     private readonly events: ChangeScopeEventService,
+    @Optional() private readonly hashManifest?: HashManifestService,
+    @Optional() private readonly baselineManifests?: ChangeBaselineManifestRepository,
   ) {}
 
   async capture(
@@ -64,6 +68,62 @@ export class ChangeSnapshotService {
           validationSummary: options?.validationSummary ?? null,
         });
         await this.scopes.update(scopeId, { latestSnapshotId: snapshot.id, freshness: this.aggregateFreshness(repositories), statusReason: null });
+        return;
+      }
+      if (scope.workspaceDriver === 'hash_manifest') {
+        if (!scope.workspacePath) throw new Error(`Change scope ${scopeId} has no physical workspace.`);
+        if (!this.hashManifest || !this.baselineManifests) throw new Error(`Hash manifest services unavailable for scope ${scopeId}.`);
+        const existing = await this.snapshots.findByScopeAndVersion(scope.id, scope.changeVersion);
+        if (existing) {
+          snapshot = existing;
+          return;
+        }
+        await this.events.publish({
+          projectId: scope.projectId,
+          scopeId,
+          type: ChangeScopeEventType.SNAPSHOT_STARTED,
+          idempotencyKey: `snapshot-started:${scopeId}:${scope.changeVersion}`,
+          payload: { changeVersion: scope.changeVersion },
+        });
+        try {
+          const baseline = await this.baselineManifests.findByScopeId(scopeId);
+          if (!baseline) throw new Error(`No baseline manifest found for scope ${scopeId}.`);
+          const changes = await this.hashManifest.computeChanges(scope.workspacePath, baseline.manifest);
+          const diffHash = createHash('sha256')
+            .update(changes.map((c) => `${c.path}:${c.status}:${c.hunks.length}:${c.hunks.map((h) => h.lines.length).join(',')}`).join('\0'))
+            .digest('hex');
+          snapshot = await this.snapshots.create({
+            scopeId,
+            version: scope.changeVersion,
+            baseSha: scope.baseSha,
+            headSha: null,
+            diffHash,
+            changes,
+            changedFiles: changes.map((change) => change.path),
+            executionId: options?.executionId ?? null,
+            attemptId: options?.attemptId ?? null,
+            validationSummary: options?.validationSummary ?? null,
+          });
+          await this.scopes.update(scopeId, { latestSnapshotId: snapshot.id, freshness: ChangeScopeFreshness.LIVE, statusReason: null });
+          await this.events.publish({
+            projectId: scope.projectId,
+            scopeId,
+            type: ChangeScopeEventType.SNAPSHOT_COMPLETED,
+            idempotencyKey: `snapshot-completed:${snapshot.id}`,
+            payload: { snapshotId: snapshot.id, changeVersion: snapshot.version, fileCount: changes.length, diffHash: snapshot.diffHash },
+          });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          await this.scopes.update(scopeId, { freshness: ChangeScopeFreshness.FAILED, statusReason: message });
+          await this.events.publish({
+            projectId: scope.projectId,
+            scopeId,
+            type: ChangeScopeEventType.SNAPSHOT_FAILED,
+            idempotencyKey: `snapshot-failed:${scopeId}:${scope.changeVersion}:${createHash('sha1').update(message).digest('hex')}`,
+            payload: { changeVersion: scope.changeVersion, error: message },
+          });
+          throw error;
+        }
         return;
       }
       if (!scope.workspacePath) throw new Error(`Change scope ${scopeId} has no physical workspace.`);

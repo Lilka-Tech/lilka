@@ -14,7 +14,7 @@ export class CreateBrowseSessionUseCase {
   ) {}
 
   async execute(input: CreateBrowseSessionInput) {
-    this.logger.info(`input=${JSON.stringify({ name: input.name, scope: input.scope, target: input.target })}`);
+    this.logger.debug(`input=${JSON.stringify({ name: input.name, scope: input.scope, target: input.target })}`);
     this.assertValid(input);
     const session = await this.repository.create({
       ...input,
@@ -25,7 +25,7 @@ export class CreateBrowseSessionUseCase {
       refreshUrl: input.refreshUrl?.trim() || null,
       cliSessionName: this.nameService.build(input),
     });
-    this.logger.info(`completed id=${session.id}`);
+    this.logger.debug(`completed id=${session.id}`);
     return session;
   }
 

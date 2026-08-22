@@ -92,7 +92,14 @@ describe('ApplyProjectSnapshot transaction boundary', () => {
       synchronize: true,
       entities: [ProjectEntity, ProjectSyncMappingEntity, AgentSchema],
     }).initialize();
-    const logger = { info: () => undefined, error: () => undefined, setContext: () => undefined } as never;
+    const logger = {
+      info: () => undefined,
+      error: () => undefined,
+      setContext: () => undefined,
+      debug: () => undefined,
+      warn: () => undefined,
+      trace: () => undefined,
+    } as never;
     const projects = new FailingProjectAdapter(logger, dataSource.getRepository(ProjectEntity));
     const mappings = new TypeOrmProjectSyncMappingRepository(dataSource.getRepository(ProjectSyncMappingEntity));
     const refs = new HarnessRefResolverService(mappings);

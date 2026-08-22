@@ -22,7 +22,7 @@ export class CreateTasksUseCase {
   ) {}
 
   async execute(data: CreateTaskInput[]): Promise<TaskEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ count: data.length })}`);
+    this.logger.debug(`input=${JSON.stringify({ count: data.length })}`);
     try {
       const createdTasks = await this.taskRepository.createMany(data);
       const tasks = await Promise.all(
@@ -37,7 +37,7 @@ export class CreateTasksUseCase {
           this.logger.error(`Execution error for task ${task.id}: ${stack}`, err);
         });
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return tasks;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

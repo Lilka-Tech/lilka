@@ -9,7 +9,7 @@ describe('conversation workspace lifecycle', () => {
   it('attaches every composite repository before tracking direct conversation changes', async () => {
     const attached: any[] = [];
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
-    useCase.logger = { warn: () => undefined };
+    useCase.logger = { warn: () => undefined, debug: () => undefined, info: () => undefined };
     useCase.moduleRef = {
       get(token: unknown) {
         if (token === ChangeScopeService)

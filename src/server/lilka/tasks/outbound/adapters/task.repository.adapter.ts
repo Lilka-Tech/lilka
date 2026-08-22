@@ -17,64 +17,64 @@ export class TaskRepositoryAdapter implements TaskRepository {
   ) {}
 
   async findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string; projectId?: string }) {
-    this.logger.info(`input=${JSON.stringify(filter)}`);
+    this.logger.debug(`input=${JSON.stringify(filter)}`);
     const where: FindOptionsWhere<TaskEntity> = {};
     if (filter?.type) where.type = filter.type;
     if (filter?.status) where.status = filter.status;
     if (filter?.agencyId) where.agencyId = filter.agencyId;
     if (filter?.projectId) where.projectId = filter.projectId;
     const result = await this.repo.find({ where, relations: ['agency'], order: { createdAt: 'DESC' } });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findById(id: string) {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = await this.repo.findOne({ where: { id: id as string }, relations: ['agency'] });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findByStatus(status: TaskEntity['status']) {
-    this.logger.info(`input=${status}`);
+    this.logger.debug(`input=${status}`);
     const result = await this.repo.find({ where: { status }, relations: ['agency'] });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findByAgencyId(agencyId: string, limit?: number) {
-    this.logger.info(`input=${agencyId} limit=${limit ?? 'none'}`);
+    this.logger.debug(`input=${agencyId} limit=${limit ?? 'none'}`);
     const result = await this.repo.find({
       where: { agencyId },
       relations: ['agency'],
       order: { createdAt: 'DESC' },
       ...(limit ? { take: limit } : {}),
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findByDependsOnTaskId(dependsOnTaskId: string, statuses?: TaskEntity['status'][]) {
-    this.logger.info(`input=${JSON.stringify({ dependsOnTaskId, statuses })}`);
+    this.logger.debug(`input=${JSON.stringify({ dependsOnTaskId, statuses })}`);
     const where: FindOptionsWhere<TaskEntity>[] = statuses ? statuses.map((status) => ({ dependsOnTaskId, status })) : [{ dependsOnTaskId }];
     const result = await this.repo.find({ where, relations: ['agency'] });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findBySpawnedByTaskId(spawnedByTaskId: string) {
-    this.logger.info(`input=${spawnedByTaskId}`);
+    this.logger.debug(`input=${spawnedByTaskId}`);
     const result = await this.repo.find({
       where: { spawnedByTaskId },
       relations: ['agency'],
       order: { createdAt: 'ASC' },
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async create(data: TaskCreateData) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const task = this.repo.create({
       type: data.type,
       input: data.input ?? '',
@@ -105,12 +105,12 @@ export class TaskRepositoryAdapter implements TaskRepository {
     });
     const saved = await this.repo.save(task);
     const result = await this.findById(saved.id);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async createMany(inputs: TaskCreateData[]) {
-    this.logger.info(`input=${JSON.stringify(inputs)}`);
+    this.logger.debug(`input=${JSON.stringify(inputs)}`);
     const tasks = inputs.map((input) =>
       this.repo.create({
         type: input.type,
@@ -146,12 +146,12 @@ export class TaskRepositoryAdapter implements TaskRepository {
       where: saved.map((t) => ({ id: t.id as string })),
       relations: ['agency'],
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async update(input: TaskUpdateData) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     const { id, ...fields } = input;
     const clean: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(fields)) {
@@ -161,34 +161,34 @@ export class TaskRepositoryAdapter implements TaskRepository {
       await this.repo.update(id as string, clean);
     }
     const result = await this.findById(id);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async delete(id: string) {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const task = await this.findById(id);
     if (task) await this.repo.delete(id as string);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return task;
   }
 
   async save(task: TaskEntity) {
-    this.logger.info(`input=${task.id}`);
+    this.logger.debug(`input=${task.id}`);
     await this.repo.save(task);
     const result = this.findById(task.id) as Promise<TaskEntity>;
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async updateStatus(id: string, status: TaskEntity['status']) {
-    this.logger.info(`input=${JSON.stringify({ id, status })}`);
+    this.logger.debug(`input=${JSON.stringify({ id, status })}`);
     await this.repo.update(id as string, { status });
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   async updateExecutionState(id: string, status: TaskEntity['status'], output?: string | null) {
-    this.logger.info(`input=${JSON.stringify({ id, status, output })}`);
+    this.logger.debug(`input=${JSON.stringify({ id, status, output })}`);
     await this.repo.update(id as string, {
       status,
       ...(output !== undefined ? { output } : {}),
@@ -196,7 +196,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
         ? { executionRunnerId: null, executionHeartbeatAt: null }
         : {}),
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   async claimPendingExecutionLease(id: string, runnerId: string, now: Date): Promise<boolean> {
@@ -250,7 +250,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
   }
 
   async resetForRetry(id: string) {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     await this.repo.update(id as string, {
       status: TaskStatus.PENDING,
       completedStepIds: [],
@@ -263,11 +263,11 @@ export class TaskRepositoryAdapter implements TaskRepository {
       executionRunnerId: null,
       executionHeartbeatAt: null,
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   async prepareForResume(id: string) {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const task = await this.findById(id);
     const stepExecutions = (task?.stepExecutions ?? []).filter((record) => record.status !== 'running');
     await this.repo.update(id as string, {
@@ -276,14 +276,14 @@ export class TaskRepositoryAdapter implements TaskRepository {
       executionRunnerId: null,
       executionHeartbeatAt: null,
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   async updateExecutionMetrics(
     id: string,
     metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null },
   ) {
-    this.logger.info(`input=${JSON.stringify({ id, metrics })}`);
+    this.logger.debug(`input=${JSON.stringify({ id, metrics })}`);
     const clean: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(metrics)) {
       if (v !== undefined) clean[k] = v;
@@ -291,7 +291,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
     if (Object.keys(clean).length > 0) {
       await this.repo.update(id as string, clean);
     }
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   async findUsageInPeriodForProfile(
@@ -299,7 +299,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
     periodStart: Date,
     periodEnd: Date,
   ): Promise<Array<{ tokensIn: number | null; tokensOut: number | null; costUsd: number | null; status: TaskEntity['status'] }>> {
-    this.logger.info(`input=${JSON.stringify({ userProfileId, periodStart, periodEnd })}`);
+    this.logger.debug(`input=${JSON.stringify({ userProfileId, periodStart, periodEnd })}`);
     const rows = await this.repo.find({
       where: [
         { createdAt: Between(periodStart, periodEnd), userProfileId },
@@ -307,7 +307,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
       ],
       select: ['tokensIn', 'tokensOut', 'costUsd', 'status'],
     });
-    this.logger.info(`completed rows=${rows.length}`);
+    this.logger.debug(`completed rows=${rows.length}`);
     return rows.map((r) => ({
       tokensIn: r.tokensIn ?? null,
       tokensOut: r.tokensOut ?? null,
@@ -321,7 +321,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
     sinceDate: Date,
     userProfileId?: string,
   ): Promise<{ executions: number; tokensTotal: number; costUsdTotal: number; durationMsAvg: number | null }> {
-    this.logger.info(`input=${JSON.stringify({ agentId, sinceDate, userProfileId })}`);
+    this.logger.debug(`input=${JSON.stringify({ agentId, sinceDate, userProfileId })}`);
     let query = this.repo
       .createQueryBuilder('task')
       .leftJoin('step_entity', 's', 's.id = task.stepId')
@@ -347,7 +347,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
       costUsdTotal,
       durationMsAvg,
     };
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 }

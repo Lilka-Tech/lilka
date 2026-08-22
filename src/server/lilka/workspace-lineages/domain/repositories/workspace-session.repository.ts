@@ -13,30 +13,30 @@ export class WorkspaceSessionRepository {
   ) {}
 
   async create(input: Partial<WorkspaceSessionEntity>): Promise<WorkspaceSessionEntity> {
-    this.logger.info(`input=${JSON.stringify({ lineageId: input.lineageId, initialSha: input.initialSha })}`);
+    this.logger.debug(`input=${JSON.stringify({ lineageId: input.lineageId, initialSha: input.initialSha })}`);
     const result = await this.repository.save(this.repository.create(input));
-    this.logger.info(`completed sessionId="${result.id}" ordinal=${result.ordinal}`);
+    this.logger.debug(`completed sessionId="${result.id}" ordinal=${result.ordinal}`);
     return result;
   }
 
   async findById(id: string): Promise<WorkspaceSessionEntity | null> {
-    this.logger.info(`input=sessionId="${id}"`);
+    this.logger.debug(`input=sessionId="${id}"`);
     const result = await this.repository.findOne({ where: { id } });
-    this.logger.info(`completed found=${Boolean(result)}`);
+    this.logger.debug(`completed found=${Boolean(result)}`);
     return result;
   }
 
   async findActiveByLineageId(lineageId: string): Promise<WorkspaceSessionEntity | null> {
-    this.logger.info(`input=lineageId="${lineageId}"`);
+    this.logger.debug(`input=lineageId="${lineageId}"`);
     const result = await this.repository.findOne({ where: { lineageId, status: WorkspaceSessionStatus.ACTIVE }, order: { ordinal: 'DESC' } });
-    this.logger.info(`completed found=${Boolean(result)}`);
+    this.logger.debug(`completed found=${Boolean(result)}`);
     return result;
   }
 
   async findByLineageId(lineageId: string): Promise<WorkspaceSessionEntity[]> {
-    this.logger.info(`input=lineageId="${lineageId}"`);
+    this.logger.debug(`input=lineageId="${lineageId}"`);
     const result = await this.repository.find({ where: { lineageId }, order: { ordinal: 'ASC' } });
-    this.logger.info(`completed count=${result.length}`);
+    this.logger.debug(`completed count=${result.length}`);
     return result;
   }
 
@@ -46,10 +46,10 @@ export class WorkspaceSessionRepository {
   }
 
   async update(id: string, input: Partial<WorkspaceSessionEntity>): Promise<WorkspaceSessionEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id, fields: Object.keys(input) })}`);
+    this.logger.debug(`input=${JSON.stringify({ id, fields: Object.keys(input) })}`);
     await this.repository.update(id, input);
     const result = await this.findById(id);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 }

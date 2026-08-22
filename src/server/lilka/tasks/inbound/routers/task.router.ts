@@ -81,9 +81,9 @@ export class TaskRouter {
     output: TaskListResponseSchema,
   })
   async queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string; projectId?: string }) {
-    this.logger.info(`input=${JSON.stringify(filter ?? {})}`);
+    this.logger.debug(`input=${JSON.stringify(filter ?? {})}`);
     const tasks = await this.queryTasksUseCase.execute(filter as QueryTasksFilter);
-    this.logger.info(`completed count=${tasks.length}`);
+    this.logger.debug(`completed count=${tasks.length}`);
     return toTaskListResponse(tasks);
   }
 
@@ -92,9 +92,9 @@ export class TaskRouter {
     output: TaskResponseSchema.nullable(),
   })
   async queryTaskById(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const task = await this.queryTaskByIdUseCase.execute(data.id);
-    this.logger.info(`completed found=${Boolean(task)}`);
+    this.logger.debug(`completed found=${Boolean(task)}`);
     return task ? toTaskResponse(task) : null;
   }
 
@@ -103,9 +103,9 @@ export class TaskRouter {
     output: TaskExecutionTimelineResponseSchema,
   })
   async queryTaskExecutionTimeline(@Input() data: { taskId: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const timeline = await this.queryTaskExecutionTimelineUseCase.execute(data.taskId);
-    this.logger.info(`completed found=${Boolean(timeline)}`);
+    this.logger.debug(`completed found=${Boolean(timeline)}`);
     return timeline ? toTaskExecutionTimelineResponse(timeline) : null;
   }
 
@@ -270,7 +270,7 @@ export class TaskRouter {
     data: { taskId: string; fromSequence?: number },
     @Options() options: ProcedureOptions,
   ) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const prepared = await this.subscribeGuard.prepare(data.taskId);
     for (const event of prepared.replay) {
       yield toTaskExecutionStreamEvent(event);
@@ -286,7 +286,7 @@ export class TaskRouter {
     input: SubscriptionAgencyTaskExecutionEventsInput,
   })
   async *subscribeAgencyTaskExecutionEvents(@Input() data: { agencyId: string; fromSequence?: number }, @Options() options: ProcedureOptions) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const tasks = await this.queryTasksByAgencyUseCase.execute(data.agencyId);
     for (const task of tasks) {
       this.liveEvents.registerTaskAgency(task.id, data.agencyId);

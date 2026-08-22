@@ -53,13 +53,13 @@ export class UserSettingsRepository {
     this.logger.info('input={}');
     const settings = await this.settingsRepo.findOne({ where: {} });
     if (!settings) {
-      this.logger.info('completed');
+      this.logger.debug('completed');
       return null;
     }
     const modelPreferences = await this.preferenceRepo.find({
       where: { userSettings: { id: settings.id } },
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return Object.assign(settings, { modelPreferences });
   }
 
@@ -74,87 +74,87 @@ export class UserSettingsRepository {
         return Object.assign(settings, { modelPreferences });
       }),
     );
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return hydrated;
   }
 
   async findByIdWithPreferencesOrFail(id: string): Promise<UserSettingsEntity & { modelPreferences: ModelPreferenceEntity[] }> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const settings = await this.settingsRepo.findOneOrFail({ where: { id: id as string } });
     const modelPreferences = await this.preferenceRepo.find({
       where: { userSettings: { id: settings.id } },
       relations: ['model'],
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return Object.assign(settings, { modelPreferences });
   }
 
   createSettingsDraft(data: Partial<UserSettingsEntity>): UserSettingsEntity {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const result = this.settingsRepo.create(data);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async saveSettings(entity: UserSettingsEntity): Promise<UserSettingsEntity> {
-    this.logger.info(`input=${entity.id}`);
+    this.logger.debug(`input=${entity.id}`);
     const result = this.settingsRepo.save(entity);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async updateSettings(id: string, data: UserSettingsUpdatePayload): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ id, data })}`);
+    this.logger.debug(`input=${JSON.stringify({ id, data })}`);
     await this.settingsRepo.update(id as string, data);
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   // ----- Model Preferences -----
 
   async findPreferencesBySettingsId(settingsId: string): Promise<ModelPreferenceEntity[]> {
-    this.logger.info(`input=${settingsId}`);
+    this.logger.debug(`input=${settingsId}`);
     const result = this.preferenceRepo.find({
       where: { userSettings: { id: settingsId } },
       relations: ['model'],
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async createPreference(data: AddModelPreferenceData): Promise<ModelPreferenceEntity> {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const preference = this.preferenceRepo.create({
       purpose: data.purpose,
       model: { id: data.modelId } as ModelPreferenceEntity['model'],
       userSettings: { id: data.settingsId } as ModelPreferenceEntity['userSettings'],
     });
     const result = this.preferenceRepo.save(preference);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   createPreferenceDraft(data: { purpose: ModelPreferenceEntity['purpose']; settingsId: string }): ModelPreferenceEntity {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const result = this.preferenceRepo.create({
       purpose: data.purpose,
       userSettings: { id: data.settingsId } as ModelPreferenceEntity['userSettings'],
       model: null,
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async savePreferences(entities: ModelPreferenceEntity[]): Promise<ModelPreferenceEntity[]> {
-    this.logger.info(`input=count=${entities.length}`);
+    this.logger.debug(`input=count=${entities.length}`);
     const result = this.preferenceRepo.save(entities);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async deletePreference(preferenceId: string): Promise<boolean> {
-    this.logger.info(`input=${preferenceId}`);
+    this.logger.debug(`input=${preferenceId}`);
     const result = await this.preferenceRepo.delete(preferenceId);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return Boolean(result.affected);
   }
 }

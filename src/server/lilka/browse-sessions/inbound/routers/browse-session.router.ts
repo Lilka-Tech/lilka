@@ -37,50 +37,50 @@ export class BrowseSessionRouter {
 
   @Query({ input: QueryBrowseSessionsSchema, output: BrowseSessionListResponseSchema })
   async queryBrowseSessions(@Input() input?: Parameters<QueryBrowseSessionsUseCase['execute']>[0]) {
-    this.logger.info(`input=${JSON.stringify(input ?? {})}`);
+    this.logger.debug(`input=${JSON.stringify(input ?? {})}`);
     const sessions = await this.queryBrowseSessionsUseCase.execute(input);
-    this.logger.info(`completed count=${sessions.length}`);
+    this.logger.debug(`completed count=${sessions.length}`);
     return toBrowseSessionListResponse(sessions);
   }
 
   @Query({ input: QueryBrowseSessionByIdSchema, output: BrowseSessionResponseSchema.nullable() })
   async queryBrowseSessionById(@Input() input: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     const session = await this.queryBrowseSessionByIdUseCase.execute(input.id);
-    this.logger.info(`completed found=${Boolean(session)}`);
+    this.logger.debug(`completed found=${Boolean(session)}`);
     return session ? toBrowseSessionResponse(session) : null;
   }
 
   @Mutation({ input: CreateBrowseSessionSchema, output: BrowseSessionResponseSchema })
   async createBrowseSession(@Input() input: CreateBrowseSessionDto) {
-    this.logger.info(`input=${JSON.stringify({ name: input.name, scope: input.scope })}`);
+    this.logger.debug(`input=${JSON.stringify({ name: input.name, scope: input.scope })}`);
     const session = await this.createBrowseSessionUseCase.execute(input);
-    this.logger.info(`completed id=${session.id}`);
+    this.logger.debug(`completed id=${session.id}`);
     return toBrowseSessionResponse(session);
   }
 
   @Mutation({ input: UpdateBrowseSessionSchema, output: BrowseSessionResponseSchema.nullable() })
   async updateBrowseSession(@Input() input: UpdateBrowseSessionDto) {
-    this.logger.info(`input=${JSON.stringify({ id: input.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: input.id })}`);
     const session = await this.updateBrowseSessionUseCase.execute(input);
-    this.logger.info(`completed found=${Boolean(session)}`);
+    this.logger.debug(`completed found=${Boolean(session)}`);
     return session ? toBrowseSessionResponse(session) : null;
   }
 
   @Mutation({ input: QueryBrowseSessionByIdSchema, output: BrowseSessionResponseSchema.nullable() })
   async stopBrowseSession(@Input() input: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     const session = await this.queryBrowseSessionByIdUseCase.execute(input.id);
     if (!session) return null;
     await this.browseCliAdapter.stop(session);
     const updated = await this.updateBrowseSessionUseCase.execute({ id: session.id, status: 'stopped' });
-    this.logger.info(`completed found=${Boolean(updated)}`);
+    this.logger.debug(`completed found=${Boolean(updated)}`);
     return updated ? toBrowseSessionResponse(updated) : null;
   }
 
   @Mutation({ input: OpenBrowseLoginWindowSchema, output: BrowseSessionResponseSchema.nullable() })
   async openBrowseLoginWindow(@Input() input: OpenBrowseLoginWindowDto) {
-    this.logger.info(`input=${JSON.stringify({ id: input.id, url: input.url })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: input.id, url: input.url })}`);
     const session = await this.queryBrowseSessionByIdUseCase.execute(input.id);
     if (!session) return null;
     await this.browseCliAdapter.open(session, input.url, { headed: true, wait: input.wait ?? 'domcontentloaded', timeoutMs: 45_000 });
@@ -91,13 +91,13 @@ export class BrowseSessionRouter {
       lastUrl: input.url,
       lastUsedAt: new Date(),
     });
-    this.logger.info(`completed found=${Boolean(updated)}`);
+    this.logger.debug(`completed found=${Boolean(updated)}`);
     return updated ? toBrowseSessionResponse(updated) : null;
   }
 
   @Mutation({ input: TestBrowseSessionSchema, output: BrowseSessionTestResponseSchema })
   async testBrowseSession(@Input() input: TestBrowseSessionDto) {
-    this.logger.info(`input=${JSON.stringify({ id: input.id, url: input.url, includeScreenshot: input.includeScreenshot })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: input.id, url: input.url, includeScreenshot: input.includeScreenshot })}`);
     const session = await this.queryBrowseSessionByIdUseCase.execute(input.id);
     if (!session) return { ok: false, url: null, title: null, snapshot: null, screenshot: null, error: 'Browse session not found' };
     try {
@@ -137,7 +137,7 @@ export class BrowseSessionRouter {
     } catch (error) {
       const message = error instanceof Error && error.message.trim() ? error.message : String(error);
       await this.updateBrowseSessionUseCase.execute({ id: session.id, status: 'error', metadata: { ...(session.metadata ?? {}), refreshError: message } });
-      this.logger.info(`completed ok=false error=${message}`);
+      this.logger.debug(`completed ok=false error=${message}`);
       return { ok: false, url: null, title: null, snapshot: null, screenshot: null, error: message };
     }
   }

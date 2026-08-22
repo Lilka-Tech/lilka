@@ -107,7 +107,7 @@ export class MessageRouter {
     output: StartConversationGenerationResponseSchema,
   })
   async startConversationGeneration(@Input() data: ConversationStreamInput) {
-    this.logger.info(`input=${JSON.stringify({ ...data, userPrompt: `[${data.userPrompt.length} chars]` })}`);
+    this.logger.debug(`input=${JSON.stringify({ ...data, userPrompt: `[${data.userPrompt.length} chars]` })}`);
     if (!data.agentId) {
       throw new BadRequestException('agentId is required to start an assistant reply');
     }
@@ -125,7 +125,7 @@ export class MessageRouter {
       attachments,
       uploadedAttachmentParts,
     });
-    this.logger.info(`completed runId=${run.runId}`);
+    this.logger.debug(`completed runId=${run.runId}`);
     return run;
   }
 
@@ -133,7 +133,7 @@ export class MessageRouter {
     input: SubscriptionConversationGenerationInput,
   })
   async *subscribeConversationGeneration(@Input() data: ConversationGenerationSubscriptionInput, @Options() options: ProcedureOptions) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const prepared = await this.conversationGenerationSubscribeGuard.prepare(data.runId, data.fromEventIndex);
     for (const chunk of prepared.replay) {
       yield chunk;
@@ -150,7 +150,7 @@ export class MessageRouter {
     output: ConversationGenerationRunSchema,
   })
   cancelConversationGeneration(@Input() data: ConversationGenerationRunInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     return this.conversationGenerationRuns.cancel(data.runId);
   }
 
@@ -159,7 +159,7 @@ export class MessageRouter {
     output: ConversationGenerationRunSchema.nullable(),
   })
   queryActiveConversationGeneration(@Input() data: ConversationGenerationConversationInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     return this.conversationGenerationRuns.queryActiveByConversationId(data.conversationId);
   }
 
@@ -168,7 +168,7 @@ export class MessageRouter {
     output: ConversationGenerationRunSchema.nullable(),
   })
   async queryConversationGenerationRun(@Input() data: ConversationGenerationRunInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     return this.conversationGenerationRuns.queryRunById(data.runId);
   }
 
@@ -177,7 +177,7 @@ export class MessageRouter {
     output: ConversationGenerationRunHistorySchema.array(),
   })
   async queryConversationGenerationRunsByAgent(@Input() data: QueryConversationGenerationRunsByAgentInput) {
-    this.logger.info(`input=${JSON.stringify({ agentId: data.agentId, projectId: data.projectId, limit: data.limit })}`);
+    this.logger.debug(`input=${JSON.stringify({ agentId: data.agentId, projectId: data.projectId, limit: data.limit })}`);
     return this.conversationGenerationRuns.queryRecentByAgentId(data);
   }
 
@@ -185,7 +185,7 @@ export class MessageRouter {
     input: UpdateMessageInputSchema,
   })
   async updateMessage(@Input() data: UpdateMessageInput) {
-    this.logger.info(`input=${JSON.stringify({ id: data.id, fields: Object.keys(data).filter((key) => key !== 'id') })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: data.id, fields: Object.keys(data).filter((key) => key !== 'id') })}`);
     return this.updateMessageUseCase.execute(data);
   }
 
@@ -193,7 +193,7 @@ export class MessageRouter {
     input: SubscriptionTaskMessageStreamInput,
   })
   async *subscribeTaskMessageStream(@Input() data: SubscriptionTaskMessageStream, @Options() options: ProcedureOptions) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     for await (const event of this.messageStream.subscribeTask(data.taskId, options.signal, {
       executionId: data.executionId,
       fromSequence: data.fromSequence,
@@ -207,7 +207,7 @@ export class MessageRouter {
     output: QueryHasGithubPrCapabilityOutputSchema,
   })
   async queryHasGithubPrCapability(@Input() data: QueryHasGithubPrCapabilityInput): Promise<QueryHasGithubPrCapabilityOutput> {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const hasGithubMcp = await this.agentCapabilityResolver.hasGithubPrCapableMcp(data.agentId);
     return { hasGithubMcp };
   }

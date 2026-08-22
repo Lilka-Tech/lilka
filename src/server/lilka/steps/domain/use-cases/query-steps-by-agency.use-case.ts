@@ -13,10 +13,10 @@ export class QueryStepsByAgencyUseCase {
   ) {}
 
   async execute(agencyId: string): Promise<StepEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+    this.logger.debug(`input=${JSON.stringify({ agencyId })}`);
     try {
       const steps = StepBoundaryService.filterBoundarySteps(await this.stepRepository.findByAgency(agencyId));
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return steps;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

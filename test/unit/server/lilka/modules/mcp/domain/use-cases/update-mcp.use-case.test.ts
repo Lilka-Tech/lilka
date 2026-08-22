@@ -5,7 +5,7 @@ import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 
 const mcpId = '00000000-0000-0000-0000-000000000111' as UUID;
-const logger = { info: () => {} } as any;
+const logger = { info: () => {}, debug: () => {} } as any;
 const ORIGINAL_ALLOWLIST = process.env.LILKA_MCP_STDIO_ALLOWLIST;
 
 afterEach(() => {

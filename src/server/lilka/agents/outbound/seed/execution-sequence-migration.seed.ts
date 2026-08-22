@@ -90,7 +90,7 @@ export function buildExecutionSequenceFromLegacy(agent: {
     }
   } else if (hasModel) {
     // Model backends
-    sequence.push({ type: 'model', id: agent.model!.id as UUID });
+    sequence.push({ type: 'model', id: agent.model?.id as UUID });
     for (const id of agent.fallbackModelIds ?? []) {
       if (id && !sequence.some((e) => e.type === 'model' && e.id === id)) {
         sequence.push({ type: 'model', id: id as UUID });

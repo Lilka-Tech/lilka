@@ -82,7 +82,8 @@ describe('Cascade integration — Agency cascade delete', () => {
 
     const stepRepo = app.get<Repository<StepEntity>>(getRepositoryToken(StepEntity));
     const stepsBefore = await stepRepo.find({ where: { agency: { id: agency.id } } });
-    expect(stepsBefore.length).toBe(2);
+    // 2 manually created + auto-generated final/fail steps
+    expect(stepsBefore.length).toBeGreaterThanOrEqual(2);
 
     await deleteAgency.execute(agency.id);
 
@@ -92,7 +93,7 @@ describe('Cascade integration — Agency cascade delete', () => {
     expect(stepsAfter.length).toBe(0);
   });
 
-  it('deletes agency and cascades to tasks', async () => {
+  it('rejects agency deletion when tasks reference it', async () => {
     const agency = await createAgency.execute({
       name: 'TaskCascadeAgency',
       description: 'Agency for task cascade test',
@@ -109,10 +110,8 @@ describe('Cascade integration — Agency cascade delete', () => {
     const tasksBefore = await taskRepo.findByAgencyId(agency.id);
     expect(tasksBefore.length).toBe(2);
 
-    await deleteAgency.execute(agency.id);
-
-    const tasksAfter = await taskRepo.findByAgencyId(agency.id);
-    expect(tasksAfter.length).toBe(0);
+    // New behavior: deletion is blocked when tasks reference the agency
+    await expect(deleteAgency.execute(agency.id)).rejects.toThrow();
   });
 });
 

@@ -25,7 +25,7 @@ describe('ExecutionJournalMigrationSeed', () => {
       await migration.onApplicationBootstrap();
       const markers = (await dataSource.query('SELECT id FROM lilka_schema_migration')) as Array<{ id: string }>;
       const trace = (await dataSource.query("SELECT * FROM execution_trace_entity WHERE id='e1'")) as Array<Record<string, unknown>>;
-      expect(markers).toHaveLength(3);
+      expect(markers).toHaveLength(4);
       expect(trace[0]?.kind).toBe('conversation');
       expect(trace[0]?.lastEventSequence).toBe(1);
       const eventColumns = (await dataSource.query('PRAGMA table_info(trace_event_entity)')) as Array<{ name: string }>;
@@ -74,10 +74,43 @@ describe('ExecutionJournalMigrationSeed', () => {
       );
       expect(await dataSource.query("SELECT id FROM lilka_schema_migration WHERE id='202608200001-execution-event-correlation-columns'")).toHaveLength(1);
       expect(await dataSource.query("SELECT id FROM lilka_schema_migration WHERE id='202608200002-task-timeline-message-columns'")).toHaveLength(1);
+      expect(await dataSource.query("SELECT id FROM lilka_schema_migration WHERE id='202608211001-execution-context-capture-columns'")).toHaveLength(1);
       const [task] = (await dataSource.query("SELECT stepExecutions FROM task_entity WHERE id='task-1'")) as Array<{ stepExecutions: string }>;
       expect(JSON.parse(task.stepExecutions)).toEqual([
         expect.objectContaining({ stepId: 'step-1', attempt: 2, status: 'completed', output: 'terminal summary', completedAt: '2026-08-20 12:00:00' }),
       ]);
+    } finally {
+      await dataSource.destroy();
+    }
+  });
+
+  it('adds context capture columns and creates checkpoint source table on legacy fixtures', async () => {
+    const dataSource = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
+    try {
+      await dataSource.query('CREATE TABLE lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
+      await dataSource.query("INSERT INTO lilka_schema_migration VALUES ('202608190001-execution-journal-v2', CURRENT_TIMESTAMP, NULL)");
+      await dataSource.query("INSERT INTO lilka_schema_migration VALUES ('202608200001-execution-event-correlation-columns', CURRENT_TIMESTAMP, NULL)");
+      await dataSource.query("INSERT INTO lilka_schema_migration VALUES ('202608200002-task-timeline-message-columns', CURRENT_TIMESTAMP, NULL)");
+      await dataSource.query(
+        'CREATE TABLE context_snapshot_entity (id varchar PRIMARY KEY, traceId varchar NOT NULL, taskId varchar, stepId varchar, spanId varchar, schemaVersion integer NOT NULL DEFAULT 1, context text, bodyDigest varchar, byteLength integer NOT NULL DEFAULT 0, createdAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP)',
+      );
+      await dataSource.query(
+        'CREATE TABLE context_checkpoint_entity (id varchar PRIMARY KEY, ownerType varchar NOT NULL, ownerId varchar NOT NULL, version integer NOT NULL, previousCheckpointId varchar, idempotencyKey varchar NOT NULL, reason varchar NOT NULL, status varchar NOT NULL, sourceReferences text NOT NULL DEFAULT "[]", sourceStartReference varchar, sourceEndReference varchar, summary text, retainedSourceReferences text NOT NULL DEFAULT "[]", tokensBefore integer NOT NULL DEFAULT 0, summaryTokens integer NOT NULL DEFAULT 0, retainedTokens integer NOT NULL DEFAULT 0, tokensAfter integer NOT NULL DEFAULT 0, modelMetadata text, policyVersion varchar NOT NULL DEFAULT "context-checkpoint/v1", traceId varchar, contextSnapshotId varchar, traceEventId varchar, failure text, createdAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP)',
+      );
+      const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, { recoverOpenLifecycles: async () => 0 } as never);
+
+      await migration.onApplicationBootstrap();
+
+      const snapshotColumns = (await dataSource.query('PRAGMA table_info(context_snapshot_entity)')) as Array<{ name: string }>;
+      expect(snapshotColumns.map((column) => column.name)).toEqual(
+        expect.arrayContaining(['modelCallId', 'requestPreparedEventId', 'activeCheckpointId', 'transportCaptureLevel']),
+      );
+      const checkpointColumns = (await dataSource.query('PRAGMA table_info(context_checkpoint_entity)')) as Array<{ name: string }>;
+      expect(checkpointColumns.map((column) => column.name)).toEqual(
+        expect.arrayContaining(['modelCallId', 'resumeModelCallId', 'startedAt', 'completedAt', 'failedAt']),
+      );
+      expect(await dataSource.query("SELECT name FROM sqlite_master WHERE type='table' AND name='context_checkpoint_source_entity'")).toHaveLength(1);
+      expect(await dataSource.query("SELECT id FROM lilka_schema_migration WHERE id='202608211001-execution-context-capture-columns'")).toHaveLength(1);
     } finally {
       await dataSource.destroy();
     }

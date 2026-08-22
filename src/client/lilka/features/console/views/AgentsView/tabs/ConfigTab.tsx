@@ -323,7 +323,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {executionSequence.map((entry, index) => (
                 <div
-                  key={`${entry.type}-${entry.id}-${index}`}
+                  key={`${entry.type}-${entry.id}`}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
