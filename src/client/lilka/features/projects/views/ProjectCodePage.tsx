@@ -1,4 +1,5 @@
 import { Activity, type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
@@ -15,6 +16,8 @@ import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/comp
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkspaceSurfaceActive } from '../contexts/WorkspaceSurfaceActivityContext';
+import { CoworkWorkspaceProvider } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
+import { readCoworkDeepLink } from '@/client/lilka/features/code/utils/coworkDeepLink';
 import type { ProjectScope } from '../types';
 
 type CoworkCategory = 'chat' | 'tasks';
@@ -33,10 +36,11 @@ const RESPONSIVE_CSS = `
 
 function ProjectCodePageContent() {
   const { scope } = useActiveProject();
+  const [searchParams] = useSearchParams();
   const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
-  const [category, setCategory] = useState<CoworkCategory>('chat');
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [category, setCategory] = useState<CoworkCategory>(() => readCoworkDeepLink(searchParams).category);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(() => readCoworkDeepLink(searchParams).selectedConversationId);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(() => readCoworkDeepLink(searchParams).selectedTaskId);
   const [creatingTask, setCreatingTask] = useState(false);
   const [listCollapsed, setListCollapsed] = useState(false);
   const [chatIsRunning, setChatIsRunning] = useState(false);
@@ -54,6 +58,13 @@ function ProjectCodePageContent() {
     { id: 'chat', label: 'Chat', icon: 'Chat', status: chatIsRunning ? 'running' : undefined },
     { id: 'tasks', label: 'Tasks', icon: 'Check', status: hasRunningTask ? 'running' : hasUnreadTasks ? 'unread' : undefined },
   ];
+
+  useEffect(() => {
+    const deepLink = readCoworkDeepLink(searchParams);
+    setCategory(deepLink.category);
+    setSelectedConversationId(deepLink.selectedConversationId);
+    setSelectedTaskId(deepLink.selectedTaskId);
+  }, [searchParams]);
 
   useEffect(() => {
     const nextStatuses = new Map(tasks.map((task) => [task.id, task.status]));
@@ -107,12 +118,20 @@ function ProjectCodePageContent() {
   );
 
   return (
-    <WorkspaceShell responsiveCss={RESPONSIVE_CSS}>
-      <ContextNav items={coworkCategories} activeId={category} onSelect={(id) => resetPanel(id as CoworkCategory)} ariaLabel="Navegação do Cowork" />
-      <div style={codeSurfaceStyle}>
-        <CodePageContent projectScope={scope} coworkPanel={coworkPanel} filesPlacement="right" />
-      </div>
-    </WorkspaceShell>
+    <CoworkWorkspaceProvider
+      projectScope={scope}
+      category={category}
+      selectedConversationId={selectedConversationId}
+      taskId={selectedTaskId}
+      initialActiveScopeId={readCoworkDeepLink(searchParams).scopeId}
+    >
+      <WorkspaceShell responsiveCss={RESPONSIVE_CSS}>
+        <ContextNav items={coworkCategories} activeId={category} onSelect={(id) => resetPanel(id as CoworkCategory)} ariaLabel="Navegação do Cowork" />
+        <div style={codeSurfaceStyle}>
+          <CodePageContent projectScope={scope} coworkPanel={coworkPanel} filesPlacement="right" />
+        </div>
+      </WorkspaceShell>
+    </CoworkWorkspaceProvider>
   );
 }
 

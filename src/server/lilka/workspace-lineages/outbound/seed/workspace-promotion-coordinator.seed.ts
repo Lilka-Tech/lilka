@@ -76,13 +76,9 @@ export class WorkspacePromotionCoordinatorSeed implements OnApplicationBootstrap
     if (this.reconciling) return;
     this.reconciling = true;
     try {
-      const bundles = await this.bundlePromotions.reconcile();
       const recovered = await this.workspaces.reconcileInterruptedPromotions();
-      const result = await this.workspaces.reconcileEligiblePromotions();
-      if (bundles.attempted || recovered.attempted || result.attempted) {
-        this.logger.info(
-          `workspace promotion reconciled bundles=${bundles.attempted} interrupted=${recovered.attempted} attempted=${result.attempted} promoted=${recovered.promoted + result.promoted}`,
-        );
+      if (recovered.attempted) {
+        this.logger.info(`workspace promotion reconciled interrupted=${recovered.attempted} promoted=${recovered.promoted}`);
       }
     } catch (error) {
       this.logger.warn(`workspace promotion reconciliation failed: ${error instanceof Error ? error.message : String(error)}`);

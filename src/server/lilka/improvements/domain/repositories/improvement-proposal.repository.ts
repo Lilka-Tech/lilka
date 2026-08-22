@@ -9,12 +9,14 @@ export type ImprovementProposalCreateData = {
   targetType: ImprovementTargetType;
   targetId?: string | null;
   targetName?: string | null;
+  projectId?: string | null;
   title: string;
   rationale?: string | null;
   proposedChange?: Record<string, unknown> | null;
   validationPlan?: string | null;
   riskAssessment?: string | null;
   metadata?: Record<string, unknown> | null;
+  source?: string | null;
   status?: ImprovementProposalStatus;
 };
 

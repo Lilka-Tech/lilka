@@ -33,7 +33,6 @@ describe('WorkspacePreferencesContext helpers', () => {
 
   it('keeps default workspace preferences complete', () => {
     expect(DEFAULT_WORKSPACE_PREFERENCES).toEqual({
-      lowMemoryMode: false,
       workspaceNavPlacement: 'left',
       codeActivityPlacement: 'left',
       codeChatPlacement: 'right',
@@ -54,7 +53,6 @@ describe('WorkspacePreferencesContext helpers', () => {
 
   it('keeps valid fields and discards invalid or unknown stored values', () => {
     const preferences = normalizeWorkspacePreferences({
-      lowMemoryMode: true,
       workspaceNavPlacement: 'top',
       codeActivityPlacement: 'floating',
       codeChatPlacement: 'left',
@@ -67,7 +65,6 @@ describe('WorkspacePreferencesContext helpers', () => {
 
     expect(preferences).toEqual({
       ...DEFAULT_WORKSPACE_PREFERENCES,
-      lowMemoryMode: true,
       workspaceNavPlacement: 'top',
       codeChatPlacement: 'left',
       codePanelPlacement: 'right',

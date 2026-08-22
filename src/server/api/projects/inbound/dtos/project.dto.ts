@@ -56,7 +56,7 @@ export const ProjectMemberOutputSchema = z.object({
 export const ManageProjectMemberInputSchema = z.object({
   projectId: z.string(),
   userId: z.string(),
-  role: z.enum(['editor', 'viewer']),
+  role: z.enum(['admin', 'editor', 'viewer']),
 });
 export type ManageProjectMemberInput = z.infer<typeof ManageProjectMemberInputSchema>;
 

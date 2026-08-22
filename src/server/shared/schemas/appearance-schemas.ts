@@ -390,7 +390,6 @@ export const AppearanceIconThemeArtifactSchema = z
   });
 
 export const AppearanceWorkspacePreferencesSchema = z.object({
-  lowMemoryMode: z.boolean().default(false),
   workspaceNavPlacement: WorkspaceNavPlacementSchema.default('left'),
   codeActivityPlacement: CodeActivityPlacementSchema.default('left'),
   codeChatPlacement: CodeChatPlacementSchema.default('right'),

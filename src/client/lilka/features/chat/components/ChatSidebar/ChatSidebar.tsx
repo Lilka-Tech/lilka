@@ -9,7 +9,15 @@ import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversa
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
-export type ConversationRowAction = Extract<ChatAction, 'share' | 'rename' | 'delete'> | 'archive' | 'unarchive';
+export type ConversationRowAction =
+  | Extract<ChatAction, 'share' | 'rename' | 'delete' | 'manage-agent' | 'inspect' | 'export-json' | 'export-md'>
+  | 'archive'
+  | 'unarchive';
+
+export interface ActiveConversationMenuOptions {
+  canManageAgent?: boolean;
+  canInspect?: boolean;
+}
 
 export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];
@@ -17,6 +25,7 @@ export interface ChatSidebarProps {
   onSelect: (id: string) => void;
   onNewConversation?: () => void;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
+  activeConversationMenu?: ActiveConversationMenuOptions;
   targetIdentity: TargetIdentityMap;
   groupByAgent?: boolean;
   header?: ReactNode;
@@ -148,27 +157,46 @@ function matchesConversationQuery(conversation: ConversationListItemResponse, ta
   return `${conversation.title} ${target}`.toLowerCase().includes(query);
 }
 
-function rowActionItems(conversation: ConversationListItemResponse): ActionMenuItem<ConversationRowAction>[] {
-  return [
+function rowActionItems(
+  conversation: ConversationListItemResponse,
+  activeId: string | null,
+  activeConversationMenu?: ActiveConversationMenuOptions,
+): ActionMenuItem<ConversationRowAction>[] {
+  const lifecycleItems: ActionMenuItem<ConversationRowAction>[] = [
     { action: conversation.archived ? 'unarchive' : 'archive', label: conversation.archived ? 'Desarquivar conversa' : 'Arquivar conversa' },
     { action: 'share', label: 'Compartilhar conversa' },
     { action: 'rename', label: 'Renomear conversa' },
     { action: 'delete', label: 'Deletar conversa', danger: true, separatorBefore: true },
   ];
+
+  if (conversation.id !== activeId || !activeConversationMenu) return lifecycleItems;
+
+  const activeItems: ActionMenuItem<ConversationRowAction>[] = [
+    ...(activeConversationMenu.canManageAgent ? [{ action: 'manage-agent' as const, label: 'Gerenciar agente' }] : []),
+    ...(activeConversationMenu.canInspect ? [{ action: 'inspect' as const, label: 'Ver atividade' }] : []),
+    { action: 'export-json', label: 'Exportar JSON', separatorBefore: activeConversationMenu.canManageAgent || activeConversationMenu.canInspect },
+    { action: 'export-md', label: 'Exportar markdown' },
+  ];
+
+  return [...activeItems, ...lifecycleItems.map((item, index) => (index === 0 ? { ...item, separatorBefore: true } : item))];
 }
 
 function ConversationRowMenu({
   conversation,
+  activeId,
+  activeConversationMenu,
   visible,
   onAction,
 }: {
   conversation: ConversationListItemResponse;
+  activeId: string | null;
+  activeConversationMenu?: ActiveConversationMenuOptions;
   visible: boolean;
   onAction: (action: ConversationRowAction) => void;
 }) {
   return (
     <ActionMenu
-      items={rowActionItems(conversation)}
+      items={rowActionItems(conversation, activeId, activeConversationMenu)}
       onAction={onAction}
       ariaLabel="Ações da conversa"
       trigger={(open, toggle) => (
@@ -195,11 +223,13 @@ function ConversationRowMenu({
 function ConversationRow({
   conversation,
   activeId,
+  activeConversationMenu,
   onSelect,
   onConversationAction,
 }: {
   conversation: ConversationListItemResponse;
   activeId: string | null;
+  activeConversationMenu?: ActiveConversationMenuOptions;
   onSelect: (id: string) => void;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
 }) {
@@ -240,7 +270,13 @@ function ConversationRow({
         </div>
       </div>
       {onConversationAction && (
-        <ConversationRowMenu conversation={conversation} visible={hovered} onAction={(action) => onConversationAction(conversation.id, action)} />
+        <ConversationRowMenu
+          conversation={conversation}
+          activeId={activeId}
+          activeConversationMenu={activeConversationMenu}
+          visible={hovered}
+          onAction={(action) => onConversationAction(conversation.id, action)}
+        />
       )}
     </li>
   );
@@ -252,6 +288,7 @@ export function ChatSidebar({
   onSelect,
   onNewConversation,
   onConversationAction,
+  activeConversationMenu,
   targetIdentity,
   groupByAgent = false,
   header,
@@ -281,6 +318,7 @@ export function ChatSidebar({
                   key={conversation.id}
                   conversation={conversation}
                   activeId={activeId}
+                  activeConversationMenu={activeConversationMenu}
                   onSelect={onSelect}
                   onConversationAction={onConversationAction}
                 />

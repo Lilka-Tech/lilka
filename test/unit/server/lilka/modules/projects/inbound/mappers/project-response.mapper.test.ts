@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { homedir } from 'node:os';
 import { toProjectListItemResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
 import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
 
@@ -37,6 +38,17 @@ describe('project response mapper workspace metadata', () => {
     const response = toProjectListItemResponse({ ...project, localFolderPath: null });
 
     expect(response.workspaceKind).toBe('unconfigured');
+    expect(response.gitRepositories).toEqual([]);
+    expect(response.supportsConversationChanges).toBe(false);
+  });
+
+  it('does not enable Git workspace features for the default home project', () => {
+    const response = toProjectListItemResponse(
+      { ...project, localFolderPath: homedir(), name: 'caleul' },
+      { root: homedir(), kind: GitWorkspaceKind.Home, repositories: [] },
+    );
+
+    expect(response.workspaceKind).toBe('home');
     expect(response.gitRepositories).toEqual([]);
     expect(response.supportsConversationChanges).toBe(false);
   });

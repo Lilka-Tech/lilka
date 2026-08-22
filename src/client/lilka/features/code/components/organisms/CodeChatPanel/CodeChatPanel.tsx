@@ -15,8 +15,10 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatComposer, type ChatComposerAttachment, isReviewCommentAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
+import { makeCommentKey } from '@/client/lilka/features/chat/components/ChangesPanel';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
 import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
+import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { useCodeChatTarget } from '@/client/lilka/features/code/hooks/useCodeChatTarget';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
@@ -142,9 +144,22 @@ export function CodeChatPanel({
     projectRoot: projectRoot || undefined,
     projectRootRequired: !!projectScope,
   });
-  const { panelSizes, setPanelSize } = useWorkspaceChrome();
+  const { panelSizes, setPanelSize, showCoworkChangesTab } = useWorkspaceChrome();
+  const cowork = useCoworkWorkspace();
   const [input, setInput] = useState('');
-  const [composerAttachments, setComposerAttachments] = useState<ChatComposerAttachment[]>([]);
+  const [localAttachments, setLocalAttachments] = useState<ChatComposerAttachment[]>([]);
+  const composerAttachments = cowork?.draftAttachments ?? localAttachments;
+  const setComposerAttachments = cowork?.setDraftAttachments ?? setLocalAttachments;
+  const updateComposerAttachments = useCallback(
+    (value: ChatComposerAttachment[] | ((prev: ChatComposerAttachment[]) => ChatComposerAttachment[])) => {
+      if (typeof value === 'function') {
+        setComposerAttachments((prev) => value(prev));
+        return;
+      }
+      setComposerAttachments(value);
+    },
+    [setComposerAttachments],
+  );
   const [_isChatStreaming, setIsChatStreaming] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [resizing, setResizing] = useState(false);
@@ -169,6 +184,21 @@ export function CodeChatPanel({
     openConversation(conversation);
     if (conversation.targetId) setSelectedAgentId(conversation.targetId);
   }, [harnessConversationId, openConversation, projectConversationsQuery.data]);
+
+  useEffect(() => {
+    cowork?.setResolvedConversationId(activeConversationId);
+  }, [activeConversationId, cowork]);
+
+  const handleAttachmentOpen = useCallback(
+    (attachment: ChatComposerAttachment) => {
+      if (!isReviewCommentAttachment(attachment)) return;
+      if (attachment.scopeId) cowork?.setActiveScopeId(attachment.scopeId);
+      cowork?.setFocusedCommentKey(makeCommentKey(attachment));
+      cowork?.focusChangeFile(attachment.filePath);
+      showCoworkChangesTab();
+    },
+    [cowork, showCoworkChangesTab],
+  );
 
   // Load agents for the picker
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
@@ -226,7 +256,7 @@ export function CodeChatPanel({
     if (composeRequest.attachmentPath) {
       const path = composeRequest.attachmentPath;
       const name = path.split('/').pop() ?? 'arquivo';
-      setComposerAttachments((prev) =>
+      updateComposerAttachments((prev) =>
         prev.some((attachment) => !isReviewCommentAttachment(attachment) && attachment.path === path) ? prev : [...prev, toComposerAttachment(name, path)],
       );
     }
@@ -235,7 +265,7 @@ export function CodeChatPanel({
       setInput((prev) => (prev ? `${prev}\n\n${prompt}` : prompt));
     }
     onComposeHandled?.();
-  }, [composeRequest, onComposeHandled]);
+  }, [composeRequest, onComposeHandled, updateComposerAttachments]);
 
   useEffect(() => {
     if (!resizing) return;
@@ -327,12 +357,12 @@ export function CodeChatPanel({
     setDragActive(false);
     const dropped = getFileContextDropResult(event.dataTransfer).attachments;
     if (dropped.length === 0) return;
-    setComposerAttachments((prev) => {
+    updateComposerAttachments((prev) => {
       const paths = new Set(prev.filter((attachment) => !isReviewCommentAttachment(attachment)).map((attachment) => attachment.path));
       const next = dropped.filter((attachment) => !paths.has(attachment.path)).map((attachment) => toComposerAttachment(attachment.name, attachment.path));
       return next.length > 0 ? [...prev, ...next] : prev;
     });
-  }, []);
+  }, [updateComposerAttachments]);
 
   const handleDragOver = useCallback((event: ReactDragEvent<HTMLElement>) => {
     event.preventDefault();
@@ -438,6 +468,7 @@ export function CodeChatPanel({
           onValueChange={setInput}
           attachments={composerAttachments}
           onAttachmentsChange={setComposerAttachments}
+          onAttachmentOpen={handleAttachmentOpen}
           onStreamingChange={handleStreamingChange}
           agents={agents}
           selectedAgentId={selectedAgentId}
@@ -488,6 +519,7 @@ interface ActiveAgentChatProps {
   onValueChange: (value: string) => void;
   attachments: ChatComposerAttachment[];
   onAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
+  onAttachmentOpen?: (attachment: ChatComposerAttachment) => void;
   onStreamingChange: (isStreaming: boolean) => void;
   agents: Array<{ id: string; name: string; description?: string | null; emoji?: string | null }>;
   selectedAgentId: string | null;
@@ -512,6 +544,7 @@ function ActiveAgentChat({
   onValueChange,
   attachments,
   onAttachmentsChange,
+  onAttachmentOpen,
   onStreamingChange,
   agents,
   selectedAgentId,
@@ -599,6 +632,7 @@ function ActiveAgentChat({
         onValueChange={onValueChange}
         attachments={attachments}
         onAttachmentsChange={onAttachmentsChange}
+        onAttachmentOpen={onAttachmentOpen}
         onSend={handleSend}
         disabled={isLoading || streaming !== null}
         placeholder="Descreva a tarefa. Enter envia."

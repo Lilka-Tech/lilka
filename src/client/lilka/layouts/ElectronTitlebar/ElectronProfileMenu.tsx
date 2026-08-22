@@ -1,14 +1,14 @@
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
-import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
-import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { ActionMenu } from '@/client/lilka/features/chat/components/ActionMenu/ActionMenu';
 import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
-import { appModePath } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { OPEN_INBOX_MODAL_EVENT } from '@/client/lilka/lib/events';
 
-type ProfileMenuAction = 'login' | 'notifications' | 'toggle-low-memory' | 'logout';
+type ProfileMenuAction = 'notifications' | AppMode | 'login' | 'logout';
 
 function userInitials(name: string | undefined, email: string | undefined): string {
   const source = name?.trim() || email?.trim() || '?';
@@ -19,21 +19,17 @@ function userInitials(name: string | undefined, email: string | undefined): stri
   return source.slice(0, 2).toUpperCase();
 }
 
-export function ElectronProfileMenu() {
-  const navigate = useNavigate();
-  const { setMode } = useAppMode();
-  const { isAuthenticated, user, logout } = useAuth();
-  const { preferences, updatePreferences } = useWorkspacePreferences();
+export interface ElectronProfileMenuProps {
+  onNavigate: (mode: AppMode) => void;
+}
 
+export function ElectronProfileMenu({ onNavigate }: ElectronProfileMenuProps) {
+  const navigate = useNavigate();
+  const { isAuthenticated, user, logout } = useAuth();
   const displayName = user && 'name' in user ? user.name : undefined;
   const displayEmail = user && 'email' in user ? user.email : undefined;
 
   const items = [
-    {
-      action: 'toggle-low-memory' as const,
-      label: preferences.lowMemoryMode ? 'Desativar modo de baixo consumo' : 'Ativar modo de baixo consumo',
-      icon: <Icon name={preferences.lowMemoryMode ? 'Check' : 'Activity'} size="sm" style={{ width: 14, height: 14 }} />,
-    },
     {
       action: 'notifications' as const,
       label: 'Notificações',
@@ -44,6 +40,11 @@ export function ElectronProfileMenu() {
         </span>
       ),
     },
+    ...PROFILE_MENU_SURFACE_ITEMS.map((item) => ({
+      action: item.id,
+      label: item.label,
+      icon: <Icon name={item.icon} size="sm" style={{ width: 14, height: 14 }} />,
+    })),
     ...(isAuthenticated
       ? [
           {
@@ -70,12 +71,11 @@ export function ElectronProfileMenu() {
       return;
     }
     if (action === 'notifications') {
-      setMode('inbox');
-      navigate(appModePath('inbox'));
+      window.dispatchEvent(new CustomEvent(OPEN_INBOX_MODAL_EVENT));
       return;
     }
-    if (action === 'toggle-low-memory') {
-      updatePreferences({ lowMemoryMode: !preferences.lowMemoryMode });
+    if (action === 'console' || action === 'marketplace') {
+      onNavigate(action);
       return;
     }
     await logout();
@@ -85,7 +85,7 @@ export function ElectronProfileMenu() {
   return (
     <ActionMenu
       ariaLabel="Menu de perfil"
-      minWidth={200}
+      minWidth={220}
       items={items}
       onAction={onAction}
       trigger={(open, toggle) => (

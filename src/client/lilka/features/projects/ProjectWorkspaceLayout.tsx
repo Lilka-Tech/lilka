@@ -2,7 +2,6 @@ import { Activity, type CSSProperties, lazy, Suspense, useEffect, useRef, useSta
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { WorkspaceSurfaceActivityProvider } from './contexts/WorkspaceSurfaceActivityContext';
 import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
@@ -64,8 +63,6 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
  * This preserves state (scroll position, typed input, terminal sessions, etc.) when switching tabs.
  */
 function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceTab }) {
-  const { preferences } = useWorkspacePreferences();
-  const lowMemoryMode = preferences.lowMemoryMode;
   const [visitedBroker, setVisitedBroker] = useState(activeTab === 'broker');
   const [visitedCode, setVisitedCode] = useState(activeTab === 'code');
 
@@ -92,7 +89,7 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
 
   return (
     <>
-      {visitedBroker && (!lowMemoryMode || activeTab === 'broker') && (
+      {visitedBroker && (
         <Activity mode={activeTab === 'broker' ? 'visible' : 'hidden'}>
           <div ref={chatRef} style={surfaceVisibleStyle}>
             <WorkspaceSurfaceActivityProvider active={activeTab === 'broker'}>
@@ -107,7 +104,7 @@ function PersistentProjectSurfaces({ activeTab }: { activeTab: ProjectWorkspaceT
         <div ref={codeRef} style={{ ...surfaceVisibleStyle, display: activeTab === 'code' ? 'flex' : 'none' }}>
           <WorkspaceSurfaceActivityProvider active={activeTab === 'code'}>
             <Suspense fallback={<ProjectSurfaceFallback>Abrindo Cowork do projeto.</ProjectSurfaceFallback>}>
-              <PersistentProjectCodeSurface active={activeTab === 'code'} suspendWhenHidden={lowMemoryMode} />
+              <PersistentProjectCodeSurface active={activeTab === 'code'} />
             </Suspense>
           </WorkspaceSurfaceActivityProvider>
         </div>

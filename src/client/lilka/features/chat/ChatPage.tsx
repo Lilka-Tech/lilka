@@ -24,10 +24,10 @@ import { ConversationSurface } from '@/server/shared/enums/conversations/convers
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import { ChangesPanel, type CommentKey, type CommentsMap, makeCommentKey, type ReviewCommentContext } from './components/ChangesPanel';
-import { type ChatAction, ChatActionsMenu } from './components/ChatActionsMenu';
+import { type ChatAction } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment, isReviewCommentAttachment, type ReviewCommentAttachment } from './components/ChatComposer';
 import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/ChatContextNav';
-import { ChatSidebar } from './components/ChatSidebar';
+import { type ActiveConversationMenuOptions, ChatSidebar } from './components/ChatSidebar';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
@@ -141,6 +141,8 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const [shareConversationId, setShareConversationId] = useState<string | null>(null);
   const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [activeConversationMenu, setActiveConversationMenu] = useState<ActiveConversationMenuOptions>({});
+  const activePaneMenuRef = useRef<((action: ChatAction) => void) | null>(null);
   const [internalChatCategory, setInternalChatCategory] = useState<ChatCategory>('all');
   const chatCategory = category ?? internalChatCategory;
   const { chatSidebarHidden } = useWorkspaceChrome();
@@ -375,12 +377,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     handleStartDraft();
   }, [handleStartDraft]);
 
-  // Share/rename/delete now live on each sidebar row (03.5) so they work for
-  // any conversation, not just the active one. Export/manage-agent stay in
-  // the active pane's header kebab since they need data (messages / resolved
-  // agent) that's only loaded for the currently open conversation.
+  // Share/rename/delete/archive live on each sidebar row. Export, inspect, and
+  // manage-agent also live there for the active conversation, delegated to the
+  // loaded pane via `activePaneMenuRef`.
   const handleSidebarConversationAction = useCallback(
-    (conversationId: string, action: 'share' | 'rename' | 'delete' | 'archive' | 'unarchive') => {
+    (conversationId: string, action: 'share' | 'rename' | 'delete' | 'archive' | 'unarchive' | ChatAction) => {
+      if (action === 'manage-agent' || action === 'inspect' || action === 'export-json' || action === 'export-md') {
+        if (conversationId === activeConversationId) activePaneMenuRef.current?.(action);
+        return;
+      }
       if (action === 'share') {
         setShareConversationId(conversationId);
         return;
@@ -434,6 +439,19 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     );
   };
 
+  const handleRegisterActivePaneMenu = useCallback((handler: ((action: ChatAction) => void) | null, options: ActiveConversationMenuOptions) => {
+    activePaneMenuRef.current = handler;
+    setActiveConversationMenu((previous) => {
+      if (!handler) {
+        return previous.canManageAgent === undefined && previous.canInspect === undefined ? previous : {};
+      }
+      if (previous.canManageAgent === options.canManageAgent && previous.canInspect === options.canInspect) {
+        return previous;
+      }
+      return options;
+    });
+  }, []);
+
   // Determine which sidebar to render
   const renderSidebar = () => {
     if (chatSidebarHidden) return null;
@@ -444,6 +462,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         onSelect={handleSelectConversation}
         onNewConversation={handleStartAgentDraft}
         onConversationAction={handleSidebarConversationAction}
+        activeConversationMenu={activeConversationMenu}
         targetIdentity={targetIdentity}
         groupByAgent={chatCategory === 'by-agent'}
         header={sidebarHeader}
@@ -493,6 +512,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           onDraftAttachmentsChange={(attachments) => setDraft(active.id, getDraft(active.id).text, attachments)}
           onClearDraft={() => clearDraft(active.id)}
           projectScope={projectScope}
+          onRegisterMenuHandler={handleRegisterActivePaneMenu}
         />
       );
     }
@@ -535,6 +555,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   );
 }
 
+const activityOverlayStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  zIndex: 12,
+  display: 'flex',
+  flexDirection: 'column',
+  background: 'var(--lk-bg)',
+};
+
 interface ActiveChatPaneProps {
   conversation: ClientConversationListItem;
   onToastInfo: (message: string) => void;
@@ -554,6 +583,7 @@ interface ActiveChatPaneProps {
   onDraftAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
   onClearDraft: () => void;
   projectScope?: ProjectScope | null;
+  onRegisterMenuHandler?: (handler: ((action: ChatAction) => void) | null, options: ActiveConversationMenuOptions) => void;
 }
 
 /**
@@ -578,6 +608,7 @@ function ActiveChatPane({
   onDraftAttachmentsChange,
   onClearDraft,
   projectScope = null,
+  onRegisterMenuHandler,
 }: ActiveChatPaneProps) {
   // Stable taskId per conversation (client-synthesized until backend exposes one).
   const taskId = useMemo(() => {
@@ -673,64 +704,87 @@ function ActiveChatPane({
     void send(pendingInitialSend.text, pendingInitialSend.attachments);
   }, [conversation.id, isLoading, onInitialSendConsumed, pendingInitialSend, send, streaming]);
 
-  const handleMenuAction = (action: ChatAction) => {
-    if (action === 'inspect') {
-      setDebugOpen((value) => !value);
-      return;
-    }
-    if (action === 'manage-agent') {
-      if (conversationTargetId) onManageAgent(conversationTargetId);
-      return;
-    }
-    if (action === 'export-json' || action === 'export-md') {
-      const snapshot: ClientConversationResponse = {
-        id: conversation.id,
-        title: conversation.title,
-        kind: conversation.kind,
-        surface: conversation.surface,
-        targetId: conversationTargetId ?? '',
-        targetName: typeof conversation.targetName === 'string' ? conversation.targetName : null,
-        pinned: conversation.pinned,
-        createdAt: conversation.createdAt,
-        updatedAt: conversation.updatedAt,
-        messages,
-      };
-      if (action === 'export-json') exportConversationAsJson(snapshot as unknown as ConversationResponse);
-      else exportConversationAsMarkdown(snapshot as unknown as ConversationResponse);
-      onToastSuccess('Exportação iniciada');
-    }
-  };
+  const handleMenuAction = useCallback(
+    (action: ChatAction) => {
+      if (action === 'inspect') {
+        setDebugOpen(true);
+        return;
+      }
+      if (action === 'manage-agent') {
+        if (conversationTargetId) onManageAgent(conversationTargetId);
+        return;
+      }
+      if (action === 'export-json' || action === 'export-md') {
+        const snapshot: ClientConversationResponse = {
+          id: conversation.id,
+          title: conversation.title,
+          kind: conversation.kind,
+          surface: conversation.surface,
+          targetId: conversationTargetId ?? '',
+          targetName: typeof conversation.targetName === 'string' ? conversation.targetName : null,
+          pinned: conversation.pinned,
+          createdAt: conversation.createdAt,
+          updatedAt: conversation.updatedAt,
+          messages,
+        };
+        if (action === 'export-json') exportConversationAsJson(snapshot as unknown as ConversationResponse);
+        else exportConversationAsMarkdown(snapshot as unknown as ConversationResponse);
+        onToastSuccess('Exportação iniciada');
+      }
+    },
+    [
+      conversation.createdAt,
+      conversation.id,
+      conversation.kind,
+      conversation.pinned,
+      conversation.surface,
+      conversation.targetName,
+      conversation.title,
+      conversation.updatedAt,
+      conversationTargetId,
+      messages,
+      onManageAgent,
+      onToastSuccess,
+    ],
+  );
+
+  const handleMenuActionRef = useRef(handleMenuAction);
+  handleMenuActionRef.current = handleMenuAction;
+
+  const dispatchMenuAction = useCallback((action: ChatAction) => {
+    handleMenuActionRef.current(action);
+  }, []);
+
+  useEffect(() => {
+    onRegisterMenuHandler?.(dispatchMenuAction, { canManageAgent, canInspect: Boolean(projectId) });
+    return () => onRegisterMenuHandler?.(null, {});
+  }, [canManageAgent, dispatchMenuAction, onRegisterMenuHandler, projectId]);
+
+  useEffect(() => {
+    setDebugOpen(false);
+  }, [conversation.id]);
 
   if (isAgencyConversation && conversationTargetId) {
     return (
-      <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: 8,
-            minHeight: 40,
-            padding: '4px 12px',
-            flexShrink: 0,
-          }}
-        >
-          <ChatActionsMenu onAction={handleMenuAction} canManageAgent={false} canInspect={Boolean(projectId)} />
-        </div>
+      <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
+        <AgencyConversationExecutionPanel
+          agencyId={conversationTargetId}
+          agencyName={resolvedTargetName}
+          linkedTaskId={resolvedLinkedTaskId}
+          conversationTitle={conversation.title}
+          conversationCreatedAt={conversation.createdAt}
+          projectId={projectScope?.projectId ?? null}
+        />
         {debugOpen && projectId && (
-          <div style={{ minHeight: 0, flex: 1, padding: '0 12px 12px' }}>
-            <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} onClose={() => setDebugOpen(false)} />
+          <div style={activityOverlayStyle}>
+            <ConversationActivity
+              projectId={projectId}
+              conversationId={conversation.id}
+              messages={messages}
+              overlay
+              onClose={() => setDebugOpen(false)}
+            />
           </div>
-        )}
-        {!debugOpen && (
-          <AgencyConversationExecutionPanel
-            agencyId={conversationTargetId}
-            agencyName={resolvedTargetName}
-            linkedTaskId={resolvedLinkedTaskId}
-            conversationTitle={conversation.title}
-            conversationCreatedAt={conversation.createdAt}
-            projectId={projectScope?.projectId ?? null}
-          />
         )}
       </div>
     );
@@ -741,7 +795,6 @@ function ActiveChatPane({
       conversation={conversation}
       conversationTargetId={conversationTargetId}
       resolvedTargetName={resolvedTargetName}
-      canManageAgent={canManageAgent}
       messages={messages}
       streaming={streaming}
       error={error}
@@ -756,7 +809,6 @@ function ActiveChatPane({
       onToastError={onToastError}
       selectedAssistant={selectedAssistant}
       updateConversation={updateConversation}
-      handleMenuAction={handleMenuAction}
       promptFileCandidates={promptFileCandidates}
       agents={agents}
       selectedAgentId={selectedAgentId}
@@ -827,7 +879,6 @@ function ActiveChatPaneWithChanges({
   conversation,
   conversationTargetId,
   resolvedTargetName,
-  canManageAgent,
   messages,
   streaming,
   error,
@@ -842,7 +893,6 @@ function ActiveChatPaneWithChanges({
   onToastError,
   selectedAssistant,
   updateConversation,
-  handleMenuAction,
   promptFileCandidates,
   agents,
   selectedAgentId,
@@ -857,7 +907,6 @@ function ActiveChatPaneWithChanges({
   conversation: ClientConversationListItem;
   conversationTargetId: string | undefined;
   resolvedTargetName: string | null;
-  canManageAgent: boolean;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — messages shape varies by source
   messages: any[];
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — streaming state from useConversationStream
@@ -878,7 +927,6 @@ function ActiveChatPaneWithChanges({
   selectedAssistant: any;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — mutation instance
   updateConversation: any;
-  handleMenuAction: (action: ChatAction) => void;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — prompt file candidates
   promptFileCandidates: any;
   agents: ChatAgent[];
@@ -1046,92 +1094,86 @@ function ActiveChatPaneWithChanges({
   // ─── Render ────────────────────────────────────────────────────────
   const chatContent = (
     <div style={chatColumnStyle}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          gap: 8,
-          minHeight: 40,
-          padding: '4px 12px',
-          flexShrink: 0,
-        }}
-      >
-        <ChatActionsMenu onAction={handleMenuAction} canManageAgent={canManageAgent} canInspect={Boolean(projectId)} />
-      </div>
-
-      {debugOpen && projectId && (
-        <div style={{ minHeight: 280, maxHeight: '58%', padding: '0 12px 8px' }}>
-          <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} compact onClose={onDebugClose} />
-        </div>
-      )}
-
-      <MessagesList
-        conversation={
-          {
-            id: conversation.id,
-            title: conversation.title,
-            kind: conversation.kind,
-            surface: conversation.surface,
-            targetId: conversationTargetId,
-            targetName: resolvedTargetName,
-            pinned: conversation.pinned,
-            createdAt: conversation.createdAt,
-            updatedAt: conversation.updatedAt,
-            messages,
-          } as unknown as ConversationResponse
-        }
-        streaming={streaming}
-      />
-
-      {error && (
-        <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">
-          {error.message}
-        </div>
-      )}
-
-      <ChatComposer
-        value={draftValue}
-        onValueChange={onDraftValueChange}
-        attachments={draftAttachments}
-        onAttachmentsChange={onDraftAttachmentsChange}
-        onAttachmentOpen={(attachment) => {
-          if (isReviewCommentAttachment(attachment)) {
-            const key = makeCommentKey(attachment);
-            setFocusedCommentKey(null);
-            window.requestAnimationFrame(() => setFocusedCommentKey(key));
-          }
-        }}
-        onSend={async (text, attachments) => {
-          const uploaded = await uploadAttachments(attachments, onToastError);
-          if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
-            return;
-          }
-          if (uploaded.length < attachments.length) {
-            onToastInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
-          }
-          if (selectedAssistant && conversation.targetId !== selectedAssistant.id) {
-            await updateConversation.mutateAsync({
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+        <MessagesList
+          conversation={
+            {
               id: conversation.id,
-              targetId: selectedAssistant.id,
-              targetName: selectedAssistant.name,
-            });
+              title: conversation.title,
+              kind: conversation.kind,
+              surface: conversation.surface,
+              targetId: conversationTargetId,
+              targetName: resolvedTargetName,
+              pinned: conversation.pinned,
+              createdAt: conversation.createdAt,
+              updatedAt: conversation.updatedAt,
+              messages,
+            } as unknown as ConversationResponse
           }
-          await send(text, uploaded.length > 0 ? uploaded : undefined);
-          if (attachments.some(isReviewCommentAttachment)) await updatePendingFeedback(false);
-          onClearDraft();
-        }}
-        disabled={isLoading || streaming !== null}
-        fileCandidates={promptFileCandidates}
-        agents={agents}
-        selectedAgentId={selectedAgentId}
-        onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
-        acpProvider={acpProvider}
-        acpAgentId={warmAgentId}
-        acpDiscovery={acpWarm.discovery}
-        acpWarmStatus={streaming ? 'busy' : acpWarm.status}
-        onAcpRefresh={acpWarm.refresh}
-      />
+          streaming={streaming}
+        />
+
+        {error && (
+          <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">
+            {error.message}
+          </div>
+        )}
+
+        <ChatComposer
+          value={draftValue}
+          onValueChange={onDraftValueChange}
+          attachments={draftAttachments}
+          onAttachmentsChange={onDraftAttachmentsChange}
+          onAttachmentOpen={(attachment) => {
+            if (isReviewCommentAttachment(attachment)) {
+              const key = makeCommentKey(attachment);
+              setFocusedCommentKey(null);
+              window.requestAnimationFrame(() => setFocusedCommentKey(key));
+            }
+          }}
+          onSend={async (text, attachments) => {
+            const uploaded = await uploadAttachments(attachments, onToastError);
+            if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
+              return;
+            }
+            if (uploaded.length < attachments.length) {
+              onToastInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
+            }
+            if (selectedAssistant && conversation.targetId !== selectedAssistant.id) {
+              await updateConversation.mutateAsync({
+                id: conversation.id,
+                targetId: selectedAssistant.id,
+                targetName: selectedAssistant.name,
+              });
+            }
+            await send(text, uploaded.length > 0 ? uploaded : undefined);
+            if (attachments.some(isReviewCommentAttachment)) await updatePendingFeedback(false);
+            onClearDraft();
+          }}
+          disabled={isLoading || streaming !== null}
+          fileCandidates={promptFileCandidates}
+          agents={agents}
+          selectedAgentId={selectedAgentId}
+          onAgentChange={(agentId) => void handleComposerAgentChange(agentId)}
+          acpProvider={acpProvider}
+          acpAgentId={warmAgentId}
+          acpDiscovery={acpWarm.discovery}
+          acpWarmStatus={streaming ? 'busy' : acpWarm.status}
+          onAcpRefresh={acpWarm.refresh}
+        />
+
+        {debugOpen && projectId && (
+          <div style={activityOverlayStyle}>
+            <ConversationActivity
+              projectId={projectId}
+              conversationId={conversation.id}
+              messages={messages}
+              overlay
+              onClose={onDebugClose}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 

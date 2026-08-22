@@ -280,7 +280,7 @@ export class ChangeScopeService {
     const updated = await this.scopes.update(scopeId, {
       pendingFeedback: pending,
       status: pending ? ChangeScopeStatus.REVIEW_PENDING : ChangeScopeStatus.QUIESCENT,
-      integrationEligibleAt: pending ? null : new Date(now.getTime() + 30_000),
+      integrationEligibleAt: null,
       lastMeaningfulActivityAt: now,
       statusReason: null,
     });
@@ -302,7 +302,7 @@ export class ChangeScopeService {
     if (scope.legacyLineageId) await this.workspaceLineages.deferPromotion(scope.legacyLineageId, now);
     const updated = await this.scopes.update(scopeId, {
       status: ChangeScopeStatus.INTEGRATION_PENDING,
-      integrationEligibleAt: new Date(now.getTime() + 30_000),
+      integrationEligibleAt: null,
       statusReason: null,
     });
     if (!updated) throw new Error(`Change scope ${scopeId} disappeared while deferring integration.`);

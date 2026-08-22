@@ -67,6 +67,7 @@ import { ProjectRepositoryAdapter } from './outbound/adapters/project.repository
 import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from './outbound/adapters/typeorm-project-snapshot-unit-of-work.adapter';
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
+import { ProjectIntegrationPolicySeed } from './outbound/seed/project-integration-policy.seed';
 
 @Module({
   imports: [
@@ -134,6 +135,7 @@ import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphan
     { provide: ProjectLinkContract, useClass: AgentProjectLinkAdapter },
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
     AssignOrphansToDefaultProjectSeed,
+    ProjectIntegrationPolicySeed,
   ],
   exports: [
     ProjectRepository,

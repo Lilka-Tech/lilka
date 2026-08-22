@@ -244,7 +244,7 @@ interface ResolvedExecutionContext {
 
 export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar, onAgencyDeleted }: AgencyKanbanPaneProps) {
   const utils = trpc.useUtils();
-  const { columns, tasks, steps, running, done, errored, isLoading, refetch, retryTask, cancelTask, isActionPending, currentVersionLabel, agencyName } =
+  const { columns, tasks, steps, running, done, errored, isLoading, refetch, retryTask, cancelTask, integrateTask, isActionPending, isIntegrating, currentVersionLabel, agencyName } =
     useAgencyKanban(agencyId, { subscribeToVisibleTasks: true });
 
   const [open, setOpen] = useState<OpenExecutionContext | null>(null);
@@ -421,7 +421,9 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
                 }}
                 onRetry={retryTask}
                 onCancel={cancelTask}
+                onIntegrate={(_taskId, scopeId) => integrateTask(scopeId)}
                 isActionPending={isActionPending}
+                isIntegrating={isIntegrating}
               />
             ))}
           </div>

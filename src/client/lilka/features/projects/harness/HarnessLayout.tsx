@@ -26,6 +26,8 @@ import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
 import { HarnessOverviewContent } from './sections/HarnessOverviewContent';
 import { HarnessSharingContent } from './sections/HarnessSharingContent';
 import { HarnessTeamContent } from './sections/HarnessTeamContent';
+import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
+import { HarnessWorkspacesContent } from './sections/HarnessWorkspacesContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
 
 const rootStyle: CSSProperties = {
@@ -61,6 +63,7 @@ export function HarnessLayout() {
         <Route index element={<Navigate to="overview" replace />} />
         <Route path="overview" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="resources/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
+        <Route path="harness-improvements" element={<Navigate to="resources/improvements" replace />} />
         <Route path="settings/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="workshop" element={<Navigate to="workshop/agents" replace />} />
         <Route path="workshop/:resourceType" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
@@ -275,6 +278,8 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   browser: 'Sessões de navegação mantidas pelos agentes deste projeto.',
   recordings: 'Vídeos capturados e salvos neste projeto. Inicie novas gravações e gerencie o histórico em um só lugar.',
   triggers: 'Automações e gatilhos configurados para o projeto.',
+  improvements: 'Propostas do Improvement Manager, aprovação automática e agendamento via Self Improvement.',
+  workspaces: 'Workspaces Git pendentes de integração manual após alterações de agentes no Cowork.',
   general: 'Nome, pasta local e configurações gerais do projeto.',
   team: 'Convites, sincronização e prévia do snapshot remoto.',
 };
@@ -337,6 +342,10 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <ProjectRecordingsSection embedded />;
     case 'triggers':
       return null; // Handled directly in HarnessContentArea with flush mode
+    case 'improvements':
+      return <HarnessImprovementsContent />;
+    case 'workspaces':
+      return <HarnessWorkspacesContent />;
     case 'general':
       return <HarnessGeneralContent />;
     case 'team':

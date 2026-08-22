@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useMemo } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { TaskExecutionMessageLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
@@ -9,7 +9,7 @@ export interface ConversationActivityProps {
   projectId: string;
   conversationId: string;
   messages?: TaskExecutionMessageLike[];
-  compact?: boolean;
+  overlay?: boolean;
   onClose?: () => void;
 }
 
@@ -25,41 +25,37 @@ export function messagesForExecution(
   });
 }
 
-export function ConversationActivity({ projectId, conversationId, messages = [], compact = false, onClose }: ConversationActivityProps) {
-  const [selectedExecutionId, setSelectedExecutionId] = useState<string | null>(null);
+export function ConversationActivity({ projectId, conversationId, messages = [], overlay = false, onClose }: ConversationActivityProps) {
   const runsQuery = trpc.executionTraceRouter.listExecutionRuns.useQuery({ projectId, conversationId, limit: 50 }, { refetchInterval: 5_000 });
   const runs = runsQuery.data?.runs ?? [];
-  const selectedExecution = runs.find((run) => run.id === selectedExecutionId) ?? runs[0] ?? null;
-  const traceQuery = trpc.executionTraceRouter.queryExecutionTrace.useQuery(
-    { projectId, traceId: selectedExecution?.id ?? '' },
-    { enabled: Boolean(selectedExecution?.id), refetchInterval: selectedExecution?.status === 'running' ? 1_000 : false },
+  const hasRunningExecution = runs.some((run) => run.status === 'running');
+  const traceQueries = trpc.useQueries((t) =>
+    runs.map((run) =>
+      t.executionTraceRouter.queryExecutionTrace(
+        { projectId, traceId: run.id },
+        { refetchInterval: run.status === 'running' ? 1_000 : false },
+      ),
+    ),
   );
 
-  useEffect(() => {
-    if (!selectedExecutionId && runs[0]) setSelectedExecutionId(runs[0].id);
-  }, [runs, selectedExecutionId]);
+  const mergedEvents = useMemo(() => {
+    const events = traceQueries.flatMap((query) => query.data?.events ?? []);
+    return events.sort(
+      (left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime() || left.sequence - right.sequence,
+    );
+  }, [traceQueries]);
 
-  const executionMessages = useMemo(() => (selectedExecution ? messagesForExecution(messages, selectedExecution) : []), [messages, selectedExecution]);
+  const mergedSnapshots = useMemo(() => traceQueries.flatMap((query) => query.data?.snapshots ?? []), [traceQueries]);
+
+  const isLoading = runsQuery.isLoading || traceQueries.some((query) => query.isLoading);
+  const traceError = traceQueries.find((query) => query.isError)?.error;
 
   return (
-    <section style={{ ...rootStyle, ...(compact ? compactRootStyle : {}) }} aria-label="Atividade da conversa">
+    <section style={{ ...rootStyle, ...(overlay ? overlayRootStyle : {}) }} aria-label="Atividade da conversa">
       <header style={headerStyle}>
         <Icon name="Activity" size="sm" />
         <strong style={{ fontSize: 13 }}>Atividade</strong>
-        {runs.length > 0 && (
-          <select
-            aria-label="Execução exibida"
-            value={selectedExecution?.id ?? ''}
-            onChange={(event) => setSelectedExecutionId(event.target.value)}
-            style={selectStyle}
-          >
-            {runs.map((run, index) => (
-              <option key={run.id} value={run.id}>
-                {index === 0 ? 'Execução mais recente' : `Execução ${index + 1}`} · {run.status}
-              </option>
-            ))}
-          </select>
-        )}
+        {hasRunningExecution && <span style={liveBadgeStyle}>ao vivo</span>}
         <span style={{ flex: 1 }} />
         {onClose && (
           <Button variant="ghost" size="sm" iconOnly aria-label="Fechar atividade" onClick={onClose}>
@@ -68,17 +64,18 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
         )}
       </header>
       <div style={bodyStyle}>
-        {(runsQuery.isLoading || traceQuery.isLoading) && <div style={stateStyle}>Carregando atividade dos agentes…</div>}
+        {isLoading && <div style={stateStyle}>Carregando atividade dos agentes…</div>}
         {runsQuery.isError && <div style={errorStyle}>Não foi possível carregar as execuções: {runsQuery.error.message}</div>}
-        {traceQuery.isError && <div style={errorStyle}>Não foi possível carregar a atividade: {traceQuery.error.message}</div>}
-        {!runsQuery.isLoading && runs.length === 0 && <div style={stateStyle}>Nenhuma atividade detalhada foi registrada nesta conversa.</div>}
-        {traceQuery.data && (
+        {traceError && <div style={errorStyle}>Não foi possível carregar a atividade: {traceError.message}</div>}
+        {!isLoading && runs.length === 0 && <div style={stateStyle}>Nenhuma atividade detalhada foi registrada nesta conversa.</div>}
+        {!isLoading && mergedEvents.length > 0 && (
           <AgentActivityTimeline
-            events={traceQuery.data.events}
-            snapshots={traceQuery.data.snapshots}
-            messages={executionMessages}
+            events={mergedEvents}
+            snapshots={mergedSnapshots}
+            messages={messages}
             scopeTitle="Conversa"
-            scopeSubtitle="Atividade do agente nesta execução"
+            scopeSubtitle="Atividade do agente nesta conversa"
+            grouped={false}
           />
         )}
       </div>
@@ -96,7 +93,7 @@ const rootStyle: CSSProperties = {
   borderRadius: 9,
   background: 'var(--lk-bg)',
 };
-const compactRootStyle: CSSProperties = { maxHeight: '100%' };
+const overlayRootStyle: CSSProperties = { border: 0, borderRadius: 0 };
 const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -104,16 +101,15 @@ const headerStyle: CSSProperties = {
   minHeight: 42,
   padding: '6px 9px 6px 12px',
   borderBottom: '1px solid var(--lk-border)',
+  flexShrink: 0,
 };
-const bodyStyle: CSSProperties = { minHeight: 0, overflow: 'auto', padding: 10 };
-const selectStyle: CSSProperties = {
-  height: 30,
-  maxWidth: 220,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  fontSize: 11.5,
+const bodyStyle: CSSProperties = { minHeight: 0, flex: 1, overflow: 'auto', padding: 10 };
+const liveBadgeStyle: CSSProperties = {
+  fontSize: 10.5,
+  fontWeight: 600,
+  letterSpacing: '0.04em',
+  textTransform: 'uppercase',
+  color: 'var(--lk-ok)',
 };
 const stateStyle: CSSProperties = { padding: 16, color: 'var(--lk-fg-2)', fontSize: 13 };
 const errorStyle: CSSProperties = { ...stateStyle, color: 'var(--lk-err)' };

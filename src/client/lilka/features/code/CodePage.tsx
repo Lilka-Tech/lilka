@@ -14,6 +14,7 @@ import type { ProjectScopedPageProps } from '../projects/types';
 import { CodeSidebarFooter } from './components/molecules/CodeSidebarFooter';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
+import { CodeWorkspaceSidebar } from './components/organisms/CodeWorkspaceSidebar';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from './components/organisms/CodeExplorerPanel';
 import { EditorTerminalSessionLifetimeOwner } from './components/TerminalSessionLifetimeOwner';
@@ -375,7 +376,15 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
       />
     );
 
-  const fileExplorer = (
+  const fileExplorer = projectScope ? (
+    <CodeWorkspaceSidebar
+      projectScope={projectScope}
+      filesPlacement={filesPlacement}
+      refreshToken={explorerRefreshToken}
+      workspaceVersion={workspaceChange?.version ?? 0}
+      changedPaths={workspaceChange?.changedPaths}
+    />
+  ) : (
     <div
       className="lk-code-sidebar"
       style={{
@@ -386,19 +395,17 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
         borderLeft: filesPlacement === 'right' ? '1px solid var(--lk-border)' : 0,
       }}
     >
-      {!projectScope && (
-        <div style={{ display: 'flex', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
-          <button
-            type="button"
-            className="lk-btn lk-ghost lk-sm lk-icon"
-            aria-label="Ocultar explorador de arquivos"
-            onClick={() => setCodeSidebarHidden(true)}
-            style={{ width: 32, height: 32 }}
-          >
-            <Icon name="Menu" size="sm" />
-          </button>
-        </div>
-      )}
+      <div style={{ display: 'flex', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
+        <button
+          type="button"
+          className="lk-btn lk-ghost lk-sm lk-icon"
+          aria-label="Ocultar explorador de arquivos"
+          onClick={() => setCodeSidebarHidden(true)}
+          style={{ width: 32, height: 32 }}
+        >
+          <Icon name="Menu" size="sm" />
+        </button>
+      </div>
       <CodeExplorerPanel ariaLabel="Arquivos do Code" embedded>
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <CodeExplorer refreshToken={explorerRefreshToken} workspaceVersion={workspaceChange?.version ?? 0} changedPaths={workspaceChange?.changedPaths} />

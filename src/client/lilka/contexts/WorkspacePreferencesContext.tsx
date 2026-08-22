@@ -19,7 +19,6 @@ const DEFAULT_CODE_HIDDEN_FILE_PATTERNS: readonly string[] = ['node_modules', '.
 export type WorkspacePreferences = AppearanceWorkspacePreferences;
 
 export const DEFAULT_WORKSPACE_PREFERENCES: WorkspacePreferences = {
-  lowMemoryMode: false,
   workspaceNavPlacement: 'left',
   codeActivityPlacement: 'left',
   codeChatPlacement: 'right',
@@ -80,7 +79,6 @@ export function normalizeWorkspacePreferences(value: unknown): WorkspacePreferen
   if (!isRecord(value)) return { ...DEFAULT_WORKSPACE_PREFERENCES };
 
   const next: WorkspacePreferences = { ...DEFAULT_WORKSPACE_PREFERENCES };
-  if (typeof value.lowMemoryMode === 'boolean') next.lowMemoryMode = value.lowMemoryMode;
   const workspaceNavPlacement = WorkspaceNavPlacementSchema.safeParse(value.workspaceNavPlacement);
   if (workspaceNavPlacement.success) next.workspaceNavPlacement = workspaceNavPlacement.data;
 

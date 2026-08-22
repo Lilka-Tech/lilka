@@ -16,11 +16,14 @@ export const ALL_APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
 
-/** Shown on the right side of the unified top bar — Console and Marketplace. */
-export const ELECTRON_TITLEBAR_ACTION_ITEMS: readonly AppModeNavItem[] = [
+/** Console and Marketplace — opened from the profile menu in the titlebar. */
+export const PROFILE_MENU_SURFACE_ITEMS: readonly AppModeNavItem[] = [
   { id: 'console', label: 'Console', icon: 'Box', path: '/console' },
   { id: 'marketplace', label: 'Marketplace', icon: 'Market', path: '/marketplace' },
 ];
+
+/** @deprecated Use PROFILE_MENU_SURFACE_ITEMS. Kept for keyboard shortcut indexing. */
+export const ELECTRON_TITLEBAR_ACTION_ITEMS = PROFILE_MENU_SURFACE_ITEMS;
 
 export function appModePath(mode: AppMode): string {
   return ALL_APP_MODE_NAV_ITEMS.find((item) => item.id === mode)?.path ?? '/projects';

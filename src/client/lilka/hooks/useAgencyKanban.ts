@@ -8,6 +8,9 @@ import {
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
+import { useProjectChanges } from '@/client/lilka/features/change-scopes/hooks/useProjectChanges';
+import { buildTaskIntegrationIndex } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
+import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -18,6 +21,7 @@ const AGENCY_KANBAN_STALE_TIME_MS = 30_000;
 interface UseAgencyKanbanOptions {
   subscribeToVisibleTasks?: boolean;
   archived?: boolean;
+  projectId?: string | null;
 }
 
 const TASK_ARCHIVE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
@@ -41,7 +45,9 @@ export interface UseAgencyKanbanReturn {
   retryTask: (taskId: string) => void;
   cancelTask: (taskId: string) => void;
   deleteTask: (taskId: string) => Promise<unknown>;
+  integrateTask: (scopeId: string) => void;
   isActionPending: boolean;
+  isIntegrating: boolean;
   currentVersionLabel: string;
   agencyName: string;
   agencyEmoji: string | null;
@@ -91,6 +97,20 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     return all.filter((task) => isTaskArchived(task) === Boolean(options.archived));
   }, [options.archived, tasksQuery.data]);
 
+  const resolvedProjectId = options.projectId ?? tasks.find((task) => task.projectId)?.projectId ?? null;
+  const projectChanges = useProjectChanges(resolvedProjectId, Boolean(resolvedProjectId));
+  const taskIntegrationById = useMemo(
+    () => buildTaskIntegrationIndex((projectChanges.data?.scopes ?? []) as ProjectScopeSummary[]),
+    [projectChanges.data?.scopes],
+  );
+
+  const integrateScope = trpc.changeScopeRouter.integrateNow.useMutation({
+    onSuccess: () => {
+      void projectChanges.refetch();
+      void tasksQuery.refetch();
+    },
+  });
+
   useAgencyTaskLiveSync(agencyId, options.subscribeToVisibleTasks ?? false);
 
   // --- Derived data ---
@@ -113,7 +133,10 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
   const currentVersionLabel = currentVersion?.versionLabel ?? 'draft';
 
-  const columns = useMemo(() => buildColumns(tasks, steps, agentMap, agencyName), [tasks, steps, agentMap, agencyName]);
+  const columns = useMemo(
+    () => buildColumns(tasks, steps, agentMap, agencyName, taskIntegrationById),
+    [agencyName, agentMap, steps, taskIntegrationById, tasks],
+  );
 
   const { running, done, errored } = useMemo(() => computeMetrics(tasks), [tasks]);
 
@@ -131,7 +154,9 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     retryTask: (taskId: string) => retryMutation.mutate({ id: taskId }),
     cancelTask: (taskId: string) => cancelMutation.mutate({ id: taskId }),
     deleteTask: (taskId: string) => deleteMutation.mutateAsync({ id: taskId }),
+    integrateTask: (scopeId: string) => integrateScope.mutate({ scopeId }),
     isActionPending: retryMutation.isPending || cancelMutation.isPending || deleteMutation.isPending,
+    isIntegrating: integrateScope.isPending,
     currentVersionLabel,
     agencyName,
     agencyEmoji,

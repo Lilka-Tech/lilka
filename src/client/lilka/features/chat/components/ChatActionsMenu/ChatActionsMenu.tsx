@@ -16,12 +16,10 @@ const BASE_MENU_ITEMS: ActionMenuItem<ChatAction>[] = [
 ];
 
 /**
- * ChatActionsMenu — kebab menu at the chat header. Only exposes actions that
- * require data scoped to the *active* conversation (export needs the loaded
- * messages; manage-agent needs the resolved agent record). Share/rename/
- * delete moved to each conversation's row in `ChatSidebar` (03.5), since
- * those only need the conversation id/title and now work for any conversation,
- * not just the active one.
+ * ChatActionsMenu — shared kebab items for conversation-scoped actions. Rendered
+ * from the active conversation row in `ChatSidebar` (not the chat header).
+ * Share/rename/delete/archive stay on every row; export/manage-agent/inspect
+ * appear only for the active conversation.
  */
 export function ChatActionsMenu({ onAction, canManageAgent = false, canInspect = false }: ChatActionsMenuProps) {
   const items: ActionMenuItem<ChatAction>[] = [

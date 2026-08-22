@@ -11,8 +11,8 @@ import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShe
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
+import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
-import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar';
 
 const ConsolePage = lazy(() => import('@/client/lilka/features/console/ConsolePage.js').then((m) => ({ default: m.ConsolePage })));
 const SharedConversationPage = lazy(() =>
@@ -24,6 +24,7 @@ const ProjectWorkspaceLayout = lazy(() =>
 );
 const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').then((m) => ({ default: m.LogsPage })));
 const InboxPage = lazy(() => import('@/client/lilka/features/inbox/InboxPage.js').then((m) => ({ default: m.InboxPage })));
+const InboxModal = lazy(() => import('@/client/lilka/features/inbox/InboxModal.js').then((m) => ({ default: m.InboxModal })));
 const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
 const ConnectorsPage = lazy(() => import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage })));
 // LoginPage é um formulário puro e pequeno (sem fetch); importar estático evita o
@@ -103,6 +104,7 @@ export function AppShell() {
 
 function AppShellRoutes() {
   const [recordingModalOpen, setRecordingModalOpen] = useState(false);
+  const [inboxModalOpen, setInboxModalOpen] = useState(false);
 
   // Lilka runs as a single unified chrome (the titlebar). Mark the body so the
   // titlebar styles apply in every runtime (Electron and browser/tests alike).
@@ -120,11 +122,22 @@ function AppShellRoutes() {
     return () => window.removeEventListener(OPEN_RECORDING_MODAL_EVENT, handler);
   }, []);
 
+  useEffect(() => {
+    const handler = () => setInboxModalOpen(true);
+    window.addEventListener(OPEN_INBOX_MODAL_EVENT, handler);
+    return () => window.removeEventListener(OPEN_INBOX_MODAL_EVENT, handler);
+  }, []);
+
   return (
     <>
       <ModeRouteSync />
       <RecordingNavigationGuard />
       {recordingModalOpen ? <RecordingSetupModal onClose={() => setRecordingModalOpen(false)} /> : null}
+      {inboxModalOpen ? (
+        <Suspense fallback={null}>
+          <InboxModal isOpen onClose={() => setInboxModalOpen(false)} />
+        </Suspense>
+      ) : null}
       <div className="lk-shell" style={shellStyle}>
         <AppModeRail />
         <div style={routeContainerStyle}>

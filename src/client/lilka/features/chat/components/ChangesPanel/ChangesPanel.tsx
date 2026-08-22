@@ -46,6 +46,7 @@ export interface ChangesPanelProps {
   onAddComment: (key: CommentKey, text: string, context: ReviewCommentContext) => void;
   onRemoveComment: (key: CommentKey) => void;
   focusedCommentKey?: CommentKey | null;
+  focusedFilePath?: string | null;
   commentsEnabled?: boolean;
   readOnly?: boolean;
   showHeader?: boolean;
@@ -54,6 +55,7 @@ export interface ChangesPanelProps {
   freshness?: 'live' | 'reconciling' | 'stale' | 'failed' | null;
   repositoryIssues?: Array<{ repositoryRelativePath: string; freshness: 'stale' | 'failed'; statusReason?: string | null }>;
   promotion?: BundlePromotionStatus | null;
+  showRepositoryGroups?: boolean;
 }
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
@@ -542,7 +544,7 @@ function FileChangeCard({
   const displayPath = entry.oldPath && entry.oldPath !== entry.path ? `${entry.oldPath} → ${entry.path}` : entry.path;
 
   return (
-    <div style={fileCardStyle}>
+    <div style={fileCardStyle} data-change-path={entry.path}>
       <button
         type="button"
         style={fileHeaderStyle}
@@ -618,6 +620,7 @@ export function ChangesPanel({
   onAddComment,
   onRemoveComment,
   focusedCommentKey,
+  focusedFilePath = null,
   commentsEnabled = true,
   readOnly = false,
   showHeader = true,
@@ -626,6 +629,7 @@ export function ChangesPanel({
   freshness = null,
   repositoryIssues = [],
   promotion = null,
+  showRepositoryGroups: showRepositoryGroupsProp,
 }: ChangesPanelProps) {
   const [activeCommentKey, setActiveCommentKey] = useState<CommentKey | null>(null);
   const { containerRef } = useAutoScroll([changes.length]);
@@ -637,7 +641,8 @@ export function ChangesPanel({
     else groups.push({ id, label: change.repositoryRelativePath || 'Repositório', changes: [change] });
     return groups;
   }, []);
-  const showRepositoryGroups = repositoryGroups.length > 1 || repositoryGroups.some((group) => group.id !== '__legacy__');
+  const showRepositoryGroups =
+    showRepositoryGroupsProp ?? (repositoryGroups.length > 1 || repositoryGroups.some((group) => group.id !== '__legacy__'));
 
   useEffect(() => {
     if (!focusedCommentKey) return;
@@ -646,6 +651,13 @@ export function ChangesPanel({
     row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     row?.focus({ preventScroll: true });
   }, [focusedCommentKey]);
+
+  useEffect(() => {
+    if (!focusedFilePath) return;
+    const escapedPath = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(focusedFilePath) : focusedFilePath.replace(/["\\]/gu, '\\$&');
+    const card = document.querySelector<HTMLElement>(`[data-change-path="${escapedPath}"]`);
+    card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [focusedFilePath, changes]);
 
   const handleStartComment = useCallback((key: CommentKey) => {
     setActiveCommentKey(key);

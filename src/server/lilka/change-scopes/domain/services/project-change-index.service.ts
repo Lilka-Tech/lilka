@@ -46,6 +46,7 @@ export class ProjectChangeIndexService {
               id: repository.id,
               repositoryId: repository.repositoryId,
               repositoryRelativePath: repository.repositoryRelativePath,
+              workspacePath: repository.workspacePath,
               status: repository.status,
               freshness: repository.freshness,
               statusReason: repository.statusReason ?? null,
@@ -91,6 +92,7 @@ export class ProjectChangeIndexService {
           activeAgents: activeLeases.map((lease) => ({ agentId: lease.agentId, stepId: lease.stepId ?? null, executionId: lease.executionId })),
           lastMeaningfulActivityAt: scope.lastMeaningfulActivityAt ?? scope.updatedAt,
           integrationEligibleAt: scope.integrationEligibleAt ?? null,
+          workspacePath: scope.workspacePath ?? null,
           updatedAt: scope.updatedAt,
           readOnly: scope.status === ChangeScopeStatus.INTEGRATED,
         };

@@ -87,7 +87,7 @@ export class TypeOrmProjectRepository extends ProjectRepository {
     return this.memberRepo.find({ where: { projectId } });
   }
 
-  async updateMemberRole(projectId: string, userId: string, role: 'editor' | 'viewer'): Promise<boolean> {
+  async updateMemberRole(projectId: string, userId: string, role: 'admin' | 'editor' | 'viewer'): Promise<boolean> {
     const result = await this.memberRepo.update({ projectId, userId }, { role });
     return Boolean(result.affected);
   }

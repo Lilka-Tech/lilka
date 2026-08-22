@@ -1,8 +1,10 @@
-import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { ModuleRef } from '@nestjs/core';
 import { DiffParserService } from '@/server/lilka/conversation-changes/domain/services/diff-parser.service';
 import { WorkspaceGitService } from '@/server/lilka/workspace-lineages/domain/services/workspace-git.service';
 import type { ChangeScopeRepositoryEntity } from '../entities/change-scope-repository.entity';
+import { ChangeScopeEntity } from '../entities/change-scope.entity';
 import { ChangeSnapshotEntity } from '../entities/change-snapshot.entity';
 import { ChangeScopeEventType, ChangeScopeFreshness } from '../enums/change-scope.enum';
 import { ChangeBaselineManifestRepository } from '../repositories/change-baseline-manifest.repository';
@@ -11,6 +13,7 @@ import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-re
 import { ChangeSnapshotRepository } from '../repositories/change-snapshot.repository';
 import { ChangeScopeEventService } from './change-scope-event.service';
 import { HashManifestService } from './hash-manifest.service';
+import { ProjectAutoIntegrationService } from './project-auto-integration.service';
 
 @Injectable()
 export class ChangeSnapshotService {
@@ -25,6 +28,7 @@ export class ChangeSnapshotService {
     private readonly events: ChangeScopeEventService,
     @Optional() private readonly hashManifest?: HashManifestService,
     @Optional() private readonly baselineManifests?: ChangeBaselineManifestRepository,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async capture(
@@ -68,6 +72,7 @@ export class ChangeSnapshotService {
           validationSummary: options?.validationSummary ?? null,
         });
         await this.scopes.update(scopeId, { latestSnapshotId: snapshot.id, freshness: this.aggregateFreshness(repositories), statusReason: null });
+        await this.notifyAutoIntegration(scope, snapshot);
         return;
       }
       if (scope.workspaceDriver === 'hash_manifest') {
@@ -112,6 +117,7 @@ export class ChangeSnapshotService {
             idempotencyKey: `snapshot-completed:${snapshot.id}`,
             payload: { snapshotId: snapshot.id, changeVersion: snapshot.version, fileCount: changes.length, diffHash: snapshot.diffHash },
           });
+          await this.notifyAutoIntegration(scope, snapshot);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           await this.scopes.update(scopeId, { freshness: ChangeScopeFreshness.FAILED, statusReason: message });
@@ -164,6 +170,7 @@ export class ChangeSnapshotService {
           idempotencyKey: `snapshot-completed:${snapshot.id}`,
           payload: { snapshotId: snapshot.id, changeVersion: snapshot.version, fileCount: changes.length, diffHash: snapshot.diffHash },
         });
+        await this.notifyAutoIntegration(scope, snapshot);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         await this.scopes.update(scopeId, { freshness: ChangeScopeFreshness.FAILED, statusReason: message });
@@ -178,6 +185,15 @@ export class ChangeSnapshotService {
       }
     });
     return snapshot;
+  }
+
+  private async notifyAutoIntegration(scope: ChangeScopeEntity, snapshot: ChangeSnapshotEntity): Promise<void> {
+    try {
+      const autoIntegration = this.moduleRef?.get(ProjectAutoIntegrationService, { strict: false });
+      await autoIntegration?.onScopeSnapshotCaptured(scope, snapshot);
+    } catch {
+      // Live sync is best-effort and must not break snapshot capture.
+    }
   }
 
   private async captureRepository(

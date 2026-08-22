@@ -103,6 +103,37 @@ const dangerRowStyle: CSSProperties = {
   minWidth: 0,
 };
 
+const toggleRowStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: 10,
+  padding: '10px 12px',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  background: 'var(--lk-bg-2)',
+};
+
+const toggleCopyStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+};
+
+const toggleTitleStyle: CSSProperties = {
+  fontSize: 12.5,
+  fontWeight: 650,
+  color: 'var(--lk-fg)',
+};
+
+const integrationCardStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  paddingTop: 4,
+};
+
 const dangerSeparatorStyle: CSSProperties = {
   borderTop: '1px solid var(--lk-border)',
   marginTop: 12,
@@ -122,6 +153,8 @@ export function HarnessGeneralContent() {
   const [description, setDescription] = useState('');
   const [localFolderPath, setLocalFolderPath] = useState('');
   const [recordingsTtlDays, setRecordingsTtlDays] = useState('');
+  const [autoIntegrateAgencyTasks, setAutoIntegrateAgencyTasks] = useState(false);
+  const [autoIntegrateConversations, setAutoIntegrateConversations] = useState(false);
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -132,6 +165,8 @@ export function HarnessGeneralContent() {
     setDescription(project.description ?? '');
     setLocalFolderPath(project.localFolderPath ?? '');
     setRecordingsTtlDays(project.recordingsTtlDays ? String(project.recordingsTtlDays) : '');
+    setAutoIntegrateAgencyTasks(project.autoIntegrateAgencyTasks ?? false);
+    setAutoIntegrateConversations(project.autoIntegrateConversations ?? false);
   }, [project]);
 
   const isDirty = Boolean(
@@ -139,7 +174,9 @@ export function HarnessGeneralContent() {
       (name.trim() !== (project.name ?? '') ||
         description.trim() !== (project.description ?? '') ||
         localFolderPath.trim() !== (project.localFolderPath ?? '') ||
-        (recordingsTtlDays.trim() || null) !== (project.recordingsTtlDays ? String(project.recordingsTtlDays) : null)),
+        (recordingsTtlDays.trim() || null) !== (project.recordingsTtlDays ? String(project.recordingsTtlDays) : null) ||
+        autoIntegrateAgencyTasks !== (project.autoIntegrateAgencyTasks ?? false) ||
+        autoIntegrateConversations !== (project.autoIntegrateConversations ?? false)),
   );
 
   const updateMutation = trpc.projectRouter.updateProject.useMutation({
@@ -178,8 +215,10 @@ export function HarnessGeneralContent() {
       description: description.trim() || null,
       localFolderPath: localFolderPath.trim() || null,
       recordingsTtlDays: trimmedTtl ? Number.parseInt(trimmedTtl, 10) : null,
+      autoIntegrateAgencyTasks,
+      autoIntegrateConversations,
     });
-  }, [projectId, canSave, name, description, localFolderPath, recordingsTtlDays, updateMutation]);
+  }, [projectId, canSave, name, description, localFolderPath, recordingsTtlDays, autoIntegrateAgencyTasks, autoIntegrateConversations, updateMutation]);
 
   const handleDelete = useCallback(() => {
     if (!projectId) return;
@@ -288,6 +327,49 @@ export function HarnessGeneralContent() {
           }}
         />
         <p style={helperStyle}>Opcional. Até 500 caracteres.</p>
+      </div>
+
+      <div style={fieldGroupStyle}>
+        <span style={labelStyle}>Integração automática</span>
+        <p style={helperStyle}>
+          Controle quando alterações de tasks e conversas são aplicadas ao repositório original do projeto. Com integração manual, você continua revisando e integrando pela aba Alterações.
+        </p>
+        <div style={integrationCardStyle}>
+          <label style={toggleRowStyle}>
+            <input
+              type="checkbox"
+              checked={autoIntegrateAgencyTasks}
+              disabled={!project.supportsConversationChanges}
+              onChange={(event) => {
+                clearSaveError();
+                setAutoIntegrateAgencyTasks(event.target.checked);
+              }}
+            />
+            <span style={toggleCopyStyle}>
+              <span style={toggleTitleStyle}>Tasks de agência</span>
+              <span style={helperStyle}>
+                Integra automaticamente quando a task raiz e toda a cadeia de tasks criadas durante a execução estiverem concluídas.
+              </span>
+            </span>
+          </label>
+          <label style={toggleRowStyle}>
+            <input
+              type="checkbox"
+              checked={autoIntegrateConversations}
+              disabled={!project.supportsConversationChanges}
+              onChange={(event) => {
+                clearSaveError();
+                setAutoIntegrateConversations(event.target.checked);
+              }}
+            />
+            <span style={toggleCopyStyle}>
+              <span style={toggleTitleStyle}>Conversas no workspace</span>
+              <span style={helperStyle}>
+                Mantém o chat no workspace isolado, mas envia cada alteração para o repositório original. O diff continua acumulado desde o commit inicial do workspace.
+              </span>
+            </span>
+          </label>
+        </div>
       </div>
 
       <div style={footerStyle}>

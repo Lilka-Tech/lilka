@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
@@ -268,6 +268,28 @@ describe('CreateTaskUseCase', () => {
       workspaceStrategy: 'inherit',
     });
     expect(captured?.dependsOnTaskId).toBeUndefined();
+  });
+
+  it('does not enable worktrees for the default home project even when explicitly requested', async () => {
+    let captured: Record<string, unknown> | null = null;
+    const useCase = new CreateTaskUseCase(
+      {
+        create: async (data: Record<string, unknown>) => {
+          captured = data;
+          return { id: 't-home', ...data };
+        },
+      } as any,
+      executeStub,
+      agencyServiceStub,
+      stepPrepStub,
+      loggerStub,
+      { initializeTask: async (task: unknown) => task } as any,
+      { findOne: async () => ({ id: 'home-project', localFolderPath: homedir() }) } as any,
+    );
+
+    await useCase.execute({ type: TaskType.RAW, projectId: 'home-project', useWorktree: true, autoStart: false } as any);
+
+    expect(captured?.useWorktree).toBeFalsy();
   });
 
   it('rejects agency tasks without executable steps', async () => {
