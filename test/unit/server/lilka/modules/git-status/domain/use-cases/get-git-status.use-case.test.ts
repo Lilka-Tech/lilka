@@ -5,7 +5,7 @@ import { GetGitStatusUseCase } from '@/server/lilka/git-status/domain/use-cases/
 import { GitStatusPorcelainParser } from '@/server/lilka/git-status/outbound/helpers/git.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 
-const createLogger = () => ({ info: mock(() => {}), error: mock(() => {}) }) as any;
+const createLogger = () => ({ info: mock(() => {}), error: mock(() => {}), debug: mock(() => {}) }) as any;
 
 describe('GitStatusPorcelainParser', () => {
   it('marks ignored porcelain entries without treating them as staged or unstaged', () => {

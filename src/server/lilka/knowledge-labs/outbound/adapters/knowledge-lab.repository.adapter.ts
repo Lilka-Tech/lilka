@@ -37,7 +37,7 @@ export class KnowledgeLabRepositoryAdapter implements KnowledgeLabRepository {
 
   async update(id: UUID, data: DeepPartial<KnowledgeLabEntity>): Promise<KnowledgeLabEntity> {
     await this.findById(id);
-    await this.repository.update(id, data as any);
+    await this.repository.update(id, data as unknown as Record<string, unknown>);
     return this.findById(id);
   }
 

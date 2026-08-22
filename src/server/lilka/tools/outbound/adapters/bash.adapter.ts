@@ -45,7 +45,7 @@ export class BashAdapter {
       if (result.exitCode !== null && result.exitCode !== 0) {
         throw new Error(result.stderr || result.stdout || `Process exited with code ${result.exitCode}`);
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result.stdout;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
@@ -69,7 +69,7 @@ export class BashAdapter {
       if (result.exitCode !== null && result.exitCode !== 0) {
         throw new Error(result.stderr || result.stdout || `Process exited with code ${result.exitCode}`);
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result.stdout;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));

@@ -12,7 +12,7 @@ describe('QueryTasksUseCase', () => {
       },
     };
 
-    const loggerMock = { info: () => {}, warn: () => {}, error: () => {} };
+    const loggerMock = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
 
     const useCase = new QueryTasksUseCase(repositoryMock as any, loggerMock as any);
     const result = await useCase.execute({ status: TaskStatus.PENDING });

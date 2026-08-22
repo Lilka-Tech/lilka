@@ -19,7 +19,7 @@ export class CreateSkillUseCase {
   ) {}
 
   async execute(data: SkillCreateData): Promise<Result<SkillEntity | null>> {
-    this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
+    this.logger.debug(`input=${JSON.stringify({ name: data.name })}`);
     const result = await ResultHelper.execute(async () => {
       const repoData = {
         name: data.name,
@@ -44,7 +44,8 @@ export class CreateSkillUseCase {
       await this.fileSyncService.syncPromptTemplateAndFilesystem(skill.id);
       return await this.skillRepository.findById(skill.id);
     });
-    this.logger.info(result[1] ? `error=${result[1].message}` : 'completed');
+    if (result[1]) this.logger.warn(`error=${result[1].message}`);
+    else this.logger.debug('completed');
     return result;
   }
 }

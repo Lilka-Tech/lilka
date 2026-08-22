@@ -16,7 +16,7 @@ describe('CreateTasksUseCase', () => {
           executedIds.push(id);
         },
       } as any,
-      { info: () => {}, warn: () => {}, error: () => {} } as any,
+      { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
     );
 
     const result = await useCase.execute([{ type: 'raw' }, { type: 'raw' }] as any);
@@ -40,7 +40,7 @@ describe('CreateTasksUseCase', () => {
           executedIds.push(id);
         },
       } as any,
-      { info: () => {}, warn: () => {}, error: () => {} } as any,
+      { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
     );
 
     await useCase.execute([{ type: 'raw' }, { type: 'raw' }] as any);

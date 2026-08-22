@@ -1,9 +1,8 @@
 import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { BrowseCliAdapter } from '../../outbound/adapters/browse-cli.adapter';
+import { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
+import { BrowseCliPort } from '../contracts/browse-cli.port';
 import { BrowseSessionRepository } from '../repositories/browse-session.repository';
-
-const REFRESH_POLL_INTERVAL_MS = 60_000;
 
 @Injectable()
 export class BrowseSessionRefreshService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -12,13 +11,15 @@ export class BrowseSessionRefreshService implements OnApplicationBootstrap, OnAp
 
   constructor(
     private readonly repository: BrowseSessionRepository,
-    private readonly browseCli: BrowseCliAdapter,
+    private readonly browseCli: BrowseCliPort,
+    private readonly env: EnvAdapter,
     @InjectPinoLogger(BrowseSessionRefreshService.name)
     private readonly logger: PinoLogger,
   ) {}
 
   onApplicationBootstrap(): void {
-    this.interval = setInterval(() => void this.tick(), REFRESH_POLL_INTERVAL_MS);
+    if (!this.env.browseSessionRefreshEnabled) return;
+    this.interval = setInterval(() => void this.tick(), this.env.browseSessionRefreshPollIntervalMs);
     this.interval.unref?.();
   }
 

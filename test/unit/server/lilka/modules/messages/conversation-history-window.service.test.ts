@@ -10,7 +10,7 @@ function createService(options: { maxMessages: number; reserveTokens?: number })
       lilkaAiHistoryMaxMessages: options.maxMessages,
       lilkaAiHistoryContextReserveTokens: options.reserveTokens ?? 0,
     } as never,
-    { info: () => undefined } as never,
+    { info: () => undefined, debug: () => undefined } as never,
   );
 }
 

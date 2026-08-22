@@ -6,7 +6,7 @@ import { ManageProjectMemberUseCase } from '@server/api/projects/domain/use-case
 import { RevokeProjectInviteUseCase } from '@server/api/projects/domain/use-cases/revoke-project-invite.use-case';
 import { RotateProjectInviteUseCase } from '@server/api/projects/domain/use-cases/rotate-project-invite.use-case';
 
-const logger = { info: () => undefined } as any;
+const logger = { info: () => undefined, debug: () => undefined } as any;
 const sharedProject = { id: 'project-1', ownerId: 'owner-1', visibility: 'shared' };
 
 describe('Marketplace project sharing v0', () => {

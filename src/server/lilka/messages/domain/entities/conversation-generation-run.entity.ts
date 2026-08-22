@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import type { ConversationGenerationStatus } from '../services/conversation-generation-run.service';
+import type { ConversationGenerationStatus } from '../types/conversation-generation.types';
 
 @Entity()
 export class ConversationGenerationRunEntity {

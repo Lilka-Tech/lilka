@@ -12,9 +12,9 @@ export class ReadSkillCatalogFileUseCase {
   ) {}
 
   async execute(input: ReadSkillCatalogInput): Promise<ReadSkillCatalogOutput> {
-    this.logger.info(`input=${JSON.stringify({ ref: input.ref, path: input.path ?? 'SKILL.md' })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref: input.ref, path: input.path ?? 'SKILL.md' })}`);
     const result = await this.skillCatalogService.read(input);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 }

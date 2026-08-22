@@ -23,6 +23,8 @@ import { WorkspaceSessionGitQueueService } from '../../domain/services/workspace
 @Injectable()
 export class CompositeWorkspaceMembershipCoordinatorSeed implements OnApplicationBootstrap, OnApplicationShutdown {
   static readonly RECONCILE_INTERVAL_MS = 1_000;
+  /** Number of consecutive failures at which a bundle gets a single, loud error log instead of a warn every tick. */
+  static readonly QUARANTINE_LOG_THRESHOLD = 5;
   private timer: ReturnType<typeof setInterval> | null = null;
   private reconciling = false;
 
@@ -80,10 +82,14 @@ export class CompositeWorkspaceMembershipCoordinatorSeed implements OnApplicatio
           const after = refreshed?.activeCompositeRootPath ? await this.countManifestMembers(refreshed.activeCompositeRootPath) : before;
           if (after > before) changed += after - before;
           await this.attachNewMembersToExistingScopes(bundle.id);
+          if (bundle.membershipReconciliationFailureCount > 0) await this.bundles.recordReconciliationSuccess(bundle.id);
         } catch (error) {
-          this.logger.warn(
-            `composite workspace membership reconciliation failed bundleId="${bundle.id}": ${error instanceof Error ? error.message : String(error)}`,
-          );
+          const message = error instanceof Error ? error.message : String(error);
+          await this.bundles.recordReconciliationFailure(bundle.id, message);
+          const failureCount = bundle.membershipReconciliationFailureCount + 1;
+          const logMessage = `composite workspace membership reconciliation failed bundleId="${bundle.id}" failureCount=${failureCount}: ${message}`;
+          if (failureCount === CompositeWorkspaceMembershipCoordinatorSeed.QUARANTINE_LOG_THRESHOLD) this.logger.error(logMessage);
+          else this.logger.warn(logMessage);
         }
       }
       return changed;

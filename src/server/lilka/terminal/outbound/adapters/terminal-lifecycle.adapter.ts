@@ -11,10 +11,10 @@ export class TerminalLifecycleAdapter implements OnModuleDestroy {
   ) {}
 
   onModuleDestroy(): void {
-    this.logger.info(`input=`);
+    this.logger.debug(`input=`);
     try {
       this.terminalSessionService.destroyAll();
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.error(`error=${error.message}`);

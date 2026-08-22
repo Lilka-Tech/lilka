@@ -33,24 +33,24 @@ export class SkillRepositoryAdapter implements SkillRepository {
     this.logger.info('input={}');
     const skills = await this.repo.find({ relations: ['group'] });
     const result = await this.hydrateFilesForMany(skills);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findById(id: string): Promise<SkillWithFiles | null> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const skill = await this.repo.findOne({ where: { id }, relations: ['group'] });
     const result = skill ? await this.hydrateFiles(skill) : null;
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findByIds(ids: string[]): Promise<SkillWithFiles[]> {
-    this.logger.info(`input=${JSON.stringify(ids)}`);
+    this.logger.debug(`input=${JSON.stringify(ids)}`);
     if (ids.length === 0) return [];
     const skills = await this.repo.find({ where: { id: In(ids) }, relations: ['group'] });
     const result = await this.hydrateFilesForMany(skills);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
@@ -60,23 +60,23 @@ export class SkillRepositoryAdapter implements SkillRepository {
   }
 
   async findByName(name: string): Promise<SkillWithFiles | null> {
-    this.logger.info(`input=${name}`);
+    this.logger.debug(`input=${name}`);
     const skill = await this.repo.findOne({ where: { name }, relations: ['group'] });
     const result = skill ? await this.hydrateFiles(skill) : null;
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async create(data: z.infer<typeof SkillDto.CreateInput>) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const skill = this.repo.create(data);
     const result = this.repo.save(skill);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async update(data: SkillUpdateData) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const { id, name, description, groupId, promptTemplate } = data;
     const fields: Record<string, unknown> = {};
     if (name !== undefined) fields.name = name;
@@ -85,28 +85,28 @@ export class SkillRepositoryAdapter implements SkillRepository {
     if (promptTemplate !== undefined) fields.promptTemplate = promptTemplate;
     await this.repo.update(id, fields);
     const result = await this.findById(id);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   delete(id: string): Promise<DeleteResult> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = this.repo.delete(id as string);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findByIdWithGroup(id: string): Promise<SkillEntity | null> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = await this.repo.findOne({ where: { id }, relations: ['group'] });
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 
   async findFilesBySkillId(skillId: string): Promise<SkillFileEntity[]> {
-    this.logger.info(`input=${skillId}`);
+    this.logger.debug(`input=${skillId}`);
     const result = SkillFilePathPolicy.filterSkillFiles(await this.fileRepo.find({ where: { skill: { id: skillId } } }));
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 }

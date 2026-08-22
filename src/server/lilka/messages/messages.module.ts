@@ -20,6 +20,7 @@ import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.m
 import { WorkspaceLineagesModule } from '@/server/lilka/workspace-lineages/workspace-lineages.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
+import { AcpStreamPort } from './domain/contracts/acp-stream.port';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
@@ -58,7 +59,6 @@ import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-c
 import { GenerateTaskStepMessageUseCase } from './domain/use-cases/generate-task-step-message.use-case';
 import { PrepareConversationContextUseCase } from './domain/use-cases/prepare-conversation-context.use-case';
 import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
-
 import { MessageRouter } from './inbound/routers/message.router';
 import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
 import { AcpStreamAdapter } from './outbound/adapters/acp-stream.adapter';
@@ -110,6 +110,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: ConversationGenerationRunRepository, useClass: ConversationGenerationRunRepositoryAdapter },
     AcpProcessManager,
     AcpStreamAdapter,
+    { provide: AcpStreamPort, useExisting: AcpStreamAdapter },
     GenerateConversationStreamUseCase,
     GenerateTaskStepMessageUseCase,
     PrepareConversationContextUseCase,

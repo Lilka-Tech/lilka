@@ -4,7 +4,7 @@ import { QueryMcpsUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcp
 describe('QueryMcpsUseCase', () => {
   it('queries all MCPs', async () => {
     const useCase = new QueryMcpsUseCase(
-      { info: () => {} } as any,
+      { info: () => {}, debug: () => {} } as any,
       {
         findAll: async () => [],
       } as any,

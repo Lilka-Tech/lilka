@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { ChangeScopeOwnerKind } from '../enums/change-scope.enum';
+import { ChangeScopeOwnerKind, ChangeScopeStatus } from '../enums/change-scope.enum';
 import { ChangeScopeRepository } from '../repositories/change-scope.repository';
 import { ChangeScopeEventRepository } from '../repositories/change-scope-event.repository';
 import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-repository.repository';
@@ -92,6 +92,7 @@ export class ProjectChangeIndexService {
           lastMeaningfulActivityAt: scope.lastMeaningfulActivityAt ?? scope.updatedAt,
           integrationEligibleAt: scope.integrationEligibleAt ?? null,
           updatedAt: scope.updatedAt,
+          readOnly: scope.status === ChangeScopeStatus.INTEGRATED,
         };
       }),
     );
@@ -106,8 +107,9 @@ export class ProjectChangeIndexService {
   async queryScopeDiff(scopeId: string) {
     const scope = await this.scopes.findById(scopeId);
     if (!scope) throw new Error(`Change scope ${scopeId} not found.`);
+    const effectiveSnapshotId = scope.status === ChangeScopeStatus.INTEGRATED ? scope.integratedSnapshotId : scope.latestSnapshotId;
     const [snapshot, repositoryScopes] = await Promise.all([
-      scope.latestSnapshotId ? this.snapshots.findById(scope.latestSnapshotId) : this.snapshots.findLatestByScopeId(scopeId),
+      effectiveSnapshotId ? this.snapshots.findById(effectiveSnapshotId) : this.snapshots.findLatestByScopeId(scopeId),
       this.scopeRepositories.findByScopeId(scopeId),
     ]);
     const repositories = await Promise.all(
@@ -145,6 +147,7 @@ export class ProjectChangeIndexService {
       pendingFeedback: scope.pendingFeedback,
       changes: repositories.length ? repositories.flatMap((repository) => repository.changes) : (snapshot?.changes ?? []),
       repositories,
+      readOnly: scope.status === ChangeScopeStatus.INTEGRATED,
     };
   }
 }

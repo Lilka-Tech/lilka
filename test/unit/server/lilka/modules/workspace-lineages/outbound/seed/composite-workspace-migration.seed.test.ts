@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
 import {
   COMPOSITE_WORKSPACE_LEGACY_MODE_MIGRATION_ID,
+  COMPOSITE_WORKSPACE_MEMBERSHIP_BACKOFF_MIGRATION_ID,
   COMPOSITE_WORKSPACE_MIGRATION_ID,
   CompositeWorkspaceMigrationSeed,
 } from '@/server/lilka/workspace-lineages/outbound/seed/composite-workspace-migration.seed';
@@ -42,9 +43,11 @@ describe('CompositeWorkspaceMigrationSeed', () => {
       await seed.onApplicationBootstrap();
       await seed.onApplicationBootstrap();
 
-      const bundles = (await dataSource.query('SELECT id, rootConversationId, sourceRootPath, status, schemaVersion FROM workspace_bundle_entity')) as Array<
-        Record<string, unknown>
-      >;
+      const bundles = (await dataSource.query(
+        `SELECT id, rootConversationId, sourceRootPath, status, schemaVersion,
+          membershipReconciliationFailureCount, membershipReconciliationBackoffUntil
+        FROM workspace_bundle_entity`,
+      )) as Array<Record<string, unknown>>;
       const lineage = (await dataSource.query('SELECT workspaceBundleId, repositoryRelativePath, repositoryId FROM workspace_lineage_entity WHERE id = ?', [
         'lineage-1',
       ])) as Array<Record<string, unknown>>;
@@ -60,7 +63,17 @@ describe('CompositeWorkspaceMigrationSeed', () => {
         revisionSetId: string;
       }>;
 
-      expect(bundles).toEqual([{ id: 'lineage-1', rootConversationId: 'conversation-1', sourceRootPath: '/project/repo', status: 'active', schemaVersion: 0 }]);
+      expect(bundles).toEqual([
+        {
+          id: 'lineage-1',
+          rootConversationId: 'conversation-1',
+          sourceRootPath: '/project/repo',
+          status: 'active',
+          schemaVersion: 0,
+          membershipReconciliationFailureCount: 0,
+          membershipReconciliationBackoffUntil: null,
+        },
+      ]);
       expect(lineage).toEqual([{ workspaceBundleId: 'lineage-1', repositoryRelativePath: '.', repositoryId: 'lineage-1' }]);
       expect(references.flatMap((rows) => rows.map((row) => row.workspaceBundleId))).toEqual(['lineage-1', 'lineage-1', 'lineage-1']);
       expect(revisionSets).toEqual([
@@ -80,7 +93,11 @@ describe('CompositeWorkspaceMigrationSeed', () => {
         id, taskId, attempt, executionAttemptId, lineageId, executionStatus, createdAt
       ) VALUES ('revision-2', 'task-1', 1, 'execution-1', 'lineage-2', 'completed', CURRENT_TIMESTAMP)`);
       const markers = (await dataSource.query('SELECT id FROM lilka_schema_migration')) as Array<{ id: string }>;
-      expect(markers).toEqual([{ id: COMPOSITE_WORKSPACE_MIGRATION_ID }, { id: COMPOSITE_WORKSPACE_LEGACY_MODE_MIGRATION_ID }]);
+      expect(markers).toEqual([
+        { id: COMPOSITE_WORKSPACE_MIGRATION_ID },
+        { id: COMPOSITE_WORKSPACE_LEGACY_MODE_MIGRATION_ID },
+        { id: COMPOSITE_WORKSPACE_MEMBERSHIP_BACKOFF_MIGRATION_ID },
+      ]);
     } finally {
       await dataSource.destroy();
     }

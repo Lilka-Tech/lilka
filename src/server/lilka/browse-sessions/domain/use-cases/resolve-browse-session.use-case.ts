@@ -12,11 +12,11 @@ export class ResolveBrowseSessionUseCase {
   ) {}
 
   async execute(input: { sessionId?: string | null; context?: BrowseSessionContext | null }) {
-    this.logger.info(`input=${JSON.stringify({ sessionId: input.sessionId, context: input.context })}`);
+    this.logger.debug(`input=${JSON.stringify({ sessionId: input.sessionId, context: input.context })}`);
     if (input.sessionId) {
       const session = await this.repository.findById(input.sessionId);
       if (!session) throw new Error(`Browse session "${input.sessionId}" not found`);
-      this.logger.info(`completed id=${session.id}`);
+      this.logger.debug(`completed id=${session.id}`);
       return session;
     }
 
@@ -31,7 +31,7 @@ export class ResolveBrowseSessionUseCase {
     for (const candidate of candidates) {
       const session = await this.repository.findDefault(candidate);
       if (session) {
-        this.logger.info(`completed id=${session.id}`);
+        this.logger.debug(`completed id=${session.id}`);
         return session;
       }
     }

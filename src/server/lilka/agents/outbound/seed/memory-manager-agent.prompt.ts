@@ -1,4 +1,6 @@
-export const MEMORY_MANAGER_PROMPT_VERSION = '2026-08-21.codex-project-memory.v1';
+import { MEMORY_MANAGER_PROMPT_VERSION } from '@/server/lilka/memories/domain/constants/memory-prompt-version';
+
+export { MEMORY_MANAGER_PROMPT_VERSION } from '@/server/lilka/memories/domain/constants/memory-prompt-version';
 
 export const PROJECT_MEMORY_CURATION_POLICY = `## Canonical project-memory curation policy
 

@@ -36,7 +36,7 @@ export class SkillCatalogService {
   ) {}
 
   async search(input: SearchSkillCatalogInput): Promise<SkillCatalogResult[]> {
-    this.logger.info(`input=${JSON.stringify({ query: input.query, sources: input.sources, limit: input.limit })}`);
+    this.logger.debug(`input=${JSON.stringify({ query: input.query, sources: input.sources, limit: input.limit })}`);
     const selectedSources = new Set<SkillCatalogSource>(input.sources ?? this.sources.map((source) => source.source));
     const results = await Promise.all(
       this.sources
@@ -44,21 +44,21 @@ export class SkillCatalogService {
         .map((source) => source.search({ query: input.query, limit: input.limit, includeFiles: input.include_files })),
     );
     const deduped = this.dedupe(results.flat()).slice(0, input.limit);
-    this.logger.info(`completed count=${deduped.length}`);
+    this.logger.debug(`completed count=${deduped.length}`);
     return deduped;
   }
 
   async install(input: { ref: string }): Promise<InstallCatalogSkillOutput> {
-    this.logger.info(`input=${JSON.stringify({ ref: input.ref })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref: input.ref })}`);
     const skillId = await this.ensureInstalled(input.ref);
-    this.logger.info(`completed skillId=${skillId ?? '<none>'}`);
+    this.logger.debug(`completed skillId=${skillId ?? '<none>'}`);
     return { success: Boolean(skillId), skillId };
   }
 
   async read(input: ReadSkillCatalogInput): Promise<ReadSkillCatalogOutput> {
     const path = input.path?.trim() || 'SKILL.md';
     this.assertReadablePath(path);
-    this.logger.info(`input=${JSON.stringify({ ref: input.ref, path })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref: input.ref, path })}`);
     const skillId = await this.ensureInstalled(input.ref);
     if (!skillId) throw new Error(`Skill not found for ref "${input.ref}"`);
     const [foundSkill, queryError] = await this.querySkillByIdUseCase.execute(skillId);
@@ -68,7 +68,7 @@ export class SkillCatalogService {
     const file = skill.files?.find((item) => item.path === path);
     if (!file) throw new Error(`Skill file "${path}" not found. Pass a valid path returned by search_skills when reading files other than SKILL.md.`);
     const scripts = this.parseScripts(skill.files ?? []);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return {
       name: skill.name,
       path: file.path,
@@ -78,11 +78,11 @@ export class SkillCatalogService {
   }
 
   async executeScript(input: ExecuteSkillCatalogScriptInput): Promise<{ stdout: string; stderr: string }> {
-    this.logger.info(`input=${JSON.stringify({ ref: input.ref, scriptName: input.scriptName })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref: input.ref, scriptName: input.scriptName })}`);
     const skillId = await this.ensureInstalled(input.ref);
     if (!skillId) throw new Error(`Skill not found for ref "${input.ref}"`);
     const result = await this.executeSkillScriptUseCase.execute(skillId, input.scriptName, input.args);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 

@@ -271,7 +271,7 @@ describe('ToolDiscoveryService', () => {
 
       await service.execute('file_read', { path: '/secret/project.txt', token: 'sk-supersecretvalue123456' }, allPermissions);
 
-      const infoLogs = (logger.info.mock.calls as unknown[][]).map((call) => String(call[0])).join('\n');
+      const infoLogs = (logger.debug.mock.calls as unknown[][]).map((call) => String(call[0])).join('\n');
       expect(infoLogs).toContain('path:string');
       expect(infoLogs).toContain('token:<redacted>');
       expect(infoLogs).not.toContain('/secret/project.txt');
@@ -575,7 +575,7 @@ describe('ToolDiscoveryService', () => {
 
       await service.executeMcp('fetch_fetch', { url: 'https://example.com/private', authorization: 'Bearer abcdefghijklmnopqrstuvwxyz' }, ['fetch']);
 
-      const infoLogs = (logger.info.mock.calls as unknown[][]).map((call) => String(call[0])).join('\n');
+      const infoLogs = (logger.debug.mock.calls as unknown[][]).map((call) => String(call[0])).join('\n');
       expect(infoLogs).toContain('url:string');
       expect(infoLogs).toContain('authorization:<redacted>');
       expect(infoLogs).not.toContain('https://example.com/private');

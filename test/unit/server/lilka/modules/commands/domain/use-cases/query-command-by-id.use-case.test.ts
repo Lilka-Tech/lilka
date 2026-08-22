@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { QueryCommandByIdUseCase } from '@/server/lilka/commands/domain/use-cases/query-command-by-id.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
 
-const loggerStub = { info: () => {} } as any;
+const loggerStub = { info: () => {}, debug: () => {} } as any;
 const commandId = '00000000-0000-0000-0000-000000000203' as UUID;
 const missingCommandId = '00000000-0000-0000-0000-000000000204' as UUID;
 const projectId = '00000000-0000-0000-0000-000000000403' as UUID;

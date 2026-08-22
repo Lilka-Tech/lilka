@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 
-const loggerStub = { info: () => {}, error: () => {} } as any;
+const loggerStub = { info: () => {}, error: () => {}, debug: () => {} } as any;
 
 describe('QueryTriggersUseCase', () => {
   it('returns all triggers from repository', async () => {

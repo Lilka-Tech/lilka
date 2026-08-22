@@ -25,7 +25,7 @@ export class DiscoveryToolSetBuilder {
   ) {}
 
   build(permittedNames: string[], permittedMcpNames: string[] = [], options: DiscoveryToolSetBuildOptions = {}): ToolSet {
-    this.logger.info(`input=permittedNames.length=${permittedNames.length}, permittedMcpNames.length=${permittedMcpNames.length}`);
+    this.logger.debug(`input=permittedNames.length=${permittedNames.length}, permittedMcpNames.length=${permittedMcpNames.length}`);
     const tools: ToolSet = {};
     const { abortSignal, permittedSkillRefs = [], attachedSkills, subagentDiscovery } = options;
     const toolExecutionMode = options.toolExecutionMode ?? ToolExecutionMode.SYNC;

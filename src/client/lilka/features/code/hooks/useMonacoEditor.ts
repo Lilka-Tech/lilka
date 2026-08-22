@@ -63,7 +63,7 @@ function toVirtualUri(path: string): monaco.Uri {
   return monaco.Uri.file(path);
 }
 
-function defineLilkaMonacoTheme(mode: WorkbenchThemeMode): void {
+export function defineLilkaMonacoTheme(mode: WorkbenchThemeMode): void {
   const colors = readWorkbenchThemeSnapshot(mode);
   const accentSelection = monacoColorWithAlpha(colors.accent, 0.28, mode === 'light' ? '#8f46c738' : '#bd93f942');
   const accentHighlight = monacoColorWithAlpha(colors.accent, 0.16, mode === 'light' ? '#8f46c724' : '#bd93f929');

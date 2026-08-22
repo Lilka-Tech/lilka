@@ -2,23 +2,9 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import { ToolRepository } from '../repositories/tool.repository';
-import type { ToolDefinition } from '../types/tool.types';
+import { isToolPermissionSelectable } from './capability-permission-policy.helpers';
 
-export const NON_SELECTABLE_TOOL_NAMES = new Set([
-  'search_tools',
-  'execute_tool',
-  'find_mcp',
-  'execute_mcp',
-  'search_skills',
-  'read_skill',
-  'execute_skill_script',
-  'check_process',
-  'await_process',
-]);
-
-export function isToolPermissionSelectable(entityExists: boolean, definition: ToolDefinition | undefined): boolean {
-  return entityExists && Boolean(definition) && definition?.dbSource !== 'instruction' && !NON_SELECTABLE_TOOL_NAMES.has(definition?.name ?? '');
-}
+export { isToolPermissionSelectable, NON_SELECTABLE_TOOL_NAMES } from './capability-permission-policy.helpers';
 
 type PermissionInput = { kind?: ToolCallPermissionKind; toolId?: string | null };
 

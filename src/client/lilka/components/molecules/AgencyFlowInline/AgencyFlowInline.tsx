@@ -102,11 +102,7 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
         : 'aguardando início';
 
   return (
-    <div
-      role="group"
-      aria-label={`Fluxo da agência ${normalizedAgencyName}: ${hasAgents ? agencyStatus : 'sem agentes configurados'}`}
-      style={agencyFlowShellStyle}
-    >
+    <fieldset aria-label={`Fluxo da agência ${normalizedAgencyName}: ${hasAgents ? agencyStatus : 'sem agentes configurados'}`} style={agencyFlowShellStyle}>
       <Icon name="Agency" size="sm" style={{ color: 'var(--lk-accent)', flex: '0 0 auto' }} />
       <span style={agencyNameStyle} title={normalizedAgencyName}>
         {normalizedAgencyName}
@@ -178,6 +174,6 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
           {metrics.duration}
         </div>
       )}
-    </div>
+    </fieldset>
   );
 }

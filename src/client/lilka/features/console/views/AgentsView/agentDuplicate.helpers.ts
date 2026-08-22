@@ -1,0 +1,70 @@
+interface AgentSource {
+  id: string;
+  name: string;
+  description?: string;
+  systemPrompt?: string;
+  toolUseMode?: string;
+  skillUseMode?: string;
+  mcpUseMode?: string;
+  reasoningEffort?: number;
+  capabilityBindings?: Array<{
+    id: string;
+    agentId: string;
+    sourceKind: string;
+    localSkillId?: string;
+    localMcpId?: string;
+  }>;
+  toolCallPermissions?: Array<{ kind: string; toolId: string }>;
+  model?: { id: string } | null;
+  temperature?: number;
+  maxTokens?: number;
+  topP?: number;
+  presencePenalty?: number;
+  frequencyPenalty?: number;
+}
+
+interface AgentDuplicateInput {
+  name: string;
+  description?: string;
+  systemPrompt?: string;
+  toolUseMode?: string;
+  skillUseMode?: string;
+  mcpUseMode?: string;
+  reasoningEffort?: number;
+  capabilityBindings?: Array<{
+    sourceKind: string;
+    localSkillId?: string;
+    localMcpId?: string;
+  }>;
+  toolCallPermissions?: Array<{ kind: string; toolId: string }>;
+  modelId?: string;
+  temperature?: number;
+  maxTokens?: number;
+  topP?: number;
+  presencePenalty?: number;
+  frequencyPenalty?: number;
+}
+
+export function buildAgentDuplicateInput(agent: AgentSource): AgentDuplicateInput {
+  return {
+    name: `${agent.name} (cópia)`,
+    description: agent.description,
+    systemPrompt: agent.systemPrompt,
+    toolUseMode: agent.toolUseMode,
+    skillUseMode: agent.skillUseMode,
+    mcpUseMode: agent.mcpUseMode,
+    reasoningEffort: agent.reasoningEffort,
+    capabilityBindings: agent.capabilityBindings?.map(({ sourceKind, localSkillId, localMcpId }) => ({
+      sourceKind,
+      localSkillId,
+      localMcpId,
+    })),
+    toolCallPermissions: agent.toolCallPermissions,
+    modelId: agent.model?.id,
+    temperature: agent.temperature,
+    maxTokens: agent.maxTokens,
+    topP: agent.topP,
+    presencePenalty: agent.presencePenalty,
+    frequencyPenalty: agent.frequencyPenalty,
+  };
+}

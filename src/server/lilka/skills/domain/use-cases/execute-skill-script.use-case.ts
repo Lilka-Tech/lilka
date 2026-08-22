@@ -11,10 +11,10 @@ export class ExecuteSkillScriptUseCase {
   ) {}
 
   async execute(skillId: string, scriptName: string, args: Record<string, string>): Promise<{ stdout: string; stderr: string }> {
-    this.logger.info(`input=${JSON.stringify({ skillId, scriptName })}`);
+    this.logger.debug(`input=${JSON.stringify({ skillId, scriptName })}`);
     try {
       const result = await this.skillScriptService.executeScript(skillId, scriptName, args);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

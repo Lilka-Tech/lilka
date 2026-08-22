@@ -21,8 +21,8 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AcpPermittedMcp } from '../../outbound/adapters/acp-stream.adapter';
-import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
+import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
+import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
@@ -96,7 +96,7 @@ export class GenerateTaskStepMessageUseCase {
   constructor(
     private readonly userPromptParser: UserPromptParserService,
     private readonly aiContract: AiContract,
-    private readonly acpStream: AcpStreamAdapter,
+    private readonly acpStream: AcpStreamPort,
     private readonly userSettingsService: UserSettingsContract,
     private readonly messagesRepository: MessagesRepository,
     private readonly agentService: AgentContract,
@@ -193,7 +193,7 @@ export class GenerateTaskStepMessageUseCase {
       })}`,
     );
 
-    let resultStream: ReturnType<AiContract['generateStream']> | undefined;
+    let resultStream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult | undefined, unknown> | undefined;
     let partialText = '';
     const partialStreamParts: StoredStreamPart[] = [];
     const journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null } = { call: null, buffer: null };
@@ -623,7 +623,7 @@ export class GenerateTaskStepMessageUseCase {
       }
 
       const generation = await this.streamCollector.collect(
-        resultStream,
+        resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
         (chunk) => {
           journalState.buffer?.append(chunk);
           if (chunk.type !== 'text-delta') partialStreamParts.push(chunk as StoredStreamPart);

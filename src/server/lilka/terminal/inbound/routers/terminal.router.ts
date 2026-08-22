@@ -37,16 +37,16 @@ export class TerminalRouter {
   async listSessions() {
     this.logger.info('input={}');
     const sessions = this.listTerminalSessionsUseCase.execute();
-    this.logger.info(`completed count=${sessions.length}`);
+    this.logger.debug(`completed count=${sessions.length}`);
     return sessions;
   }
 
   @Mutation({ input: CreateTerminalInput, output: TerminalSessionResponseSchema })
   async createSession(@Input() data: { cols: number; rows: number; cwd: string }) {
-    this.logger.info(`input=${JSON.stringify({ cols: data.cols, rows: data.rows, cwd: data.cwd })}`);
+    this.logger.debug(`input=${JSON.stringify({ cols: data.cols, rows: data.rows, cwd: data.cwd })}`);
 
     const session = await this.createTerminalSessionUseCase.execute(data);
-    this.logger.info(`completed id=${session.id}`);
+    this.logger.debug(`completed id=${session.id}`);
     return session;
   }
 
@@ -79,10 +79,10 @@ export class TerminalRouter {
 
   @Subscription({ input: TerminalSubscribeInput, output: TerminalDataResponseSchema })
   async *subscribe(@Input() data: { sessionId: string }, @Options() options: ProcedureOptions) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       yield* this.subscribeTerminalOutputUseCase.execute(data.sessionId, options.signal);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
@@ -94,7 +94,7 @@ export class TerminalRouter {
     this.logger.info('input={}');
     try {
       yield* this.subscribeTerminalSessionsUseCase.execute(options.signal);
-      this.logger.info('completed');
+      this.logger.debug('completed');
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

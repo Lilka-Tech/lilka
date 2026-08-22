@@ -31,7 +31,7 @@ export class KnowledgeArtifactRepositoryAdapter implements KnowledgeArtifactRepo
 
   async update(id: UUID, data: DeepPartial<KnowledgeArtifactEntity>): Promise<KnowledgeArtifactEntity> {
     await this.findById(id);
-    await this.repository.update(id, data as any);
+    await this.repository.update(id, data as unknown as Record<string, unknown>);
     return this.findById(id);
   }
 

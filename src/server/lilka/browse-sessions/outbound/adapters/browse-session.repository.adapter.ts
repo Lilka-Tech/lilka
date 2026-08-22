@@ -16,30 +16,30 @@ export class BrowseSessionRepositoryAdapter implements BrowseSessionRepository {
   ) {}
 
   async findAll(query?: BrowseSessionQuery): Promise<BrowseSessionEntity[]> {
-    this.logger.info(`input=${JSON.stringify(query ?? {})}`);
+    this.logger.debug(`input=${JSON.stringify(query ?? {})}`);
     const result = await this.repo.find({ where: this.toWhere(query), order: { updatedAt: 'DESC' } });
-    this.logger.info(`completed count=${result.length}`);
+    this.logger.debug(`completed count=${result.length}`);
     return result;
   }
 
   async findById(id: string): Promise<BrowseSessionEntity | null> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = await this.repo.findOne({ where: { id } });
-    this.logger.info(`completed found=${Boolean(result)}`);
+    this.logger.debug(`completed found=${Boolean(result)}`);
     return result;
   }
 
   async findDefault(query: BrowseSessionQuery): Promise<BrowseSessionEntity | null> {
-    this.logger.info(`input=${JSON.stringify(query)}`);
+    this.logger.debug(`input=${JSON.stringify(query)}`);
     const where = this.toWhere(query);
     where.defaultForScope = true;
     const result = await this.repo.findOne({ where, order: { updatedAt: 'DESC' } });
-    this.logger.info(`completed found=${Boolean(result)}`);
+    this.logger.debug(`completed found=${Boolean(result)}`);
     return result;
   }
 
   async findRefreshable(now: Date): Promise<BrowseSessionEntity[]> {
-    this.logger.info(`input=${now.toISOString()}`);
+    this.logger.debug(`input=${now.toISOString()}`);
     const result = await this.repo.find({
       where: [
         { refreshEnabled: true, status: 'active', lastRefreshAt: LessThanOrEqual(now) },
@@ -49,12 +49,12 @@ export class BrowseSessionRepositoryAdapter implements BrowseSessionRepository {
       ],
       order: { updatedAt: 'ASC' },
     });
-    this.logger.info(`completed count=${result.length}`);
+    this.logger.debug(`completed count=${result.length}`);
     return result.filter((session) => this.isDue(session, now));
   }
 
   async create(input: CreateBrowseSessionInput & { cliSessionName: string }): Promise<BrowseSessionEntity> {
-    this.logger.info(`input=${JSON.stringify({ name: input.name, scope: input.scope, target: input.target })}`);
+    this.logger.debug(`input=${JSON.stringify({ name: input.name, scope: input.scope, target: input.target })}`);
     if (input.defaultForScope) await this.clearDefaultForScope(input);
     const entity = this.repo.create({
       name: input.name,
@@ -75,12 +75,12 @@ export class BrowseSessionRepositoryAdapter implements BrowseSessionRepository {
       },
     });
     const result = await this.repo.save(entity);
-    this.logger.info(`completed id=${result.id}`);
+    this.logger.debug(`completed id=${result.id}`);
     return result;
   }
 
   async update(input: UpdateBrowseSessionInput): Promise<BrowseSessionEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id: input.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: input.id })}`);
     const { id, ...fields } = input;
     const current = input.defaultForScope ? await this.findById(id) : null;
     if (current) await this.clearDefaultForScope(current);
@@ -90,12 +90,12 @@ export class BrowseSessionRepositoryAdapter implements BrowseSessionRepository {
     }
     if (Object.keys(clean).length > 0) await this.repo.update(id, clean);
     const result = await this.findById(id);
-    this.logger.info(`completed found=${Boolean(result)}`);
+    this.logger.debug(`completed found=${Boolean(result)}`);
     return result;
   }
 
   async clearDefaultForScope(input: Pick<CreateBrowseSessionInput, 'scope' | 'projectId' | 'agencyId' | 'agentId'>): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ scope: input.scope, projectId: input.projectId, agencyId: input.agencyId, agentId: input.agentId })}`);
+    this.logger.debug(`input=${JSON.stringify({ scope: input.scope, projectId: input.projectId, agencyId: input.agencyId, agentId: input.agentId })}`);
     const where = this.toWhere({
       scope: input.scope,
       projectId: input.scope === 'project' ? (input.projectId ?? null) : undefined,
@@ -103,7 +103,7 @@ export class BrowseSessionRepositoryAdapter implements BrowseSessionRepository {
       agentId: input.scope === 'agent' ? (input.agentId ?? null) : undefined,
     });
     await this.repo.update(where, { defaultForScope: false });
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   private toWhere(query?: BrowseSessionQuery): FindOptionsWhere<BrowseSessionEntity> {

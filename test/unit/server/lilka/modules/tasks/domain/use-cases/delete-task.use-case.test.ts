@@ -19,7 +19,7 @@ describe('DeleteTaskUseCase', () => {
           return null;
         },
       } as any,
-      { info: () => {}, warn: () => {}, error: () => {} } as any,
+      { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
     );
 
     const result = await useCase.execute('t-1');

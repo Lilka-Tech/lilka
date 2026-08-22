@@ -31,7 +31,40 @@ function session(partial: Partial<BrowseSessionEntity> = {}): BrowseSessionEntit
   };
 }
 
+const envMock = { browseSessionRefreshEnabled: false, browseSessionRefreshPollIntervalMs: 60_000 };
+
 describe('BrowseSessionRefreshService', () => {
+  it('does not schedule polling when refresh is disabled', () => {
+    const repository = { findRefreshable: mock(), findById: mock(), update: mock() };
+    const browseCli = { open: mock(), get: mock() };
+    const service = new BrowseSessionRefreshService(
+      repository as any,
+      browseCli as any,
+      { browseSessionRefreshEnabled: false, browseSessionRefreshPollIntervalMs: 60_000 } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    service.onApplicationBootstrap();
+
+    expect((service as any).interval).toBeNull();
+  });
+
+  it('schedules polling at the configured interval when refresh is enabled', () => {
+    const repository = { findRefreshable: mock(), findById: mock(), update: mock() };
+    const browseCli = { open: mock(), get: mock() };
+    const service = new BrowseSessionRefreshService(
+      repository as any,
+      browseCli as any,
+      { browseSessionRefreshEnabled: true, browseSessionRefreshPollIntervalMs: 5_000 } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    service.onApplicationBootstrap();
+
+    expect((service as any).interval).not.toBeNull();
+    service.onApplicationShutdown();
+  });
+
   it('refreshes active opt-in sessions through browse open', async () => {
     const item = session();
     const repository = {
@@ -43,7 +76,7 @@ describe('BrowseSessionRefreshService', () => {
       open: mock(async () => ({ stdout: '', stderr: '', exitCode: 0, signal: null, command: 'browse open' })),
       get: mock(async () => ({ stdout: 'Gmail', stderr: '', exitCode: 0, signal: null, command: 'browse get title' })),
     };
-    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, envMock as any, createPinoLoggerMock() as any);
 
     await service.tick(new Date());
 
@@ -62,7 +95,7 @@ describe('BrowseSessionRefreshService', () => {
       open: mock(),
       get: mock(),
     };
-    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, envMock as any, createPinoLoggerMock() as any);
 
     await service.tick(new Date());
 
@@ -79,7 +112,7 @@ describe('BrowseSessionRefreshService', () => {
         update: mock(),
       };
       const browseCli = { open: mock(), get: mock() };
-      const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+      const service = new BrowseSessionRefreshService(repository as any, browseCli as any, envMock as any, createPinoLoggerMock() as any);
 
       await service.tick(new Date());
 
@@ -97,7 +130,7 @@ describe('BrowseSessionRefreshService', () => {
       update: mock(),
     };
     const browseCli = { open: mock(), get: mock() };
-    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, envMock as any, createPinoLoggerMock() as any);
 
     await service.tick(new Date());
 
@@ -116,7 +149,7 @@ describe('BrowseSessionRefreshService', () => {
       open: mock(async () => ({ stdout: '', stderr: '', exitCode: 0, signal: null, command: 'browse open' })),
       get: mock(),
     };
-    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, envMock as any, createPinoLoggerMock() as any);
 
     await service.tick(new Date());
 
@@ -135,7 +168,7 @@ describe('BrowseSessionRefreshService', () => {
       open: mock(),
       get: mock(async () => ({ stdout: 'Gmail', stderr: '', exitCode: 0, signal: null, command: 'browse get title' })),
     };
-    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, envMock as any, createPinoLoggerMock() as any);
 
     await service.tick(new Date());
 
@@ -156,7 +189,7 @@ describe('BrowseSessionRefreshService', () => {
       }),
       get: mock(),
     };
-    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, createPinoLoggerMock() as any);
+    const service = new BrowseSessionRefreshService(repository as any, browseCli as any, envMock as any, createPinoLoggerMock() as any);
 
     await service.tick(new Date());
 

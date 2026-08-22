@@ -3,7 +3,7 @@ import { ApiAccessTokenService } from '@/server/api/auth/domain/services/api-acc
 import { RefreshAuthSessionUseCase } from '@/server/api/auth/domain/use-cases/refresh-auth-session.use-case';
 import { SignInWithGoogleUseCase } from '@/server/api/auth/domain/use-cases/sign-in-with-google.use-case';
 
-const logger = { info: () => undefined, warn: () => undefined } as any;
+const logger = { info: () => undefined, warn: () => undefined, debug: () => undefined } as any;
 
 describe('Auth session use-cases', () => {
   it('issues API session after Google sign-in', async () => {

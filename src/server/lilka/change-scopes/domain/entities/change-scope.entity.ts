@@ -4,7 +4,8 @@ import { ChangeScopeFreshness, ChangeScopeOwnerKind, ChangeScopeStatus } from '.
 @Entity()
 @Index(['projectId', 'status'])
 @Index(['taskId'], { unique: true, where: 'taskId IS NOT NULL' })
-@Index(['generationRunId'], { unique: true, where: 'generationRunId IS NOT NULL' })
+@Index(['generationRunId'], { where: 'generationRunId IS NOT NULL' })
+@Index(['conversationId'], { where: 'conversationId IS NOT NULL' })
 export class ChangeScopeEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

@@ -50,11 +50,11 @@ export class StepRouter {
     output: StepPagedListResponseSchema,
   })
   async querySteps() {
-    this.logger.info(`input={}`);
+    this.logger.debug(`input={}`);
     try {
       const result = await this.queryStepsUseCase.execute();
       const response = toStepPagedListResponse(result);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return response;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -67,11 +67,11 @@ export class StepRouter {
     output: StepResponseSchema.nullable(),
   })
   async queryStepById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const step = await this.queryStepByIdUseCase.execute(id);
       const result = step ? toStepResponse(step) : null;
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -84,11 +84,11 @@ export class StepRouter {
     output: z.any().nullable().optional(),
   })
   async getExecutionContext(@Input() input: { stepId: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     try {
       const step = await this.queryStepByIdUseCase.execute(input.stepId);
       const result = step?.executionContext ?? null;
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -101,11 +101,11 @@ export class StepRouter {
     output: StepListResponseSchema,
   })
   async queryStepsByAgency(@Input() agencyId: string) {
-    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+    this.logger.debug(`input=${JSON.stringify({ agencyId })}`);
     try {
       const steps = await this.queryStepsByAgencyUseCase.execute(agencyId);
       const result = toStepListResponse(steps);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -118,11 +118,11 @@ export class StepRouter {
     output: StepResponseSchema,
   })
   async createStep(@Input() data: CreateStepInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const step = await this.createStepUseCase.execute(data);
       const result = toStepResponse(step);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -135,11 +135,11 @@ export class StepRouter {
     output: StepResponseSchema.nullable(),
   })
   async updateStep(@Input() data: UpdateStepInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const step = await this.updateStepUseCase.execute(data);
       const result = step ? toStepResponse(step) : null;
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -152,10 +152,10 @@ export class StepRouter {
     output: DeleteStepResponseSchema,
   })
   async deleteStep(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const result = await this.deleteStepUseCase.execute(id);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -173,10 +173,10 @@ export class StepRouter {
     output: ApplyModelConfigToAgencyAgentsResponseSchema,
   })
   async applyModelConfigToAgencyAgents(@Input() data: ApplyModelConfigToAgencyAgentsInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
       const result = await this.applyModelConfigToAgencyAgentsUseCase.execute(data);
-      this.logger.info(`completed updated=${result.updatedAgentIds.length}`);
+      this.logger.debug(`completed updated=${result.updatedAgentIds.length}`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);

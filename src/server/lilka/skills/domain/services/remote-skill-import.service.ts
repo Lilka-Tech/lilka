@@ -51,7 +51,7 @@ export class RemoteSkillImportService {
   ) {}
 
   async importFromGitHub(input: RemoteSkillImportInput): Promise<{ skillId: string }> {
-    this.logger.info(`input=${JSON.stringify({ repo: input.repo, skillName: input.skillName })}`);
+    this.logger.debug(`input=${JSON.stringify({ repo: input.repo, skillName: input.skillName })}`);
     const workspace = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-'));
     try {
       const repoUrl = RemoteSkillImportService.toGitHubUrl(input.repo);
@@ -78,7 +78,7 @@ export class RemoteSkillImportService {
       if (existing && existing.description !== description) {
         await this.updateSkillUseCase.execute({ id: existing.id, description });
       }
-      this.logger.info(`completed skillId=${skill.id}`);
+      this.logger.debug(`completed skillId=${skill.id}`);
       return { skillId: skill.id };
     } finally {
       await fs.promises.rm(workspace, { recursive: true, force: true });
@@ -86,7 +86,7 @@ export class RemoteSkillImportService {
   }
 
   async importFiles(input: { name: string; description: string; files: Array<{ path: string; content: string }> }): Promise<{ skillId: string }> {
-    this.logger.info(`input=${JSON.stringify({ name: input.name, files: input.files.length })}`);
+    this.logger.debug(`input=${JSON.stringify({ name: input.name, files: input.files.length })}`);
     this.validateImportedFiles(input.files);
     const skillMd = input.files.find((file) => file.path === 'SKILL.md');
     const existing = await this.querySkillByNameUseCase.execute(input.name);
@@ -103,7 +103,7 @@ export class RemoteSkillImportService {
     if (existing && existing.description !== input.description) {
       await this.updateSkillUseCase.execute({ id: existing.id, description: input.description });
     }
-    this.logger.info(`completed skillId=${skill.id}`);
+    this.logger.debug(`completed skillId=${skill.id}`);
     return { skillId: skill.id };
   }
 

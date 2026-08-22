@@ -4,7 +4,7 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
-import { formatMessageForHistoryBudget } from './message-history-context.formatter';
+import { formatMessageForHistoryBudget } from './message-history-context.service';
 
 type BoundHistoryInput = {
   history: MessageEntity[];

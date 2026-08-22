@@ -8,7 +8,7 @@ function createService(maxMessages: number, reserveTokens = 0) {
       lilkaAiHistoryMaxMessages: maxMessages,
       lilkaAiHistoryContextReserveTokens: reserveTokens,
     } as any,
-    { info: () => {} } as any,
+    { info: () => {}, debug: () => {} } as any,
   );
 }
 

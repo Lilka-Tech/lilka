@@ -47,19 +47,19 @@ export class HttpFetchAdapter implements HttpFetchContract {
           result = await this.httpPort.delete(httpOptions);
           break;
         default:
-          this.logger.info(`completed (unsupported method)`);
+          this.logger.debug(`completed (unsupported method)`);
           return [null, new Error(`Unsupported HTTP method: ${String(method)}`)];
       }
 
       const [response, error] = result;
       if (error !== null || response === null) {
-        this.logger.info(`completed (error)`);
+        this.logger.debug(`completed (error)`);
         return [null, error ?? new Error('HTTP request failed')];
       }
 
       const responseBody = typeof response.body === 'string' ? response.body : JSON.stringify(response.body);
 
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return [
         {
           status: response.statusCode,

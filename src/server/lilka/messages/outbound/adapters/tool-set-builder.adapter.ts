@@ -31,7 +31,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
-    this.logger.info(`input=permissions.length=${permissions.length}`);
+    this.logger.debug(`input=permissions.length=${permissions.length}`);
     const toolUseMode = options?.toolUseMode ?? AgentCapabilityMode.DIRECT;
     const skillUseMode = options?.skillUseMode ?? AgentCapabilityMode.DIRECT;
     const mcpUseMode = options?.mcpUseMode ?? AgentCapabilityMode.DIRECT;
@@ -261,7 +261,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       );
     }
 
-    this.logger.info(`completed tools.length=${Object.keys(tools).length}`);
+    this.logger.debug(`completed tools.length=${Object.keys(tools).length}`);
     return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
   }
 

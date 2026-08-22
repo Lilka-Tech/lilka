@@ -16,7 +16,7 @@ afterEach(() => {
 describe('CreateMcpUseCase', () => {
   it('creates an MCP without connecting', async () => {
     const useCase = new CreateMcpUseCase(
-      { info: () => {} } as any,
+      { info: () => {}, debug: () => {} } as any,
       {
         create: async (data: any) => ({ ...data, id: mcpId, tools: [] }),
       } as any,
@@ -37,7 +37,7 @@ describe('CreateMcpUseCase', () => {
   it('rejects a stdio MCP command outside the allowlist before persisting', async () => {
     let persisted = false;
     const useCase = new CreateMcpUseCase(
-      { info: () => {} } as any,
+      { info: () => {}, debug: () => {} } as any,
       {
         create: async (data: any) => {
           persisted = true;

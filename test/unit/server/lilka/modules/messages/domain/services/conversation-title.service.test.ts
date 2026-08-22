@@ -23,7 +23,7 @@ function createService(): ConversationTitleService {
     {} as any, // agentService
     {} as any, // userSettingsService
     {} as any, // conversationService
-    { info: () => {}, warn: () => {}, error: () => {} } as any, // logger
+    { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any, // logger
   );
 }
 

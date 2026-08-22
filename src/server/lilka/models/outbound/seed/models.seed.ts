@@ -339,10 +339,13 @@ interface LmStudioModelEntry {
   type?: string;
   publisher?: string;
   arch?: string;
+  // biome-ignore lint/style/useNamingConvention: LM Studio API schema
   compatibility_type?: string;
   quantization?: string;
   state?: string;
+  // biome-ignore lint/style/useNamingConvention: LM Studio API schema
   max_context_length?: number;
+  // biome-ignore lint/style/useNamingConvention: LM Studio API schema
   loaded_context_length?: number;
   capabilities?: string[];
 }

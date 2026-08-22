@@ -5,10 +5,12 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 type UseCaseOverrides = {
   queryAgencies?: any;
   queryAgencyById?: any;
+  queryAgenciesByIds?: any;
   createAgency?: any;
   updateAgency?: any;
   deleteAgency?: any;
-  writeAgencyOutput?: any;
+  importMarketplacePackage?: any;
+  copyAgencyToProject?: any;
 };
 
 const buildRouter = (overrides: UseCaseOverrides = {}) =>
@@ -16,9 +18,12 @@ const buildRouter = (overrides: UseCaseOverrides = {}) =>
     createPinoLoggerMock() as any,
     overrides.queryAgencies ?? ({ execute: async () => [] } as any),
     overrides.queryAgencyById ?? ({ execute: async () => null } as any),
+    overrides.queryAgenciesByIds ?? ({ execute: async () => [] } as any),
     overrides.createAgency ?? ({ execute: async () => ({}) } as any),
     overrides.updateAgency ?? ({ execute: async () => null } as any),
     overrides.deleteAgency ?? ({ execute: async () => undefined } as any),
+    overrides.importMarketplacePackage ?? ({ execute: async () => ({}) } as any),
+    overrides.copyAgencyToProject ?? ({ execute: async () => ({}) } as any),
   );
 
 describe('AgencyRouter', () => {

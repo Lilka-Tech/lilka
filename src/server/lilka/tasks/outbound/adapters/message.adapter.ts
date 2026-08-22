@@ -16,7 +16,7 @@ export class MessageAdapter implements MessageContract {
     this.logger.info(`taskId=${input.taskId} stepId=${input.stepId}`);
     try {
       const result = await this.generateTaskStepMessageUseCase.execute(input);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));

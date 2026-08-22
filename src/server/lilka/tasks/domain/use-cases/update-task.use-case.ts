@@ -22,7 +22,7 @@ export class UpdateTaskUseCase {
   ) {}
 
   async execute(data: UpdateTaskInput): Promise<TaskEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
     try {
       const task = await this.taskRepository.update(data);
       if (!task) {
@@ -46,7 +46,7 @@ export class UpdateTaskUseCase {
           }
         }
       }
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return task;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

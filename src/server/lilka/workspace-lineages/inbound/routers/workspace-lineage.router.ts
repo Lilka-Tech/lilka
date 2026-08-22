@@ -40,9 +40,9 @@ export class WorkspaceLineageRouter {
 
   @Query({ input: QueryRevisionByTaskInput, output: RevisionWithLineageSchema.nullable() })
   async queryRevisionByTask(@Input() input: { taskId: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     const result = await this.service.queryRevisionByTask(input.taskId);
-    this.logger.info(`completed found=${Boolean(result)}`);
+    this.logger.debug(`completed found=${Boolean(result)}`);
     return result;
   }
 
@@ -61,20 +61,20 @@ export class WorkspaceLineageRouter {
       note?: string | null;
     },
   ) {
-    this.logger.info(`input=${JSON.stringify({ revisionId: input.revisionId, status: input.status })}`);
+    this.logger.debug(`input=${JSON.stringify({ revisionId: input.revisionId, status: input.status })}`);
     const result = await this.service.reviewRevision(input.revisionId, input.status, {
       reviewedBy: input.reviewedBy,
       note: input.note,
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   @Mutation({ input: PromoteRevisionInput, output: PromoteRevisionOutput })
   async promoteRevision(@Input() input: { revisionId: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     const result = await this.service.promoteRevision(input.revisionId);
-    this.logger.info(`completed promoted=${result.promoted}`);
+    this.logger.debug(`completed promoted=${result.promoted}`);
     return result;
   }
 
@@ -95,17 +95,17 @@ export class WorkspaceLineageRouter {
 
   @Mutation({ input: LineageMutationInput, output: WorkspaceLineageSchema })
   async abandonWorkspaceLineage(@Input() input: { lineageId: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     const result = await this.service.abandonLineage(input.lineageId);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   @Mutation({ input: LineageMutationInput, output: CleanupLineageOutput })
   async cleanupWorkspaceLineage(@Input() input: { lineageId: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     const result = await this.service.cleanupLineage(input.lineageId);
-    this.logger.info(`completed cleaned=${result.cleaned}`);
+    this.logger.debug(`completed cleaned=${result.cleaned}`);
     return result;
   }
 }

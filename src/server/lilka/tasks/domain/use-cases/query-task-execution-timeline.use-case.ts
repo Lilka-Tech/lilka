@@ -17,10 +17,10 @@ export class QueryTaskExecutionTimelineUseCase {
   ) {}
 
   async execute(taskId: string): Promise<{ task: TaskEntity; messages: TaskExecutionMessage[]; events: TaskExecutionEvent[]; isLive: boolean } | null> {
-    this.logger.info(`input=${JSON.stringify({ taskId })}`);
+    this.logger.debug(`input=${JSON.stringify({ taskId })}`);
     const task = await this.taskRepository.findById(taskId);
     if (!task) {
-      this.logger.info(`completed=${JSON.stringify({ found: false })}`);
+      this.logger.debug(`completed=${JSON.stringify({ found: false })}`);
       return null;
     }
     const messages = await this.messageQuery.queryTaskHistory(taskId);
@@ -31,7 +31,7 @@ export class QueryTaskExecutionTimelineUseCase {
       events,
       isLive: task.status === TaskStatus.RUNNING || task.status === TaskStatus.PENDING,
     };
-    this.logger.info(`completed=${JSON.stringify({ found: true, messages: messages.length, events: events.length })}`);
+    this.logger.debug(`completed=${JSON.stringify({ found: true, messages: messages.length, events: events.length })}`);
     return result;
   }
 

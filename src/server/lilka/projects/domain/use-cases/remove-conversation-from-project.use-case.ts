@@ -20,7 +20,7 @@ export class RemoveConversationFromProjectUseCase {
   ) {}
 
   async execute(data: RemoveConversationInput): Promise<ProjectEntity> {
-    this.logger.info(`input=${JSON.stringify({ projectId: data.projectId, conversationId: data.conversationId })}`);
+    this.logger.debug(`input=${JSON.stringify({ projectId: data.projectId, conversationId: data.conversationId })}`);
     try {
       const { projectId, conversationId } = data;
 
@@ -41,7 +41,7 @@ export class RemoveConversationFromProjectUseCase {
         throw new NotFoundException(`Project ${projectId} not found after update`);
       }
 
-      this.logger.info(`completed projectId=${projectId} conversationId=${conversationId}`);
+      this.logger.debug(`completed projectId=${projectId} conversationId=${conversationId}`);
       return updated;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

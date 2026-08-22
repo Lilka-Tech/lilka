@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { ChangeScopeOwnerKind } from '@/server/lilka/change-scopes/domain/enums/change-scope.enum';
 import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
 
@@ -52,6 +52,7 @@ describe('ChangeScopeService', () => {
     const stored: any[] = [];
     const scopes = {
       findByGenerationRunId: async (generationRunId: string) => stored.find((scope) => scope.generationRunId === generationRunId) ?? null,
+      findActiveByConversationId: async () => null,
       create: async (input: any) => {
         const scope = { id: `scope-${stored.length + 1}`, changeVersion: 0, ...input };
         stored.push(scope);
@@ -198,5 +199,39 @@ describe('ChangeScopeService', () => {
     expect(cleaned).toEqual([]);
     expect(scope.status).toBe('conflicted');
     expect(scope.statusReason).toBe('destination conflict');
+  });
+
+  it('never promotes workspace files for a legacy (schemaVersion 0) bundle, even with a synthetic workspace-files member', async () => {
+    const scope: any = { id: 'scope-1', projectId: 'project-1', legacyLineageId: 'lineage-api', pendingFeedback: false, latestSnapshotId: 'snapshot-1' };
+    const cleaned: string[] = [];
+    const workspaceLineages = {
+      integrateNow: async (lineageId: string) => ({ promoted: true, revision: { id: `revision-${lineageId}` } }),
+      cleanupLineage: async (lineageId: string) => cleaned.push(lineageId),
+    };
+    const promoteWorkspaceFiles = mock(async () => ({ changedFiles: [], headSha: 'head-1' }));
+    const service = new ChangeScopeService(
+      {} as any,
+      {
+        findById: async () => scope,
+        update: async (_id: string, patch: any) => Object.assign(scope, patch),
+      } as any,
+      {
+        findByScopeId: async () => [
+          { lineageId: 'lineage-api', repositoryId: 'api', workspaceBundleId: 'bundle-1' },
+          { lineageId: null, repositoryId: '__workspace_files__', workspaceBundleId: 'bundle-1' },
+        ],
+      } as any,
+      {} as any,
+      {} as any,
+      workspaceLineages as any,
+      { publish: async () => ({}) } as any,
+      { findById: async () => ({ id: 'bundle-1', schemaVersion: 0, activeCompositeRootPath: '/legacy/root', sourceRootPath: '/project' }) } as any,
+      { promote: promoteWorkspaceFiles } as any,
+    );
+
+    await service.integrateNow(scope.id);
+
+    expect(promoteWorkspaceFiles).not.toHaveBeenCalled();
+    expect(scope.status).toBe('integrated');
   });
 });

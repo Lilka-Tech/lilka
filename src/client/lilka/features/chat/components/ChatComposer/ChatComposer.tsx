@@ -64,6 +64,8 @@ export interface ChatComposerProps {
   acpDiscovery?: AcpDiscoveryResultResponse | null;
   acpWarmStatus?: AcpWarmSessionStatus;
   onAcpRefresh?: () => void;
+  /** Active project ID — forwarded to AttachmentPicker for recordings/harness items. */
+  projectId?: string | null;
 }
 
 function _extractExtension(name: string): string {
@@ -90,6 +92,7 @@ export function ChatComposer({
   acpDiscovery = null,
   acpWarmStatus = 'idle',
   onAcpRefresh,
+  projectId = null,
 }: ChatComposerProps) {
   const [internalText, setInternalText] = useState('');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
@@ -270,7 +273,7 @@ export function ChatComposer({
             aria-label="Mensagem"
           />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
-            <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} />
+            <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
             <div style={{ flex: 1 }} />
             {showAgentPicker && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>

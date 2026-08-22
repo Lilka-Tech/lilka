@@ -350,7 +350,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     createCommand.mutate({ name: 'Novo comando', description: 'Descreva o que este comando executa.', projectId });
   };
 
-  const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType)!;
+  const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
 
   return (
     <aside style={explorerStyle} aria-label={`Explorer de ${typeConfig.label}`} data-workshop-explorer>
@@ -837,8 +837,16 @@ function DeleteConfirmDialog({ name, onConfirm, onCancel }: { name: string; onCo
   }, [onCancel]);
 
   return (
-    <div style={dialogOverlayStyle} onClick={onCancel}>
-      <div style={dialogStyle} onClick={(e) => e.stopPropagation()}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: dialog overlay dismiss pattern
+    <div
+      role="presentation"
+      style={dialogOverlayStyle}
+      onClick={onCancel}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') onCancel();
+      }}
+    >
+      <div role="dialog" style={dialogStyle} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         <span style={dialogTitleStyle}>Tem certeza que deseja deletar &apos;{name}&apos;?</span>
         <span style={dialogDescStyle}>Esta ação não pode ser desfeita.</span>
         <div style={dialogActionsStyle}>

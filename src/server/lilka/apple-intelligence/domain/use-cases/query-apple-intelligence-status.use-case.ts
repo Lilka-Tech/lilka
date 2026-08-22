@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AppleIntelligenceStatusResponse } from '../../inbound/dtos/apple-intelligence.dto';
+import type { AppleIntelligenceStatus } from '../dtos/apple-intelligence-status';
 import { ApfelAvailabilityGuard } from '../services/apfel-availability-guard.service';
 import { ApfelProcessManager } from '../services/apfel-process-manager.service';
 
@@ -10,7 +10,7 @@ export class QueryAppleIntelligenceStatusUseCase {
     private readonly processManager: ApfelProcessManager,
   ) {}
 
-  async execute(): Promise<AppleIntelligenceStatusResponse> {
+  async execute(): Promise<AppleIntelligenceStatus> {
     const platformSupported = process.platform === 'darwin';
     const available = platformSupported && (await this.availabilityGuard.isAvailable());
 

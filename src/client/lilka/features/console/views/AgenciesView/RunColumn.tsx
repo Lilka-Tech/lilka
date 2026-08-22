@@ -471,7 +471,9 @@ export function TaskLaunchFlyAnimation({ text, from, to, onDone }: TaskLaunchFly
           color: 'var(--lk-fg)',
           overflow: 'hidden',
           display: '-webkit-box',
+          // biome-ignore lint/style/useNamingConvention: CSS vendor prefix
           WebkitLineClamp: 3,
+          // biome-ignore lint/style/useNamingConvention: CSS vendor prefix
           WebkitBoxOrient: 'vertical',
         }}
       >

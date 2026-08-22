@@ -33,7 +33,7 @@ import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capa
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { formatDirectSkillMetadata } from '../../domain/services/capability-context.formatter';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
-import { formatAssistantHistoryContent } from '../../domain/services/message-history-context.formatter';
+import { formatAssistantHistoryContent } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { AiStreamMapper, type AiStreamState } from '../mappers/ai-stream.mapper';
@@ -241,7 +241,7 @@ export class AiAdapter implements AiContract {
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
 
-        this.logger.info(`completed model="${model.name}" fallbackAttempt=${index > 0}`);
+        this.logger.debug(`completed model="${model.name}" fallbackAttempt=${index > 0}`);
         return this.aiStreamMapper.toGenerationResult(state);
       } catch (error) {
         lastError = error instanceof AiModelFallbackError ? error.originalError : error;
@@ -275,7 +275,7 @@ export class AiAdapter implements AiContract {
     userPrompt: string;
     abortSignal?: AbortSignal;
   }): Promise<string> {
-    this.logger.info(`input=${JSON.stringify({ agentId: params.agent.id, promptLength: params.userPrompt.length })}`);
+    this.logger.debug(`input=${JSON.stringify({ agentId: params.agent.id, promptLength: params.userPrompt.length })}`);
     const systemPrompt = 'Crie um titulo curto e direto para esta conversa. Responda apenas o titulo, sem aspas, sem pontuação extra.';
     const result = this.aiStreamMapper.buildStreamResult({
       settings: {
@@ -291,7 +291,7 @@ export class AiAdapter implements AiContract {
       tools: {},
     });
     const title = this.sanitizeTitle(await result.text);
-    this.logger.info(`completed=${JSON.stringify({ titleLength: title.length })}`);
+    this.logger.debug(`completed=${JSON.stringify({ titleLength: title.length })}`);
     return title;
   }
 

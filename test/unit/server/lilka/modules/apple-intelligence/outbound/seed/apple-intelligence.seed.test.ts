@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { AppleIntelligenceSeed } from '@/server/lilka/apple-intelligence/outbound/seed/apple-intelligence.seed';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
-const mockLogger = { info: mock(() => {}), warn: mock(() => {}) } as any;
+const mockLogger = { info: mock(() => {}), warn: mock(() => {}), debug: mock(() => {}) } as any;
 
 describe('AppleIntelligenceSeed', () => {
   const mockAvailabilityGuard = {

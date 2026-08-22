@@ -6,6 +6,7 @@ import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-c
 
 export const COMPOSITE_WORKSPACE_MIGRATION_ID = '202608210002-composite-workspace-foundation';
 export const COMPOSITE_WORKSPACE_LEGACY_MODE_MIGRATION_ID = '202608210004-composite-workspace-legacy-mode';
+export const COMPOSITE_WORKSPACE_MEMBERSHIP_BACKOFF_MIGRATION_ID = '202608211002-composite-workspace-membership-backoff';
 
 const UUID_SQL =
   "lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-a' || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))";
@@ -143,6 +144,18 @@ export class CompositeWorkspaceMigrationSeed implements OnApplicationBootstrap {
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
         COMPOSITE_WORKSPACE_LEGACY_MODE_MIGRATION_ID,
         JSON.stringify({ kind: 'corrective-backfill', legacyBundles: 'schemaVersion-0' }),
+      ]);
+    });
+    await this.dataSource.transaction(async (manager) => {
+      const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [
+        COMPOSITE_WORKSPACE_MEMBERSHIP_BACKOFF_MIGRATION_ID,
+      ])) as unknown[];
+      if (applied.length) return;
+      await this.addColumn(manager, 'workspace_bundle_entity', 'membershipReconciliationFailureCount', 'integer NOT NULL DEFAULT 0');
+      await this.addColumn(manager, 'workspace_bundle_entity', 'membershipReconciliationBackoffUntil', 'datetime');
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        COMPOSITE_WORKSPACE_MEMBERSHIP_BACKOFF_MIGRATION_ID,
+        JSON.stringify({ kind: 'expand-only', columns: ['membershipReconciliationFailureCount', 'membershipReconciliationBackoffUntil'] }),
       ]);
     });
     this.logger.info(`Composite workspace migration checked: ${COMPOSITE_WORKSPACE_MIGRATION_ID}`);

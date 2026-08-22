@@ -2,6 +2,7 @@ import { extensionOf, guessMimeType } from './mime';
 import { codeStrategy } from './strategies/code/code.strategy';
 import { fallbackStrategy } from './strategies/fallback/fallback.strategy';
 import { imageStrategy } from './strategies/image/image.strategy';
+import { markdownStrategy } from './strategies/markdown/markdown.strategy';
 import { mediaStrategy } from './strategies/media/media.strategy';
 import { pdfStrategy } from './strategies/pdf/pdf.strategy';
 import { presentationStrategy } from './strategies/presentation/presentation.strategy';
@@ -21,6 +22,7 @@ const strategies: DocumentViewerStrategy[] = [
   spreadsheetStrategy,
   wordStrategy,
   presentationStrategy,
+  markdownStrategy,
   codeStrategy,
   fallbackStrategy,
 ];

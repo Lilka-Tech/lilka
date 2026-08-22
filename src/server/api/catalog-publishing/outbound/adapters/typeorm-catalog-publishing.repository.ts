@@ -22,27 +22,27 @@ export class TypeOrmCatalogPublishingRepository extends CatalogPublishingReposit
   }
 
   async findArtifactById(id: string): Promise<PublishedCatalogArtifactEntity | null> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = await this.artifactRepo.findOne({ where: { id } });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findArtifactByRefAndVersion(ref: string, version: string | null): Promise<PublishedCatalogArtifactEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ ref, version })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref, version })}`);
     const result = await this.artifactRepo.findOne({ where: { artifactKey: this.artifactKey(ref, version) } });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async saveArtifact(input: SaveCatalogArtifactInput): Promise<PublishedCatalogArtifactEntity> {
-    this.logger.info(`input=${JSON.stringify({ ref: input.ref, kind: input.kind, version: input.version })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref: input.ref, kind: input.kind, version: input.version })}`);
     const existing = await this.artifactRepo.findOne({ where: { artifactKey: this.artifactKey(input.ref, input.version) } });
     if (existing) {
       if (!arePublishedArtifactsEqual(existing.payload, input.payload)) {
         throw new ConflictException('Published catalog artifact is immutable');
       }
-      this.logger.info('completed');
+      this.logger.debug('completed');
       return existing;
     }
     const saved = await this.artifactRepo.save(
@@ -55,29 +55,29 @@ export class TypeOrmCatalogPublishingRepository extends CatalogPublishingReposit
         payload: input.payload,
       }),
     );
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return saved;
   }
 
   async grantEntitlement(ref: string, userId: string, source = 'share'): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ ref, userId, source })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref, userId, source })}`);
     const existing = await this.entitlementRepo.findOne({ where: { ref, userId } });
     if (existing) {
-      this.logger.info('completed');
+      this.logger.debug('completed');
       return;
     }
     await this.entitlementRepo.save(this.entitlementRepo.create({ ref, userId, source }));
-    this.logger.info('completed');
+    this.logger.debug('completed');
   }
 
   async hasEntitlement(ref: string, userId: string | null): Promise<boolean> {
-    this.logger.info(`input=${JSON.stringify({ ref, userId })}`);
+    this.logger.debug(`input=${JSON.stringify({ ref, userId })}`);
     if (!userId) {
-      this.logger.info('completed');
+      this.logger.debug('completed');
       return false;
     }
     const count = await this.entitlementRepo.count({ where: { ref, userId } });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return count > 0;
   }
 

@@ -16,5 +16,10 @@ module.exports = {
     'dependency-cruiser',
     'pino-pretty',
     'postcss',
+
+    // typescript-language-server is used as a spawned binary for LSP integration,
+    // not imported in source code. @types/pg provides types for TypeORM's pg driver.
+    'typescript-language-server',
+    '@types/pg',
   ],
 };

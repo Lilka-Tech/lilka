@@ -9,6 +9,7 @@ import { ExecutionJournalService } from '../../domain/services/execution-journal
 const MIGRATION_ID = '202608190001-execution-journal-v2';
 const CORRELATION_MIGRATION_ID = '202608200001-execution-event-correlation-columns';
 const TIMELINE_MIGRATION_ID = '202608200002-task-timeline-message-columns';
+const CONTEXT_CAPTURE_MIGRATION_ID = '202608211001-execution-context-capture-columns';
 
 /** Versioned, transactional data migration. Schema changes are owned by the database bootstrap. */
 @Injectable()
@@ -58,9 +59,64 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
     });
     await this.applyCorrelationMigration();
     await this.applyTimelineMigration();
+    await this.applyContextCaptureMigration();
     const recovered = await this.journal.recoverOpenLifecycles(new Date(Date.now() - 5 * 60_000));
     if (recovered) this.logger.warn(`Recovered ${recovered} stale execution model calls`);
     this.logger.info(`Execution journal migration checked: ${MIGRATION_ID}`);
+  }
+
+  private async applyContextCaptureMigration(): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [CONTEXT_CAPTURE_MIGRATION_ID])) as Array<{ id: string }>;
+      if (applied.length) return;
+
+      const addColumns = async (table: string, columns: Array<[string, string]>) => {
+        if (!(await this.tableExists(manager, table))) return;
+        const existing = new Set(((await manager.query(`PRAGMA table_info("${table}")`)) as Array<{ name: string }>).map((column) => column.name));
+        for (const [name, definition] of columns) {
+          if (!existing.has(name)) await manager.query(`ALTER TABLE "${table}" ADD COLUMN "${name}" ${definition}`);
+        }
+      };
+
+      await addColumns('context_snapshot_entity', [
+        ['modelCallId', 'varchar'],
+        ['requestPreparedEventId', 'varchar'],
+        ['activeCheckpointId', 'varchar'],
+        ['logicalContextDigest', 'varchar'],
+        ['providerRequestDigest', 'varchar'],
+        ['transportCaptureLevel', "varchar NOT NULL DEFAULT 'logical_only'"],
+      ]);
+      await addColumns('context_checkpoint_entity', [
+        ['modelCallId', 'varchar'],
+        ['resumeModelCallId', 'varchar'],
+        ['sourceExecutionSequenceStart', 'integer'],
+        ['sourceExecutionSequenceEnd', 'integer'],
+        ['startedAt', 'datetime'],
+        ['completedAt', 'datetime'],
+        ['failedAt', 'datetime'],
+      ]);
+      await manager.query(`CREATE TABLE IF NOT EXISTS context_checkpoint_source_entity (
+        id varchar PRIMARY KEY NOT NULL, checkpointId varchar NOT NULL, ordinal integer NOT NULL, disposition varchar NOT NULL,
+        sourceEventId varchar, sourceExecutionSequence integer, sourceMessageId varchar, sourcePartId varchar,
+        sourceCheckpointId varchar, digest varchar, tokenEstimate integer,
+        CONSTRAINT uq_checkpoint_source_ordinal UNIQUE (checkpointId, ordinal))`);
+      await manager.query('CREATE INDEX IF NOT EXISTS idx_checkpoint_source_event ON context_checkpoint_source_entity(sourceEventId)');
+      await manager.query('CREATE INDEX IF NOT EXISTS idx_checkpoint_source_message ON context_checkpoint_source_entity(sourceMessageId)');
+
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        CONTEXT_CAPTURE_MIGRATION_ID,
+        JSON.stringify({
+          kind: 'structural',
+          schemaVersion: 2,
+          tables: ['context_snapshot_entity', 'context_checkpoint_entity', 'context_checkpoint_source_entity'],
+        }),
+      ]);
+    });
+  }
+
+  private async tableExists(manager: import('typeorm').EntityManager, table: string): Promise<boolean> {
+    const rows = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", [table])) as Array<{ name: string }>;
+    return rows.length > 0;
   }
 
   private async applyTimelineMigration(): Promise<void> {

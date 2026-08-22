@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import type { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
-import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import type { UUID } from './uuid';
 
@@ -24,5 +22,7 @@ export type ExecutionSequence = ExecutionBackendEntry[];
 /**
  * Hydrated execution sequence entry — populated by the repository at query time.
  * `entity` contains the full ModelEntity (with provider) or AcpProviderEntity.
+ * Consumer code should cast `entity` to the expected concrete type.
  */
-export type ResolvedExecutionEntry = { type: 'acp'; id: UUID; entity: AcpProviderEntity } | { type: 'model'; id: UUID; entity: ModelEntity };
+// biome-ignore lint/suspicious/noExplicitAny: entity is hydrated as ModelEntity or AcpProviderEntity at runtime — consumer casts
+export type ResolvedExecutionEntry = { type: 'acp'; id: UUID; entity: any } | { type: 'model'; id: UUID; entity: any };

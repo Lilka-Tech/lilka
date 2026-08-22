@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
+import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 
 const mockLogger = { debug: mock(() => {}), error: mock(() => {}), info: mock(() => {}), warn: mock(() => {}) } as any;
 
@@ -75,7 +76,7 @@ describe('DiscoveryToolSetBuilder', () => {
 
   it('execute_tool.execute runs in the background and returns a processId when blocking is false', async () => {
     const { builder, registry } = buildBuilder();
-    const tools = builder.build(['file_read'], []) as any;
+    const tools = builder.build(['file_read'], [], { toolExecutionMode: ToolExecutionMode.ASYNC }) as any;
 
     const result = (await tools.execute_tool.execute({ name: 'file_read', args: {}, blocking: false })) as { processId: string; status: string };
 
@@ -97,7 +98,7 @@ describe('DiscoveryToolSetBuilder', () => {
 
   it('execute_mcp.execute blocks by default and namespaces background processes with "mcp:"', async () => {
     const { builder, discoveryService, registry } = buildBuilder();
-    const tools = builder.build([], ['brave']) as any;
+    const tools = builder.build([], ['brave'], { toolExecutionMode: ToolExecutionMode.ASYNC }) as any;
 
     const blocking = await tools.execute_mcp.execute({ name: 'brave.search', args: { query: 'lilka' } });
     expect(discoveryService.executeMcp).toHaveBeenCalledWith('brave.search', { query: 'lilka' }, ['brave'], undefined);

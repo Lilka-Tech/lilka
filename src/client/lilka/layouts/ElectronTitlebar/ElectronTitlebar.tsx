@@ -19,7 +19,7 @@ import {
 } from '@/client/lilka/layouts/ConsoleSidebar';
 import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
 
-export const OPEN_RECORDING_MODAL_EVENT = 'lilka:open-recording-modal';
+export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 
 import { trpc } from '@/client/lilka/service';
 

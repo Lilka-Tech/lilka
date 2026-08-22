@@ -12,10 +12,10 @@ export class QuerySkillsByIdsUseCase {
   ) {}
 
   async execute(ids: string[]): Promise<SkillEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ count: ids.length })}`);
+    this.logger.debug(`input=${JSON.stringify({ count: ids.length })}`);
     try {
       const skills = await this.skillRepository.findByIds(ids);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return skills;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

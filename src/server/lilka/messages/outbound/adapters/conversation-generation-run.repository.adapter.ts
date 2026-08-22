@@ -45,14 +45,14 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
   }
 
   async upsert(data: ConversationGenerationRunUpsert): Promise<ConversationGenerationRunEntity> {
-    this.logger.info(`input=runId="${data.id}", status="${data.status}"`);
+    this.logger.debug(`input=runId="${data.id}", status="${data.status}"`);
     const existing = await this.findById(data.id);
     const payload = {
       ...data,
       ...(data.conversationId ? { conversation: { id: data.conversationId } } : {}),
     };
     const saved = existing ? await this.repository.save({ ...existing, ...payload }) : await this.repository.save(this.repository.create(payload));
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return saved;
   }
 
@@ -60,7 +60,7 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
     id: UUID,
     data: Partial<Pick<ConversationGenerationRunUpsert, 'conversationId' | 'status' | 'completedAt' | 'error'>>,
   ): Promise<ConversationGenerationRunEntity | null> {
-    this.logger.info(`input=runId="${id}", fields=${JSON.stringify(Object.keys(data))}`);
+    this.logger.debug(`input=runId="${id}", fields=${JSON.stringify(Object.keys(data))}`);
     const existing = await this.findById(id);
     if (!existing) {
       this.logger.info('completed found=false');
@@ -71,7 +71,7 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
       ...data,
       ...(data.conversationId ? { conversation: { id: data.conversationId } } : {}),
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return saved;
   }
 }

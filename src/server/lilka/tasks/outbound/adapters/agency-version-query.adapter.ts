@@ -14,14 +14,14 @@ export class AgencyVersionQueryAdapter implements AgencyVersionQueryContract {
   ) {}
 
   async queryByAgency(agencyId: string): Promise<AgencyVersionRecord[]> {
-    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+    this.logger.debug(`input=${JSON.stringify({ agencyId })}`);
     const versions = await this.queryVersionsByAgencyUseCase.execute(UuidSchema.parse(agencyId));
     const result = versions.map((version) => ({
       id: version.id,
       versionLabel: `v${version.version}`,
       isCurrent: version.isCurrent,
     }));
-    this.logger.info(`completed count=${result.length}`);
+    this.logger.debug(`completed count=${result.length}`);
     return result;
   }
 }

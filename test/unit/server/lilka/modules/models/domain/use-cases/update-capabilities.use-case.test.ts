@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { UpdateCapabilitiesUseCase } from '@/server/lilka/models/domain/use-cases/update-capabilities.use-case';
 
-const loggerMock = { info: () => {}, warn: () => {}, error: () => {} };
+const loggerMock = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
 
 describe('UpdateCapabilitiesUseCase', () => {
   it('delegates to repository.updateCapabilities with payload', async () => {

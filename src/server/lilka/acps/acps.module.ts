@@ -1,5 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AcpStreamPort } from '@/server/lilka/messages/domain/contracts/acp-stream.port';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { AcpProcessManager } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
@@ -38,6 +39,7 @@ import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.r
     TestAcpProviderUseCase,
     AcpProcessManager,
     AcpStreamAdapter,
+    { provide: AcpStreamPort, useExisting: AcpStreamAdapter },
   ],
   exports: [
     AcpProviderRepository,

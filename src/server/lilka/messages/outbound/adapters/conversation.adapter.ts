@@ -31,28 +31,28 @@ export class ConversationAdapter implements ConversationContract {
       `input=${JSON.stringify({ title: input.title, kind: input.kind, surface: input.surface, targetId: input.targetId, projectId: input.projectId })}`,
     );
     const conversation = await this.createConversationUseCase.execute(input);
-    this.logger.info(`completed id=${conversation.id}`);
+    this.logger.debug(`completed id=${conversation.id}`);
     return conversation;
   }
 
   async queryById(id: UUID): Promise<ConversationEntity> {
     this.logger.info(`id=${id}`);
     const conversation = await this.queryConversationByIdUseCase.execute(id);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return conversation;
   }
 
   async touch(id: UUID): Promise<ConversationEntity> {
     this.logger.info(`id=${id}`);
     const conversation = await this.updateConversationUseCase.execute({ id, updatedAt: new Date() });
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return conversation;
   }
 
   async updateTitle(id: UUID, title: string): Promise<ConversationEntity> {
-    this.logger.info(`input=${JSON.stringify({ id, titleLength: title.length })}`);
+    this.logger.debug(`input=${JSON.stringify({ id, titleLength: title.length })}`);
     const conversation = await this.updateConversationUseCase.execute({ id, title });
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return conversation;
   }
 }

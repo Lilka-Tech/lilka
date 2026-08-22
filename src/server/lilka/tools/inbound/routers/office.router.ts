@@ -23,7 +23,7 @@ export class OfficeRouter {
     const buffer = await readFile(validatedPath);
     const format = extname(validatedPath).toLowerCase() === '.pptx' ? 'pptx' : 'docx';
     const markdown = await this.office.documentToMarkdown(buffer, format);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return { markdown };
   }
 
@@ -31,7 +31,7 @@ export class OfficeRouter {
   async markdownToDocument(@Input() data: OfficeMarkdownToDocumentInput) {
     this.logger.info(`Converting markdown to document: format=${data.format}`);
     const buffer = await this.office.markdownToDocument(data.markdown, data.format);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return { base64: buffer.toString('base64') };
   }
 }

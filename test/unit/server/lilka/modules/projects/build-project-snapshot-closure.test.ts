@@ -4,7 +4,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 
-const logger = { info: () => undefined } as any;
+const logger = { info: () => undefined, debug: () => undefined } as any;
 const projectId = '00000000-0000-4000-8000-000000000001';
 const agentId = '00000000-0000-4000-8000-000000000002';
 const permittedMcpId = '00000000-0000-4000-8000-000000000003';

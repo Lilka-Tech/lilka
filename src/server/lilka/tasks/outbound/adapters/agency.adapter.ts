@@ -33,7 +33,7 @@ export class AgencyAdapter implements AgencyContract {
     this.logger.info(`id=${id}`);
     const agency = await this.queryAgencyByIdUseCase.execute(id as UUID);
     if (!agency) {
-      this.logger.info(`completed (not found)`);
+      this.logger.debug(`completed (not found)`);
       return null;
     }
     const shared: SharedAgency = {
@@ -45,7 +45,7 @@ export class AgencyAdapter implements AgencyContract {
       parentAgencyId: agency.parentAgencyId,
       steps: (agency.steps ?? []).map((s: SharedStepSource) => this.toSharedStep(s)),
     };
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return shared;
   }
 

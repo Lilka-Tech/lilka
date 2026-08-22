@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { AcpStreamPort } from '@/server/lilka/messages/domain/contracts/acp-stream.port';
 import type { AcpProviderEntity } from '../entities/acp-provider.entity';
 import { AcpProviderRepository } from '../repositories/acp-provider.repository';
 import { AcpInstallService } from '../services/acp-install.service';
@@ -14,7 +14,7 @@ export class InstallFromRegistryUseCase {
     private readonly acpRegistryService: AcpRegistryService,
     private readonly acpInstallService: AcpInstallService,
     private readonly acpProviderRepository: AcpProviderRepository,
-    private readonly acpStream: AcpStreamAdapter,
+    private readonly acpStream: AcpStreamPort,
   ) {}
 
   async execute(registryId: string): Promise<AcpProviderEntity> {

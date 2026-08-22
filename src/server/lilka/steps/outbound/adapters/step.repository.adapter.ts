@@ -106,7 +106,7 @@ export class StepRepositoryAdapter implements StepRepository {
   }
 
   async findAll(options: { limit?: number; offset?: number } = {}): Promise<{ data: StepEntity[]; total: number }> {
-    this.logger.info(`input=${JSON.stringify(options)}`);
+    this.logger.debug(`input=${JSON.stringify(options)}`);
     const { limit = 50, offset = 0 } = options;
     const [data, total] = await this.repository.findAndCount({
       relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren'],
@@ -114,32 +114,32 @@ export class StepRepositoryAdapter implements StepRepository {
       skip: offset,
     });
     const result = { data, total };
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findById(id: string): Promise<StepEntity | null> {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = this.repository.findOne({
       where: { id: id as UUID },
       relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren'],
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findByAgency(agencyId: string): Promise<StepEntity[]> {
-    this.logger.info(`input=${agencyId}`);
+    this.logger.debug(`input=${agencyId}`);
     const result = await this.repository.find({
       where: { agencyId: agencyId as UUID },
       relations: ['agent', 'subAgency', 'parent', 'parallelChildren'],
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return (await result).sort(compareAgencySteps);
   }
 
   async findSequenceByAgency(agencyId: string): Promise<StepEntity[]> {
-    this.logger.info(`input=${agencyId}`);
+    this.logger.debug(`input=${agencyId}`);
     const result = await this.repository.find({
       where: { agencyId: agencyId as UUID, parentId: IsNull() },
       relations: [
@@ -155,12 +155,12 @@ export class StepRepositoryAdapter implements StepRepository {
       ],
       order: { order: 'ASC' },
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result.sort(compareAgencySteps);
   }
 
   async create(data: StepCreateData): Promise<StepEntity> {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const step = this.repository.create({
       agencyId: data.agencyId as UUID,
       agentId: data.agentId as UUID | undefined,
@@ -175,12 +175,12 @@ export class StepRepositoryAdapter implements StepRepository {
       stepKind: data.stepKind ?? 'normal',
     });
     const result = this.repository.save(step);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async update(data: StepUpdateData): Promise<StepEntity | null> {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const { id, parallelAgentIds: _parallelAgentIds, parallelTasks: _parallelTasks, ...rest } = data;
     const updatePayload: Record<string, unknown> = {};
 
@@ -190,58 +190,58 @@ export class StepRepositoryAdapter implements StepRepository {
 
     await this.repository.update(id as UUID, updatePayload);
     const result = await this.findById(id);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async delete(id: string) {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = this.repository.delete(id as UUID);
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result;
   }
 
   async findByAgencyIdOrdered(agencyId: string, deep: boolean): Promise<StepEntity[]> {
-    this.logger.info(`input=${agencyId} deep=${deep}`);
+    this.logger.debug(`input=${agencyId} deep=${deep}`);
     const result = await this.repository.find({
       where: { agencyId: agencyId as UUID },
       relations: deep ? ['agent', 'subAgency', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.subAgency'] : [],
       order: { order: 'ASC' },
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result.sort(compareAgencySteps);
   }
 
   async findByAgencyIdsOrdered(agencyIds: string[]): Promise<StepEntity[]> {
-    this.logger.info(`input=${agencyIds.length} ids`);
+    this.logger.debug(`input=${agencyIds.length} ids`);
     if (agencyIds.length === 0) return [];
     const result = await this.repository.find({
       where: { agencyId: In(agencyIds as UUID[]) },
       order: { order: 'ASC' },
     });
-    this.logger.info('completed');
+    this.logger.debug('completed');
     return result.sort((left, right) => left.agencyId.localeCompare(right.agencyId) || compareAgencySteps(left, right));
   }
 
   async findRootStepsByAgency(agencyId: string): Promise<StepEntity[]> {
-    this.logger.info(`input=${agencyId}`);
+    this.logger.debug(`input=${agencyId}`);
     const result = await this.repository.find({
       where: { agencyId: agencyId as UUID, parentId: IsNull() },
       relations: ['agent', 'subAgency', 'parent'],
       order: { order: 'ASC' },
     });
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result.sort(compareAgencySteps);
   }
 
   async findChildrenByParentId(parentId: string): Promise<StepEntity[]> {
-    this.logger.info(`input=${parentId}`);
+    this.logger.debug(`input=${parentId}`);
     const result = await this.repository.find({
       where: { parentId: parentId as UUID },
       relations: ['agent', 'subAgency', 'parent'],
       order: { order: 'ASC' },
     });
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result.sort(compareAgencySteps);
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { UpdateAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/update-acp-provider.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
 
-const loggerStub = { info: () => {} } as any;
+const loggerStub = { info: () => {}, debug: () => {} } as any;
 const providerId = '00000000-0000-0000-0000-000000000503' as UUID;
 
 describe('UpdateAcpProviderUseCase', () => {

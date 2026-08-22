@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { AcpStreamPort } from '@/server/lilka/messages/domain/contracts/acp-stream.port';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AcpProviderResponse, TestAcpProviderResponse } from '../../inbound/dtos/acp-provider.dto';
+import type { TestAcpProviderResult } from '../dtos/test-acp-provider-result';
 import { AcpProviderRepository } from '../repositories/acp-provider.repository';
 
 @Injectable()
@@ -11,10 +11,10 @@ export class TestAcpProviderUseCase {
     @InjectPinoLogger(TestAcpProviderUseCase.name)
     private readonly logger: PinoLogger,
     private readonly acpProviderRepository: AcpProviderRepository,
-    private readonly acpStream: AcpStreamAdapter,
+    private readonly acpStream: AcpStreamPort,
   ) {}
 
-  async execute(id: UUID): Promise<TestAcpProviderResponse> {
+  async execute(id: UUID): Promise<TestAcpProviderResult> {
     this.logger.info(`Testing ACP provider ${id}`);
 
     const provider = await this.acpProviderRepository.findById(id);
@@ -32,7 +32,7 @@ export class TestAcpProviderUseCase {
 
     return {
       ...result,
-      provider: updated as unknown as AcpProviderResponse,
+      provider: updated,
     };
   }
 }

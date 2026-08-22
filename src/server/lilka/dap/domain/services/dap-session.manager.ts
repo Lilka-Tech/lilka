@@ -1,20 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DapAdapter } from '../../outbound/adapters/dap.adapter';
+import type { DapContract } from '../contracts/dap.contract';
+import { DapFactory } from '../contracts/dap.factory';
 
 @Injectable()
 export class DapSessionManager {
-  private sessions = new Map<string, { adapter: DapAdapter; lastAccessed: number; timeout: NodeJS.Timeout }>();
+  private sessions = new Map<string, { adapter: DapContract; lastAccessed: number; timeout: NodeJS.Timeout }>();
   private readonly TIMEOUT_MS = 5 * 60 * 1000;
 
   constructor(
     @InjectPinoLogger(DapSessionManager.name)
     private readonly logger: PinoLogger,
+    private readonly dapFactory: DapFactory,
   ) {}
 
-  createSession(id: string): DapAdapter {
+  createSession(id: string): DapContract {
     this.logger.info(`Creating DAP session ${id}`);
-    const adapter = new DapAdapter(this.logger);
+    const adapter = this.dapFactory.create();
     this.sessions.set(id, {
       adapter,
       lastAccessed: Date.now(),
@@ -23,7 +25,7 @@ export class DapSessionManager {
     return adapter;
   }
 
-  getSession(id: string): DapAdapter | undefined {
+  getSession(id: string): DapContract | undefined {
     const session = this.sessions.get(id);
     if (session) {
       clearTimeout(session.timeout);

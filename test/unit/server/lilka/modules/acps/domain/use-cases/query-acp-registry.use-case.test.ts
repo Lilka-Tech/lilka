@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { QueryAcpRegistryUseCase } from '@/server/lilka/acps/domain/use-cases/query-acp-registry.use-case';
 
-const loggerStub = { info: () => {} } as any;
+const loggerStub = { info: () => {}, debug: () => {} } as any;
 
 describe('QueryAcpRegistryUseCase', () => {
   it('marks installed registry agents with provider id', async () => {

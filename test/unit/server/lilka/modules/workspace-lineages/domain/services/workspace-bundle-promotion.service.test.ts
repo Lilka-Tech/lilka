@@ -95,4 +95,35 @@ describe('WorkspaceBundlePromotionService', () => {
     expect(cleanupLineage).toHaveBeenCalledTimes(2);
     expect(bundleUpdate).toHaveBeenCalledWith('bundle-1', expect.objectContaining({ activeCompositeRootPath: null }));
   });
+
+  it('never promotes workspace files for a legacy (schemaVersion 0) bundle, even with an active composite root', async () => {
+    const promotedRevision = { id: 'revision-1', lineageId: 'lineage-1', headSha: 'head-1', reviewStatus: TaskRevisionReviewStatus.PROMOTED };
+    let members = [{ id: 'member-1', lineageId: 'lineage-1', revisionId: 'revision-1', status: WorkspaceBundlePromotionMemberStatus.PENDING }];
+    const updateMember = mock(async (id: string, patch: Record<string, unknown>) => {
+      members = members.map((member) => (member.id === id ? ({ ...member, ...patch } as (typeof members)[number]) : member));
+      return members.find((member) => member.id === id) ?? null;
+    });
+    const promoteWorkspaceFiles = mock(async () => ({ changedFiles: [], headSha: 'head-1' }));
+    const service = new WorkspaceBundlePromotionService(
+      { count: mock(async () => 0) } as never,
+      {
+        findNonTerminal: mock(async () => [{ id: 'promotion-1', workspaceBundleId: 'bundle-1' }]),
+        findMembers: mock(async () => members),
+        update: mock(async () => null),
+        updateMember,
+      } as never,
+      {
+        findById: mock(async () => ({ id: 'bundle-1', schemaVersion: 0, activeCompositeRootPath: '/legacy/root', sourceRootPath: '/project' })),
+        update: mock(async () => null),
+      } as never,
+      { findById: mock(async () => ({ id: 'lineage-1', pendingFeedback: false, promotionEligibleAt: new Date(0) })) } as never,
+      { findById: mock(async () => promotedRevision) } as never,
+      { promoteRevision: mock(async () => ({ promoted: true, revision: promotedRevision })), cleanupLineage: mock(async () => ({ cleaned: true })) } as never,
+      { cleanupBundle: mock(async () => true) } as never,
+      { promote: promoteWorkspaceFiles } as never,
+    );
+
+    expect(await service.reconcile()).toEqual({ attempted: 1, complete: 1 });
+    expect(promoteWorkspaceFiles).not.toHaveBeenCalled();
+  });
 });

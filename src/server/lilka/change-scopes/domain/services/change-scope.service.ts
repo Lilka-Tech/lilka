@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { isCompositeWorkspaceBundle } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle.entity';
 import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
 import { WorkspaceBundleRepository } from '@/server/lilka/workspace-lineages/domain/repositories/workspace-bundle.repository';
 import { CompositeWorkspaceFilesService } from '@/server/lilka/workspace-lineages/domain/services/composite-workspace-files.service';
@@ -72,7 +73,17 @@ export class ChangeScopeService {
     headSha?: string | null;
     workspacePath: string;
     legacyLineageId?: string | null;
+    workspaceDriver?: string;
   }): Promise<ChangeScopeEntity> {
+    // Reuse existing scope for this conversation (accumulate changes across messages)
+    const existingForConversation = await this.scopes.findActiveByConversationId(input.conversationId);
+    if (existingForConversation) {
+      const updated = await this.scopes.update(existingForConversation.id, {
+        generationRunId: input.generationRunId,
+        lastMeaningfulActivityAt: new Date(),
+      });
+      return updated ?? existingForConversation;
+    }
     const existing = await this.scopes.findByGenerationRunId(input.generationRunId);
     if (existing) return existing;
     return this.createScope({ ...input, ownerKind: ChangeScopeOwnerKind.AGENT_RUN });
@@ -337,7 +348,9 @@ export class ChangeScopeService {
         if (workspaceBundleId && synthetic && this.workspaceBundles && this.workspaceFiles) {
           const bundle = await this.workspaceBundles.findById(workspaceBundleId);
           if (!bundle?.activeCompositeRootPath) throw new Error(`Workspace bundle ${workspaceBundleId} has no active composite root.`);
-          await this.workspaceFiles.promote({ projectRoot: bundle.sourceRootPath, workspaceRoot: bundle.activeCompositeRootPath });
+          if (isCompositeWorkspaceBundle(bundle)) {
+            await this.workspaceFiles.promote({ projectRoot: bundle.sourceRootPath, workspaceRoot: bundle.activeCompositeRootPath });
+          }
         }
         for (const lineageId of lineageIds) await this.workspaceLineages.cleanupLineage(lineageId);
       }

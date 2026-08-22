@@ -1,18 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ChangeScopeEntity } from '@/server/lilka/change-scopes/domain/entities/change-scope.entity';
+import { ChangeBaselineManifestRepository } from '@/server/lilka/change-scopes/domain/repositories/change-baseline-manifest.repository';
 import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
 import { ChangeScopeLiveTrackingService } from '@/server/lilka/change-scopes/domain/services/change-scope-live-tracking.service';
-import { ChangeSnapshotService } from '@/server/lilka/change-scopes/domain/services/change-snapshot.service';
+import { HashManifestService } from '@/server/lilka/change-scopes/domain/services/hash-manifest.service';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
 import { ProjectMemoryExtractionCoordinatorService } from '@/server/lilka/memories/domain/services/project-memory-extraction-coordinator.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GitWorktreeService } from '@/server/lilka/tasks/domain/services/git-worktree.service';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
@@ -29,6 +33,7 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type {
+  AssistantGenerationResult,
   LocalAttachmentRef,
   MessageStreamChunk,
   ParsedUserPrompt,
@@ -36,8 +41,8 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AcpPermittedMcp } from '../../outbound/adapters/acp-stream.adapter';
-import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
+import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
+import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
@@ -60,7 +65,7 @@ export class GenerateConversationStreamUseCase {
   constructor(
     private readonly userPromptParser: UserPromptParserService,
     private readonly aiContract: AiContract,
-    private readonly acpStream: AcpStreamAdapter,
+    private readonly acpStream: AcpStreamPort,
     private readonly userSettingsService: UserSettingsContract,
     private readonly messagesRepository: MessagesRepository,
     private readonly agentService: AgentContract,
@@ -105,7 +110,7 @@ export class GenerateConversationStreamUseCase {
       })}`,
     );
 
-    let resultStream: ReturnType<AiContract['generateStream']> | undefined;
+    let resultStream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult | undefined, unknown> | undefined;
     let resolvedConversationId: UUID | null = null;
     let partialText = '';
     const partialStreamParts: StoredStreamPart[] = [];
@@ -215,6 +220,16 @@ export class GenerateConversationStreamUseCase {
             workspace: effectiveWorkspace,
           })
         : null;
+    // For non-git projects: create a hash_manifest scope directly
+    let hashManifestScope: ChangeScopeEntity | null = null;
+    if (!directChangeScope && !effectiveWorkspace && projectId && conversation.kind !== ConversationKind.AGENCY) {
+      hashManifestScope = await this.prepareHashManifestScope({
+        projectId: projectId as UUID,
+        conversationId,
+        agentId: input.agentId,
+        generationRunId,
+      });
+    }
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!conversationTrace || !this.executionJournal) return null;
@@ -456,7 +471,7 @@ export class GenerateConversationStreamUseCase {
       }
 
       const generation = yield* this.streamCollector.forward(
-        resultStream,
+        resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
         (chunk) => {
           journalState.buffer?.append(chunk);
           if (chunk.type === 'tool-call' || chunk.type === 'tool-result' || chunk.type === 'tool-error' || chunk.type === 'reasoning-delta') {
@@ -517,6 +532,9 @@ export class GenerateConversationStreamUseCase {
       if (directChangeScope) {
         await this.finalizeDirectChangeScope(directChangeScope, generationRunId, true);
       }
+      if (hashManifestScope) {
+        await this.finalizeDirectChangeScope(hashManifestScope, generationRunId, true);
+      }
 
       this.fireConversationEndTrigger(conversationId, conversation.projectId ?? input.projectId);
       if (conversation.kind !== ConversationKind.AGENCY) {
@@ -573,6 +591,7 @@ export class GenerateConversationStreamUseCase {
       // Failed runs may still have changed files. Preserve that partial result in
       // the run-owned scope so Cowork never silently loses agent output.
       if (directChangeScope) await this.finalizeDirectChangeScope(directChangeScope, generationRunId, true);
+      if (hashManifestScope) await this.finalizeDirectChangeScope(hashManifestScope, generationRunId, true);
 
       this.logger.error(
         `Failed to generate conversation message stream: ${JSON.stringify({ conversationId: input.conversationId, error: this.errorMessage(error) })}`,
@@ -836,15 +855,62 @@ export class GenerateConversationStreamUseCase {
   private async finalizeDirectChangeScope(scope: ChangeScopeEntity, generationRunId: string, capture: boolean): Promise<void> {
     try {
       const scopes = this.moduleRef.get(ChangeScopeService, { strict: false });
-      await this.moduleRef.get(ChangeScopeLiveTrackingService, { strict: false }).stop(scope.id, generationRunId, false);
-      if (capture) {
-        await scopes.markFilesystemChanged(scope.id, []);
-        const snapshots = this.moduleRef.get(ChangeSnapshotService, { strict: false });
-        await snapshots.capture(scope.id, { executionId: generationRunId, attemptId: generationRunId });
-      }
+      const liveTracking = this.moduleRef.get(ChangeScopeLiveTrackingService, { strict: false });
+      // Stop this consumer's participation in live tracking. If other consumers remain
+      // (e.g. concurrent messages), the tracker stays alive. flush=true ensures a
+      // final snapshot is captured when this is the last consumer.
+      await liveTracking.stop(scope.id, generationRunId, capture);
       await scopes.closeLease(scope.id, generationRunId, generationRunId);
     } catch (error) {
       this.logger.warn(`Direct change scope finalization failed: ${this.errorMessage(error)}`);
+    }
+  }
+
+  private async prepareHashManifestScope(input: {
+    projectId: UUID;
+    conversationId: UUID;
+    agentId: UUID;
+    generationRunId: string;
+  }): Promise<ChangeScopeEntity | null> {
+    try {
+      const projectRepo = this.moduleRef.get(getRepositoryToken(ProjectEntity), { strict: false }) as Repository<ProjectEntity>;
+      const project = await projectRepo.findOne({ where: { id: input.projectId } });
+      if (!project?.localFolderPath) return null;
+
+      const scopes = this.moduleRef.get(ChangeScopeService, { strict: false });
+      const scope = await scopes.ensureAgentRunScope({
+        projectId: input.projectId,
+        agentId: input.agentId,
+        conversationId: input.conversationId,
+        generationRunId: input.generationRunId,
+        repositoryPath: project.localFolderPath,
+        destinationBranch: 'hash_manifest',
+        baseSha: `manifest:${input.conversationId.slice(0, 16)}`,
+        workspacePath: project.localFolderPath,
+        workspaceDriver: 'hash_manifest',
+      });
+
+      // Capture baseline manifest on first scope creation
+      const manifests = this.moduleRef.get(ChangeBaselineManifestRepository, { strict: false });
+      const existingManifest = await manifests.findByScopeId(scope.id);
+      if (!existingManifest) {
+        const hashManifest = this.moduleRef.get(HashManifestService, { strict: false });
+        const manifest = await hashManifest.captureBaseline(project.localFolderPath);
+        await manifests.create({ scopeId: scope.id, projectRoot: project.localFolderPath, manifest });
+      }
+
+      await scopes.openLease({
+        scopeId: scope.id,
+        executionId: input.generationRunId,
+        agentId: input.agentId,
+        attemptId: input.generationRunId,
+      });
+
+      this.moduleRef.get(ChangeScopeLiveTrackingService, { strict: false }).start(scope.id, project.localFolderPath, input.generationRunId);
+      return scope;
+    } catch (error) {
+      this.logger.warn(`Hash manifest scope unavailable: ${this.errorMessage(error)}`);
+      return null;
     }
   }
 

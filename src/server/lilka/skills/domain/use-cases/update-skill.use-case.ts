@@ -17,13 +17,14 @@ export class UpdateSkillUseCase {
   ) {}
 
   async execute(data: SkillUpdateData): Promise<Result<SkillEntity | null>> {
-    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
     const result = await ResultHelper.execute(async () => {
       const result = await this.skillRepository.update(data);
 
       return result;
     });
-    this.logger.info(result[1] ? `error=${result[1].message}` : 'completed');
+    if (result[1]) this.logger.warn(`error=${result[1].message}`);
+    else this.logger.debug('completed');
     return result;
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { BulkUpdateCapabilitiesUseCase } from '@/server/lilka/models/domain/use-cases/bulk-update-capabilities.use-case';
 
-const loggerMock = { info: () => {}, warn: () => {}, error: () => {} };
+const loggerMock = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
 
 describe('BulkUpdateCapabilitiesUseCase', () => {
   it('invokes repository.updateCapabilities once per update', async () => {

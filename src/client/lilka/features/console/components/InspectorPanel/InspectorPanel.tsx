@@ -233,6 +233,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: !!agencyId });
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { enabled: !!agencyId, staleTime: 30_000 });
   const projectId = (agencyQuery.data as AgencyResponse | undefined)?.projectId ?? null;
+  // biome-ignore lint/style/noNonNullAssertion: guarded by enabled: !!projectId
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId: projectId! }, { enabled: !!projectId });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 

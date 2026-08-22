@@ -1,6 +1,6 @@
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
-import type { ConversationGenerationStatus } from '../services/conversation-generation-run.service';
+import type { ConversationGenerationStatus } from '../types/conversation-generation.types';
 
 export type ConversationGenerationRunUpsert = {
   id: UUID;

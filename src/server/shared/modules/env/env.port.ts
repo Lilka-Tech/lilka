@@ -35,6 +35,10 @@ const validationSchema = Joi.object({
   LILKA_AI_HISTORY_CONTEXT_RESERVE_TOKENS: Joi.number().integer().min(0).default(1024),
 
   LILKA_MCP_STDIO_ALLOWLIST: Joi.string().default('bun,bunx,node,npx'),
+
+  LILKA_BROWSE_SESSION_REFRESH_ENABLED: Joi.boolean().default(false),
+
+  LILKA_BROWSE_SESSION_REFRESH_POLL_INTERVAL_MS: Joi.number().integer().min(1000).default(60_000),
 });
 
 export const EnvModule = ConfigModule.forRoot({

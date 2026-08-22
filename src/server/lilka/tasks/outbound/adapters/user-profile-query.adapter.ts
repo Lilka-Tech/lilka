@@ -15,9 +15,9 @@ export class UserProfileQueryAdapter implements UserProfileQueryContract {
   ) {}
 
   async findCurrentProfileId(): Promise<string | null> {
-    this.logger.info('input=');
+    this.logger.debug('input=');
     const settings = await this.userSettingsRepository.findOne({ where: {} });
-    this.logger.info(`completed id=${settings?.id ?? 'null'}`);
+    this.logger.debug(`completed id=${settings?.id ?? 'null'}`);
     return settings?.id ?? null;
   }
 }

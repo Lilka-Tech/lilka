@@ -12,10 +12,10 @@ export class QueryTriggerByIdUseCase {
   ) {}
 
   async execute(projectId: string, id: string): Promise<TriggerEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ projectId, id })}`);
+    this.logger.debug(`input=${JSON.stringify({ projectId, id })}`);
     try {
       const trigger = await this.triggerRepository.findByProjectAndId(projectId, id);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return trigger;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

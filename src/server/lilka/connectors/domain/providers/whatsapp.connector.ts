@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { BrowseCliPort } from '@/server/lilka/browse-sessions/domain/contracts/browse-cli.port';
 import { BrowseSessionRepository } from '@/server/lilka/browse-sessions/domain/repositories/browse-session.repository';
-import { BrowseCliAdapter } from '@/server/lilka/browse-sessions/outbound/adapters/browse-cli.adapter';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { ConnectorProviderContract, type ConnectorProviderMeta } from '../contracts/connector-provider.interface';
 
@@ -20,7 +20,7 @@ export class WhatsAppConnector extends ConnectorProviderContract {
     @InjectPinoLogger(WhatsAppConnector.name)
     private readonly logger: PinoLogger,
     private readonly browseSessions: BrowseSessionRepository,
-    private readonly browseCli: BrowseCliAdapter,
+    private readonly browseCli: BrowseCliPort,
   ) {
     super();
   }

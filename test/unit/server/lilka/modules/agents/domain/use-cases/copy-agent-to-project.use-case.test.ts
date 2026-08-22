@@ -16,7 +16,7 @@ describe('CopyAgentToProjectUseCase', () => {
   it('rejects a same-project copy without repairing or mutating membership', async () => {
     let links = 0;
     const useCase = new CopyAgentToProjectUseCase(
-      { info: () => undefined } as never,
+      { info: () => undefined, debug: () => undefined } as never,
       { findAgentById: async () => source } as never,
       { linkAgentToProject: async () => links++ } as never,
     );
@@ -28,7 +28,7 @@ describe('CopyAgentToProjectUseCase', () => {
   it('compensates the created agent when linking fails', async () => {
     const deleted: string[] = [];
     const useCase = new CopyAgentToProjectUseCase(
-      { info: () => undefined } as never,
+      { info: () => undefined, debug: () => undefined } as never,
       {
         findAgentById: async () => source,
         createAgent: async (data: unknown) => ({ ...(data as object), id: 'agent-copy' }),
@@ -67,7 +67,7 @@ describe('CopyAgentToProjectUseCase', () => {
       },
     };
     const useCase = new CopyAgentToProjectUseCase(
-      { info: () => undefined } as never,
+      { info: () => undefined, debug: () => undefined } as never,
       repository as never,
       { linkAgentToProject: async () => undefined } as never,
       refs as never,

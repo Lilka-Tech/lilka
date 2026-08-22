@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { MessageRouter } from '@/server/lilka/messages/inbound/routers/message.router';
 
 function createLogger() {
-  return { info: () => {}, error: () => {} } as any;
+  return { info: () => {}, error: () => {}, debug: () => {}, warn: () => {}, trace: () => {}, setContext: () => {} } as any;
 }
 
 describe('MessageRouter', () => {

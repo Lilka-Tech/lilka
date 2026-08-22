@@ -5,9 +5,8 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AcpLiveConnection } from '../../outbound/adapters/acp-live-connection.type';
-import type { AcpDiscoveryResult, AcpPermittedMcp } from '../../outbound/adapters/acp-stream.adapter';
-import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
+import type { AcpDiscoveryResult, AcpLiveConnectionHandle, AcpPermittedMcp } from '../contracts/acp-stream.port';
+import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AgentCapabilityResolverService } from './agent-capability-resolver.service';
 
@@ -34,7 +33,7 @@ type WarmSessionEntry = {
   key: string;
   status: AcpWarmSessionStatus;
   fingerprint: string;
-  connection: AcpLiveConnection | null;
+  connection: AcpLiveConnectionHandle | null;
   discovery: AcpDiscoveryResult;
   lastHeartbeatAt: number;
   warmPromise: Promise<AcpWarmSessionSnapshot> | null;
@@ -49,7 +48,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   private readonly cleanupTimer: ReturnType<typeof setInterval>;
 
   constructor(
-    private readonly acpStream: AcpStreamAdapter,
+    private readonly acpStream: AcpStreamPort,
     private readonly agentService: AgentContract,
     private readonly capabilityResolver: AgentCapabilityResolverService,
     private readonly workspaceResolver: ConversationWorkspaceResolverService,
@@ -107,7 +106,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return entry.warmPromise;
   }
 
-  acquire(warmSessionId: UUID): AcpLiveConnection {
+  acquire(warmSessionId: UUID): AcpLiveConnectionHandle {
     const entry = this.requireEntry(warmSessionId);
     if (entry.status !== 'ready' || !entry.connection) {
       throw new Error(`ACP warm session ${warmSessionId} is not ready (status=${entry.status})`);

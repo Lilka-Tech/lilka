@@ -4,7 +4,7 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 
 describe('SyncAllModelsUseCase', () => {
-  const loggerMock = { setContext: () => {}, info: () => {} };
+  const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
 
   it('skips remote providers without an apiKey and sums successes', async () => {
     const providers = [

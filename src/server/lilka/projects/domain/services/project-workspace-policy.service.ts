@@ -40,7 +40,7 @@ export class ProjectWorkspacePolicyService {
       throw new BadRequestException(`Selecione a raiz do repositório Git: ${inspection.repositories[0]}`);
     }
     if (inspection.kind === GitWorkspaceKind.RepositoryContainer && inspection.repositories.length === 0) {
-      throw new BadRequestException('A pasta selecionada precisa ser um repositório Git ou conter pelo menos um repositório Git.');
+      return { root: canonicalPath, kind: GitWorkspaceKind.Unconfigured, repositories: [] };
     }
     return inspection;
   }

@@ -19,7 +19,7 @@ describe('QueryToolsUseCase', () => {
       deleteTool: async () => {},
     };
 
-    const loggerMock = { info: () => {}, warn: () => {}, error: () => {} } as any;
+    const loggerMock = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any;
 
     const useCase = new QueryToolsUseCase(toolsRepositoryMock as any, loggerMock);
 

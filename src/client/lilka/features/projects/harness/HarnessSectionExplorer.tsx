@@ -136,7 +136,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
 
-  const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === activeCategory)!;
+  const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === activeCategory) ?? HARNESS_CATEGORIES[0];
   const allSections = getSectionsForCategory(activeCategory);
 
   const sections = useMemo(() => {

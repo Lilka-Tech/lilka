@@ -153,7 +153,7 @@ export class AcpRouter {
   async testAcpProvider(@Input() data: TestAcpProviderInput): Promise<TestAcpProviderResponse> {
     this.logger.info(`Testing ACP provider with id ${data.id}`);
 
-    return await this.testAcpProviderUseCase.execute(data.id);
+    return (await this.testAcpProviderUseCase.execute(data.id)) as unknown as TestAcpProviderResponse;
   }
 
   @Mutation({

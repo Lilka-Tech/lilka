@@ -12,10 +12,10 @@ export class QueryStepsUseCase {
   ) {}
 
   async execute(options: { limit?: number; offset?: number } = {}): Promise<{ data: StepEntity[]; total: number }> {
-    this.logger.info(`input=${JSON.stringify(options)}`);
+    this.logger.debug(`input=${JSON.stringify(options)}`);
     try {
       const result = await this.stepRepository.findAll(options);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

@@ -11,10 +11,10 @@ export class InstallSkillUseCase {
   ) {}
 
   async execute(repo: string, skillName?: string): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ repo, skillName })}`);
+    this.logger.debug(`input=${JSON.stringify({ repo, skillName })}`);
     try {
       await this.skillCliService.install(repo, skillName);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

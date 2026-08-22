@@ -40,9 +40,22 @@ export class WorkspaceBundleEntity {
   @Column({ type: 'datetime', nullable: true })
   lastMeaningfulActivityAt?: Date | null;
 
+  /** Consecutive CompositeWorkspaceMembershipCoordinatorSeed reconciliation failures for this bundle; resets to 0 on success. */
+  @Column('integer', { default: 0 })
+  membershipReconciliationFailureCount!: number;
+
+  /** While set in the future, this bundle is excluded from findReconcilable() (exponential backoff after repeated failures). */
+  @Column({ type: 'datetime', nullable: true })
+  membershipReconciliationBackoffUntil?: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 
   @UpdateDateColumn()
   updatedAt!: Date;
+}
+
+/** schemaVersion 0 marks a bundle backfilled from a pre-composite single-repo lineage; it must never be treated as a real composite workspace. */
+export function isCompositeWorkspaceBundle(bundle: Pick<WorkspaceBundleEntity, 'schemaVersion'>): boolean {
+  return bundle.schemaVersion > 0;
 }

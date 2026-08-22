@@ -18,7 +18,7 @@ export class CommandAdapter implements CommandContract {
     this.logger.info(`id=${id}`);
     try {
       const result = await this.queryCommandByIdUseCase.execute(projectId, id);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
@@ -31,7 +31,7 @@ export class CommandAdapter implements CommandContract {
     this.logger.info(`projectId=${projectId}`);
     try {
       const result = await this.queryCommandsUseCase.execute(projectId);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));

@@ -16,6 +16,7 @@ describe('QueryAgentsUseCase', () => {
       info: () => {},
       warn: () => {},
       error: () => {},
+      debug: () => {},
     };
 
     const useCase = new QueryAgentsUseCase(loggerMock as any, repositoryMock as any);

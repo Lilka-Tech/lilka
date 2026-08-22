@@ -630,6 +630,21 @@ body[data-electron="true"] [contenteditable="true"] {
   height: 12px;
 }
 
+.lk-diff-line-row .lk-gutter-btn {
+  opacity: 0;
+}
+
+.lk-diff-line-row:hover .lk-gutter-btn,
+.lk-diff-line-row:focus-within .lk-gutter-btn {
+  opacity: 0.72;
+}
+
+.lk-diff-line-row .lk-gutter-btn:hover {
+  opacity: 1;
+  border-color: color-mix(in oklab, var(--lk-accent) 35%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-accent) 8%, var(--lk-bg));
+}
+
 :focus-visible {
   outline: 2px solid var(--lk-accent-ring);
   outline-offset: 1px;

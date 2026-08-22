@@ -51,11 +51,11 @@ export class ConversationTitleService {
         abortSignal: input.abortSignal,
       });
       if (!title) {
-        this.logger.info(`completed=${JSON.stringify({ conversationId: input.conversationId, updated: false })}`);
+        this.logger.debug(`completed=${JSON.stringify({ conversationId: input.conversationId, updated: false })}`);
         return null;
       }
       await this.conversationService.updateTitle(input.conversationId, title);
-      this.logger.info(`completed=${JSON.stringify({ conversationId: input.conversationId, updated: true, titleLength: title.length })}`);
+      this.logger.debug(`completed=${JSON.stringify({ conversationId: input.conversationId, updated: true, titleLength: title.length })}`);
       return title;
     } catch (error) {
       this.logger.warn(`failed=${JSON.stringify({ conversationId: input.conversationId, error: this.errorMessage(error) })}`);

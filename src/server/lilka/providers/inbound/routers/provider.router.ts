@@ -47,11 +47,11 @@ export class ProviderRouter {
     output: ProviderListResponseSchema,
   })
   async queryProviders() {
-    this.logger.info(`input={}`);
+    this.logger.debug(`input={}`);
     try {
       const providers = await this.queryProvidersUseCase.execute();
       const result = toProviderListResponse(providers);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -64,11 +64,11 @@ export class ProviderRouter {
     output: ProviderResponseSchema.nullable(),
   })
   async queryProviderById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const provider = await this.queryProviderByIdUseCase.execute(id);
       const result = provider ? toProviderResponse(provider) : null;
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -81,11 +81,11 @@ export class ProviderRouter {
     output: ProviderResponseSchema,
   })
   async createProvider(@Input() data: CreateProviderInput) {
-    this.logger.info(`input=${JSON.stringify(sanitizeProviderForLog(data))}`);
+    this.logger.debug(`input=${JSON.stringify(sanitizeProviderForLog(data))}`);
     try {
       const provider = await this.createProviderUseCase.execute(data);
       const result = toProviderResponse(provider);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -98,11 +98,11 @@ export class ProviderRouter {
     output: ProviderResponseSchema.nullable(),
   })
   async updateProvider(@Input() data: UpdateProviderInput) {
-    this.logger.info(`input=${JSON.stringify(sanitizeProviderForLog(data))}`);
+    this.logger.debug(`input=${JSON.stringify(sanitizeProviderForLog(data))}`);
     try {
       const provider = await this.updateProviderUseCase.execute(data);
       const result = provider ? toProviderResponse(provider) : null;
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -115,10 +115,10 @@ export class ProviderRouter {
     output: DeleteProviderResponseSchema,
   })
   async deleteProvider(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const result = await this.deleteProviderUseCase.execute(id);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -131,10 +131,10 @@ export class ProviderRouter {
     output: TestProviderResponseSchema,
   })
   async testProvider(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const result = await this.testProviderUseCase.execute(id);
-      this.logger.info(`completed ok=${result.ok}`);
+      this.logger.debug(`completed ok=${result.ok}`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -146,7 +146,7 @@ export class ProviderRouter {
     output: SyncAllModelsResultSchema,
   })
   async syncAllModels() {
-    this.logger.info(`input={}`);
+    this.logger.debug(`input={}`);
     try {
       const result = await this.syncAllModelsUseCase.execute();
       const syncedAt = new Date();
@@ -156,7 +156,7 @@ export class ProviderRouter {
         lastModelsSyncedCount: result.synced,
         lastModelsSyncFailedCount: result.failed.length,
       });
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return { ...result, syncedAt: syncedAt.toISOString() };
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);

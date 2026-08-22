@@ -1,6 +1,5 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { trpc } from '@/client/lilka/service';
-import { GlobalRecordingDock } from '../components/GlobalRecordingDock';
 import { type RecordingSessionSnapshot, type RecordingSource, recordingSessionManager, type SaveRecordingFn } from '../recordingSessionManager';
 
 type RecordingSessionsContextValue = {
@@ -90,12 +89,7 @@ export function RecordingSessionsProvider({ children }: { children: ReactNode })
     [],
   );
 
-  return (
-    <RecordingSessionsContext.Provider value={value}>
-      {children}
-      <GlobalRecordingDock />
-    </RecordingSessionsContext.Provider>
-  );
+  return <RecordingSessionsContext.Provider value={value}>{children}</RecordingSessionsContext.Provider>;
 }
 
 export function useRecordingSessions() {

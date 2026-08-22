@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
-import type { AcpClientCapabilities } from './acp-stream.adapter';
+import type { AcpClientCapabilities } from './acp-types';
 
 export type AcpWorkspaceMcpConfig = {
   type: 'stdio';

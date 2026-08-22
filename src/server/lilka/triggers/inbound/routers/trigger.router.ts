@@ -40,11 +40,11 @@ export class TriggerRouter {
     output: TriggerListResponseSchema,
   })
   async queryTriggers(@Input() data: { projectId: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
 
     const triggers = await this.queryTriggersUseCase.execute(data.projectId);
 
-    this.logger.info(`completed count=${triggers.length}`);
+    this.logger.debug(`completed count=${triggers.length}`);
     return toTriggerListResponse(triggers);
   }
 
@@ -53,11 +53,11 @@ export class TriggerRouter {
     output: TriggerResponseSchema.nullable(),
   })
   async queryTriggerById(@Input() data: { projectId: string; id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
 
     const trigger = await this.queryTriggerByIdUseCase.execute(data.projectId, data.id);
 
-    this.logger.info(`completed found=${Boolean(trigger)}`);
+    this.logger.debug(`completed found=${Boolean(trigger)}`);
     return trigger ? toTriggerResponse(trigger) : null;
   }
 
@@ -66,9 +66,9 @@ export class TriggerRouter {
     output: ValidateCronResponseSchema,
   })
   validateCronExpression(@Input() data: { expression: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.debug(`input=${JSON.stringify(data)}`);
     const result = { valid: cron.validate(data.expression) };
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return result;
   }
 
@@ -77,11 +77,11 @@ export class TriggerRouter {
     output: TriggerResponseSchema,
   })
   async createTrigger(@Input() data: CreateTriggerInput) {
-    this.logger.info(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
+    this.logger.debug(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
 
     const trigger = await this.createTriggerUseCase.execute(data);
 
-    this.logger.info(`completed id=${trigger.id}`);
+    this.logger.debug(`completed id=${trigger.id}`);
     return toTriggerResponse(trigger);
   }
 
@@ -90,11 +90,11 @@ export class TriggerRouter {
     output: TriggerResponseSchema.nullable(),
   })
   async updateTrigger(@Input() data: UpdateTriggerInput) {
-    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
 
     const trigger = await this.updateTriggerUseCase.execute(data);
 
-    this.logger.info(`completed found=${Boolean(trigger)}`);
+    this.logger.debug(`completed found=${Boolean(trigger)}`);
     return trigger ? toTriggerResponse(trigger) : null;
   }
 

@@ -12,7 +12,7 @@ export class TaskDependencyService {
   ) {}
 
   async tryRunPending(): Promise<string[]> {
-    this.logger.info(`input=`);
+    this.logger.debug(`input=`);
     const tasks = await this.repo.findByStatus(TaskStatus.PENDING);
     const readyTaskIds: string[] = [];
 
@@ -28,7 +28,7 @@ export class TaskDependencyService {
         readyTaskIds.push(task.id);
       }
     }
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return readyTaskIds;
   }
 }

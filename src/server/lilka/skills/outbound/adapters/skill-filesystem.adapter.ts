@@ -16,7 +16,7 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
   ) {}
 
   async syncSkillToFilesystem(skillName: string, files: { path: string; content: string }[]): Promise<void> {
-    this.logger.info(`input=skillName="${skillName}", files.length=${files.length}`);
+    this.logger.debug(`input=skillName="${skillName}", files.length=${files.length}`);
     const baseDir = await this.getResolvedSkillsDir();
     const skillDir = path.join(baseDir, skillName);
     await fs.promises.rm(skillDir, { recursive: true, force: true });
@@ -29,17 +29,17 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
       await fs.promises.writeFile(filePath, file.content, 'utf-8');
     }
 
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
   }
 
   async removeSkillDirectory(skillName: string): Promise<void> {
-    this.logger.info(`input=skillName="${skillName}"`);
+    this.logger.debug(`input=skillName="${skillName}"`);
     const baseDir = await this.getResolvedSkillsDir();
     const skillDir = path.join(baseDir, skillName);
     try {
       await fs.promises.rm(skillDir, { recursive: true, force: true });
     } catch {}
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
   }
 
   private async getResolvedSkillsDir(): Promise<string> {
@@ -62,10 +62,10 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
   }
 
   async readSkillDirectory(dirPath: string): Promise<{ path: string; content: string }[]> {
-    this.logger.info(`input=dirPath="${dirPath}"`);
+    this.logger.debug(`input=dirPath="${dirPath}"`);
     const files: { path: string; content: string }[] = [];
     await this.walkDirectory(dirPath, dirPath, files);
-    this.logger.info(`completed`);
+    this.logger.debug(`completed`);
     return files;
   }
 

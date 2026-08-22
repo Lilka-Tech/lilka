@@ -28,7 +28,7 @@ export class CancelTaskUseCase {
   ) {}
 
   async execute(id: string): Promise<TaskEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+    this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const task = await this.repo.findById(id);
       if (!task) {
@@ -75,7 +75,7 @@ export class CancelTaskUseCase {
         await this.execute(child.id);
       }
 
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return refreshed;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

@@ -8,7 +8,7 @@ export class WorkspaceSessionGitQueueService {
   constructor(@InjectPinoLogger(WorkspaceSessionGitQueueService.name) private readonly logger: PinoLogger) {}
 
   async runExclusive<T>(sessionKey: string, operation: () => Promise<T>): Promise<T> {
-    this.logger.info(`input=sessionKey="${sessionKey}"`);
+    this.logger.debug(`input=sessionKey="${sessionKey}"`);
     const previous = this.queues.get(sessionKey) ?? Promise.resolve();
     let release!: () => void;
     const current = new Promise<void>((resolve) => {
@@ -22,7 +22,7 @@ export class WorkspaceSessionGitQueueService {
     } finally {
       release();
       if (this.queues.get(sessionKey) === tail) this.queues.delete(sessionKey);
-      this.logger.info(`completed sessionKey="${sessionKey}"`);
+      this.logger.debug(`completed sessionKey="${sessionKey}"`);
     }
   }
 

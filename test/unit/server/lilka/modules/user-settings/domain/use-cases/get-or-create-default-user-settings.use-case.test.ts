@@ -12,7 +12,7 @@ describe('GetOrCreateDefaultUserSettingsUseCase', () => {
         return saved;
       },
     };
-    const loggerMock = { setContext: () => {}, info: () => {} };
+    const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
 
     const useCase = new GetOrCreateDefaultUserSettingsUseCase(loggerMock as any, repoMock as any);
     const result = await useCase.execute();
@@ -22,11 +22,20 @@ describe('GetOrCreateDefaultUserSettingsUseCase', () => {
   });
 
   it('returns existing settings when present', async () => {
-    const existing = { id: 's-1', defaultTemperature: 0.7 };
+    const existing = {
+      id: 's-1',
+      defaultTemperature: 0.7,
+      defaultTimeout: 120000,
+      chatTitleEnabled: true,
+      chatTitleTriggerMessage: 1,
+      taskTitleEnabled: true,
+      taskTitleTriggerMessage: 1,
+    };
     const repoMock = {
       findFirstWithPreferences: async () => existing,
+      saveSettings: async (entity: any) => entity,
     };
-    const loggerMock = { setContext: () => {}, info: () => {} };
+    const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
 
     const useCase = new GetOrCreateDefaultUserSettingsUseCase(loggerMock as any, repoMock as any);
     const result = await useCase.execute();

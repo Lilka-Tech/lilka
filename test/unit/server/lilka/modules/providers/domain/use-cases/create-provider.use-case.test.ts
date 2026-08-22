@@ -5,7 +5,7 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 describe('CreateProviderUseCase', () => {
   it('persists the provider via the repository', async () => {
     let createdData: any = null;
-    const loggerMock = { setContext: () => {}, info: () => {} };
+    const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
     const repoMock = {
       create: async (data: any) => {
         createdData = data;

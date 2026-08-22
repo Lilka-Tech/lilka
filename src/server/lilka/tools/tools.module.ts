@@ -9,6 +9,7 @@ import { LspModule } from '../lsp/lsp.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { TerminalModule } from '../terminal/terminal.module';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { BashExecutionPort } from './domain/contracts/bash-execution.port';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
 import { McpToolClientContract } from './domain/contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
@@ -90,6 +91,10 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     GitValidationService,
     HttpValidationService,
     BashAdapter,
+    {
+      provide: BashExecutionPort,
+      useExisting: BashAdapter,
+    },
     HttpFetchAdapter,
     McpToolClientAdapter,
     {
@@ -149,6 +154,7 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
     DiscoveryToolSetBuilder,
     BackgroundProcessRegistry,
     BashAdapter,
+    BashExecutionPort,
     ToolRepository,
     CapabilityCatalogService,
     CapabilityPermissionPolicyService,

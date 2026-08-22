@@ -36,6 +36,7 @@ export interface UseConversationChangesResult {
   }>;
   lineage: ConversationChangesLineage | null;
   promotion: BundlePromotionStatus | null;
+  readOnly: boolean;
   isLoading: boolean;
   error: Error | null;
   refetch: () => void;
@@ -100,6 +101,7 @@ export function useConversationChanges({ conversationId, projectId, taskId, enab
     repositories: scopeDiff.data?.repositories ?? [],
     lineage: useScope ? null : (legacy.data?.lineage ?? null),
     promotion: promotion.data ?? null,
+    readOnly: scopeDiff.data?.readOnly ?? scope?.readOnly ?? false,
     isLoading: shouldFetch && (projectChanges.isLoading || (useScope ? scopeDiff.isLoading : legacy.isLoading)),
     error: errorValue ? (errorValue instanceof Error ? errorValue : new Error(String(errorValue))) : null,
     refetch: () => {

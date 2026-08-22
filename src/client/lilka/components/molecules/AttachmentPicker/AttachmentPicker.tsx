@@ -1,7 +1,6 @@
 import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
 
 export interface AttachmentItem {
@@ -19,6 +18,8 @@ export interface AttachmentPickerProps {
   disabled?: boolean;
   /** Opens the native file chooser directly instead of the mixed attachment menu. */
   filesOnly?: boolean;
+  /** Active project ID — when provided, enables recordings and harness attachment sections. */
+  projectId?: string | null;
 }
 
 const sectionHeaderStyle: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)', padding: '4px 8px' };
@@ -27,11 +28,10 @@ const hintStyle: CSSProperties = { padding: '4px 8px', fontSize: 12, color: 'var
 const itemStyle: CSSProperties = { justifyContent: 'flex-start', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const labelStyle: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
-export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = false }: AttachmentPickerProps) {
+export function AttachmentPicker({ onAttachmentsSelected, disabled, filesOnly = false, projectId: projectIdProp }: AttachmentPickerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const activeProject = useOptionalActiveProject();
-  const projectId = activeProject?.projectId;
+  const projectId = projectIdProp ?? undefined;
   const [menuOpen, setMenuOpen] = useState(false);
 
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) && menuOpen });

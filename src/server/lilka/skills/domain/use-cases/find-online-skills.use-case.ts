@@ -17,10 +17,10 @@ export class FindOnlineSkillsUseCase {
       repo: string;
     }[]
   > {
-    this.logger.info(`input=${JSON.stringify({ query })}`);
+    this.logger.debug(`input=${JSON.stringify({ query })}`);
     try {
       const skills = await this.skillCliService.find(query);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return skills;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

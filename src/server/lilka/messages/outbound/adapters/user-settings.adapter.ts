@@ -13,10 +13,10 @@ export class UserSettingsAdapter implements UserSettingsContract {
   ) {}
 
   async getOrCreateDefault(): Promise<UserSettingsEntity> {
-    this.logger.info(`input=default`);
+    this.logger.debug(`input=default`);
     try {
       const settings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
       return settings;
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));

@@ -205,7 +205,8 @@ export function ContentShell({
       {/* Breadcrumb */}
       <nav style={breadcrumbStyle} aria-label="Breadcrumb">
         {breadcrumbs.map((segment, i) => (
-          <span key={`${segment}-${i}`}>
+          // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumb segments may repeat, index ensures uniqueness
+          <span key={i}>
             {i > 0 && <span style={breadcrumbSepStyle}> › </span>}
             <span style={i === breadcrumbs.length - 1 ? { color: 'var(--lk-fg-2)', fontWeight: 600 } : undefined}>{segment}</span>
           </span>

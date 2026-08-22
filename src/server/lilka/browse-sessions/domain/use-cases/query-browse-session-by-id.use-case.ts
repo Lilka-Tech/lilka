@@ -11,9 +11,9 @@ export class QueryBrowseSessionByIdUseCase {
   ) {}
 
   async execute(id: string) {
-    this.logger.info(`input=${id}`);
+    this.logger.debug(`input=${id}`);
     const result = await this.repository.findById(id);
-    this.logger.info(`completed found=${Boolean(result)}`);
+    this.logger.debug(`completed found=${Boolean(result)}`);
     return result;
   }
 }

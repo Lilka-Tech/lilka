@@ -14,11 +14,11 @@ export class QueryProjectsUseCase {
   ) {}
 
   async execute(): Promise<ProjectEntity[]> {
-    this.logger.info(`input=${JSON.stringify({})}`);
+    this.logger.debug(`input=${JSON.stringify({})}`);
     try {
       await this.ensureDefaultProject.execute();
       const projects = await this.projectRepository.findAll();
-      this.logger.info(`completed count=${projects.length}`);
+      this.logger.debug(`completed count=${projects.length}`);
       return projects;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
