@@ -5,6 +5,7 @@ import { GetNotificationPreferencesUseCase } from '@/server/lilka/notifications/
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
 import { type ImprovementProposalCreateData, ImprovementProposalRepository } from '../repositories/improvement-proposal.repository';
+import { ImprovementApprovalPolicyService } from '../services/improvement-approval-policy.service';
 import { ApplyImprovementProposalUseCase } from './apply-improvement-proposal.use-case';
 
 @Injectable()
@@ -14,6 +15,7 @@ export class CreateImprovementProposalUseCase {
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
     @Optional() private readonly getNotificationPreferencesUseCase?: GetNotificationPreferencesUseCase,
     @Optional() private readonly applyImprovementProposalUseCase?: ApplyImprovementProposalUseCase,
+    @Optional() private readonly approvalPolicy?: ImprovementApprovalPolicyService,
     @InjectPinoLogger(CreateImprovementProposalUseCase.name)
     @Optional()
     private readonly logger?: PinoLogger,
@@ -39,13 +41,31 @@ export class CreateImprovementProposalUseCase {
     }
 
     const prefs = this.getNotificationPreferencesUseCase ? await this.getNotificationPreferencesUseCase.execute() : null;
-    if (prefs?.autoApplyImprovementProposals && this.applyImprovementProposalUseCase) {
+    const canAutoApply = this.approvalPolicy ? await this.approvalPolicy.canAutoApply(data.projectId ?? null) : true;
+
+    if (prefs?.autoApplyImprovementProposals && canAutoApply && this.applyImprovementProposalUseCase) {
       try {
         const { proposal: applied } = await this.applyImprovementProposalUseCase.execute(proposal.id);
         return applied;
       } catch (error) {
         this.logger?.warn(`Auto-apply failed for improvement proposal ${proposal.id}: ${error instanceof Error ? error.message : String(error)}`);
       }
+    }
+
+    // If auto-apply was not performed and proposal is still pending, notify approvers
+    if (prefs?.autoApplyImprovementProposals && !canAutoApply && this.createNotificationUseCase) {
+      void this.createNotificationUseCase.execute({
+        type: NotificationType.IMPROVEMENT_AWAITING_APPROVAL,
+        title: `Proposta aguarda aprovação: ${proposal.title}`,
+        description: 'A aprovação automática requer permissão de admin do projeto.',
+        metadata: {
+          proposalId: proposal.id,
+          projectId: data.projectId ?? null,
+          targetType: proposal.targetType,
+          targetId: proposal.targetId,
+          targetName: proposal.targetName,
+        },
+      });
     }
 
     return proposal;

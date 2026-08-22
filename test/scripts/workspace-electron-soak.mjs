@@ -112,14 +112,14 @@ try {
     if (/Executando|running|Aguardando atividade dos agentes/i.test(runningText)) coverage.taskStreams += 1;
 
     await navigate('Chat');
-    const moreActions = page.getByRole('button', { name: 'Mais ações' }).last();
+    const moreActions = page.getByRole('button', { name: 'Mais ações da conversa' }).first();
     if (await moreActions.isVisible().catch(() => false)) {
       await moreActions.click();
       const inspect = page.getByText('Ver atividade', { exact: true });
       if (await inspect.isVisible().catch(() => false)) {
         await inspect.click();
         await page.getByText('Atividade', { exact: true }).waitFor({ timeout: 10_000 });
-        await page.getByRole('button', { name: 'Fechar inspector' }).click();
+        await page.getByRole('button', { name: 'Fechar atividade' }).click();
         coverage.debuggerCycles += 1;
       }
     }

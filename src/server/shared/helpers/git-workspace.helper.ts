@@ -110,6 +110,11 @@ export async function inspectGitWorkspace(workspaceRoot: string, options?: { fre
   }
 }
 
+/** True when a project's configured folder is the user's home directory (the default Lilka project). */
+export function isHomeProjectPath(localFolderPath: string | null | undefined): boolean {
+  return Boolean(localFolderPath?.trim() && localFolderPath === homedir());
+}
+
 export async function invalidateGitRepositoryDiscoveryCache(workspaceRoot?: string): Promise<void> {
   if (workspaceRoot === undefined) {
     discoveryCache.clear();

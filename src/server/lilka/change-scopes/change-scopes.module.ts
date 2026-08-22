@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { DiffParserService } from '@/server/lilka/conversation-changes/domain/services/diff-parser.service';
 import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
 import { WorkspaceLineagesModule } from '@/server/lilka/workspace-lineages/workspace-lineages.module';
@@ -24,6 +25,7 @@ import { ChangeScopeLiveTrackingService } from './domain/services/change-scope-l
 import { ChangeSnapshotService } from './domain/services/change-snapshot.service';
 import { HashManifestService } from './domain/services/hash-manifest.service';
 import { ProjectChangeIndexService } from './domain/services/project-change-index.service';
+import { ProjectAutoIntegrationService } from './domain/services/project-auto-integration.service';
 import { TextDiffService } from './domain/services/text-diff.service';
 import { ChangeScopeRouter } from './inbound/routers/change-scope.router';
 import { ChangeScopeMigrationSeed } from './outbound/seed/change-scope-migration.seed';
@@ -41,6 +43,7 @@ import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reco
       TaskEntity,
       AgentEntity,
       WorkspaceLineageEntity,
+      ProjectEntity,
     ]),
     WorkspaceLineagesModule,
     FilesystemWatcherModule,
@@ -60,6 +63,7 @@ import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reco
     TextDiffService,
     HashManifestService,
     ProjectChangeIndexService,
+    ProjectAutoIntegrationService,
     DiffParserService,
     ChangeScopeMigrationSeed,
     ChangeScopeReconciliationSeed,
@@ -72,6 +76,7 @@ import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reco
     HashManifestService,
     ChangeBaselineManifestRepository,
     ProjectChangeIndexService,
+    ProjectAutoIntegrationService,
     ChangeScopeEventService,
   ],
 })

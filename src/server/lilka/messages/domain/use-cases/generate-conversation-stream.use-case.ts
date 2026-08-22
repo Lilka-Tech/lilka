@@ -24,6 +24,7 @@ import { TaskRevisionExecutionStatus } from '@/server/lilka/workspace-lineages/d
 import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import { WorkspaceSessionGitQueueService } from '@/server/lilka/workspace-lineages/domain/services/workspace-session-git-queue.service';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
@@ -875,7 +876,7 @@ export class GenerateConversationStreamUseCase {
     try {
       const projectRepo = this.moduleRef.get(getRepositoryToken(ProjectEntity), { strict: false }) as Repository<ProjectEntity>;
       const project = await projectRepo.findOne({ where: { id: input.projectId } });
-      if (!project?.localFolderPath) return null;
+      if (!project?.localFolderPath || isHomeProjectPath(project.localFolderPath)) return null;
 
       const scopes = this.moduleRef.get(ChangeScopeService, { strict: false });
       const scope = await scopes.ensureAgentRunScope({

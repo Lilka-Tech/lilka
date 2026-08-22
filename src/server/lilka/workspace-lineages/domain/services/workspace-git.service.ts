@@ -291,6 +291,24 @@ export class WorkspaceGitService {
     return result;
   }
 
+  async persistBranchChanges(
+    worktreePath: string,
+    message: string,
+  ): Promise<{ committed: boolean; previousHeadSha: string; headSha: string }> {
+    this.logger.debug(`input=${JSON.stringify({ worktreePath, message })}`);
+    const previousHeadSha = await this.resolveCommit(worktreePath, 'HEAD');
+    const hasChanges = await this.hasUncommittedChanges(worktreePath);
+    if (!hasChanges) {
+      this.logger.debug(`completed committed=false headSha=${previousHeadSha}`);
+      return { committed: false, previousHeadSha, headSha: previousHeadSha };
+    }
+    await this.bash.runBashWithArgs('git', ['add', '-A'], undefined, undefined, worktreePath);
+    await this.bash.runBashWithArgs('git', ['commit', '-m', message], undefined, undefined, worktreePath);
+    const headSha = await this.resolveCommit(worktreePath, 'HEAD');
+    this.logger.debug(`completed committed=true headSha=${headSha}`);
+    return { committed: true, previousHeadSha, headSha };
+  }
+
   async isAncestor(repositoryPath: string, ancestorSha: string, descendantSha: string): Promise<boolean> {
     this.logger.debug(`input=${JSON.stringify({ repositoryPath, ancestorSha, descendantSha })}`);
     try {

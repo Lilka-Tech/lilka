@@ -419,7 +419,7 @@ describe('WorkspaceLineageService', () => {
     });
   });
 
-  it('automatically promotes an unreviewed completed revision after persisted quiescence', async () => {
+  it('does not auto-promote eligible lineages because integration is manual-only', async () => {
     const now = new Date('2026-08-20T12:10:00.000Z');
     const fixture = buildService({
       lineage: { promotionEligibleAt: new Date('2026-08-20T12:00:00.000Z') },
@@ -428,9 +428,8 @@ describe('WorkspaceLineageService', () => {
 
     const result = await fixture.service.reconcileEligiblePromotions(now);
 
-    expect(result).toEqual({ attempted: 1, promoted: 1 });
-    expect(fixture.revision.reviewStatus).toBe(TaskRevisionReviewStatus.PROMOTED);
-    expect(fixture.lineages.updates.some(({ input }: any) => input.status === WorkspaceLineageStatus.PROMOTED)).toBe(true);
+    expect(result).toEqual({ attempted: 0, promoted: 0 });
+    expect(fixture.revision.reviewStatus).toBe(TaskRevisionReviewStatus.UNREVIEWED);
   });
 
   it('reconciles an interrupted promotion idempotently after restart', async () => {
@@ -474,10 +473,10 @@ describe('WorkspaceLineageService', () => {
 
     const resumed = await fixture.service.setPendingFeedback('lineage-1', false);
     expect(resumed.pendingFeedback).toBe(false);
-    expect(resumed.promotionEligibleAt!.getTime()).toBeGreaterThan(Date.now() + 9 * 60_000);
+    expect(resumed.promotionEligibleAt).toBeNull();
   });
 
-  it('clears the promotion deadline while generation is active and schedules it after completion', async () => {
+  it('clears the promotion deadline while generation is active and keeps it null after completion', async () => {
     const fixture = buildService({ lineage: { promotionEligibleAt: new Date(0) } });
     const startedAt = new Date('2026-08-20T12:00:00.000Z');
 
@@ -486,15 +485,15 @@ describe('WorkspaceLineageService', () => {
     expect(active.promotionEligibleAt).toBeNull();
 
     const completed = await fixture.service.recordMeaningfulActivity('lineage-1', startedAt);
-    expect(completed.promotionEligibleAt).toEqual(new Date('2026-08-20T12:10:00.000Z'));
+    expect(completed.promotionEligibleAt).toBeNull();
   });
 
-  it('defers promotion by ten minutes and leaves terminal lineages unchanged', async () => {
+  it('defers promotion metadata without scheduling automatic integration', async () => {
     const fixture = buildService({});
     const at = new Date('2026-08-20T12:00:00.000Z');
 
     const deferred = await fixture.service.deferPromotion('lineage-1', at);
-    expect(deferred.promotionEligibleAt).toEqual(new Date('2026-08-20T12:10:00.000Z'));
+    expect(deferred.promotionEligibleAt).toBeNull();
 
     fixture.lineage.status = WorkspaceLineageStatus.PROMOTED;
     expect(await fixture.service.deferPromotion('lineage-1', at)).toMatchObject({ status: WorkspaceLineageStatus.PROMOTED });

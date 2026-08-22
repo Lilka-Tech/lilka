@@ -75,6 +75,7 @@ export function projectHarnessPath(projectId: string, options?: { section?: stri
       'harness-memories': 'resources/memories',
       'harness-browser': 'resources/browser',
       'harness-triggers': 'resources/triggers',
+      'harness-improvements': 'resources/improvements',
       'harness-settings': 'settings/general',
       'harness-team': 'settings/team',
     };

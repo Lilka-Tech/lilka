@@ -12,7 +12,7 @@ export class ManageProjectMemberUseCase {
     return project;
   }
 
-  async setRole(ownerId: string, projectId: string, memberId: string, role: 'editor' | 'viewer'): Promise<void> {
+  async setRole(ownerId: string, projectId: string, memberId: string, role: 'admin' | 'editor' | 'viewer'): Promise<void> {
     await this.assertOwner(ownerId, projectId);
     if (memberId === ownerId) throw new BadRequestException('The owner role cannot be changed');
     if (!(await this.repository.updateMemberRole(projectId, memberId, role))) throw new NotFoundException('Member not found');

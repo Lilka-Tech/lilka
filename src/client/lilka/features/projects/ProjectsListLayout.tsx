@@ -154,7 +154,7 @@ export function ProjectsListLayout() {
         title="Projetos"
         icon="FolderOpen"
         headerActions={
-          <Button variant="accent" className="lk-blue" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen(true)}>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreateOpen(true)}>
             Novo projeto
           </Button>
         }

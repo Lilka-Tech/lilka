@@ -325,7 +325,7 @@ export function ProjectTeamPanel({ showJoinForm = true, hideHeader = false }: Pr
           <div style={blockStyle}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700 }}>Membros</div>
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Papel controla o que cada pessoa pode alterar no Marketplace.</div>
+              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Admin pode aprovar melhorias automaticamente. Editor colabora. Viewer só lê.</div>
             </div>
             {membersQuery.isLoading ? (
               <InlineStatus compact>Carregando membros…</InlineStatus>
@@ -342,34 +342,41 @@ export function ProjectTeamPanel({ showJoinForm = true, hideHeader = false }: Pr
                         <div style={{ fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--lk-mono, ui-monospace, monospace)' }}>{member.userId}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Entrou em {formatDate(member.joinedAt)}</div>
                       </div>
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <select
-                          aria-label={`Papel de ${member.userId}`}
-                          value={member.role}
-                          onChange={(event) =>
-                            void setMemberRole
-                              .mutateAsync({ projectId: remoteProjectId, userId: member.userId, role: event.target.value as 'editor' | 'viewer' })
-                              .then(() => membersQuery.refetch())
-                              .catch((e: unknown) => showError(e instanceof Error ? e.message : 'Não foi possível atualizar o papel'))
-                          }
-                          style={{ ...inputStyle, flex: '0 0 auto', width: 96 }}
-                        >
-                          <option value="editor">Editor</option>
-                          <option value="viewer">Viewer</option>
-                        </select>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            void removeMember
-                              .mutateAsync({ projectId: remoteProjectId, userId: member.userId })
-                              .then(() => membersQuery.refetch())
-                              .catch((e: unknown) => showError(e instanceof Error ? e.message : 'Não foi possível remover o membro'))
-                          }
-                        >
-                          Remover
-                        </Button>
-                      </div>
+                      {member.role === 'owner' ? (
+                        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)', padding: '4px 8px', borderRadius: 4, background: 'var(--lk-accent-soft)' }}>
+                          Owner
+                        </span>
+                      ) : (
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <select
+                            aria-label={`Papel de ${member.userId}`}
+                            value={member.role}
+                            onChange={(event) =>
+                              void setMemberRole
+                                .mutateAsync({ projectId: remoteProjectId, userId: member.userId, role: event.target.value as 'admin' | 'editor' | 'viewer' })
+                                .then(() => membersQuery.refetch())
+                                .catch((e: unknown) => showError(e instanceof Error ? e.message : 'Não foi possível atualizar o papel'))
+                            }
+                            style={{ ...inputStyle, flex: '0 0 auto', width: 96 }}
+                          >
+                            <option value="admin">Admin</option>
+                            <option value="editor">Editor</option>
+                            <option value="viewer">Viewer</option>
+                          </select>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              void removeMember
+                                .mutateAsync({ projectId: remoteProjectId, userId: member.userId })
+                                .then(() => membersQuery.refetch())
+                                .catch((e: unknown) => showError(e instanceof Error ? e.message : 'Não foi possível remover o membro'))
+                            }
+                          >
+                            Remover
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

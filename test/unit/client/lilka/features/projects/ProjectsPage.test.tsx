@@ -30,7 +30,7 @@ describe('ProjectsListLayout', () => {
 
   it('keeps the floating new-project action and guiding empty state', () => {
     const code = source();
-    expect(code).toContain('className="lk-blue"');
+    expect(code).toContain('variant="primary"');
     expect(code).toContain('Novo projeto');
     expect(code).toContain('{createOpen && <NewProjectDialog onSubmit={handleNewProject} onClose={() => setCreateOpen(false)} />}');
     expect(code).toContain("title={projects.length === 0 ? 'Crie um projeto' : 'Nenhum resultado'}");

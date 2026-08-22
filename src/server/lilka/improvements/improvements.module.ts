@@ -3,11 +3,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { ToolCallPermissionsModule } from '@/server/lilka/tool-call-permissions/tool-call-permissions.module';
 import { ImprovementProposalEntity } from './domain/entities/improvement-proposal.entity';
 import { ImprovementProposalRepository } from './domain/repositories/improvement-proposal.repository';
+import { ImprovementApprovalPolicyService } from './domain/services/improvement-approval-policy.service';
 import { ImprovementProposalApplierService } from './domain/services/improvement-proposal-applier.service';
 import { ApplyImprovementProposalUseCase } from './domain/use-cases/apply-improvement-proposal.use-case';
 import { CreateImprovementProposalUseCase } from './domain/use-cases/create-improvement-proposal.use-case';
@@ -25,10 +27,12 @@ import { ImprovementRouter } from './inbound/routers/improvement.router';
     AgencyModule,
     StepsModule,
     ToolCallPermissionsModule,
+    ProjectsModule,
   ],
   providers: [
     ImprovementRouter,
     ImprovementProposalRepository,
+    ImprovementApprovalPolicyService,
     ImprovementProposalApplierService,
     CreateImprovementProposalUseCase,
     QueryImprovementProposalsUseCase,

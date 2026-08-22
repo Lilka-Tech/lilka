@@ -10,6 +10,8 @@ export const CreateProjectSchema = z.object({
   description: z.string().max(500).optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
+  autoIntegrateAgencyTasks: z.boolean().optional(),
+  autoIntegrateConversations: z.boolean().optional(),
 });
 
 export const UpdateProjectSchema = z.object({
@@ -19,6 +21,8 @@ export const UpdateProjectSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
+  autoIntegrateAgencyTasks: z.boolean().optional(),
+  autoIntegrateConversations: z.boolean().optional(),
 });
 
 export const LinkAgencySchema = z.object({
@@ -59,6 +63,8 @@ export const ProjectListItemResponseSchema = z.object({
   workspaceKind: z.enum(GitWorkspaceKind),
   gitRepositories: z.string().array(),
   recordingsTtlDays: z.number().int().nullable().optional(),
+  autoIntegrateAgencyTasks: z.boolean(),
+  autoIntegrateConversations: z.boolean(),
   /** Null for local-only projects. Remote projects retain their authoritative owner. */
   ownerId: z.string().nullable(),
   remoteId: z.string().nullable(),

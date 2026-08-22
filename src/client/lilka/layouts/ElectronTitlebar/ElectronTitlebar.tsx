@@ -8,7 +8,7 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
-import { type AppModeNavItem, appModeFromPathSegment, appModePath, ELECTRON_TITLEBAR_ACTION_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { appModeFromPathSegment, appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 import {
   CONSOLE_NAV_ITEMS,
   type ConsoleNavId,
@@ -90,26 +90,6 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   if (segment === 'cowork') return 'code';
   if (segment === 'settings' || segment === 'memories' || segment === 'providers' || segment === 'recordings') return 'harness';
   return 'broker';
-}
-
-function TitlebarActionButton({ item, active, onNavigate }: { item: AppModeNavItem; active: boolean; onNavigate: (mode: AppMode) => void }) {
-  return (
-    <Tooltip label={item.label}>
-      <button
-        className="lk-electron-titlebar__item"
-        type="button"
-        aria-label={item.label}
-        aria-pressed={active}
-        aria-current={active ? 'page' : undefined}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => onNavigate(item.id)}
-      >
-        <span className="lk-electron-titlebar__icon-wrap">
-          <Icon name={item.icon} size="sm" style={{ width: 14, height: 14 }} />
-        </span>
-      </button>
-    </Tooltip>
-  );
 }
 
 function TitlebarToggle({ label, pressed, icon, onToggle }: { label: string; pressed: boolean; icon: IconName; onToggle: () => void }) {
@@ -224,7 +204,7 @@ function TitlebarToggles({
           onToggle={toggleCoworkChatHidden}
         />
         <TitlebarToggle
-          label={codeSidebarHidden ? 'Mostrar explorador de arquivos' : 'Ocultar explorador de arquivos'}
+          label={codeSidebarHidden ? 'Mostrar painel lateral' : 'Ocultar painel lateral'}
           pressed={!codeSidebarHidden}
           icon={codeSidebarHidden ? 'PanelRightOpen' : 'PanelRightClose'}
           onToggle={toggleCodeSidebarHidden}
@@ -294,11 +274,8 @@ export function ElectronTitlebar({
         </nav>
       ) : null}
 
-      <nav className="lk-electron-titlebar__actions" aria-label="Ações da conta">
-        {ELECTRON_TITLEBAR_ACTION_ITEMS.map((item) => (
-          <TitlebarActionButton key={item.id} item={item} active={item.id === activeMode} onNavigate={onNavigate} />
-        ))}
-        <ElectronProfileMenu />
+      <nav className="lk-electron-titlebar__actions" aria-label="Conta">
+        <ElectronProfileMenu onNavigate={onNavigate} />
       </nav>
     </div>
   );
@@ -341,7 +318,7 @@ export function ElectronTitlebarContainer() {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
-      const nextMode = ELECTRON_TITLEBAR_ACTION_ITEMS[Number(match[1]) - 1]?.id;
+      const nextMode = PROFILE_MENU_SURFACE_ITEMS[Number(match[1]) - 1]?.id;
       if (!nextMode) return;
       event.preventDefault();
       goTo(nextMode);

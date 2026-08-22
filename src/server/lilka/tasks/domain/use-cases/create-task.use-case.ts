@@ -1,4 +1,3 @@
-import { homedir } from 'node:os';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -9,7 +8,7 @@ import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-l
 import { TaskCompositeWorkspaceService } from '@/server/lilka/workspace-lineages/domain/services/task-composite-workspace.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
-import { type GitWorkspaceInspection, GitWorkspaceKind, inspectGitWorkspace } from '@/server/shared/helpers/git-workspace.helper';
+import { type GitWorkspaceInspection, GitWorkspaceKind, inspectGitWorkspace, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
@@ -125,7 +124,8 @@ export class CreateTaskUseCase {
       }
     }
     const project = next.projectId && this.projects ? await this.projects.findOne({ where: { id: next.projectId } }) : null;
-    const projectHasLocalWorkspace = Boolean(project?.localFolderPath && project.localFolderPath !== homedir());
+    const projectIsHome = isHomeProjectPath(project?.localFolderPath);
+    const projectHasLocalWorkspace = Boolean(project?.localFolderPath && !projectIsHome);
     let projectWorkspace: GitWorkspaceInspection | null = null;
     if (projectHasLocalWorkspace && project?.localFolderPath) {
       try {
@@ -144,10 +144,11 @@ export class CreateTaskUseCase {
     // Isolation is a server-owned project policy. Legacy persisted tasks may
     // still carry false, but new tasks in non-default projects always opt in.
     const shouldUseWorktree =
-      projectSupportsWorktree ||
-      (!projectWorkspace && projectHasLocalWorkspace) ||
-      parentTask?.useWorktree ||
-      (data.useWorktree === true && !projectHasLocalWorkspace);
+      !projectIsHome &&
+      (projectSupportsWorktree ||
+        (!projectWorkspace && projectHasLocalWorkspace) ||
+        parentTask?.useWorktree ||
+        data.useWorktree === true);
     if (shouldUseWorktree) {
       next.useWorktree = true;
       next.workspaceStrategy = next.workspaceStrategy ?? data.workspaceStrategy ?? (parentTask ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);
@@ -164,6 +165,8 @@ export class CreateTaskUseCase {
           next.context = { ...(next.context ?? {}), currentPath: parentTask.context.currentPath };
         }
       }
+    } else if (projectIsHome) {
+      next.useWorktree = false;
     }
 
     if (data.type !== TaskType.AGENCY || !data.agencyId || !data.useWorktree) return next;

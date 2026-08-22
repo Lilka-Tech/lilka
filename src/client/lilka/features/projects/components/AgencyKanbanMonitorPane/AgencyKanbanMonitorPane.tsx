@@ -51,8 +51,8 @@ export function AgencyKanbanMonitorPane({
   onTaskCreated,
   showTaskForm = true,
 }: AgencyKanbanMonitorPaneProps) {
-  const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived });
-  const { columns, steps, isLoading, refetch, agencyName } = kanban;
+  const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived, projectId });
+  const { columns, steps, isLoading, refetch, agencyName, integrateTask, isIntegrating } = kanban;
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const firstColumnRef = useRef<HTMLElement>(null);
@@ -96,6 +96,8 @@ export function AgencyKanbanMonitorPane({
             data={column}
             columnRef={index === 0 ? firstColumnRef : undefined}
             onOpenExecution={handleSelectTask}
+            onIntegrate={(_taskId, scopeId) => integrateTask(scopeId)}
+            isIntegrating={isIntegrating}
           />
         ))}
       </div>

@@ -66,6 +66,14 @@ export class ProjectEntity {
   @Column({ type: 'int', nullable: true })
   recordingsTtlDays?: number | null;
 
+  /** Integra automaticamente tasks de agência quando a cadeia spawned termina. */
+  @Column({ default: false })
+  autoIntegrateAgencyTasks!: boolean;
+
+  /** Sincroniza cada alteração de conversa para o repositório original mantendo o workspace aberto. */
+  @Column({ default: false })
+  autoIntegrateConversations!: boolean;
+
   @CreateDateColumn()
   createdAt!: Date;
 

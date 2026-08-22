@@ -1,6 +1,7 @@
 import { Brain } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -161,6 +162,7 @@ export function MemoryScopeDetail({
   agencyIdForPreview,
   agentIdForPreview,
 }: MemoryScopeDetailProps) {
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const profileQuery = trpc.memoryRouter.queryProfiles.useQuery(ready ? { scopeType, scopeId } : undefined, { enabled: ready });
   const memoriesQuery = trpc.memoryRouter.queryMemories.useQuery(
     ready ? { scopeType, scopeId, active: true } : { scopeType: MemoryScopeType.USER, active: true },
@@ -224,7 +226,22 @@ export function MemoryScopeDetail({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 13, fontWeight: 700 }}>Memórias granulares</span>
           <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>{memories.length} entradas</span>
+          <Button size="sm" variant="ghost" onClick={() => setShowCreateForm((prev) => !prev)} style={{ marginLeft: 'auto' }}>
+            {showCreateForm ? 'Cancelar' : '+ Nova memória'}
+          </Button>
         </div>
+
+        {showCreateForm && (
+          <CreateMemoryInlineForm
+            scopeType={scopeType}
+            scopeId={scopeId}
+            onSuccess={() => {
+              setShowCreateForm(false);
+              memoriesQuery.refetch();
+            }}
+          />
+        )}
+
         <InlineStatus compact style={{ marginBottom: 10 }}>
           {memoryGranularProductHint}
         </InlineStatus>
@@ -261,4 +278,99 @@ function scopeFocus(scopeType: MemoryScopeType): 'global' | 'project' | 'agency'
   if (scopeType === MemoryScopeType.AGENCY) return 'agency';
   if (scopeType === MemoryScopeType.AGENT) return 'agent';
   return 'global';
+}
+
+const createFormStyle: CSSProperties = {
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  background: 'var(--lk-bg-2)',
+  padding: 14,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+  marginBottom: 12,
+};
+
+const textareaStyle: CSSProperties = {
+  ...inputStyle,
+  height: 'auto',
+  minHeight: 64,
+  paddingBlock: 8,
+  resize: 'vertical',
+};
+
+function CreateMemoryInlineForm({
+  scopeType,
+  scopeId,
+  onSuccess,
+}: {
+  scopeType: MemoryScopeType;
+  scopeId: string | null;
+  onSuccess: () => void;
+}) {
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [tagsText, setTagsText] = useState('');
+
+  const createMemory = trpc.memoryRouter.createMemory.useMutation({
+    onSuccess: () => {
+      setTitle('');
+      setContent('');
+      setTagsText('');
+      onSuccess();
+    },
+  });
+
+  const handleSubmit = () => {
+    const tags = tagsText
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    createMemory.mutate({
+      scopeType,
+      scopeId: scopeId ?? undefined,
+      title,
+      content,
+      tags: tags.length > 0 ? tags : null,
+      source: 'human',
+      active: true,
+    });
+  };
+
+  const canSubmit = title.trim().length > 0 && content.trim().length > 0 && !createMemory.isPending;
+
+  return (
+    <div style={createFormStyle}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--lk-fg)' }}>Nova memória</div>
+      {createMemory.isError ? <InlineStatus tone="error">{createMemory.error.message}</InlineStatus> : null}
+      <input
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Título (ex: Preferência de estilo, Contexto do projeto)"
+        style={inputStyle}
+        maxLength={200}
+        aria-label="Título da memória"
+      />
+      <textarea
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+        placeholder="Conteúdo da memória — fatos, preferências ou instruções que o agente deve lembrar"
+        style={textareaStyle}
+        rows={3}
+        aria-label="Conteúdo da memória"
+      />
+      <input
+        value={tagsText}
+        onChange={(e) => setTagsText(e.target.value)}
+        placeholder="Tags (separadas por vírgula, opcional)"
+        style={inputStyle}
+        aria-label="Tags da memória"
+      />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <Button size="sm" variant="primary" onClick={handleSubmit} disabled={!canSubmit}>
+          {createMemory.isPending ? 'Salvando…' : 'Salvar memória'}
+        </Button>
+      </div>
+    </div>
+  );
 }

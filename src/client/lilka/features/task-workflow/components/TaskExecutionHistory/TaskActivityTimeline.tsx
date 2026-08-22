@@ -303,6 +303,7 @@ export function AgentActivityTimeline({
   originalTaskInput,
   scopeTitle = 'Task',
   scopeSubtitle = 'Contexto geral da execução',
+  grouped = true,
 }: {
   events: TraceEvent[];
   snapshots: ContextSnapshot[];
@@ -311,6 +312,7 @@ export function AgentActivityTimeline({
   originalTaskInput?: string | null;
   scopeTitle?: string;
   scopeSubtitle?: string;
+  grouped?: boolean;
 }) {
   const items = useMemo(() => buildTimeline(events, snapshots, messages, originalTaskInput), [events, snapshots, messages, originalTaskInput]);
   const groups = useMemo(() => {
@@ -332,6 +334,15 @@ export function AgentActivityTimeline({
   }, [items, records, scopeSubtitle, scopeTitle]);
 
   if (items.length === 0) return <div style={emptyStyle}>Nenhuma atividade detalhada foi registrada.</div>;
+  if (!grouped) {
+    return (
+      <div style={flatTimelineStyle}>
+        {items.map((item) => (
+          <TimelineRow key={item.id} item={item} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {groups.map((group) => (
@@ -403,6 +414,7 @@ const groupSummaryStyle: CSSProperties = {
   background: 'var(--lk-bg-2)',
 };
 const groupBodyStyle: CSSProperties = { display: 'grid', gap: 7, padding: 10, borderTop: '1px solid var(--lk-border)' };
+const flatTimelineStyle: CSSProperties = { display: 'grid', gap: 7 };
 const rowStyle: CSSProperties = { border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', overflow: 'hidden' };
 const rowSummaryStyle: CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 9, padding: '10px 11px', cursor: 'pointer', listStyle: 'none' };
 const previewStyle: CSSProperties = { display: 'block', marginTop: 3, color: 'var(--lk-fg-2)', fontSize: 12, lineHeight: 1.45, overflowWrap: 'anywhere' };

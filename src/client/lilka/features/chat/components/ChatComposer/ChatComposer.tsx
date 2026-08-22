@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
 import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components/molecules/AttachmentPicker';
+import { ComposerAttachmentChip } from '@/client/lilka/components/molecules/ComposerAttachmentChip';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
@@ -198,35 +199,20 @@ export function ChatComposer({
           }}
         >
           {attachments.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               {attachments.map((a) =>
                 isReviewCommentAttachment(a) ? (
-                  <span
+                  <ComposerAttachmentChip
                     key={a.id}
-                    className="inline-flex min-h-8 max-w-full items-center rounded-[var(--radius-sm)] border border-[var(--outline)] bg-[var(--surface-container-high)] text-xs text-[var(--on-surface)]"
-                  >
-                    <button
-                      type="button"
-                      className="min-h-8 min-w-0 cursor-pointer border-none bg-transparent py-1 pl-2 text-left text-inherit focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
-                      onClick={() => onAttachmentOpen?.(a)}
-                      aria-label={`Ir para comentário em ${a.filePath}, linha ${a.line}`}
-                      title={`${a.filePath}:${a.line} — ${a.comment}`}
-                    >
-                      <span className="block max-w-64 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[10.5px]">
-                        {a.filePath}:{a.line}
-                      </span>
-                      <span className="block max-w-64 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--on-surface-variant)]">{a.comment}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] border-none bg-transparent p-0 text-inherit opacity-70 hover:bg-[var(--surface-container-low)] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
-                      onClick={() => removeAttachment(a.id)}
-                      aria-label={`Remover comentário em ${a.filePath}, linha ${a.line}`}
-                      title="Remover comentário"
-                    >
-                      <Icon name="X" size="sm" aria-hidden="true" />
-                    </button>
-                  </span>
+                    icon="Code"
+                    title={`${a.filePath}:${a.line}`}
+                    subtitle={a.comment}
+                    monoTitle
+                    onOpen={() => onAttachmentOpen?.(a)}
+                    openAriaLabel={`Ir para comentário em ${a.filePath}, linha ${a.line}`}
+                    onRemove={() => removeAttachment(a.id)}
+                    removeAriaLabel={`Remover comentário em ${a.filePath}, linha ${a.line}`}
+                  />
                 ) : (
                   <FileAttachmentChip key={a.id} name={a.name} extension={a.extension} onRemove={() => removeAttachment(a.id)} />
                 ),

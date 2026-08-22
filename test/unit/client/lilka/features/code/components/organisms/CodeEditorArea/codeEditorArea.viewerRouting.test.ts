@@ -47,4 +47,10 @@ describe('CodeEditorArea document viewer routing', () => {
     expect(code).toContain('handleOpenAsText');
     expect(code).toContain('onOpenAsText={() => handleOpenAsText(activeFilePath)}');
   });
+
+  it('loads viewer files from the agent worktree via resolveFilesystemPath', () => {
+    const code = source();
+    expect(code).toContain('const resolveFilesystemPath = useCallback(');
+    expect(code).toContain('path={resolveFilesystemPath(activeFilePath)}');
+  });
 });

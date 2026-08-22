@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { ProjectAutoIntegrationService } from '@/server/lilka/change-scopes/domain/services/project-auto-integration.service';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskEntity } from '../entities/task.entity';
 import type { TaskTerminalOutcome } from '../types/task.types';
@@ -25,6 +27,7 @@ export class TaskTerminalService {
     @InjectPinoLogger(TaskTerminalService.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly traces?: ExecutionTraceService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async finalize(input: {
@@ -97,6 +100,14 @@ export class TaskTerminalService {
         );
       } catch (error) {
         this.logger.warn(`taskId="${task.id}" failed to trace terminal outcome: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      if (input.status === TaskStatus.COMPLETED && task) {
+        void this.moduleRef
+          ?.get(ProjectAutoIntegrationService, { strict: false })
+          ?.onTaskCompleted(task)
+          .catch((error) => {
+            this.logger.warn(`taskId="${task.id}" auto-integration failed: ${error instanceof Error ? error.message : String(error)}`);
+          });
       }
     }
     const acceptedOutcome = task?.terminalOutcome ?? terminalOutcome;

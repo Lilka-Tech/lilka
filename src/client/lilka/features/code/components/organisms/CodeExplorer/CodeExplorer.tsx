@@ -9,6 +9,11 @@ import {
   useFileTree,
 } from '@client/lilka/features/code/hooks/useFileTree';
 import { type GitStatusEntry, type GitTreeStatus, toRelativePath, useGitStatusDecorations } from '@client/lilka/features/code/hooks/useGitStatusDecorations';
+import { type AgentChangeDecoration, useAgentChangeDecorations } from '@client/lilka/features/code/hooks/useAgentChangeDecorations';
+import { AgentChangeStatusBadge } from '@/client/lilka/features/code/components/molecules/AgentChangeStatusBadge/AgentChangeStatusBadge';
+import type { FileChangeEntry } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
+import type { ProjectFileOverlayEntry } from '@/client/lilka/features/code/utils/projectFileOverlay';
+import { mergeOverlayIntoFileTree, normalizedPathFromAbsolute, overlayEntriesForNormalizedPath, overlayEntryToOpenTarget, resolveOpenTarget } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { type CSSProperties, type DragEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
@@ -54,10 +59,22 @@ const TREE_ROW_MAX_INDENT_DEPTH = 14;
 const TREE_FILE_ICON_OFFSET = 14;
 const TREE_ROW_MIN_HEIGHT = 22;
 
+export type AgentChangeSelectPayload = {
+  path: string;
+  scopeId?: string;
+};
+
 interface CodeExplorerProps {
   refreshToken?: number;
   workspaceVersion?: number;
   changedPaths?: string[];
+  agentChanges?: FileChangeEntry[];
+  overlayEntries?: ProjectFileOverlayEntry[];
+  conflictPaths?: Set<string>;
+  activeScopeId?: string | null;
+  onRegisterFileBinding?: (target: ReturnType<typeof resolveOpenTarget>) => void;
+  onFocusChangeFile?: (normalizedPath: string) => void;
+  onAgentChangeSelect?: (payload: AgentChangeSelectPayload) => void;
 }
 
 interface CodeGitStatusSnapshot {
@@ -105,6 +122,62 @@ function GitStatusTrailing({ status }: { status: GitTreeStatus | null }) {
   );
 }
 
+function collectKnownAbsolutePaths(nodes: FileNode[]): Set<string> {
+  const paths = new Set<string>();
+  const visit = (node: FileNode) => {
+    paths.add(node.path);
+    if (node.isDirectory && node.isExpanded) {
+      for (const child of node.children ?? []) visit(child);
+    }
+  };
+  for (const node of nodes) visit(node);
+  return paths;
+}
+
+function AgentChangeTrailing({
+  decoration,
+  onSelect,
+}: {
+  decoration: AgentChangeDecoration | null;
+  onSelect?: (payload: AgentChangeSelectPayload) => void;
+}) {
+  if (!decoration) return null;
+  const title = decoration.conflict
+    ? 'Conflito: múltiplos chats alteraram este arquivo'
+    : decoration.worktreeOnly
+      ? 'Alteração pendente no workspace do agente'
+      : 'Ver alteração do agente';
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onSelect?.({ path: decoration.changePath, scopeId: decoration.scopeId });
+      }}
+      style={{
+        marginLeft: 'auto',
+        paddingLeft: 6,
+        paddingRight: 2,
+        flexShrink: 0,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 3,
+        border: 'none',
+        background: 'transparent',
+        cursor: 'pointer',
+      }}
+    >
+      {decoration.conflict ? (
+        <Icon name="Zap" size="sm" style={{ width: 10, height: 10, color: 'var(--lk-warning)', flexShrink: 0 }} />
+      ) : null}
+      <AgentChangeStatusBadge status={decoration.status} compact />
+    </button>
+  );
+}
+
 function startFileDrag(event: DragEvent<HTMLElement>, node: FileNode): void {
   event.dataTransfer.effectAllowed = 'copy';
   event.dataTransfer.setData(LILKA_FILE_CONTEXT_MIME, JSON.stringify({ path: node.path, name: node.name }));
@@ -122,14 +195,29 @@ interface FileRowProps {
   fileIconFor: (name: string, isDirectory: boolean, isExpanded?: boolean) => IconName;
   resolvedIconForPath: (path: string) => ResolvedIcon | undefined;
   statusForPath: (path: string, isDirectory: boolean) => GitTreeStatus | null;
+  agentDecorationForPath: (path: string) => AgentChangeDecoration | null;
+  onAgentChangeSelect?: (payload: AgentChangeSelectPayload) => void;
   onOpen: (path: string) => void;
   onToggle: (path: string) => void;
   onContextMenu: (node: FileNode, event: MouseEvent<HTMLElement>) => void;
 }
 
-function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, statusForPath, onOpen, onToggle, onContextMenu }: FileRowProps) {
+function FileRow({
+  node,
+  depth,
+  activePath,
+  fileIconFor,
+  resolvedIconForPath,
+  statusForPath,
+  agentDecorationForPath,
+  onAgentChangeSelect,
+  onOpen,
+  onToggle,
+  onContextMenu,
+}: FileRowProps) {
   const pad = treeRowPaddingLeft(depth);
   const gitStatus = statusForPath(node.path, node.isDirectory);
+  const agentDecoration = agentDecorationForPath(node.path);
 
   if (node.isDirectory) {
     const accent = isSpecsNode(node);
@@ -197,6 +285,7 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
             {node.name}
           </span>
           <GitStatusTrailing status={gitStatus} />
+          <AgentChangeTrailing decoration={agentDecoration} onSelect={onAgentChangeSelect} />
         </button>
         {children.map((child) => (
           <FileRow
@@ -207,6 +296,8 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
             fileIconFor={fileIconFor}
             resolvedIconForPath={resolvedIconForPath}
             statusForPath={statusForPath}
+            agentDecorationForPath={agentDecorationForPath}
+            onAgentChangeSelect={onAgentChangeSelect}
             onOpen={onOpen}
             onToggle={onToggle}
             onContextMenu={onContextMenu}
@@ -218,6 +309,7 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
 
   const active = activePath === node.path;
   const ai = isAiSpecFile(node);
+  const hasConflict = Boolean(agentDecoration?.conflict);
   const rowColor = gitStatus?.kind === 'deleted' || gitStatus?.kind === 'ignored' ? 'var(--lk-fg-4)' : active ? 'var(--lk-fg)' : 'var(--lk-fg-2)';
   return (
     <button
@@ -234,7 +326,12 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
         padding: `1px 4px 1px ${treeRowPaddingLeft(depth, TREE_FILE_ICON_OFFSET)}px`,
         boxSizing: 'border-box',
         border: 0,
-        background: active ? 'var(--lk-panel)' : 'transparent',
+        background: active
+          ? 'var(--lk-panel)'
+          : hasConflict
+            ? 'color-mix(in oklab, var(--lk-warning) 10%, transparent)'
+            : 'transparent',
+        boxShadow: hasConflict ? 'inset 2px 0 0 var(--lk-warning)' : undefined,
         borderRadius: 4,
         cursor: 'pointer',
         color: rowColor,
@@ -268,6 +365,7 @@ function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, st
       </span>
       {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 9, height: 9, flexShrink: 0 }} />}
       <GitStatusTrailing status={gitStatus} />
+      <AgentChangeTrailing decoration={agentDecoration} onSelect={onAgentChangeSelect} />
     </button>
   );
 }
@@ -293,7 +391,18 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string): FileSyst
 
 const CODE_GIT_REFRESH_EVENT = 'lilka:code:refresh-git';
 
-export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths }: CodeExplorerProps) {
+export function CodeExplorer({
+  refreshToken = 0,
+  workspaceVersion = 0,
+  changedPaths,
+  agentChanges = [],
+  overlayEntries = [],
+  conflictPaths = new Set<string>(),
+  activeScopeId = null,
+  onRegisterFileBinding,
+  onFocusChangeFile,
+  onAgentChangeSelect,
+}: CodeExplorerProps) {
   const { projectRoot, configuredProjectRoot, workspaceBoundaryRoot, projectRootStatus } = useProject();
   const { openFile, closeFile, openFiles, activeFilePath } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
@@ -374,14 +483,53 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
   );
   const { isGitIgnoredPath, statusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, gitVisibilityOptions);
 
-  const visibleRootNodesRaw = useMemo(() => sortCodeExplorerNodes(tree), [tree]);
+  const mergedTree = useMemo(
+    () => (projectRoot ? mergeOverlayIntoFileTree(tree, overlayEntries, projectRoot) : tree),
+    [overlayEntries, projectRoot, tree],
+  );
+  const visibleRootNodesRaw = useMemo(() => sortCodeExplorerNodes(mergedTree), [mergedTree]);
   const visibleRootNodes = useMemo(
     () => filterCodeExplorerProtectedNodes(visibleRootNodesRaw, visibilityOptions, isGitIgnoredPath),
     [isGitIgnoredPath, visibilityOptions, visibleRootNodesRaw],
   );
+  const knownAbsolutePaths = useMemo(() => collectKnownAbsolutePaths(visibleRootNodes), [visibleRootNodes]);
+  const { decorationForAbsolutePath } = useAgentChangeDecorations(
+    agentChanges,
+    projectRoot,
+    knownAbsolutePaths,
+    overlayEntries,
+    conflictPaths,
+  );
   const iconTargets = useMemo(() => collectVisibleIconTargets(visibleRootNodes, gitRoot), [gitRoot, visibleRootNodes]);
   const resolvedIcons = useResolvedFileSystemIcons('code', iconTargets);
   const resolvedIconForPath = useCallback((path: string) => resolvedIcons.get(path), [resolvedIcons]);
+
+  const handleOpenFile = useCallback(
+    (path: string) => {
+      const normalizedPath = projectRoot ? normalizedPathFromAbsolute(path, projectRoot) : path;
+      const pathEntries = overlayEntriesForNormalizedPath(overlayEntries, normalizedPath);
+      const isConflict = conflictPaths?.has(normalizedPath) ?? false;
+
+      if (isConflict && projectRoot) {
+        const entry = pathEntries[0];
+        if (entry) onRegisterFileBinding?.(overlayEntryToOpenTarget(entry));
+        onFocusChangeFile?.(normalizedPath);
+        openFile(entry?.displayAbsolutePath ?? path);
+        return;
+      }
+
+      const target = projectRoot ? resolveOpenTarget(path, projectRoot, overlayEntries, activeScopeId) : null;
+      if (target) {
+        onRegisterFileBinding?.(target);
+        onFocusChangeFile?.(target.normalizedPath);
+        openFile(target.displayAbsolutePath);
+        return;
+      }
+      openFile(path);
+    },
+    [activeScopeId, conflictPaths, onFocusChangeFile, onRegisterFileBinding, openFile, overlayEntries, projectRoot],
+  );
+
   const fileActions = useWorkspaceFileActions({
     projectRoot: workspaceBoundaryRoot,
     onActionSettled: () => {
@@ -401,7 +549,7 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
       }
     },
     onPathCreated: (path, isDirectory) => {
-      if (!isDirectory) openFile(path);
+      if (!isDirectory) handleOpenFile(path);
     },
   });
 
@@ -560,7 +708,9 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
               fileIconFor={fileIconFor}
               resolvedIconForPath={resolvedIconForPath}
               statusForPath={statusForPath}
-              onOpen={openFile}
+              agentDecorationForPath={decorationForAbsolutePath}
+              onAgentChangeSelect={onAgentChangeSelect}
+              onOpen={handleOpenFile}
               onToggle={handleToggle}
               onContextMenu={openNodeContextMenu}
             />
@@ -642,7 +792,7 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
             .then(() => {
               void refreshTree();
               void refreshGitStatus();
-              if (!isFolder) openFile(path);
+              if (!isFolder) handleOpenFile(path);
             })
             .catch((err) => {
               window.alert?.(err instanceof Error ? err.message : String(err));

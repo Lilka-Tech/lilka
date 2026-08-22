@@ -12,6 +12,7 @@ export const NOTIFICATION_TYPE_META = new Map<string, { icon: IconName; label: s
   ['trigger_failed', { icon: 'Zap', label: 'Trigger falhou' }],
   ['agent_message', { icon: 'Prompt', label: 'Mensagem do agente' }],
   ['improvement_proposal', { icon: 'Sparkles', label: 'Proposta de melhoria' }],
+  ['improvement_awaiting_approval', { icon: 'Sparkles', label: 'Melhoria aguarda aprovação' }],
   ['agency_completed', { icon: 'Agency', label: 'Agência concluída' }],
   ['task_report_ready', { icon: 'File', label: 'Relatório pronto' }],
 ]);
@@ -96,4 +97,10 @@ export function notificationMetadataChips(type: string, metadata: Record<string,
   }
 
   return chips;
+}
+
+/** Compact inline summary for notification rows (values only). */
+export function notificationMetadataLine(chips: NotificationMetadataChip[]): string | null {
+  if (chips.length === 0) return null;
+  return chips.map((chip) => chip.value).join(' · ');
 }

@@ -30,6 +30,7 @@ export const ChangeScopeSummarySchema = z.object({
       id: z.string(),
       repositoryId: z.string(),
       repositoryRelativePath: z.string(),
+      workspacePath: z.string().nullable().optional(),
       status: z.enum(ChangeScopeStatus),
       freshness: z.enum(ChangeScopeFreshness),
       statusReason: z.string().nullable(),
@@ -42,6 +43,7 @@ export const ChangeScopeSummarySchema = z.object({
   activeAgents: z.array(z.object({ agentId: z.string(), stepId: z.string().nullable(), executionId: z.string() })),
   lastMeaningfulActivityAt: z.coerce.date(),
   integrationEligibleAt: z.coerce.date().nullable(),
+  workspacePath: z.string().nullable(),
   updatedAt: z.coerce.date(),
   readOnly: z.boolean(),
 });

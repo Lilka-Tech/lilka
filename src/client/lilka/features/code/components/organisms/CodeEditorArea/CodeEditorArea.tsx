@@ -6,6 +6,12 @@ import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSys
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
+import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
+import { useEditorScopeBinding } from '@/client/lilka/features/code/hooks/useEditorScopeBinding';
+import { useProjectFileOverlay } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
+import { CoworkChangeDiffViewer } from '@/client/lilka/features/code/components/organisms/CoworkChangeDiffViewer';
+import { useCoworkChangeReview } from '@/client/lilka/features/code/hooks/useCoworkChangeReview';
+import { resolveOpenTarget, normalizedPathFromAbsolute } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { filesystemContent } from '../../../documents/filesystemContent';
 import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
@@ -82,6 +88,51 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     setActiveTab,
   } = useEditorTabs();
   const { projectRoot, workspaceBoundaryRoot, isProjectScoped } = useProject();
+  const cowork = useCoworkWorkspace();
+  const overlayQuery = useProjectFileOverlay(cowork?.projectScope.projectId ?? null, projectRoot, Boolean(cowork));
+  const changeReview = useCoworkChangeReview(overlayQuery.pendingScopes);
+  const { ioPath } = useEditorScopeBinding(activeFilePath, projectRoot, overlayQuery.overlayEntries);
+
+  const activeNormalizedPath = useMemo(() => {
+    if (!activeFilePath || !projectRoot) return null;
+    return normalizedPathFromAbsolute(activeFilePath, projectRoot);
+  }, [activeFilePath, projectRoot]);
+
+  const activeChangeConflict = useMemo(() => {
+    if (!activeNormalizedPath) return null;
+    return overlayQuery.conflicts.find((conflict) => conflict.normalizedPath === activeNormalizedPath) ?? null;
+  }, [activeNormalizedPath, overlayQuery.conflicts]);
+
+  const activeOverlayEntries = useMemo(() => {
+    if (!activeNormalizedPath && !activeFilePath) return [];
+    return overlayQuery.overlayEntries.filter(
+      (entry) =>
+        (activeNormalizedPath && entry.normalizedPath === activeNormalizedPath) ||
+        (activeFilePath && entry.displayAbsolutePath === activeFilePath),
+    );
+  }, [activeFilePath, activeNormalizedPath, overlayQuery.overlayEntries]);
+
+  const showChangeDiff = Boolean(cowork && activeNormalizedPath && activeOverlayEntries.length > 0);
+
+  useEffect(() => {
+    if (!cowork || !activeNormalizedPath || activeOverlayEntries.length === 0) return;
+    if (cowork.focusedFilePath !== activeNormalizedPath) {
+      cowork.focusChangeFile(activeNormalizedPath);
+    }
+  }, [activeNormalizedPath, activeOverlayEntries.length, cowork]);
+  const resolveFilesystemPath = useCallback(
+    (displayPath: string): string => {
+      if (displayPath === activeFilePath && ioPath) return ioPath;
+      const fromBinding = cowork?.fileBindings.get(displayPath);
+      if (fromBinding) return fromBinding.worktreeAbsolutePath;
+      if (projectRoot) {
+        const target = resolveOpenTarget(displayPath, projectRoot, overlayQuery.overlayEntries, cowork?.activeScopeId ?? undefined);
+        if (target) return target.worktreeAbsolutePath;
+      }
+      return displayPath;
+    },
+    [activeFilePath, cowork?.activeScopeId, cowork?.fileBindings, ioPath, overlayQuery.overlayEntries, projectRoot],
+  );
   const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
   const [htmlBrowserPaths, setHtmlBrowserPaths] = useState<Set<string>>(() => new Set());
   const [largeTextFile, setLargeTextFile] = useState<LargeTextFile | null>(null);
@@ -94,7 +145,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     () => (activeDescriptor ? (htmlBrowserPaths.has(activeDescriptor.path) ? htmlBrowserStrategy : resolveViewerStrategy(activeDescriptor)) : null),
     [activeDescriptor, htmlBrowserPaths],
   );
-  const activeIsMonaco = !activeFilePath || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath);
+  const activeIsMonaco = !showChangeDiff && (!activeFilePath || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
   const handleOpenAsText = useCallback((path: string) => {
     setHtmlBrowserPaths((current) => {
@@ -185,14 +236,14 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     }
 
     trpcClient.filesystemRouter.getFileStat
-      .query({ path: activeFilePath, projectRoot: workspaceBoundaryRoot })
+      .query({ path: resolveFilesystemPath(activeFilePath), projectRoot: workspaceBoundaryRoot })
       .then((stat) => {
         const sizeBytes = typeof stat?.size === 'number' ? stat.size : 0;
         if (sizeBytes > MAX_AUTOMATIC_TEXT_BYTES) {
           setLargeTextFile({ path: activeFilePath, sizeBytes });
           return null;
         }
-        return trpcClient.filesystemRouter.readFile.query({ path: activeFilePath, projectRoot: workspaceBoundaryRoot });
+        return trpcClient.filesystemRouter.readFile.query({ path: resolveFilesystemPath(activeFilePath), projectRoot: workspaceBoundaryRoot });
       })
       .then((content) => {
         if (content === null) return;
@@ -202,7 +253,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       .catch((error) => {
         console.error('Failed to read file:', error);
       });
-  }, [activeFilePath, activeIsMonaco, getContent, monacoOpen, openFiles, workspaceBoundaryRoot]);
+  }, [activeFilePath, activeIsMonaco, getContent, monacoOpen, openFiles, resolveFilesystemPath, workspaceBoundaryRoot]);
 
   useEffect(() => {
     if (!workspaceChange) return;
@@ -213,20 +264,21 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       // Inactive tabs are labels only. A filesystem change must not turn them
       // into background file reads after Cowork is opened.
       if (file.path !== activeFilePath) continue;
-      if (changedPaths.size > 0 && !changedPaths.has(file.path)) continue;
+      const filesystemPath = resolveFilesystemPath(file.path);
+      if (changedPaths.size > 0 && !changedPaths.has(file.path) && !changedPaths.has(filesystemPath)) continue;
       if (!isMonacoPath(file.path)) continue;
       if (file.isDirty) {
         if (!file.changedOnDisk) markChangedOnDisk(file.path, true);
         continue;
       }
       trpcClient.filesystemRouter.getFileStat
-        .query({ path: file.path, projectRoot: workspaceBoundaryRoot })
+        .query({ path: filesystemPath, projectRoot: workspaceBoundaryRoot })
         .then((stat) => {
           if (typeof stat?.size === 'number' && stat.size > MAX_AUTOMATIC_TEXT_BYTES) {
             setLargeTextFile({ path: file.path, sizeBytes: stat.size });
             return null;
           }
-          return trpcClient.filesystemRouter.readFile.query({ path: file.path, projectRoot: workspaceBoundaryRoot });
+          return trpcClient.filesystemRouter.readFile.query({ path: filesystemPath, projectRoot: workspaceBoundaryRoot });
         })
         .then((content) => {
           if (content === null) return;
@@ -238,19 +290,20 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           markChangedOnDisk(file.path, true);
         });
     }
-  }, [activeFilePath, isMonacoPath, markChangedOnDisk, markDirty, openFiles, replaceFileContent, workspaceBoundaryRoot, workspaceChange]);
+  }, [activeFilePath, isMonacoPath, markChangedOnDisk, markDirty, openFiles, replaceFileContent, resolveFilesystemPath, workspaceBoundaryRoot, workspaceChange]);
 
   const handleReloadFromDisk = useCallback(
     (e: MouseEvent, path: string, language: string) => {
       e.stopPropagation();
+      const filesystemPath = resolveFilesystemPath(path);
       trpcClient.filesystemRouter.getFileStat
-        .query({ path, projectRoot: workspaceBoundaryRoot })
+        .query({ path: filesystemPath, projectRoot: workspaceBoundaryRoot })
         .then((stat) => {
           if (typeof stat?.size === 'number' && stat.size > MAX_AUTOMATIC_TEXT_BYTES) {
             setLargeTextFile({ path, sizeBytes: stat.size });
             return null;
           }
-          return trpcClient.filesystemRouter.readFile.query({ path, projectRoot: workspaceBoundaryRoot });
+          return trpcClient.filesystemRouter.readFile.query({ path: filesystemPath, projectRoot: workspaceBoundaryRoot });
         })
         .then((content) => {
           if (content === null) return;
@@ -262,7 +315,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           console.error('Failed to reload file from disk:', error);
         });
     },
-    [markChangedOnDisk, markDirty, replaceFileContent, workspaceBoundaryRoot],
+    [markChangedOnDisk, markDirty, replaceFileContent, resolveFilesystemPath, workspaceBoundaryRoot],
   );
 
   const confirmCloseFiles = useCallback((filesToClose: typeof openFiles) => {
@@ -290,7 +343,11 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     if (!activeFile || content === null) return;
 
     try {
-      await trpcClient.filesystemRouter.writeFile.mutate({ path: activeFile.path, content, projectRoot: workspaceBoundaryRoot });
+      await trpcClient.filesystemRouter.writeFile.mutate({
+        path: resolveFilesystemPath(activeFile.path),
+        content,
+        projectRoot: workspaceBoundaryRoot,
+      });
       markDirty(activeFile.path, false);
       markChangedOnDisk(activeFile.path, false);
       void utils.gitStatusRouter.queryGitStatus.invalidate();
@@ -306,6 +363,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     markChangedOnDisk,
     markDirty,
     openFiles,
+    resolveFilesystemPath,
     utils.gitStatusRouter.queryGitStatus,
     utils.gitStatusRouter.queryWorkspaceGitStatus,
     workspaceBoundaryRoot,
@@ -629,14 +687,32 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
         <div style={{ flex: 1 }} />
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+        {showChangeDiff && activeNormalizedPath && cowork ? (
+          <CoworkChangeDiffViewer
+            normalizedPath={activeNormalizedPath}
+            conflict={activeChangeConflict}
+            pathEntries={activeOverlayEntries}
+            pendingScopes={overlayQuery.pendingScopes}
+            activeScopeId={cowork.activeScopeId}
+            focusedCommentKey={cowork.focusedCommentKey}
+            comments={changeReview.comments}
+            commentsEnabledForScope={changeReview.commentsEnabledForScope}
+            onAddComment={changeReview.handleAddComment}
+            onRemoveComment={changeReview.handleRemoveComment}
+          />
+        ) : null}
         <div
           ref={containerRef}
-          style={{ flex: 1, minHeight: 0, display: activeIsTerminal || openFiles.length === 0 || !activeIsMonaco ? 'none' : undefined }}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: activeIsTerminal || openFiles.length === 0 || !activeIsMonaco || showChangeDiff ? 'none' : undefined,
+          }}
         />
-        {activeFilePath && !activeIsTerminal && !activeIsMonaco && activeStrategy && activeDescriptor && (
+        {activeFilePath && !activeIsTerminal && !activeIsMonaco && !showChangeDiff && activeStrategy && activeDescriptor && (
           <DocumentViewerHost
-            key={activeFilePath}
-            path={activeFilePath}
+            key={`${activeFilePath}:${resolveFilesystemPath(activeFilePath)}`}
+            path={resolveFilesystemPath(activeFilePath)}
             descriptor={activeDescriptor}
             strategy={activeStrategy}
             boundaryRoot={workspaceBoundaryRoot}
@@ -684,7 +760,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
             </div>
           </div>
         )}
-        {openTabs.length === 0 && (
+        {openTabs.length === 0 && !showChangeDiff && (
           <div
             style={{
               position: 'absolute',

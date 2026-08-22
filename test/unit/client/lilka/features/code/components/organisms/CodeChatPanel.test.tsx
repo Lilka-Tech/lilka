@@ -77,3 +77,15 @@ describe('useCodeChatTarget create-or-reuse semantics', () => {
     expect(hookSource).toContain('!conversation.projectId');
   });
 });
+
+describe('CodeChatPanel Cowork review fixes', () => {
+  it('uses functional composer attachment updates to avoid stale closure drops', () => {
+    const code = source();
+    expect(code).toContain('setComposerAttachments((prev) => value(prev))');
+  });
+
+  it('focuses the matching change scope when opening a review comment attachment', () => {
+    const code = source();
+    expect(code).toContain('if (attachment.scopeId) cowork?.setActiveScopeId(attachment.scopeId)');
+  });
+});

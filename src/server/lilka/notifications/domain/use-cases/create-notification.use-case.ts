@@ -32,6 +32,7 @@ export class CreateNotificationUseCase {
       [NotificationType.TRIGGER_FAILED]: prefs.triggerFailed,
       [NotificationType.AGENT_MESSAGE]: prefs.agentMessage,
       [NotificationType.IMPROVEMENT_PROPOSAL]: prefs.improvementProposal,
+      [NotificationType.IMPROVEMENT_AWAITING_APPROVAL]: true, // Always notify — approval requests are critical for admins
       [NotificationType.AGENCY_COMPLETED]: prefs.agencyCompleted,
       [NotificationType.TASK_REPORT_READY]: prefs.taskReportReady,
     };
