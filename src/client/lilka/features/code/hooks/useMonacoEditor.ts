@@ -237,6 +237,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
       const model = getOrCreateModel(path, content, language);
 
       editorRef.current.setModel(model);
+      editorRef.current.updateOptions({ readOnly: path.startsWith('__lilka-scratch__/') });
     },
     [getOrCreateModel],
   );

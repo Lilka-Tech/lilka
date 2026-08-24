@@ -2,6 +2,7 @@ import { Activity, type CSSProperties, lazy, Suspense, useEffect, useRef, useSta
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { AppBottomBarContainer } from '@/client/lilka/layouts/AppBottomBar/AppBottomBarContainer';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { WorkspaceSurfaceActivityProvider } from './contexts/WorkspaceSurfaceActivityContext';
 import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
@@ -135,6 +136,20 @@ function TransientRoutes() {
   );
 }
 
+function ProjectWorkspaceChrome() {
+  return <AppBottomBarContainer />;
+}
+
+function ProjectWorkspaceBodyFlag() {
+  useEffect(() => {
+    document.body.dataset.projectWorkspace = 'true';
+    return () => {
+      delete document.body.dataset.projectWorkspace;
+    };
+  }, []);
+  return null;
+}
+
 function ProjectWorkspaceShell() {
   const location = useLocation();
   const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
@@ -191,6 +206,7 @@ function ProjectWorkspaceShell() {
           </div>
         )}
       </div>
+      <ProjectWorkspaceChrome />
     </div>
   );
 }
@@ -198,6 +214,7 @@ function ProjectWorkspaceShell() {
 export function ProjectWorkspaceLayout() {
   return (
     <ActiveProjectProvider>
+      <ProjectWorkspaceBodyFlag />
       <Routes>
         <Route path="*" element={<ProjectWorkspaceShell />} />
       </Routes>

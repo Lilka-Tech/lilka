@@ -3,6 +3,8 @@ import {
   Activity,
   Archive,
   ArrowRight,
+  ArrowDown,
+  ArrowUp,
   Bell,
   Bolt,
   Book,
@@ -35,6 +37,7 @@ import {
   FolderOpen,
   Funnel,
   GitBranch,
+  GitCommit,
   Globe,
   HardDrive,
   Hash,
@@ -101,6 +104,8 @@ export const iconMap = {
   ChevL: ChevronLeft,
   ChevR: ChevronRight,
   Arrow: ArrowRight,
+  ArrowUp,
+  ArrowDown,
 
   // Brand
   Logo,
@@ -179,6 +184,7 @@ export const iconMap = {
   Code,
   Git: GitBranch,
   Branch: GitBranch,
+  GitCommit,
   Layers,
   Box,
   Clock,

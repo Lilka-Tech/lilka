@@ -12,6 +12,7 @@ import { useProjectFileOverlay } from '@/client/lilka/features/code/hooks/usePro
 import { CoworkChangeDiffViewer } from '@/client/lilka/features/code/components/organisms/CoworkChangeDiffViewer';
 import { useCoworkChangeReview } from '@/client/lilka/features/code/hooks/useCoworkChangeReview';
 import { resolveOpenTarget, normalizedPathFromAbsolute } from '@/client/lilka/features/code/utils/projectFileOverlay';
+import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { filesystemContent } from '../../../documents/filesystemContent';
 import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
@@ -49,6 +50,10 @@ function isAiSpecPath(path: string): boolean {
 function basename(path: string): string {
   const idx = path.lastIndexOf('/');
   return idx >= 0 ? path.slice(idx + 1) : path;
+}
+
+function tabDisplayName(path: string): string {
+  return getScratchDocumentLabel(path) ?? basename(path);
 }
 
 function isMacPlatform(): boolean {
@@ -145,7 +150,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     () => (activeDescriptor ? (htmlBrowserPaths.has(activeDescriptor.path) ? htmlBrowserStrategy : resolveViewerStrategy(activeDescriptor)) : null),
     [activeDescriptor, htmlBrowserPaths],
   );
-  const activeIsMonaco = Boolean(activeFilePath) && !showChangeDiff && (activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
+  const activeIsMonaco = Boolean(activeFilePath) && !showChangeDiff && (isScratchDocumentPath(activeFilePath) || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
   const handleOpenAsText = useCallback((path: string) => {
     setHtmlBrowserPaths((current) => {
@@ -228,6 +233,12 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     if (!activeIsMonaco) return;
     const file = openFiles.find((f) => f.path === activeFilePath);
     if (!file) return;
+
+    const scratchDocument = getScratchDocument(activeFilePath);
+    if (scratchDocument) {
+      monacoOpen(activeFilePath, scratchDocument.content, scratchDocument.language);
+      return;
+    }
 
     const existing = getContent(activeFilePath);
     if (existing !== null) {
@@ -636,12 +647,12 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
                 isDirectory={false}
                 color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
               />
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{basename(tab.path)}</span>
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tabDisplayName(tab.path)}</span>
               {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)', flexShrink: 0 }} />}
-              {tab.changedOnDisk && (
+              {tab.changedOnDisk && !isScratchDocumentPath(tab.path) && (
                 <button
                   type="button"
-                  aria-label={`Reload ${basename(tab.path)} from disk`}
+                  aria-label={`Reload ${tabDisplayName(tab.path)} from disk`}
                   title="Recarregar do disco"
                   onClick={(e) => handleReloadFromDisk(e, tab.path, tab.language)}
                   style={{
@@ -663,7 +674,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
               {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10, flexShrink: 0 }} />}
               <button
                 type="button"
-                aria-label={`Close ${basename(tab.path)}`}
+                aria-label={`Close ${tabDisplayName(tab.path)}`}
                 onClick={(e) => handleCloseTab(e, tab.path)}
                 style={{
                   marginLeft: 2,

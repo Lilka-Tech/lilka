@@ -1,5 +1,6 @@
 import { FolderBrowser } from '@client/lilka/features/code/components/organisms/FolderBrowser/FolderBrowser';
 import { EditorProvider } from '@client/lilka/features/code/contexts/EditorContext';
+import { CoworkScratchListener } from '@client/lilka/features/code/components/CoworkScratchListener';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { type CSSProperties, type FormEvent, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -214,6 +215,7 @@ export function CodePageProviders({ projectScope = null, children }: Pick<CodePa
   return (
     <ProjectProvider overrideProjectRoot={configuredRoot} workspaceBoundaryRoot={workspaceBoundaryRoot} projectScopeId={projectScope?.projectId}>
       <EditorProvider>
+        <CoworkScratchListener projectId={projectScope?.projectId} />
         <EditorTerminalSessionLifetimeOwner />
         {children}
       </EditorProvider>
