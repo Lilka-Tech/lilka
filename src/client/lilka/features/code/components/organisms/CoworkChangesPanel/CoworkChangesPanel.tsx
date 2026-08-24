@@ -54,6 +54,15 @@ const conflictBoxStyle: CSSProperties = {
   background: 'color-mix(in oklab, var(--lk-warning) 8%, transparent)',
 };
 
+const conflictsSectionStyle: CSSProperties = {
+  marginTop: 'auto',
+  flexShrink: 0,
+  maxHeight: '45%',
+  overflowY: 'auto',
+  borderTop: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg)',
+};
+
 const fileListStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
@@ -67,7 +76,7 @@ const fileRowStyle: CSSProperties = {
   alignItems: 'center',
   gap: 8,
   padding: '6px 8px',
-  border: '1px solid transparent',
+  border: 0,
   borderRadius: 6,
   background: 'transparent',
   color: 'inherit',
@@ -78,7 +87,6 @@ const fileRowStyle: CSSProperties = {
 };
 
 const activeFileRowStyle: CSSProperties = {
-  borderColor: 'color-mix(in oklab, var(--lk-accent) 35%, var(--lk-border))',
   background: 'color-mix(in oklab, var(--lk-accent) 8%, transparent)',
 };
 
@@ -111,7 +119,7 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
   const cowork = useCoworkWorkspace();
   const { openFile } = useEditor();
   const [expandedScopeIds, setExpandedScopeIds] = useState<Set<string>>(() => new Set());
-  const { comments, handleIntegrate, isIntegrating } = useCoworkChangeReview(pendingScopes);
+  const { comments, handleIntegrate, integratingScopeId, integrationNotice, clearIntegrationNotice } = useCoworkChangeReview(pendingScopes);
 
   const conflictPaths = useMemo(() => new Set(conflicts.map((conflict) => conflict.normalizedPath)), [conflicts]);
 
@@ -163,41 +171,27 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
 
   return (
     <div style={panelHostStyle}>
-      {conflicts.length > 0 ? (
-        <div style={sectionHeaderStyle}>
-          <Icon name="Zap" size="sm" style={{ color: 'var(--lk-warning)' }} />
-          <strong style={{ fontSize: 12 }}>Conflitos entre workspaces</strong>
-        </div>
-      ) : null}
-      {conflicts.map((conflict) => (
-        <div key={conflict.normalizedPath} style={conflictBoxStyle}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
-            <div style={{ flex: 1, minWidth: 0, fontSize: 11.5, fontWeight: 650, fontFamily: 'var(--lk-ff-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {conflict.normalizedPath}
-            </div>
-            <span style={{ flexShrink: 0, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{conflict.entries.length} versões</span>
-          </div>
-          <button
-            type="button"
-            style={{
-              ...fileRowStyle,
-              ...(cowork.focusedFilePath === conflict.normalizedPath ? activeFileRowStyle : {}),
-            }}
-            onClick={() => {
-              const entry = conflict.entries[0];
-              if (!entry) return;
-              openChangeFile(entry);
-            }}
-          >
-            <Icon name="Eye" size="sm" style={{ flexShrink: 0, color: 'var(--lk-warning)' }} />
-            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Abrir diff comparativo no editor
-            </span>
+      {integrationNotice ? (
+        <div
+          style={{
+            margin: '8px 12px 0',
+            padding: '8px 10px',
+            borderRadius: 8,
+            border: '1px solid var(--lk-border)',
+            background: 'var(--lk-bg)',
+            fontSize: 11.5,
+            color: 'var(--lk-fg-2)',
+          }}
+        >
+          {integrationNotice}
+          <button type="button" className="lk-btn lk-ghost lk-sm" style={{ marginLeft: 8 }} onClick={clearIntegrationNotice}>
+            Fechar
           </button>
         </div>
-      ))}
+      ) : null}
 
-      <div style={{ ...sectionHeaderStyle, borderTop: conflicts.length ? '1px solid var(--lk-border)' : undefined }}>
+      {/* Alterações por chat/task — top */}
+      <div style={sectionHeaderStyle}>
         <Icon name="GitBranch" size="sm" />
         <strong style={{ fontSize: 12 }}>Alterações por chat/task</strong>
         <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--lk-fg-3)' }}>{pendingScopes.length} workspace(s)</span>
@@ -238,12 +232,21 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
                   <Button
                     variant="primary"
                     size="sm"
-                    disabled={scope.pendingFeedback || isIntegrating}
-                    title={scope.pendingFeedback ? 'Resolva os comentários de review antes de integrar.' : 'Integrar ao código original'}
-                    onClick={() => handleIntegrate(scope.id)}
-                    style={{ alignSelf: 'center', flexShrink: 0 }}
+                    disabled={integratingScopeId === scope.id}
+                    title={
+                      scope.pendingFeedback
+                        ? 'Há comentários de review pendentes; a integração pode ser rejeitada até resolvê-los.'
+                        : integratingScopeId === scope.id
+                          ? 'Integrando…'
+                          : 'Integrar ao código original'
+                    }
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handleIntegrate(scope.id);
+                    }}
+                    style={{ alignSelf: 'center', flexShrink: 0, opacity: integratingScopeId && integratingScopeId !== scope.id ? 0.55 : 1 }}
                   >
-                    Integrar
+                    {integratingScopeId === scope.id ? 'Integrando…' : 'Integrar'}
                   </Button>
                 </div>
                 {expanded ? (
@@ -288,6 +291,46 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
           })
         )}
       </div>
+
+      {/* Conflitos — bottom */}
+      {conflicts.length > 0 ? (
+        <div style={conflictsSectionStyle}>
+          <div style={sectionHeaderStyle}>
+            <Icon name="Zap" size="sm" style={{ color: 'var(--lk-warning)' }} />
+            <strong style={{ fontSize: 12 }}>Conflitos entre workspaces</strong>
+          </div>
+          <div style={{ padding: '0 12px 8px', fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+            Dois chats tocaram o mesmo caminho em workspaces separados. Isso é overlap entre chats, não conflito com o repositório original — você ainda pode integrar cada chat. Abra o diff comparativo e use "Usar esta versão" para alinhar os workspaces antes de integrar.
+          </div>
+          {conflicts.map((conflict) => (
+            <div key={conflict.normalizedPath} style={conflictBoxStyle}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 11.5, fontWeight: 650, fontFamily: 'var(--lk-ff-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {conflict.normalizedPath}
+                </div>
+                <span style={{ flexShrink: 0, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{conflict.entries.length} versões</span>
+              </div>
+              <button
+                type="button"
+                style={{
+                  ...fileRowStyle,
+                  ...(cowork.focusedFilePath === conflict.normalizedPath ? activeFileRowStyle : {}),
+                }}
+                onClick={() => {
+                  const entry = conflict.entries[0];
+                  if (!entry) return;
+                  openChangeFile(entry);
+                }}
+              >
+                <Icon name="Eye" size="sm" style={{ flexShrink: 0, color: 'var(--lk-warning)' }} />
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  Abrir diff comparativo no editor
+                </span>
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

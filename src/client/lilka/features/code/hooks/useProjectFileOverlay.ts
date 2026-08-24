@@ -2,34 +2,49 @@ import { useMemo } from 'react';
 import { useProjectChanges } from '@/client/lilka/features/change-scopes/hooks/useProjectChanges';
 import {
   buildOverlayEntries,
+  countUniqueOverlayPaths,
   detectPathConflicts,
   type ProjectFileConflict,
   type ProjectFileOpenTarget,
   type ProjectFileOverlayEntry,
   type ProjectScopeSummary,
 } from '@/client/lilka/features/code/utils/projectFileOverlay';
-import { filterActionablePendingScopes } from '@/client/lilka/features/code/utils/coworkPendingScopes';
+import { dedupeScopesByOwner, filterActionablePendingScopes } from '@/client/lilka/features/code/utils/coworkPendingScopes';
+import { isScopeIntegrated } from '@/client/lilka/features/code/utils/scopeIntegration';
 
 export function useProjectFileOverlay(projectId: string | null, projectRoot: string, enabled = true) {
   const projectChanges = useProjectChanges(projectId, enabled && Boolean(projectId));
 
-  const allPendingScopes = useMemo(() => {
+  const rawPendingScopes = useMemo(() => {
     const scopes = (projectChanges.data?.scopes ?? []) as ProjectScopeSummary[];
-    return scopes.filter((scope) => !scope.readOnly && scope.status !== 'integrated');
+    return scopes.filter((scope) => !isScopeIntegrated(scope));
   }, [projectChanges.data?.scopes]);
 
-  const overlayEntries = useMemo(
-    () => (projectRoot ? buildOverlayEntries(allPendingScopes, projectRoot) : []),
-    [allPendingScopes, projectRoot],
+  const overlayEntriesFromRaw = useMemo(
+    () => (projectRoot ? buildOverlayEntries(rawPendingScopes, projectRoot) : []),
+    [rawPendingScopes, projectRoot],
   );
 
   const overlayCountByScopeId = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const entry of overlayEntries) {
+    for (const entry of overlayEntriesFromRaw) {
       counts.set(entry.scopeId, (counts.get(entry.scopeId) ?? 0) + 1);
     }
+    for (const scope of rawPendingScopes) {
+      if (!counts.has(scope.id)) counts.set(scope.id, scope.fileCount ?? 0);
+    }
     return counts;
-  }, [overlayEntries]);
+  }, [overlayEntriesFromRaw, rawPendingScopes]);
+
+  const allPendingScopes = useMemo(
+    () => dedupeScopesByOwner(rawPendingScopes, overlayCountByScopeId),
+    [rawPendingScopes, overlayCountByScopeId],
+  );
+
+  const overlayEntries = useMemo(() => {
+    const canonicalScopeIds = new Set(allPendingScopes.map((scope) => scope.id));
+    return overlayEntriesFromRaw.filter((entry) => canonicalScopeIds.has(entry.scopeId));
+  }, [allPendingScopes, overlayEntriesFromRaw]);
 
   const pendingScopes = useMemo(
     () => filterActionablePendingScopes(allPendingScopes, overlayCountByScopeId),
@@ -57,6 +72,7 @@ export function useProjectFileOverlay(projectId: string | null, projectRoot: str
     pendingScopes,
     allPendingScopes,
     overlayEntries,
+    uniqueChangePathCount: countUniqueOverlayPaths(overlayEntries),
     conflicts: [...conflicts.values()] as ProjectFileConflict[],
     bindingsByDisplayPath,
     isLoading: projectChanges.isLoading,

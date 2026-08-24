@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  dedupeScopesByOwner,
   filterActionablePendingScopes,
   formatScopeOriginLabel,
   isActionablePendingScope,
@@ -26,11 +27,16 @@ describe('coworkPendingScopes', () => {
     expect(isActionablePendingScope(failedEmpty)).toBe(false);
   });
 
-  test('keeps review_pending and scopes with files', () => {
-    const review = makeScope({ id: 's2', status: 'review_pending', fileCount: 0, pendingFeedback: true });
+  test('keeps scopes with files but hides integrated scopes even with residual diff metadata', () => {
     const withFiles = makeScope({ id: 's3', status: 'failed', fileCount: 2 });
-    expect(isActionablePendingScope(review)).toBe(true);
+    const integratedWithFiles = makeScope({
+      id: 's4',
+      status: 'quiescent',
+      fileCount: 3,
+      integratedAt: '2026-08-24T12:00:00.000Z',
+    });
     expect(isActionablePendingScope(withFiles)).toBe(true);
+    expect(isActionablePendingScope(integratedWithFiles)).toBe(false);
   });
 
   test('filterActionablePendingScopes uses overlay counts as fallback', () => {
@@ -50,5 +56,29 @@ describe('coworkPendingScopes', () => {
         owner: { kind: 'agency_task', taskId: 'task-abcdef12' },
       }),
     ).toBe('Task · task-abc');
+  });
+
+  test('dedupeScopesByOwner keeps one workspace per chat', () => {
+    const duplicateA = makeScope({
+      id: 'scope-a',
+      status: 'quiescent',
+      fileCount: 2,
+      lastMeaningfulActivityAt: '2026-01-02T00:00:00.000Z',
+    });
+    const duplicateB = makeScope({
+      id: 'scope-b',
+      status: 'quiescent',
+      fileCount: 1,
+      lastMeaningfulActivityAt: '2026-01-01T00:00:00.000Z',
+    });
+    const otherChat = makeScope({
+      id: 'scope-c',
+      status: 'review_pending',
+      owner: { kind: 'agent_run', agentId: 'a1', conversationId: 'conv-2', generationRunId: 'run-2' },
+      pendingFeedback: true,
+      lastMeaningfulActivityAt: '2026-01-03T00:00:00.000Z',
+    });
+
+    expect(dedupeScopesByOwner([duplicateA, duplicateB, otherChat]).map((scope) => scope.id)).toEqual(['scope-c', 'scope-a']);
   });
 });

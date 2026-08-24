@@ -22,7 +22,7 @@ import { AppearanceIconListResponseSchema, AppearanceIconResponseSchema, SaveApp
 import { AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema, AppearanceThemeIdInputSchema, DeleteAppearanceThemeResponseSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
 import { AppleIntelligenceStatusResponseSchema } from "../../../server/lilka/apple-intelligence/inbound/routers/../dtos/apple-intelligence.dto";
 import { QueryBrowseSessionsSchema, BrowseSessionListResponseSchema, QueryBrowseSessionByIdSchema, BrowseSessionResponseSchema, CreateBrowseSessionSchema, UpdateBrowseSessionSchema, OpenBrowseLoginWindowSchema, TestBrowseSessionSchema, BrowseSessionTestResponseSchema } from "../../../server/lilka/browse-sessions/inbound/routers/../dtos/browse-session.dto";
-import { QueryProjectChangeIndexSchema, ProjectChangeIndexResponseSchema, QueryChangeScopeDiffSchema, ChangeScopeDiffResponseSchema, SetChangeScopePendingFeedbackSchema, ChangeScopeActionSchema, SubscribeProjectChangesSchema } from "../../../server/lilka/change-scopes/inbound/routers/../dtos/change-scope.dto";
+import { QueryProjectChangeIndexSchema, ProjectChangeIndexResponseSchema, QueryOwnerChangeScopeSchema, OwnerChangeScopeResponseSchema, QueryChangeScopeDiffSchema, ChangeScopeDiffResponseSchema, QueryProjectPathDiffSchema, ProjectPathDiffResponseSchema, ProjectRepositoryFileContentSchema, WriteProjectRepositoryFileSchema, WriteProjectRepositoryFileResponseSchema, ReadScopeWorkspaceFileSchema, ScopeWorkspaceFileContentSchema, WriteScopeWorkspaceFileSchema, WriteScopeWorkspaceFileResponseSchema, SetChangeScopePendingFeedbackSchema, ChangeScopeActionSchema, AdoptWorkspaceFileVersionSchema, SubscribeProjectChangesSchema } from "../../../server/lilka/change-scopes/inbound/routers/../dtos/change-scope.dto";
 import { QueryCommandsSchema, CommandListResponseSchema, QueryCommandByIdSchema, CommandResponseSchema, CreateCommandSchema, UpdateCommandSchema, DeleteCommandSchema, CopyCommandToProjectSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { QueryConversationChangesSchema, ConversationChangesResponseSchema, QueryTaskChangesSchema, TaskChangesResponseSchema } from "../../../server/lilka/conversation-changes/inbound/routers/../dtos/conversation-changes.dto";
 import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversationByIdSchema, ConversationResponseSchema, CreateConversationSchema, UpdateConversationSchema, DeleteConversationSchema, DeleteConversationResponseSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
@@ -283,10 +283,34 @@ const appRouter = t.router({
       .input(QueryProjectChangeIndexSchema)
       .output(ProjectChangeIndexResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryOwnerChangeScope: publicProcedure
+      .input(QueryOwnerChangeScopeSchema)
+      .output(OwnerChangeScopeResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryChangeScopeDiff: publicProcedure
       .input(QueryChangeScopeDiffSchema)
       .output(ChangeScopeDiffResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryProjectPathDiff: publicProcedure
+      .input(QueryProjectPathDiffSchema)
+      .output(ProjectPathDiffResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    readProjectRepositoryFile: publicProcedure
+      .input(QueryProjectPathDiffSchema)
+      .output(ProjectRepositoryFileContentSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    writeProjectRepositoryFile: publicProcedure
+      .input(WriteProjectRepositoryFileSchema)
+      .output(WriteProjectRepositoryFileResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    readScopeWorkspaceFile: publicProcedure
+      .input(ReadScopeWorkspaceFileSchema)
+      .output(ScopeWorkspaceFileContentSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    writeScopeWorkspaceFile: publicProcedure
+      .input(WriteScopeWorkspaceFileSchema)
+      .output(WriteScopeWorkspaceFileResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     setPendingFeedback: publicProcedure
       .input(SetChangeScopePendingFeedbackSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
@@ -295,6 +319,9 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     integrateNow: publicProcedure
       .input(ChangeScopeActionSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    adoptWorkspaceFileVersion: publicProcedure
+      .input(AdoptWorkspaceFileVersionSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeProjectChanges: publicProcedure
       .input(SubscribeProjectChangesSchema)

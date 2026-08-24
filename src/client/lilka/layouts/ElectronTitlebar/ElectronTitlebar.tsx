@@ -40,12 +40,7 @@ const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconNa
   { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
 ];
 
-const CONSOLE_LIST_NAV_IDS = new Set<ConsoleNavId>(['skills', 'mcp', 'acp']);
 const CONSOLE_TABS = CONSOLE_NAV_ITEMS;
-
-function consoleNavHasListSidebar(nav: ConsoleNavId): boolean {
-  return CONSOLE_LIST_NAV_IDS.has(nav);
-}
 
 const tabStyle: CSSProperties = {
   height: 28,
@@ -133,23 +128,14 @@ function TitlebarToggles({
     toggleAgenciesSidebarHidden,
     harnessNavigationHidden,
     toggleHarnessNavigationHidden,
-    consoleListSidebarHidden,
-    toggleConsoleListSidebarHidden,
     coworkChatHidden,
     toggleCoworkChatHidden,
     chatChangesPanelHidden,
     toggleChatChangesPanelHidden,
   } = useWorkspaceChrome();
 
-  if (isConsole && consoleNav && consoleNavHasListSidebar(consoleNav)) {
-    return (
-      <TitlebarToggle
-        label={consoleListSidebarHidden ? 'Show Console list' : 'Hide Console list'}
-        pressed={!consoleListSidebarHidden}
-        icon={consoleListSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-        onToggle={toggleConsoleListSidebarHidden}
-      />
-    );
+  if (isConsole) {
+    return null;
   }
 
   if (activeTab === 'broker') {

@@ -38,6 +38,8 @@ describe('resolveViewerStrategy', () => {
     expect(resolveIdFor('/w/a.docx')).toBe('word');
     expect(resolveIdFor('/w/a.pptx')).toBe('presentation');
     expect(resolveIdFor('/w/notes.md')).toBe('markdown');
+    expect(resolveIdFor('/w/index.html')).toBe('html');
+    expect(resolveIdFor('/w/legacy.htm')).toBe('html');
   });
 
   it('keeps code/text files (and unknown-but-textual) on the Monaco path', () => {

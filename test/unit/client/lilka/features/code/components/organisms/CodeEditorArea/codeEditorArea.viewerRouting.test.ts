@@ -28,7 +28,7 @@ describe('CodeEditorArea document viewer routing', () => {
   it('renders the DocumentViewerHost for non-Monaco files', () => {
     const code = source();
     expect(code).toContain('<DocumentViewerHost');
-    expect(code).toContain('activeFilePath && !activeIsTerminal && !activeIsMonaco && activeStrategy && activeDescriptor');
+    expect(code).toContain('activeFilePath && !activeIsTerminal && !activeIsMonaco && !showChangeDiff && activeStrategy && activeDescriptor');
     expect(code).toContain('boundaryRoot={workspaceBoundaryRoot}');
   });
 
@@ -52,5 +52,11 @@ describe('CodeEditorArea document viewer routing', () => {
     const code = source();
     expect(code).toContain('const resolveFilesystemPath = useCallback(');
     expect(code).toContain('path={resolveFilesystemPath(activeFilePath)}');
+  });
+
+  it('never exposes the Monaco surface without an active file', () => {
+    const code = source();
+    expect(code).toContain('Boolean(activeFilePath) && !showChangeDiff');
+    expect(code).toContain('activeIsTerminal || !activeFilePath || !activeIsMonaco || showChangeDiff');
   });
 });

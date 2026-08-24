@@ -122,7 +122,6 @@ describe('WorkspaceGitService', { timeout: 120_000 }, () => {
     await writeFile(join(repositoryPath, 'user-local.txt'), 'user checkpoint only\n');
     await writeFile(join(repositoryPath, 'staged-local.txt'), 'staged user content\n');
     await bash.runBashWithArgs('git', ['add', 'staged-local.txt'], undefined, undefined, repositoryPath);
-    const indexBefore = await bash.runBashWithArgs('git', ['write-tree'], undefined, undefined, repositoryPath);
     const checkpointSha = await service.createSafeCheckpoint(repositoryPath, destinationSha);
 
     await bash.runBashWithArgs('git', ['branch', 'revision-with-checkpoint', checkpointSha], undefined, undefined, repositoryPath);
@@ -142,12 +141,147 @@ describe('WorkspaceGitService', { timeout: 120_000 }, () => {
     expect(await bash.runBashWithArgs('git', ['show', `${promotedSha}:agent-second.txt`], undefined, undefined, repositoryPath)).toBe('second agent delta\n');
     await expect(bash.runBashWithArgs('git', ['show', `${promotedSha}:user-local.txt`], undefined, undefined, repositoryPath)).rejects.toThrow();
     await expect(bash.runBashWithArgs('git', ['show', `${promotedSha}:staged-local.txt`], undefined, undefined, repositoryPath)).rejects.toThrow();
-    expect(await bash.runBashWithArgs('git', ['write-tree'], undefined, undefined, repositoryPath)).toBe(indexBefore);
+    const statusAfter = await bash.runBashWithArgs('git', ['status', '--porcelain=v1'], undefined, undefined, repositoryPath);
+    expect(statusAfter).not.toMatch(/^D\s+shared\.txt/m);
+    expect(await bash.runBashWithArgs('git', ['diff', '--cached', '--name-only'], undefined, undefined, repositoryPath)).toContain('staged-local.txt');
     expect(await Bun.file(join(repositoryPath, 'user-local.txt')).text()).toBe('user checkpoint only\n');
     expect(await Bun.file(join(repositoryPath, 'staged-local.txt')).text()).toBe('staged user content\n');
   });
 
-  it('fails closed with byte-identical HEAD, status, index and worktree when destination is dirty', async () => {
+  it('does not report tracked project files as deleted after promotion with sync=false', async () => {
+    await writeFile(join(repositoryPath, 'IDEA.md'), 'idea\n');
+    await writeFile(join(repositoryPath, 'ROADMAP.md'), 'roadmap\n');
+    await bash.runBashWithArgs('git', ['add', 'IDEA.md', 'ROADMAP.md'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'docs'], undefined, undefined, repositoryPath);
+    const destinationSha = await service.resolveCommit(repositoryPath, 'main');
+    await writeFile(join(repositoryPath, 'local.txt'), 'dirty\n');
+    await bash.runBashWithArgs('git', ['add', 'local.txt'], undefined, undefined, repositoryPath);
+
+    await bash.runBashWithArgs('git', ['branch', 'agent-revision', destinationSha], undefined, undefined, repositoryPath);
+    const agentPath = join(repositoryPath, '.agent-revision');
+    await bash.runBashWithArgs('git', ['worktree', 'add', agentPath, 'agent-revision'], undefined, undefined, repositoryPath);
+    await writeFile(join(agentPath, 'agent.txt'), 'agent\n');
+    await bash.runBashWithArgs('git', ['add', 'agent.txt'], undefined, undefined, agentPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'agent'], undefined, undefined, agentPath);
+    const revisionSha = await service.resolveCommit(agentPath);
+
+    await service.promoteRevisionAtomically(repositoryPath, 'main', destinationSha, destinationSha, revisionSha, false);
+
+    const status = await bash.runBashWithArgs('git', ['status', '--porcelain=v1'], undefined, undefined, repositoryPath);
+    expect(status).not.toMatch(/^D\s+IDEA\.md/m);
+    expect(status).not.toMatch(/^D\s+ROADMAP\.md/m);
+    expect(existsSync(join(repositoryPath, 'IDEA.md'))).toBe(true);
+    expect(existsSync(join(repositoryPath, 'ROADMAP.md'))).toBe(true);
+    expect(await Bun.file(join(repositoryPath, 'IDEA.md')).text()).toBe('idea\n');
+  });
+
+  it('preserves destination-only files when patch apply falls back to revision overlay merge', async () => {
+    await writeFile(join(repositoryPath, 'dest-only.txt'), 'destination only\n');
+    await bash.runBashWithArgs('git', ['add', 'dest-only.txt'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'destination file'], undefined, undefined, repositoryPath);
+    const baseSha = await service.resolveCommit(repositoryPath, 'main');
+
+    await writeFile(join(repositoryPath, 'shared.txt'), 'destination advanced\n');
+    await bash.runBashWithArgs('git', ['add', 'shared.txt'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'destination advance'], undefined, undefined, repositoryPath);
+    const destinationSha = await service.resolveCommit(repositoryPath, 'main');
+
+    await bash.runBashWithArgs('git', ['branch', 'revision', baseSha], undefined, undefined, repositoryPath);
+    const revisionPath = join(repositoryPath, '.revision-worktree');
+    await bash.runBashWithArgs('git', ['worktree', 'add', revisionPath, 'revision'], undefined, undefined, repositoryPath);
+    await writeFile(join(revisionPath, 'rev-only.txt'), 'revision only\n');
+    await bash.runBashWithArgs('git', ['add', 'rev-only.txt'], undefined, undefined, revisionPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'revision file'], undefined, undefined, revisionPath);
+    const revisionSha = await service.resolveCommit(revisionPath);
+
+    const promotedSha = await service.promoteRevisionAtomically(
+      repositoryPath,
+      'main',
+      destinationSha,
+      baseSha,
+      revisionSha,
+      true,
+      true,
+    );
+
+    expect(await bash.runBashWithArgs('git', ['show', `${promotedSha}:dest-only.txt`], undefined, undefined, repositoryPath)).toBe('destination only\n');
+    expect(await bash.runBashWithArgs('git', ['show', `${promotedSha}:rev-only.txt`], undefined, undefined, repositoryPath)).toBe('revision only\n');
+  });
+
+  it('merges non-overlapping edits when the destination advanced after an earlier promotion', async () => {
+    await writeFile(
+      join(repositoryPath, 'shared.txt'),
+      'line one\nline two\nline three\n',
+    );
+    await bash.runBashWithArgs('git', ['add', 'shared.txt'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'three lines'], undefined, undefined, repositoryPath);
+    const baseSha = await service.resolveCommit(repositoryPath, 'main');
+
+    await bash.runBashWithArgs('git', ['branch', 'revision-a'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['checkout', 'revision-a'], undefined, undefined, repositoryPath);
+    await writeFile(join(repositoryPath, 'shared.txt'), 'LINE ONE\nline two\nline three\n');
+    await bash.runBashWithArgs('git', ['add', 'shared.txt'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'change line one'], undefined, undefined, repositoryPath);
+    const revisionA = await service.resolveCommit(repositoryPath);
+
+    await bash.runBashWithArgs('git', ['checkout', 'main'], undefined, undefined, repositoryPath);
+    const destinationBefore = await service.resolveCommit(repositoryPath, 'main');
+    await service.promoteRevisionAtomically(repositoryPath, 'main', destinationBefore, baseSha, revisionA);
+    const destinationAfterA = await service.resolveCommit(repositoryPath, 'main');
+
+    await bash.runBashWithArgs('git', ['branch', 'revision-b', baseSha], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['checkout', 'revision-b'], undefined, undefined, repositoryPath);
+    await writeFile(join(repositoryPath, 'shared.txt'), 'line one\nline two\nLINE THREE\n');
+    await bash.runBashWithArgs('git', ['add', 'shared.txt'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'change line two'], undefined, undefined, repositoryPath);
+    const revisionB = await service.resolveCommit(repositoryPath);
+
+    await bash.runBashWithArgs('git', ['checkout', 'main'], undefined, undefined, repositoryPath);
+    await service.assertMergeable(repositoryPath, destinationAfterA, revisionB);
+    const promotedSha = await service.promoteRevisionAtomically(
+      repositoryPath,
+      'main',
+      destinationAfterA,
+      baseSha,
+      revisionB,
+    );
+
+    expect(await bash.runBashWithArgs('git', ['show', `${promotedSha}:shared.txt`], undefined, undefined, repositoryPath)).toBe(
+      'LINE ONE\nline two\nLINE THREE\n',
+    );
+  });
+
+  it('prefers the revision version when manual integration overlaps with destination changes', async () => {
+    await bash.runBashWithArgs('git', ['branch', 'revision'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['checkout', 'revision'], undefined, undefined, repositoryPath);
+    await writeFile(join(repositoryPath, 'shared.txt'), 'revision change\n');
+    await bash.runBashWithArgs('git', ['add', 'shared.txt'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'revision conflict'], undefined, undefined, repositoryPath);
+    const revisionSha = await service.resolveCommit(repositoryPath);
+
+    await bash.runBashWithArgs('git', ['checkout', 'main'], undefined, undefined, repositoryPath);
+    await writeFile(join(repositoryPath, 'shared.txt'), 'destination change\n');
+    await bash.runBashWithArgs('git', ['add', 'shared.txt'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'destination conflict'], undefined, undefined, repositoryPath);
+    const destinationBefore = await service.resolveCommit(repositoryPath);
+    const baseSha = (await bash.runBashWithArgs('git', ['rev-parse', `${destinationBefore}^`], undefined, undefined, repositoryPath)).trim();
+
+    await expect(service.assertMergeable(repositoryPath, destinationBefore, revisionSha)).rejects.toThrow();
+    const promotedSha = await service.promoteRevisionAtomically(
+      repositoryPath,
+      'main',
+      destinationBefore,
+      baseSha,
+      revisionSha,
+      true,
+      true,
+    );
+
+    expect(await bash.runBashWithArgs('git', ['show', `${promotedSha}:shared.txt`], undefined, undefined, repositoryPath)).toBe('revision change\n');
+    expect(await service.resolveCommit(repositoryPath)).toBe(promotedSha);
+  });
+
+  it('promotes while preserving a dirty destination checkout', async () => {
     const baseSha = await service.resolveCommit(repositoryPath, 'main');
     await bash.runBashWithArgs('git', ['branch', 'revision-fail-closed', baseSha], undefined, undefined, repositoryPath);
     const agentPath = join(repositoryPath, '.fail-closed-agent');
@@ -195,10 +329,14 @@ describe('WorkspaceGitService', { timeout: 120_000 }, () => {
 
     const result = await workspaces.promoteRevision(revision.id);
 
-    expect(result.promoted).toBe(false);
-    expect(await service.resolveCommit(repositoryPath)).toBe(before.head);
-    expect(await bash.runBashWithArgs('git', ['status', '--porcelain=v1', '-z'], undefined, undefined, repositoryPath)).toBe(before.status);
-    expect(await bash.runBashWithArgs('git', ['write-tree'], undefined, undefined, repositoryPath)).toBe(before.index);
+    expect(result.promoted).toBe(true);
+    const promotedMainSha = await service.resolveCommit(repositoryPath, 'main');
+    expect(promotedMainSha).not.toBe(before.head);
+    expect(await bash.runBashWithArgs('git', ['show', `${promotedMainSha}:agent.txt`], undefined, undefined, repositoryPath)).toBe('agent\n');
+    expect(await bash.runBashWithArgs('git', ['diff', '--cached', '--name-only'], undefined, undefined, repositoryPath)).toContain('staged.txt');
+    const statusAfter = await bash.runBashWithArgs('git', ['status', '--porcelain=v1'], undefined, undefined, repositoryPath);
+    expect(statusAfter).not.toMatch(/^D\s+shared\.txt/m);
     expect(await Bun.file(join(repositoryPath, 'shared.txt')).text()).toBe(before.worktree);
+    expect(existsSync(join(repositoryPath, 'agent.txt'))).toBe(false);
   });
 });

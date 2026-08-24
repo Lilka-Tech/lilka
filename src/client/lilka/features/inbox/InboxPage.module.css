@@ -233,6 +233,61 @@
   white-space: nowrap;
 }
 
+/* ── Loading skeleton ── */
+
+.skeletonRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 9px 10px;
+}
+
+.skeletonBlock {
+  border-radius: var(--lk-r-sm);
+  background: color-mix(in oklab, var(--lk-fg) 8%, transparent);
+  animation: inboxSkeletonPulse 1.2s ease-in-out infinite;
+}
+
+.skeletonIcon {
+  width: 28px;
+  height: 28px;
+}
+
+.skeletonContent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.skeletonTitle {
+  height: 12px;
+  width: 72%;
+}
+
+.skeletonLine {
+  height: 10px;
+  width: 48%;
+}
+
+.skeletonMeta {
+  width: 28px;
+  height: 10px;
+  margin-top: 2px;
+}
+
+@keyframes inboxSkeletonPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+
+  50% {
+    opacity: 0.85;
+  }
+}
+
 /* ── Footer ── */
 
 .modalFooter {

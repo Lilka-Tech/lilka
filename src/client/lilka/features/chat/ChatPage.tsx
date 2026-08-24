@@ -960,6 +960,7 @@ function ActiveChatPaneWithChanges({
     repositories,
     lineage,
     promotion,
+    readOnly: changesReadOnly,
     isLoading: changesLoading,
     error: changesError,
     refetch: refetchChanges,
@@ -1243,6 +1244,7 @@ function ActiveChatPaneWithChanges({
                 repository.freshness === 'stale' || repository.freshness === 'failed',
             )}
             promotion={promotion}
+            readOnly={changesReadOnly}
           />
         </aside>
       </div>
@@ -1284,6 +1286,7 @@ function ActiveChatPaneWithChanges({
                 repository.freshness === 'stale' || repository.freshness === 'failed',
             )}
             promotion={promotion}
+            readOnly={changesReadOnly}
           />
         </div>
       </div>

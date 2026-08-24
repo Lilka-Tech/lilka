@@ -66,7 +66,7 @@ interface EditorContextValue {
 const EditorContext = createContext<EditorContextValue | null>(null);
 const CODE_EDITOR_STATE_KEY = 'lilka:code:editor';
 
-interface StoredEditorState {
+export interface StoredEditorState {
   openFiles: OpenFileTab[];
   activeFilePath: string | null;
 }
@@ -94,9 +94,8 @@ function detectLanguage(path: string): string {
   return map[ext] || 'plaintext';
 }
 
-function readStoredEditorState(): StoredEditorState {
+export function parseStoredEditorState(raw: string | null): StoredEditorState {
   try {
-    const raw = localStorage.getItem(CODE_EDITOR_STATE_KEY);
     if (!raw) return { openFiles: [], activeFilePath: null };
     const parsed = JSON.parse(raw) as StoredEditorState;
     const openFiles = Array.isArray(parsed.openFiles)
@@ -104,12 +103,16 @@ function readStoredEditorState(): StoredEditorState {
           .filter((file) => typeof file.path === 'string')
           .map((file) => ({ ...file, type: 'file' as const, language: file.language || detectLanguage(file.path), isDirty: false, changedOnDisk: false }))
       : [];
-    // Restore tab labels only. Content must remain lazy: reopening Cowork must
-    // never read a previously selected file until the user selects its tab.
-    return { openFiles, activeFilePath: null };
+    const storedActivePath = typeof parsed.activeFilePath === 'string' ? parsed.activeFilePath : null;
+    const activeFilePath = openFiles.some((file) => file.path === storedActivePath) ? storedActivePath : (openFiles[0]?.path ?? null);
+    return { openFiles, activeFilePath };
   } catch {
     return { openFiles: [], activeFilePath: null };
   }
+}
+
+function readStoredEditorState(): StoredEditorState {
+  return parseStoredEditorState(localStorage.getItem(CODE_EDITOR_STATE_KEY));
 }
 
 function writeStoredEditorState(tabs: OpenTab[], activeKey: string | null): void {
@@ -131,8 +134,9 @@ function nextTerminalId(): string {
 }
 
 export function EditorProvider({ children }: { children: ReactNode }) {
-  const [openTabs, setOpenTabs] = useState<OpenTab[]>(() => readStoredEditorState().openFiles);
-  const [activeTabKey, setActiveTabKey] = useState<string | null>(() => readStoredEditorState().activeFilePath);
+  const [initialEditorState] = useState(readStoredEditorState);
+  const [openTabs, setOpenTabs] = useState<OpenTab[]>(initialEditorState.openFiles);
+  const [activeTabKey, setActiveTabKey] = useState<string | null>(initialEditorState.activeFilePath);
   const openTabsRef = useRef(openTabs);
   const activeTabKeyRef = useRef(activeTabKey);
 

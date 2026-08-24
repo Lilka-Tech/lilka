@@ -6,6 +6,7 @@ import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain
 import { WorkspaceLineageStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { ChangeScopeStatus } from '../../domain/enums/change-scope.enum';
 import { ChangeScopeRepository } from '../../domain/repositories/change-scope.repository';
+import { isScopeIntegrated } from '../../domain/services/change-scope-integration';
 
 /** Temporary expand-and-contract bridge for promotions still completed by the legacy coordinator. */
 @Injectable()
@@ -44,13 +45,35 @@ export class ChangeScopeReconciliationSeed implements OnApplicationBootstrap, On
       for (const scope of scopes) {
         const lineage = scope.legacyLineageId ? byId.get(scope.legacyLineageId) : null;
         if (!lineage) continue;
+
+        const lineagePromoted = lineage.status === WorkspaceLineageStatus.PROMOTED || Boolean(lineage.promotedRevisionId);
+        if (isScopeIntegrated(scope) || lineagePromoted) {
+          if (
+            scope.status !== ChangeScopeStatus.INTEGRATED ||
+            !scope.integratedAt ||
+            scope.workspacePath ||
+            scope.pendingFeedback !== lineage.pendingFeedback
+          ) {
+            await this.scopes.update(scope.id, {
+              status: ChangeScopeStatus.INTEGRATED,
+              pendingFeedback: lineage.pendingFeedback,
+              statusReason: null,
+              integrationEligibleAt: null,
+              integratedSnapshotId: scope.integratedSnapshotId ?? scope.latestSnapshotId,
+              integratedAt: scope.integratedAt ?? lineage.promotedAt ?? lineage.updatedAt,
+              workspacePath: null,
+            });
+            changed += 1;
+          }
+          continue;
+        }
+
         const status = toScopeStatus(lineage.status, lineage.pendingFeedback);
-        const integrated = lineage.status === WorkspaceLineageStatus.PROMOTED;
         if (
           scope.status === status &&
           scope.pendingFeedback === lineage.pendingFeedback &&
           scope.statusReason === (lineage.promotionError ?? null) &&
-          Boolean(scope.integratedAt) === integrated
+          !scope.integratedAt
         )
           continue;
         await this.scopes.update(scope.id, {
@@ -58,8 +81,8 @@ export class ChangeScopeReconciliationSeed implements OnApplicationBootstrap, On
           pendingFeedback: lineage.pendingFeedback,
           statusReason: lineage.promotionError ?? null,
           integrationEligibleAt: lineage.promotionEligibleAt ?? null,
-          integratedSnapshotId: integrated ? scope.latestSnapshotId : scope.integratedSnapshotId,
-          integratedAt: integrated ? lineage.updatedAt : scope.integratedAt,
+          integratedSnapshotId: null,
+          integratedAt: null,
         });
         changed += 1;
       }

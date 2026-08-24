@@ -43,7 +43,6 @@ function AppearanceContentArea({ category }: { category: AppearanceCategoryId })
         title="Temas"
         description="Gerencie temas de cor e crie novos temas personalizados."
         icon="Settings"
-        constrainWidth
       >
         <ThemeManager />
       </ContentShell>
@@ -57,7 +56,6 @@ function AppearanceContentArea({ category }: { category: AppearanceCategoryId })
         title="Ícones"
         description="Gerencie pacotes de ícones para Code e Cowork."
         icon="Image"
-        constrainWidth
       >
         <IconThemeManager />
       </ContentShell>
@@ -71,7 +69,6 @@ function AppearanceContentArea({ category }: { category: AppearanceCategoryId })
         title="Backgrounds"
         description="Escolha ou crie uma textura discreta para a área de trabalho."
         icon="Layers"
-        constrainWidth
       >
         <BackgroundManager />
       </ContentShell>

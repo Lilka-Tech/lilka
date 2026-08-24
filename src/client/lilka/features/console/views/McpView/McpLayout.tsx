@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
-import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
-import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { ConsoleBackButton, ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { trpc } from '@/client/lilka/service';
 import { McpEditorPanel } from './McpEditorPanel';
 
@@ -36,6 +37,41 @@ function isMcpConnected(mcp: McpServer): boolean {
   return (mcp.tools?.length ?? 0) > 0;
 }
 
+function categoryTitle(category: McpCategory): string {
+  switch (category) {
+    case 'workspace':
+      return 'Workspace';
+    case 'project':
+      return 'Project';
+    case 'registry':
+      return 'Registry';
+    case 'disabled':
+      return 'Desativados';
+    default:
+      return 'Todos';
+  }
+}
+
+function toGridItem(mcp: McpServer): ConsoleCatalogGridItem {
+  const connected = isMcpConnected(mcp);
+  const toolCount = mcp.tools?.length ?? 0;
+
+  return {
+    id: mcp.id,
+    name: mcp.name,
+    description: mcp.command ?? mcp.url ?? undefined,
+    meta: `${mcp.transport} · ${toolCount} tools`,
+    icon: 'Web',
+    searchableText: mcp.command ?? '',
+    badges: (
+      <>
+        <Chip tone={connected ? 'ok' : 'default'}>{connected ? 'Conectado' : 'Offline'}</Chip>
+        {mcp.isProjectShadow ? <Chip>Projeto</Chip> : null}
+      </>
+    ),
+  };
+}
+
 export function McpLayout() {
   const [category, setCategory] = useState<McpCategory>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -58,156 +94,81 @@ export function McpLayout() {
 
   const categoriesWithCounts = useMemo(() => MCP_CATEGORIES.map((c) => ({ ...c, count: categoryCounts[c.id as McpCategory] })), [categoryCounts]);
 
-  return (
-    <WorkspaceShell>
-      <ContextNav items={categoriesWithCounts} activeId={category} onSelect={(id) => setCategory(id as McpCategory)} ariaLabel="Categorias MCP" />
-      <McpExplorer
-        servers={servers}
-        category={category}
-        selectedId={selectedId}
-        isLoading={mcpsQuery.isLoading}
-        isError={mcpsQuery.isError}
-        onSelect={(id) => {
-          setSelectedId(id);
-          setIsCreating(false);
-        }}
-        onCreate={() => {
-          setSelectedId(null);
-          setIsCreating(true);
-        }}
-      />
-      <McpContentArea
-        servers={servers}
-        selectedId={selectedId}
-        isCreating={isCreating}
-        onCreated={(id) => {
-          setSelectedId(id);
-          setIsCreating(false);
-        }}
-        onDeleted={() => {
-          setSelectedId(null);
-          setIsCreating(false);
-        }}
-        onCreate={() => {
-          setSelectedId(null);
-          setIsCreating(true);
-        }}
-      />
-    </WorkspaceShell>
-  );
-}
+  const filteredServers = useMemo(() => {
+    if (category === 'workspace') return servers.filter((s) => !s.isProjectShadow);
+    if (category === 'project') return servers.filter((s) => s.isProjectShadow);
+    return servers;
+  }, [category, servers]);
 
-// --- Explorer ---
-
-interface McpExplorerProps {
-  servers: McpServer[];
-  category: McpCategory;
-  selectedId: string | null;
-  isLoading: boolean;
-  isError: boolean;
-  onSelect: (id: string) => void;
-  onCreate: () => void;
-}
-
-function McpExplorer({ servers, category, selectedId, isLoading, isError, onSelect, onCreate }: McpExplorerProps) {
-  const [search, setSearch] = useState('');
-
-  const filtered = useMemo(() => {
-    let list = servers;
-    if (category === 'workspace') list = servers.filter((s) => !s.isProjectShadow);
-    else if (category === 'project') list = servers.filter((s) => s.isProjectShadow);
-
-    if (!search.trim()) return list;
-    const term = search.toLowerCase();
-    return list.filter((s) => s.name.toLowerCase().includes(term) || (s.command ?? '').toLowerCase().includes(term));
-  }, [servers, category, search]);
-
-  return (
-    <ResourceExplorer
-      title="Servidores"
-      icon="Web"
-      count={filtered.length}
-      search={search}
-      onSearchChange={setSearch}
-      searchPlaceholder="Buscar MCP..."
-      onCreateClick={onCreate}
-      createLabel="Novo servidor MCP"
-    >
-      {isLoading && (
-        <div style={{ padding: 20, textAlign: 'center' }}>
-          <InlineStatus icon="Refresh" compact>
-            Carregando...
-          </InlineStatus>
-        </div>
-      )}
-      {isError && <EmptyState icon="X" title="Erro" description="Falha ao carregar servidores MCP." density="panel" tone="error" />}
-      {!isLoading &&
-        !isError &&
-        filtered.map((mcp) => {
-          const connected = isMcpConnected(mcp);
-          const toolCount = mcp.tools?.length ?? 0;
-          return (
-            <ResourceListItem
-              key={mcp.id}
-              id={mcp.id}
-              name={mcp.name}
-              description={`${mcp.transport} · ${toolCount} tools`}
-              isActive={mcp.id === selectedId}
-              onSelect={onSelect}
-              badges={[connected ? 'Conectado' : 'Offline', mcp.isProjectShadow ? 'Projeto' : ''].filter(Boolean)}
-            />
-          );
-        })}
-      {!isLoading && !isError && filtered.length === 0 && (
-        <EmptyState
-          icon="Web"
-          title={search ? 'Nenhum resultado' : 'Nenhum servidor'}
-          description={search ? 'Ajuste a busca.' : 'Crie um servidor MCP para começar.'}
-          density="panel"
-        />
-      )}
-    </ResourceExplorer>
-  );
-}
-
-// --- Content Area ---
-
-interface McpContentAreaProps {
-  servers: McpServer[];
-  selectedId: string | null;
-  isCreating: boolean;
-  onCreated: (id: string) => void;
-  onDeleted: () => void;
-  onCreate: () => void;
-}
-
-function McpContentArea({ servers, selectedId, isCreating, onCreated, onDeleted, onCreate }: McpContentAreaProps) {
+  const gridItems = useMemo(() => filteredServers.map(toGridItem), [filteredServers]);
   const selected = useMemo(() => servers.find((s) => s.id === selectedId) ?? null, [servers, selectedId]);
+  const title = categoryTitle(category);
 
-  if (!selected && !isCreating) {
+  const openCreate = () => {
+    setSelectedId(null);
+    setIsCreating(true);
+  };
+
+  if (selected || isCreating) {
     return (
-      <ContentShell breadcrumbs={['Console', 'MCP']} title="MCP Servers" description="Gerencie servidores Model Context Protocol." icon="Web">
-        <EmptyState
+      <WorkspaceShell>
+        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={(id) => setCategory(id as McpCategory)} ariaLabel="Categorias MCP" />
+        <ContentShell
+          breadcrumbs={['Console', 'MCP', isCreating ? 'Novo servidor' : (selected?.name ?? '')]}
+          title={isCreating ? 'Novo servidor MCP' : (selected?.name ?? '')}
+          description={
+            isCreating ? 'Configure nome, comando e argumentos do processo.' : `${selected?.transport ?? 'stdio'} · ${selected?.tools?.length ?? 0} tools`
+          }
           icon="Web"
-          title="Nenhum servidor selecionado"
-          description="Selecione um servidor na lista ou crie um novo para configurar ferramentas MCP."
-          density="fill"
-          actions={[{ label: 'Novo servidor MCP', variant: 'primary', onClick: onCreate }]}
-        />
-      </ContentShell>
+          headerActions={
+            <ConsoleBackButton
+              onClick={() => {
+                setSelectedId(null);
+                setIsCreating(false);
+              }}
+            />
+          }
+        >
+          <McpEditorPanel
+            server={selected}
+            isCreating={isCreating}
+            onCreated={(id) => {
+              setSelectedId(id);
+              setIsCreating(false);
+            }}
+            onDeleted={() => {
+              setSelectedId(null);
+              setIsCreating(false);
+            }}
+          />
+        </ContentShell>
+      </WorkspaceShell>
     );
   }
 
   return (
-    <ContentShell
-      breadcrumbs={['Console', 'MCP', isCreating ? 'Novo servidor' : (selected?.name ?? '')]}
-      title={isCreating ? 'Novo servidor MCP' : (selected?.name ?? '')}
-      description={
-        isCreating ? 'Configure nome, comando e argumentos do processo.' : `${selected?.transport ?? 'stdio'} · ${selected?.tools?.length ?? 0} tools`
-      }
-      icon="Web"
-    >
-      <McpEditorPanel server={selected} isCreating={isCreating} onCreated={onCreated} onDeleted={onDeleted} />
-    </ContentShell>
+    <WorkspaceShell>
+      <ContextNav items={categoriesWithCounts} activeId={category} onSelect={(id) => setCategory(id as McpCategory)} ariaLabel="Categorias MCP" />
+      <ContentShell breadcrumbs={['Console', 'MCP', title]} title={title} description="Gerencie servidores Model Context Protocol." icon="Web">
+        <ConsoleCatalogGrid
+          items={gridItems}
+          isLoading={mcpsQuery.isLoading}
+          errorMessage={mcpsQuery.isError ? 'Falha ao carregar servidores MCP.' : null}
+          emptyTitle="Nenhum servidor"
+          emptyDescription="Crie um servidor MCP para começar."
+          searchPlaceholder="Buscar MCP..."
+          onItemClick={(id) => {
+            setSelectedId(id);
+            setIsCreating(false);
+          }}
+          ariaLabel="Catálogo MCP"
+          toolbar={
+            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
+              Novo servidor MCP
+            </Button>
+          }
+        />
+      </ContentShell>
+    </WorkspaceShell>
   );
 }

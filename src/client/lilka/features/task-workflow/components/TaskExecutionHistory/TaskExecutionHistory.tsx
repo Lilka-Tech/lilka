@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useProjectChanges } from '@/client/lilka/features/change-scopes/hooks/useProjectChanges';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
@@ -20,6 +20,8 @@ export interface TaskExecutionHistoryProps {
   onSelectTask?: (taskId: string) => void;
   historyError?: string | null;
   liveExecution?: ReactNode;
+  /** When omitted, resolved from the task project via queryProjectById. */
+  supportsConversationChanges?: boolean;
 }
 
 type ActivityTab = 'live' | 'comments' | 'actions' | 'changes';
@@ -42,10 +44,19 @@ export function TaskExecutionHistory({
   onSelectTask,
   historyError,
   liveExecution,
+  supportsConversationChanges: supportsConversationChangesProp,
 }: TaskExecutionHistoryProps) {
   const [activityTab, setActivityTab] = useState<ActivityTab>('comments');
+  const projectQuery = trpc.projectRouter.queryProjectById.useQuery(
+    { id: task?.projectId ?? '00000000-0000-0000-0000-000000000000' },
+    { enabled: Boolean(task?.projectId) && supportsConversationChangesProp === undefined, staleTime: 30_000 },
+  );
+  const supportsConversationChanges = supportsConversationChangesProp ?? projectQuery.data?.supportsConversationChanges ?? false;
   const commentsQuery = trpc.taskRouter.queryTaskComments.useQuery({ taskId: task?.id ?? '', limit: 50 }, { enabled: Boolean(task?.id), staleTime: 5_000 });
-  const projectChanges = useProjectChanges(task?.projectId ?? null, Boolean(task?.id && task?.projectId));
+  const projectChanges = useProjectChanges(
+    task?.projectId ?? null,
+    Boolean(task?.id && task?.projectId && supportsConversationChanges),
+  );
   const taskScope = projectChanges.data?.scopes.find((scope) => scope.owner.kind === 'agency_task' && scope.owner.taskId === task?.id) ?? null;
   const changesQuery = trpc.changeScopeRouter.queryChangeScopeDiff.useQuery(
     { scopeId: taskScope?.id ?? '' },
@@ -55,7 +66,17 @@ export function TaskExecutionHistory({
     { taskId: task?.id ?? '' },
     { enabled: Boolean(task?.id), staleTime: 1_000, refetchInterval: task?.id ? 5_000 : false },
   );
-  const tabs: ActivityTab[] = ['comments', 'live', 'actions', 'changes'];
+  const tabs = useMemo<ActivityTab[]>(() => {
+    const next: ActivityTab[] = ['comments', 'live', 'actions'];
+    if (supportsConversationChanges) next.push('changes');
+    return next;
+  }, [supportsConversationChanges]);
+
+  useEffect(() => {
+    if (!supportsConversationChanges && activityTab === 'changes') {
+      setActivityTab('comments');
+    }
+  }, [activityTab, supportsConversationChanges]);
 
   return (
     <div style={historyRootStyle}>

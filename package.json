@@ -8,13 +8,13 @@
   "scripts": {
     "start:dev": "bun run trpc:generate && concurrently --kill-others-on-fail \"bun run start:server:dev\" \"bun run start:api:dev\" \"bun run start:electron:dev\"",
     "start:stg": "bun run trpc:generate && concurrently --kill-others-on-fail \"bun run start:server:dev\" \"LILKA_DEV_WAIT_FOR_API=false bun run start:electron:stg\"",
-    "start:electron:stg": "bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true vite --mode stg --config src/client/lilka/vite.config.ts",
+    "start:electron:stg": "bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode stg --config src/client/lilka/vite.config.ts",
     "docker:api:build": "docker build --platform linux/amd64 -f src/server/api/Dockerfile -t ghcr.io/caleul/lilka-api:20260822 -t ghcr.io/caleul/lilka-api:latest .",
     "docker:api:push": "docker push ghcr.io/caleul/lilka-api:20260822 && docker push ghcr.io/caleul/lilka-api:latest",
     "deploy:api:hostinger": "bun run test/scripts/deploy-lilka-api-hostinger.ts",
     "start:server": "bun run trpc:generate && bun run src/server/lilka/main.ts",
     "start:server:dev": "bun run --watch src/server/lilka/main.ts",
-    "start:electron:dev": "bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true vite --config src/client/lilka/vite.config.ts",
+    "start:electron:dev": "bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --config src/client/lilka/vite.config.ts",
     "start:client:dev": "bun run start:electron:dev",
     "build:client": "vite build --config src/client/lilka/vite.config.ts",
     "start:website:dev": "vite --config src/client/website/vite.config.ts",
@@ -56,7 +56,7 @@
     "test:e2e:code:server": "bun run test/e2e/lilka/code/server.ts",
     "test:e2e": "bun run test:bounded -- playwright test --config playwright.config.ts",
     "electron:dev": "bun run start:electron:dev",
-    "electron:build": "ELECTRON=true vite build --config src/client/lilka/vite.config.ts && electron-builder --config electron-builder.yml",
+    "electron:build": "ELECTRON=true bunx vite build --config src/client/lilka/vite.config.ts && electron-builder --config electron-builder.yml",
     "electron:pack": "ELECTRON=true electron-builder --config electron-builder.yml --dir"
   },
   "dependencies": {

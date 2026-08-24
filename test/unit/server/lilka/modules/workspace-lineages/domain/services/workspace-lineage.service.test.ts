@@ -336,15 +336,15 @@ describe('WorkspaceLineageService', () => {
     expect(changedFileReads).toBe(1);
   });
 
-  it('preserves a dirty destination for a later retry without invoking Git promotion', async () => {
-    let promotionCalled = false;
+  it('promotes without synchronizing a dirty destination checkout', async () => {
+    let synchronizeCheckout: boolean | null = null;
     const fixture = buildService({
       lineage: { activeSessionId: 'session-1' },
       revision: { reviewStatus: TaskRevisionReviewStatus.APPROVED, workspaceSessionId: 'session-1' },
       git: {
         hasUncommittedChanges: async () => true,
-        promoteRevisionAtomically: async () => {
-          promotionCalled = true;
+        promoteRevisionAtomically: async (_repo: string, _branch: string, _expected: string, _base: string, _sha: string, sync: boolean) => {
+          synchronizeCheckout = sync;
           return 'promoted-head';
         },
       },
@@ -352,9 +352,8 @@ describe('WorkspaceLineageService', () => {
 
     const result = await fixture.service.promoteRevision('revision-parent');
 
-    expect(result.promoted).toBe(false);
-    expect(result.error).toContain('preserved for retry');
-    expect(promotionCalled).toBe(false);
+    expect(result.promoted).toBe(true);
+    expect(synchronizeCheckout).toBe(false);
   });
 
   it('promotes only an approved immutable SHA after all non-destructive preflights', async () => {
@@ -452,6 +451,37 @@ describe('WorkspaceLineageService', () => {
 
     expect(result).toEqual({ attempted: 1, promoted: 1 });
     expect(fixture.lineage.status).toBe(WorkspaceLineageStatus.PROMOTED);
+  });
+
+  it('skips assertMergeable and prefers the revision during manual integration', async () => {
+    let assertMergeableCalls = 0;
+    let preferRevision: boolean | null = null;
+    const fixture = buildService({
+      revision: { reviewStatus: TaskRevisionReviewStatus.APPROVED },
+      git: {
+        assertMergeable: async () => {
+          assertMergeableCalls += 1;
+        },
+        promoteRevisionAtomically: async (
+          _repo: string,
+          _branch: string,
+          _expected: string,
+          _base: string,
+          _sha: string,
+          _sync: boolean,
+          prefer: boolean,
+        ) => {
+          preferRevision = prefer;
+          return 'promoted-head';
+        },
+      },
+    });
+
+    const result = await fixture.service.integrateNow('lineage-1');
+
+    expect(result.promoted).toBe(true);
+    expect(assertMergeableCalls).toBe(0);
+    expect(preferRevision).toBe(true);
   });
 
   it('cleans the lineage after a successful manual integration', async () => {
