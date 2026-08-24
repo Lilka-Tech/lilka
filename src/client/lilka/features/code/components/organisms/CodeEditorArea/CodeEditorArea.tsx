@@ -112,7 +112,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     );
   }, [activeFilePath, activeNormalizedPath, overlayQuery.overlayEntries]);
 
-  const showChangeDiff = Boolean(cowork && activeNormalizedPath && activeOverlayEntries.length > 0);
+  const showChangeDiff = Boolean(cowork && activeNormalizedPath && (activeOverlayEntries.length > 0 || activeChangeConflict));
 
   useEffect(() => {
     if (!cowork || !activeNormalizedPath || activeOverlayEntries.length === 0) return;
@@ -145,7 +145,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     () => (activeDescriptor ? (htmlBrowserPaths.has(activeDescriptor.path) ? htmlBrowserStrategy : resolveViewerStrategy(activeDescriptor)) : null),
     [activeDescriptor, htmlBrowserPaths],
   );
-  const activeIsMonaco = !showChangeDiff && (!activeFilePath || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
+  const activeIsMonaco = Boolean(activeFilePath) && !showChangeDiff && (activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
   const handleOpenAsText = useCallback((path: string) => {
     setHtmlBrowserPaths((current) => {
@@ -690,6 +690,8 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
         {showChangeDiff && activeNormalizedPath && cowork ? (
           <CoworkChangeDiffViewer
             normalizedPath={activeNormalizedPath}
+            projectRoot={projectRoot}
+            workspaceBoundaryRoot={workspaceBoundaryRoot}
             conflict={activeChangeConflict}
             pathEntries={activeOverlayEntries}
             pendingScopes={overlayQuery.pendingScopes}
@@ -699,6 +701,8 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
             commentsEnabledForScope={changeReview.commentsEnabledForScope}
             onAddComment={changeReview.handleAddComment}
             onRemoveComment={changeReview.handleRemoveComment}
+            onAdoptWorkspaceFile={changeReview.handleAdoptWorkspaceFile}
+            isAdoptingWorkspaceFile={changeReview.isAdoptingWorkspaceFile}
           />
         ) : null}
         <div
@@ -706,7 +710,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           style={{
             flex: 1,
             minHeight: 0,
-            display: activeIsTerminal || openFiles.length === 0 || !activeIsMonaco || showChangeDiff ? 'none' : undefined,
+            display: activeIsTerminal || !activeFilePath || !activeIsMonaco || showChangeDiff ? 'none' : undefined,
           }}
         />
         {activeFilePath && !activeIsTerminal && !activeIsMonaco && !showChangeDiff && activeStrategy && activeDescriptor && (
@@ -760,7 +764,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
             </div>
           </div>
         )}
-        {openTabs.length === 0 && !showChangeDiff && (
+        {(openTabs.length === 0 || !activeTabKey) && !showChangeDiff && (
           <div
             style={{
               position: 'absolute',

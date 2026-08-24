@@ -192,12 +192,13 @@ export function CodeChatPanel({
   const handleAttachmentOpen = useCallback(
     (attachment: ChatComposerAttachment) => {
       if (!isReviewCommentAttachment(attachment)) return;
+      if (!projectScope?.project.supportsConversationChanges) return;
       if (attachment.scopeId) cowork?.setActiveScopeId(attachment.scopeId);
       cowork?.setFocusedCommentKey(makeCommentKey(attachment));
       cowork?.focusChangeFile(attachment.filePath);
       showCoworkChangesTab();
     },
-    [cowork, showCoworkChangesTab],
+    [cowork, projectScope?.project.supportsConversationChanges, showCoworkChangesTab],
   );
 
   // Load agents for the picker

@@ -21,6 +21,7 @@ import {
 import { TaskRevisionRepository } from '../repositories/task-revision.repository';
 import { WorkspaceLineageRepository } from '../repositories/workspace-lineage.repository';
 import { WorkspaceSessionRepository } from '../repositories/workspace-session.repository';
+import { isGitMergeConflictFailure } from './promotion-failure.classifier';
 import { WorkspaceGitConcurrentRefUpdateError, WorkspaceGitService } from './workspace-git.service';
 import { WorkspacePromotionLeaseBusyError, WorkspacePromotionLeaseService } from './workspace-promotion-lease.service';
 
@@ -263,11 +264,11 @@ export class WorkspaceLineageService {
     return result;
   }
 
-  async integrateNow(lineageId: string, options?: { cleanup?: boolean }): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
+  async integrateNow(lineageId: string, options?: { cleanup?: boolean; preferRevision?: boolean }): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
     await this.requireLineage(lineageId);
     const revision = await this.revisions.findLatestPromotable(lineageId);
     if (!revision) throw new Error(`Workspace lineage ${lineageId} has no completed revision to promote.`);
-    const result = await this.promoteRevision(revision.id);
+    const result = await this.promoteRevision(revision.id, { preferRevision: options?.preferRevision ?? true });
     if (result.promoted && options?.cleanup !== false) await this.cleanupLineage(lineageId);
     return result;
   }
@@ -347,7 +348,7 @@ export class WorkspaceLineageService {
     return result;
   }
 
-  async promoteRevision(revisionId: string, options?: { keepWorkspaceOpen?: boolean }): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
+  async promoteRevision(revisionId: string, options?: { keepWorkspaceOpen?: boolean; preferRevision?: boolean }): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
     this.logger.debug(`input=revisionId="${revisionId}"`);
     const initialRevision = await this.requireRevision(revisionId);
     const initialLineage = await this.requireLineage(initialRevision.lineageId);
@@ -365,7 +366,7 @@ export class WorkspaceLineageService {
 
   private async promoteRevisionSerialized(
     revisionId: string,
-    options?: { keepWorkspaceOpen?: boolean },
+    options?: { keepWorkspaceOpen?: boolean; preferRevision?: boolean },
   ): Promise<{ promoted: boolean; revision: TaskRevisionEntity; error?: string }> {
     const revision = await this.requireRevision(revisionId);
     const lineage = await this.requireLineage(revision.lineageId);
@@ -375,10 +376,6 @@ export class WorkspaceLineageService {
     if (lineage.pendingFeedback) throw new Error(`Workspace lineage ${lineage.id} has pending feedback.`);
     try {
       await this.lineages.update(lineage.id, { status: WorkspaceLineageStatus.PROMOTING, promotionEligibleAt: null, promotionError: null });
-      const currentBranch = await this.git.currentBranch(lineage.repositoryPath);
-      if (currentBranch !== lineage.destinationBranch) {
-        throw new Error(`Destination branch "${lineage.destinationBranch}" is not checked out (current: "${currentBranch || 'detached'}").`);
-      }
       await this.git.resolveCommit(lineage.repositoryPath, revision.headSha);
       const currentDestinationSha = await this.git.resolveCommit(lineage.repositoryPath, lineage.destinationBranch);
       if (revision.reviewStatus === TaskRevisionReviewStatus.PROMOTED) {
@@ -396,20 +393,21 @@ export class WorkspaceLineageService {
         await this.ensureIntegrationEvent(lineage, reconciled, currentDestinationSha, reconciled.promotedAt ?? new Date());
         return { promoted: true, revision: reconciled };
       }
-      if (await this.git.hasUncommittedChanges(lineage.repositoryPath)) {
-        throw new Error(`Destination repository "${lineage.repositoryPath}" has uncommitted changes; promotion was preserved for retry.`);
-      }
+      const destinationDirty = await this.git.hasUncommittedChanges(lineage.repositoryPath);
+      const destinationSha = await this.git.resolveCommit(lineage.repositoryPath, lineage.destinationBranch);
+      if (!options?.preferRevision) await this.git.assertMergeable(lineage.repositoryPath, destinationSha, revision.headSha);
       let promotedHeadSha = '';
       for (let attempt = 1; attempt <= 3; attempt += 1) {
-        const destinationSha = await this.git.resolveCommit(lineage.repositoryPath, lineage.destinationBranch);
+        const expectedDestinationSha = await this.git.resolveCommit(lineage.repositoryPath, lineage.destinationBranch);
         try {
           promotedHeadSha = await this.git.promoteRevisionAtomically(
             lineage.repositoryPath,
             lineage.destinationBranch,
-            destinationSha,
+            expectedDestinationSha,
             promotionBaseSha,
             revision.headSha,
-            true,
+            !destinationDirty,
+            options?.preferRevision ?? false,
           );
           break;
         } catch (error) {
@@ -448,7 +446,7 @@ export class WorkspaceLineageService {
         error: message,
       });
       await this.lineages.update(lineage.id, {
-        status: /conflict|merge tree/i.test(message) ? WorkspaceLineageStatus.CONFLICTED : WorkspaceLineageStatus.PROMOTION_FAILED,
+        status: isGitMergeConflictFailure(message) ? WorkspaceLineageStatus.CONFLICTED : WorkspaceLineageStatus.PROMOTION_FAILED,
         promotionEligibleAt: null,
         promotionError: message,
         lastMeaningfulActivityAt: new Date(),

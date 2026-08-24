@@ -14,7 +14,8 @@ export interface CoworkChangesTarget {
 export function useCoworkChangesTarget(): CoworkChangesTarget {
   const cowork = useCoworkWorkspace();
   const projectId = cowork?.projectScope.projectId ?? null;
-  const projectChanges = useProjectChanges(projectId, Boolean(projectId));
+  const supportsConversationChanges = cowork?.projectScope.project.supportsConversationChanges ?? false;
+  const projectChanges = useProjectChanges(projectId, Boolean(projectId) && supportsConversationChanges);
 
   const explicitConversationId = useCoworkActiveConversationId();
   const explicitTaskId = cowork?.category === 'tasks' ? cowork.taskId : null;

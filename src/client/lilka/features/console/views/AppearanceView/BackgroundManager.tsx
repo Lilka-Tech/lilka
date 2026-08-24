@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import type { CSSProperties } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 
 export type BackgroundPattern = 'none' | 'dots' | 'grid' | 'lines';
 export type BackgroundPreset = { id: string; name: string; pattern: BackgroundPattern; color: string; opacity: number; size: number };
@@ -43,14 +46,46 @@ function patternImage(item: BackgroundPreset): string | undefined {
   return undefined;
 }
 
+const previewSwatchStyle = (item: BackgroundPreset): CSSProperties => ({
+  width: 34,
+  height: 26,
+  borderRadius: 6,
+  border: '1px solid var(--lk-border)',
+  overflow: 'hidden',
+  flexShrink: 0,
+  background: 'var(--lk-bg-2)',
+  backgroundImage: patternImage(item),
+  backgroundSize: `${item.size}px ${item.size}px`,
+});
+
+function presetToGridItem(item: BackgroundPreset, activeId: string, onSelect: (id: string) => void): ConsoleCatalogGridItem {
+  const active = item.id === activeId;
+  return {
+    id: item.id,
+    name: item.name,
+    meta: item.pattern === 'none' ? 'Sem textura' : item.pattern,
+    iconNode: <div style={previewSwatchStyle(item)} aria-hidden="true" />,
+    badges: active ? <Chip tone="ok">ativo</Chip> : undefined,
+    footer: (
+      <Button size="sm" variant={active ? 'default' : 'primary'} disabled={active} onClick={() => onSelect(item.id)}>
+        {active ? 'Selecionado' : 'Aplicar'}
+      </Button>
+    ),
+  };
+}
+
 export function BackgroundManager() {
   const [presets, setPresets] = useState(readBackgroundPresets);
   const [activeId, setActiveId] = useState(() => readActiveBackground().id);
   const [draft, setDraft] = useState<BackgroundPreset>({ id: '', name: '', pattern: 'dots', color: '#8f46c7', opacity: 0.14, size: 18 });
-  const select = (id: string) => {
+
+  function select(id: string) {
     localStorage.setItem(ACTIVE_BACKGROUND_STORAGE_KEY, id);
     setActiveId(id);
-  };
+  }
+
+  const gridItems = useMemo(() => presets.map((item) => presetToGridItem(item, activeId, select)), [presets, activeId]);
+
   const save = () => {
     if (!draft.name.trim()) return;
     const item = { ...draft, id: draft.id || crypto.randomUUID(), name: draft.name.trim() };
@@ -61,32 +96,12 @@ export function BackgroundManager() {
     setDraft({ id: '', name: '', pattern: 'dots', color: '#8f46c7', opacity: 0.14, size: 18 });
     select(item.id);
   };
+
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, .8fr) minmax(0, 1.2fr)', gap: 20 }}>
-      <div style={{ display: 'grid', gap: 8 }}>
-        {presets.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => select(item.id)}
-            style={{
-              textAlign: 'left',
-              border: `1px solid ${item.id === activeId ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-              background: 'var(--lk-bg-2)',
-              color: 'var(--lk-fg)',
-              borderRadius: 8,
-              padding: 10,
-              cursor: 'pointer',
-              backgroundImage: patternImage(item),
-              backgroundSize: `${item.size}px ${item.size}px`,
-            }}
-          >
-            <strong style={{ display: 'block', fontSize: 12 }}>{item.name}</strong>
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{item.pattern === 'none' ? 'Sem textura' : item.pattern}</span>
-          </button>
-        ))}
-      </div>
-      <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <ConsoleCatalogGrid items={gridItems} searchPlaceholder="Buscar backgrounds..." ariaLabel="Backgrounds disponíveis" />
+
+      <div style={{ display: 'grid', gap: 12, alignContent: 'start', borderTop: '1px solid var(--lk-border)', paddingTop: 16 }}>
         <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Crie e organize fundos simples. A prévia fica disponível nesta tela de aparência.</div>
         <label>
           Nome
@@ -120,6 +135,7 @@ export function BackgroundManager() {
     </div>
   );
 }
+
 const input = {
   width: '100%',
   height: 32,

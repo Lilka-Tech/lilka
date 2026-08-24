@@ -1,4 +1,5 @@
 import type { FileNode } from '@/client/lilka/features/code/hooks/useFileTree';
+import { isScopeIntegrated } from '@/client/lilka/features/code/utils/scopeIntegration';
 import type { FileChangeStatus } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
 
 export type ProjectScopeSummary = {
@@ -19,6 +20,9 @@ export type ProjectScopeSummary = {
   }>;
   changedFiles: string[];
   fileCount?: number;
+  integratedAt?: string | Date | null;
+  lastMeaningfulActivityAt?: string | Date;
+  updatedAt?: string | Date;
 };
 
 export interface ProjectFileOverlayEntry {
@@ -46,7 +50,9 @@ export interface ProjectFileConflict {
   entries: ProjectFileOverlayEntry[];
 }
 
-const INTEGRATED_STATUS = 'integrated';
+function scopeIsIntegrated(scope: ProjectScopeSummary): boolean {
+  return isScopeIntegrated(scope);
+}
 
 function normalizeRelativePath(path: string): string {
   return path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
@@ -101,10 +107,14 @@ function splitCompositePath(normalizedPath: string, scope: ProjectScopeSummary):
   };
 }
 
+export function countUniqueOverlayPaths(entries: ProjectFileOverlayEntry[]): number {
+  return new Set(entries.map((entry) => entry.normalizedPath)).size;
+}
+
 export function buildOverlayEntries(scopes: ProjectScopeSummary[], projectRoot: string): ProjectFileOverlayEntry[] {
   const entries: ProjectFileOverlayEntry[] = [];
   for (const scope of scopes) {
-    if (scope.readOnly || scope.status === INTEGRATED_STATUS) continue;
+    if (scope.readOnly || scopeIsIntegrated(scope)) continue;
     const changedPaths = scope.changedFiles.length
       ? scope.changedFiles
       : scope.repositories.flatMap((repository) =>

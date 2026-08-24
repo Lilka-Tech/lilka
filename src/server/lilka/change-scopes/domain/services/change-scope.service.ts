@@ -1,3 +1,4 @@
+import { readFile, writeFile } from 'node:fs/promises';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -15,6 +16,10 @@ import { ChangeScopeRepository } from '../repositories/change-scope.repository';
 import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-repository.repository';
 import { WorkspaceLeaseRepository } from '../repositories/workspace-lease.repository';
 import { ChangeScopeEventService } from './change-scope-event.service';
+import { resolveScopeWorkspaceFilePath } from './change-scope-workspace-path';
+import { isScopeIntegrated } from './change-scope-integration';
+import { ChangeScopeIntegrationWorkspaceService } from './change-scope-integration-workspace.service';
+import { isGitMergeConflictFailure } from '@/server/lilka/workspace-lineages/domain/services/promotion-failure.classifier';
 
 export type EffectiveChangeScopeWorkspace = {
   scope: ChangeScopeEntity;
@@ -33,6 +38,7 @@ export class ChangeScopeService {
     @InjectRepository(WorkspaceLineageEntity) private readonly lineages: Repository<WorkspaceLineageEntity>,
     private readonly workspaceLineages: WorkspaceLineageService,
     private readonly events: ChangeScopeEventService,
+    private readonly integrationWorkspace: ChangeScopeIntegrationWorkspaceService,
     @Optional() private readonly workspaceBundles?: WorkspaceBundleRepository,
     @Optional() private readonly workspaceFiles?: CompositeWorkspaceFilesService,
   ) {}
@@ -78,11 +84,11 @@ export class ChangeScopeService {
     // Reuse existing scope for this conversation (accumulate changes across messages)
     const existingForConversation = await this.scopes.findActiveByConversationId(input.conversationId);
     if (existingForConversation) {
-      const updated = await this.scopes.update(existingForConversation.id, {
+      const updated = await this.syncScopeWithWorkspace(existingForConversation, {
+        ...input,
         generationRunId: input.generationRunId,
-        lastMeaningfulActivityAt: new Date(),
       });
-      return updated ?? existingForConversation;
+      return updated;
     }
     const existing = await this.scopes.findByGenerationRunId(input.generationRunId);
     if (existing) return existing;
@@ -132,7 +138,7 @@ export class ChangeScopeService {
     await this.requireScope(scopeId);
     const existing = await this.scopeRepositories.findByScopeAndRepository(scopeId, input.repositoryId);
     if (existing) {
-      const updated = await this.scopeRepositories.update(existing.id, input);
+      const updated = await this.scopeRepositories.update(existing.id, this.buildRepositoryWorkspacePatch(existing, input));
       if (!updated) throw new Error(`Repository scope ${existing.id} disappeared while attaching workspace.`);
       return updated;
     }
@@ -223,6 +229,8 @@ export class ChangeScopeService {
   }
 
   async markFilesystemChanged(scopeId: string, changedPaths: string[], observedAt = new Date()): Promise<ChangeScopeEntity> {
+    const scope = await this.requireScope(scopeId);
+    if (isScopeIntegrated(scope)) return scope;
     const repositories = await this.scopeRepositories.findByScopeId(scopeId);
     if (repositories.length) {
       const normalizedPaths = changedPaths.map((changedPath) => changedPath.replaceAll('\\', '/').replace(/^\.\//u, ''));
@@ -255,6 +263,7 @@ export class ChangeScopeService {
 
   private async recordScopeFilesystemChanged(scopeId: string, changedPaths: string[], observedAt: Date): Promise<ChangeScopeEntity> {
     const scope = await this.requireScope(scopeId);
+    if (isScopeIntegrated(scope)) return scope;
     const updated = await this.scopes.recordFilesystemChange(scopeId, {
       freshness: ChangeScopeFreshness.RECONCILING,
       status: ChangeScopeStatus.ACTIVE,
@@ -331,6 +340,7 @@ export class ChangeScopeService {
       occurredAt: now,
     });
     try {
+      await this.integrationWorkspace.commitPendingWorkspaceChanges(scope);
       const repositoryScopes = await this.scopeRepositories.findByScopeId(scopeId);
       const lineageIds = [...new Set(repositoryScopes.map((repository) => repository.lineageId).filter((value): value is string => Boolean(value)))];
       if (!lineageIds.includes(scope.legacyLineageId)) lineageIds.unshift(scope.legacyLineageId);
@@ -338,10 +348,13 @@ export class ChangeScopeService {
       // A composite manual integration is one recoverable operation. Keep every
       // worktree until all repository refs and workspace files have succeeded;
       // a retry can then reconcile already-promoted revisions idempotently.
-      for (const lineageId of lineageIds) results.push(await this.workspaceLineages.integrateNow(lineageId, { cleanup: false }));
+      for (const lineageId of lineageIds) results.push(await this.workspaceLineages.integrateNow(lineageId, { cleanup: false, preferRevision: true }));
       const failed = results.find((result) => !result.promoted);
       const result = failed ?? results[0];
       if (!result) throw new Error(`Change scope ${scopeId} has no repository revisions to integrate.`);
+      if (!failed) await this.integrationWorkspace.materializeSnapshotPaths(scope);
+      const missingPaths = !failed ? await this.integrationWorkspace.findMissingIntegratedPaths(scope) : [];
+      const integrationIncomplete = missingPaths.length > 0;
       if (!failed) {
         const workspaceBundleId = repositoryScopes.find((repository) => repository.workspaceBundleId)?.workspaceBundleId;
         const synthetic = repositoryScopes.find((repository) => repository.repositoryId === '__workspace_files__');
@@ -352,23 +365,63 @@ export class ChangeScopeService {
             await this.workspaceFiles.promote({ projectRoot: bundle.sourceRootPath, workspaceRoot: bundle.activeCompositeRootPath });
           }
         }
-        for (const lineageId of lineageIds) await this.workspaceLineages.cleanupLineage(lineageId);
+        for (const lineageId of lineageIds) {
+          const pendingScopes = await this.scopes.findPendingReferencingLineage(lineageId, scopeId);
+          if (pendingScopes.length) continue;
+          await this.workspaceLineages.cleanupLineage(lineageId);
+        }
       }
-      const status = !failed ? ChangeScopeStatus.INTEGRATED : ChangeScopeStatus.CONFLICTED;
+      const status = failed
+        ? isGitMergeConflictFailure(failed.error ?? '')
+          ? ChangeScopeStatus.CONFLICTED
+          : ChangeScopeStatus.FAILED
+        : integrationIncomplete
+          ? ChangeScopeStatus.FAILED
+          : ChangeScopeStatus.INTEGRATED;
+      const incompleteReason = integrationIncomplete
+        ? `Integração incompleta: ${missingPaths.join(', ')} não chegou(ram) ao repositório original (${scope.destinationBranch}).`
+        : null;
       await this.scopes.update(scopeId, {
         status,
-        statusReason: failed?.error ?? null,
-        integratedSnapshotId: !failed ? scope.latestSnapshotId : null,
-        integratedAt: !failed ? new Date() : null,
+        statusReason: failed?.error ?? incompleteReason,
+        integratedSnapshotId: !failed && !integrationIncomplete ? scope.latestSnapshotId : null,
+        integratedAt: !failed && !integrationIncomplete ? new Date() : null,
         integrationEligibleAt: null,
+        workspacePath: failed || integrationIncomplete ? scope.workspacePath : null,
       });
+      if (!failed && !integrationIncomplete) {
+        await Promise.all(
+          repositoryScopes.map((repositoryScope) =>
+            this.scopeRepositories.update(repositoryScope.id, {
+              status: ChangeScopeStatus.INTEGRATED,
+              workspacePath: null,
+              statusReason: null,
+            }),
+          ),
+        );
+        await this.abandonSupersededOwnerScopes(scope);
+      }
       await this.events.publish({
         projectId: scope.projectId,
         scopeId,
-        type: !failed ? ChangeScopeEventType.INTEGRATION_COMPLETED : ChangeScopeEventType.INTEGRATION_CONFLICTED,
+        type:
+          failed || integrationIncomplete
+            ? ChangeScopeEventType.INTEGRATION_CONFLICTED
+            : ChangeScopeEventType.INTEGRATION_COMPLETED,
         idempotencyKey: `integration-result:${scopeId}:${result.revision.id}`,
-        payload: { promoted: !failed, revisionId: result.revision.id, error: failed?.error ?? null, memberCount: results.length },
+        payload: {
+          promoted: !failed && !integrationIncomplete,
+          revisionId: result.revision.id,
+          error: failed?.error ?? incompleteReason,
+          missingPaths,
+          memberCount: results.length,
+        },
       });
+      if (failed) {
+        const message = failed.error ?? 'Não foi possível integrar as alterações.';
+        throw new Error(isGitMergeConflictFailure(message) ? `Conflito ao integrar no repositório original: ${message}` : message);
+      }
+      if (integrationIncomplete) throw new Error(incompleteReason ?? 'Integração incompleta.');
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -381,6 +434,114 @@ export class ChangeScopeService {
     const scope = await this.scopes.findById(id);
     if (!scope) throw new Error(`Change scope ${id} not found.`);
     return scope;
+  }
+
+  /** Reads a pending workspace file through the change-scope boundary (outside project folder). */
+  async readScopeWorkspaceFile(input: { scopeId: string; normalizedPath: string }): Promise<{ content: string }> {
+    const scope = await this.requireScope(input.scopeId);
+    if (isScopeIntegrated(scope)) throw new Error('Este workspace já foi integrado e não pode ser editado.');
+    const repositories = await this.scopeRepositories.findByScopeId(scope.id);
+    const absolutePath = resolveScopeWorkspaceFilePath(scope, repositories, input.normalizedPath);
+    const content = await readFile(absolutePath, 'utf8');
+    return { content };
+  }
+
+  /** Writes a pending workspace file and refreshes scope change tracking. */
+  async writeScopeWorkspaceFile(input: { scopeId: string; normalizedPath: string; content: string }): Promise<ChangeScopeEntity> {
+    const scope = await this.requireScope(input.scopeId);
+    if (isScopeIntegrated(scope)) throw new Error('Este workspace já foi integrado e não pode ser editado.');
+    const repositories = await this.scopeRepositories.findByScopeId(scope.id);
+    const absolutePath = resolveScopeWorkspaceFilePath(scope, repositories, input.normalizedPath);
+    await writeFile(absolutePath, input.content, 'utf8');
+    return this.markFilesystemChanged(scope.id, [input.normalizedPath]);
+  }
+
+  /** Copies a file from one pending workspace to another so the user can resolve path overlaps manually. */
+  async adoptWorkspaceFileVersion(input: { targetScopeId: string; sourceScopeId: string; normalizedPath: string }): Promise<ChangeScopeEntity> {
+    const [target, source] = await Promise.all([this.requireScope(input.targetScopeId), this.requireScope(input.sourceScopeId)]);
+    if (target.projectId !== source.projectId) throw new Error('Os workspaces precisam pertencer ao mesmo projeto.');
+    const [targetRepositories, sourceRepositories] = await Promise.all([
+      this.scopeRepositories.findByScopeId(target.id),
+      this.scopeRepositories.findByScopeId(source.id),
+    ]);
+    const sourcePath = resolveScopeWorkspaceFilePath(source, sourceRepositories, input.normalizedPath);
+    const targetPath = resolveScopeWorkspaceFilePath(target, targetRepositories, input.normalizedPath);
+    const content = await readFile(sourcePath, 'utf8');
+    await writeFile(targetPath, content, 'utf8');
+    return this.markFilesystemChanged(target.id, [input.normalizedPath]);
+  }
+
+  /** Keeps a reusable scope aligned with the workspace the resolver just opened. */
+  private async syncScopeWithWorkspace(
+    scope: ChangeScopeEntity,
+    input: {
+      projectId: string;
+      repositoryPath: string;
+      destinationBranch: string;
+      baseSha: string;
+      headSha?: string | null;
+      workspacePath: string;
+      legacyLineageId?: string | null;
+      generationRunId?: string | null;
+      workspaceDriver?: string;
+    },
+  ): Promise<ChangeScopeEntity> {
+    const baseShaChanged = scope.baseSha !== input.baseSha;
+    const workspacePathChanged = scope.workspacePath !== input.workspacePath;
+    const updated = await this.scopes.update(scope.id, {
+      projectId: input.projectId,
+      repositoryPath: input.repositoryPath,
+      destinationBranch: input.destinationBranch,
+      baseSha: input.baseSha,
+      headSha: input.headSha ?? scope.headSha,
+      workspacePath: input.workspacePath,
+      legacyLineageId: input.legacyLineageId ?? scope.legacyLineageId,
+      workspaceDriver: input.workspaceDriver ?? scope.workspaceDriver,
+      generationRunId: input.generationRunId ?? scope.generationRunId,
+      status: ChangeScopeStatus.ACTIVE,
+      freshness: ChangeScopeFreshness.RECONCILING,
+      lastMeaningfulActivityAt: new Date(),
+      ...(baseShaChanged || workspacePathChanged ? { changeVersion: scope.changeVersion + 1 } : {}),
+    });
+    if (!updated) throw new Error(`Change scope ${scope.id} disappeared while syncing workspace metadata.`);
+    return updated;
+  }
+
+  private buildRepositoryWorkspacePatch(
+    existing: ChangeScopeRepositoryEntity,
+    input: Pick<ChangeScopeRepositoryEntity, 'repositoryId' | 'repositoryRelativePath' | 'repositoryPath' | 'workspacePath' | 'destinationBranch' | 'baseSha'> &
+      Partial<
+        Pick<ChangeScopeRepositoryEntity, 'workspaceBundleId' | 'lineageId' | 'workspaceSessionId' | 'headSha' | 'status' | 'freshness' | 'statusReason'>
+      >,
+  ): Partial<ChangeScopeRepositoryEntity> {
+    return {
+      repositoryPath: input.repositoryPath,
+      workspacePath: input.workspacePath,
+      destinationBranch: input.destinationBranch,
+      baseSha: input.baseSha,
+      headSha: input.headSha ?? input.baseSha,
+      workspaceBundleId: input.workspaceBundleId ?? existing.workspaceBundleId,
+      lineageId: input.lineageId ?? existing.lineageId,
+      workspaceSessionId: input.workspaceSessionId ?? existing.workspaceSessionId,
+      status: input.status ?? ChangeScopeStatus.ACTIVE,
+      freshness: input.freshness ?? ChangeScopeFreshness.RECONCILING,
+      statusReason: input.statusReason ?? null,
+    };
+  }
+
+  private async abandonSupersededOwnerScopes(integrated: ChangeScopeEntity): Promise<void> {
+    const siblings = await this.scopes.findSiblingOwnerScopes(integrated.projectId, integrated.id, {
+      conversationId: integrated.conversationId,
+      taskId: integrated.taskId,
+    });
+    for (const sibling of siblings) {
+      if (sibling.status === ChangeScopeStatus.ABANDONED || sibling.status === ChangeScopeStatus.INTEGRATED) continue;
+      await this.scopes.update(sibling.id, {
+        status: ChangeScopeStatus.ABANDONED,
+        workspacePath: null,
+        statusReason: `Superseded by integrated scope ${integrated.id}`,
+      });
+    }
   }
 
   private async createScope(

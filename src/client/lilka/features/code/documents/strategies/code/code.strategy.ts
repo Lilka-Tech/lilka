@@ -10,8 +10,6 @@ const CODE_EXTENSIONS = new Set<string>([
   '.jsonc',
   '.json5',
   '.xml',
-  '.html',
-  '.htm',
   '.css',
   '.scss',
   '.sass',

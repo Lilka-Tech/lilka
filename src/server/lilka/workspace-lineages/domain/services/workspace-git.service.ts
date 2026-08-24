@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rename, rm, stat, access } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
@@ -34,6 +34,39 @@ export class WorkspaceGitService {
     const result = (await this.bash.runBashWithArgs('git', ['rev-parse', '--verify', `${ref}^{commit}`], undefined, undefined, repositoryPath)).trim();
     this.logger.debug(`completed sha="${result}"`);
     return result;
+  }
+
+  async pathExistsAtRef(repositoryPath: string, ref: string, path: string): Promise<boolean> {
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, ref, path })}`);
+    try {
+      await this.bash.runBashWithArgs('git', ['cat-file', '-e', `${ref}:${path}`], undefined, undefined, repositoryPath);
+      this.logger.debug('completed exists=true');
+      return true;
+    } catch {
+      this.logger.debug('completed exists=false');
+      return false;
+    }
+  }
+
+  async pathExistsOnDisk(repositoryPath: string, path: string): Promise<boolean> {
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, path })}`);
+    try {
+      await access(join(repositoryPath, path));
+      this.logger.debug('completed exists=true');
+      return true;
+    } catch {
+      this.logger.debug('completed exists=false');
+      return false;
+    }
+  }
+
+  async materializePathsAtRef(repositoryPath: string, ref: string, paths: string[]): Promise<void> {
+    const normalized = [...new Set(paths.map((path) => path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')).filter(Boolean))];
+    if (!normalized.length) return;
+    this.logger.debug(`input=${JSON.stringify({ repositoryPath, ref, paths: normalized })}`);
+    await this.resolveCommit(repositoryPath, ref);
+    await this.bash.runBashWithArgs('git', ['checkout', ref, '--', ...normalized], undefined, undefined, repositoryPath);
+    this.logger.debug('completed');
   }
 
   async currentBranch(repositoryPath: string): Promise<string> {
@@ -334,6 +367,7 @@ export class WorkspaceGitService {
     revisionBaseSha: string,
     revisionSha: string,
     synchronizeCheckout = true,
+    preferRevision = false,
   ): Promise<string> {
     this.logger.debug(`input=${JSON.stringify({ repositoryPath, destinationBranch, expectedDestinationSha, revisionBaseSha, revisionSha })}`);
     if (await this.isAncestor(repositoryPath, revisionSha, expectedDestinationSha)) {
@@ -354,8 +388,33 @@ export class WorkspaceGitService {
         undefined,
         repositoryPath,
       );
-      await this.runGitWithIndex(repositoryPath, indexPath, ['apply', '--cached', '--3way', patchPath]);
-      treeSha = (await this.runGitWithIndex(repositoryPath, indexPath, ['write-tree'])).trim();
+      try {
+        await this.runGitWithIndex(repositoryPath, indexPath, ['apply', '--cached', '--3way', patchPath]);
+        treeSha = (await this.runGitWithIndex(repositoryPath, indexPath, ['write-tree'])).trim();
+      } catch (patchError) {
+        if (preferRevision) {
+          treeSha = await this.mergeTreePreferringRevision(
+            repositoryPath,
+            indexPath,
+            expectedDestinationSha,
+            revisionBaseSha,
+            revisionSha,
+          );
+        } else if (expectedDestinationSha === revisionBaseSha) {
+          throw patchError;
+        } else {
+          await this.assertMergeable(repositoryPath, expectedDestinationSha, revisionSha);
+          treeSha = (
+            await this.bash.runBashWithArgs(
+              'git',
+              ['merge-tree', '--write-tree', expectedDestinationSha, revisionSha],
+              undefined,
+              undefined,
+              repositoryPath,
+            )
+          ).trim();
+        }
+      }
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -382,34 +441,128 @@ export class WorkspaceGitService {
     } catch {
       throw new WorkspaceGitConcurrentRefUpdateError(destinationBranch);
     }
-    if (synchronizeCheckout && (await this.currentBranch(repositoryPath)) === destinationBranch) {
-      try {
-        // update-ref gives us an atomic compare-and-swap. A two-tree read-tree
-        // then updates the checked-out index/worktree only where it still
-        // matches the expected old commit; concurrent local edits make it fail
-        // instead of being overwritten. There is never a MERGE_HEAD.
-        await this.bash.runBashWithArgs('git', ['read-tree', '-u', '-m', expectedDestinationSha, mergeCommitSha], undefined, undefined, repositoryPath);
-      } catch (error) {
+    if ((await this.currentBranch(repositoryPath)) === destinationBranch) {
+      if (synchronizeCheckout) {
         try {
-          await this.bash.runBashWithArgs(
-            'git',
-            ['update-ref', `refs/heads/${destinationBranch}`, expectedDestinationSha, mergeCommitSha],
-            undefined,
-            undefined,
-            repositoryPath,
-          );
-        } catch (rollbackError) {
-          throw new Error(
-            `Promotion worktree update failed and ref rollback also failed. Git/DB reconciliation is required: ${
-              rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
-            }`,
-          );
+          // update-ref gives us an atomic compare-and-swap. A two-tree read-tree
+          // then updates the checked-out index/worktree only where it still
+          // matches the expected old commit; concurrent local edits make it fail
+          // instead of being overwritten. There is never a MERGE_HEAD.
+          await this.bash.runBashWithArgs('git', ['read-tree', '-u', '-m', expectedDestinationSha, mergeCommitSha], undefined, undefined, repositoryPath);
+        } catch (error) {
+          try {
+            await this.bash.runBashWithArgs(
+              'git',
+              ['update-ref', `refs/heads/${destinationBranch}`, expectedDestinationSha, mergeCommitSha],
+              undefined,
+              undefined,
+              repositoryPath,
+            );
+          } catch (rollbackError) {
+            throw new Error(
+              `Promotion worktree update failed and ref rollback also failed. Git/DB reconciliation is required: ${
+                rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
+              }`,
+            );
+          }
+          throw error;
         }
-        throw error;
+      } else {
+        // HEAD advanced but the worktree stays dirty. Merge the new commit into
+        // the index only so git status does not show phantom deletions for paths
+        // present in HEAD while local edits remain untouched on disk.
+        await this.bash.runBashWithArgs(
+          'git',
+          ['read-tree', '-m', '-i', expectedDestinationSha, mergeCommitSha],
+          undefined,
+          undefined,
+          repositoryPath,
+        );
       }
     }
     this.logger.debug(`completed headSha="${mergeCommitSha}" alreadyContained=false`);
     return mergeCommitSha;
+  }
+
+  /** Overlays revision deltas onto destination, taking the revision side on overlapping paths. */
+  private async mergeTreePreferringRevision(
+    repositoryPath: string,
+    indexPath: string,
+    destinationSha: string,
+    revisionBaseSha: string,
+    revisionSha: string,
+  ): Promise<string> {
+    await this.runGitWithIndex(repositoryPath, indexPath, ['read-tree', destinationSha]);
+    const changes = await this.revisionPathChanges(repositoryPath, revisionBaseSha, revisionSha);
+    for (const change of changes) {
+      if (change.status === 'D' || change.status === 'R') {
+        if (change.fromPath) {
+          try {
+            await this.runGitWithIndex(repositoryPath, indexPath, ['update-index', '--force-remove', change.fromPath]);
+          } catch {
+            // Path may already be absent from the destination tree.
+          }
+        }
+        if (change.status === 'D') continue;
+      }
+      const entry = await this.treeEntry(repositoryPath, revisionSha, change.path);
+      if (!entry) {
+        try {
+          await this.runGitWithIndex(repositoryPath, indexPath, ['update-index', '--force-remove', change.path]);
+        } catch {
+          // Path may already be absent from the destination tree.
+        }
+        continue;
+      }
+      await this.runGitWithIndex(repositoryPath, indexPath, [
+        'update-index',
+        '--add',
+        '--cacheinfo',
+        entry.mode,
+        entry.sha,
+        change.path,
+      ]);
+    }
+    return (await this.runGitWithIndex(repositoryPath, indexPath, ['write-tree'])).trim();
+  }
+
+  private async revisionPathChanges(
+    repositoryPath: string,
+    revisionBaseSha: string,
+    revisionSha: string,
+  ): Promise<Array<{ status: 'A' | 'M' | 'D' | 'R'; path: string; fromPath?: string }>> {
+    const output = await this.bash.runBashWithArgs(
+      'git',
+      ['diff', '--name-status', '-M', revisionBaseSha, revisionSha],
+      undefined,
+      undefined,
+      repositoryPath,
+    );
+    const changes: Array<{ status: 'A' | 'M' | 'D' | 'R'; path: string; fromPath?: string }> = [];
+    for (const line of output.split('\n').filter(Boolean)) {
+      const parts = line.split('\t');
+      const statusToken = parts[0] ?? '';
+      if (statusToken.startsWith('R')) {
+        changes.push({ status: 'R', fromPath: parts[1], path: parts[2] ?? parts[1] ?? '' });
+      } else if (statusToken.startsWith('C')) {
+        changes.push({ status: 'A', path: parts[2] ?? parts[1] ?? '' });
+      } else if (statusToken === 'A' || statusToken === 'M' || statusToken === 'D') {
+        changes.push({ status: statusToken, path: parts[1] ?? '' });
+      }
+    }
+    return changes.filter((change) => change.path);
+  }
+
+  private async treeEntry(repositoryPath: string, commitSha: string, path: string): Promise<{ mode: string; sha: string } | null> {
+    let output = '';
+    try {
+      output = await this.bash.runBashWithArgs('git', ['ls-tree', commitSha, '--', path], undefined, undefined, repositoryPath);
+    } catch {
+      return null;
+    }
+    const match = output.trim().match(/^(\d+) \S+ ([0-9a-f]{40})\t/);
+    if (!match) return null;
+    return { mode: match[1], sha: match[2] };
   }
 
   async removeCleanWorktree(repositoryPath: string, worktreePath: string): Promise<boolean> {

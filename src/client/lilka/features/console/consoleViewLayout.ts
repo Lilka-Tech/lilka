@@ -196,3 +196,85 @@ export const consoleSectionHeadingStyle: CSSProperties = {
   gap: 10,
   marginBottom: 4,
 };
+
+/** Catalog grid — same layout as ACP registry cards. */
+export const consoleCatalogGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+  gap: 12,
+};
+
+export const consoleCatalogCardStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+  padding: 14,
+  borderRadius: 10,
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  minHeight: 160,
+  minWidth: 0,
+  textAlign: 'left',
+  fontFamily: 'var(--lk-ff)',
+  color: 'var(--lk-fg)',
+};
+
+export const consoleCatalogCardInteractiveStyle: CSSProperties = {
+  ...consoleCatalogCardStyle,
+  cursor: 'pointer',
+  transition: 'border-color 0.12s, box-shadow 0.12s',
+};
+
+export const consoleCatalogCardHeaderStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: 10,
+  minWidth: 0,
+};
+
+export const consoleCatalogCardTitleStyle: CSSProperties = {
+  fontSize: 14,
+  fontWeight: 600,
+  color: 'var(--lk-fg)',
+  overflowWrap: 'anywhere',
+};
+
+export const consoleCatalogCardDescStyle: CSSProperties = {
+  fontSize: 12,
+  lineHeight: 1.45,
+  color: 'var(--lk-fg-3)',
+  flex: 1,
+  overflowWrap: 'anywhere',
+};
+
+export const consoleCatalogCardMetaStyle: CSSProperties = {
+  fontSize: 11,
+  color: 'var(--lk-fg-3)',
+  marginTop: 2,
+  overflowWrap: 'anywhere',
+};
+
+export const consoleCatalogCardFooterStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 8,
+  marginTop: 'auto',
+  flexWrap: 'wrap',
+};
+
+export const consoleCatalogSectionTitleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: 12,
+  fontWeight: 600,
+  color: 'var(--lk-fg-2)',
+  textTransform: 'uppercase',
+  letterSpacing: 0.4,
+};
+
+export const consoleCatalogToolbarStyle: CSSProperties = {
+  display: 'flex',
+  gap: 10,
+  flexWrap: 'wrap',
+  alignItems: 'center',
+};

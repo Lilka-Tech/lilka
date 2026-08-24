@@ -148,11 +148,18 @@ function AgentChangeTrailing({
       ? 'Alteração pendente no workspace do agente'
       : 'Ver alteração do agente';
   return (
-    <button
-      type="button"
+    <span
+      role="button"
+      tabIndex={0}
       title={title}
       aria-label={title}
       onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onSelect?.({ path: decoration.changePath, scopeId: decoration.scopeId });
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
         event.stopPropagation();
         onSelect?.({ path: decoration.changePath, scopeId: decoration.scopeId });
@@ -174,7 +181,7 @@ function AgentChangeTrailing({
         <Icon name="Zap" size="sm" style={{ width: 10, height: 10, color: 'var(--lk-warning)', flexShrink: 0 }} />
       ) : null}
       <AgentChangeStatusBadge status={decoration.status} compact />
-    </button>
+    </span>
   );
 }
 
@@ -481,7 +488,7 @@ export function CodeExplorer({
     }),
     [visibilityOptions],
   );
-  const { isGitIgnoredPath, statusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, gitVisibilityOptions);
+  const { isGitIgnoredPath, statusForPath: rawStatusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, gitVisibilityOptions);
 
   const mergedTree = useMemo(
     () => (projectRoot ? mergeOverlayIntoFileTree(tree, overlayEntries, projectRoot) : tree),
@@ -493,6 +500,16 @@ export function CodeExplorer({
     [isGitIgnoredPath, visibilityOptions, visibleRootNodesRaw],
   );
   const knownAbsolutePaths = useMemo(() => collectKnownAbsolutePaths(visibleRootNodes), [visibleRootNodes]);
+  const statusForPath = useCallback(
+    (path: string, isDirectory: boolean) => {
+      const status = rawStatusForPath(path, isDirectory);
+      // After integration with synchronizeCheckout=false the index can briefly disagree
+      // with the worktree. If the file is present in the tree, do not treat it as deleted.
+      if (!isDirectory && status?.kind === 'deleted' && knownAbsolutePaths.has(path)) return null;
+      return status;
+    },
+    [knownAbsolutePaths, rawStatusForPath],
+  );
   const { decorationForAbsolutePath } = useAgentChangeDecorations(
     agentChanges,
     projectRoot,

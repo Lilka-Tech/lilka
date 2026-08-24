@@ -43,12 +43,23 @@ export const ChangeScopeSummarySchema = z.object({
   activeAgents: z.array(z.object({ agentId: z.string(), stepId: z.string().nullable(), executionId: z.string() })),
   lastMeaningfulActivityAt: z.coerce.date(),
   integrationEligibleAt: z.coerce.date().nullable(),
+  integratedAt: z.coerce.date().nullable(),
   workspacePath: z.string().nullable(),
   updatedAt: z.coerce.date(),
   readOnly: z.boolean(),
 });
 
 export const QueryProjectChangeIndexSchema = z.object({ projectId: UuidSchema });
+export const QueryOwnerChangeScopeSchema = z
+  .object({
+    projectId: UuidSchema,
+    conversationId: z.string().min(1).optional(),
+    taskId: z.string().min(1).optional(),
+  })
+  .refine((input) => Boolean(input.conversationId?.trim()) || Boolean(input.taskId?.trim()), {
+    message: 'conversationId or taskId is required',
+  });
+export const OwnerChangeScopeResponseSchema = ChangeScopeSummarySchema.nullable();
 export const ProjectChangeIndexResponseSchema = z.object({
   projectId: UuidSchema,
   sequence: z.number().int().nonnegative(),
@@ -57,6 +68,30 @@ export const ProjectChangeIndexResponseSchema = z.object({
 });
 
 export const QueryChangeScopeDiffSchema = z.object({ scopeId: z.string().min(1) });
+export const QueryProjectPathDiffSchema = z.object({
+  absolutePath: z.string().min(1),
+  normalizedPath: z.string().min(1),
+});
+export const ProjectPathDiffResponseSchema = z.object({
+  normalizedPath: z.string(),
+  repositoryRelativePath: z.string(),
+  source: z.enum(['working-tree', 'index', 'head-history', 'untracked', 'baseline']),
+  changes: z.array(FileChangeEntrySchema),
+});
+export const ProjectRepositoryFileContentSchema = z.object({
+  content: z.string(),
+  absolutePath: z.string(),
+  repositoryRoot: z.string(),
+  repositoryRelativePath: z.string(),
+});
+export const WriteProjectRepositoryFileSchema = z.object({
+  absolutePath: z.string().min(1),
+  normalizedPath: z.string().min(1),
+  content: z.string(),
+});
+export const WriteProjectRepositoryFileResponseSchema = z.object({
+  absolutePath: z.string(),
+});
 export const ChangeScopeDiffResponseSchema = z.object({
   scopeId: z.string(),
   owner: ChangeScopeOwnerSchema,
@@ -84,6 +119,25 @@ export const ChangeScopeDiffResponseSchema = z.object({
 export const SubscribeProjectChangesSchema = z.object({ projectId: UuidSchema, fromSequence: z.number().int().nonnegative().optional() });
 export const SetChangeScopePendingFeedbackSchema = z.object({ scopeId: z.string().min(1), pending: z.boolean() });
 export const ChangeScopeActionSchema = z.object({ scopeId: z.string().min(1) });
+export const AdoptWorkspaceFileVersionSchema = z.object({
+  targetScopeId: z.string().min(1),
+  sourceScopeId: z.string().min(1),
+  normalizedPath: z.string().min(1),
+});
+export const ReadScopeWorkspaceFileSchema = z.object({
+  scopeId: z.string().min(1),
+  normalizedPath: z.string().min(1),
+});
+export const WriteScopeWorkspaceFileSchema = z.object({
+  scopeId: z.string().min(1),
+  normalizedPath: z.string().min(1),
+  content: z.string(),
+});
+export const ScopeWorkspaceFileContentSchema = z.object({ content: z.string() });
+export const WriteScopeWorkspaceFileResponseSchema = z.object({
+  scopeId: z.string(),
+  changeVersion: z.number().int().nonnegative(),
+});
 export const ChangeScopeEventResponseSchema = z.object({
   id: z.string(),
   projectId: UuidSchema,
@@ -95,7 +149,13 @@ export const ChangeScopeEventResponseSchema = z.object({
 });
 
 export type QueryProjectChangeIndexInput = z.infer<typeof QueryProjectChangeIndexSchema>;
+export type QueryOwnerChangeScopeInput = z.infer<typeof QueryOwnerChangeScopeSchema>;
 export type QueryChangeScopeDiffInput = z.infer<typeof QueryChangeScopeDiffSchema>;
+export type QueryProjectPathDiffInput = z.infer<typeof QueryProjectPathDiffSchema>;
+export type WriteProjectRepositoryFileInput = z.infer<typeof WriteProjectRepositoryFileSchema>;
 export type SubscribeProjectChangesInput = z.infer<typeof SubscribeProjectChangesSchema>;
 export type SetChangeScopePendingFeedbackInput = z.infer<typeof SetChangeScopePendingFeedbackSchema>;
 export type ChangeScopeActionInput = z.infer<typeof ChangeScopeActionSchema>;
+export type AdoptWorkspaceFileVersionInput = z.infer<typeof AdoptWorkspaceFileVersionSchema>;
+export type ReadScopeWorkspaceFileInput = z.infer<typeof ReadScopeWorkspaceFileSchema>;
+export type WriteScopeWorkspaceFileInput = z.infer<typeof WriteScopeWorkspaceFileSchema>;

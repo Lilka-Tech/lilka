@@ -28,7 +28,7 @@ const triggerStyle: CSSProperties = {
   height: 24,
   padding: '0 8px',
   borderRadius: 6,
-  border: '1px solid transparent',
+  border: 'none',
   background: 'transparent',
   color: 'var(--lk-fg-2)',
   fontSize: 12.5,
@@ -38,13 +38,15 @@ const triggerStyle: CSSProperties = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  transition: 'background 120ms ease, border-color 120ms ease',
-};
+  boxShadow: 'none',
+  transition: 'background 120ms ease',
+  appearance: 'none',
+  WebkitAppearance: 'none',
+} as CSSProperties;
 
 const triggerHoverStyle: CSSProperties = {
   ...triggerStyle,
   background: 'var(--lk-accent-soft)',
-  borderColor: 'color-mix(in oklab, var(--lk-accent) 30%, transparent)',
 };
 
 const menuStyle: CSSProperties = {

@@ -1,7 +1,4 @@
 /**
- * Skills Console view — 3-column layout.
- * Column 1: Category nav (Library, Groups, Project, Imported, System)
- * Column 2: Skill list with search
- * Column 3: Skill editor/detail
+ * Skills Console view — ContextNav + catalog grid + detail editor.
  */
 export { SkillsLayout as SkillsView } from './SkillsLayout';

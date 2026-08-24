@@ -126,23 +126,23 @@
 
   .dark {
     /* Dark variant aligned with Lilka Default seed tokens */
-    --lk-bg: #1e1e1e;
-    --lk-bg-2: #252526;
-    --lk-bg-3: #2d2d30;
-    --lk-panel: #252526;
-    --lk-border: #3e3e42;
-    --lk-border-strong: #5a5a5a;
-    --lk-divider: #333333;
+    --lk-bg: #121214;
+    --lk-bg-2: #18181b;
+    --lk-bg-3: #222226;
+    --lk-panel: #18181b;
+    --lk-border: #333338;
+    --lk-border-strong: #4a4a50;
+    --lk-divider: #2a2a2e;
 
-    --lk-fg: oklch(0.96 0.002 240);
-    --lk-fg-2: oklch(0.85 0.002 240);
-    --lk-fg-3: oklch(0.68 0.002 240);
-    --lk-fg-4: oklch(0.50 0.002 240);
+    --lk-fg: oklch(0.97 0.002 240);
+    --lk-fg-2: oklch(0.78 0.004 240);
+    --lk-fg-3: oklch(0.62 0.004 240);
+    --lk-fg-4: oklch(0.48 0.004 240);
 
     --lk-accent: #0070f3;
-    --lk-accent-2: #3291ff;
-    --lk-accent-soft: #0d2847;
-    --lk-accent-ring: rgb(0 112 243 / 0.25);
+    --lk-accent-2: #3b9eff;
+    --lk-accent-soft: #0a1f38;
+    --lk-accent-ring: rgb(0 112 243 / 0.3);
 
     --lk-ok: oklch(0.75 0.14 150);
     --lk-ok-soft: oklch(0.28 0.05 150);
@@ -159,24 +159,24 @@
     --lk-sh-pop: 0 12px 32px oklch(0.04 0.002 240 / 0.6), 0 2px 6px oklch(0.04 0.002 240 / 0.35);
 
     /* shadcn dark */
-    --background: 0 0% 12%;
-    --foreground: 0 0% 93%;
-    --card: 0 0% 15%;
-    --card-foreground: 0 0% 93%;
-    --popover: 0 0% 15%;
-    --popover-foreground: 0 0% 93%;
+    --background: 240 4% 7%;
+    --foreground: 240 5% 96%;
+    --card: 240 4% 10%;
+    --card-foreground: 240 5% 96%;
+    --popover: 240 4% 10%;
+    --popover-foreground: 240 5% 96%;
     --primary: 211 100% 48%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 18%;
-    --secondary-foreground: 0 0% 93%;
-    --muted: 0 0% 18%;
-    --muted-foreground: 0 0% 65%;
-    --accent: 0 0% 18%;
-    --accent-foreground: 0 0% 93%;
+    --secondary: 240 4% 13%;
+    --secondary-foreground: 240 5% 96%;
+    --muted: 240 4% 13%;
+    --muted-foreground: 240 4% 68%;
+    --accent: 240 4% 13%;
+    --accent-foreground: 240 5% 96%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 24%;
-    --input: 0 0% 24%;
+    --border: 240 3% 20%;
+    --input: 240 3% 20%;
     --ring: 211 100% 48%;
   }
 

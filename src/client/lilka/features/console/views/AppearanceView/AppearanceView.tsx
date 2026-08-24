@@ -7,6 +7,7 @@ import { Card, CollapsibleCard } from '@/client/lilka/components/molecules/Card'
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { consolePanelContentStyle, consolePanelStyle, consoleTabSectionsCss, consoleViewRootStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import type { ColorThemeManifest, IconThemeManifest } from '@/server/shared/schemas/appearance-schemas';
 import { createThemeDraft, sourceLabel, type ThemeDraft, themeDraftFromLocal, themeDraftToArtifact } from './appearanceView.mappers';
@@ -80,18 +81,10 @@ const listBodyStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const listItemStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: 12,
-  minWidth: 0,
-};
-
 const actionRowStyle: CSSProperties = {
   display: 'flex',
   justifyContent: 'flex-end',
   gap: 6,
-  marginTop: 8,
   flexWrap: 'wrap',
 };
 
@@ -157,18 +150,15 @@ export function ThemeManager() {
               density="inline"
             />
           ) : null}
-          {availableThemes.map((theme) => (
-            <ThemeListItem
-              key={theme.id}
-              theme={theme}
-              active={Boolean(activeThemeId && theme.id === activeThemeId)}
-              editable={false}
-              onEdit={() => undefined}
-              onSelect={selectTheme}
-              onRemove={removeTheme}
-              disabled={busy}
+          {!isLoading && hasThemes ? (
+            <ConsoleCatalogGrid
+              items={availableThemes.map((theme) =>
+                themeToGridItem(theme, Boolean(activeThemeId && theme.id === activeThemeId), busy, selectTheme, removeTheme),
+              )}
+              searchPlaceholder="Buscar temas..."
+              ariaLabel="Temas disponíveis"
             />
-          ))}
+          ) : null}
         </div>
       </Card>
 
@@ -210,135 +200,89 @@ export function IconThemeManager() {
               density="inline"
             />
           ) : null}
-          {availableIconThemes.map((theme) => (
-            <IconThemeListItem
-              key={theme.id}
-              theme={theme}
-              activeCode={Boolean(activeIconThemeId && theme.id === activeIconThemeId)}
-              activeCowork={Boolean(activeIconThemeId && theme.id === activeIconThemeId)}
-              activeDefault={Boolean(activeIconThemeId && theme.id === activeIconThemeId)}
-              editable={false}
-              onEdit={() => undefined}
-              onSelect={selectIconTheme}
-              onRemove={removeIconTheme}
-              disabled={busy}
+          {!isLoading && hasIconThemes ? (
+            <ConsoleCatalogGrid
+              items={availableIconThemes.map((theme) =>
+                iconThemeToGridItem(
+                  theme,
+                  Boolean(activeIconThemeId && theme.id === activeIconThemeId),
+                  busy,
+                  selectIconTheme,
+                  removeIconTheme,
+                ),
+              )}
+              searchPlaceholder="Buscar pacotes de ícones..."
+              ariaLabel="Ícones disponíveis"
             />
-          ))}
+          ) : null}
         </div>
       </CollapsibleCard>
     </div>
   );
 }
 
-function ThemeListItem({
-  theme,
-  active,
-  editable,
-  onEdit,
-  onSelect,
-  onRemove,
-  disabled,
-}: {
-  theme: ColorThemeManifest;
-  active: boolean;
-  editable: boolean;
-  onEdit: () => void;
-  onSelect: (themeId: string) => void;
-  onRemove: (themeId: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div style={{ ...listItemStyle, background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)' }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
-        <ThemePreview theme={theme} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div title={theme.label} style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {theme.label}
-          </div>
-          <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {sourceLabel(theme.sourceExtensionId)}
-          </div>
-        </div>
-        {active ? <Chip tone="ok">ativo</Chip> : null}
-      </div>
+function themeToGridItem(
+  theme: ColorThemeManifest,
+  active: boolean,
+  disabled: boolean | undefined,
+  onSelect: (themeId: string) => void,
+  onRemove: (themeId: string) => void,
+): ConsoleCatalogGridItem {
+  return {
+    id: theme.id,
+    name: theme.label,
+    meta: sourceLabel(theme.sourceExtensionId),
+    iconNode: <ThemePreview theme={theme} />,
+    searchableText: theme.sourceExtensionId ?? '',
+    badges: active ? <Chip tone="ok">ativo</Chip> : undefined,
+    footer: (
       <div style={actionRowStyle}>
-        {editable ? (
-          <Button size="sm" variant="ghost" onClick={onEdit}>
-            Editar
-          </Button>
-        ) : null}
         {!active ? (
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onRemove(theme.id)} leftIcon={<Icon name="Trash" size="sm" />}>
-            Remover tema
+            Remover
           </Button>
         ) : null}
         <Button size="sm" variant={active ? 'default' : 'primary'} disabled={disabled || active} onClick={() => onSelect(theme.id)}>
           {disabled && !active ? 'Aplicando...' : active ? 'Selecionado' : 'Aplicar tema'}
         </Button>
       </div>
-    </div>
-  );
+    ),
+  };
 }
 
-function IconThemeListItem({
-  theme,
-  activeCode,
-  activeCowork,
-  activeDefault,
-  editable,
-  onEdit,
-  onSelect,
-  onRemove,
-  disabled,
-}: {
-  theme: IconThemeManifest;
-  activeCode: boolean;
-  activeCowork: boolean;
-  activeDefault: boolean;
-  editable: boolean;
-  onEdit: () => void;
-  onSelect: (themeId: string) => void;
-  onRemove: (themeId: string) => void;
-  disabled?: boolean;
-}) {
-  const active = activeCode || activeCowork || activeDefault;
-  return (
-    <div style={{ ...listItemStyle, background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)' }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
-        <Icon name="File" size="sm" style={{ color: 'var(--lk-accent)' }} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div title={theme.label} style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {theme.label}
-          </div>
-          <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {sourceLabel(theme.sourceExtensionId)}
-          </div>
-        </div>
-      </div>
-      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
-        {activeCode ? <Chip tone="ok">Code</Chip> : null}
-        {activeCowork ? <Chip tone="ok">Cowork</Chip> : null}
-        {!activeCode && !activeCowork && activeDefault ? <Chip tone="ok">default</Chip> : null}
+function iconThemeToGridItem(
+  theme: IconThemeManifest,
+  active: boolean,
+  disabled: boolean | undefined,
+  onSelect: (themeId: string) => void,
+  onRemove: (themeId: string) => void,
+): ConsoleCatalogGridItem {
+  return {
+    id: theme.id,
+    name: theme.label,
+    meta: sourceLabel(theme.sourceExtensionId),
+    icon: 'File',
+    searchableText: theme.sourceExtensionId ?? '',
+    badges: (
+      <>
+        {active ? <Chip tone="ok">ativo</Chip> : null}
         {theme.capabilities?.font ? <Chip>font</Chip> : null}
         {theme.capabilities?.svg ? <Chip>svg</Chip> : null}
-      </div>
+      </>
+    ),
+    footer: (
       <div style={actionRowStyle}>
-        {editable ? (
-          <Button size="sm" variant="ghost" onClick={onEdit}>
-            Editar
-          </Button>
-        ) : null}
         {!active ? (
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onRemove(theme.id)} leftIcon={<Icon name="Trash" size="sm" />}>
-            Remover ícones
+            Remover
           </Button>
         ) : null}
         <Button size="sm" variant={active ? 'default' : 'primary'} disabled={disabled || active} onClick={() => onSelect(theme.id)}>
           {disabled && !active ? 'Aplicando...' : active ? 'Selecionado' : 'Aplicar ícones'}
         </Button>
       </div>
-    </div>
-  );
+    ),
+  };
 }
 
 function ThemePreview({ theme }: { theme: ColorThemeManifest }) {

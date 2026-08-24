@@ -435,6 +435,7 @@ function TaskDetail({
               agentFinalReport={task.agentFinalReport}
               task={task as TaskLike}
               agencyName={projectScope.linkedAgencies.find((agency) => agency.id === task.agencyId)?.name}
+              supportsConversationChanges={projectScope.project.supportsConversationChanges}
               liveExecution={
                 <LiveProgress
                   lines={[]}

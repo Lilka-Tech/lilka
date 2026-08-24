@@ -8,6 +8,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
+import { INBOX_NOTIFICATIONS_QUERY } from './inboxQuery';
 import styles from './InboxPage.module.css';
 import { notificationMeta, notificationMetadataChips, notificationMetadataLine, relativeTime } from './utils';
 
@@ -20,6 +21,23 @@ const PREF_TOGGLES = [
   { key: 'agencyCompleted', label: 'Agência concluída' },
   { key: 'taskReportReady', label: 'Relatório de execução pronto' },
 ] as const;
+
+function NotificationListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className={styles.listContainer} aria-hidden="true">
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className={styles.skeletonRow}>
+          <div className={`${styles.skeletonBlock} ${styles.skeletonIcon}`} />
+          <div className={styles.skeletonContent}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonTitle}`} />
+            <div className={`${styles.skeletonBlock} ${styles.skeletonLine}`} />
+          </div>
+          <div className={`${styles.skeletonBlock} ${styles.skeletonMeta}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function navigateToAgencyTask(
   navigate: ReturnType<typeof useNavigate>,
@@ -48,8 +66,8 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
   const { setMode } = useAppMode();
   const [showPrefs, setShowPrefs] = useState(false);
   const utils = trpc.useUtils();
-  const { data, isLoading } = trpc.notificationRouter.queryNotifications.useQuery({ limit: 50 });
-  const { data: prefs } = trpc.notificationRouter.getPreferences.useQuery();
+  const { data, isLoading } = trpc.notificationRouter.queryNotifications.useQuery(INBOX_NOTIFICATIONS_QUERY);
+  const { data: prefs, isLoading: prefsLoading } = trpc.notificationRouter.getPreferences.useQuery(undefined, { enabled: showPrefs });
   const updatePreferences = trpc.notificationRouter.updatePreferences.useMutation({
     onSuccess: () => utils.notificationRouter.getPreferences.invalidate(),
   });
@@ -157,30 +175,34 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
         </div>
       </header>
 
-      {showPrefs && prefs ? (
+      {showPrefs ? (
         <div className={isModal ? styles.modalPrefsWrap : styles.pagePrefsWrap}>
-          <div className={styles.prefsCard}>
-            <p className={styles.prefsHeading}>Alertas</p>
-            {PREF_TOGGLES.map(({ key, label }) => (
-              <div key={key} className={styles.prefRow}>
-                <span className={styles.prefLabel}>{label}</span>
-                <Toggle
-                  on={prefs[key]}
-                  disabled={updatePreferences.isPending}
-                  ariaLabel={label}
-                  onChange={(checked) => updatePreferences.mutate({ [key]: checked })}
-                />
-              </div>
-            ))}
-          </div>
+          {prefsLoading || !prefs ? (
+            <InlineStatus compact icon="Refresh">
+              Carregando preferências...
+            </InlineStatus>
+          ) : (
+            <div className={styles.prefsCard}>
+              <p className={styles.prefsHeading}>Alertas</p>
+              {PREF_TOGGLES.map(({ key, label }) => (
+                <div key={key} className={styles.prefRow}>
+                  <span className={styles.prefLabel}>{label}</span>
+                  <Toggle
+                    on={prefs[key]}
+                    disabled={updatePreferences.isPending}
+                    ariaLabel={label}
+                    onChange={(checked) => updatePreferences.mutate({ [key]: checked })}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ) : null}
 
       <div className={isModal ? styles.modalBody : styles.pageBody}>
-        {isLoading ? (
-          <InlineStatus compact icon="Refresh">
-            Carregando notificações...
-          </InlineStatus>
+        {isLoading && notifications.length === 0 ? (
+          <NotificationListSkeleton rows={isModal ? 4 : 6} />
         ) : notifications.length === 0 ? (
           <EmptyState
             icon="Bell"

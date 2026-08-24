@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   buildOverlayEntries,
+  countUniqueOverlayPaths,
   detectPathConflicts,
   mergeOverlayIntoFileTree,
   normalizedPathFromAbsolute,
@@ -66,6 +67,39 @@ describe('projectFileOverlay', () => {
     const conflicts = detectPathConflicts(entries);
     expect(conflicts.size).toBe(1);
     expect(conflicts.get('src/index.ts')?.entries).toHaveLength(2);
+  });
+
+  it('counts unique overlay paths instead of duplicate scope rows', () => {
+    const entries = buildOverlayEntries(
+      [
+        {
+          id: 'scope-1',
+          label: 'Chat A',
+          status: 'active',
+          readOnly: false,
+          pendingFeedback: false,
+          workspacePath: '/wt/a',
+          owner: { kind: 'agent_run', agentId: 'a1', conversationId: 'c1', generationRunId: 'g1' },
+          repositories: [],
+          changedFiles: ['test.c'],
+        },
+        {
+          id: 'scope-2',
+          label: 'Chat B',
+          status: 'active',
+          readOnly: false,
+          pendingFeedback: false,
+          workspacePath: '/wt/b',
+          owner: { kind: 'agent_run', agentId: 'a2', conversationId: 'c2', generationRunId: 'g2' },
+          repositories: [],
+          changedFiles: ['test.c', 'test.html'],
+        },
+      ],
+      projectRoot,
+    );
+
+    expect(entries).toHaveLength(3);
+    expect(countUniqueOverlayPaths(entries)).toBe(2);
   });
 
   it('merges virtual files into the explorer tree', () => {
@@ -181,5 +215,23 @@ describe('projectFileOverlay', () => {
     const conflict = detectPathConflicts(entries).get('src/index.ts') ?? null;
     const resolved = resolveScopesForPathDiff(conflict, pathEntries, scopes, 'scope-1');
     expect(resolved.map((scope) => scope.id)).toEqual(['scope-1', 'scope-2']);
+  });
+
+  it('skips overlay entries for integrated scopes with residual file metadata', () => {
+    const scopes = [
+      {
+        id: 'scope-integrated',
+        label: 'Done',
+        status: 'quiescent',
+        readOnly: false,
+        pendingFeedback: false,
+        workspacePath: '/wt/a',
+        integratedAt: '2026-08-24T12:00:00.000Z',
+        owner: { kind: 'agent_run' as const, agentId: 'a1', conversationId: 'conv-1', generationRunId: 'run-1' },
+        repositories: [],
+        changedFiles: ['src/app.ts'],
+      },
+    ];
+    expect(buildOverlayEntries(scopes, '/project')).toEqual([]);
   });
 });

@@ -3,16 +3,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { ConsoleCatalogGrid, type ConsoleCatalogGridItem, type ConsoleCatalogGridSection } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import {
-  countPendingMetadata,
   formatContextWindow,
   formatLastSyncLabel,
   formatSyncSummary,
-  groupModelsWithinProvider,
   type ModelListItem,
   modelMetadataBadge,
   modelMetadataStatus,
@@ -50,58 +47,24 @@ const fieldLabelTextStyle: CSSProperties = {
   fontWeight: 600,
 };
 
-const textBreakStyle: CSSProperties = {
-  minWidth: 0,
-  overflowWrap: 'anywhere',
-  wordBreak: 'break-word',
-};
-
-const modelMetaStyle: CSSProperties = {
-  ...textBreakStyle,
-  fontSize: 10.5,
-  color: 'var(--lk-fg-3)',
-};
-
 const providerDisplayName = (providerName?: string | null) => {
   if (!providerName) return 'Sem provider';
   if (providerName === 'openai-account') return 'OpenAI (assinatura ChatGPT)';
   return providerName;
 };
 
-function renderModelRow(m: ModelListItem, sectionIndex: number, index: number, groupKey: string) {
+function modelToGridItem(m: ModelListItem): ConsoleCatalogGridItem {
   const metadataStatus = modelMetadataStatus(m);
   const metadata = modelMetadataBadge(metadataStatus);
   const contextLabel = formatContextWindow(m.contextWindow);
 
-  return (
-    <div
-      key={m.id}
-      id={sectionIndex === 0 && index === 0 ? `model-group-${groupKey}` : undefined}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: '8px 10px',
-        borderTop: '1px solid var(--lk-border)',
-        minWidth: 0,
-      }}
-    >
-      <Icon name="Model" size="sm" />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <div title={m.name} style={{ ...textBreakStyle, fontSize: 12.5, fontWeight: 500, flex: 1 }}>
-            {m.name}
-          </div>
-          <Chip tone={metadata.tone}>{metadata.label}</Chip>
-        </div>
-        {contextLabel ? (
-          <div className="lk-mono" title={contextLabel} style={modelMetaStyle}>
-            {contextLabel}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
+  return {
+    id: m.id,
+    name: m.name,
+    meta: contextLabel ?? undefined,
+    icon: 'Model',
+    badges: <Chip tone={metadata.tone}>{metadata.label}</Chip>,
+  };
 }
 
 export function ModelsTab() {
@@ -178,6 +141,13 @@ export function ModelsTab() {
       return groups;
     }, []);
   }, [availableProviders, models.data]);
+
+  const modelSections = useMemo((): ConsoleCatalogGridSection[] => {
+    return modelGroups.map((group) => ({
+      title: `${group.providerName} (${group.models.length})`,
+      items: group.models.map(modelToGridItem),
+    }));
+  }, [modelGroups]);
 
   const saveModel = async () => {
     try {
@@ -262,75 +232,13 @@ export function ModelsTab() {
         </InlineStatus>
       ) : null}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {modelGroups.map((group) => {
-          const pendingCount = countPendingMetadata(group.models);
-          const sections = groupModelsWithinProvider(group.models);
-
-          return (
-            <CollapsibleCard
-              key={group.key}
-              defaultExpanded={false}
-              title={group.providerName}
-              subtitle={`${group.models.length} modelos sincronizados`}
-              right={
-                <>
-                  <Chip tone="default">{group.models.length}</Chip>
-                  {pendingCount > 0 ? <Chip tone="info">{pendingCount} pendentes</Chip> : null}
-                </>
-              }
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                {sections.map((section, sectionIndex) => {
-                  const isExperimental = section.bucket === 'experimental';
-
-                  if (isExperimental) {
-                    return (
-                      <CollapsibleCard
-                        key={`${group.key}-${section.bucket}`}
-                        defaultExpanded={false}
-                        title={section.label}
-                        subtitle={`${section.models.length} modelos experimentais`}
-                        right={<Chip tone="default">{section.models.length}</Chip>}
-                        pad={false}
-                      >
-                        <div style={{ display: 'grid' }}>{section.models.map((m, index) => renderModelRow(m, sectionIndex, index, group.key))}</div>
-                      </CollapsibleCard>
-                    );
-                  }
-
-                  return (
-                    <div key={`${group.key}-${section.bucket}`} style={{ display: 'grid' }}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          padding: '6px 10px',
-                          borderTop: sectionIndex === 0 ? 'none' : '1px solid var(--lk-border)',
-                          background: 'color-mix(in srgb, var(--lk-panel) 55%, transparent)',
-                        }}
-                      >
-                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-3)', flex: 1 }}>{section.label}</span>
-                        <Chip tone="default">{section.models.length}</Chip>
-                      </div>
-                      {section.models.map((m, index) => renderModelRow(m, sectionIndex, index, group.key))}
-                    </div>
-                  );
-                })}
-              </div>
-            </CollapsibleCard>
-          );
-        })}
-        {(models.data ?? []).length === 0 && !models.isLoading && !hasModelQueryError ? (
-          <EmptyState
-            icon="Model"
-            title="Nenhum modelo configurado"
-            description="Configure um provider e sincronize os modelos disponíveis, ou adicione um modelo manualmente pelo formulário acima."
-            density="inline"
-          />
-        ) : null}
-      </div>
+      <ConsoleCatalogGrid
+        sections={modelSections}
+        emptyTitle="Nenhum modelo configurado"
+        emptyDescription="Configure um provider e sincronize os modelos disponíveis, ou adicione um modelo manualmente pelo formulário acima."
+        searchPlaceholder="Buscar modelos..."
+        ariaLabel="Modelos disponíveis"
+      />
     </div>
   );
 }

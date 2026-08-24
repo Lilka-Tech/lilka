@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { trpc } from '@/client/lilka/service';
 
 export function OAuthTab() {
@@ -40,6 +41,38 @@ export function OAuthTab() {
     }
   };
 
+  const gridItems = useMemo(() => {
+    return (providers.data ?? []).map((provider): ConsoleCatalogGridItem => {
+      const connection = connections.data?.find((item) => item.providerName === `${provider.name}-account`);
+      const isConnecting = connectingProvider === provider.name;
+      const connected = connection?.status === 'connected';
+      const requiresReauth = connection?.status === 'requires_reauth';
+
+      return {
+        id: provider.name,
+        name: provider.displayName,
+        description: connected && connection?.userEmail ? `Conectado como ${connection.userEmail}` : requiresReauth ? 'Conexão expirada' : 'Nenhuma conta conectada',
+        icon: 'User',
+        badges: connected ? <Chip tone="ok">conectado</Chip> : requiresReauth ? <Chip tone="default">expirado</Chip> : undefined,
+        footer: connected ? (
+          <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
+            Desconectar
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={isConnecting}
+            onClick={() => void handleConnect(provider.name)}
+            leftIcon={<Icon name="LogIn" size="sm" />}
+          >
+            {isConnecting ? 'Conectando...' : requiresReauth ? 'Reconectar' : 'Conectar conta'}
+          </Button>
+        ),
+      };
+    });
+  }, [connectingProvider, connections.data, disconnectOAuth, providers.data]);
+
   if (providers.isLoading || connections.isLoading) return <InlineStatus compact>Carregando conexões OAuth.</InlineStatus>;
   if (providers.isError || connections.isError) {
     return <InlineStatus tone="error">Não foi possível carregar as conexões OAuth. {providers.error?.message ?? connections.error?.message}</InlineStatus>;
@@ -64,55 +97,7 @@ export function OAuthTab() {
         </div>
       </div>
 
-      {providers.data.map((provider) => {
-        const connection = connections.data?.find((item) => item.providerName === `${provider.name}-account`);
-        const isConnecting = connectingProvider === provider.name;
-        return (
-          <div
-            key={provider.name}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '12px 14px',
-              background: 'var(--lk-bg-2)',
-              border: '1px solid var(--lk-border)',
-              borderRadius: 'var(--lk-r-sm)',
-              flexWrap: 'wrap',
-            }}
-          >
-            <Icon name="User" size="sm" />
-            <div style={{ flex: 1, minWidth: 180 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600 }}>{provider.displayName}</div>
-              {connection?.status === 'connected' && connection.userEmail ? (
-                <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>Conectado como {connection.userEmail}</div>
-              ) : connection?.status === 'requires_reauth' ? (
-                <div style={{ fontSize: 10.5, color: 'var(--lk-err)' }}>Conexão expirada</div>
-              ) : (
-                <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>Nenhuma conta conectada</div>
-              )}
-            </div>
-            {connection?.status === 'connected' ? (
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <Chip tone="ok">conectado</Chip>
-                <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
-                  Desconectar
-                </Button>
-              </div>
-            ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={isConnecting}
-                onClick={() => void handleConnect(provider.name)}
-                leftIcon={<Icon name="LogIn" size="sm" />}
-              >
-                {isConnecting ? 'Conectando...' : connection?.status === 'requires_reauth' ? 'Reconectar' : 'Conectar conta'}
-              </Button>
-            )}
-          </div>
-        );
-      })}
+      <ConsoleCatalogGrid items={gridItems} searchPlaceholder="Buscar providers OAuth..." ariaLabel="Providers OAuth" />
 
       {completeOAuth.isError ? <InlineStatus tone="error">{completeOAuth.error?.message ?? 'Falha ao conectar conta.'}</InlineStatus> : null}
       {disconnectOAuth.isError ? <InlineStatus tone="error">{disconnectOAuth.error?.message ?? 'Falha ao desconectar conta.'}</InlineStatus> : null}

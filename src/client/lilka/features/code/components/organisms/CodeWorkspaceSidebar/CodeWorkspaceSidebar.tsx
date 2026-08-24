@@ -66,7 +66,7 @@ const tabButtonStyle: CSSProperties = {
   height: 26,
   minHeight: 26,
   padding: '0 8px',
-  border: '1px solid transparent',
+  border: 'none',
   borderRadius: 5,
   background: 'transparent',
   color: 'var(--lk-fg-3)',
@@ -78,12 +78,14 @@ const tabButtonStyle: CSSProperties = {
   justifyContent: 'center',
   gap: 5,
   boxSizing: 'border-box',
+  boxShadow: 'none',
+  appearance: 'none',
+  WebkitAppearance: 'none',
 };
 
 const activeTabButtonStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  borderColor: 'var(--lk-border)',
-  color: 'var(--lk-fg)',
+  background: 'var(--lk-accent-soft)',
+  color: 'var(--lk-accent)',
   boxShadow: 'none',
 };
 
@@ -120,19 +122,26 @@ export function CodeWorkspaceSidebar({
   const cowork = useCoworkWorkspace();
   const { openFile } = useEditor();
   const { projectRoot } = useProject();
+  const supportsConversationChanges = projectScope.project.supportsConversationChanges;
   const [sidebarWidth, setSidebarWidth] = useState(() => clamp(readWidth(280), 200, 560));
   const [resizing, setResizing] = useState(false);
   const dragStartRef = useRef<{ x: number; width: number } | null>(null);
 
-  const { overlayEntries, conflicts, pendingScopes, isLoading } = useProjectFileOverlay(
+  const { overlayEntries, conflicts, pendingScopes, isLoading, uniqueChangePathCount } = useProjectFileOverlay(
     projectScope.projectId,
     projectRoot,
-    Boolean(projectScope.projectId),
+    supportsConversationChanges && Boolean(projectScope.projectId),
   );
 
   const conflictPaths = useMemo(() => new Set(conflicts.map((conflict) => conflict.normalizedPath)), [conflicts]);
-  const changesCount = useMemo(() => overlayEntries.length, [overlayEntries.length]);
+  const changesCount = uniqueChangePathCount;
   const showChangesBadge = changesCount > 0 || (isLoading && pendingScopes.length > 0);
+
+  useEffect(() => {
+    if (!supportsConversationChanges && codeSidebarTab === 'changes') {
+      setCodeSidebarTab('files');
+    }
+  }, [codeSidebarTab, setCodeSidebarTab, supportsConversationChanges]);
 
   useEffect(() => {
     if (resizing) return;
@@ -210,29 +219,31 @@ export function CodeWorkspaceSidebar({
         transition: resizing ? 'none' : 'width 0.2s ease',
       }}
     >
-      <div role="tablist" aria-label="Painel do workspace" style={tabBarStyle}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={codeSidebarTab === 'files'}
-          style={{ ...tabButtonStyle, ...(codeSidebarTab === 'files' ? activeTabButtonStyle : {}) }}
-          onClick={() => setCodeSidebarTab('files')}
-        >
-          Arquivos
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={codeSidebarTab === 'changes'}
-          style={{ ...tabButtonStyle, ...(codeSidebarTab === 'changes' ? activeTabButtonStyle : {}) }}
-          onClick={() => setCodeSidebarTab('changes')}
-        >
-          Alterações
-          {showChangesBadge ? <span style={countBadgeStyle}>{isLoading && changesCount === 0 ? '…' : changesCount}</span> : null}
-        </button>
-      </div>
+      {supportsConversationChanges ? (
+        <div role="tablist" aria-label="Painel do workspace" style={tabBarStyle}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={codeSidebarTab === 'files'}
+            style={{ ...tabButtonStyle, ...(codeSidebarTab === 'files' ? activeTabButtonStyle : {}) }}
+            onClick={() => setCodeSidebarTab('files')}
+          >
+            Arquivos
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={codeSidebarTab === 'changes'}
+            style={{ ...tabButtonStyle, ...(codeSidebarTab === 'changes' ? activeTabButtonStyle : {}) }}
+            onClick={() => setCodeSidebarTab('changes')}
+          >
+            Alterações
+            {showChangesBadge ? <span style={countBadgeStyle}>{isLoading && changesCount === 0 ? '…' : changesCount}</span> : null}
+          </button>
+        </div>
+      ) : null}
 
-      {codeSidebarTab === 'files' ? (
+      {!supportsConversationChanges || codeSidebarTab === 'files' ? (
         <CodeExplorerPanel ariaLabel="Arquivos do projeto" embedded>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <CodeExplorer
