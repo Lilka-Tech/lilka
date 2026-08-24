@@ -2,9 +2,7 @@ import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
-import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
-import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
@@ -28,9 +26,7 @@ interface ElectronTitlebarProps {
   onNavigate: (mode: AppMode) => void;
   projectTitle?: string | null;
   projectId?: string | null;
-  supportsConversationChanges?: boolean;
   activeTab: ProjectWorkspaceTab;
-  brokerView?: string | null;
   consoleNav?: ConsoleNavId;
 }
 
@@ -87,129 +83,12 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   return 'broker';
 }
 
-function TitlebarToggle({ label, pressed, icon, onToggle }: { label: string; pressed: boolean; icon: IconName; onToggle: () => void }) {
-  return (
-    <Tooltip label={label}>
-      <button
-        className="lk-electron-titlebar__item"
-        type="button"
-        aria-label={label}
-        aria-pressed={pressed}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={onToggle}
-      >
-        <span className="lk-electron-titlebar__icon-wrap">
-          <Icon name={icon} size="sm" style={{ width: 14, height: 14 }} />
-        </span>
-      </button>
-    </Tooltip>
-  );
-}
-
-function TitlebarToggles({
-  activeTab,
-  brokerView,
-  isConsole,
-  consoleNav,
-  supportsConversationChanges = true,
-}: {
-  activeTab: ProjectWorkspaceTab;
-  brokerView?: string | null;
-  isConsole?: boolean;
-  consoleNav?: ConsoleNavId;
-  supportsConversationChanges?: boolean;
-}) {
-  const {
-    codeSidebarHidden,
-    toggleCodeSidebarHidden,
-    chatSidebarHidden,
-    toggleChatSidebarHidden,
-    agenciesSidebarHidden,
-    toggleAgenciesSidebarHidden,
-    harnessNavigationHidden,
-    toggleHarnessNavigationHidden,
-    coworkChatHidden,
-    toggleCoworkChatHidden,
-    chatChangesPanelHidden,
-    toggleChatChangesPanelHidden,
-  } = useWorkspaceChrome();
-
-  if (isConsole) {
-    return null;
-  }
-
-  if (activeTab === 'broker') {
-    if (brokerView === 'agencies') {
-      return (
-        <TitlebarToggle
-          label={agenciesSidebarHidden ? 'Mostrar lista de agências' : 'Ocultar lista de agências'}
-          pressed={!agenciesSidebarHidden}
-          icon={agenciesSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-          onToggle={toggleAgenciesSidebarHidden}
-        />
-      );
-    }
-    return (
-      <>
-        <TitlebarToggle
-          label={chatSidebarHidden ? 'Mostrar lista de conversas' : 'Ocultar lista de conversas'}
-          pressed={!chatSidebarHidden}
-          icon={chatSidebarHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-          onToggle={toggleChatSidebarHidden}
-        />
-        {supportsConversationChanges ? (
-          <TitlebarToggle
-            label={chatChangesPanelHidden ? 'Mostrar painel de alterações' : 'Ocultar painel de alterações'}
-            pressed={!chatChangesPanelHidden}
-            icon={chatChangesPanelHidden ? 'PanelRightOpen' : 'PanelRightClose'}
-            onToggle={toggleChatChangesPanelHidden}
-          />
-        ) : null}
-      </>
-    );
-  }
-
-  if (activeTab === 'harness') {
-    return (
-      <TitlebarToggle
-        label={harnessNavigationHidden ? 'Mostrar seleção do Workshop' : 'Ocultar seleção do Workshop'}
-        pressed={!harnessNavigationHidden}
-        icon={harnessNavigationHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-        onToggle={toggleHarnessNavigationHidden}
-      />
-    );
-  }
-
-  if (activeTab === 'code') {
-    return (
-      <>
-        <TitlebarToggle
-          label={coworkChatHidden ? 'Mostrar painel do Cowork' : 'Ocultar painel do Cowork'}
-          pressed={!coworkChatHidden}
-          icon={coworkChatHidden ? 'PanelLeftOpen' : 'PanelLeftClose'}
-          onToggle={toggleCoworkChatHidden}
-        />
-        <TitlebarToggle
-          label={codeSidebarHidden ? 'Mostrar painel lateral' : 'Ocultar painel lateral'}
-          pressed={!codeSidebarHidden}
-          icon={codeSidebarHidden ? 'PanelRightOpen' : 'PanelRightClose'}
-          onToggle={toggleCodeSidebarHidden}
-        />
-      </>
-    );
-  }
-
-  return null;
-}
-
 export function ElectronTitlebar({
   activeMode,
   onNavigate,
   projectTitle,
   projectId,
-  supportsConversationChanges,
   activeTab,
-  brokerView,
   consoleNav,
 }: ElectronTitlebarProps) {
   const hasProject = Boolean(projectId);
@@ -218,11 +97,6 @@ export function ElectronTitlebar({
   return (
     <div className="lk-electron-titlebar">
       <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label="Projeto">
-        {hasProject ? (
-          <TitlebarToggles activeTab={activeTab} brokerView={brokerView} supportsConversationChanges={supportsConversationChanges} />
-        ) : isConsole ? (
-          <TitlebarToggles activeTab={activeTab} isConsole consoleNav={consoleNav} />
-        ) : null}
         <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
       </nav>
 
@@ -275,13 +149,6 @@ export function ElectronTitlebarContainer() {
   const activeMode = routeMode ?? mode;
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
   const activeTab = useMemo(() => activeTabFromPath(location.pathname), [location.pathname]);
-  const brokerView = useMemo(() => {
-    if (location.pathname.split('/').filter(Boolean)[2] === 'agencies') return 'agencies';
-    const params = new URLSearchParams(location.search);
-    const view = params.get('view');
-    if (view === 'archived' && params.get('archive') === 'tasks') return 'agencies';
-    return view;
-  }, [location.pathname, location.search]);
   const consoleNav = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return parseConsoleNavFromParam(params.get('nav')) ?? readStoredConsoleNav();
@@ -319,9 +186,7 @@ export function ElectronTitlebarContainer() {
       onNavigate={goTo}
       projectTitle={projectQuery.data?.name ?? null}
       projectId={activeProjectId}
-      supportsConversationChanges={projectQuery.data?.supportsConversationChanges}
       activeTab={activeTab}
-      brokerView={brokerView}
       consoleNav={consoleNav}
     />
   );

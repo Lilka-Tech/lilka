@@ -139,6 +139,7 @@ import { ProjectIntegrationPolicySeed } from './outbound/seed/project-integratio
   ],
   exports: [
     ProjectRepository,
+    ProjectWorkspacePolicyService,
     HarnessRefResolverService,
     ProjectSnapshotUnitOfWorkContract,
     EnsureDefaultProjectUseCase,

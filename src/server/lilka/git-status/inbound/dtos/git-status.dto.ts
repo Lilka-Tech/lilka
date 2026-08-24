@@ -20,6 +20,70 @@ export const StatusResponseSchema = GitStatusSchemas.full.omit({ id: true, cwd: 
 export const StageResponseSchema = z.object({ success: z.boolean() });
 export const UnstageResponseSchema = z.object({ success: z.boolean() });
 
+export const ProjectGitScopedInputSchema = z.object({
+  projectId: z.string(),
+  repositoryPath: z.string(),
+});
+
+export const ProjectGitOverviewInputSchema = z.object({
+  projectId: z.string(),
+});
+
+export const ProjectGitRepositoryOverviewItemSchema = z.object({
+  path: z.string(),
+  name: z.string(),
+  branch: z.string(),
+  detached: z.boolean(),
+  dirtyCount: z.number(),
+  stagedCount: z.number(),
+  ahead: z.number().nullable(),
+  behind: z.number().nullable(),
+  hasUpstream: z.boolean(),
+  hasOrigin: z.boolean(),
+});
+
+export const ProjectGitOverviewResponseSchema = z.object({
+  repositories: z.array(ProjectGitRepositoryOverviewItemSchema),
+});
+
+export const RepositoryBranchesResponseSchema = z.object({
+  branches: z.array(z.string()),
+  currentBranch: z.string(),
+});
+
+export const GitCommandResponseSchema = z.object({
+  success: z.boolean(),
+  output: z.string(),
+});
+
+export const CreateRepositoryBranchInputSchema = ProjectGitScopedInputSchema.extend({
+  name: z.string(),
+  startPoint: z.string().optional(),
+});
+
+export const CheckoutRepositoryBranchInputSchema = ProjectGitScopedInputSchema.extend({
+  branch: z.string(),
+});
+
+export const PullRepositoryInputSchema = ProjectGitScopedInputSchema.extend({
+  remote: z.string().optional(),
+  branch: z.string().optional(),
+});
+
+export const PushRepositoryInputSchema = ProjectGitScopedInputSchema.extend({
+  remote: z.string().optional(),
+  branch: z.string().optional(),
+  setUpstream: z.boolean().optional(),
+  force: z.boolean().optional(),
+  forceWithLease: z.boolean().optional(),
+}).refine((data) => !(data.force && data.forceWithLease), {
+  message: 'Escolha apenas um tipo de push forçado.',
+});
+
+export const CommitRepositoryInputSchema = ProjectGitScopedInputSchema.extend({
+  message: z.string(),
+});
+
 export type CurrentBranchInput = z.infer<typeof CurrentBranchInputSchema>;
 export type StatusInput = z.infer<typeof StatusInputSchema>;
 export type StageFileInput = z.infer<typeof StageFileInputSchema>;

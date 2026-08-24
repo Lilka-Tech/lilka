@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { isScratchDocumentPath, registerScratchDocument } from '@/client/lilka/features/code/utils/scratchDocuments';
 
 // --- Tab types ---
 
@@ -61,6 +62,7 @@ interface EditorContextValue {
   closeTerminal: (id: string) => void;
   closeAllTerminals: () => string[];
   setActiveTab: (key: string) => void;
+  openScratchDocument: (title: string, content: string, language?: string) => void;
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null);
@@ -118,8 +120,8 @@ function readStoredEditorState(): StoredEditorState {
 function writeStoredEditorState(tabs: OpenTab[], activeKey: string | null): void {
   try {
     // Only persist file tabs; terminals are ephemeral.
-    const openFiles = tabs.filter(isFileTab).map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false }));
-    const activeFilePath = activeKey && !activeKey.startsWith('__terminal__/') ? activeKey : null;
+    const openFiles = tabs.filter(isFileTab).filter((file) => !isScratchDocumentPath(file.path)).map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false }));
+    const activeFilePath = activeKey && !activeKey.startsWith('__terminal__/') && !isScratchDocumentPath(activeKey) ? activeKey : null;
     localStorage.setItem(CODE_EDITOR_STATE_KEY, JSON.stringify({ openFiles, activeFilePath }));
   } catch {
     /* ignore storage failures */
@@ -227,6 +229,16 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 
   const setActiveTab = useCallback((key: string) => setActiveTabKey(key), []);
 
+  const openScratchDocument = useCallback((title: string, content: string, language = 'plaintext') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const path = registerScratchDocument({ id, title, content, language });
+    setOpenTabs((prev) => {
+      if (prev.some((tab) => isFileTab(tab) && tab.path === path)) return prev;
+      return [...prev, { type: 'file', path, language, isDirty: false }];
+    });
+    setActiveTabKey(path);
+  }, []);
+
   return (
     <EditorContext.Provider
       value={{
@@ -245,6 +257,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
         closeTerminal,
         closeAllTerminals,
         setActiveTab,
+        openScratchDocument,
       }}
     >
       {children}
