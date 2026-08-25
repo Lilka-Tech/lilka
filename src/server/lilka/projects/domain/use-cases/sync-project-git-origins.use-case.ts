@@ -1,0 +1,67 @@
+import path from 'node:path';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ExecHelper } from '@/server/shared/helpers/exec.helper';
+import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
+import { isValidGitRemoteUrl, readGitRemoteUrl } from '@/server/shared/helpers/git-origin-url.helper';
+import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.schema';
+import { ProjectRepository } from '../repositories/project.repository';
+import { buildAutoGitOrigin, mergeProjectGitOrigins } from '../services/project-git-origins.service';
+import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
+
+@Injectable()
+export class SyncProjectGitOriginsUseCase {
+  constructor(
+    @InjectPinoLogger(SyncProjectGitOriginsUseCase.name)
+    private readonly logger: PinoLogger,
+    private readonly projectRepository: ProjectRepository,
+    private readonly workspacePolicy: ProjectWorkspacePolicyService,
+  ) {}
+
+  async execute(projectId: string): Promise<ProjectGitOrigin[]> {
+    const project = await this.projectRepository.findById(projectId);
+    if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
+    if (!project.localFolderPath?.trim()) {
+      return project.gitOrigins ?? [];
+    }
+
+    const inspection = await this.workspacePolicy.validate(project.localFolderPath);
+    if (inspection.kind === GitWorkspaceKind.Home || inspection.repositories.length === 0) {
+      return project.gitOrigins ?? [];
+    }
+
+    const existing = project.gitOrigins ?? [];
+    const autoOrigins: ProjectGitOrigin[] = [];
+
+    for (const repositoryPath of inspection.repositories) {
+      const remoteUrl = await readGitRemoteUrl(repositoryPath);
+      if (!remoteUrl || !isValidGitRemoteUrl(remoteUrl)) continue;
+
+      let defaultBranch: string | null = null;
+      const { stdout, exitCode } = await ExecHelper.execFile('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+        cwd: repositoryPath,
+        timeout: 5000,
+      });
+      if (exitCode === 0) {
+        const branch = stdout.trim();
+        defaultBranch = branch && branch !== 'HEAD' ? branch : null;
+      }
+
+      autoOrigins.push(
+        buildAutoGitOrigin({
+          projectId,
+          projectRoot: inspection.root,
+          repositoryPath,
+          remoteUrl,
+          defaultBranch,
+          existing,
+        }),
+      );
+    }
+
+    const merged = mergeProjectGitOrigins(existing, autoOrigins);
+    await this.projectRepository.update(projectId, { gitOrigins: merged });
+    this.logger.info(`Synced ${merged.length} git origin(s) for project ${projectId}`);
+    return merged;
+  }
+}

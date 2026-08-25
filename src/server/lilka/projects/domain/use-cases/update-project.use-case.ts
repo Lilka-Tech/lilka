@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
+import { SyncProjectGitOriginsUseCase } from './sync-project-git-origins.use-case';
 
 export type UpdateProjectInput = {
   id: string;
@@ -24,6 +25,7 @@ export class UpdateProjectUseCase {
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly workspacePolicy?: ProjectWorkspacePolicyService,
+    @Optional() private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
   ) {}
 
   async execute(data: UpdateProjectInput): Promise<ProjectEntity> {
@@ -65,6 +67,10 @@ export class UpdateProjectUseCase {
 
       if (Object.keys(updateData).length > 0) {
         await this.projectRepository.update(id, updateData);
+      }
+
+      if (fields.localFolderPath !== undefined && this.syncProjectGitOriginsUseCase) {
+        await this.syncProjectGitOriginsUseCase.execute(id);
       }
 
       const updated = await this.projectRepository.findById(id);

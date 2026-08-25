@@ -22,6 +22,21 @@ const SafeTextSchema = z.string().max(512_000);
 const BoundedRefsSchema = z.array(RefSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS);
 const BoundedUnknownObjectSchema = z.record(z.string().max(256), z.unknown());
 
+const GitRemoteUrlSchema = z
+  .string()
+  .min(1)
+  .max(2048)
+  .refine((value) => /^https?:\/\//.test(value) || /^git@[^:]+:.+/.test(value), { message: 'Invalid git remote URL' });
+
+export const ProjectGitOriginSchema = z.object({
+  ref: RefSchema,
+  name: z.string().min(1).max(200),
+  remoteUrl: GitRemoteUrlSchema,
+  defaultBranch: z.string().max(256).nullable().optional(),
+  source: z.enum(['auto', 'manual']).default('auto'),
+  repositoryRelativePath: z.string().max(1024).nullable().optional(),
+});
+
 export const ProjectSnapshotMetaSchema = z.object({
   name: z.string().min(1).max(100),
   emoji: z.string().max(10).nullable().optional(),
@@ -30,6 +45,7 @@ export const ProjectSnapshotMetaSchema = z.object({
   linkedAgentRefs: BoundedRefsSchema,
   linkedAgencyRefs: BoundedRefsSchema,
   remoteVersion: z.number().int().nonnegative().optional(),
+  gitOrigins: z.array(ProjectGitOriginSchema).max(32).default([]),
 });
 
 /** A portable capability requirement, never a provider/model endpoint reference. */
@@ -404,13 +420,22 @@ export const ProjectSnapshotSchema = z.preprocess((value) => redactProjectSnapsh
 
 export type ProjectSnapshot = z.infer<typeof ProjectSnapshotSchema>;
 export type ProjectSnapshotMeta = z.infer<typeof ProjectSnapshotMetaSchema>;
+export type ProjectGitOrigin = z.infer<typeof ProjectGitOriginSchema>;
 export type ProjectSnapshotHarness = z.infer<typeof ProjectSnapshotSchema>['harness'];
 export type ProjectSnapshotMemories = z.infer<typeof ProjectSnapshotMemoriesSchema>;
 export type ProjectSnapshotConversations = z.infer<typeof ProjectSnapshotSchema>['conversations'];
 
 export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
   schemaVersion: PROJECT_SNAPSHOT_VERSION,
-  meta: { name: 'Untitled', emoji: null, description: null, visibility: ProjectVisibility.PRIVATE, linkedAgentRefs: [], linkedAgencyRefs: [] },
+  meta: {
+    name: 'Untitled',
+    emoji: null,
+    description: null,
+    visibility: ProjectVisibility.PRIVATE,
+    linkedAgentRefs: [],
+    linkedAgencyRefs: [],
+    gitOrigins: [],
+  },
   harness: { agents: [], agencies: [], commands: [], mcps: [], skills: [] },
   memories: { entries: [], scopeSetting: null },
   conversations: { items: [] },

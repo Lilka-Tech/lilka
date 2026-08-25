@@ -7,6 +7,8 @@ import {
   type AddConversationInput,
   ApplyProjectSnapshotInputSchema,
   BuildProjectSnapshotInputSchema,
+  CloneProjectGitOriginsInputSchema,
+  CloneProjectGitOriginsResultSchema,
   type CreateProjectInput,
   DeleteProjectResponseSchema,
   GetProjectSyncStateInputSchema,
@@ -24,13 +26,16 @@ import {
   MutationUnlinkAgentInput,
   MutationUpdateProjectInput,
   ProjectDetailResponseSchema,
+  ProjectGitOriginsResponseSchema,
   ProjectListResponseSchema,
   ProjectSyncStateResponseSchema,
   QueryProjectByIdInput,
   type RemoveConversationInput,
   SaveRemoteProjectsInputSchema,
+  SyncProjectGitOriginsInputSchema,
   type UnlinkAgencyInput,
   type UnlinkAgentInput,
+  UpdateProjectGitOriginsInputSchema,
   type UpdateProjectInput,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { toProjectDetailResponse, toProjectListResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
@@ -40,6 +45,7 @@ import { ProjectWorkspacePolicyService } from '../../domain/services/project-wor
 import { AddConversationToProjectUseCase } from '../../domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from '../../domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '../../domain/use-cases/build-project-snapshot.use-case';
+import { CloneProjectGitOriginsUseCase } from '../../domain/use-cases/clone-project-git-origins.use-case';
 import { CreateProjectUseCase } from '../../domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '../../domain/use-cases/delete-project.use-case';
 import { ImportRemoteProjectsUseCase } from '../../domain/use-cases/import-remote-projects.use-case';
@@ -51,8 +57,10 @@ import { QueryProjectMcpsUseCase } from '../../domain/use-cases/query-project-mc
 import { QueryProjectProvidersUseCase } from '../../domain/use-cases/query-project-providers.use-case';
 import { QueryProjectsUseCase } from '../../domain/use-cases/query-projects.use-case';
 import { RemoveConversationFromProjectUseCase } from '../../domain/use-cases/remove-conversation-from-project.use-case';
+import { SyncProjectGitOriginsUseCase } from '../../domain/use-cases/sync-project-git-origins.use-case';
 import { UnlinkAgencyFromProjectUseCase } from '../../domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from '../../domain/use-cases/unlink-agent-from-project.use-case';
+import { UpdateProjectGitOriginsUseCase } from '../../domain/use-cases/update-project-git-origins.use-case';
 import { UpdateProjectUseCase } from '../../domain/use-cases/update-project.use-case';
 
 @Router()
@@ -79,6 +87,9 @@ export class ProjectRouter {
     private readonly queryProjectProvidersUseCase: QueryProjectProvidersUseCase,
     private readonly queryProjectMcpsUseCase: QueryProjectMcpsUseCase,
     private readonly projectWorkspacePolicy: ProjectWorkspacePolicyService,
+    private readonly syncProjectGitOriginsUseCase: SyncProjectGitOriginsUseCase,
+    private readonly updateProjectGitOriginsUseCase: UpdateProjectGitOriginsUseCase,
+    private readonly cloneProjectGitOriginsUseCase: CloneProjectGitOriginsUseCase,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
@@ -273,5 +284,25 @@ export class ProjectRouter {
   })
   async queryProjectMcps(@Input() _data: { id: string }) {
     return this.queryProjectMcpsUseCase.execute(_data.id);
+  }
+
+  @Mutation({ input: SyncProjectGitOriginsInputSchema, output: ProjectGitOriginsResponseSchema })
+  async syncProjectGitOrigins(@Input() data: { projectId: string }) {
+    this.logger.info(`Syncing git origins for project ${data.projectId}`);
+    return this.syncProjectGitOriginsUseCase.execute(data.projectId);
+  }
+
+  @Mutation({ input: UpdateProjectGitOriginsInputSchema, output: ProjectGitOriginsResponseSchema })
+  async updateProjectGitOrigins(@Input() data: { projectId: string; add?: Array<{ name: string; remoteUrl: string; defaultBranch?: string | null }>; removeRefs?: string[] }) {
+    this.logger.info(`Updating git origins for project ${data.projectId}`);
+    return this.updateProjectGitOriginsUseCase.execute(data);
+  }
+
+  @Mutation({ input: CloneProjectGitOriginsInputSchema, output: CloneProjectGitOriginsResultSchema })
+  async cloneProjectGitOrigins(
+    @Input() data: { projectId: string; parentPath: string; originRefs?: string[]; setWorkspace?: boolean },
+  ) {
+    this.logger.info(`Cloning git origins for project ${data.projectId}`);
+    return this.cloneProjectGitOriginsUseCase.execute(data);
   }
 }

@@ -25,6 +25,7 @@ export function toProjectListItemResponse(entity: ProjectEntity, workspace?: Git
     autoIntegrateConversations: entity.autoIntegrateConversations ?? false,
     ownerId: entity.ownerId ?? null,
     remoteId: entity.remoteId ?? null,
+    gitOrigins: entity.gitOrigins ?? [],
     linkedAgentIds: entity.linkedAgentIds ?? [],
     linkedAgencyIds: entity.linkedAgencyIds ?? (entity.linkedAgencyId ? [entity.linkedAgencyId] : []),
     createdAt: entity.createdAt.toISOString(),

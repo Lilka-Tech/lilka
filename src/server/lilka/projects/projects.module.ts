@@ -42,6 +42,7 @@ import { ProjectWorkspacePolicyService } from './domain/services/project-workspa
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from './domain/use-cases/build-project-snapshot.use-case';
+import { CloneProjectGitOriginsUseCase } from './domain/use-cases/clone-project-git-origins.use-case';
 import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
 import { EnsureDefaultProjectUseCase } from './domain/use-cases/ensure-default-project.use-case';
@@ -54,8 +55,10 @@ import { QueryProjectMcpsUseCase } from './domain/use-cases/query-project-mcps.u
 import { QueryProjectProvidersUseCase } from './domain/use-cases/query-project-providers.use-case';
 import { QueryProjectsUseCase } from './domain/use-cases/query-projects.use-case';
 import { RemoveConversationFromProjectUseCase } from './domain/use-cases/remove-conversation-from-project.use-case';
+import { SyncProjectGitOriginsUseCase } from './domain/use-cases/sync-project-git-origins.use-case';
 import { UnlinkAgencyFromProjectUseCase } from './domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from './domain/use-cases/unlink-agent-from-project.use-case';
+import { UpdateProjectGitOriginsUseCase } from './domain/use-cases/update-project-git-origins.use-case';
 import { UpdateProjectUseCase } from './domain/use-cases/update-project.use-case';
 import { ProjectRouter } from './inbound/routers/project.router';
 import { AgencyLookupAdapter } from './outbound/adapters/agency-lookup.adapter';
@@ -67,6 +70,7 @@ import { ProjectRepositoryAdapter } from './outbound/adapters/project.repository
 import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from './outbound/adapters/typeorm-project-snapshot-unit-of-work.adapter';
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
+import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
 import { ProjectIntegrationPolicySeed } from './outbound/seed/project-integration-policy.seed';
 
 @Module({
@@ -129,6 +133,9 @@ import { ProjectIntegrationPolicySeed } from './outbound/seed/project-integratio
     ImportRemoteProjectsUseCase,
     QueryProjectProvidersUseCase,
     QueryProjectMcpsUseCase,
+    SyncProjectGitOriginsUseCase,
+    UpdateProjectGitOriginsUseCase,
+    CloneProjectGitOriginsUseCase,
     { provide: AgentLookupContract, useClass: AgentLookupAdapter },
     { provide: AgencyLookupContract, useClass: AgencyLookupAdapter },
     { provide: ProjectAgencyLinkContract, useClass: AgencyProjectLinkAdapter },
@@ -136,6 +143,7 @@ import { ProjectIntegrationPolicySeed } from './outbound/seed/project-integratio
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
     AssignOrphansToDefaultProjectSeed,
     ProjectIntegrationPolicySeed,
+    ProjectGitOriginsMigrationSeed,
   ],
   exports: [
     ProjectRepository,

@@ -1,6 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
+import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.schema';
 
 @Entity()
 export class ProjectEntity {
@@ -73,6 +74,10 @@ export class ProjectEntity {
   /** Sincroniza cada alteração de conversa para o repositório original mantendo o workspace aberto. */
   @Column({ default: false })
   autoIntegrateConversations!: boolean;
+
+  /** Remotes Git atrelados ao projeto (auto-detectados ou manuais), sincronizados via snapshot. */
+  @Column({ type: 'simple-json', nullable: true })
+  gitOrigins?: ProjectGitOrigin[] | null;
 
   @CreateDateColumn()
   createdAt!: Date;

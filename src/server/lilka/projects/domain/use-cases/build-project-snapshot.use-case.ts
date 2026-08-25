@@ -32,6 +32,8 @@ import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema }
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectRepository } from '../repositories/project.repository';
 import { HarnessRefResolverService } from '../services/harness-ref-resolver.service';
+import { snapshotGitOrigins } from '../services/project-git-origins.service';
+import { SyncProjectGitOriginsUseCase } from './sync-project-git-origins.use-case';
 
 const SECRET_PATTERN = /(?:api[_-]?key|secret|password|token|authorization|bearer|private[_-]?key|client[_-]?secret)\s*(?:=|:)/i;
 const isSafeText = (value: string) => !SECRET_PATTERN.test(value);
@@ -72,11 +74,16 @@ export class BuildProjectSnapshotUseCase {
     @Optional()
     @InjectRepository(WorkspaceBundlePromotionMemberEntity)
     private readonly workspacePromotionMembers?: Repository<WorkspaceBundlePromotionMemberEntity>,
+    @Optional() private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
     const project = await this.projectRepository.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
+    if (this.syncProjectGitOriginsUseCase) {
+      await this.syncProjectGitOriginsUseCase.execute(projectId);
+    }
+    const refreshedProject = (await this.projectRepository.findById(projectId)) ?? project;
     const agents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
     const agencies = await this.agencyRepository.findAgenciesByIds(
       (project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : [])) as UUID[],
@@ -252,13 +259,14 @@ export class BuildProjectSnapshotUseCase {
     const snapshot: ProjectSnapshot = {
       schemaVersion: PROJECT_SNAPSHOT_VERSION,
       meta: {
-        name: project.name,
-        emoji: project.emoji ?? null,
-        description: project.description ?? null,
-        visibility: project.visibility,
+        name: refreshedProject.name,
+        emoji: refreshedProject.emoji ?? null,
+        description: refreshedProject.description ?? null,
+        visibility: refreshedProject.visibility,
         linkedAgentRefs: serializedAgents.map((a) => a.ref),
         linkedAgencyRefs: serializedAgencies.map((a) => a.ref),
-        remoteVersion: project.remoteVersion,
+        remoteVersion: refreshedProject.remoteVersion,
+        gitOrigins: snapshotGitOrigins(refreshedProject.gitOrigins),
       },
       harness: { agents: serializedAgents, agencies: serializedAgencies, commands: serializedCommands, mcps, skills },
       memories: {

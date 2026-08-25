@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
-import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { ProjectGitOriginSchema, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 export const CreateProjectSchema = z.object({
   name: z.string().min(1).max(100),
@@ -68,6 +68,7 @@ export const ProjectListItemResponseSchema = z.object({
   /** Null for local-only projects. Remote projects retain their authoritative owner. */
   ownerId: z.string().nullable(),
   remoteId: z.string().nullable(),
+  gitOrigins: z.array(ProjectGitOriginSchema).default([]),
   linkedAgentIds: z.string().array(),
   linkedAgencyIds: z.string().array(),
   createdAt: z.string(),
@@ -119,6 +120,45 @@ export const ProjectSyncStateResponseSchema = z.object({
   lastSyncError: z.string().nullable(),
   pendingSyncPush: z.boolean(),
 });
+
+export const SyncProjectGitOriginsInputSchema = z.object({ projectId: z.uuid() });
+export const UpdateProjectGitOriginsInputSchema = z.object({
+  projectId: z.uuid(),
+  add: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(200),
+        remoteUrl: z.string().min(1).max(2048),
+        defaultBranch: z.string().max(256).nullable().optional(),
+      }),
+    )
+    .optional(),
+  removeRefs: z.array(z.string().min(1)).optional(),
+});
+export const CloneProjectGitOriginsInputSchema = z.object({
+  projectId: z.uuid(),
+  parentPath: z.string().min(1),
+  originRefs: z.array(z.string().min(1)).optional(),
+  setWorkspace: z.boolean().optional(),
+});
+export const CloneProjectGitOriginsResultSchema = z.object({
+  cloned: z.array(
+    z.object({
+      ref: z.string(),
+      path: z.string(),
+      name: z.string(),
+    }),
+  ),
+  errors: z.array(
+    z.object({
+      ref: z.string(),
+      name: z.string(),
+      message: z.string(),
+    }),
+  ),
+  localFolderPath: z.string().nullable(),
+});
+export const ProjectGitOriginsResponseSchema = z.array(ProjectGitOriginSchema);
 
 export type CreateProjectInput = z.infer<typeof CreateProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof UpdateProjectSchema>;
