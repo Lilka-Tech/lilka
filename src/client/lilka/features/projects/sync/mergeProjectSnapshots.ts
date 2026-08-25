@@ -103,8 +103,16 @@ function mergeMeta(local: ProjectSnapshot, remote: ProjectSnapshot, conflicts: S
   merged.linkedAgentRefs = [...new Set([...local.meta.linkedAgentRefs, ...remote.meta.linkedAgentRefs])];
   merged.linkedAgencyRefs = [...new Set([...local.meta.linkedAgencyRefs, ...remote.meta.linkedAgencyRefs])];
   merged.remoteVersion = Math.max(local.meta.remoteVersion ?? 0, remote.meta.remoteVersion ?? 0);
+  merged.gitOrigins = mergeGitOrigins(local.meta.gitOrigins ?? [], remote.meta.gitOrigins ?? []);
 
   return merged;
+}
+
+function mergeGitOrigins(local: ProjectSnapshot['meta']['gitOrigins'], remote: ProjectSnapshot['meta']['gitOrigins']) {
+  const byRef = new Map<string, NonNullable<ProjectSnapshot['meta']['gitOrigins']>[number]>();
+  for (const origin of remote) byRef.set(origin.ref, origin);
+  for (const origin of local) if (!byRef.has(origin.ref)) byRef.set(origin.ref, origin);
+  return [...byRef.values()];
 }
 
 function mergeMemories(local: ProjectSnapshot, remote: ProjectSnapshot): ProjectSnapshot['memories'] {

@@ -12,6 +12,7 @@ import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useProjectMembership } from '../hooks/useProjectMembership';
 import { projectSyncOrchestrator } from '../sync/ProjectSyncOrchestrator';
 import { useProjectSync } from '../sync/useProjectSync';
+import { gitOriginsCount, ProjectGitOriginsSection } from './ProjectGitOriginsSection';
 import { ProjectSyncConflictDialog } from './ProjectSyncConflictDialog';
 
 const panelStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 };
@@ -53,13 +54,14 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? 'data indisponível' : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
-function SnapshotCoverage({ snapshot }: { snapshot: ProjectSnapshot | null }) {
+function SnapshotCoverage({ snapshot, repoCount }: { snapshot: ProjectSnapshot | null; repoCount: number }) {
   const coverage = useMemo(() => {
     if (!snapshot) return [];
     return [
       ['Harness', snapshot.harness.agents.length + snapshot.harness.agencies.length],
       ['Conversas', snapshot.conversations.items.length],
       ['Tasks e histórico', snapshot.tasks.items.length],
+      ['Repositórios', repoCount],
       ['Sessões Browser', snapshot.browserSessions.length],
       ['Gravações (metadados)', snapshot.recordings.length],
       ['Memórias', snapshot.memories.entries.length],
@@ -86,7 +88,7 @@ export interface ProjectTeamPanelProps {
 }
 
 export function ProjectTeamPanel({ showJoinForm = true, hideHeader = false }: ProjectTeamPanelProps) {
-  const { projectId, isShared, refetch: refetchProject } = useActiveProject();
+  const { projectId, project, isShared, refetch: refetchProject } = useActiveProject();
   const { toast, showSuccess, showError, hideToast } = useToast();
   const utils = trpc.useUtils();
   const { syncState, hasConflict, conflicts, enableSharing, resolveConflicts, push, phase, lastError } = useProjectSync(projectId, { pullOnMount: false });
@@ -103,6 +105,8 @@ export function ProjectTeamPanel({ showJoinForm = true, hideHeader = false }: Pr
   const [isResolving, setIsResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const remoteSnapshot = (remoteQuery.data?.snapshot ?? null) as ProjectSnapshot | null;
+  const repoCount = gitOriginsCount(project?.gitOrigins ?? [], remoteSnapshot);
+  const canManageOrigins = !isShared || isOwner;
 
   const createInvite = apiTrpc.projectRouter.createProjectInvite.useMutation();
   const rotateInvite = apiTrpc.projectRouter.rotateProjectInvite.useMutation();
@@ -202,7 +206,14 @@ export function ProjectTeamPanel({ showJoinForm = true, hideHeader = false }: Pr
         </div>
         {isShared ? (
           <>
-            <SnapshotCoverage snapshot={remoteSnapshot} />
+            <SnapshotCoverage snapshot={remoteSnapshot} repoCount={repoCount} />
+            <ProjectGitOriginsSection
+              projectId={projectId}
+              localOrigins={project?.gitOrigins ?? []}
+              remoteSnapshot={remoteSnapshot}
+              canManage={canManageOrigins}
+              onChanged={refetchProject}
+            />
             <InlineStatus compact role="note">
               Compartilhamos prompts, Commands, skills seguras, histórico, tasks, sessões Browser, metadados de gravações, memórias e configurações. Providers,
               API keys, conexões OAuth, sessões Browser autenticadas e arquivos locais nunca saem deste computador. Triggers e melhorias chegam em revisão e não
@@ -214,7 +225,15 @@ export function ProjectTeamPanel({ showJoinForm = true, hideHeader = false }: Pr
               </InlineStatus>
             ) : null}
           </>
-        ) : null}
+        ) : (
+          <ProjectGitOriginsSection
+            projectId={projectId}
+            localOrigins={project?.gitOrigins ?? []}
+            remoteSnapshot={remoteSnapshot}
+            canManage
+            onChanged={refetchProject}
+          />
+        )}
 
         {inviteToken ? (
           <div style={blockStyle} aria-live="polite">

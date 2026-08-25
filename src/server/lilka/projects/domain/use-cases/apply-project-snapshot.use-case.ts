@@ -623,6 +623,7 @@ export class ApplyProjectSnapshotUseCase {
       linkedAgencyIds: agencyIds,
       linkedAgencyId: agencyIds[0] ?? null,
       remoteVersion: snapshot.meta.remoteVersion ?? project.remoteVersion,
+      gitOrigins: snapshot.meta.gitOrigins ?? [],
       lastSyncedAt: new Date(),
       lastSyncStatus: ProjectSyncStatus.SUCCESS,
       lastSyncError: null,

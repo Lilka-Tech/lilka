@@ -59,4 +59,45 @@ describe('mergeProjectSnapshots', () => {
 
     expect(merged.workspaces.bundles.map((bundle) => bundle.ref).sort()).toEqual(['bundle:local', 'bundle:remote']);
   });
+
+  it('merges gitOrigins by ref preferring remote entries', () => {
+    const local = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        gitOrigins: [
+          {
+            ref: 'git-origin:shared',
+            name: 'local-name',
+            remoteUrl: 'https://github.com/org/local.git',
+            source: 'manual' as const,
+          },
+        ],
+      },
+    };
+    const remote = {
+      ...EMPTY_PROJECT_SNAPSHOT,
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        gitOrigins: [
+          {
+            ref: 'git-origin:shared',
+            name: 'remote-name',
+            remoteUrl: 'https://github.com/org/remote.git',
+            source: 'auto' as const,
+          },
+          {
+            ref: 'git-origin:only-remote',
+            name: 'extra',
+            remoteUrl: 'https://github.com/org/extra.git',
+            source: 'auto' as const,
+          },
+        ],
+      },
+    };
+
+    const { merged } = mergeProjectSnapshots(local, remote);
+    expect(merged.meta.gitOrigins).toHaveLength(2);
+    expect(merged.meta.gitOrigins.find((origin) => origin.ref === 'git-origin:shared')?.name).toBe('remote-name');
+  });
 });
