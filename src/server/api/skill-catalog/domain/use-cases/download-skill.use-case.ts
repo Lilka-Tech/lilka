@@ -6,6 +6,7 @@ import type { SkillSourceContract } from '../contracts/skill-source.contract';
 import { SKILL_SOURCES } from '../contracts/skill-sources.token';
 import type { SkillCatalogEntryEntity } from '../entities/skill-catalog-entry.entity';
 import { SkillCatalogRepository } from '../repositories/skill-catalog.repository';
+import { MarketplaceService } from '../../../marketplace/domain/services/marketplace.service';
 
 @Injectable()
 export class DownloadSkillUseCase {
@@ -16,15 +17,16 @@ export class DownloadSkillUseCase {
     private readonly catalogPublishing: CatalogArtifactStore,
     @Inject(SKILL_SOURCES)
     private readonly sources: SkillSourceContract[],
+    private readonly marketplace: MarketplaceService,
   ) {}
 
-  async execute(ref: string, userId: string | null = null): Promise<SkillCatalogEntryEntity> {
+  async execute(ref: string, userId: string | null = null, tenantId: string | null = null): Promise<SkillCatalogEntryEntity> {
     this.logger.info(`Downloading skill ref=${ref}`);
 
     const entry = await this.repository.findByRef(ref);
 
     if (entry?.files?.length) {
-      return this.returnCachedEntry(entry, userId);
+      return this.returnCachedEntry(entry, userId, tenantId);
     }
 
     const hydrated = await this.fetchAndPersistSkillContent(ref, entry);
@@ -33,7 +35,7 @@ export class DownloadSkillUseCase {
     }
 
     if (entry) {
-      const withArtifact = await this.hydrateFromArtifact(entry, userId);
+      const withArtifact = await this.hydrateFromArtifact(entry, userId, tenantId);
       if (withArtifact.files?.length) {
         return withArtifact;
       }
@@ -42,8 +44,9 @@ export class DownloadSkillUseCase {
     throw new NotFoundException(`Skill not found or has no downloadable files: ${ref}`);
   }
 
-  private async returnCachedEntry(entry: SkillCatalogEntryEntity, userId: string | null): Promise<SkillCatalogEntryEntity> {
-    const hasEntitlement = await this.catalogPublishing.hasEntitlement(entry.ref, userId);
+  private async returnCachedEntry(entry: SkillCatalogEntryEntity, userId: string | null, tenantId: string | null): Promise<SkillCatalogEntryEntity> {
+    const marketplaceEntitlement = tenantId ? await this.marketplace.requireArtifactAccess(tenantId, { ref: entry.ref, version: entry.version }) : false;
+    const hasEntitlement = marketplaceEntitlement || await this.catalogPublishing.hasEntitlement(entry.ref, userId);
     assertCatalogDownloadAllowed({ publisherId: entry.publisherId, status: entry.status, price: entry.price, userId, hasEntitlement });
     const artifact = entry.artifactId
       ? await this.catalogPublishing.findArtifactById(entry.artifactId)
@@ -53,8 +56,9 @@ export class DownloadSkillUseCase {
     return this.withArtifactPayload(entry, artifact?.payload);
   }
 
-  private async hydrateFromArtifact(entry: SkillCatalogEntryEntity, userId: string | null): Promise<SkillCatalogEntryEntity> {
-    const hasEntitlement = await this.catalogPublishing.hasEntitlement(entry.ref, userId);
+  private async hydrateFromArtifact(entry: SkillCatalogEntryEntity, userId: string | null, tenantId: string | null): Promise<SkillCatalogEntryEntity> {
+    const marketplaceEntitlement = tenantId ? await this.marketplace.requireArtifactAccess(tenantId, { ref: entry.ref, version: entry.version }) : false;
+    const hasEntitlement = marketplaceEntitlement || await this.catalogPublishing.hasEntitlement(entry.ref, userId);
     assertCatalogDownloadAllowed({ publisherId: entry.publisherId, status: entry.status, price: entry.price, userId, hasEntitlement });
     const artifact = entry.artifactId
       ? await this.catalogPublishing.findArtifactById(entry.artifactId)

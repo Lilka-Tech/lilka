@@ -12,9 +12,9 @@ export class JoinProjectByInviteUseCase {
     private readonly repository: ProjectRepository,
   ) {}
 
-  async execute(userId: string, token: string): Promise<ProjectEntity> {
+  async execute(userId: string, token: string, tenantId?: string): Promise<ProjectEntity> {
     this.logger.info('Joining project by invite');
-    const result = await this.repository.joinByActiveInvite(hashProjectInviteToken(token), userId, new Date());
+    const result = await this.repository.joinByActiveInvite(hashProjectInviteToken(token), userId, new Date(), tenantId);
     if (result.status === 'invalid') throw new NotFoundException('Invalid, expired, or revoked invite');
     // Joining is intentionally idempotent so retries after a network timeout do
     // not leave the local client unable to import an already accepted project.

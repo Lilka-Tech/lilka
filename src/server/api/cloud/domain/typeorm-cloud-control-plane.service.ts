@@ -3,32 +3,43 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { QuotaService } from '@/server/api/billing/domain/services/quota.service';
+import { MarketplaceService } from '@/server/api/marketplace/domain/services/marketplace.service';
 import { CLOUD_JOB_SCHEMA_VERSION } from '@/server/shared/cloud/cloud-job.contract';
 import {
   CloudArtifactEntity,
   CloudDeploymentEntity,
   CloudDeploymentRevisionEntity,
   CloudRunArtifactEntity,
+  CloudRunAttemptEntity,
   CloudRunEntity,
   CloudRunEventEntity,
   CloudRunOutboxEntity,
 } from './entities/cloud-execution.entity';
+import { CloudKillSwitchService } from './services/cloud-kill-switch.service';
 
 @Injectable()
 export class TypeOrmCloudControlPlaneService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly quota: QuotaService,
+    private readonly marketplace: MarketplaceService,
     @InjectRepository(CloudArtifactEntity) private readonly artifacts: Repository<CloudArtifactEntity>,
     @InjectRepository(CloudDeploymentEntity) private readonly deployments: Repository<CloudDeploymentEntity>,
     @InjectRepository(CloudDeploymentRevisionEntity) private readonly revisions: Repository<CloudDeploymentRevisionEntity>,
     @InjectRepository(CloudRunEntity) private readonly runs: Repository<CloudRunEntity>,
+    @InjectRepository(CloudRunAttemptEntity) private readonly attempts: Repository<CloudRunAttemptEntity>,
     @InjectRepository(CloudRunEventEntity) private readonly events: Repository<CloudRunEventEntity>,
     @InjectRepository(CloudRunArtifactEntity) private readonly runArtifacts: Repository<CloudRunArtifactEntity>,
+    private readonly killSwitches: CloudKillSwitchService,
   ) {}
 
   listDeployments(tenantId: string) {
     return this.deployments.find({ where: { tenantId }, order: { createdAt: 'DESC' } });
+  }
+
+  async listRevisions(tenantId: string, deploymentId: string) {
+    await this.requireDeployment(tenantId, deploymentId);
+    return this.revisions.find({ where: { tenantId, deploymentId }, order: { revision: 'DESC' } });
   }
 
   createDeployment(tenantId: string, name: string) {
@@ -60,6 +71,12 @@ export class TypeOrmCloudControlPlaneService {
     await this.requireDeployment(tenantId, deploymentId);
     const artifact = await this.artifacts.findOneBy({ digest: input.artifactDigest, status: 'approved' });
     if (!artifact || artifact.suspendedAt) throw new BadRequestException('Approved cloud artifact not found');
+    const manifest = artifact.manifest as { ref?: unknown; version?: unknown };
+    await this.marketplace.requireArtifactAccess(tenantId, {
+      ref: typeof manifest.ref === 'string' ? manifest.ref : `digest:${artifact.digest}`,
+      version: typeof manifest.version === 'string' ? manifest.version : null,
+      digest: artifact.digest,
+    });
     const current = await this.revisions.maximum('revision', { deploymentId });
     const targetKind = String((artifact.manifest as { target?: { kind?: unknown } }).target?.kind ?? '');
     if (targetKind !== 'agent' && targetKind !== 'agency') throw new BadRequestException('Artifact target is invalid');
@@ -80,9 +97,26 @@ export class TypeOrmCloudControlPlaneService {
     const deployment = await this.requireDeployment(tenantId, deploymentId);
     const revision = await this.revisions.findOneBy({ id: revisionId, deploymentId, tenantId });
     if (!revision) throw new NotFoundException('Deployment revision not found');
-    deployment.activeRevisionId = revision.id;
-    deployment.status = 'active';
-    return this.deployments.save(deployment);
+    await this.assertRevisionReady(tenantId, deploymentId, revision);
+    const previousRevisionId = deployment.activeRevisionId;
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(`SELECT id FROM cloud_deployment WHERE id = $1 AND "tenantId" = $2 FOR UPDATE`, [deploymentId, tenantId]);
+      await manager.query(`UPDATE cloud_deployment SET "activeRevisionId" = $1, status = 'active', "updatedAt" = now() WHERE id = $2 AND "tenantId" = $3`, [
+        revision.id,
+        deploymentId,
+        tenantId,
+      ]);
+      await manager.query(
+        `INSERT INTO cloud_audit_event (id, "tenantId", "correlationId", action, "actorId", details, "createdAt")
+         VALUES (gen_random_uuid(), $1, gen_random_uuid(), $2, 'control-plane', $3, now())`,
+        [
+          tenantId,
+          previousRevisionId ? 'deployment.rollback_or_promote' : 'deployment.activated',
+          JSON.stringify({ deploymentId, previousRevisionId, revisionId }),
+        ],
+      );
+    });
+    return this.requireDeployment(tenantId, deploymentId);
   }
 
   listRuns(tenantId: string) {
@@ -95,6 +129,20 @@ export class TypeOrmCloudControlPlaneService {
     return run;
   }
 
+  async getRunDetails(tenantId: string, runId: string) {
+    const run = await this.getRun(tenantId, runId);
+    const [events, artifacts, attempts] = await Promise.all([
+      this.listEvents(tenantId, runId),
+      this.listArtifacts(tenantId, runId),
+      this.attempts.find({ where: { runId }, order: { number: 'ASC' } }),
+    ]);
+    const usage = attempts.reduce<Record<string, number>>((total, attempt) => {
+      for (const [key, value] of Object.entries(attempt.usage ?? {})) if (typeof value === 'number') total[key] = (total[key] ?? 0) + value;
+      return total;
+    }, {});
+    return { run, events, artifacts, attempts, usage, estimatedCostCents: usage.costCents ?? usage.cost_cents ?? 0 };
+  }
+
   async createRun(tenantId: string, input: { deploymentId: string; idempotencyKey: string; payload: unknown }) {
     if (!input.idempotencyKey.trim() || input.idempotencyKey.length > 200) throw new BadRequestException('A valid Idempotency-Key header is required');
     const existing = await this.runs.findOneBy({ tenantId, idempotencyKey: input.idempotencyKey });
@@ -103,6 +151,8 @@ export class TypeOrmCloudControlPlaneService {
     if (deployment.status !== 'active' || !deployment.activeRevisionId) throw new BadRequestException('Deployment is not active');
     const revision = await this.revisions.findOneBy({ id: deployment.activeRevisionId, tenantId });
     if (!revision) throw new BadRequestException('Active deployment revision not found');
+    await this.assertRevisionReady(tenantId, deployment.id, revision);
+    await this.killSwitches.assertExecutionAllowed({ tenantId, deploymentId: deployment.id, artifactDigest: revision.artifactDigest });
     await this.quota.reserveCloudRun(tenantId, input.idempotencyKey);
     try {
       const runId = randomUUID();
@@ -156,9 +206,17 @@ export class TypeOrmCloudControlPlaneService {
     return this.createRun(tenantId, { deploymentId: run.deploymentId, idempotencyKey, payload: { retryOfRunId: run.id, inputRef: run.inputRef } });
   }
 
-  async listEvents(tenantId: string, runId: string) {
+  async listEvents(tenantId: string, runId: string, afterSequence = 0, limit = 100) {
     await this.getRun(tenantId, runId);
-    return this.events.find({ where: { runId }, order: { sequence: 'ASC' } });
+    if (!Number.isInteger(afterSequence) || afterSequence < 0) throw new BadRequestException('Event cursor must be a non-negative integer');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1_000) throw new BadRequestException('Event limit must be between 1 and 1000');
+    return this.events
+      .createQueryBuilder('event')
+      .where('event.runId = :runId', { runId })
+      .andWhere('event.sequence > :afterSequence', { afterSequence })
+      .orderBy('event.sequence', 'ASC')
+      .take(limit)
+      .getMany();
   }
 
   async listArtifacts(tenantId: string, runId: string) {
@@ -170,5 +228,36 @@ export class TypeOrmCloudControlPlaneService {
     const deployment = await this.deployments.findOneBy({ id, tenantId });
     if (!deployment) throw new NotFoundException('Cloud deployment not found');
     return deployment;
+  }
+
+  private async assertRevisionReady(tenantId: string, deploymentId: string, revision: CloudDeploymentRevisionEntity): Promise<void> {
+    const artifact = await this.artifacts.findOneBy({ digest: revision.artifactDigest, status: 'approved' });
+    if (!artifact || artifact.suspendedAt) throw new BadRequestException('Artifact is unavailable');
+    const manifest = artifact.manifest as { ref?: unknown; version?: unknown };
+    await this.marketplace.requireArtifactAccess(tenantId, {
+      ref: typeof manifest.ref === 'string' ? manifest.ref : `digest:${artifact.digest}`,
+      version: typeof manifest.version === 'string' ? manifest.version : null,
+      digest: artifact.digest,
+    });
+    const killSwitch = await this.dataSource.query(
+      `SELECT id FROM cloud_kill_switch WHERE "liftedAt" IS NULL AND ("expiresAt" IS NULL OR "expiresAt" > now())
+       AND (("scopeType" = 'tenant' AND "scopeId" = $1) OR ("scopeType" = 'deployment' AND "scopeId" = $2)
+         OR ("scopeType" = 'artifact' AND "scopeId" = $3)) LIMIT 1`,
+      [tenantId, deploymentId, revision.artifactDigest],
+    );
+    if (Array.isArray(killSwitch) && (Array.isArray(killSwitch[0]) ? killSwitch[0].length : killSwitch.length))
+      throw new BadRequestException('Deployment is blocked by an active kill switch');
+    const required = ((artifact.manifest as { secrets?: unknown }).secrets ?? []) as unknown;
+    if (!Array.isArray(required) || required.some((name) => typeof name !== 'string')) throw new BadRequestException('Artifact secret manifest is invalid');
+    for (const logicalName of required) {
+      const secretId = revision.bindings[logicalName];
+      if (!secretId) throw new BadRequestException(`Missing required secret binding: ${logicalName}`);
+      const rows = await this.dataSource.query(`SELECT id FROM cloud_secret_metadata WHERE id = $1 AND "tenantId" = $2 AND status = 'active' LIMIT 1`, [
+        secretId,
+        tenantId,
+      ]);
+      if (!Array.isArray(rows) || !(Array.isArray(rows[0]) ? rows[0].length : rows.length))
+        throw new BadRequestException(`Secret binding is unavailable: ${logicalName}`);
+    }
   }
 }

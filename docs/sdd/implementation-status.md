@@ -4,95 +4,102 @@ Atualizado em 2026-08-27. Esta matriz é a fonte de verdade operacional dos 75 c
 
 ## Evidências comuns
 
-- `E-DB`: migrations PostgreSQL `1000`–`1400`, incluindo tenancy, billing, execution, marketplace, integridade e callbacks.
+- `E-DB`: migrations PostgreSQL `1000`–`1600`, incluindo tenancy, billing, execution, marketplace, integridade, callbacks, checkpoints de meter e lifecycle de dados.
 - `E-API`: módulos `src/server/api/{tenancy,billing,cloud,marketplace}` e endpoints REST v1 tenant-scoped.
-- `E-RUN`: `src/server/runner`, job contract compartilhado, claim `SKIP LOCKED`, lease, heartbeat, recovery e imagens separadas.
-- `E-TEST`: typecheck, build do runner e 18 testes cloud/runner/marketplace executados via `test:bounded`.
+- `E-RUN`: `src/server/runner`, job contract compartilhado, claim `SKIP LOCKED`, lease, heartbeat, recovery, runtime portátil trusted sem desktop/SQLite e imagens separadas.
+- `E-TEST`: typecheck e 32 testes cloud/runner/marketplace (127 assertions) executados via `test:bounded`.
 - `E-GATE`: `CLOUD_MULTI_TENANT_EXECUTION_ENABLED=false`; runner falha fechado, exceto modo `trusted-smoke` allowlisted.
 - `E-TENANCY-UNIT`: 6 testes focados cobrem matriz RBAC, resolução fail-closed, tenant ausente/desconhecido e bloqueio de secrets para `billing`.
 - `E-TENANCY-INT`: 3 testes SQLite integrados cobrem provisionamento pessoal idempotente, isolamento de projetos entre dois tenants, transições Free/Pro/cancelado, evento financeiro antigo, ledger segregado e reservas de concorrência.
 - `E-STRIPE-UNIT`: 4 testes cobrem persist-before-apply, duplicata processada, retry de duplicata falha, DLQ após limite e proibição de replay cross-tenant; o adapter valida raw body/assinatura e usa chaves de idempotência distintas por operação.
+- `E-ISOLATION-INT`: harness SQLite usa IDs conhecidos de outro tenant e comprova bloqueio/ausência em deployments, runs, event streams, artifacts, secrets e webhooks; projetos compartilhados preservam a exceção explícita por membership.
+- `E-USAGE-METER`: testes cobrem warning em 80%, critical no hard cap, reset mensal, payload Stripe Meter com identificador estável e checkpoint idempotente que remove eventos já exportados do cursor.
 - `E-SEC`: vault local persistente AES-256-GCM com escrita atômica e AAD, gestão tenant-scoped sem retorno de plaintext, token workload one-shot, OAuth state assinado/single-flight, BYOK probe sem persistência e egress HTTPS allowlisted.
-- `E-PG`: cadeia completa de 6 migrations aplicada em PostgreSQL 16 efêmero; migration `1400` teve rollback e reaplicação reais bem-sucedidos.
+- `E-PG`: cadeia completa de 8 migrations aplicada em PostgreSQL 16 efêmero; migrations `1400`, `1500` e `1600` tiveram rollback/reaplicação; integração prova claim exclusivo, terminal único, rejeição de schema incompatível, fairness, reconciliação auditada e lifecycle tenant-scoped.
 - `E-CALLBACK`: worker materializa runs terminais, usa lease/recovery, HMAC, proteção SSRF, retry exponencial, DLQ e replay tenant-scoped sem criar nova run.
 - `E-OBS`: compose validado para OTel Collector, Prometheus, Grafana e Loki com retenção; runner expõe métricas Prometheus.
+- `E-OPS`: kill switches tenant/deployment/artifact são auditados, bloqueiam criação e claim; role PostgreSQL do runner foi validada com acesso a `cloud_run` e negação real a `billing_customer`.
+- `E-PG-TENANCY-BILLING`: PostgreSQL 16 efêmero aplica `0000`–`1400`, prova ausência da tabela de meter, aplica somente `1500`, faz rollback/reapply; também prova corrida de último owner e limites atômicos de runs/triggers.
+- `E-HTTP-TENANCY`: aplicação Nest/Fastify real sobre PostgreSQL prova `401/403/404/200`, tenant suspenso, usuário em dois tenants, header tenant-scoped e payload incapaz de sobrescrever o tenant; logs redigem bearer token.
+- `E-CHAOS`: exercício DEV documentado em `docs/sdd/evidence/cloud-chaos-drill-2026-08-27.md`; 31 testes/95 assertions mais 6 testes PostgreSQL/23 assertions, com inspeção final sem processos ou containers órfãos.
+- `E-MARKETPLACE`: 18 testes focados/80 assertions cobrem transações, refund/dispute/payout/moderação, entitlement unificado, API/SDK/CLI, UI operacional e scripts de release; typecheck e build client passaram via `test:bounded`.
 
 | Card | Estado | Evidência atual / requisito para fechar |
 |---|---|---|
-| CLOUD-001 | implemented-needs-e2e | E-DB/E-API/E-TENANCY-INT; tenant pessoal é idempotente em integração, mas falta migration E2E PostgreSQL com base legada. |
-| CLOUD-002 | implemented-needs-e2e | E-TENANCY-UNIT; header explícito, tenant ativo e membership falham fechados; falta suite HTTP/REST completa. |
-| CLOUD-003 | implemented-needs-e2e | E-TENANCY-UNIT; matriz base e restrições de owner implementadas; faltam concorrência de último owner e matriz HTTP integral. |
-| CLOUD-004 | in-progress | E-TENANCY-INT prova isolamento positivo/negativo de projeto; auditoria de todos os caches/repositories legados permanece pendente. |
-| CLOUD-005 | in-progress | Contratos de identidade existem; switcher desktop e fluxo completo pendentes. |
-| CLOUD-006 | in-progress | E-TENANCY-UNIT/E-TENANCY-INT cobrem contexto e projetos; faltam streams, artifacts, secrets e marketplace no mesmo harness. |
-| CLOUD-010 | implemented-needs-e2e | E-DB/E-TENANCY-INT validam Free/Pro, cancelamento e rejeição de evento antigo; falta Stripe test mode. |
-| CLOUD-011 | implemented-needs-e2e | Checkout, customer idempotente, portal e RBAC existem; falta validação hospedada em Stripe test mode. |
-| CLOUD-012 | implemented-needs-e2e | E-STRIPE-UNIT cobre raw signature, inbox, ordering, retry, replay tenant-scoped e DLQ; reconciliador é agendado no lifecycle da API; falta Stripe test mode. |
-| CLOUD-013 | implemented-needs-e2e | Capability gate aplicado em webhooks/runs; falta cobertura de todos os canais. |
-| CLOUD-014 | implemented-needs-e2e | E-TENANCY-INT valida idempotência e agregação tenant/período; export do billing meter permanece pendente. |
-| CLOUD-015 | implemented-needs-e2e | Reserva serializa por advisory lock no PostgreSQL e integração valida hard limit/liberação; faltam corrida PostgreSQL real e alertas soft. |
-| CLOUD-020 | implemented-needs-e2e | Manifesto compartilhado; falta compatibilidade real com todos os pacotes. |
-| CLOUD-021 | in-progress | Snapshot/digest persistidos; gerador completo agente/agência pendente. |
-| CLOUD-022 | in-progress | Validation report persistido; SBOM/scanners e quarentena pendentes. |
-| CLOUD-023 | implemented-needs-e2e | Deployments/revisions persistidos e REST; falta Postgres E2E. |
-| CLOUD-024 | in-progress | Checks básicos de artifact/policy; bindings/Vault/model preflight pendentes. |
-| CLOUD-025 | implemented-needs-e2e | Activate/rollback/disable implementados; falta concorrência e kill-switch E2E. |
-| CLOUD-030 | implemented-needs-e2e | Endpoint/delivery/mapping persistidos. |
-| CLOUD-031 | implemented-needs-e2e | CRUD, disable, test e rotação tenant-scoped. |
-| CLOUD-032 | implemented-needs-e2e | Ingress persiste antes do `202`; falta carga e storage de payload grande. |
-| CLOUD-033 | implemented-needs-e2e | HMAC/timestamp/rotação; falta suite de replay concorrente. |
-| CLOUD-034 | implemented-needs-e2e | Mapper restrito e preview; falta schema engine completo. |
-| CLOUD-035 | implemented-needs-e2e | Preset Datadog dispara outbox real; falta E2E assinado na VPS. |
-| CLOUD-036 | implemented-needs-e2e | Idempotência endpoint+key transacional; retry operacional pendente. |
-| CLOUD-037 | implemented-needs-e2e | E-CALLBACK e SDK validam assinatura/replay; falta E2E HTTP com callback externo controlado. |
-| CLOUD-040 | implemented-needs-e2e | Run/attempt/event/outbox e state machine compartilhada. |
-| CLOUD-041 | implemented-needs-e2e | Porta de execução fail-closed e trusted-smoke; benchmark real pendente. |
-| CLOUD-042 | implemented-needs-e2e | Outbox PostgreSQL e claim `SKIP LOCKED`; falta teste real concorrente. |
-| CLOUD-043 | implemented-needs-e2e | Quota+run+outbox na mesma transação e claim CAS. |
-| CLOUD-044 | implemented-needs-e2e | Worker loop, lease, heartbeat, recovery e shutdown. |
-| CLOUD-045 | rejected-with-decision | Docker compartilhado não é sandbox multi-tenant; ADR/gate exige gVisor/Kata/Firecracker ou host dedicado. |
-| CLOUD-046 | in-progress | Job usa snapshot/digest, mas runtime real agente/agência ainda não foi desacoplado do desktop/SQLite. |
-| CLOUD-047 | in-progress | Cancel polling e deadline abortam a porta do runner com outcomes distintos; streaming durável e kill comprovado no provider real pendentes. |
-| CLOUD-048 | implemented-needs-e2e | Metadados persistidos e adapter local atômico com checksum/token tenant-bound; S3/MinIO, malware scan e retenção E2E pendentes. |
-| CLOUD-050 | implemented-needs-e2e | E-SEC: CRUD/rotação/revogação tenant-scoped e adapter local cifrado fora do banco; managed Vault/KMS e REST E2E pendentes. |
-| CLOUD-051 | implemented-needs-e2e | Bindings persistidos e resolução cruza tenant+revision+declaração; preflight PostgreSQL/Vault E2E pendente. |
-| CLOUD-052 | in-progress | E-SEC: token workload one-shot e resolução mínima; entrega pelo runner e cleanup no sandbox real pendentes. |
-| CLOUD-053 | in-progress | E-SEC: allowlist e probe BYOK sem persistir chave; model adapter real e usage/cost remoto pendentes. |
-| CLOUD-054 | in-progress | E-SEC: OAuth state assinado tenant-bound e refresh single-flight; persistência, callback e revogação por provider pendentes. |
-| CLOUD-055 | in-progress | E-SEC: HTTPS, credenciais, allowlist, IP privado/metadata e DNS bloqueados; proxy pinado, redirects e auditoria por revisão pendentes. |
-| CLOUD-060 | implemented-needs-e2e | Correlation ID propagado em delivery/run/job/events. |
-| CLOUD-061 | implemented-needs-e2e | E-OBS: stack e retenção configuradas, `/metrics` Prometheus no runner; dashboards/SLOs e smoke na VPS pendentes. |
-| CLOUD-062 | in-progress | Eventos/timeline consultáveis; redaction, traces e storage de logs pendentes. |
-| CLOUD-063 | in-progress | Kill-switch modelado e disable; console operacional pendente. |
-| CLOUD-064 | implemented-needs-e2e | E-CALLBACK: DLQ, retry limit, replay/discard tenant-scoped e provenance persistidos; falta caos PostgreSQL concorrente. |
-| CLOUD-065 | in-progress | Recovery de lease existe; reconciliador uso/sandbox pendente. |
-| CLOUD-066 | in-progress | Job agendado expira reservations e redige payloads conforme retenção; export/delete completo de tenant/artifacts pendente. |
-| CLOUD-067 | in-progress | Runbook/gates documentados; ensaios de caos pendentes. |
-| CLOUD-070 | implemented-needs-e2e | Listing version, minor units, moeda, digest, permissões e licença imutável persistidos; fluxo SQLite testado. |
-| CLOUD-071 | in-progress | Seller tenant-scoped, aceite e gate de publicação implementados; onboarding/capabilities Connect reais dependem de CLOUD-094. |
-| CLOUD-072 | implemented-needs-e2e | Fee policy versionada, snapshot e arredondamento/minimum cobertos por testes. |
-| CLOUD-073 | implemented-needs-e2e | Order, preço server-side e snapshot comercial idempotentes testados; Checkout Connect real pendente. |
-| CLOUD-074 | in-progress | Confirmação exactly-once e entitlement transacionais testados; webhook Stripe assinado real pendente. |
-| CLOUD-075 | implemented-needs-e2e | Sale/processor fee/refund/payout balanceados e compensatórios testados em SQLite; reconciliação Stripe/Postgres pendente. |
-| CLOUD-076 | in-progress | Saldo disponível e payout idempotente testados; execução/falha/reconciliação Connect pendentes. |
-| CLOUD-077 | implemented-needs-e2e | Refund/dispute idempotentes, ledger compensatório e revoke/suspend testados; evento Stripe real pendente. |
-| CLOUD-078 | in-progress | Entitlement service existe; enforcement em todo download/run pendente. |
-| CLOUD-079 | implemented-needs-e2e | Caso de moderação persistido; workflow/takedown operacional pendente. |
-| CLOUD-080 | implemented-needs-e2e | API de tenants e seletor persistido no console Cloud implementados; teste multi-window/E2E pendente. |
-| CLOUD-081 | in-progress | APIs/domínio parciais; UI e redirects Stripe pendentes. |
-| CLOUD-082 | in-progress | REST de deployment e inventário no console Cloud prontos; wizard preflight/secrets/test/rollback guiado pendente. |
-| CLOUD-083 | in-progress | REST e inventário de endpoints no console Cloud prontos; mapper preview/sample/delivery history UI pendentes. |
-| CLOUD-084 | in-progress | REST e inventário de runs no console Cloud prontos; streaming/timeline/cancel/retry UI pendentes. |
-| CLOUD-085 | implemented-needs-e2e | Emissão one-time, hash, scopes, expiry/revoke/last-used e tenant derivado da key testados; rate limit/audit E2E pendentes. |
-| CLOUD-086 | implemented-needs-e2e | Rotas públicas `/v1`, contrato e OpenAPI 3.1 versionados; envelope uniforme e exemplos executáveis DEV pendentes. |
-| CLOUD-087 | implemented-needs-e2e | SDK TS e CLI mínima cobrem create/get/cancel/wait, idempotência, erro tipado e assinatura; publicação semver e DEV real pendentes. |
+| CLOUD-001 | done | E-TENANCY-INT/E-PG-TENANCY-BILLING: tenant pessoal idempotente, migration incremental preservada, listagem por membership e FK impede apagar owner pessoal sem regra explícita. |
+| CLOUD-002 | done | E-HTTP-TENANCY prova tenant inexistente, suspenso, sem membership, usuário em dois tenants e payload sem autoridade sobre tenant. |
+| CLOUD-003 | done | E-TENANCY-UNIT cobre matriz positiva/negativa integral; E-PG-TENANCY-BILLING prova último owner concorrente; convite/aceite/remoção/papel persistem auditoria. |
+| CLOUD-004 | done | E-TENANCY-INT/E-ISOLATION-INT/E-HTTP-TENANCY cobrem IDs conhecidos, list/count/search e recursos persistidos; `shared` exige membership explícito. |
+| CLOUD-005 | done | Console exibe/persiste tenant ativo, injeta-o em toda chamada Cloud, recarrega ao alternar, falha sem token e logout limpa o contexto remoto. |
+| CLOUD-006 | done | Harness combinado cobre projetos, streams, artifacts, secrets, webhooks, marketplace, IDs enumerados e PostgreSQL; repositories tenant-scoped estão sob regressão. |
+| CLOUD-010 | done | E-DB/E-TENANCY-INT validam catálogo versionado Free/Pro, histórico, grace/cancelamento e suspensão deny-all; seed de planos é idempotente sob concorrência. |
+| CLOUD-011 | externally-blocked | Responsável: Produto Billing + Engenharia Stripe. Implementação interna de Checkout/Portal, metadata, customer idempotente e RBAC está pronta; gate: credenciais/Price de test mode e evidência de sessão hospedada vinculada ao tenant, repetição sem customer conflitante e retorno sem entitlement. |
+| CLOUD-012 | externally-blocked | Responsável: Engenharia Stripe. E-STRIPE-UNIT cobre assinatura raw, inbox, duplicata/out-of-order, retry/DLQ, replay e reconciliação; gate: endpoint test mode registrado e evidência de eventos Stripe reais assinados convergindo pelo provider event id. |
+| CLOUD-013 | done | Gates backend diretos protegem criação/ativação/trigger webhook e runs; cancelamento remove nova demanda sem cancelar run aceita e recursos históricos seguem consultáveis. |
+| CLOUD-014 | done | E-TENANCY-INT/E-USAGE-METER validam ledger imutável/idempotente, período do evento, correções rastreáveis, agregação e export/checkpoint de meter. |
+| CLOUD-015 | done | E-PG-TENANCY-BILLING prova concorrência atômica de runs e triggers mensais; endpoint/compute/budget bloqueiam antes da fila, stale expira e API expõe uso, alertas, limites e reset. |
+| CLOUD-020 | done | Schema v1 executável e contrato documentado; desconhecidos falham, defaults são restritivos e pacote local não vira cloud-compatible implicitamente. |
+| CLOUD-021 | done | Builder captura agente/agência, ordena steps, prompts, skills, tools e model requirements; canonicalização/digest/dependências/secrets são testados. |
+| CLOUD-022 | done | Pipeline persiste relatório, inventory/SBOM-lite e estados approved/rejected/quarantined; revisão manual exige motivo e gera auditoria. |
+| CLOUD-023 | done | Deployments/revisões imutáveis e REST tenant-scoped; runs fixam revision+digest e E-PG valida persistência. |
+| CLOUD-024 | done | Toda ativação e criação revalidam artifact, kill switch e bindings tenant-scoped; provider indisponível falha antes do model call. |
+| CLOUD-025 | done | Promotion/rollback serializam deployment, preservam histórico e geram auditoria; kill switch bloqueia API, webhook e claim. |
+| CLOUD-030 | done | Endpoint, delivery, mapping, retention e callback tenant-scoped persistidos; múltiplos endpoints e quota são cobertos pelo domínio. |
+| CLOUD-031 | done | CRUD, disable, preview e rotação one-shot tenant-scoped; ativação exige revision ativa e RBAC fica na borda REST. |
+| CLOUD-032 | done | Ingress limita payload no parser/API, persiste delivery antes do `202`, não executa inline e retenção é reconciliada por lifecycle. |
+| CLOUD-033 | done | Bearer forte com hash, rotação/overlap, comparação segura e idempotência por event id/digest; callback usa HMAC versionado. |
+| CLOUD-034 | done | Mapper versionado restringe paths/tamanho, separa input de mission e preview usa o mesmo transform da run. |
+| CLOUD-035 | externally-blocked | Owner: Platform/Ops. A Lilka não administra Datadog do cliente; gate: publicar API/runner trusted e provar com o teste do próprio endpoint que um payload compatível com o preset Datadog cria uma run e preserva o delivery link. Não exige conta ou credencial Datadog. |
+| CLOUD-036 | done | Constraint endpoint+key e transação garantem uma run; duplicata retorna original, poison vai a DLQ limitada e replay é auditável. |
+| CLOUD-037 | externally-blocked | Owner: Platform/Ops. Gate: endpoint externo controlado acessível no ambiente. Evidência: completed/failed/cancelled, retry, HMAC SDK e DLQ/replay passam HTTP E2E. E-CALLBACK cobre o domínio local. |
+| CLOUD-040 | done | State machine, provenance, digest/input ref, attempts, usage e terminal imutável cobertos por unitários e E-PG. |
+| CLOUD-041 | rejected-with-decision | ADR-001 rejeita seleção prematura de provider remoto no trusted beta; contrato continua substituível e nova avaliação é gate obrigatório do produto não confiável. |
+| CLOUD-042 | done | E-PG prova outbox/`SKIP LOCKED`, dois claimers, fairness e schema incompatível fail-closed; retry/DLQ são duráveis. |
+| CLOUD-043 | done | Entitlement, deployment, kill switch e quota são validados server-side; quota+run+outbox e idempotência são transacionais e testados. |
+| CLOUD-044 | done | E-PG e unitários provam lease exclusivo, heartbeat, stale recovery, cancel/deadline e terminalização única. |
+| CLOUD-045 | rejected-with-decision | ADR-001: Docker compartilhado não é sandbox multi-tenant; gate exige gVisor/Kata/Firecracker, provider comprovado ou host dedicado. |
+| CLOUD-046 | done | Runtime `portable-trusted` executa fixtures agent/agency, ordem, quality gates, capability preflight e usage sem desktop/SQLite; escopo unsafe permanece rejeitado pelo ADR-001. |
+| CLOUD-047 | done | Eventos aguardam persistência PostgreSQL, têm cursor/limit, sequência serializada, redaction e limites; cancel e timeout distintos são testados. |
+| CLOUD-048 | done | Runner grava blob antes de metadata `ready`; checksum, tamanho/MIME, token curto tenant-bound, cleanup e lifecycle são testados no adapter local trusted. |
+| CLOUD-050 | done | Adapter single-node cifra AES-GCM fora do banco; CRUD/rotação/revogação, metadados seguros, tenant boundary e auditoria estão implementados. Managed Vault é requisito apenas do produto unsafe/multi-node no ADR-002. |
+| CLOUD-051 | done | Bindings lógicos tenant-scoped são persistidos e resolvidos pelo runner; missing/revoked bloqueia preflight e rotação dispensa republicação. |
+| CLOUD-052 | externally-blocked | Owner: Sandbox Platform + Security. Gate: provider de isolamento aprovado no ADR-001. Evidência: workload token/bindings chegam somente à run correta, cleanup terminal e canary ausente de log/trace/callback/artifact. |
+| CLOUD-053 | externally-blocked | Owner: Model Integrations. Gate: credencial/provider/model reais em ambiente de teste. Evidência: inferência allowlisted, invalid key/rate limit e usage/cost tenant-scoped; probe/model adapter local já passam. |
+| CLOUD-054 | externally-blocked | Owner: Connector Integrations. Gate: registrar ao menos um OAuth app real. Evidência: callback tenant-bound, consent/scopes, refresh concorrente e revogação E2E; state/single-flight local já passam. |
+| CLOUD-055 | externally-blocked | Owner: Platform Security. Gate: proxy de egress externo do sandbox. Evidência: IP literal, redirect, DNS privado/rebinding e metadata bloqueados através do proxy, com allowlisted host funcional e auditoria. |
+| CLOUD-060 | done | Correlation ID interno é gerado e propagado em delivery/run/job/events/callback/audit; IDs externos ficam no payload e não substituem o interno; redaction compartilhada é coberta por E-CHAOS. |
+| CLOUD-061 | externally-blocked | Responsável: Ops/SRE; E-OBS entrega stack, retenção, métricas e queries locais, mas exige deploy na VPS, dashboards/alertas exercitados e synthetic run ponta a ponta antes do go-live. |
+| CLOUD-062 | done | Timeline paginada/cursor, isolamento de dois tenants, limites/truncamento e redaction de chaves/canary secrets em outcome/event/callback são cobertos por E-ISOLATION-INT, E-RUN e E-CHAOS. |
+| CLOUD-063 | externally-blocked | Responsável: Ops/SRE; E-OPS implementa ação tenant-scoped auditada e enforcement antes da fila/no claim; exige identidade break-glass, operação global e canário cronometrado na VPS. |
+| CLOUD-064 | done | E-CALLBACK/E-STRIPE-UNIT/E-CHAOS cobrem DLQs, reason taxonomy, limite, replay/discard tenant-scoped, poison sem loop e ausência de duplicação de run/payment/usage. |
+| CLOUD-065 | done | E-PG prova reconciliação idempotente de usage e reservation terminal, com correção auditada e flag de alerta financeiro; lease stale converge e sandbox externo é vedado por ADR-001. |
+| CLOUD-066 | done | Migration `1600`, job agendado e E-PG cobrem retenção, export tenant-isolado sem secrets, exclusão verificável de dados/blobs/vault, preservação financeira/audit e bloqueio por legal hold. |
+| CLOUD-067 | done | E-CHAOS cobre worker/lease, fila/DLQ, Stripe atrasado, Vault/token, provider timeout, budget, callback, tempos medidos e ausência de órfãos; staging permanece gate de promoção CLOUD-096. |
+| CLOUD-070 | done | Listing/version, minor units, moeda, digest, permissões e licença são imutáveis e cobertos por E-MARKETPLACE. |
+| CLOUD-071 | externally-blocked | Seller tenant-scoped, aceite e gate de publicação estão implementados; Payments/Finance deve fornecer capabilities Connect test e decisão regional no gate `stripe-marketplace`. |
+| CLOUD-072 | done | Fee policy versionada, snapshot, arredondamento e minimum são cobertos por E-MARKETPLACE. |
+| CLOUD-073 | externally-blocked | Order, preço server-side e snapshot comercial idempotentes estão testados; Checkout Connect real exige `signedCheckoutWebhook` no gate `stripe-marketplace`. |
+| CLOUD-074 | externally-blocked | Confirmação exactly-once e entitlement são transacionais; falta evidência de webhook Stripe assinado no gate `stripe-marketplace`. |
+| CLOUD-075 | done | Sale, processor fee, refund e payout produzem lançamentos balanceados/compensatórios cobertos por E-MARKETPLACE. |
+| CLOUD-076 | externally-blocked | Reserva, payout idempotente, sucesso e falha compensatória estão testados; Connect e reconciliação reais exigem evidência no gate `stripe-marketplace`. |
+| CLOUD-077 | done | Refund/dispute são idempotentes; revoke/suspend e dispute ganho reativam entitlement e ledger reverso em E-MARKETPLACE. |
+| CLOUD-078 | done | Entitlement tenant-scoped é revalidado em download, criação/ativação de revisão e toda run por ref/version/digest. |
+| CLOUD-079 | done | Report, takedown, appeal e reinstatement persistem evidência, aplicam estados terminais e bloqueiam acesso. |
+| CLOUD-080 | done | API de tenants, seletor persistido e sincronização multi-window do tenant ativo estão implementados e testados. |
+| CLOUD-081 | externally-blocked | UI de plano, usage/custo, checkout e portal está implementada; redirects e retorno reais dependem da conta Stripe no gate `stripe-marketplace`. |
+| CLOUD-082 | done | Wizard cria deployment/revisão por digest e bindings, ativa, testa e executa rollback; erros preservam código/correlation ID. |
+| CLOUD-083 | done | Wizard Datadog cria endpoint, revela secret uma vez, oferece preview, rotação, disable e histórico sem payload bruto. |
+| CLOUD-084 | done | Lista e detalhe de runs cobrem polling terminal, cancel/retry, timeline, attempts, artifacts, usage e custo estimado. |
+| CLOUD-085 | done | API keys one-time tenant-scoped têm hash, scopes, expiry, revoke e last-used; REST deriva o tenant exclusivamente da key. |
+| CLOUD-086 | done | REST `/v1`, OpenAPI 3.1 e filtro global entregam envelope estável com code/message/correlationId. |
+| CLOUD-087 | done | Pacote SDK semver e CLI cobrem create/get/cancel/wait, idempotência, erros tipados e verificação de assinatura. |
 | CLOUD-090 | rejected-with-decision | E-GATE: produção não confiável bloqueada até isolamento superior aprovado. |
-| CLOUD-091 | externally-blocked | Suite interna ganhou tenant/API-key, replay/callback e workflow bounded+audit+SBOM; responsável Security independente ainda deve executar pentest e emitir relatório sem blocker crítico. |
+| CLOUD-091 | externally-blocked | Suite interna ganhou tenant/API-key, entitlement unificado, replay/callback e workflow bounded+audit+SBOM; gate machine-readable exige pentest, decisão de isolamento e zero crítico. |
 | CLOUD-092 | externally-blocked | Responsável: Jurídico/DPO; requer política aprovada e matriz de retenção por região. |
 | CLOUD-093 | externally-blocked | Responsável: Jurídico; requer termos cloud/marketplace/licenças aprovados. |
 | CLOUD-094 | externally-blocked | Responsável: Fiscal/contábil; requer validação regional Stripe Billing+Connect e emissão fiscal. |
-| CLOUD-095 | in-progress | Topologia, runbook e matriz de retenção draft definidos; backup/restore real e RPO/RTO ensaiados pendentes. |
-| CLOUD-096 | in-progress | Imagens API/runner, compose hardened e CI de testes/audit/SBOM implementados; promoção por digest, canário e rollback ensaiado pendentes. |
+| CLOUD-095 | externally-blocked | Script valida hash/listagem, recusa DB ativa/ambígua e restaura fail-closed com JSON cronometrado; SRE deve fornecer backup/alvo isolado e RPO/RTO no gate `restore-drill`. |
+| CLOUD-096 | externally-blocked | CI, audit/SBOM e canary público exigem terminal success e evidência cronometrada; Platform/SRE deve promover o digest e ensaiar rollback no gate `staging-rollout`. |
 | CLOUD-097 | externally-blocked | Responsável: Produto/Ops; requer 3 design partners e todos os gates críticos anteriores. |
 
 ## Gate atual de lançamento

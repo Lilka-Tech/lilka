@@ -4,6 +4,8 @@ import { CloudExecutionSchema1730000001100 } from './migrations/1730000001100-Cl
 import { CloudTenancyBilling1730000001200 } from './migrations/1730000001200-CloudTenancyBilling';
 import { PaidMarketplaceSchema1730000001300 } from './migrations/1730000001300-PaidMarketplaceSchema';
 import { CloudIntegrityAndCallbacks1730000001400 } from './migrations/1730000001400-CloudIntegrityAndCallbacks';
+import { BillingUsageMeterExport1730000001500 } from './migrations/1730000001500-BillingUsageMeterExport';
+import { CloudDataLifecycle1730000001600 } from './migrations/1730000001600-CloudDataLifecycle';
 
 export const API_MIGRATIONS = [
   InitialApiSchema1730000000000,
@@ -12,4 +14,6 @@ export const API_MIGRATIONS = [
   CloudTenancyBilling1730000001200,
   PaidMarketplaceSchema1730000001300,
   CloudIntegrityAndCallbacks1730000001400,
+  BillingUsageMeterExport1730000001500,
+  CloudDataLifecycle1730000001600,
 ];

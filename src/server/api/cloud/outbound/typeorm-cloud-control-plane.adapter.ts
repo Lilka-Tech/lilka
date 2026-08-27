@@ -8,6 +8,7 @@ import { CLOUD_JOB_SCHEMA_VERSION } from '@/server/shared/cloud/cloud-job.contra
 import { CloudRunDispatcher, type CloudRunRequest, DeploymentRevisionReader, TenantLimitReader } from '../domain/cloud-ports';
 import { CloudDeploymentEntity, CloudDeploymentRevisionEntity, CloudRunEntity, CloudRunOutboxEntity } from '../domain/entities/cloud-execution.entity';
 import { WebhookEndpointEntity } from '../domain/entities/webhook-endpoint.entity';
+import { CloudKillSwitchService } from '../domain/services/cloud-kill-switch.service';
 
 @Injectable()
 export class TypeOrmDeploymentRevisionReader extends DeploymentRevisionReader {
@@ -49,6 +50,7 @@ export class TypeOrmCloudRunDispatcher extends CloudRunDispatcher {
     @InjectRepository(CloudDeploymentRevisionEntity) private readonly revisions: Repository<CloudDeploymentRevisionEntity>,
     @InjectRepository(CloudDeploymentEntity) private readonly deployments: Repository<CloudDeploymentEntity>,
     @InjectRepository(CloudRunEntity) private readonly runs: Repository<CloudRunEntity>,
+    private readonly killSwitches: CloudKillSwitchService,
   ) {
     super();
   }
@@ -66,7 +68,18 @@ export class TypeOrmCloudRunDispatcher extends CloudRunDispatcher {
       status: 'active',
     });
     if (!deployment) throw new BadRequestException('Deployment revision is not active');
+    const blocked = await this.dataSource.query(
+      `SELECT 1 FROM cloud_artifact a WHERE a.digest = $3 AND (a.status <> 'approved' OR a."suspendedAt" IS NOT NULL)
+       UNION ALL SELECT 1 FROM cloud_kill_switch k WHERE k."liftedAt" IS NULL AND (k."expiresAt" IS NULL OR k."expiresAt" > now())
+         AND ((k."scopeType" = 'tenant' AND k."scopeId" = $1) OR (k."scopeType" = 'deployment' AND k."scopeId" = $2)
+           OR (k."scopeType" = 'artifact' AND k."scopeId" = $3)) LIMIT 1`,
+      [request.tenantId, deployment.id, revision.artifactDigest],
+    );
+    if (Array.isArray(blocked) && (Array.isArray(blocked[0]) ? blocked[0].length : blocked.length))
+      throw new BadRequestException('Cloud execution is blocked by artifact policy or kill switch');
+    await this.killSwitches.assertExecutionAllowed({ tenantId: request.tenantId, deploymentId: deployment.id, artifactDigest: revision.artifactDigest });
 
+    await this.quota.reserveWebhookTrigger(request.tenantId, request.deliveryId);
     await this.quota.reserveCloudRun(request.tenantId, idempotencyKey);
     try {
       const runId = randomUUID();

@@ -114,6 +114,7 @@ export class TypeOrmProjectRepository extends ProjectRepository {
     tokenHash: string,
     userId: string,
     now: Date,
+    tenantId?: string,
   ): Promise<{ status: 'joined'; project: ProjectEntity } | { status: 'already-member'; project: ProjectEntity } | { status: 'invalid' }> {
     return this.projectRepo.manager.transaction(async (manager) => {
       const inviteRepository = manager.getRepository(ProjectInviteEntity);
@@ -127,7 +128,7 @@ export class TypeOrmProjectRepository extends ProjectRepository {
       if (!invite || invite.revokedAt || invite.expiresAt <= now) return { status: 'invalid' as const };
 
       const project = await projectRepository.findOne({ where: { id: invite.projectId } });
-      if (!project || project.visibility !== 'shared') return { status: 'invalid' as const };
+      if (!project || project.visibility !== 'shared' || (tenantId && project.tenantId !== tenantId)) return { status: 'invalid' as const };
       const existing = await memberRepository.findOne({ where: { projectId: project.id, userId } });
       if (existing) return { status: 'already-member' as const, project };
       const inserted = await memberRepository

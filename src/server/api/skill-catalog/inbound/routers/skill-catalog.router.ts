@@ -17,6 +17,7 @@ import {
 } from '../dtos/skill-catalog.dto';
 import { toSkillCatalogDownloadOutput, toSkillCatalogListingOutput } from '../formatters/skill-catalog-response.formatter';
 import { toPublishSkillCommand } from '../mappers/skill-catalog-command.mapper';
+import { CurrentTenantContract } from '../../../tenancy/domain/contracts/current-tenant.contract';
 
 @Router()
 export class SkillCatalogRouter {
@@ -27,6 +28,7 @@ export class SkillCatalogRouter {
     private readonly publishUseCase: PublishSkillUseCase,
     private readonly downloadUseCase: DownloadSkillUseCase,
     private readonly currentApiUser: CurrentApiUserContract,
+    private readonly currentTenant: CurrentTenantContract,
   ) {}
 
   @Query({ input: SearchSkillsInputSchema, output: SkillCatalogListingOutputSchema.array() })
@@ -47,6 +49,7 @@ export class SkillCatalogRouter {
   async downloadSkill(@Ctx() ctx: MarketplaceContextData, @Input() input: DownloadSkillInput) {
     this.logger.info(`Downloading skill ref="${input.ref}"`);
     const userId = await this.currentApiUser.optionalUserId(ctx);
-    return toSkillCatalogDownloadOutput(await this.downloadUseCase.execute(input.ref, userId));
+    const tenantId = userId ? (await this.currentTenant.require(ctx)).tenantId : null;
+    return toSkillCatalogDownloadOutput(await this.downloadUseCase.execute(input.ref, userId, tenantId));
   }
 }

@@ -51,7 +51,9 @@ const createApiLinks = () => [
         return {};
       }
       const token = await _getAccessToken?.();
-      return token ? { authorization: `Bearer ${token}` } : {};
+      let tenantId: string | null = null;
+      try { tenantId = localStorage.getItem('lilka:active-tenant-id'); } catch { /* server/test */ }
+      return { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(tenantId ? { 'x-lilka-tenant-id': tenantId } : {}) };
     },
   }),
 ];

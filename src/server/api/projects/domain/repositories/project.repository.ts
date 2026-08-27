@@ -23,5 +23,6 @@ export abstract class ProjectRepository {
     tokenHash: string,
     userId: string,
     now: Date,
+    tenantId?: string,
   ): Promise<{ status: 'joined'; project: ProjectEntity } | { status: 'already-member'; project: ProjectEntity } | { status: 'invalid' }>;
 }

@@ -31,6 +31,12 @@ export class WebhookEndpointService {
     return this.endpoints.find({ where: { tenantId }, order: { createdAt: 'DESC' } });
   }
 
+  async history(tenantId: string, endpointId: string, limit = 50) {
+    await this.requireEndpoint(tenantId, endpointId);
+    const deliveries = await this.deliveries.find({ where: { tenantId, endpointId }, order: { createdAt: 'DESC' }, take: Math.min(Math.max(limit, 1), 100) });
+    return deliveries.map(({ payload: _payload, ...delivery }) => delivery);
+  }
+
   async update(
     tenantId: string,
     id: string,
@@ -98,6 +104,9 @@ export class WebhookEndpointService {
     payload: Record<string, unknown>,
     externalEventId?: string,
   ): Promise<{ deliveryId: string; runId: string; correlationId: string; duplicate: boolean }> {
+    const payloadBytes = Buffer.byteLength(JSON.stringify(payload));
+    const maxPayloadBytes = Number(process.env.CLOUD_WEBHOOK_MAX_PAYLOAD_BYTES ?? 262_144);
+    if (payloadBytes > maxPayloadBytes) throw new BadRequestException(`Webhook payload exceeds ${maxPayloadBytes} bytes`);
     const endpoint = await this.endpoints.findOneBy({ publicId, status: 'active' });
     if (!endpoint || endpoint.deletedAt) throw new NotFoundException('Webhook endpoint not found');
     const previousValid = Boolean(

@@ -22,13 +22,16 @@ import { WebhookEndpointEntity } from './domain/entities/webhook-endpoint.entity
 import { ByokModelService } from './domain/services/byok-model.service';
 import { CallbackService } from './domain/services/callback.service';
 import { CallbackWorkerService } from './domain/services/callback-worker.service';
+import { CloudArtifactPublishingService } from './domain/services/cloud-artifact-publishing.service';
+import { CloudDataLifecycleService } from './domain/services/cloud-data-lifecycle.service';
+import { CloudKillSwitchService } from './domain/services/cloud-kill-switch.service';
 import { CloudMaintenanceWorkerService } from './domain/services/cloud-maintenance-worker.service';
 import { CloudOperationsService } from './domain/services/cloud-operations.service';
 import { EgressPolicyService } from './domain/services/egress-policy.service';
 import { PayloadMapperService } from './domain/services/payload-mapper.service';
 import { CloudRedactionService } from './domain/services/redaction.service';
 import { SecretManagementService } from './domain/services/secret-management.service';
-import { EncryptedEnvironmentVault, SecretVaultPort, WorkloadSecretBroker } from './domain/services/secret-vault.service';
+import { createConfiguredSecretVault, SecretVaultPort, WorkloadSecretBroker } from './domain/services/secret-vault.service';
 import { WebhookEndpointService } from './domain/services/webhook-endpoint.service';
 import { WebhookSecurityService } from './domain/services/webhook-security.service';
 import { TypeOrmCloudControlPlaneService } from './domain/typeorm-cloud-control-plane.service';
@@ -73,6 +76,9 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
     CallbackService,
     CallbackWorkerService,
     CloudMaintenanceWorkerService,
+    CloudArtifactPublishingService,
+    CloudKillSwitchService,
+    CloudDataLifecycleService,
     CloudOperationsService,
     CloudRedactionService,
     WorkloadSecretBroker,
@@ -81,7 +87,7 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
     ByokModelService,
     RestTenantContextService,
     TypeOrmCloudControlPlaneService,
-    { provide: SecretVaultPort, useClass: EncryptedEnvironmentVault },
+    { provide: SecretVaultPort, useFactory: createConfiguredSecretVault },
     { provide: CloudRunDispatcher, useClass: TypeOrmCloudRunDispatcher },
     { provide: DeploymentRevisionReader, useClass: TypeOrmDeploymentRevisionReader },
     { provide: TenantLimitReader, useClass: BillingTenantLimitReader },

@@ -60,6 +60,8 @@
 
 **Dependências:** CLOUD-033, CLOUD-034, CLOUD-043.
 
+**Limite de responsabilidade:** a Lilka recebe e processa o webhook, mas não cria nem administra monitores na conta Datadog do cliente. O aceite pode ser comprovado pelo teste do endpoint com um payload compatível com o preset; não depende de credencial ou conta Datadog externa.
+
 ## CLOUD-036 — Idempotência e política de retry do trigger
 
 **Resultado:** um evento lógico cria no máximo uma run, mesmo com retries concorrentes.

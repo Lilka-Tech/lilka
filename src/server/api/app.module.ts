@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
@@ -15,6 +16,8 @@ import { BillingModule } from './billing/billing.module';
 import { MarketplaceModule } from './marketplace/marketplace.module';
 import { MarketplaceTrpcContext } from './users/inbound/middlewares/marketplace-trpc.context';
 import { UsersModule } from './users/users.module';
+import { PublicApiExceptionFilter } from './shared/public-api-exception.filter';
+import { ApiHealthController } from './shared/api-health.controller';
 
 requireApiAuthSecrets();
 
@@ -49,6 +52,7 @@ const LogModule = LoggerModule.forRoot({
     BillingModule,
     MarketplaceModule,
   ],
-  providers: [MarketplaceTrpcContext],
+  controllers: [ApiHealthController],
+  providers: [MarketplaceTrpcContext, { provide: APP_FILTER, useClass: PublicApiExceptionFilter }],
 })
 export class AppModule {}

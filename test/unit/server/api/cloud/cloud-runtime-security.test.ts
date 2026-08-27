@@ -2,9 +2,11 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import type { DataSource } from 'typeorm';
 import { CloudOauthStateService } from '@/server/api/cloud/domain/services/oauth-state.service';
 import { EncryptedFileVault } from '@/server/api/cloud/domain/services/secret-vault.service';
 import { LocalCloudArtifactStore } from '@/server/api/cloud/outbound/local-cloud-artifact.store';
+import { LocalRunnerArtifactPublisher } from '@/server/runner/outbound/local-runner-artifact.publisher';
 
 const temporary: string[] = [];
 afterEach(async () => {
@@ -52,5 +54,37 @@ describe('persistent cloud secret and OAuth boundaries', () => {
     expect(new TextDecoder().decode(await store.download(token, 'tenant:a'))).toBe('report');
     expect(store.download(token, 'tenant:b')).rejects.toThrow('Invalid artifact download token');
     expect(() => store.sign(stored.objectKey, 'tenant:b')).toThrow('does not belong');
+  });
+
+  test('runner publishes blobs before exposing ready metadata', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'lilka-runner-artifact-test-'));
+    temporary.push(root);
+    const store = new LocalCloudArtifactStore(root, Buffer.alloc(32, 5));
+    const statements: unknown[][] = [];
+    const database = {
+      query: async (_sql: string, parameters: unknown[]) => {
+        statements.push(parameters);
+        return [];
+      },
+    } as unknown as DataSource;
+    const publisher = new LocalRunnerArtifactPublisher(database, store);
+    const published = await publisher.publish(
+      {
+        schemaVersion: 1,
+        runId: 'run:1',
+        tenantId: 'tenant:a',
+        deploymentRevisionId: 'revision:1',
+        artifactDigest: 'sha256:a',
+        inputRef: 'inline:test',
+        workloadSecretTokenRef: null,
+        limits: { deadline: new Date(Date.now() + 1000).toISOString(), durationMs: 1000, memoryMiB: 1, cpuMillis: 1, allowedHosts: [] },
+        priority: 0,
+        correlationId: 'correlation:1',
+      },
+      [{ name: 'result.json', mimeType: 'application/json', bytes: new TextEncoder().encode('{}') }],
+    );
+    expect(published[0]).toMatchObject({ name: 'result.json', size: 2 });
+    expect(statements).toHaveLength(1);
+    expect(statements[0]).toContain('result.json');
   });
 });

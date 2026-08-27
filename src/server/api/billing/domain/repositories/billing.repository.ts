@@ -3,6 +3,7 @@ import type { BillingPlanEntity } from '../entities/billing-plan.entity';
 import type { BillingSubscriptionEntity, SubscriptionStatus } from '../entities/billing-subscription.entity';
 import type { UsageMetric } from '../entities/usage-event.entity';
 import type { BillingEventEntity } from '../entities/billing-event.entity';
+import type { UsageEventEntity } from '../entities/usage-event.entity';
 export abstract class BillingRepository {
   abstract findCustomer(tenantId: string): Promise<BillingCustomerEntity | null>;
   abstract saveCustomer(input: Partial<BillingCustomerEntity>): Promise<BillingCustomerEntity>;
@@ -15,5 +16,8 @@ export abstract class BillingRepository {
   abstract recordUsage(input: { idempotencyKey: string; tenantId: string; runId?: string; metric: UsageMetric; quantity: number; costCents?: number; occurredAt: Date; correctionOfId?: string; metadata?: Record<string, unknown> }): Promise<'created' | 'duplicate'>;
   abstract aggregateUsage(tenantId: string, from: Date, to: Date): Promise<Record<string, number>>;
   abstract reserveRun(tenantId: string, idempotencyKey: string, limit: number, ttlMs: number): Promise<{ id: string; expiresAt: Date }>;
+  abstract reserveTrigger(tenantId: string, idempotencyKey: string, limit: number, occurredAt: Date): Promise<'created' | 'duplicate'>;
   abstract releaseRun(idempotencyKey: string): Promise<void>;
+  abstract listUnexportedUsage(limit: number): Promise<UsageEventEntity[]>;
+  abstract markUsageExported(usageEventId: string, providerEventId: string): Promise<void>;
 }

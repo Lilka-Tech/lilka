@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "gates": [
+    { "id": "stripe-marketplace", "card": "CLOUD-071/073/074/076/081", "status": "blocked", "owner": "Payments/Finance", "requiredEvidence": ["connectTestAccountCapabilities", "signedCheckoutWebhook", "refundDisputePayoutReconciliation", "supportedCountryDecision"] },
+    { "id": "security-isolation", "card": "CLOUD-091", "status": "blocked", "owner": "Security independente", "requiredEvidence": ["pentestReport", "isolationDecision", "zeroCriticalFindings"] },
+    { "id": "privacy-dpa", "card": "CLOUD-092", "status": "blocked", "owner": "Juridico/DPO", "requiredEvidence": ["approvedPrivacyPolicy", "approvedDpa", "retentionAndDeletionDrill"] },
+    { "id": "marketplace-terms", "card": "CLOUD-093", "status": "blocked", "owner": "Juridico", "requiredEvidence": ["approvedTermsVersion", "licenseVersion", "reconsentPlan"] },
+    { "id": "fiscal-connect", "card": "CLOUD-094", "status": "blocked", "owner": "Fiscal/contabil", "requiredEvidence": ["countryMatrix", "chargeTypeDecision", "taxAndInvoiceOpinion"] },
+    { "id": "restore-drill", "card": "CLOUD-095", "status": "blocked", "owner": "Ops/SRE", "requiredEvidence": ["backupArtifact", "restoreEvidenceJson", "measuredRpoRto"] },
+    { "id": "staging-rollout", "card": "CLOUD-096", "status": "blocked", "owner": "Platform/SRE", "requiredEvidence": ["promotedDigest", "canaryEvidenceJson", "rollbackRecord"] },
+    { "id": "private-beta", "card": "CLOUD-097", "status": "blocked", "owner": "Produto/Ops", "requiredEvidence": ["threeNamedDesignPartners", "incidentOwners", "goNoGoRecord"] }
+  ]
+}

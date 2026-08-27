@@ -4,6 +4,7 @@ import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/cata
 import { assertCatalogDownloadAllowed } from '@/server/shared/marketplace/policies/catalog-download-access.policy';
 import type { AgencyCatalogEntryEntity } from '../entities/agency-catalog-entry.entity';
 import { AgencyCatalogRepository } from '../repositories/agency-catalog.repository';
+import { MarketplaceService } from '../../../marketplace/domain/services/marketplace.service';
 
 @Injectable()
 export class DownloadAgencyUseCase {
@@ -12,13 +13,15 @@ export class DownloadAgencyUseCase {
     private readonly logger: PinoLogger,
     private readonly repository: AgencyCatalogRepository,
     private readonly catalogPublishing: CatalogArtifactStore,
+    private readonly marketplace: MarketplaceService,
   ) {}
 
-  async execute(id: string, userId: string | null): Promise<AgencyCatalogEntryEntity> {
+  async execute(id: string, userId: string | null, tenantId: string | null = null): Promise<AgencyCatalogEntryEntity> {
     this.logger.info(`Downloading agency id=${id}`);
     const entry = await this.repository.findById(id);
     if (!entry) throw new NotFoundException('Entry not found');
-    const hasEntitlement = await this.catalogPublishing.hasEntitlement(entry.ref, userId);
+    const marketplaceEntitlement = tenantId ? await this.marketplace.requireArtifactAccess(tenantId, { ref: entry.ref, version: entry.version }) : false;
+    const hasEntitlement = marketplaceEntitlement || await this.catalogPublishing.hasEntitlement(entry.ref, userId);
     assertCatalogDownloadAllowed({ publisherId: entry.publisherId, status: entry.status, price: entry.price, userId, hasEntitlement });
     const artifact = entry.artifactId
       ? await this.catalogPublishing.findArtifactById(entry.artifactId)

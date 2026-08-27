@@ -10,9 +10,9 @@ export class DeleteProjectUseCase {
     private readonly repository: ProjectRepository,
   ) {}
 
-  async execute(userId: string, projectId: string): Promise<void> {
+  async execute(userId: string, projectId: string, tenantId?: string): Promise<void> {
     this.logger.info(`Deleting project id=${projectId}`);
-    const project = await this.repository.findById(projectId);
+    const project = await this.repository.findById(projectId, tenantId);
     if (!project) throw new NotFoundException('Project not found');
     if (project.ownerId !== userId) throw new ForbiddenException('Only the owner can delete a project');
     await this.repository.delete(projectId);

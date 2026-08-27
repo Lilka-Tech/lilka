@@ -3,9 +3,22 @@ import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-p
 import { PayloadMapperService } from '@/server/api/cloud/domain/services/payload-mapper.service';
 import { CloudRedactionService } from '@/server/api/cloud/domain/services/redaction.service';
 import { EncryptedEnvironmentVault, WorkloadSecretBroker } from '@/server/api/cloud/domain/services/secret-vault.service';
+import { WebhookEndpointService } from '@/server/api/cloud/domain/services/webhook-endpoint.service';
 import { WebhookSecurityService } from '@/server/api/cloud/domain/services/webhook-security.service';
 
 describe('cloud webhook security', () => {
+  it('rejects oversized ingress before endpoint lookup or dispatch', async () => {
+    const previous = process.env.CLOUD_WEBHOOK_MAX_PAYLOAD_BYTES;
+    process.env.CLOUD_WEBHOOK_MAX_PAYLOAD_BYTES = '8';
+    const endpoints = {
+      findOneBy: async () => {
+        throw new Error('must not query');
+      },
+    };
+    const service = new WebhookEndpointService(endpoints as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    await expect(service.ingest('public', 'secret', { body: 'payload-too-large' })).rejects.toThrow('exceeds 8 bytes');
+    process.env.CLOUD_WEBHOOK_MAX_PAYLOAD_BYTES = previous;
+  });
   const security = new WebhookSecurityService();
 
   it('hashes secrets and verifies signed recent payloads', () => {

@@ -31,17 +31,55 @@ export class TypeOrmRunnerJobRepository extends RunnerJobRepository {
 
   async claimNext(runnerId: string, leaseMs: number): Promise<ClaimedCloudJob | null> {
     return this.dataSource.transaction(async (manager) => {
+      const incompatibleResult = await manager.query(
+        `WITH rejected AS (
+           UPDATE cloud_run_outbox SET "deadLetteredAt" = now()
+            WHERE "deadLetteredAt" IS NULL AND "schemaVersion" <> $1
+            RETURNING "runId", "schemaVersion"
+         )
+         UPDATE cloud_run r SET status = 'failed', outcome = jsonb_build_object('code','JOB_SCHEMA_INCOMPATIBLE','schemaVersion',rejected."schemaVersion"), "terminalAt" = now()
+          FROM rejected WHERE r.id = rejected."runId" AND r.status = 'queued'
+         RETURNING r.id AS "runId", rejected."schemaVersion"`,
+        [CLOUD_JOB_SCHEMA_VERSION],
+      );
+      const incompatible = unwrapRows<{ runId: string; schemaVersion: number }>(incompatibleResult);
+      for (const rejected of incompatible)
+        await this.appendEvent(manager, rejected.runId, 'failed', { code: 'JOB_SCHEMA_INCOMPATIBLE', schemaVersion: rejected.schemaVersion });
       const rows = (await manager.query(
-        `SELECT o.id AS "outboxId", r.id AS "runId", r."tenantId", r."deploymentRevisionId", r."artifactDigest",
+        `WITH ranked AS MATERIALIZED (
+           SELECT o2.id,
+                  row_number() OVER (PARTITION BY o2."tenantId" ORDER BY o2.priority DESC, o2."availableAt" ASC) AS tenant_rank,
+                  COALESCE((SELECT MAX(a."startedAt") FROM cloud_run_attempt a JOIN cloud_run rr ON rr.id = a."runId" WHERE rr."tenantId" = o2."tenantId"), to_timestamp(0)) AS last_claimed
+             FROM cloud_run_outbox o2 JOIN cloud_run r2 ON r2.id = o2."runId"
+            WHERE r2.status = 'queued' AND o2."deadLetteredAt" IS NULL AND o2."availableAt" <= now() AND o2."schemaVersion" = $1
+         )
+         SELECT o.id AS "outboxId", r.id AS "runId", r."tenantId", r."deploymentRevisionId", r."artifactDigest",
                 r."inputRef", r.trigger, o.priority, rev.policy,
                 COALESCE((SELECT MAX(a.number) FROM cloud_run_attempt a WHERE a."runId" = r.id), 0) + 1 AS "attemptNumber"
            FROM cloud_run_outbox o
            JOIN cloud_run r ON r.id = o."runId"
            JOIN cloud_deployment_revision rev ON rev.id = r."deploymentRevisionId"
+           JOIN ranked candidate ON candidate.id = o.id AND candidate.tenant_rank = 1
           WHERE r.status = 'queued' AND o."deadLetteredAt" IS NULL AND o."availableAt" <= now()
-          ORDER BY o.priority DESC, o."availableAt" ASC
+            AND NOT EXISTS (
+              SELECT 1 FROM cloud_kill_switch k
+               WHERE k."liftedAt" IS NULL AND (k."expiresAt" IS NULL OR k."expiresAt" > now())
+                 AND ((k."scopeType" = 'global' AND k."scopeId" = 'cloud-execution')
+                   OR (k."scopeType" = 'tenant' AND k."scopeId" = r."tenantId"::text)
+                   OR (k."scopeType" = 'deployment' AND k."scopeId" = r."deploymentId"::text)
+                   OR (k."scopeType" = 'artifact' AND k."scopeId" = r."artifactDigest"))
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM cloud_kill_switch k
+               WHERE k."liftedAt" IS NULL AND (k."expiresAt" IS NULL OR k."expiresAt" > now())
+                 AND ((k."scopeType" = 'tenant' AND k."scopeId" = r."tenantId"::text)
+                   OR (k."scopeType" = 'deployment' AND k."scopeId" = r."deploymentId"::text)
+                   OR (k."scopeType" = 'artifact' AND k."scopeId" = r."artifactDigest"))
+            )
+          ORDER BY candidate.last_claimed ASC, o.priority DESC, o."availableAt" ASC
           FOR UPDATE OF o SKIP LOCKED
           LIMIT 1`,
+        [CLOUD_JOB_SCHEMA_VERSION],
       )) as ClaimRow[];
       const row = rows[0];
       if (!row) return null;
@@ -161,4 +199,9 @@ export class TypeOrmRunnerJobRepository extends RunnerJobRepository {
       [randomUUID(), runId, type, JSON.stringify(payload)],
     );
   }
+}
+
+function unwrapRows<T>(result: unknown): T[] {
+  if (!Array.isArray(result)) return [];
+  return Array.isArray(result[0]) ? (result[0] as T[]) : (result as T[]);
 }

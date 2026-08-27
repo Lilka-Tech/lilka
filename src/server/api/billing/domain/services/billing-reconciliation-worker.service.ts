@@ -1,12 +1,13 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { StripeEventService } from './stripe-event.service';
+import { UsageMeterExportService } from './usage-meter-export.service';
 
 @Injectable()
 export class BillingReconciliationWorkerService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(BillingReconciliationWorkerService.name);
   private timer?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly events: StripeEventService) {}
+  constructor(private readonly events: StripeEventService, private readonly usageMeter: UsageMeterExportService) {}
 
   onApplicationBootstrap(): void {
     if (process.env.CLOUD_BACKGROUND_JOBS_ENABLED === 'false') return;
@@ -22,6 +23,8 @@ export class BillingReconciliationWorkerService implements OnApplicationBootstra
     try {
       const result = await this.events.reconcile();
       if (result.processed || result.deadLettered) this.logger.log(result);
+      const meter = await this.usageMeter.exportPending();
+      if (meter.exported) this.logger.log(meter);
     } catch (error) {
       this.logger.error(error instanceof Error ? error.message : String(error));
     }

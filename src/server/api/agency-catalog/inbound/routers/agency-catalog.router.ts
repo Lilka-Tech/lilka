@@ -17,6 +17,7 @@ import {
 } from '../dtos/agency-catalog.dto';
 import { toAgencyCatalogDownloadOutput, toBrowseAgencyCatalogOutput } from '../formatters/agency-catalog-response.formatter';
 import { toPublishAgencyCommand } from '../mappers/agency-catalog-command.mapper';
+import { CurrentTenantContract } from '../../../tenancy/domain/contracts/current-tenant.contract';
 
 @Router()
 export class AgencyCatalogRouter {
@@ -27,6 +28,7 @@ export class AgencyCatalogRouter {
     private readonly publishUseCase: PublishAgencyUseCase,
     private readonly downloadUseCase: DownloadAgencyUseCase,
     private readonly currentApiUser: CurrentApiUserContract,
+    private readonly currentTenant: CurrentTenantContract,
   ) {}
 
   @Query({ input: BrowseAgencyCatalogInputSchema, output: BrowseAgencyCatalogOutputSchema })
@@ -47,6 +49,7 @@ export class AgencyCatalogRouter {
   async downloadAgency(@Ctx() ctx: MarketplaceContextData, @Input() id: AgencyCatalogEntryIdInput) {
     this.logger.info(`Downloading agency id=${id}`);
     const userId = await this.currentApiUser.optionalUserId(ctx);
-    return toAgencyCatalogDownloadOutput(await this.downloadUseCase.execute(id, userId));
+    const tenantId = userId ? (await this.currentTenant.require(ctx)).tenantId : null;
+    return toAgencyCatalogDownloadOutput(await this.downloadUseCase.execute(id, userId, tenantId));
   }
 }

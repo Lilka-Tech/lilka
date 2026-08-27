@@ -10,13 +10,13 @@ export class RotateProjectInviteUseCase {
     private readonly createInvite: CreateProjectInviteUseCase,
   ) {}
 
-  async execute(ownerId: string, projectId: string, inviteId: string): Promise<CreatedProjectInvite> {
+  async execute(ownerId: string, projectId: string, inviteId: string, tenantId?: string): Promise<CreatedProjectInvite> {
     try {
-      await this.revokeInvite.execute(ownerId, projectId, inviteId);
+      await this.revokeInvite.execute(ownerId, projectId, inviteId, tenantId);
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       throw error;
     }
-    return this.createInvite.execute(ownerId, projectId);
+    return this.createInvite.execute(ownerId, projectId, new Date(), tenantId);
   }
 }
