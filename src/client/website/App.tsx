@@ -24,31 +24,34 @@ const legalVersion = '27 de agosto de 2026';
 
 export function App() {
   const path = window.location.pathname.replace(/\/$/, '') || '/';
-  const { lilkaDownloadUrl } = getWebsiteConfig();
+  const { lilkaDownloadUrl, lilkaWindowsDownloadUrl } = getWebsiteConfig();
+  const downloads = { mac: lilkaDownloadUrl, windows: lilkaWindowsDownloadUrl };
   if (path === '/privacy') return <LegalPage kind="privacy" />;
   if (path === '/retention') return <LegalPage kind="retention" />;
   if (path === '/terms') return <LegalPage kind="terms" />;
   return (
     <div className="site-shell">
-      <Header downloadUrl={lilkaDownloadUrl} />
+      <Header />
       <main>
-        <Hero downloadUrl={lilkaDownloadUrl} />
+        <Hero downloads={downloads} />
         <ProductOverview />
         <Agents />
         <Agencies />
         <Cowork />
         <Harness />
         <Marketplace />
-        <Pricing downloadUrl={lilkaDownloadUrl} />
+        <Pricing downloads={downloads} />
         <Trust />
-        <Closing downloadUrl={lilkaDownloadUrl} />
+        <Closing downloads={downloads} />
       </main>
       <Footer />
     </div>
   );
 }
 
-function Header({ downloadUrl }: { downloadUrl: string }) {
+type DownloadLinks = { mac: string; windows: string };
+
+function Header() {
   return (
     <header className="site-header">
       <nav className="page-width nav-content" aria-label="Navegação principal">
@@ -62,15 +65,15 @@ function Header({ downloadUrl }: { downloadUrl: string }) {
           <a href="#marketplace">Marketplace</a>
           <a href="#planos">Planos</a>
         </div>
-        <a className="button button-small" href={downloadUrl}>
-          <Download size={16} /> Baixar para macOS
+        <a className="button button-small" href="#download">
+          <Download size={16} /> Baixar Lilka
         </a>
       </nav>
     </header>
   );
 }
 
-function Hero({ downloadUrl }: { downloadUrl: string }) {
+function Hero({ downloads }: { downloads: DownloadLinks }) {
   return (
     <section id="inicio" className="hero page-width">
       <div className="hero-copy">
@@ -82,15 +85,18 @@ function Hero({ downloadUrl }: { downloadUrl: string }) {
           Crie agentes, combine-os em agências e acompanhe cada etapa. Tools, skills, MCPs, memória e permissões permanecem explícitos — do primeiro prompt à
           entrega.
         </p>
-        <div className="hero-actions">
-          <a className="button" href={downloadUrl}>
-            <Download size={18} /> Baixar Lilka para Mac
+        <div id="download" className="hero-actions download-actions">
+          <a className="button" href={downloads.mac}>
+            <Download size={18} /> macOS — Apple Silicon
+          </a>
+          <a className="button button-secondary" href={downloads.windows}>
+            <Download size={18} /> Windows — 64 bits
           </a>
           <a className="text-link" href="#produto">
             Conhecer o produto <ArrowRight size={16} />
           </a>
         </div>
-        <p className="download-note">Beta para Macs com Apple Silicon · gratuito · aproximadamente 202 MB</p>
+        <p className="download-note">Beta gratuito para macOS Apple Silicon e Windows 10/11 de 64 bits</p>
         <div className="hero-proof">
           <span>
             <Check size={15} /> Execução observável
@@ -378,7 +384,7 @@ const plans = [
   },
 ];
 
-function Pricing({ downloadUrl }: { downloadUrl: string }) {
+function Pricing({ downloads }: { downloads: DownloadLinks }) {
   return (
     <section id="planos" className="section pricing-section">
       <div className="page-width pricing-heading">
@@ -403,9 +409,14 @@ function Pricing({ downloadUrl }: { downloadUrl: string }) {
               ))}
             </ul>
             {plan.active ? (
-              <a className="button" href={downloadUrl}>
-                <Download size={16} /> {plan.cta}
-              </a>
+              <div className="download-buttons">
+                <a className="button" href={downloads.mac}>
+                  <Download size={16} /> macOS
+                </a>
+                <a className="button button-secondary" href={downloads.windows}>
+                  <Download size={16} /> Windows
+                </a>
+              </div>
             ) : (
               <button type="button" className="button button-muted" disabled>
                 {plan.cta}
@@ -461,16 +472,21 @@ function Trust() {
   );
 }
 
-function Closing({ downloadUrl }: { downloadUrl: string }) {
+function Closing({ downloads }: { downloads: DownloadLinks }) {
   return (
     <section className="closing">
       <div className="page-width closing-inner">
         <img src={officialLogo} alt="" />
         <p className="eyebrow">Lilka para equipes que constroem com IA</p>
         <h2>Construa localmente hoje. Prepare sua operação para a nuvem.</h2>
-        <a className="button" href={downloadUrl}>
-          <Download size={18} /> Baixar Lilka
-        </a>
+        <div className="download-buttons">
+          <a className="button" href={downloads.mac}>
+            <Download size={18} /> Baixar para macOS
+          </a>
+          <a className="button button-secondary" href={downloads.windows}>
+            <Download size={18} /> Baixar para Windows
+          </a>
+        </div>
       </div>
     </section>
   );
