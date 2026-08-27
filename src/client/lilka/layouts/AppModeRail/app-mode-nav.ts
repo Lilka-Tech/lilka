@@ -42,7 +42,7 @@ export function appModeFromPathSegment(segment: string | undefined): AppMode | n
   if (segment === 'agencies') return 'projects';
   // Console & other surfaces
   if (segment === 'agent-stack' || segment === 'vault' || segment === 'console' || segment === 'logs') return 'console';
-  if (segment === 'marketplace' || segment === 'market') return 'marketplace';
+  if (segment === 'marketplace' || segment === 'market' || segment === 'cloud') return 'marketplace';
   if (segment === 'inbox') return 'inbox';
   if (segment === 'browser') return 'console';
   const item = ALL_APP_MODE_NAV_ITEMS.find((candidate) => candidate.id === segment);

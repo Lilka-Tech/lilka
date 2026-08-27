@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { TenancyModule } from '../tenancy/tenancy.module';
 import { UserAccountsModule } from '../users/user-accounts.module';
 import { ProjectEntity } from './domain/entities/project.entity';
 import { ProjectInviteEntity } from './domain/entities/project-invite.entity';
@@ -21,7 +22,7 @@ import { ProjectRouter } from './inbound/routers/project.router';
 import { TypeOrmProjectRepository } from './outbound/adapters/typeorm-project.repository';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ProjectEntity, ProjectMemberEntity, ProjectInviteEntity]), UserAccountsModule],
+  imports: [TypeOrmModule.forFeature([ProjectEntity, ProjectMemberEntity, ProjectInviteEntity]), UserAccountsModule, TenancyModule],
   providers: [
     ProjectRouter,
     { provide: ProjectRepository, useClass: TypeOrmProjectRepository },

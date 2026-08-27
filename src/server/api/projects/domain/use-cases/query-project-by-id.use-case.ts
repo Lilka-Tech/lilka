@@ -11,9 +11,9 @@ export class QueryProjectByIdUseCase {
     private readonly repository: ProjectRepository,
   ) {}
 
-  async execute(userId: string, projectId: string): Promise<ProjectEntity> {
+  async execute(userId: string, projectId: string, tenantId?: string): Promise<ProjectEntity> {
     this.logger.info(`Querying project id=${projectId}`);
-    const project = await this.repository.findById(projectId);
+    const project = await this.repository.findById(projectId, tenantId);
     if (!project) throw new NotFoundException('Project not found');
 
     const member = await this.repository.findMember(projectId, userId);

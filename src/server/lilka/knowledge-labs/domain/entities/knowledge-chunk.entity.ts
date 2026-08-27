@@ -20,6 +20,9 @@ export class KnowledgeChunkEntity {
   @ZodColumn({ type: 'uuid' }, UuidSchema)
   labId!: UUID;
 
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableStringSchema)
+  sourceVersionId?: UUID | null;
+
   @ZodColumn({ type: 'varchar' }, z.enum(KnowledgeChunkType))
   chunkType!: KnowledgeChunkType;
 

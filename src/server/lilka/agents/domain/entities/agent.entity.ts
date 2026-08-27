@@ -14,6 +14,7 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
+import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
 
 @Entity()
 export class AgentEntity {
@@ -127,4 +128,10 @@ export class AgentEntity {
   /** Knowledge Labs bound to this agent — used as primary knowledge context during execution. */
   @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
   knowledgeLabIds!: UUID[];
+
+  @OneToMany(
+    () => AgentKnowledgeLabBindingEntity,
+    (binding) => binding.agent,
+  )
+  knowledgeLabBindings!: Relation<AgentKnowledgeLabBindingEntity>[];
 }

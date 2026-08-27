@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -43,7 +44,23 @@ export class KnowledgeLabRepositoryAdapter implements KnowledgeLabRepository {
 
   async delete(id: UUID): Promise<KnowledgeLabEntity> {
     const lab = await this.findById(id);
-    await this.repository.delete(id);
+    await this.repository.manager.transaction(async (manager) => {
+      await manager.query(
+        "UPDATE knowledge_ingestion_job_entity SET status = 'cancelled', leaseOwner = NULL, leaseExpiresAt = NULL, updatedAt = CURRENT_TIMESTAMP WHERE labId = ? AND status IN ('pending', 'running')",
+        [id],
+      );
+      await manager.query('DELETE FROM agent_knowledge_lab_binding_entity WHERE labId = ?', [id]);
+      try {
+        await manager.query('DELETE FROM knowledge_chunk_fts WHERE labId = ?', [id]);
+      } catch {
+        // Legacy databases may not have completed the FTS preparation yet.
+      }
+      await manager.query(
+        'INSERT INTO knowledge_audit_event (id, projectId, labId, action, actor, details, createdAt) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
+        [randomUUID(), lab.projectId, id, 'lab.deleted', 'local-user', JSON.stringify({ name: lab.name, sourceCount: lab.sources?.length ?? 0 })],
+      );
+      await manager.getRepository(KnowledgeLabEntity).delete(id);
+    });
     return lab;
   }
 }

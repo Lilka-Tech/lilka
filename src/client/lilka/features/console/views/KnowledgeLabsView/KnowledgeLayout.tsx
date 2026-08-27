@@ -10,8 +10,12 @@ import { KnowledgeLabDetail } from './KnowledgeLabDetail';
 export function KnowledgeLayout() {
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
+  const projects = projectsQuery.data ?? [];
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const projectId = selectedProjectId ?? projects[0]?.id ?? null;
 
-  const labsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery();
+  const labsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery({ projectId: projectId as never }, { enabled: Boolean(projectId) });
   const createMutation = trpc.knowledgeLabsRouter.createLab.useMutation({
     onSuccess: (lab) => {
       void labsQuery.refetch();
@@ -25,9 +29,10 @@ export function KnowledgeLayout() {
 
   const handleCreate = useCallback(
     (name: string, description: string) => {
-      createMutation.mutate({ name, description: description || null });
+      if (!projectId) return;
+      createMutation.mutate({ name, description: description || null, projectId: projectId as never });
     },
-    [createMutation],
+    [createMutation, projectId],
   );
 
   return (
@@ -42,6 +47,12 @@ export function KnowledgeLayout() {
           setShowCreate(false);
         }}
         onCreate={() => setShowCreate(true)}
+        projects={projects}
+        selectedProjectId={projectId}
+        onProjectChange={(id) => {
+          setSelectedProjectId(id);
+          setSelectedLabId(null);
+        }}
       />
 
       {selectedLab ? (
@@ -54,6 +65,7 @@ export function KnowledgeLayout() {
         >
           <KnowledgeLabDetail
             labId={selectedLab.id}
+            projectId={selectedLab.projectId}
             onDelete={() => {
               setSelectedLabId(null);
               void labsQuery.refetch();
@@ -84,9 +96,22 @@ interface KnowledgeExplorerProps {
   isError: boolean;
   onSelect: (id: string) => void;
   onCreate: () => void;
+  projects: Array<{ id: string; name: string }>;
+  selectedProjectId: string | null;
+  onProjectChange: (id: string) => void;
 }
 
-function KnowledgeExplorer({ labs, selectedLabId, isLoading, isError, onSelect, onCreate }: KnowledgeExplorerProps) {
+function KnowledgeExplorer({
+  labs,
+  selectedLabId,
+  isLoading,
+  isError,
+  onSelect,
+  onCreate,
+  projects,
+  selectedProjectId,
+  onProjectChange,
+}: KnowledgeExplorerProps) {
   const [search, setSearch] = useState('');
   const filteredLabs = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -105,6 +130,27 @@ function KnowledgeExplorer({ labs, selectedLabId, isLoading, isError, onSelect, 
       onCreateClick={onCreate}
       createLabel="Novo Knowledge Lab"
     >
+      <select
+        aria-label="Projeto do Knowledge Lab"
+        value={selectedProjectId ?? ''}
+        onChange={(event) => onProjectChange(event.target.value)}
+        style={{
+          width: '100%',
+          marginBottom: 8,
+          padding: 8,
+          borderRadius: 6,
+          border: '1px solid var(--lk-border)',
+          background: 'var(--lk-bg)',
+          color: 'var(--lk-fg)',
+        }}
+      >
+        {projects.length === 0 ? <option value="">Nenhum projeto disponível</option> : null}
+        {projects.map((project) => (
+          <option key={project.id} value={project.id}>
+            {project.name}
+          </option>
+        ))}
+      </select>
       {isLoading ? <EmptyState icon="Refresh" title="Carregando..." description="Buscando Knowledge Labs..." density="panel" /> : null}
       {isError ? <EmptyState icon="X" title="Erro" description="Falha ao carregar Knowledge Labs." density="panel" tone="error" /> : null}
       {!isLoading && !isError

@@ -25,6 +25,7 @@ import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
 import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
+import { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
@@ -113,6 +114,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly taskComments?: TaskCommentService,
+    @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
   ) {}
 
   async execute(input: {
@@ -259,13 +261,21 @@ export class GenerateTaskStepMessageUseCase {
 
     // Memory context is built for every agent, ACP included — ACP is an execution backend, not a
     // memory boundary.
-    const memoryContext = await this.memoryContext.buildContext({
-      agentId: step.agentId as UUID,
-      agencyId: (step.agencyId ?? null) as UUID | null,
-      projectId: (input.projectId ?? null) as UUID | null,
-      conversationId: null,
-      query: input.input,
-    });
+    const [memoryOnlyContext, linkedKnowledgeContext] = await Promise.all([
+      this.memoryContext.buildContext({
+        agentId: step.agentId as UUID,
+        agencyId: (step.agencyId ?? null) as UUID | null,
+        projectId: (input.projectId ?? null) as UUID | null,
+        conversationId: null,
+        query: input.input,
+      }),
+      this.knowledgeContext?.buildContext({
+        agentId: step.agentId as UUID,
+        projectId: (input.projectId ?? null) as UUID | null,
+        query: input.input,
+      }) ?? Promise.resolve(''),
+    ]);
+    const memoryContext = [memoryOnlyContext, linkedKnowledgeContext].filter(Boolean).join('\n\n');
 
     const taskTrace = await this.executionTraces?.ensureTaskTrace(input.taskId);
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
@@ -313,6 +323,7 @@ export class GenerateTaskStepMessageUseCase {
                 messages: [{ role: 'user', content: taskPrompt }],
                 canonicalMessageIds: [userTaskMessage.id],
                 memoryContext,
+                knowledgeContext: linkedKnowledgeContext,
                 skills,
                 tools: this.resolvePermittedMcps(agent),
                 modelConfig: {
@@ -422,6 +433,7 @@ export class GenerateTaskStepMessageUseCase {
                     ...contextSnapshot,
                     canonicalMessageIds: [userTaskMessage.id],
                     memoryContext,
+                    knowledgeContext: linkedKnowledgeContext,
                     workspace: input.context ?? null,
                     attachments: input.attachments ?? [],
                   });
@@ -476,6 +488,7 @@ export class GenerateTaskStepMessageUseCase {
               messages: [{ role: 'user', content: taskPrompt }],
               canonicalMessageIds: [userTaskMessage.id],
               memoryContext,
+              knowledgeContext: linkedKnowledgeContext,
               skills,
               tools: this.resolvePermittedMcps(agent),
               modelConfig: {
@@ -605,6 +618,7 @@ export class GenerateTaskStepMessageUseCase {
               ...contextSnapshot,
               canonicalMessageIds: [userTaskMessage.id],
               memoryContext,
+              knowledgeContext: linkedKnowledgeContext,
               workspace: input.context ?? null,
               attachments: input.attachments ?? [],
             });

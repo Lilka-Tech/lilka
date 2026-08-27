@@ -9,6 +9,7 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
@@ -28,6 +29,7 @@ import { CommandContract } from './domain/contracts/command.contract';
 import { ConversationContract } from './domain/contracts/conversation.contract';
 import { FileContentContract } from './domain/contracts/file-content.contract';
 import { MemoryContextContract } from './domain/contracts/memory-context.contract';
+import { KnowledgeContextContract } from './domain/contracts/knowledge-context.contract';
 import { ProgressiveInstructionContract } from './domain/contracts/progressive-instruction.contract';
 import { SkillContract } from './domain/contracts/skill.contract';
 import { StepContextContract } from './domain/contracts/step-context.contract';
@@ -71,6 +73,7 @@ import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/con
 import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
 import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
+import { KnowledgeContextAdapter } from './outbound/adapters/knowledge-context.adapter';
 import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
 import { ProgressiveInstructionAdapter } from './outbound/adapters/progressive-instruction.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
@@ -96,6 +99,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     WorkspaceLineagesModule,
     StepsModule,
     MemoriesModule,
+    KnowledgeLabsModule,
     OAuthConnectionsModule,
     SchedulerModule,
     ExecutionTracesModule,
@@ -145,6 +149,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: SkillContract, useClass: SkillAdapter },
     { provide: FileContentContract, useClass: FileContentAdapter },
     { provide: MemoryContextContract, useClass: MemoryContextAdapter },
+    { provide: KnowledgeContextContract, useClass: KnowledgeContextAdapter },
     { provide: ProgressiveInstructionContract, useClass: ProgressiveInstructionAdapter },
     { provide: UserSettingsContract, useClass: UserSettingsAdapter },
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },

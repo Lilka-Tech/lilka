@@ -358,7 +358,8 @@ export function ProjectTeamPanel({ showJoinForm = true, hideHeader = false }: Pr
                   <div key={member.id} style={itemStyle}>
                     <div style={rowStyle}>
                       <div>
-                        <div style={{ fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--lk-mono, ui-monospace, monospace)' }}>{member.userId}</div>
+                        <div style={{ fontSize: 12.5, fontWeight: 600 }}>{member.displayName}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{member.email}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Entrou em {formatDate(member.joinedAt)}</div>
                       </div>
                       {member.role === 'owner' ? (

@@ -16,8 +16,10 @@ const publicProcedure = t.procedure;
 import { BrowseAgencyCatalogInputSchema, BrowseAgencyCatalogOutputSchema, PublishAgencyInputSchema, AgencyCatalogEntryOutputSchema, AgencyCatalogEntryIdInputSchema } from "../../../server/api/agency-catalog/inbound/routers/../dtos/agency-catalog.dto";
 import { AppearanceThemePayloadSchema, AppearanceThemeResponseSchema, AppearanceIconPayloadSchema, AppearanceIconResponseSchema, BrowseAppearanceInputSchema, AppearanceCatalogListingOutputSchema } from "../../../server/api/appearance/inbound/routers/../dtos/appearance.dto";
 import { SignInWithGoogleInputSchema, AuthSessionResponseSchema, RefreshAuthSessionInputSchema, SignOutInputSchema, SignOutResponseSchema } from "../../../server/api/auth/inbound/routers/../dtos/auth.dto";
+import { CheckoutInputSchema, UrlOutputSchema, PortalInputSchema, EntitlementOutputSchema, UsageInputSchema, UsageOutputSchema, StripeWebhookInputSchema, StripeWebhookOutputSchema, ReplayBillingEventInputSchema, SuccessOutputSchema } from "../../../server/api/billing/inbound/routers/../dtos/billing.dto";
 import { CreateProjectInputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, DeleteProjectInputSchema, MutationSuccessResponseSchema, JoinByInviteInputSchema, ProjectIdInputSchema, CreatedProjectInviteOutputSchema, ProjectInviteOutputSchema, RevokeProjectInviteInputSchema, RotateProjectInviteInputSchema, ProjectMemberOutputSchema, ManageProjectMemberInputSchema, RemoveProjectMemberInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
 import { SearchSkillsInputSchema, SkillCatalogListingOutputSchema, PublishSkillInputSchema, SkillCatalogEntryOutputSchema, DownloadSkillInputSchema } from "../../../server/api/skill-catalog/inbound/routers/../dtos/skill-catalog.dto";
+import { TenantOutputSchema, ChangeTenantMemberRoleSchema, SuccessSchema, RemoveTenantMemberSchema, TransferTenantOwnershipSchema, InviteTenantMemberSchema, InviteTenantMemberOutputSchema, AcceptTenantInviteSchema } from "../../../server/api/tenancy/inbound/routers/../dtos/tenant.dto";
 import { UserResponseSchema, UpdateProfileInputSchema, SellerProfileInputSchema, SellerProfileResponseSchema, UserPreferencesResponseSchema, UpdatePreferencesInputSchema } from "../../../server/api/users/inbound/routers/../dtos/user.dto";
 
 const appRouter = t.router({
@@ -97,6 +99,31 @@ const appRouter = t.router({
       .output(SignOutResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
+  billing: t.router({
+    checkout: publicProcedure
+      .input(CheckoutInputSchema)
+      .output(UrlOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    portal: publicProcedure
+      .input(PortalInputSchema)
+      .output(UrlOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    entitlements: publicProcedure
+      .output(EntitlementOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    usage: publicProcedure
+      .input(UsageInputSchema)
+      .output(UsageOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    stripeWebhook: publicProcedure
+      .input(StripeWebhookInputSchema)
+      .output(StripeWebhookOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    replayStripeEvent: publicProcedure
+      .input(ReplayBillingEventInputSchema)
+      .output(SuccessOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   projectRouter: t.router({
     createProject: publicProcedure
       .input(CreateProjectInputSchema)
@@ -163,6 +190,31 @@ const appRouter = t.router({
       .input(DownloadSkillInputSchema)
       .output(SkillCatalogEntryOutputSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  tenants: t.router({
+    list: publicProcedure
+      .output(TenantOutputSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setMemberRole: publicProcedure
+      .input(ChangeTenantMemberRoleSchema)
+      .output(SuccessSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    removeMember: publicProcedure
+      .input(RemoveTenantMemberSchema)
+      .output(SuccessSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    transferOwnership: publicProcedure
+      .input(TransferTenantOwnershipSchema)
+      .output(SuccessSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    inviteMember: publicProcedure
+      .input(InviteTenantMemberSchema)
+      .output(InviteTenantMemberOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    acceptInvite: publicProcedure
+      .input(AcceptTenantInviteSchema)
+      .output(TenantOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   userRouter: t.router({
     getMyProfile: publicProcedure

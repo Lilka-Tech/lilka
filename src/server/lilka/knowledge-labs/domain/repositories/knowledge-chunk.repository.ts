@@ -14,6 +14,7 @@ export abstract class KnowledgeChunkRepository {
   abstract findByLabId(labId: UUID, options?: { limit?: number; offset?: number }): Promise<KnowledgeChunkEntity[]>;
   abstract findById(id: UUID): Promise<KnowledgeChunkEntity>;
   abstract createMany(chunks: DeepPartial<KnowledgeChunkEntity>[]): Promise<KnowledgeChunkEntity[]>;
+  abstract replaceSourceChunks(sourceId: UUID, chunks: DeepPartial<KnowledgeChunkEntity>[]): Promise<KnowledgeChunkEntity[]>;
   abstract deleteBySourceId(sourceId: UUID): Promise<void>;
   abstract search(options: ChunkSearchOptions): Promise<KnowledgeChunkEntity[]>;
   abstract countByLabId(labId: UUID): Promise<number>;

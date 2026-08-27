@@ -6,9 +6,13 @@ import { AgencyCatalogModule } from './agency-catalog/agency-catalog.module';
 import { AppearanceModule } from './appearance/appearance.module';
 import { AuthModule } from './auth/auth.module';
 import { CatalogPublishingModule } from './catalog-publishing/catalog-publishing.module';
+import { CloudModule } from './cloud/cloud.module';
 import { ProjectsModule } from './projects/projects.module';
 import { createApiDatabaseOptions, requireApiAuthSecrets } from './shared/api-database.config';
 import { SkillCatalogModule } from './skill-catalog/skill-catalog.module';
+import { TenancyModule } from './tenancy/tenancy.module';
+import { BillingModule } from './billing/billing.module';
+import { MarketplaceModule } from './marketplace/marketplace.module';
 import { MarketplaceTrpcContext } from './users/inbound/middlewares/marketplace-trpc.context';
 import { UsersModule } from './users/users.module';
 
@@ -35,11 +39,15 @@ const LogModule = LoggerModule.forRoot({
     OrmModule,
     AuthModule,
     CatalogPublishingModule,
+    CloudModule,
     UsersModule,
     SkillCatalogModule,
     AgencyCatalogModule,
     AppearanceModule,
     ProjectsModule,
+    TenancyModule,
+    BillingModule,
+    MarketplaceModule,
   ],
   providers: [MarketplaceTrpcContext],
 })

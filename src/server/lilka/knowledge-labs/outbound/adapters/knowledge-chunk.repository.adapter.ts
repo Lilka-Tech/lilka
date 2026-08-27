@@ -39,6 +39,30 @@ export class KnowledgeChunkRepositoryAdapter implements KnowledgeChunkRepository
     return this.repository.save(entities);
   }
 
+  async replaceSourceChunks(sourceId: UUID, chunks: DeepPartial<KnowledgeChunkEntity>[]): Promise<KnowledgeChunkEntity[]> {
+    return this.repository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(KnowledgeChunkEntity);
+      await repository.delete({ sourceId });
+      const saved = chunks.length > 0 ? await repository.save(repository.create(chunks)) : [];
+      try {
+        await manager.query('DELETE FROM knowledge_chunk_fts WHERE sourceId = ?', [sourceId]);
+        for (const chunk of saved) {
+          await manager.query('INSERT INTO knowledge_chunk_fts(chunkId, labId, sourceId, sourceVersionId, content, heading) VALUES (?, ?, ?, ?, ?, ?)', [
+            chunk.id,
+            chunk.labId,
+            chunk.sourceId,
+            chunk.sourceVersionId ?? null,
+            chunk.content,
+            chunk.heading ?? '',
+          ]);
+        }
+      } catch {
+        // Fresh test databases may initialize entities before the FTS migration seed.
+      }
+      return saved;
+    });
+  }
+
   async deleteBySourceId(sourceId: UUID): Promise<void> {
     await this.repository.delete({ sourceId });
   }

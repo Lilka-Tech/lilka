@@ -41,7 +41,7 @@ describe('Marketplace project sharing v0', () => {
     }
   });
 
-  it('treats duplicate concurrent joins as an atomic already-member result', async () => {
+  it('treats duplicate concurrent joins as an idempotent success', async () => {
     let first = true;
     const useCase = new JoinProjectByInviteUseCase(logger, {
       joinByActiveInvite: async () => {
@@ -53,8 +53,8 @@ describe('Marketplace project sharing v0', () => {
       },
     } as any);
     const results = await Promise.allSettled([useCase.execute('user-2', 'a'.repeat(43)), useCase.execute('user-2', 'a'.repeat(43))]);
-    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(2);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(0);
   });
 
   it('does not allow an owner to remove or demote themselves', async () => {

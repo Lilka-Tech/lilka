@@ -1,5 +1,6 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { CurrentTenantContract } from '@/server/api/tenancy/domain/contracts/current-tenant.contract';
 import { CurrentApiUserContract } from '@/server/api/users/domain/contracts/current-api-user.contract';
 import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
 import { CreateProjectUseCase } from '../../domain/use-cases/create-project.use-case';
@@ -63,20 +64,23 @@ export class ProjectRouter {
     private readonly manageProjectMemberUseCase: ManageProjectMemberUseCase,
     private readonly rotateProjectInviteUseCase: RotateProjectInviteUseCase,
     private readonly currentApiUser: CurrentApiUserContract,
+    private readonly currentTenant: CurrentTenantContract,
   ) {}
 
   @Mutation({ input: CreateProjectInputSchema, output: ProjectOutputSchema })
   async createProject(@Ctx() ctx: MarketplaceContextData, @Input() input: CreateProjectInput) {
     this.logger.info(`Creating project name="${input.name}"`);
-    const userId = await this.currentApiUser.requireUserId(ctx);
-    const project = await this.createProjectUseCase.execute(userId, toCreateProjectCommand(input));
+    const { userId, tenantId } = await this.currentTenant.require(ctx, 'resources:write');
+    const project = await this.createProjectUseCase.execute(userId, toCreateProjectCommand(input), tenantId);
     return toProjectOutput(project);
   }
 
   @Query({ output: ProjectOutputSchema.array() })
   async listMyProjects(@Ctx() ctx: MarketplaceContextData) {
     this.logger.info('Listing my projects');
-    const userId = await this.currentApiUser.requireUserId(ctx);
+    const { userId } = await this.currentTenant.require(ctx, 'resources:read');
+    // Membership is the authorization boundary for shared projects. Restricting
+    // by the caller's active tenant would hide projects owned by another tenant.
     const projects = await this.listMyProjectsUseCase.execute(userId);
     return toProjectListOutput(projects);
   }
@@ -84,7 +88,7 @@ export class ProjectRouter {
   @Query({ input: QueryProjectByIdInputSchema, output: ProjectOutputSchema })
   async queryProjectById(@Ctx() ctx: MarketplaceContextData, @Input() id: QueryProjectByIdInput) {
     this.logger.info(`Querying project id=${id}`);
-    const userId = await this.currentApiUser.requireUserId(ctx);
+    const { userId } = await this.currentTenant.require(ctx, 'resources:read');
     const project = await this.queryProjectByIdUseCase.execute(userId, id);
     return toProjectOutput(project);
   }
@@ -141,6 +145,8 @@ export class ProjectRouter {
       id: member.id,
       userId: member.userId,
       role: member.role,
+      displayName: member.user?.displayName ?? member.userId,
+      email: member.user?.email ?? '',
       joinedAt: member.joinedAt.toISOString(),
     }));
   }
@@ -162,7 +168,7 @@ export class ProjectRouter {
   @Mutation({ input: SyncProjectInputSchema, output: SyncResultSchema })
   async syncProject(@Ctx() ctx: MarketplaceContextData, @Input() input: SyncProjectInput) {
     this.logger.info(`Syncing project id=${input.id}`);
-    const userId = await this.currentApiUser.requireUserId(ctx);
+    const { userId } = await this.currentTenant.require(ctx, 'resources:write');
     return this.syncProjectUseCase.execute(userId, toSyncProjectCommand(input));
   }
 }

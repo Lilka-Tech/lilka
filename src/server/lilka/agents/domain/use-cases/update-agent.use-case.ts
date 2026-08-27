@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
@@ -6,6 +6,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../entities/agent.entity';
+import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { AgentRepository } from '../repositories/agent.repository';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
@@ -24,6 +25,7 @@ export class UpdateAgentUseCase {
     private readonly capabilityPermissions: CapabilityPermissionPolicyService = {
       assertSelectable: async () => undefined,
     } as unknown as CapabilityPermissionPolicyService,
+    @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
   ) {}
 
   async execute(id: UUID, data: AgentMutationData): Promise<AgentEntity> {
@@ -32,12 +34,19 @@ export class UpdateAgentUseCase {
     await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never);
     const normalizedData = this.normalizeExecutionData(data);
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
-    const agent = await this.agentRepository.updateAgent(id, {
-      ...agentData,
+    const { knowledgeLabIds, ...persistedAgentData } = agentData;
+    let agent = await this.agentRepository.updateAgent(id, {
+      ...persistedAgentData,
       ...(modelId !== undefined ? { model: modelId ? { id: modelId } : null } : {}),
       ...(acpProviderId !== undefined ? { acpProvider: acpProviderId ? { id: acpProviderId } : null } : {}),
       ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
+
+    if (knowledgeLabIds !== undefined) {
+      if (!this.knowledgeBindings) throw new Error('Knowledge Lab binding service is unavailable');
+      await this.knowledgeBindings.replace(agent, knowledgeLabIds as UUID[]);
+      agent = await this.agentRepository.findAgentById(id);
+    }
 
     this.logger.info(`Agent with id ${id} updated`);
     return agent;

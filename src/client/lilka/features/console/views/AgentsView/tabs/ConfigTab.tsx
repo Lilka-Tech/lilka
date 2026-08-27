@@ -106,6 +106,10 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   }>;
 
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
+  const knowledgeLabsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery(
+    { projectId: agent.scopeProjectId as never },
+    { enabled: Boolean(agent.scopeProjectId) },
+  );
 
   const [name, setName] = useState(agent.name ?? '');
   const [emoji, setEmoji] = useState(agent.emoji ?? '');
@@ -118,6 +122,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [topP, setTopP] = useState(agent.topP ?? 0.95);
   const [frequencyPenalty, setFrequencyPenalty] = useState(agent.frequencyPenalty ?? 0);
   const [contextStrategy, setContextStrategy] = useState(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
+  const [knowledgeLabIds, setKnowledgeLabIds] = useState<string[]>(agent.knowledgeLabIds ?? []);
 
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
@@ -134,6 +139,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setTopP(agent.topP ?? 0.95);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
+    setKnowledgeLabIds(agent.knowledgeLabIds ?? []);
   }, [agent.id]);
 
   // --- Model filtering logic (reused for "Adicionar Modelo") ---
@@ -755,6 +761,44 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             );
           })}
         </div>
+      </CollapsibleCard>
+
+      <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle="Fontes priorizadas automaticamente no contexto deste agente">
+        {!agent.scopeProjectId ? (
+          <InlineStatus tone="warning">Defina este agente como pertencente a um projeto para vincular Knowledge Labs.</InlineStatus>
+        ) : knowledgeLabsQuery.isLoading ? (
+          <InlineStatus>Carregando Knowledge Labs...</InlineStatus>
+        ) : (knowledgeLabsQuery.data ?? []).length === 0 ? (
+          <EmptyState icon="Sparkles" title="Nenhum Knowledge Lab" description="Crie um Knowledge Lab neste projeto antes de vinculá-lo." density="panel" />
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {(knowledgeLabsQuery.data ?? []).map((lab) => {
+              const selected = knowledgeLabIds.includes(lab.id);
+              return (
+                <label
+                  key={lab.id}
+                  style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8 }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    onChange={() => {
+                      const next = selected ? knowledgeLabIds.filter((id) => id !== lab.id) : [...knowledgeLabIds, lab.id];
+                      setKnowledgeLabIds(next);
+                      updateField('knowledgeLabIds', next as never);
+                    }}
+                  />
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 12, fontWeight: 700 }}>{lab.name}</span>
+                    <span style={{ display: 'block', fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>
+                      {lab.description || 'Sem descrição'} · {lab.sourceCount} fontes · retrieval automático
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
       </CollapsibleCard>
 
       {actions && (

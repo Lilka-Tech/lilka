@@ -49,6 +49,12 @@ export class KnowledgeSourceEntity {
   @ZodColumn({ type: 'text', nullable: true }, NullableStringSchema)
   contentHash?: string | null;
 
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableStringSchema)
+  publishedVersionId?: UUID | null;
+
+  @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
+  syncEnabled!: boolean;
+
   @ManyToOne(
     () => KnowledgeLabEntity,
     (lab) => lab.sources,

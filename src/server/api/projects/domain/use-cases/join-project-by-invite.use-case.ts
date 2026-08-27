@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
@@ -16,7 +16,9 @@ export class JoinProjectByInviteUseCase {
     this.logger.info('Joining project by invite');
     const result = await this.repository.joinByActiveInvite(hashProjectInviteToken(token), userId, new Date());
     if (result.status === 'invalid') throw new NotFoundException('Invalid, expired, or revoked invite');
-    if (result.status === 'already-member') throw new ConflictException('Already a member');
+    // Joining is intentionally idempotent so retries after a network timeout do
+    // not leave the local client unable to import an already accepted project.
+    if (result.status === 'already-member') return result.project;
     this.logger.info(`User ${userId} joined project ${result.project.id}`);
     return result.project;
   }

@@ -11,8 +11,8 @@ export class ListMyProjectsUseCase {
     private readonly repository: ProjectRepository,
   ) {}
 
-  async execute(userId: string): Promise<ProjectEntity[]> {
+  async execute(userId: string, tenantId?: string): Promise<ProjectEntity[]> {
     this.logger.info(`Listing projects for user=${userId}`);
-    return this.repository.findByMemberId(userId);
+    return this.repository.findByMemberId(userId, tenantId);
   }
 }

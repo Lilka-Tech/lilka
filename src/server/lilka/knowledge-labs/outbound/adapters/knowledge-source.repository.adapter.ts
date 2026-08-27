@@ -20,7 +20,7 @@ export class KnowledgeSourceRepositoryAdapter implements KnowledgeSourceReposito
   }
 
   async findById(id: UUID): Promise<KnowledgeSourceEntity> {
-    const source = await this.repository.findOne({ where: { id } });
+    const source = await this.repository.findOne({ where: { id }, relations: ['lab'] });
     if (!source) throw new NotFoundException(`Knowledge source with id ${id} not found`);
     return source;
   }

@@ -1,3 +1,15 @@
 import { InitialApiSchema1730000000000 } from './migrations/1730000000000-InitialApiSchema';
+import { CloudAutomationSchema1730000001000 } from './migrations/1730000001000-CloudAutomationSchema';
+import { CloudExecutionSchema1730000001100 } from './migrations/1730000001100-CloudExecutionSchema';
+import { CloudTenancyBilling1730000001200 } from './migrations/1730000001200-CloudTenancyBilling';
+import { PaidMarketplaceSchema1730000001300 } from './migrations/1730000001300-PaidMarketplaceSchema';
+import { CloudIntegrityAndCallbacks1730000001400 } from './migrations/1730000001400-CloudIntegrityAndCallbacks';
 
-export const API_MIGRATIONS = [InitialApiSchema1730000000000];
+export const API_MIGRATIONS = [
+  InitialApiSchema1730000000000,
+  CloudAutomationSchema1730000001000,
+  CloudExecutionSchema1730000001100,
+  CloudTenancyBilling1730000001200,
+  PaidMarketplaceSchema1730000001300,
+  CloudIntegrityAndCallbacks1730000001400,
+];

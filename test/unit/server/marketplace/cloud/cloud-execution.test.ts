@@ -1,0 +1,165 @@
+import { describe, expect, test } from 'bun:test';
+import { CloudDeploymentService, type PreflightContext } from '@/server/api/cloud/domain/cloud-deployment.service';
+import { FakeCloudExecutionBackend } from '@/server/api/cloud/domain/cloud-execution.contract';
+import { createCloudSnapshot, validateCloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
+import { CloudArtifactService, CloudEventStream } from '@/server/api/cloud/domain/cloud-output.service';
+import { CloudPackageValidator } from '@/server/api/cloud/domain/cloud-package-validator';
+import { type CloudRunGate, CloudRunService, FairCloudDispatcher } from '@/server/api/cloud/domain/cloud-run.service';
+import { CloudLilkaRuntime } from '@/server/api/cloud/domain/cloud-runtime';
+import { InMemoryCloudStore } from '@/server/api/cloud/domain/cloud-store';
+import { CloudWorkerService } from '@/server/api/cloud/domain/cloud-worker.service';
+
+const manifest = {
+  schemaVersion: 1,
+  runtime: { name: 'lilka', version: '1.0.0', entrypoint: 'runtime/main.ts' },
+  target: { kind: 'agency', id: 'agency:incident' },
+  tools: ['tool:datadog'],
+  secrets: ['MODEL_API_KEY'],
+  network: { allowHosts: ['api.openai.com'] },
+  filesystem: { writable: true, maxBytes: 1024 },
+  limits: { durationMs: 10_000, memoryMiB: 256, cpuMillis: 500 },
+} as const;
+
+const preflight: PreflightContext = {
+  availableTools: new Set(['tool:datadog']),
+  boundSecrets: new Set(['MODEL_API_KEY']),
+  allowedHosts: new Set(['api.openai.com']),
+  maxDurationMs: 60_000,
+  maxMemoryMiB: 1024,
+};
+
+function setup() {
+  const store = new InMemoryCloudStore();
+  const backend = new FakeCloudExecutionBackend();
+  const deployments = new CloudDeploymentService(store, backend);
+  const artifact = createCloudSnapshot({
+    manifest,
+    target: { id: 'agency:incident', steps: ['triage', 'report'] },
+    dependencies: { 'tool:datadog': { type: 'tool' } },
+    provenance: { publisherId: 'user:1', sourceVersion: 'v1', createdAt: '2026-01-01T00:00:00.000Z' },
+  });
+  deployments.publish({
+    digest: artifact.digest,
+    publisherId: 'user:1',
+    manifest: artifact.snapshot.manifest,
+    snapshot: artifact.snapshot as unknown as Record<string, unknown>,
+    status: 'approved',
+    validationReport: { errors: [], warnings: [], inventory: ['tool:datadog'], checkedAt: '2026-01-01T00:00:00.000Z' },
+  });
+  const deployment = deployments.create('tenant:a', 'Incident response');
+  const revision = deployments.revise(deployment.id, 'tenant:a', artifact.digest, {}, { MODEL_API_KEY: 'secret:1' });
+  deployments.activate(deployment.id, revision.id, 'tenant:a', preflight);
+  const gate: CloudRunGate = { assertCanExecute: async () => {}, reserve: async () => {}, release: async () => {} };
+  const runs = new CloudRunService(store, deployments, gate);
+  return { store, backend, deployments, deployment, revision, runs };
+}
+
+describe('cloud package and execution plane', () => {
+  test('canonical snapshots are deterministic and reject unsafe implicit capabilities', () => {
+    const input = {
+      manifest,
+      target: { id: 'agency:incident' },
+      dependencies: { 'tool:datadog': { type: 'tool' } },
+      provenance: { publisherId: 'user:1', sourceVersion: 'v1', createdAt: 'fixed' },
+    };
+    expect(createCloudSnapshot(input).digest).toBe(createCloudSnapshot({ ...input, dependencies: { 'tool:datadog': { type: 'tool' } } }).digest);
+    expect(() => validateCloudManifest({ ...manifest, shell: true })).toThrow('unknown manifest capabilities');
+    expect(() => createCloudSnapshot({ ...input, target: { prompt: 'read /Users/person/.env' } })).toThrow('local path');
+  });
+
+  test('validator inventories capabilities and cloud runtime preserves agency order and quality retries', async () => {
+    const artifact = createCloudSnapshot({
+      manifest,
+      target: { id: 'agency:incident' },
+      dependencies: { 'tool:datadog': { type: 'tool' } },
+      provenance: { publisherId: 'user:1', sourceVersion: 'v1', createdAt: 'fixed' },
+    });
+    expect(new CloudPackageValidator().validate(artifact).status).toBe('approved');
+    const calls: string[] = [];
+    const runtime = new CloudLilkaRuntime(
+      {
+        generate: async ({ prompt }) => {
+          calls.push(prompt);
+          return { text: calls.length === 1 ? 'retry' : calls.length === 2 ? 'PASS triaged' : 'reported' };
+        },
+      },
+      new Map(),
+    );
+    const result = await runtime.execute(
+      {
+        kind: 'agency',
+        systemPrompt: 'incident agency',
+        steps: [
+          { id: 'triage', prompt: 'triage', qualityGate: { includes: 'PASS' }, maxAttempts: 2 },
+          { id: 'report', prompt: 'report' },
+        ],
+      },
+      { alert: 1 },
+    );
+    expect(result.output).toBe('reported');
+    expect(result.trace.map((item) => item.stepId)).toEqual(['triage', 'triage', 'report']);
+  });
+
+  test('deployment revisions stay immutable and rollback selects an exact prior revision', () => {
+    const { deployments, deployment, revision } = setup();
+    const second = deployments.revise(deployment.id, 'tenant:a', revision.artifactDigest, { generation: 2 }, { MODEL_API_KEY: 'secret:1' });
+    deployments.activate(deployment.id, second.id, 'tenant:a', preflight);
+    expect(deployment.activeRevisionId).toBe(second.id);
+    deployments.rollback(deployment.id, 'tenant:a', revision.id, preflight);
+    expect(deployment.activeRevisionId).toBe(revision.id);
+    expect(second.policy).toEqual({ generation: 2 });
+  });
+
+  test('idempotent creation writes outbox, dispatcher alternates tenants, and historical digest is pinned', async () => {
+    const { store, runs, deployment } = setup();
+    const first = await runs.create({
+      tenantId: 'tenant:a',
+      deploymentId: deployment.id,
+      idempotencyKey: 'request:1',
+      trigger: { type: 'webhook' },
+      payload: { alert: 1 },
+    });
+    expect(
+      await runs.create({
+        tenantId: 'tenant:a',
+        deploymentId: deployment.id,
+        idempotencyKey: 'request:1',
+        trigger: { type: 'webhook' },
+        payload: { alert: 1 },
+      }),
+    ).toBe(first);
+    const dispatcher = new FairCloudDispatcher(store);
+    expect(dispatcher.publishPending()).toBe(1);
+    expect(dispatcher.next()?.runId).toBe(first.id);
+    expect(first.artifactDigest).toMatch(/^sha256:/);
+  });
+
+  test('lease recovery prevents concurrent owners and allows a new attempt after expiry', async () => {
+    const { store, backend, runs, deployment } = setup();
+    const run = await runs.create({ tenantId: 'tenant:a', deploymentId: deployment.id, idempotencyKey: 'lease:1', trigger: { type: 'api' }, payload: {} });
+    const worker = new CloudWorkerService(store, runs, backend, 100, 3);
+    const first = worker.claim(run.id, 'worker:a', new Date(0));
+    expect(() => worker.claim(run.id, 'worker:b', new Date(50))).toThrow('not claimable');
+    expect(worker.recoverStale(new Date(101))).toEqual([run.id]);
+    const second = worker.claim(run.id, 'worker:b', new Date(102));
+    expect(second.number).toBe(2);
+    const result = await worker.execute(second.id, 'worker:b', { alert: 1 }, { MODEL_API_KEY: 'runtime-value' });
+    expect(result.exitCode).toBe(0);
+    expect(store.runs.get(run.id)?.status).toBe('succeeded');
+    expect(first.status).toBe('stale');
+  });
+
+  test('event replay redacts secrets and artifacts are tenant isolated and atomic', async () => {
+    const { store, runs, deployment } = setup();
+    const run = await runs.create({ tenantId: 'tenant:a', deploymentId: deployment.id, idempotencyKey: 'output:1', trigger: { type: 'manual' }, payload: {} });
+    const stream = new CloudEventStream(store);
+    stream.append(run.id, 'tool_result', { token: 'do-not-leak', nested: { authorization: 'bearer' } });
+    expect(stream.replay(run.id, 0)[0].payload).toEqual({ token: '[REDACTED]', nested: { authorization: '[REDACTED]' } });
+    const artifacts = new CloudArtifactService(store);
+    const upload = artifacts.begin({ runId: run.id, tenantId: 'tenant:a', name: 'report.json', size: 2, mimeType: 'application/json' });
+    expect(() => artifacts.signDownload(upload.id, 'tenant:a')).toThrow('not available');
+    artifacts.complete(upload.id, 'tenant:a', new TextEncoder().encode('{}'));
+    expect(artifacts.signDownload(upload.id, 'tenant:a')).toContain('cloud-artifact://tenant:a/');
+    expect(() => artifacts.signDownload(upload.id, 'tenant:b')).toThrow('not available');
+  });
+});

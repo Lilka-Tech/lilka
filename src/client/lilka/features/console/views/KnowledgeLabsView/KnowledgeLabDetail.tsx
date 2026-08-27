@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
+import { config } from '@/client/lilka/config';
 import { trpc } from '@/client/lilka/service';
 import {
   consoleMetricPillStyle,
@@ -15,6 +16,7 @@ import {
 
 interface KnowledgeLabDetailProps {
   labId: string;
+  projectId: string;
   onDelete: () => void;
 }
 
@@ -97,23 +99,69 @@ const badgeStyle = (status: string): CSSProperties => ({
 
 type Tab = 'sources' | 'notes' | 'artifacts' | 'search';
 
-export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps) {
+function InlineJob({ status, stage, progress, error }: { status: string; stage: string; progress: number; error: string | null }) {
+  return (
+    <div style={{ fontSize: 11, color: status === 'failed' ? 'var(--lk-fg-danger)' : 'var(--lk-fg-3)' }} title={error ?? undefined}>
+      {stage}: {status} · {Math.round(progress * 100)}%{error ? ` · ${error}` : ''}
+    </div>
+  );
+}
+
+export function KnowledgeLabDetail({ labId, projectId, onDelete }: KnowledgeLabDetailProps) {
   const [tab, setTab] = useState<Tab>('sources');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sourceName, setSourceName] = useState('');
+  const [sourceType, setSourceType] = useState<'text' | 'code' | 'file' | 'url' | 'repository'>('text');
+  const [sourceValue, setSourceValue] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   // biome-ignore lint/suspicious/noExplicitAny: tRPC UUID type coercion
-  const labQuery = trpc.knowledgeLabsRouter.queryLabById.useQuery({ id: labId as any });
+  const labQuery = trpc.knowledgeLabsRouter.queryLabById.useQuery({ id: labId as any, projectId: projectId as any });
   const deleteMutation = trpc.knowledgeLabsRouter.deleteLab.useMutation({ onSuccess: onDelete });
   // biome-ignore lint/suspicious/noExplicitAny: tRPC UUID type coercion
-  const notesQuery = trpc.knowledgeLabsRouter.queryNotes.useQuery({ labId: labId as any });
-  const searchMutation = trpc.knowledgeLabsRouter.searchKnowledge.useQuery(
+  const notesQuery = trpc.knowledgeLabsRouter.queryNotes.useQuery({ labId: labId as any, projectId: projectId as any });
+  const jobsQuery = trpc.knowledgeLabsRouter.queryIngestionJobs.useQuery({ labId: labId as any, projectId: projectId as any, limit: 20 });
+  const searchMutation = trpc.knowledgeLabsRouter.retrieveKnowledge.useQuery(
     // biome-ignore lint/suspicious/noExplicitAny: tRPC UUID type coercion
-    { labId: labId as any, query: searchQuery },
+    { projectId: labQuery.data?.projectId as any, labId: labId as any, query: searchQuery },
     { enabled: tab === 'search' && searchQuery.length > 1 },
   );
   const processMutation = trpc.knowledgeLabsRouter.processSource.useMutation({
     onSuccess: () => labQuery.refetch(),
   });
+  const addSourceMutation = trpc.knowledgeLabsRouter.addSource.useMutation({
+    onSuccess: () => {
+      setSourceName('');
+      setSourceValue('');
+      void labQuery.refetch();
+    },
+  });
+  const updateNoteMutation = trpc.knowledgeLabsRouter.updateNote.useMutation({ onSuccess: () => void notesQuery.refetch() });
+  const incorporateMutation = trpc.knowledgeLabsRouter.incorporateDerived.useMutation({
+    onSuccess: () => void labQuery.refetch(),
+  });
+  const updateArtifactMutation = trpc.knowledgeLabsRouter.updateArtifact.useMutation({ onSuccess: () => void labQuery.refetch() });
+  const uploadFile = async (file: File) => {
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const path = `/api/knowledge/projects/${projectId}/labs/${labId}/upload?filename=${encodeURIComponent(file.name)}`;
+      const url = config.trpcUrl.startsWith('http')
+        ? `${new URL(config.trpcUrl).origin}${path}`
+        : window.location.port === '5173'
+          ? `http://localhost:3000${path}`
+          : path;
+      const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+      if (!response.ok)
+        throw new Error(((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? `Upload failed (${response.status})`);
+      await labQuery.refetch();
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const lab = labQuery.data;
 
@@ -130,7 +178,7 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
           {lab.description && <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 2 }}>{lab.description}</div>}
         </div>
         {/* biome-ignore lint/suspicious/noExplicitAny: tRPC UUID type coercion */}
-        <button type="button" style={deleteBtnStyle} onClick={() => deleteMutation.mutate({ id: labId as any })}>
+        <button type="button" style={deleteBtnStyle} onClick={() => deleteMutation.mutate({ id: labId as any, projectId: projectId as any })}>
           Delete Lab
         </button>
       </div>
@@ -171,6 +219,89 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
                 <p style={consoleSectionDescStyle}>Content sources indexed in this Knowledge Lab.</p>
               </div>
               <div style={consoleSectionBodyStyle}>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, fontSize: 12 }}>
+                  <span>Upload administrado</span>
+                  <input
+                    type="file"
+                    disabled={uploading}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) void uploadFile(file);
+                      event.currentTarget.value = '';
+                    }}
+                  />
+                  {uploading ? <span>Enviando…</span> : null}
+                  {uploadError ? <span style={{ color: 'var(--lk-fg-danger)' }}>{uploadError}</span> : null}
+                </label>
+                {(jobsQuery.data?.items ?? []).some((job) => job.status === 'running' || job.status === 'pending' || job.status === 'failed') ? (
+                  <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {(jobsQuery.data?.items ?? [])
+                      .filter((job) => job.status === 'running' || job.status === 'pending' || job.status === 'failed')
+                      .slice(0, 5)
+                      .map((job) => (
+                        <InlineJob key={job.id} status={job.status} stage={job.stage} progress={job.progress} error={job.errorMessage} />
+                      ))}
+                  </div>
+                ) : null}
+                <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: 8, marginBottom: 12 }}>
+                  <select
+                    value={sourceType}
+                    onChange={(event) => setSourceType(event.target.value as typeof sourceType)}
+                    style={{ padding: 8, border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg)', color: 'var(--lk-fg)' }}
+                  >
+                    <option value="text">Texto</option>
+                    <option value="code">Código</option>
+                    <option value="file">Arquivo do projeto</option>
+                    <option value="repository">Repositório do projeto</option>
+                    <option value="url">URL pública</option>
+                  </select>
+                  <input
+                    value={sourceName}
+                    onChange={(event) => setSourceName(event.target.value)}
+                    placeholder="Nome da fonte"
+                    style={{ padding: 8, border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg)', color: 'var(--lk-fg)' }}
+                  />
+                  <textarea
+                    value={sourceValue}
+                    onChange={(event) => setSourceValue(event.target.value)}
+                    placeholder={
+                      sourceType === 'text' || sourceType === 'code'
+                        ? 'Conteúdo da fonte'
+                        : sourceType === 'url'
+                          ? 'https://...'
+                          : 'Caminho relativo dentro do projeto'
+                    }
+                    style={{
+                      gridColumn: '1 / -1',
+                      minHeight: 76,
+                      padding: 8,
+                      border: '1px solid var(--lk-border)',
+                      borderRadius: 6,
+                      background: 'var(--lk-bg)',
+                      color: 'var(--lk-fg)',
+                      resize: 'vertical',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!sourceName.trim() || !sourceValue.trim() || addSourceMutation.isPending}
+                    onClick={() =>
+                      addSourceMutation.mutate({
+                        labId: lab.id,
+                        projectId: projectId as never,
+                        sourceType,
+                        name: sourceName.trim(),
+                        ...(sourceType === 'text' || sourceType === 'code' ? { content: sourceValue } : { uri: sourceValue.trim() }),
+                      } as never)
+                    }
+                    style={{ ...deleteBtnStyle, gridColumn: '2', justifySelf: 'end', color: 'var(--lk-accent)', borderColor: 'var(--lk-accent)' }}
+                  >
+                    Adicionar fonte
+                  </button>
+                  {addSourceMutation.error ? (
+                    <div style={{ gridColumn: '1 / -1', color: 'var(--lk-fg-danger)', fontSize: 11 }}>{addSourceMutation.error.message}</div>
+                  ) : null}
+                </div>
                 {lab.sources.length === 0 ? (
                   <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>No sources yet. Add sources via agent tools or the API.</div>
                 ) : (
@@ -185,7 +316,7 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
                       </div>
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                         <span style={badgeStyle(source.status)}>{source.status}</span>
-                        {(source.status === 'pending' || source.status === 'stale') && (
+                        {(source.status === 'pending' || source.status === 'stale' || source.status === 'failed') && (
                           <button
                             type="button"
                             style={{
@@ -193,11 +324,16 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
                               color: 'var(--lk-accent)',
                               borderColor: 'var(--lk-accent)',
                             }}
-                            onClick={() => processMutation.mutate({ id: source.id as unknown as string })}
+                            onClick={() => processMutation.mutate({ id: source.id as unknown as string, projectId: projectId as never })}
                           >
                             Process
                           </button>
                         )}
+                        {source.errorMessage ? (
+                          <span title={source.errorMessage} style={{ color: 'var(--lk-fg-danger)', fontSize: 11 }}>
+                            Erro
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                   ))
@@ -225,6 +361,31 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
                         </div>
                       </div>
                       <span style={badgeStyle(note.status === 'accepted' ? 'indexed' : note.status === 'rejected' ? 'failed' : 'pending')}>{note.status}</span>
+                      {note.status === 'proposed' ? (
+                        <>
+                          <button
+                            type="button"
+                            style={deleteBtnStyle}
+                            onClick={() => updateNoteMutation.mutate({ id: note.id, projectId: projectId as never, status: 'accepted' })}
+                          >
+                            Aceitar
+                          </button>
+                          <button
+                            type="button"
+                            style={deleteBtnStyle}
+                            onClick={() => updateNoteMutation.mutate({ id: note.id, projectId: projectId as never, status: 'rejected' })}
+                          >
+                            Rejeitar
+                          </button>
+                        </>
+                      ) : null}
+                      <button
+                        type="button"
+                        style={deleteBtnStyle}
+                        onClick={() => incorporateMutation.mutate({ id: note.id, projectId: projectId as never, kind: 'note' })}
+                      >
+                        Incorporar
+                      </button>
                     </div>
                   ))
                 )}
@@ -253,6 +414,22 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
                         </div>
                       </div>
                       <span style={badgeStyle(artifact.status === 'published' ? 'indexed' : 'pending')}>{artifact.status}</span>
+                      {artifact.status === 'draft' ? (
+                        <button
+                          type="button"
+                          style={deleteBtnStyle}
+                          onClick={() => updateArtifactMutation.mutate({ id: artifact.id, projectId: projectId as never, status: 'published' })}
+                        >
+                          Publicar
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        style={deleteBtnStyle}
+                        onClick={() => incorporateMutation.mutate({ id: artifact.id, projectId: projectId as never, kind: 'artifact' })}
+                      >
+                        Incorporar
+                      </button>
                     </div>
                   ))
                 )}
@@ -284,11 +461,11 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
                     outline: 'none',
                   }}
                 />
-                {searchMutation.data && searchMutation.data.length > 0 && (
+                {searchMutation.data && searchMutation.data.citations.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-                    {searchMutation.data.map((chunk) => (
+                    {searchMutation.data.citations.map((chunk) => (
                       <div
-                        key={chunk.id}
+                        key={chunk.chunkId}
                         style={{
                           padding: '12px 14px',
                           border: '1px solid var(--lk-border)',
@@ -298,16 +475,17 @@ export function KnowledgeLabDetail({ labId, onDelete }: KnowledgeLabDetailProps)
                           lineHeight: 1.5,
                         }}
                       >
-                        {chunk.heading && <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)', marginBottom: 4 }}>{chunk.heading}</div>}
+                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)', marginBottom: 4 }}>{chunk.sourceTitle}</div>
                         <div style={{ color: 'var(--lk-fg)', whiteSpace: 'pre-wrap' }}>{chunk.content.slice(0, 400)}</div>
                         <div style={{ marginTop: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-                          {chunk.chunkType} · position {chunk.position}
+                          {searchMutation.data.degradedMode} · score {chunk.score.toFixed(4)} · {chunk.sourceId}:{chunk.sourceVersionId ?? 'legacy'}:
+                          {chunk.chunkId}
                         </div>
                       </div>
                     ))}
                   </div>
                 )}
-                {searchMutation.data?.length === 0 && searchQuery.length > 1 && (
+                {searchMutation.data?.citations.length === 0 && searchQuery.length > 1 && (
                   <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>No results found.</div>
                 )}
               </div>

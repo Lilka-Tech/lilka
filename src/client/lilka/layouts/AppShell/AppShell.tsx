@@ -29,6 +29,7 @@ const ProjectWorkspaceLayout = lazy(() =>
 const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').then((m) => ({ default: m.LogsPage })));
 const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
 const ConnectorsPage = lazy(() => import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage })));
+const CloudPage = lazy(() => import('@/client/lilka/features/cloud/CloudPage.js').then((m) => ({ default: m.CloudPage })));
 // LoginPage é um formulário puro e pequeno (sem fetch); importar estático evita o
 // atraso do chunk lazy + Suspense fallback ("Abrindo login") no primeiro acesso.
 
@@ -219,6 +220,10 @@ function AppShellRoutes() {
                   </Suspense>
                 </FeatureErrorBoundary>
               }
+            />
+            <Route
+              path="/cloud"
+              element={<FeatureErrorBoundary feature="Lilka Cloud"><Suspense fallback={<RouteFallback title="Abrindo Lilka Cloud" />}><CloudPage /></Suspense></FeatureErrorBoundary>}
             />
             <Route
               path="/login"

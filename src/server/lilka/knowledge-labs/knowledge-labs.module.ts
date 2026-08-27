@@ -1,20 +1,31 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConnectorsModule } from '@/server/lilka/connectors/connectors.module';
+import { AgentKnowledgeLabBindingEntity } from './domain/entities/agent-knowledge-lab-binding.entity';
 import { KnowledgeArtifactEntity } from './domain/entities/knowledge-artifact.entity';
 import { KnowledgeChunkEntity } from './domain/entities/knowledge-chunk.entity';
+import { KnowledgeIngestionJobEntity } from './domain/entities/knowledge-ingestion-job.entity';
 import { KnowledgeLabEntity } from './domain/entities/knowledge-lab.entity';
 import { KnowledgeNoteEntity } from './domain/entities/knowledge-note.entity';
 import { KnowledgeSourceEntity } from './domain/entities/knowledge-source.entity';
+import { KnowledgeSourceVersionEntity } from './domain/entities/knowledge-source-version.entity';
 import { KnowledgeArtifactRepository } from './domain/repositories/knowledge-artifact.repository';
 import { KnowledgeChunkRepository } from './domain/repositories/knowledge-chunk.repository';
 import { KnowledgeLabRepository } from './domain/repositories/knowledge-lab.repository';
 import { KnowledgeNoteRepository } from './domain/repositories/knowledge-note.repository';
 import { KnowledgeSourceRepository } from './domain/repositories/knowledge-source.repository';
+import { AgentKnowledgeLabBindingService } from './domain/services/agent-knowledge-lab-binding.service';
+import { KnowledgeAccessPolicyService } from './domain/services/knowledge-access-policy.service';
+import { KnowledgeReconciliationService } from './domain/services/knowledge-reconciliation.service';
+import { KnowledgeRetrievalService } from './domain/services/knowledge-retrieval.service';
+import { KnowledgeSourceExtractorService } from './domain/services/knowledge-source-extractor.service';
+import { LocalEmbeddingProviderService } from './domain/services/local-embedding-provider.service';
 import { AddKnowledgeSourceUseCase } from './domain/use-cases/add-knowledge-source.use-case';
 import { CreateKnowledgeArtifactUseCase } from './domain/use-cases/create-knowledge-artifact.use-case';
 import { CreateKnowledgeLabUseCase } from './domain/use-cases/create-knowledge-lab.use-case';
 import { CreateKnowledgeNoteUseCase } from './domain/use-cases/create-knowledge-note.use-case';
 import { DeleteKnowledgeLabUseCase } from './domain/use-cases/delete-knowledge-lab.use-case';
+import { IncorporateDerivedKnowledgeUseCase } from './domain/use-cases/incorporate-derived-knowledge.use-case';
 import { ProcessKnowledgeSourceUseCase } from './domain/use-cases/process-knowledge-source.use-case';
 import { QueryKnowledgeLabByIdUseCase } from './domain/use-cases/query-knowledge-lab-by-id.use-case';
 import { QueryKnowledgeLabsUseCase } from './domain/use-cases/query-knowledge-labs.use-case';
@@ -22,17 +33,32 @@ import { RemoveKnowledgeSourceUseCase } from './domain/use-cases/remove-knowledg
 import { SearchKnowledgeUseCase } from './domain/use-cases/search-knowledge.use-case';
 import { UpdateKnowledgeLabUseCase } from './domain/use-cases/update-knowledge-lab.use-case';
 import { UpdateKnowledgeNoteUseCase } from './domain/use-cases/update-knowledge-note.use-case';
+import { KnowledgeUploadController } from './inbound/controllers/knowledge-upload.controller';
 import { KnowledgeLabsRouter } from './inbound/routers/knowledge-labs.router';
 import { KnowledgeArtifactRepositoryAdapter } from './outbound/adapters/knowledge-artifact.repository.adapter';
 import { KnowledgeChunkRepositoryAdapter } from './outbound/adapters/knowledge-chunk.repository.adapter';
 import { KnowledgeLabRepositoryAdapter } from './outbound/adapters/knowledge-lab.repository.adapter';
 import { KnowledgeNoteRepositoryAdapter } from './outbound/adapters/knowledge-note.repository.adapter';
 import { KnowledgeSourceRepositoryAdapter } from './outbound/adapters/knowledge-source.repository.adapter';
+import { KnowledgeV2MigrationSeed } from './outbound/seed/knowledge-v2-migration.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([KnowledgeLabEntity, KnowledgeSourceEntity, KnowledgeChunkEntity, KnowledgeNoteEntity, KnowledgeArtifactEntity])],
+  imports: [
+    ConnectorsModule,
+    TypeOrmModule.forFeature([
+      KnowledgeLabEntity,
+      KnowledgeSourceEntity,
+      KnowledgeChunkEntity,
+      KnowledgeNoteEntity,
+      KnowledgeArtifactEntity,
+      KnowledgeSourceVersionEntity,
+      KnowledgeIngestionJobEntity,
+      AgentKnowledgeLabBindingEntity,
+    ]),
+  ],
   providers: [
     KnowledgeLabsRouter,
+    KnowledgeUploadController,
     { provide: KnowledgeLabRepository, useClass: KnowledgeLabRepositoryAdapter },
     { provide: KnowledgeSourceRepository, useClass: KnowledgeSourceRepositoryAdapter },
     { provide: KnowledgeChunkRepository, useClass: KnowledgeChunkRepositoryAdapter },
@@ -50,6 +76,14 @@ import { KnowledgeSourceRepositoryAdapter } from './outbound/adapters/knowledge-
     CreateKnowledgeNoteUseCase,
     UpdateKnowledgeNoteUseCase,
     CreateKnowledgeArtifactUseCase,
+    AgentKnowledgeLabBindingService,
+    KnowledgeAccessPolicyService,
+    KnowledgeV2MigrationSeed,
+    KnowledgeRetrievalService,
+    KnowledgeSourceExtractorService,
+    LocalEmbeddingProviderService,
+    IncorporateDerivedKnowledgeUseCase,
+    KnowledgeReconciliationService,
   ],
   exports: [
     KnowledgeLabRepository,
@@ -69,6 +103,12 @@ import { KnowledgeSourceRepositoryAdapter } from './outbound/adapters/knowledge-
     CreateKnowledgeNoteUseCase,
     UpdateKnowledgeNoteUseCase,
     CreateKnowledgeArtifactUseCase,
+    AgentKnowledgeLabBindingService,
+    KnowledgeAccessPolicyService,
+    KnowledgeRetrievalService,
+    KnowledgeSourceExtractorService,
+    LocalEmbeddingProviderService,
+    IncorporateDerivedKnowledgeUseCase,
   ],
 })
 export class KnowledgeLabsModule {}

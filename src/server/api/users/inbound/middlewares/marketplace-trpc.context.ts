@@ -11,6 +11,7 @@ export interface MarketplaceContextData {
   displayName: string;
   email: string;
   avatarUrl: string | null;
+  tenantId: string | null;
 }
 
 const DEV_USER = {
@@ -94,7 +95,7 @@ export class MarketplaceTrpcContext implements TRPCContext {
     }
 
     if (!externalIdentity) {
-      return { userId: null, externalIdentity: null, displayName, email, avatarUrl };
+      return { userId: null, externalIdentity: null, displayName, email, avatarUrl, tenantId: this.readTenantId(req) };
     }
 
     return {
@@ -103,6 +104,12 @@ export class MarketplaceTrpcContext implements TRPCContext {
       displayName,
       email,
       avatarUrl,
+      tenantId: this.readTenantId(req),
     };
+  }
+
+  private readTenantId(req: FastifyRequest): string | null {
+    const value = req.headers['x-lilka-tenant-id'];
+    return typeof value === 'string' && value.length > 0 ? value : null;
   }
 }

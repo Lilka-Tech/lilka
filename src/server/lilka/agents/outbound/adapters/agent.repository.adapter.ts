@@ -30,6 +30,8 @@ export class AgentRepositoryAdapter implements AgentRepository {
     'toolCallPermissions.mcp',
     'toolCallPermissions.skill',
     'toolCallPermissions.skill.files',
+    'knowledgeLabBindings',
+    'knowledgeLabBindings.lab',
   ] as const;
 
   constructor(

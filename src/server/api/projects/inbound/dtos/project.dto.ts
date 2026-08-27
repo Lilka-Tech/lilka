@@ -50,6 +50,8 @@ export const ProjectMemberOutputSchema = z.object({
   id: z.string(),
   userId: z.string(),
   role: z.string(),
+  displayName: z.string(),
+  email: z.string(),
   joinedAt: z.string(),
 });
 
