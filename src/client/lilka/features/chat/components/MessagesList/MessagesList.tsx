@@ -7,6 +7,7 @@ import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
+import { trpc } from '@/client/lilka/service';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import type { ConversationMessageContentPart, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
@@ -109,6 +110,26 @@ const attachmentChipStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
+const segmentDividerStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  color: 'var(--lk-fg-3)',
+  fontSize: 11,
+  fontFamily: 'var(--lk-ff-mono)',
+};
+
+function SegmentDivider({ branches }: { branches: Record<string, string> }) {
+  const branchNames = [...new Set(Object.values(branches))];
+  return (
+    <section style={segmentDividerStyle} aria-label={`Continuação na branch ${branchNames.join(', ')}`}>
+      <hr style={{ height: 1, flex: 1, margin: 0, border: 0, background: 'var(--lk-border)' }} />
+      <span>Continuação em {branchNames.join(' + ') || 'outro workspace'}</span>
+      <hr style={{ height: 1, flex: 1, margin: 0, border: 0, background: 'var(--lk-border)' }} />
+    </section>
+  );
+}
+
 type ReviewPart = Extract<ConversationMessageContentPart, { type: 'review-comment' }>;
 type IntegrationPart = Extract<ConversationMessageContentPart, { type: 'workspace-integration' }>;
 
@@ -178,6 +199,11 @@ function IntegrationEvent({ event }: { event: IntegrationPart }) {
  * minimum until that metadata lands.
  */
 export function MessagesList({ conversation, streaming, agencySteps }: MessagesListProps) {
+  const segmentsQuery = trpc.workspaceLineageRouter.queryConversationWorkspaceSegments.useQuery(
+    { conversationId: conversation.id },
+    { enabled: Boolean(conversation.id), staleTime: 5_000 },
+  );
+  const segmentsById = useMemo(() => new Map((segmentsQuery.data ?? []).map((segment) => [segment.id, segment])), [segmentsQuery.data]);
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
   const { containerRef } = useAutoScroll([
@@ -233,12 +259,16 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
         )}
 
         {conversation.messages.map((msg, i) => {
+          const priorSegmentId = i > 0 ? conversation.messages[i - 1]?.workspaceSegmentId : null;
+          const segment = msg.workspaceSegmentId ? segmentsById.get(msg.workspaceSegmentId) : undefined;
+          const showSegmentDivider = Boolean(segment && segment.ordinal > 1 && msg.workspaceSegmentId !== priorSegmentId);
           if (msg.role === 'user') {
             const semantic = semanticMessageParts(msg.content);
             const hasVisibleBody = typeof semantic.visibleContent === 'string' ? semantic.visibleContent.trim().length > 0 : semantic.visibleContent.length > 0;
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
               <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {showSegmentDivider && <SegmentDivider branches={segment?.branches ?? {}} />}
                 {hasVisibleBody && <UserMsg text={semantic.visibleContent} />}
                 {semantic.reviews.length > 0 && (
                   <fieldset style={{ ...attachmentListStyle, justifyContent: 'flex-end', marginBlock: 0, padding: 0, border: 0 }}>
@@ -268,6 +298,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
           if (integrations.length > 0) {
             return (
               <div key={`integration-${msg.id}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {showSegmentDivider && <SegmentDivider branches={segment?.branches ?? {}} />}
                 {integrations.map((event) => (
                   <IntegrationEvent key={event.revisionId} event={event} />
                 ))}
@@ -286,6 +317,7 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
               <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {showSegmentDivider && <SegmentDivider branches={segment?.branches ?? {}} />}
                 {persistedFallbacks && persistedFallbacks.length > 0 && (
                   <div style={fallbackBadgesContainerStyle}>
                     {persistedFallbacks.map((event, fi) => (

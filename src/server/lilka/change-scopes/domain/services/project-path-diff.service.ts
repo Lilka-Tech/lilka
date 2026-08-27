@@ -103,9 +103,7 @@ export class ProjectPathDiffService {
           repositoryRoot: repositoryRoot ?? dirname(candidate),
           repositoryRelativePath,
         };
-      } catch {
-        continue;
-      }
+      } catch {}
     }
 
     throw new Error(`Arquivo "${input.normalizedPath}" não encontrado no repositório integrado.`);

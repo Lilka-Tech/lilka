@@ -40,6 +40,10 @@ export class WorkspaceSessionRepository {
     return result;
   }
 
+  async findActiveByRootId(workspaceRootId: string): Promise<WorkspaceSessionEntity[]> {
+    return this.repository.find({ where: { workspaceRootId, status: WorkspaceSessionStatus.ACTIVE }, order: { createdAt: 'ASC' } });
+  }
+
   async nextOrdinal(lineageId: string): Promise<number> {
     const latest = await this.repository.findOne({ where: { lineageId }, order: { ordinal: 'DESC' } });
     return (latest?.ordinal ?? 0) + 1;
@@ -47,8 +51,9 @@ export class WorkspaceSessionRepository {
 
   async update(id: string, input: Partial<WorkspaceSessionEntity>): Promise<WorkspaceSessionEntity | null> {
     this.logger.debug(`input=${JSON.stringify({ id, fields: Object.keys(input) })}`);
-    await this.repository.update(id, input);
-    const result = await this.findById(id);
+    const existing = await this.findById(id);
+    if (!existing) return null;
+    const result = await this.repository.save(this.repository.merge(existing, input));
     this.logger.debug('completed');
     return result;
   }

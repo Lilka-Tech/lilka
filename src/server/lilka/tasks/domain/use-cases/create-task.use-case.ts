@@ -144,11 +144,7 @@ export class CreateTaskUseCase {
     // Isolation is a server-owned project policy. Legacy persisted tasks may
     // still carry false, but new tasks in non-default projects always opt in.
     const shouldUseWorktree =
-      !projectIsHome &&
-      (projectSupportsWorktree ||
-        (!projectWorkspace && projectHasLocalWorkspace) ||
-        parentTask?.useWorktree ||
-        data.useWorktree === true);
+      !projectIsHome && (projectSupportsWorktree || (!projectWorkspace && projectHasLocalWorkspace) || parentTask?.useWorktree || data.useWorktree === true);
     if (shouldUseWorktree) {
       next.useWorktree = true;
       next.workspaceStrategy = next.workspaceStrategy ?? data.workspaceStrategy ?? (parentTask ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);

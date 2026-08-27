@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { DiffParserService } from '@/server/lilka/conversation-changes/domain/services/diff-parser.service';
 import { ProjectPathDiffService } from '@/server/lilka/change-scopes/domain/services/project-path-diff.service';
 import { TextDiffService } from '@/server/lilka/change-scopes/domain/services/text-diff.service';
+import { DiffParserService } from '@/server/lilka/conversation-changes/domain/services/diff-parser.service';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 
 const mockLogger = { info: mock(() => {}), warn: mock(() => {}), debug: mock(() => {}) } as never;
@@ -45,15 +45,7 @@ describe('ProjectPathDiffService', () => {
       if (args[0] === 'diff' && args.includes('HEAD') && !args.includes('--cached')) {
         return {
           exitCode: 0,
-          stdout: [
-            'diff --git a/test.c b/test.c',
-            'index 1111111..2222222 100644',
-            '--- a/test.c',
-            '+++ b/test.c',
-            '@@ -1 +1 @@',
-            '-old',
-            '+new',
-          ].join('\n'),
+          stdout: ['diff --git a/test.c b/test.c', 'index 1111111..2222222 100644', '--- a/test.c', '+++ b/test.c', '@@ -1 +1 @@', '-old', '+new'].join('\n'),
           stderr: '',
           signal: null,
         };
@@ -80,15 +72,9 @@ describe('ProjectPathDiffService', () => {
       if (args[0] === 'diff' && args.includes('--cached')) {
         return {
           exitCode: 0,
-          stdout: [
-            'diff --git a/test.c b/test.c',
-            'index 1111111..2222222 100644',
-            '--- a/test.c',
-            '+++ b/test.c',
-            '@@ -1 +1 @@',
-            '-repo',
-            '+staged',
-          ].join('\n'),
+          stdout: ['diff --git a/test.c b/test.c', 'index 1111111..2222222 100644', '--- a/test.c', '+++ b/test.c', '@@ -1 +1 @@', '-repo', '+staged'].join(
+            '\n',
+          ),
           stderr: '',
           signal: null,
         };

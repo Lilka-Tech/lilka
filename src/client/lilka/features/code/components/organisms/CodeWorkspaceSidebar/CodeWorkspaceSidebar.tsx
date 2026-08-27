@@ -1,21 +1,12 @@
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
-import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
-import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { CodeSidebarFooter } from '@/client/lilka/features/code/components/molecules/CodeSidebarFooter';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from '@/client/lilka/features/code/components/organisms/CodeExplorerPanel';
 import { CoworkChangesPanel } from '@/client/lilka/features/code/components/organisms/CoworkChangesPanel/CoworkChangesPanel';
+import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
+import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
+import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { useProjectFileOverlay } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
 import { overlayEntriesForNormalizedPath, overlayEntryToOpenTarget } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
@@ -111,13 +102,7 @@ export interface CodeWorkspaceSidebarProps {
   changedPaths?: string[];
 }
 
-export function CodeWorkspaceSidebar({
-  projectScope,
-  filesPlacement,
-  refreshToken,
-  workspaceVersion,
-  changedPaths,
-}: CodeWorkspaceSidebarProps) {
+export function CodeWorkspaceSidebar({ projectScope, filesPlacement, refreshToken, workspaceVersion, changedPaths }: CodeWorkspaceSidebarProps) {
   const { codeSidebarHidden, codeSidebarTab, setCodeSidebarTab } = useWorkspaceChrome();
   const cowork = useCoworkWorkspace();
   const { openFile } = useEditor();
@@ -275,7 +260,7 @@ export function CodeWorkspaceSidebar({
           </div>
         </CodeExplorerPanel>
       ) : (
-        <CoworkChangesPanel pendingScopes={pendingScopes} conflicts={conflicts} overlayEntries={overlayEntries} />
+        <CoworkChangesPanel projectId={projectScope.projectId} pendingScopes={pendingScopes} conflicts={conflicts} overlayEntries={overlayEntries} />
       )}
 
       {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}

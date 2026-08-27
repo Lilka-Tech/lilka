@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
-import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectWorkspacePolicyService } from '../services/project-workspace-policy.service';
@@ -14,8 +13,6 @@ export type UpdateProjectInput = {
   description?: string | null;
   localFolderPath?: string | null;
   recordingsTtlDays?: number | null;
-  autoIntegrateAgencyTasks?: boolean;
-  autoIntegrateConversations?: boolean;
 };
 
 @Injectable()
@@ -56,15 +53,6 @@ export class UpdateProjectUseCase {
       if (fields.recordingsTtlDays !== undefined) {
         updateData.recordingsTtlDays = fields.recordingsTtlDays;
       }
-      const integrationFolderPath = fields.localFolderPath !== undefined ? updateData.localFolderPath ?? existing.localFolderPath : existing.localFolderPath;
-      const homeProject = isHomeProjectPath(integrationFolderPath);
-      if (fields.autoIntegrateAgencyTasks !== undefined) {
-        updateData.autoIntegrateAgencyTasks = homeProject ? false : fields.autoIntegrateAgencyTasks;
-      }
-      if (fields.autoIntegrateConversations !== undefined) {
-        updateData.autoIntegrateConversations = homeProject ? false : fields.autoIntegrateConversations;
-      }
-
       if (Object.keys(updateData).length > 0) {
         await this.projectRepository.update(id, updateData);
       }

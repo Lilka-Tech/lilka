@@ -4,39 +4,36 @@ import { ChangeScopeEventService } from '../../domain/services/change-scope-even
 import { ProjectChangeIndexService } from '../../domain/services/project-change-index.service';
 import { ProjectPathDiffService } from '../../domain/services/project-path-diff.service';
 import {
-  type ChangeScopeActionInput,
-  ChangeScopeActionSchema,
   type AdoptWorkspaceFileVersionInput,
   AdoptWorkspaceFileVersionSchema,
-  type ReadScopeWorkspaceFileInput,
-  ReadScopeWorkspaceFileSchema,
-  ScopeWorkspaceFileContentSchema,
-  type WriteScopeWorkspaceFileInput,
-  WriteScopeWorkspaceFileSchema,
-  WriteScopeWorkspaceFileResponseSchema,
+  type ChangeScopeActionInput,
+  ChangeScopeActionSchema,
   ChangeScopeDiffResponseSchema,
+  OwnerChangeScopeResponseSchema,
   ProjectChangeIndexResponseSchema,
+  ProjectPathDiffResponseSchema,
+  ProjectRepositoryFileContentSchema,
   type QueryChangeScopeDiffInput,
   QueryChangeScopeDiffSchema,
   type QueryOwnerChangeScopeInput,
   QueryOwnerChangeScopeSchema,
-  OwnerChangeScopeResponseSchema,
-  type QueryProjectPathDiffInput,
-  QueryProjectPathDiffSchema,
-  ProjectPathDiffResponseSchema,
-  ProjectRepositoryFileContentSchema,
-  type WriteProjectRepositoryFileInput,
-  WriteProjectRepositoryFileSchema,
-  WriteProjectRepositoryFileResponseSchema,
-  ProjectRepositoryFileContentSchema,
-  WriteProjectRepositoryFileSchema,
-  WriteProjectRepositoryFileResponseSchema,
   type QueryProjectChangeIndexInput,
   QueryProjectChangeIndexSchema,
+  type QueryProjectPathDiffInput,
+  QueryProjectPathDiffSchema,
+  type ReadScopeWorkspaceFileInput,
+  ReadScopeWorkspaceFileSchema,
+  ScopeWorkspaceFileContentSchema,
   type SetChangeScopePendingFeedbackInput,
   SetChangeScopePendingFeedbackSchema,
   type SubscribeProjectChangesInput,
   SubscribeProjectChangesSchema,
+  type WriteProjectRepositoryFileInput,
+  WriteProjectRepositoryFileResponseSchema,
+  WriteProjectRepositoryFileSchema,
+  type WriteScopeWorkspaceFileInput,
+  WriteScopeWorkspaceFileResponseSchema,
+  WriteScopeWorkspaceFileSchema,
 } from '../dtos/change-scope.dto';
 
 @Router()
@@ -100,11 +97,6 @@ export class ChangeScopeRouter {
   @Mutation({ input: ChangeScopeActionSchema })
   deferIntegration(@Input() input: ChangeScopeActionInput) {
     return this.scopes.deferIntegration(input.scopeId);
-  }
-
-  @Mutation({ input: ChangeScopeActionSchema })
-  integrateNow(@Input() input: ChangeScopeActionInput) {
-    return this.scopes.integrateNow(input.scopeId);
   }
 
   @Mutation({ input: AdoptWorkspaceFileVersionSchema })

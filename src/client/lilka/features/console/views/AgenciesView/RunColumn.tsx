@@ -7,7 +7,6 @@ import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/utils/agency-ui.helpers';
-import { INTEGRATED_KANBAN_COLUMN_STEP_ID } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
 
 export interface StepExecutionCardData {
   key: string;
@@ -62,9 +61,7 @@ export interface RunColumnProps {
   onOpenExecution?: (execution: StepExecutionCardData) => void;
   onRetry?: (taskId: string) => void;
   onCancel?: (taskId: string) => void;
-  onIntegrate?: (taskId: string, scopeId: string) => void;
   isActionPending?: boolean;
-  isIntegrating?: boolean;
 }
 
 const STATUS_DOT: Record<StatusKind, DotStatus> = {
@@ -191,17 +188,7 @@ function AgentStepInfoButton({ agentName, agentDescription }: { agentName: strin
   );
 }
 
-export function RunColumn({
-  data,
-  variant = 'full',
-  columnRef,
-  onOpenExecution,
-  onRetry,
-  onCancel,
-  onIntegrate,
-  isActionPending,
-  isIntegrating,
-}: RunColumnProps) {
+export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, onRetry, onCancel, isActionPending }: RunColumnProps) {
   const isMonitor = variant === 'monitor';
   const color = pickAgentColor(data.agentId ?? data.stepId);
   const avatar = pickAgentAvatar(data.agentName ?? data.stepName);
@@ -214,7 +201,16 @@ export function RunColumn({
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <div
               id={titleId}
-              style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--lk-fg)' }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                fontSize: 12.5,
+                fontWeight: 700,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                color: 'var(--lk-fg)',
+              }}
               title={data.stepName}
             >
               {data.stepName}
@@ -288,9 +284,7 @@ export function RunColumn({
               onOpenMember={onOpenExecution}
               onRetry={variant === 'full' ? onRetry : undefined}
               onCancel={variant === 'full' ? onCancel : undefined}
-              onIntegrate={onIntegrate}
               isActionPending={isActionPending}
-              isIntegrating={isIntegrating}
             />
           ))
         )}
@@ -306,9 +300,7 @@ interface ExecutionCardProps {
   onOpenMember?: (execution: StepExecutionCardData) => void;
   onRetry?: (taskId: string) => void;
   onCancel?: (taskId: string) => void;
-  onIntegrate?: (taskId: string, scopeId: string) => void;
   isActionPending?: boolean;
-  isIntegrating?: boolean;
 }
 
 const groupMemberRowStyle: CSSProperties = {
@@ -366,7 +358,10 @@ function GroupMembersSection({
           }}
         >
           <Dot status={STATUS_DOT[member.status]} ariaLabel={`Status ${member.status}`} />
-          <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={member.taskLabel}>
+          <span
+            style={{ flex: 1, minWidth: 0, fontSize: 11.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            title={member.taskLabel}
+          >
             {member.taskLabel}
           </span>
           <span style={{ fontSize: 10, color: 'var(--lk-fg-4)', whiteSpace: 'nowrap' }}>{member.stepName}</span>
@@ -376,53 +371,10 @@ function GroupMembersSection({
   );
 }
 
-function IntegrateButton({
-  data,
-  onIntegrate,
-  isIntegrating,
-  fullWidth = true,
-}: {
-  data: StepExecutionCardData;
-  onIntegrate?: (taskId: string, scopeId: string) => void;
-  isIntegrating?: boolean;
-  fullWidth?: boolean;
-}) {
-  const integrateDisabled = Boolean(isIntegrating || data.integration?.pendingFeedback || !data.integration?.scopeId);
-  const integrateTitle = data.integration?.pendingFeedback
-    ? 'Resolva os comentários de review antes de integrar.'
-    : !data.integration?.scopeId
-      ? 'Nenhum workspace pendente para integrar.'
-      : data.groupMembers?.length
-        ? 'Integrar alterações conjuntas ao código original'
-        : 'Integrar alterações ao código original';
-
-  return (
-    <Button
-      variant="default"
-      size="sm"
-      fullWidth={fullWidth}
-      leftIcon={<Icon name="Git" size="sm" />}
-      disabled={integrateDisabled}
-      title={integrateTitle}
-      aria-label={`Integrar task ${data.taskLabel}`}
-      onClick={(event) => {
-        event.stopPropagation();
-        if (!data.integration?.scopeId) return;
-        onIntegrate?.(data.taskId, data.integration.scopeId);
-      }}
-    >
-      {isIntegrating ? 'Integrando…' : 'Integrar'}
-    </Button>
-  );
-}
-
-function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, onRetry, onCancel, onIntegrate, isActionPending, isIntegrating }: ExecutionCardProps) {
+function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, onRetry, onCancel, isActionPending }: ExecutionCardProps) {
   const isMonitor = variant === 'monitor';
   const canCancel = !isMonitor && (data.status === 'running' || data.status === 'queued');
   const canRetry = !isMonitor && (data.status === 'error' || data.status === 'skipped');
-  const showIntegrateButton = Boolean(
-    onIntegrate && data.status === 'done' && data.stepId !== INTEGRATED_KANBAN_COLUMN_STEP_ID && !data.integration?.integrated,
-  );
   const validationLabel = data.validationStatus === 'approved' ? 'validado' : data.validationStatus === 'changes_requested' ? 'ajustes' : 'pendente';
   const preview = !isMonitor && (data.output?.trim() ? data.output : data.input?.trim() ? data.input : null);
   const previewLabel = data.output?.trim() ? 'Saída' : 'Entrada';
@@ -475,17 +427,14 @@ function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, onRetry, 
             {data.taskLabel}
           </span>
         </button>
-        {data.groupMembers && data.groupMembers.length > 0 && (
-          <GroupMembersSection members={data.groupMembers} onOpenMember={onOpenMember} parent={data} />
-        )}
-        {showIntegrateButton && <IntegrateButton data={data} onIntegrate={onIntegrate} isIntegrating={isIntegrating} />}
+        {data.groupMembers && data.groupMembers.length > 0 && <GroupMembersSection members={data.groupMembers} onOpenMember={onOpenMember} parent={data} />}
       </div>
     );
   }
 
   return (
     <div
-      aria-busy={isActionPending || isIntegrating || undefined}
+      aria-busy={isActionPending || undefined}
       style={{
         width: '100%',
         background: 'var(--lk-panel)',
@@ -575,43 +524,42 @@ function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, onRetry, 
         </div>
       )}
 
-      {(canCancel || canRetry || showIntegrateButton) && (
+      {(canCancel || canRetry) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '0 10px 10px' }}>
-          {showIntegrateButton && <IntegrateButton data={data} onIntegrate={onIntegrate} isIntegrating={isIntegrating} />}
           {(canCancel || canRetry) && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {canCancel && onCancel && (
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<Icon name="X" size="sm" />}
-              style={{ flex: '1 1 120px', minWidth: 0 }}
-              onClick={(event) => {
-                event.stopPropagation();
-                onCancel(data.taskId);
-              }}
-              disabled={isActionPending}
-              aria-label={`Cancelar execução ${data.taskLabel}`}
-            >
-              Cancelar execução
-            </Button>
-          )}
-          {canRetry && onRetry && (
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<Icon name="Refresh" size="sm" />}
-              style={{ flex: '1 1 120px', minWidth: 0 }}
-              onClick={(event) => {
-                event.stopPropagation();
-                onRetry(data.taskId);
-              }}
-              disabled={isActionPending}
-              aria-label={`Reexecutar tarefa ${data.taskLabel}`}
-            >
-              Reexecutar tarefa
-            </Button>
-          )}
+              {canCancel && onCancel && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<Icon name="X" size="sm" />}
+                  style={{ flex: '1 1 120px', minWidth: 0 }}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onCancel(data.taskId);
+                  }}
+                  disabled={isActionPending}
+                  aria-label={`Cancelar execução ${data.taskLabel}`}
+                >
+                  Cancelar execução
+                </Button>
+              )}
+              {canRetry && onRetry && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<Icon name="Refresh" size="sm" />}
+                  style={{ flex: '1 1 120px', minWidth: 0 }}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onRetry(data.taskId);
+                  }}
+                  disabled={isActionPending}
+                  aria-label={`Reexecutar tarefa ${data.taskLabel}`}
+                >
+                  Reexecutar tarefa
+                </Button>
+              )}
             </div>
           )}
         </div>

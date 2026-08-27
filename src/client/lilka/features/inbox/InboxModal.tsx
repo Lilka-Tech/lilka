@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { InboxPanel } from './InboxPanel';
 import styles from './InboxPage.module.css';
+import { InboxPanel } from './InboxPanel';
 
 export interface InboxModalProps {
   isOpen: boolean;
@@ -45,14 +45,7 @@ export function InboxModal({ isOpen, onClose }: InboxModalProps) {
   return createPortal(
     <div className={styles.modalOverlay}>
       <button type="button" className={styles.modalBackdrop} aria-label="Fechar notificações" onClick={onClose} />
-      <section
-        ref={dialogRef}
-        className={styles.modalPanel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-      >
+      <section ref={dialogRef} className={styles.modalPanel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <InboxPanel layout="modal" onClose={onClose} titleId={titleId} />
       </section>
     </div>,

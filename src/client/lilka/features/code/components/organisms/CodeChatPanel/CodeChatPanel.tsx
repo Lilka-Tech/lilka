@@ -14,8 +14,8 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { ChatComposer, type ChatComposerAttachment, isReviewCommentAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
 import { makeCommentKey } from '@/client/lilka/features/chat/components/ChangesPanel';
+import { ChatComposer, type ChatComposerAttachment, isReviewCommentAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
 import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
@@ -353,17 +353,20 @@ export function CodeChatPanel({
     [bottomHeight, dock, sideWidth, updateResizeSize],
   );
 
-  const handleDrop = useCallback((event: ReactDragEvent<HTMLElement>) => {
-    event.preventDefault();
-    setDragActive(false);
-    const dropped = getFileContextDropResult(event.dataTransfer).attachments;
-    if (dropped.length === 0) return;
-    updateComposerAttachments((prev) => {
-      const paths = new Set(prev.filter((attachment) => !isReviewCommentAttachment(attachment)).map((attachment) => attachment.path));
-      const next = dropped.filter((attachment) => !paths.has(attachment.path)).map((attachment) => toComposerAttachment(attachment.name, attachment.path));
-      return next.length > 0 ? [...prev, ...next] : prev;
-    });
-  }, [updateComposerAttachments]);
+  const handleDrop = useCallback(
+    (event: ReactDragEvent<HTMLElement>) => {
+      event.preventDefault();
+      setDragActive(false);
+      const dropped = getFileContextDropResult(event.dataTransfer).attachments;
+      if (dropped.length === 0) return;
+      updateComposerAttachments((prev) => {
+        const paths = new Set(prev.filter((attachment) => !isReviewCommentAttachment(attachment)).map((attachment) => attachment.path));
+        const next = dropped.filter((attachment) => !paths.has(attachment.path)).map((attachment) => toComposerAttachment(attachment.name, attachment.path));
+        return next.length > 0 ? [...prev, ...next] : prev;
+      });
+    },
+    [updateComposerAttachments],
+  );
 
   const handleDragOver = useCallback((event: ReactDragEvent<HTMLElement>) => {
     event.preventDefault();

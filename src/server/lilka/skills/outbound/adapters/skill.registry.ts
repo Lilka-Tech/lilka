@@ -174,7 +174,7 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
       const { body, description: fmDescription } = this.frontmatterParser.parse(raw);
       const name = nameOverride || path.basename(dirPath);
 
-      const description = fmDescription || `Auto-imported skill from ${name}`;
+      const description = fmDescription;
       const skill = await this.upsertSkill({ name, description, content: body });
       const newFiles = await this.skillFilesystemService.readSkillDirectory(dirPath);
       await this.syncSkillFiles(skill.id, newFiles);
@@ -196,13 +196,13 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
     return { name, content };
   }
 
-  private async upsertSkill(data: { name: string; description: string; content: string }) {
+  private async upsertSkill(data: { name: string; description?: string; content: string }) {
     const existingSkill = await this.querySkillByNameUseCase.execute(data.name);
 
     if (existingSkill) {
       const [updated, updateError] = await this.updateSkillUseCase.execute({
         id: existingSkill.id,
-        description: data.description,
+        ...(data.description === undefined ? {} : { description: data.description }),
         promptTemplate: data.content,
       });
       if (updateError) throw updateError;
@@ -211,7 +211,7 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
 
     const [createdSkill, createError] = await this.createSkillUseCase.execute({
       name: data.name,
-      description: data.description,
+      description: data.description ?? `Auto-imported skill from ${data.name}`,
       promptTemplate: data.content,
     });
 

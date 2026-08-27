@@ -5,11 +5,11 @@ function normalizeRelativePath(path: string): string {
 }
 
 export function candidatePathsForChange(change: FileChangeEntry): string[] {
-  const joined =
-    change.repositoryRelativePath && change.repositoryRelativePath !== '.'
-      ? `${change.repositoryRelativePath}/${change.path}`
-      : change.path;
-  return [...new Set([change.path, change.workspaceRelativePath, change.repositoryRelativePath, joined, change.oldPath].filter(Boolean).map(normalizeRelativePath))];
+  const joined = change.repositoryRelativePath && change.repositoryRelativePath !== '.' ? `${change.repositoryRelativePath}/${change.path}` : change.path;
+  const paths = [change.path, change.workspaceRelativePath, change.repositoryRelativePath, joined, change.oldPath].filter((path): path is string =>
+    Boolean(path),
+  );
+  return [...new Set(paths.map(normalizeRelativePath))];
 }
 
 export function changeMatchesPath(change: FileChangeEntry, normalizedPath: string): boolean {

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
 import { HttpException, HttpStatus, Inject, Injectable, NotFoundException, Optional, PayloadTooLargeException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
 import { TerminalPtyContract, type TerminalPtyHandle } from '../contracts/terminal-pty.contract';
 import type { TerminalOutput, TerminalResize, TerminalSession } from '../entities/terminal-session.entity';
 import { mergeTerminalSessionPolicy } from '../policies/merge-terminal-session.policy';
@@ -38,6 +39,8 @@ export class TerminalSessionService {
     @Optional()
     @Inject(TERMINAL_SESSION_POLICY)
     policy?: Partial<TerminalSessionPolicy>,
+    @Optional()
+    private readonly managedGitPolicy?: ManagedGitPolicyService,
   ) {
     this.sessionEmitter.setMaxListeners(100);
     this.outputEmitter.setMaxListeners(100);
@@ -50,14 +53,16 @@ export class TerminalSessionService {
     this.enforceSessionQuota();
 
     const id = randomUUID();
-    const shell = process.env.SHELL || '/bin/zsh';
+    const userShell = process.env.SHELL || '/bin/zsh';
+    const sandbox = this.managedGitPolicy?.sandboxProcess(options.cwd);
 
     const pty = this.ptyContract.spawn({
       cols: options.cols,
       rows: options.rows,
       cwd: options.cwd,
-      shell,
-      env: this.sanitizeEnv(),
+      shell: sandbox?.shell ?? userShell,
+      args: sandbox ? [...sandbox.args, userShell] : undefined,
+      env: { ...this.sanitizeEnv(), ...sandbox?.env },
     });
 
     const managed: ManagedSession = {
@@ -150,7 +155,8 @@ export class TerminalSessionService {
 
   async runCommand(options: { cwd: string; command: string; timeoutMs?: number; abortSignal?: AbortSignal }): Promise<ShellCommandResult> {
     const timeoutMs = Math.min(options.timeoutMs ?? this.policy.maxShellCommandTimeoutMs, this.policy.maxShellCommandTimeoutMs);
-    const shell = process.env.SHELL || '/bin/zsh';
+    const userShell = process.env.SHELL || '/bin/zsh';
+    const sandbox = this.managedGitPolicy?.sandboxProcess(options.cwd);
     let output = '';
     let exitCode: number | null = null;
     let signal: number | undefined;
@@ -161,9 +167,9 @@ export class TerminalSessionService {
       cols: 80,
       rows: 24,
       cwd: options.cwd,
-      shell,
-      args: ['-c', options.command],
-      env: this.sanitizeEnv(),
+      shell: sandbox?.shell ?? userShell,
+      args: sandbox ? [...sandbox.args, userShell, '-c', options.command] : ['-c', options.command],
+      env: { ...this.sanitizeEnv(), ...sandbox?.env },
     });
 
     const finish = (result: ShellCommandResult): ShellCommandResult => {

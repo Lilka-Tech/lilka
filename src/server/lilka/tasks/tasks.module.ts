@@ -66,6 +66,7 @@ import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
 import { TaskRepositoryAdapter } from './outbound/adapters/task.repository.adapter';
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
+import { WorkspaceReconciliationTaskDispatcher } from './outbound/services/workspace-reconciliation-task-dispatcher.service';
 
 @Module({
   imports: [
@@ -92,6 +93,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     TaskAbortRegistryService,
     TaskDependencyService,
     ExecuteTaskUseCase,
+    WorkspaceReconciliationTaskDispatcher,
     { provide: TaskRepository, useClass: TaskRepositoryAdapter },
     TaskLiveEventService,
     TaskTerminalService,

@@ -8,8 +8,8 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
-import { INBOX_NOTIFICATIONS_QUERY } from './inboxQuery';
 import styles from './InboxPage.module.css';
+import { INBOX_NOTIFICATIONS_QUERY } from './inboxQuery';
 import { notificationMeta, notificationMetadataChips, notificationMetadataLine, relativeTime } from './utils';
 
 const PREF_TOGGLES = [
@@ -163,12 +163,7 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
               <Icon name="X" size="sm" />
             </Button>
           ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => markAllAsRead.mutate()}
-              disabled={markAllAsRead.isPending || unreadCount === 0}
-            >
+            <Button variant="ghost" size="sm" onClick={() => markAllAsRead.mutate()} disabled={markAllAsRead.isPending || unreadCount === 0}>
               Marcar tudo como lido
             </Button>
           )}
@@ -240,12 +235,7 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
 
       {isModal && unreadCount > 0 ? (
         <footer className={styles.modalFooter}>
-          <button
-            type="button"
-            className={styles.markAllButton}
-            disabled={markAllAsRead.isPending}
-            onClick={() => markAllAsRead.mutate()}
-          >
+          <button type="button" className={styles.markAllButton} disabled={markAllAsRead.isPending} onClick={() => markAllAsRead.mutate()}>
             Marcar todas como lidas
           </button>
         </footer>

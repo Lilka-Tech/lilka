@@ -299,15 +299,7 @@ const textareaStyle: CSSProperties = {
   resize: 'vertical',
 };
 
-function CreateMemoryInlineForm({
-  scopeType,
-  scopeId,
-  onSuccess,
-}: {
-  scopeType: MemoryScopeType;
-  scopeId: string | null;
-  onSuccess: () => void;
-}) {
+function CreateMemoryInlineForm({ scopeType, scopeId, onSuccess }: { scopeType: MemoryScopeType; scopeId: string | null; onSuccess: () => void }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tagsText, setTagsText] = useState('');

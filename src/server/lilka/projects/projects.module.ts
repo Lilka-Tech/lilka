@@ -58,8 +58,8 @@ import { RemoveConversationFromProjectUseCase } from './domain/use-cases/remove-
 import { SyncProjectGitOriginsUseCase } from './domain/use-cases/sync-project-git-origins.use-case';
 import { UnlinkAgencyFromProjectUseCase } from './domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from './domain/use-cases/unlink-agent-from-project.use-case';
-import { UpdateProjectGitOriginsUseCase } from './domain/use-cases/update-project-git-origins.use-case';
 import { UpdateProjectUseCase } from './domain/use-cases/update-project.use-case';
+import { UpdateProjectGitOriginsUseCase } from './domain/use-cases/update-project-git-origins.use-case';
 import { ProjectRouter } from './inbound/routers/project.router';
 import { AgencyLookupAdapter } from './outbound/adapters/agency-lookup.adapter';
 import { AgencyProjectLinkAdapter } from './outbound/adapters/agency-project-link.adapter';

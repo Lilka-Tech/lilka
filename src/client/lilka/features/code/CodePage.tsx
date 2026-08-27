@@ -1,6 +1,6 @@
+import { CoworkScratchListener } from '@client/lilka/features/code/components/CoworkScratchListener';
 import { FolderBrowser } from '@client/lilka/features/code/components/organisms/FolderBrowser/FolderBrowser';
 import { EditorProvider } from '@client/lilka/features/code/contexts/EditorContext';
-import { CoworkScratchListener } from '@client/lilka/features/code/components/CoworkScratchListener';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { type CSSProperties, type FormEvent, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -15,9 +15,9 @@ import type { ProjectScopedPageProps } from '../projects/types';
 import { CodeSidebarFooter } from './components/molecules/CodeSidebarFooter';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
-import { CodeWorkspaceSidebar } from './components/organisms/CodeWorkspaceSidebar';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from './components/organisms/CodeExplorerPanel';
+import { CodeWorkspaceSidebar } from './components/organisms/CodeWorkspaceSidebar';
 import { EditorTerminalSessionLifetimeOwner } from './components/TerminalSessionLifetimeOwner';
 
 const CodeEditorArea = lazy(() => import('./components/organisms/CodeEditorArea/CodeEditorArea.js').then((module) => ({ default: module.CodeEditorArea })));

@@ -641,8 +641,7 @@ export function ChangesPanel({
     else groups.push({ id, label: change.repositoryRelativePath || 'Repositório', changes: [change] });
     return groups;
   }, []);
-  const showRepositoryGroups =
-    showRepositoryGroupsProp ?? (repositoryGroups.length > 1 || repositoryGroups.some((group) => group.id !== '__legacy__'));
+  const showRepositoryGroups = showRepositoryGroupsProp ?? (repositoryGroups.length > 1 || repositoryGroups.some((group) => group.id !== '__legacy__'));
 
   useEffect(() => {
     if (!focusedCommentKey) return;
@@ -657,7 +656,7 @@ export function ChangesPanel({
     const escapedPath = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(focusedFilePath) : focusedFilePath.replace(/["\\]/gu, '\\$&');
     const card = document.querySelector<HTMLElement>(`[data-change-path="${escapedPath}"]`);
     card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [focusedFilePath, changes]);
+  }, [focusedFilePath]);
 
   const handleStartComment = useCallback((key: CommentKey) => {
     setActiveCommentKey(key);

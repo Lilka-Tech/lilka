@@ -121,13 +121,7 @@ export function ComposerAttachmentChip({
   return (
     <span style={chipStyle} title={tooltip}>
       {onOpen ? (
-        <button
-          type="button"
-          style={openButtonStyle}
-          onClick={onOpen}
-          aria-label={openAriaLabel ?? title}
-          title={tooltip}
-        >
+        <button type="button" style={openButtonStyle} onClick={onOpen} aria-label={openAriaLabel ?? title} title={tooltip}>
           <AttachmentBody icon={icon} title={title} subtitle={subtitle} monoTitle={monoTitle} />
         </button>
       ) : (

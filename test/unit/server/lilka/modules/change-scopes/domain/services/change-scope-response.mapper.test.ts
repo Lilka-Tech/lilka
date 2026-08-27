@@ -10,7 +10,7 @@ import {
   normalizeChangedFiles,
   normalizeScopeFreshness,
   normalizeScopeStatus,
-} from '@/server/lilka/change-scopes/domain/services/change-scope-response.mapper';
+} from '@/server/lilka/change-scopes/domain/services/change-scope-response-normalizer';
 
 const baseScope = {
   id: '11111111-1111-4111-8111-111111111111',

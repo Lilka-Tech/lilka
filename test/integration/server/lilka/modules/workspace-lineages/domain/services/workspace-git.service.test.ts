@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from '
 
 setDefaultTimeout(120_000);
 
+import { randomUUID } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -84,6 +85,26 @@ describe('WorkspaceGitService', { timeout: 120_000 }, () => {
     expect(await service.hasUncommittedChanges(repositoryPath)).toBe(false);
     expect(await service.currentBranch(repositoryPath)).toBe('main');
     expect(existsSync(join(repositoryPath, '.git', 'MERGE_HEAD'))).toBe(false);
+  });
+
+  it('rebases an idle sibling onto the advanced original root without losing its exclusive commit', async () => {
+    const baseSha = await service.resolveCommit(repositoryPath);
+    const siblingPath = join(repositoryPath, '.sibling-worktree');
+    await service.createManagedWorktree(repositoryPath, siblingPath, 'lilka/sibling', baseSha);
+    await writeFile(join(siblingPath, 'sibling.txt'), 'sibling\n');
+    await bash.runBashWithArgs('git', ['add', 'sibling.txt'], undefined, undefined, siblingPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'sibling change'], undefined, undefined, siblingPath);
+
+    await writeFile(join(repositoryPath, 'root.txt'), 'root\n');
+    await bash.runBashWithArgs('git', ['add', 'root.txt'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'root advance'], undefined, undefined, repositoryPath);
+    const rootSha = await service.resolveCommit(repositoryPath);
+
+    const rebasedSha = await service.rebaseWorkspaceOnto(siblingPath, rootSha);
+
+    expect(await service.isAncestor(repositoryPath, rootSha, rebasedSha)).toBe(true);
+    expect(await Bun.file(join(siblingPath, 'root.txt')).text()).toBe('root\n');
+    expect(await Bun.file(join(siblingPath, 'sibling.txt')).text()).toBe('sibling\n');
   });
 
   it('uses compare-and-swap so concurrent promotion attempts cannot overwrite one another', async () => {
@@ -194,25 +215,14 @@ describe('WorkspaceGitService', { timeout: 120_000 }, () => {
     await bash.runBashWithArgs('git', ['commit', '-m', 'revision file'], undefined, undefined, revisionPath);
     const revisionSha = await service.resolveCommit(revisionPath);
 
-    const promotedSha = await service.promoteRevisionAtomically(
-      repositoryPath,
-      'main',
-      destinationSha,
-      baseSha,
-      revisionSha,
-      true,
-      true,
-    );
+    const promotedSha = await service.promoteRevisionAtomically(repositoryPath, 'main', destinationSha, baseSha, revisionSha, true, true);
 
     expect(await bash.runBashWithArgs('git', ['show', `${promotedSha}:dest-only.txt`], undefined, undefined, repositoryPath)).toBe('destination only\n');
     expect(await bash.runBashWithArgs('git', ['show', `${promotedSha}:rev-only.txt`], undefined, undefined, repositoryPath)).toBe('revision only\n');
   });
 
   it('merges non-overlapping edits when the destination advanced after an earlier promotion', async () => {
-    await writeFile(
-      join(repositoryPath, 'shared.txt'),
-      'line one\nline two\nline three\n',
-    );
+    await writeFile(join(repositoryPath, 'shared.txt'), 'line one\nline two\nline three\n');
     await bash.runBashWithArgs('git', ['add', 'shared.txt'], undefined, undefined, repositoryPath);
     await bash.runBashWithArgs('git', ['commit', '-m', 'three lines'], undefined, undefined, repositoryPath);
     const baseSha = await service.resolveCommit(repositoryPath, 'main');
@@ -238,13 +248,7 @@ describe('WorkspaceGitService', { timeout: 120_000 }, () => {
 
     await bash.runBashWithArgs('git', ['checkout', 'main'], undefined, undefined, repositoryPath);
     await service.assertMergeable(repositoryPath, destinationAfterA, revisionB);
-    const promotedSha = await service.promoteRevisionAtomically(
-      repositoryPath,
-      'main',
-      destinationAfterA,
-      baseSha,
-      revisionB,
-    );
+    const promotedSha = await service.promoteRevisionAtomically(repositoryPath, 'main', destinationAfterA, baseSha, revisionB);
 
     expect(await bash.runBashWithArgs('git', ['show', `${promotedSha}:shared.txt`], undefined, undefined, repositoryPath)).toBe(
       'LINE ONE\nline two\nLINE THREE\n',
@@ -267,15 +271,7 @@ describe('WorkspaceGitService', { timeout: 120_000 }, () => {
     const baseSha = (await bash.runBashWithArgs('git', ['rev-parse', `${destinationBefore}^`], undefined, undefined, repositoryPath)).trim();
 
     await expect(service.assertMergeable(repositoryPath, destinationBefore, revisionSha)).rejects.toThrow();
-    const promotedSha = await service.promoteRevisionAtomically(
-      repositoryPath,
-      'main',
-      destinationBefore,
-      baseSha,
-      revisionSha,
-      true,
-      true,
-    );
+    const promotedSha = await service.promoteRevisionAtomically(repositoryPath, 'main', destinationBefore, baseSha, revisionSha, true, true);
 
     expect(await bash.runBashWithArgs('git', ['show', `${promotedSha}:shared.txt`], undefined, undefined, repositoryPath)).toBe('revision change\n');
     expect(await service.resolveCommit(repositoryPath)).toBe(promotedSha);
@@ -338,5 +334,55 @@ describe('WorkspaceGitService', { timeout: 120_000 }, () => {
     expect(statusAfter).not.toMatch(/^D\s+shared\.txt/m);
     expect(await Bun.file(join(repositoryPath, 'shared.txt')).text()).toBe(before.worktree);
     expect(existsSync(join(repositoryPath, 'agent.txt'))).toBe(false);
+  });
+
+  it('promotes a feature root through a detached technical worktree and advances the source with CAS', async () => {
+    const baseSha = await service.resolveCommit(repositoryPath);
+    await bash.runBashWithArgs('git', ['switch', '-c', 'feature/root-promotion'], undefined, undefined, repositoryPath);
+    await writeFile(join(repositoryPath, 'feature.txt'), 'feature\n');
+    await bash.runBashWithArgs('git', ['add', 'feature.txt'], undefined, undefined, repositoryPath);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'feature'], undefined, undefined, repositoryPath);
+    const featureSha = await service.resolveCommit(repositoryPath);
+    await bash.runBashWithArgs('git', ['switch', 'main'], undefined, undefined, repositoryPath);
+
+    const promotionId = randomUUID();
+    const technicalPath = await service.createTechnicalPromotionWorktree(repositoryPath, promotionId, baseSha);
+    try {
+      const merge = await service.mergeRootInTechnicalWorktree(technicalPath, featureSha);
+      expect(merge).toEqual({ conflicted: false, files: [] });
+      const mergeSha = await service.commitTechnicalPromotion(technicalPath, 'main', 'feature/root-promotion');
+      await service.updateRootRefAtomically(repositoryPath, 'main', baseSha, mergeSha, repositoryPath);
+
+      expect(await service.resolveCommit(repositoryPath, 'main')).toBe(mergeSha);
+      expect(await service.isAncestor(repositoryPath, featureSha, mergeSha)).toBe(true);
+      expect(await Bun.file(join(repositoryPath, 'feature.txt')).text()).toBe('feature\n');
+      expect(await service.hasUncommittedChanges(repositoryPath)).toBe(false);
+    } finally {
+      await service.removeTechnicalPromotionWorktree(repositoryPath, technicalPath, true);
+    }
+  });
+
+  it('keeps the source branch intact when a feature promotion conflicts in the technical worktree', async () => {
+    await bash.runBashWithArgs('git', ['switch', '-c', 'feature/conflict'], undefined, undefined, repositoryPath);
+    await writeFile(join(repositoryPath, 'shared.txt'), 'feature\n');
+    await bash.runBashWithArgs('git', ['commit', '-am', 'feature conflict'], undefined, undefined, repositoryPath);
+    const featureSha = await service.resolveCommit(repositoryPath);
+    await bash.runBashWithArgs('git', ['switch', 'main'], undefined, undefined, repositoryPath);
+    await writeFile(join(repositoryPath, 'shared.txt'), 'origin\n');
+    await bash.runBashWithArgs('git', ['commit', '-am', 'origin conflict'], undefined, undefined, repositoryPath);
+    const sourceSha = await service.resolveCommit(repositoryPath);
+
+    const promotionId = randomUUID();
+    const technicalPath = await service.createTechnicalPromotionWorktree(repositoryPath, promotionId, sourceSha);
+    try {
+      const merge = await service.mergeRootInTechnicalWorktree(technicalPath, featureSha);
+      expect(merge.conflicted).toBe(true);
+      expect(merge.files).toEqual(['shared.txt']);
+      expect(await service.resolveCommit(repositoryPath, 'main')).toBe(sourceSha);
+      expect(await Bun.file(join(repositoryPath, 'shared.txt')).text()).toBe('origin\n');
+      expect(await service.hasUncommittedChanges(repositoryPath)).toBe(false);
+    } finally {
+      await service.removeTechnicalPromotionWorktree(repositoryPath, technicalPath, true);
+    }
   });
 });

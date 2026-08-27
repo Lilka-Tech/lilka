@@ -4,6 +4,7 @@ import { ChangeScopeLiveTrackingService } from '@/server/lilka/change-scopes/dom
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { GitWorktreeService } from '@/server/lilka/tasks/domain/services/git-worktree.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
+import { WorkspaceRootIntegrationCoordinatorService } from '@/server/lilka/workspace-lineages/domain/services/workspace-root-integration-coordinator.service';
 
 describe('conversation workspace lifecycle', () => {
   it('attaches every composite repository before tracking direct conversation changes', async () => {
@@ -76,8 +77,14 @@ describe('conversation workspace lifecycle', () => {
           };
         }
         if (token === WorkspaceLineageService) {
-          return { recordRevision: async (input: unknown) => calls.push({ kind: 'revision', input }) };
+          return {
+            recordRevision: async (input: unknown) => {
+              calls.push({ kind: 'revision', input });
+              return { id: 'revision-1' };
+            },
+          };
         }
+        if (token === WorkspaceRootIntegrationCoordinatorService) return { integrateRevision: async () => ({}) };
         throw new Error('unexpected provider');
       },
     };
@@ -94,6 +101,15 @@ describe('conversation workspace lifecycle', () => {
           activeBranch: 'lilka/conversation-c-1',
           destinationBranch: 'main',
         },
+        lineages: [
+          {
+            id: 'lineage-1',
+            continuationHeadSha: 'head-1',
+            activeBranch: 'lilka/conversation-c-1',
+            destinationBranch: 'main',
+            activeWorktreePath: '/repo/.lilka-worktrees/conversations/c-1',
+          },
+        ],
       },
     });
 

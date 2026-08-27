@@ -7,8 +7,8 @@ import {
   pickTaskColumnStepId,
   type TaskLike,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { INTEGRATED_KANBAN_COLUMN_STEP_ID } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
 import type { TaskIntegrationInfo } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
+import { INTEGRATED_KANBAN_COLUMN_STEP_ID } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
 
 const steps = [
   { id: 'step-1', name: 'Draft', order: 1, agentId: null },
@@ -72,21 +72,12 @@ describe('execution-helpers kanban placement', () => {
   it('appends an Integrado column and moves integrated completed tasks there', () => {
     const finalSteps = [...steps, { id: 'step-final', name: 'Finalizado', order: 4, agentId: null, stepKind: 'final' }] as const;
     const integration = new Map<string, TaskIntegrationInfo>([
-      [
-        'task-integrated',
-        { scopeId: 'scope-1', integrated: true, pendingFeedback: false, canIntegrate: false },
-      ],
-      [
-        'task-pending-integration',
-        { scopeId: 'scope-2', integrated: false, pendingFeedback: false, canIntegrate: true },
-      ],
+      ['task-integrated', { scopeId: 'scope-1', integrated: true, pendingFeedback: false, canIntegrate: false }],
+      ['task-pending-integration', { scopeId: 'scope-2', integrated: false, pendingFeedback: false, canIntegrate: true }],
     ]);
 
     const columns = buildColumns(
-      [
-        makeTask({ id: 'task-integrated', status: 'completed' }),
-        makeTask({ id: 'task-pending-integration', status: 'completed' }),
-      ],
+      [makeTask({ id: 'task-integrated', status: 'completed' }), makeTask({ id: 'task-pending-integration', status: 'completed' })],
       [...finalSteps],
       new Map(),
       'Agency',

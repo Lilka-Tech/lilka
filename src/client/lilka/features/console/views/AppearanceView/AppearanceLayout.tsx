@@ -51,12 +51,7 @@ function AppearanceContentArea({ category }: { category: AppearanceCategoryId })
 
   if (category === 'icons') {
     return (
-      <ContentShell
-        breadcrumbs={['Console', 'Appearance', 'Ícones']}
-        title="Ícones"
-        description="Gerencie pacotes de ícones para Code e Cowork."
-        icon="Image"
-      >
+      <ContentShell breadcrumbs={['Console', 'Appearance', 'Ícones']} title="Ícones" description="Gerencie pacotes de ícones para Code e Cowork." icon="Image">
         <IconThemeManager />
       </ContentShell>
     );

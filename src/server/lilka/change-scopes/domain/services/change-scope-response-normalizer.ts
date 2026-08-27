@@ -34,7 +34,11 @@ const VALID_FRESHNESS = new Set<string>(Object.values(ChangeScopeFreshness));
 /** Keeps list responses schema-safe when simple-array columns deserialize unexpectedly. */
 export function normalizeChangedFiles(value: string[] | string | null | undefined): string[] {
   if (Array.isArray(value)) return value.filter((file): file is string => typeof file === 'string' && file.length > 0);
-  if (typeof value === 'string' && value.length > 0) return value.split(',').map((file) => file.trim()).filter(Boolean);
+  if (typeof value === 'string' && value.length > 0)
+    return value
+      .split(',')
+      .map((file) => file.trim())
+      .filter(Boolean);
   return [];
 }
 
@@ -103,7 +107,5 @@ export function dedupeChangeScopeSummariesByOwner<T extends ChangeScopeSummaryLi
       bestByOwner.set(key, summary);
     }
   }
-  return [...bestByOwner.values()].sort(
-    (left, right) => right.lastMeaningfulActivityAt.getTime() - left.lastMeaningfulActivityAt.getTime(),
-  );
+  return [...bestByOwner.values()].sort((left, right) => right.lastMeaningfulActivityAt.getTime() - left.lastMeaningfulActivityAt.getTime());
 }

@@ -2,8 +2,8 @@
 import {
   Activity,
   Archive,
-  ArrowRight,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Bell,
   Bolt,

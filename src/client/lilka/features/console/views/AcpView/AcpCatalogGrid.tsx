@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { ConsoleCatalogGrid, type ConsoleCatalogGridItem, type ConsoleCatalogGridSection } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 
 export type AcpCatalogAgent = {
   id: string;
@@ -82,7 +82,7 @@ export function AcpCatalogGrid({ agents, isLoading, errorMessage, installingId, 
   const sections = useMemo(() => {
     const featuredAgents = agents.filter((agent) => agent.featured);
     const otherAgents = agents.filter((agent) => !agent.featured);
-    const result = [];
+    const result: ConsoleCatalogGridSection[] = [];
 
     if (featuredAgents.length > 0) {
       result.push({

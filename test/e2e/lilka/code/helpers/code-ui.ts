@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 
 /** Waits until the project-scoped explorer is mounted and the fixture README is listed. */
 export async function waitForCodeExplorer(page: Page): Promise<void> {
-  await page.getByRole('complementary', { name: 'Arquivos do Code' }).waitFor({ state: 'visible', timeout: 20_000 });
+  await page.getByRole('complementary', { name: 'Arquivos do projeto' }).waitFor({ state: 'visible', timeout: 20_000 });
   await page.getByRole('button', { name: 'Abrir arquivo README.md' }).waitFor({ state: 'visible', timeout: 20_000 });
 }
 
@@ -35,7 +35,10 @@ export function codeChatPanel(page: Page) {
 export async function ensureCodeChatOpen(page: Page): Promise<void> {
   const panel = codeChatPanel(page);
   if (!(await panel.isVisible().catch(() => false))) {
-    await page.getByRole('button', { name: 'Mostrar chat do Cowork' }).click();
+    const showCowork = page.getByRole('button', { name: 'Mostrar painel do Cowork' });
+    if (await showCowork.isVisible().catch(() => false)) await showCowork.click();
+    const newChat = page.getByRole('button', { name: 'Novo chat' });
+    if (await newChat.isVisible().catch(() => false)) await newChat.click();
   }
   await panel.waitFor({ state: 'visible', timeout: 10_000 });
 }

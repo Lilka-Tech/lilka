@@ -213,11 +213,7 @@ function generateHunks(oldContent: string, newContent: string): DiffHunk[] {
 }
 
 /** Cowork column diff: repository current state → workspace current state. */
-export function buildRepositoryWorkspaceDiff(
-  normalizedPath: string,
-  repositoryContent: string,
-  workspaceContent: string,
-): FileChangeEntry[] {
+export function buildRepositoryWorkspaceDiff(normalizedPath: string, repositoryContent: string, workspaceContent: string): FileChangeEntry[] {
   if (repositoryContent === workspaceContent) return [];
 
   const status = inferStatus(repositoryContent, workspaceContent);

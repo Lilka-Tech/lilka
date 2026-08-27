@@ -33,9 +33,7 @@ export class ProjectGitBoundaryService {
     }
 
     const repositories = await Promise.all(inspection.repositories.map((repo) => realpath(repo)));
-    const target = repositoryPath?.trim()
-      ? await this.matchRepository(repositories, repositoryPath.trim())
-      : repositories[0];
+    const target = repositoryPath?.trim() ? await this.matchRepository(repositories, repositoryPath.trim()) : repositories[0];
 
     return { projectRoot: inspection.root, repositoryPath: target, repositories };
   }

@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } f
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { WorkspaceLineageRepository } from '../../domain/repositories/workspace-lineage.repository';
 import { WorkspaceBundlePromotionService } from '../../domain/services/workspace-bundle-promotion.service';
 import { WorkspaceLineageService } from '../../domain/services/workspace-lineage.service';
 
@@ -18,7 +19,8 @@ export class WorkspacePromotionCoordinatorSeed implements OnApplicationBootstrap
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(WorkspacePromotionCoordinatorSeed.name) private readonly logger: PinoLogger,
     private readonly workspaces: WorkspaceLineageService,
-    private readonly bundlePromotions: WorkspaceBundlePromotionService,
+    readonly _bundlePromotions: WorkspaceBundlePromotionService,
+    private readonly lineages: WorkspaceLineageRepository,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -79,6 +81,10 @@ export class WorkspacePromotionCoordinatorSeed implements OnApplicationBootstrap
       const recovered = await this.workspaces.reconcileInterruptedPromotions();
       if (recovered.attempted) {
         this.logger.info(`workspace promotion reconciled interrupted=${recovered.attempted} promoted=${recovered.promoted}`);
+      }
+      for (const lineage of await this.lineages.findRetentionExpired(new Date())) {
+        const result = await this.workspaces.cleanupLineage(lineage.id);
+        if (!result.cleaned && result.reason) this.logger.debug(`workspace retention cleanup deferred lineageId="${lineage.id}": ${result.reason}`);
       }
     } catch (error) {
       this.logger.warn(`workspace promotion reconciliation failed: ${error instanceof Error ? error.message : String(error)}`);

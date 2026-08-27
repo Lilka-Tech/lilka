@@ -22,13 +22,13 @@ import { HarnessBrowserContent } from './sections/HarnessBrowserContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
+import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
 import { HarnessOverviewContent } from './sections/HarnessOverviewContent';
 import { HarnessSharingContent } from './sections/HarnessSharingContent';
 import { HarnessTeamContent } from './sections/HarnessTeamContent';
-import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
-import { HarnessWorkspacesContent } from './sections/HarnessWorkspacesContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
+import { HarnessWorkspacesContent } from './sections/HarnessWorkspacesContent';
 
 const rootStyle: CSSProperties = {
   flex: 1,

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
 import { TerminalPathValidatorContract } from './domain/contracts/terminal-path-validator.contract';
 import { TerminalPtyContract } from './domain/contracts/terminal-pty.contract';
 import { DEFAULT_TERMINAL_SESSION_POLICY, TERMINAL_SESSION_POLICY } from './domain/policies/terminal-session.policy';
@@ -23,6 +24,7 @@ import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle
     TerminalRouter,
     TerminalSessionService,
     TerminalLifecycleAdapter,
+    ManagedGitPolicyService,
     FileValidationService,
     FilesystemTerminalPathValidatorAdapter,
     {

@@ -38,7 +38,7 @@
     "fallow:dead-code": "fallow dead-code",
     "fallow:dupes": "fallow dupes",
     "fallow:health": "fallow health",
-    "test": "bun run test:bounded -- bun --config=test/config/bunfig.toml test --concurrency=2 test/unit test/integration test/e2e/marketplace test/e2e/lilka/agencies.e2e.test.ts test/e2e/lilka/agents.e2e.test.ts test/e2e/lilka/models.e2e.test.ts test/e2e/lilka/providers.e2e.test.ts test/e2e/lilka/skills.e2e.test.ts test/e2e/lilka/tasks.e2e.test.ts test/e2e/lilka/triggers.e2e.test.ts test/e2e/lilka/user-settings.e2e.test.ts test/e2e/lilka/server-workflows.e2e.test.ts",
+    "test": "node test/scripts/run-full-suite.mjs",
     "test:bounded": "node test/scripts/run-bounded-command.mjs",
     "test:electron:soak": "LILKA_PERFORMANCE_SMOKE_CDP_PORT=9222 LILKA_TEST_TIMEOUT_MS=3900000 LILKA_TEST_MAX_RSS_MIB=3072 LILKA_TEST_MAX_PROCESSES=24 bun run test:bounded -- node test/scripts/workspace-electron-soak.mjs",
     "test:lilka": "bun run test:bounded -- bun --config=test/config/bunfig.toml test --concurrency=2 test/unit/server/lilka test/unit/client/lilka test/integration/server/lilka test/e2e/lilka/agencies.e2e.test.ts test/e2e/lilka/agents.e2e.test.ts test/e2e/lilka/models.e2e.test.ts test/e2e/lilka/providers.e2e.test.ts test/e2e/lilka/skills.e2e.test.ts test/e2e/lilka/tasks.e2e.test.ts test/e2e/lilka/triggers.e2e.test.ts test/e2e/lilka/user-settings.e2e.test.ts test/e2e/lilka/server-workflows.e2e.test.ts",

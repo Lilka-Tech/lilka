@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../code-fixture';
-import { codeChatPanel, ensureCodeChatOpen, waitForCodeExplorer } from '../helpers/code-ui';
+import { waitForCodeExplorer } from '../helpers/code-ui';
 import { errorResponse, textResponse } from '../helpers/fixture-builders';
 
 // The Cowork chat panel drives agencies through the WorkLauncher ("Novo" → Task
@@ -9,28 +9,25 @@ import { errorResponse, textResponse } from '../helpers/fixture-builders';
 // via useAgencyKanban's subscription while the workspace is open.
 
 function taskWorkspace(page: Page) {
-  return page.getByRole('region', { name: 'Tarefas da agência' });
-}
-
-async function openCoworkChat(page: Page) {
-  await page.reload();
-  await waitForCodeExplorer(page);
-  await ensureCodeChatOpen(page);
-  await expect(codeChatPanel(page)).toBeVisible({ timeout: 10_000 });
+  return page.getByRole('complementary', { name: /Nova task|Andamento da task/ });
 }
 
 async function pickAgency(page: Page, agencyName: string) {
-  await openCoworkChat(page);
-  await page.getByRole('button', { name: 'Iniciar novo trabalho' }).click();
-  await page.getByRole('button', { name: 'Selecionar modo Task' }).click();
-  await page.getByRole('menuitem', { name: agencyName }).click();
+  await page.reload();
+  await waitForCodeExplorer(page);
+  await page.getByRole('button', { name: 'Tasks' }).click();
+  await page.getByRole('button', { name: 'Nova task' }).click();
+  const agency = taskWorkspace(page).getByLabel('Agência');
+  if (await agency.isVisible().catch(() => false)) await agency.selectOption({ label: agencyName });
   await expect(taskWorkspace(page)).toBeVisible({ timeout: 10_000 });
 }
 
 async function runTask(page: Page, input: string) {
   const workspace = taskWorkspace(page);
-  await workspace.getByPlaceholder('Contexto, comando ou dados para a tarefa').fill(input);
+  await workspace.getByPlaceholder(/Descreva a task|Contexto, comando/).fill(input);
   await workspace.getByRole('button', { name: 'Executar task', exact: true }).click();
+  await page.getByRole('listbox', { name: 'Lista: Tasks' }).getByText(input, { exact: true }).click();
+  await expect(page.getByRole('complementary', { name: 'Andamento da task' })).toBeVisible({ timeout: 10_000 });
 }
 
 test.describe('Code Chat: Agency Flow', () => {

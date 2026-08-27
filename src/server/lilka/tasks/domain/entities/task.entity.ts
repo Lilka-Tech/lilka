@@ -125,6 +125,13 @@ export class TaskEntity {
   @Column('text', { nullable: true })
   workspaceLineageId?: string | null;
 
+  /** Root selected by the user for a root task. Spawned tasks inherit lineage instead. */
+  @Column('text', { nullable: true })
+  workspaceRootId?: string | null;
+
+  @Column('text', { nullable: true })
+  workspaceReconciliationRequestId?: string | null;
+
   @Column('text', { nullable: true })
   workspaceBundleId?: string | null;
 

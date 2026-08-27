@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import { WorkspaceSessionStatus } from '../enums/workspace-lineage.enum';
+import { WorkspaceSessionStatus, WorkspaceSyncStatus } from '../enums/workspace-lineage.enum';
 
 @Entity()
 @Index(['lineageId', 'ordinal'], { unique: true })
@@ -10,6 +10,9 @@ export class WorkspaceSessionEntity {
 
   @Column('text')
   lineageId!: string;
+
+  @Column({ nullable: true })
+  workspaceRootId?: string | null;
 
   @Column('integer')
   ordinal!: number;
@@ -31,6 +34,21 @@ export class WorkspaceSessionEntity {
 
   @Column('text', { default: WorkspaceSessionStatus.ACTIVE })
   status!: WorkspaceSessionStatus;
+
+  @Column('text', { nullable: true })
+  syncedRootSha?: string | null;
+
+  @Column('text', { nullable: true })
+  pendingRootSha?: string | null;
+
+  @Column('text', { default: WorkspaceSyncStatus.SYNCED })
+  syncStatus!: WorkspaceSyncStatus;
+
+  @Column('simple-json', { nullable: true })
+  conflictData?: Record<string, unknown> | null;
+
+  @Column('integer', { default: 0 })
+  reconciliationAttempts!: number;
 
   @Column({ type: 'datetime', nullable: true })
   closedAt?: Date | null;

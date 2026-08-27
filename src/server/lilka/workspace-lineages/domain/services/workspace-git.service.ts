@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rename, rm, stat, access } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, realpath, rename, rm, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
@@ -22,6 +22,7 @@ export class WorkspaceGitConcurrentRefUpdateError extends Error {
 @Injectable()
 export class WorkspaceGitService {
   private readonly workspacesRoot = join(process.env.LILKA_HOME?.trim() || join(homedir(), '.lilka'), 'workspaces');
+  private readonly promotionsRoot = join(process.env.LILKA_HOME?.trim() || join(homedir(), '.lilka'), 'workspace-promotions');
 
   constructor(
     private readonly bash: BashExecutionPort,
@@ -34,6 +35,11 @@ export class WorkspaceGitService {
     const result = (await this.bash.runBashWithArgs('git', ['rev-parse', '--verify', `${ref}^{commit}`], undefined, undefined, repositoryPath)).trim();
     this.logger.debug(`completed sha="${result}"`);
     return result;
+  }
+
+  async assertProductBranchName(repositoryPath: string, branch: string): Promise<void> {
+    if (branch.startsWith('lilka/')) throw new Error('Branches under lilka/ are reserved for managed technical worktrees.');
+    await this.bash.runBashWithArgs('git', ['check-ref-format', '--branch', branch], undefined, undefined, repositoryPath);
   }
 
   async pathExistsAtRef(repositoryPath: string, ref: string, path: string): Promise<boolean> {
@@ -278,6 +284,11 @@ export class WorkspaceGitService {
     return this.registeredWorktreeBranch(repositoryPath, targetPath);
   }
 
+  async isRegisteredWorktreePath(repositoryPath: string, targetPath: string): Promise<boolean> {
+    const output = await this.bash.runBashWithArgs('git', ['worktree', 'list', '--porcelain'], undefined, undefined, repositoryPath);
+    return output.split('\n').some((line) => line === `worktree ${targetPath}`);
+  }
+
   async canonicalRepositoryPath(repositoryPath: string): Promise<string> {
     this.logger.debug(`input=repositoryPath="${repositoryPath}"`);
     const commonDir = (
@@ -287,6 +298,172 @@ export class WorkspaceGitService {
     const result = basename(canonicalCommonDir) === '.git' ? dirname(canonicalCommonDir) : canonicalCommonDir;
     this.logger.debug(`completed repositoryPath="${result}"`);
     return result;
+  }
+
+  async gitCommonDir(repositoryPath: string): Promise<string> {
+    const commonDir = (
+      await this.bash.runBashWithArgs('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], undefined, undefined, repositoryPath)
+    ).trim();
+    return realpath(commonDir);
+  }
+
+  async rebaseWorkspaceOnto(worktreePath: string, rootSha: string): Promise<string> {
+    if (await this.hasUncommittedChanges(worktreePath)) throw new Error(`Workspace "${worktreePath}" must be committed before synchronization.`);
+    await this.bash.runBashWithArgs('git', ['rebase', rootSha], undefined, undefined, worktreePath);
+    return this.resolveCommit(worktreePath);
+  }
+
+  async abortWorkspaceRebase(worktreePath: string): Promise<void> {
+    try {
+      await this.bash.runBashWithArgs('git', ['rebase', '--abort'], undefined, undefined, worktreePath);
+    } catch {
+      // Rebase may have failed before creating state; preserving the original error is more useful.
+    }
+  }
+
+  async prepareWorkspaceRegeneration(worktreePath: string, rootHeadSha: string): Promise<void> {
+    await this.bash.runBashWithArgs('git', ['rebase', '--abort'], undefined, undefined, worktreePath).catch(() => undefined);
+    await this.bash.runBashWithArgs('git', ['reset', '--hard', rootHeadSha], undefined, undefined, worktreePath);
+    await this.bash.runBashWithArgs('git', ['clean', '-fd'], undefined, undefined, worktreePath);
+  }
+
+  async inspectRemoteBranch(
+    repositoryPath: string,
+    branch: string,
+  ): Promise<{
+    upstream: string | null;
+    ahead: number;
+    behind: number;
+    headSha: string;
+  }> {
+    await this.bash.runBashWithArgs('git', ['fetch', '--prune', 'origin'], undefined, undefined, repositoryPath);
+    const headSha = await this.resolveCommit(repositoryPath, branch);
+    let upstream: string | null = null;
+    try {
+      upstream =
+        (
+          await this.bash.runBashWithArgs(
+            'git',
+            ['rev-parse', '--abbrev-ref', '--symbolic-full-name', `${branch}@{upstream}`],
+            undefined,
+            undefined,
+            repositoryPath,
+          )
+        ).trim() || null;
+    } catch {
+      // A new local branch legitimately has no upstream yet.
+    }
+    if (!upstream) return { upstream: null, ahead: 0, behind: 0, headSha };
+    const counts = await this.bash.runBashWithArgs(
+      'git',
+      ['rev-list', '--left-right', '--count', `${upstream}...${branch}`],
+      undefined,
+      undefined,
+      repositoryPath,
+    );
+    const [behindRaw, aheadRaw] = counts.trim().split(/\s+/);
+    return { upstream, behind: Number(behindRaw) || 0, ahead: Number(aheadRaw) || 0, headSha };
+  }
+
+  async pushBranch(repositoryPath: string, branch: string, hasUpstream = false): Promise<void> {
+    const args = ['push'];
+    if (!hasUpstream) args.push('--set-upstream', 'origin', branch);
+    else args.push('origin', branch);
+    await this.bash.runBashWithArgs('git', args, undefined, undefined, repositoryPath);
+  }
+
+  async createTechnicalPromotionWorktree(repositoryPath: string, promotionId: string, baseSha: string): Promise<string> {
+    const targetPath = join(this.promotionsRoot, promotionId);
+    await mkdir(dirname(targetPath), { recursive: true });
+    try {
+      await stat(targetPath);
+      if (await this.isRegisteredWorktreePath(repositoryPath, targetPath)) return targetPath;
+      throw new Error(`Technical promotion path already exists but is not a registered worktree: ${targetPath}`);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    await this.bash.runBashWithArgs('git', ['worktree', 'add', '--detach', targetPath, baseSha], undefined, undefined, repositoryPath);
+    return targetPath;
+  }
+
+  async resetTechnicalPromotionWorktree(worktreePath: string, baseSha: string): Promise<void> {
+    try {
+      await this.bash.runBashWithArgs('git', ['merge', '--abort'], undefined, undefined, worktreePath);
+    } catch {
+      // There may be no merge in progress after a crash or a clean retry.
+    }
+    await this.bash.runBashWithArgs('git', ['reset', '--hard', baseSha], undefined, undefined, worktreePath);
+    await this.bash.runBashWithArgs('git', ['clean', '-fd'], undefined, undefined, worktreePath);
+  }
+
+  async mergeRootInTechnicalWorktree(worktreePath: string, promotedHeadSha: string): Promise<{ conflicted: boolean; files: string[] }> {
+    try {
+      await this.bash.runBashWithArgs('git', ['merge', '--no-ff', '--no-commit', promotedHeadSha], undefined, undefined, worktreePath);
+      return { conflicted: false, files: [] };
+    } catch (error) {
+      const output = await this.bash.runBashWithArgs('git', ['diff', '--name-only', '--diff-filter=U'], undefined, undefined, worktreePath);
+      const files = output
+        .split('\n')
+        .map((file) => file.trim())
+        .filter(Boolean);
+      if (!files.length) throw error;
+      return { conflicted: true, files };
+    }
+  }
+
+  async commitTechnicalPromotion(worktreePath: string, sourceBranch: string, promotedBranch: string): Promise<string> {
+    const conflicts = await this.bash.runBashWithArgs('git', ['diff', '--name-only', '--diff-filter=U'], undefined, undefined, worktreePath);
+    if (conflicts.trim()) throw new Error(`Promotion still has unresolved files: ${conflicts.trim().split('\n').join(', ')}`);
+    await this.bash.runBashWithArgs('git', ['add', '-A'], undefined, undefined, worktreePath);
+    await this.bash.runBashWithArgs(
+      'git',
+      ['-c', 'user.name=Lilka', '-c', 'user.email=workspace@lilka.local', 'commit', '--no-edit', '-m', `Merge ${promotedBranch} into ${sourceBranch}`],
+      undefined,
+      undefined,
+      worktreePath,
+    );
+    return this.resolveCommit(worktreePath);
+  }
+
+  async resolveTechnicalPromotion(worktreePath: string, strategy: 'prefer_integrated' | 'prefer_current'): Promise<void> {
+    const side = strategy === 'prefer_integrated' ? '--ours' : '--theirs';
+    const files = (await this.bash.runBashWithArgs('git', ['diff', '--name-only', '--diff-filter=U'], undefined, undefined, worktreePath))
+      .split('\n')
+      .map((file) => file.trim())
+      .filter(Boolean);
+    if (!files.length) return;
+    await this.bash.runBashWithArgs('git', ['checkout', side, '--', ...files], undefined, undefined, worktreePath);
+    await this.bash.runBashWithArgs('git', ['add', '--', ...files], undefined, undefined, worktreePath);
+  }
+
+  async updateRootRefAtomically(repositoryPath: string, branch: string, expectedSha: string, resultSha: string, rootWorktreePath: string): Promise<void> {
+    try {
+      await this.bash.runBashWithArgs('git', ['update-ref', `refs/heads/${branch}`, resultSha, expectedSha], undefined, undefined, repositoryPath);
+    } catch {
+      throw new WorkspaceGitConcurrentRefUpdateError(branch);
+    }
+    if ((await this.currentBranch(rootWorktreePath)) !== branch) return;
+    try {
+      await this.bash.runBashWithArgs('git', ['read-tree', '-u', '-m', expectedSha, resultSha], undefined, undefined, rootWorktreePath);
+    } catch (error) {
+      try {
+        await this.bash.runBashWithArgs('git', ['update-ref', `refs/heads/${branch}`, expectedSha, resultSha], undefined, undefined, repositoryPath);
+      } catch (rollbackError) {
+        throw new Error(`Root ref advanced but checkout synchronization and rollback failed: ${String(rollbackError)}`);
+      }
+      throw error;
+    }
+  }
+
+  async removeTechnicalPromotionWorktree(repositoryPath: string, worktreePath: string, force = false): Promise<boolean> {
+    try {
+      await stat(worktreePath);
+    } catch {
+      await this.bash.runBashWithArgs('git', ['worktree', 'prune'], undefined, undefined, repositoryPath);
+      return true;
+    }
+    await this.bash.runBashWithArgs('git', ['worktree', 'remove', ...(force ? ['--force'] : []), worktreePath], undefined, undefined, repositoryPath);
+    return true;
   }
 
   async changedFiles(worktreePath: string, baseSha: string, headSha: string): Promise<string[]> {
@@ -324,10 +501,7 @@ export class WorkspaceGitService {
     return result;
   }
 
-  async persistBranchChanges(
-    worktreePath: string,
-    message: string,
-  ): Promise<{ committed: boolean; previousHeadSha: string; headSha: string }> {
+  async persistBranchChanges(worktreePath: string, message: string): Promise<{ committed: boolean; previousHeadSha: string; headSha: string }> {
     this.logger.debug(`input=${JSON.stringify({ worktreePath, message })}`);
     const previousHeadSha = await this.resolveCommit(worktreePath, 'HEAD');
     const hasChanges = await this.hasUncommittedChanges(worktreePath);
@@ -393,25 +567,13 @@ export class WorkspaceGitService {
         treeSha = (await this.runGitWithIndex(repositoryPath, indexPath, ['write-tree'])).trim();
       } catch (patchError) {
         if (preferRevision) {
-          treeSha = await this.mergeTreePreferringRevision(
-            repositoryPath,
-            indexPath,
-            expectedDestinationSha,
-            revisionBaseSha,
-            revisionSha,
-          );
+          treeSha = await this.mergeTreePreferringRevision(repositoryPath, indexPath, expectedDestinationSha, revisionBaseSha, revisionSha);
         } else if (expectedDestinationSha === revisionBaseSha) {
           throw patchError;
         } else {
           await this.assertMergeable(repositoryPath, expectedDestinationSha, revisionSha);
           treeSha = (
-            await this.bash.runBashWithArgs(
-              'git',
-              ['merge-tree', '--write-tree', expectedDestinationSha, revisionSha],
-              undefined,
-              undefined,
-              repositoryPath,
-            )
+            await this.bash.runBashWithArgs('git', ['merge-tree', '--write-tree', expectedDestinationSha, revisionSha], undefined, undefined, repositoryPath)
           ).trim();
         }
       }
@@ -471,13 +633,7 @@ export class WorkspaceGitService {
         // HEAD advanced but the worktree stays dirty. Merge the new commit into
         // the index only so git status does not show phantom deletions for paths
         // present in HEAD while local edits remain untouched on disk.
-        await this.bash.runBashWithArgs(
-          'git',
-          ['read-tree', '-m', '-i', expectedDestinationSha, mergeCommitSha],
-          undefined,
-          undefined,
-          repositoryPath,
-        );
+        await this.bash.runBashWithArgs('git', ['read-tree', '-m', '-i', expectedDestinationSha, mergeCommitSha], undefined, undefined, repositoryPath);
       }
     }
     this.logger.debug(`completed headSha="${mergeCommitSha}" alreadyContained=false`);
@@ -514,14 +670,7 @@ export class WorkspaceGitService {
         }
         continue;
       }
-      await this.runGitWithIndex(repositoryPath, indexPath, [
-        'update-index',
-        '--add',
-        '--cacheinfo',
-        entry.mode,
-        entry.sha,
-        change.path,
-      ]);
+      await this.runGitWithIndex(repositoryPath, indexPath, ['update-index', '--add', '--cacheinfo', entry.mode, entry.sha, change.path]);
     }
     return (await this.runGitWithIndex(repositoryPath, indexPath, ['write-tree'])).trim();
   }
@@ -531,13 +680,7 @@ export class WorkspaceGitService {
     revisionBaseSha: string,
     revisionSha: string,
   ): Promise<Array<{ status: 'A' | 'M' | 'D' | 'R'; path: string; fromPath?: string }>> {
-    const output = await this.bash.runBashWithArgs(
-      'git',
-      ['diff', '--name-status', '-M', revisionBaseSha, revisionSha],
-      undefined,
-      undefined,
-      repositoryPath,
-    );
+    const output = await this.bash.runBashWithArgs('git', ['diff', '--name-status', '-M', revisionBaseSha, revisionSha], undefined, undefined, repositoryPath);
     const changes: Array<{ status: 'A' | 'M' | 'D' | 'R'; path: string; fromPath?: string }> = [];
     for (const line of output.split('\n').filter(Boolean)) {
       const parts = line.split('\t');

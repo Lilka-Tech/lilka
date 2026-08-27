@@ -30,6 +30,7 @@ export class CreateConversationUseCase {
       linkedTaskId: data.linkedTaskId ?? null,
       baselineSha,
       workspaceLineageId: data.workspaceLineageId ?? null,
+      workspaceRootSelection: data.workspaceRootSelection ?? null,
     });
 
     this.logger.info(`Conversation with id ${conversation.id} created (baselineSha=${baselineSha ?? 'none'})`);

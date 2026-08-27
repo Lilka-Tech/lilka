@@ -1,2 +1,2 @@
-export type { ChatSidebarProps } from './ChatSidebar';
+export type { ActiveConversationMenuOptions, ChatSidebarProps } from './ChatSidebar';
 export { ChatSidebar } from './ChatSidebar';

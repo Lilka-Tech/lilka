@@ -4,7 +4,6 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { cloneGitRepository } from '@/server/shared/helpers/git-origin-url.helper';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
-import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectRepository } from '../repositories/project.repository';
 import { UpdateProjectUseCase } from './update-project.use-case';
 
@@ -42,8 +41,7 @@ export class CloneProjectGitOriginsUseCase {
     const parentPath = path.resolve(input.parentPath.trim());
     await fs.mkdir(parentPath, { recursive: true });
 
-    const selected =
-      input.originRefs && input.originRefs.length > 0 ? origins.filter((origin) => input.originRefs?.includes(origin.ref)) : origins;
+    const selected = input.originRefs && input.originRefs.length > 0 ? origins.filter((origin) => input.originRefs?.includes(origin.ref)) : origins;
 
     if (selected.length === 0) {
       throw new BadRequestException('Nenhum repositório selecionado para download.');

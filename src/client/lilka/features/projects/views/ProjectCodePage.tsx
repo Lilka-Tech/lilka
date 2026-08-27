@@ -9,6 +9,8 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { CodePageContent, CodePageProviders } from '@/client/lilka/features/code/CodePage';
 import { CodeChatPanel } from '@/client/lilka/features/code/components/organisms/CodeChatPanel';
+import { CoworkWorkspaceProvider } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
+import { readCoworkDeepLink } from '@/client/lilka/features/code/utils/coworkDeepLink';
 import type { TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
@@ -16,8 +18,6 @@ import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/comp
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkspaceSurfaceActive } from '../contexts/WorkspaceSurfaceActivityContext';
-import { CoworkWorkspaceProvider } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
-import { readCoworkDeepLink } from '@/client/lilka/features/code/utils/coworkDeepLink';
 import type { ProjectScope } from '../types';
 
 type CoworkCategory = 'chat' | 'tasks';
@@ -105,6 +105,11 @@ function ProjectCodePageContent() {
         });
       }}
       onCreateTask={() => setCreatingTask(true)}
+      onTaskCreated={(id) => {
+        setCreatingTask(false);
+        setSelectedTaskId(id);
+        void tasksQuery.refetch();
+      }}
       listCollapsed={listCollapsed}
       onToggleList={() => setListCollapsed((collapsed) => !collapsed)}
       onChatStreamingChange={setChatIsRunning}
@@ -176,6 +181,7 @@ interface CoworkPanelProps {
   onSelectConversation: (id: string | null) => void;
   onSelectTask: (id: string) => void;
   onCreateTask: () => void;
+  onTaskCreated: (id: string) => void;
   onToggleList: () => void;
   onChatStreamingChange: (isStreaming: boolean) => void;
   onBack: () => void;
@@ -191,6 +197,7 @@ function CoworkPanel({
   onSelectConversation,
   onSelectTask,
   onCreateTask,
+  onTaskCreated,
   onToggleList,
   onChatStreamingChange,
   onBack,
@@ -225,6 +232,7 @@ function CoworkPanel({
           listCollapsed={listCollapsed}
           onToggleList={onToggleList}
           onBack={onBack}
+          onTaskCreated={onTaskCreated}
         />
       )}
     </div>
@@ -341,6 +349,7 @@ function TaskDetail({
   listCollapsed,
   onToggleList,
   onBack,
+  onTaskCreated,
 }: {
   projectScope: ProjectScope;
   taskId: string | null;
@@ -348,9 +357,16 @@ function TaskDetail({
   listCollapsed: boolean;
   onToggleList: () => void;
   onBack: () => void;
+  onTaskCreated: (id: string) => void;
 }) {
-  const taskQuery = trpc.taskRouter.queryTaskById.useQuery({ id: taskId ?? '00000000-0000-0000-0000-000000000000' }, { enabled: Boolean(taskId) });
-  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: taskId ?? '' }, { enabled: Boolean(taskId) });
+  const taskQuery = trpc.taskRouter.queryTaskById.useQuery(
+    { id: taskId ?? '00000000-0000-0000-0000-000000000000' },
+    { enabled: Boolean(taskId), refetchInterval: (query) => (['pending', 'running'].includes(query.state.data?.status ?? '') ? 500 : false) },
+  );
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
+    { taskId: taskId ?? '' },
+    { enabled: Boolean(taskId), refetchInterval: taskId ? 500 : false },
+  );
   const [agencyId, setAgencyId] = useState(projectScope.linkedAgencies[0]?.id ?? '');
   const task = taskQuery.data;
   return (
@@ -406,7 +422,7 @@ function TaskDetail({
               projectId={projectScope.projectId}
               repositoryPath={projectScope.project.localFolderPath}
               inline
-              onCreated={onBack}
+              onCreated={(createdTask) => onTaskCreated(createdTask.id)}
             />
           ) : (
             <EmptyState icon="Check" title="Vincule uma agência" description="Adicione uma agência ao projeto antes de criar uma task." density="panel" />

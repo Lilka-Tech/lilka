@@ -83,14 +83,7 @@ function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
   return 'broker';
 }
 
-export function ElectronTitlebar({
-  activeMode,
-  onNavigate,
-  projectTitle,
-  projectId,
-  activeTab,
-  consoleNav,
-}: ElectronTitlebarProps) {
+export function ElectronTitlebar({ activeMode, onNavigate, projectTitle, projectId, activeTab, consoleNav }: ElectronTitlebarProps) {
   const hasProject = Boolean(projectId);
   const isConsole = activeMode === 'console';
 

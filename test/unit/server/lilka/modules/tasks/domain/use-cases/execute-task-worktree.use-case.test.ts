@@ -280,7 +280,7 @@ describe('ExecuteTaskUseCase with useWorktree', () => {
     expect(existsSync(join(repoPath, '.lilka-worktrees', 'wt-task-1'))).toBe(false);
   });
 
-  it('records an immutable revision and retains the worktree for asynchronous promotion', async () => {
+  it('records an immutable revision, integrates it automatically, and retains the worktree for attribution', async () => {
     const msgService = createWritingMessageService('lineage-case', { commit: false });
     seedTask({ worktreeCompletionAction: 'merge_local', workspaceStrategy: 'new' });
     const bash = new BashAdapter(createPinoLoggerMock() as never);
@@ -309,7 +309,7 @@ describe('ExecuteTaskUseCase with useWorktree', () => {
     expect(saved.taskRevisionId).toBe('revision-1');
     expect(saved.worktreePath).toBe(worktreePath);
     expect(existsSync(worktreePath)).toBe(true);
-    expect(saved.output).toContain('revisão e promoção são assíncronas');
+    expect(saved.output).toContain('integrada automaticamente');
     const mainLog = await bash.runBashWithArgs('git', ['log', '--oneline', '-5'], undefined, undefined, repoPath);
     expect(mainLog).not.toContain('persist uncommitted changes');
     expect(calls.some(([kind]) => kind === 'revision')).toBe(true);

@@ -4,9 +4,9 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import { GitBranchValidationService } from '@/server/lilka/git-status/domain/services/git-branch-validation.service';
 import { GitServiceAdapter } from '@/server/lilka/git-status/outbound/adapters/git-service.adapter';
+import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const execFileAsync = promisify(execFile);

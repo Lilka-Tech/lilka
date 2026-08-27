@@ -10,8 +10,6 @@ export const CreateProjectSchema = z.object({
   description: z.string().max(500).optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
-  autoIntegrateAgencyTasks: z.boolean().optional(),
-  autoIntegrateConversations: z.boolean().optional(),
 });
 
 export const UpdateProjectSchema = z.object({
@@ -21,8 +19,6 @@ export const UpdateProjectSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
-  autoIntegrateAgencyTasks: z.boolean().optional(),
-  autoIntegrateConversations: z.boolean().optional(),
 });
 
 export const LinkAgencySchema = z.object({

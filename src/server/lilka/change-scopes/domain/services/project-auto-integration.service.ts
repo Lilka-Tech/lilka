@@ -11,13 +11,14 @@ import { WorkspaceBundleRepository } from '@/server/lilka/workspace-lineages/dom
 import { CompositeWorkspaceFilesService } from '@/server/lilka/workspace-lineages/domain/services/composite-workspace-files.service';
 import { WorkspaceGitService } from '@/server/lilka/workspace-lineages/domain/services/workspace-git.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
+import { WorkspaceRootIntegrationCoordinatorService } from '@/server/lilka/workspace-lineages/domain/services/workspace-root-integration-coordinator.service';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
-import type { ChangeSnapshotEntity } from '../entities/change-snapshot.entity';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { ChangeScopeEntity } from '../entities/change-scope.entity';
+import type { ChangeSnapshotEntity } from '../entities/change-snapshot.entity';
 import { ChangeScopeOwnerKind, ChangeScopeStatus } from '../enums/change-scope.enum';
 import { ChangeScopeRepository } from '../repositories/change-scope.repository';
 import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-repository.repository';
-import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { ChangeScopeService } from './change-scope.service';
 
 function resolveSpawnRootTaskId(taskId: string, tasksById: Map<string, TaskEntity>): string {
@@ -29,30 +30,6 @@ function resolveSpawnRootTaskId(taskId: string, tasksById: Map<string, TaskEntit
   }
 }
 
-function collectSpawnDescendants(rootTaskId: string, tasks: TaskEntity[]): TaskEntity[] {
-  const byParent = new Map<string, TaskEntity[]>();
-  for (const task of tasks) {
-    if (!task.spawnedByTaskId) continue;
-    const siblings = byParent.get(task.spawnedByTaskId) ?? [];
-    siblings.push(task);
-    byParent.set(task.spawnedByTaskId, siblings);
-  }
-  const descendants: TaskEntity[] = [];
-  const walk = (parentId: string) => {
-    for (const child of byParent.get(parentId) ?? []) {
-      descendants.push(child);
-      walk(child.id);
-    }
-  };
-  walk(rootTaskId);
-  return descendants;
-}
-
-function isSpawnChainComplete(rootTask: TaskEntity, tasks: TaskEntity[]): boolean {
-  if (rootTask.status !== TaskStatus.COMPLETED) return false;
-  return collectSpawnDescendants(rootTask.id, tasks).every((task) => task.status === TaskStatus.COMPLETED);
-}
-
 @Injectable()
 export class ProjectAutoIntegrationService {
   constructor(
@@ -61,9 +38,10 @@ export class ProjectAutoIntegrationService {
     @InjectRepository(WorkspaceLineageEntity) private readonly lineages: Repository<WorkspaceLineageEntity>,
     private readonly scopes: ChangeScopeRepository,
     private readonly scopeRepositories: ChangeScopeRepositoryRepository,
-    private readonly changeScopes: ChangeScopeService,
+    readonly _changeScopes: ChangeScopeService,
     private readonly workspaceLineages: WorkspaceLineageService,
     private readonly git: WorkspaceGitService,
+    private readonly rootIntegration: WorkspaceRootIntegrationCoordinatorService,
     @InjectPinoLogger(ProjectAutoIntegrationService.name) private readonly logger: PinoLogger,
     @Optional() private readonly workspaceBundles?: WorkspaceBundleRepository,
     @Optional() private readonly workspaceFiles?: CompositeWorkspaceFilesService,
@@ -72,25 +50,23 @@ export class ProjectAutoIntegrationService {
   async onTaskCompleted(task: TaskEntity): Promise<void> {
     if (task.status !== TaskStatus.COMPLETED || !task.projectId || !task.agencyId) return;
     const project = await this.projects.findOne({ where: { id: task.projectId } });
-    if (!project?.autoIntegrateAgencyTasks || isHomeProjectPath(project.localFolderPath)) return;
+    if (!project || isHomeProjectPath(project.localFolderPath)) return;
 
     const agencyTasks = await this.tasks.find({ where: { agencyId: task.agencyId, projectId: task.projectId } });
     const tasksById = new Map(agencyTasks.map((item) => [item.id, item]));
     const rootTaskId = resolveSpawnRootTaskId(task.id, tasksById);
     const rootTask = tasksById.get(rootTaskId);
-    if (!rootTask || !isSpawnChainComplete(rootTask, agencyTasks)) return;
+    if (!rootTask) return;
 
     const scope = await this.scopes.findByTaskId(rootTaskId);
     if (!scope?.legacyLineageId) return;
     if (scope.pendingFeedback || scope.status === ChangeScopeStatus.INTEGRATED || scope.status === ChangeScopeStatus.INTEGRATING) return;
 
     try {
-      await this.changeScopes.integrateNow(scope.id);
-      this.logger.info(`auto-integrated agency task chain rootTaskId="${rootTaskId}" scopeId="${scope.id}"`);
+      await this.rootIntegration.integrateLatestLineage(scope.legacyLineageId);
+      this.logger.info(`auto-integrated agency task unit taskId="${task.id}" rootTaskId="${rootTaskId}" scopeId="${scope.id}"`);
     } catch (error) {
-      this.logger.warn(
-        `auto-integrate failed rootTaskId="${rootTaskId}" scopeId="${scope.id}": ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn(`auto-integrate failed rootTaskId="${rootTaskId}" scopeId="${scope.id}": ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -102,7 +78,7 @@ export class ProjectAutoIntegrationService {
     if (!snapshot.changedFiles?.length) return;
 
     const project = await this.projects.findOne({ where: { id: scope.projectId } });
-    if (!project?.autoIntegrateConversations || isHomeProjectPath(project.localFolderPath)) return;
+    if (!project || isHomeProjectPath(project.localFolderPath)) return;
 
     try {
       await this.syncConversationScope(scope);
@@ -115,9 +91,7 @@ export class ProjectAutoIntegrationService {
   private async syncConversationScope(scope: ChangeScopeEntity): Promise<void> {
     const repositoryScopes = await this.scopeRepositories.findByScopeId(scope.id);
     const lineageIds = [
-      ...new Set(
-        [scope.legacyLineageId, ...repositoryScopes.map((repository) => repository.lineageId)].filter((value): value is string => Boolean(value)),
-      ),
+      ...new Set([scope.legacyLineageId, ...repositoryScopes.map((repository) => repository.lineageId)].filter((value): value is string => Boolean(value))),
     ];
     const syntheticTask = {
       id: `conversation:${scope.conversationId}`,
@@ -144,7 +118,7 @@ export class ProjectAutoIntegrationService {
         executionStatus: TaskRevisionExecutionStatus.COMPLETED,
         validationSummary: 'Live sync to destination repository.',
       });
-      const result = await this.workspaceLineages.promoteRevisionLive(revision.id);
+      const result = await this.rootIntegration.integrateRevision(revision.id);
       if (!result.promoted) throw new Error(result.error ?? `Live sync promotion failed for revision ${revision.id}.`);
     }
 

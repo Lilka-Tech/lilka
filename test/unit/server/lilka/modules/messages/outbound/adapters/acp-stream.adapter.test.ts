@@ -113,13 +113,25 @@ async function drain<T>(gen: AsyncGenerator<any, T, unknown>): Promise<{ chunks:
 describe('AcpStreamAdapter', () => {
   describe('resolveClientCapabilities', () => {
     it('returns no capabilities when there are no relevant TOOL permissions', () => {
-      const adapter = new AcpStreamAdapter({} as any, createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        {} as any,
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
       expect(adapter.resolveClientCapabilities([])).toEqual({});
       expect(adapter.resolveClientCapabilities([{ kind: ToolCallPermissionKind.MCP } as any])).toEqual({});
     });
 
     it('announces fs when a filesystem-group TOOL permission is present', () => {
-      const adapter = new AcpStreamAdapter({} as any, createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        {} as any,
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
       const capabilities = adapter.resolveClientCapabilities([
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } } as any,
       ]);
@@ -127,7 +139,13 @@ describe('AcpStreamAdapter', () => {
     });
 
     it('announces terminal when a git-group TOOL permission is present', () => {
-      const adapter = new AcpStreamAdapter({} as any, createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        {} as any,
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
       const capabilities = adapter.resolveClientCapabilities([
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', group: { slug: 'git' } } } as any,
       ]);
@@ -135,7 +153,13 @@ describe('AcpStreamAdapter', () => {
     });
 
     it('announces terminal when the run_shell TOOL permission is present regardless of group', () => {
-      const adapter = new AcpStreamAdapter({} as any, createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        {} as any,
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
       const capabilities = adapter.resolveClientCapabilities([
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } } as any,
       ]);
@@ -145,7 +169,13 @@ describe('AcpStreamAdapter', () => {
 
   it('sends the resolved clientCapabilities during initialize', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
     const agent = createAgent({
       toolCallPermissions: [
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
@@ -164,7 +194,13 @@ describe('AcpStreamAdapter', () => {
 
   it('prefixes the session/prompt text with the system prompt and attached skills preamble', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
     const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
     const skills = [
       {
@@ -207,7 +243,13 @@ describe('AcpStreamAdapter', () => {
 
   it('builds mcpServers for stdio and http transports on session/new', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
     const agent = createAgent();
     const permittedMcps = [
       { name: 'github', transport: McpTransport.STDIO, command: 'github-mcp', args: ['--flag'], envData: { TOKEN: 'x' } },
@@ -226,7 +268,13 @@ describe('AcpStreamAdapter', () => {
 
   it('adds the session-scoped Lilka orchestration MCP only for agency execution', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
 
     await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'go', orchestration: orchestration({ canExitSubagency: true }) }));
 
@@ -258,7 +306,13 @@ describe('AcpStreamAdapter', () => {
         write({ jsonrpc: '2.0', id: message.id, result: {} });
       },
     ]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
 
     const { chunks } = await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'go', orchestration: orchestration() }));
 
@@ -287,7 +341,13 @@ describe('AcpStreamAdapter', () => {
       },
       (_msg, write, ctx) => write({ jsonrpc: '2.0', id: ctx.promptId, result: {} }),
     ]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
     const agent = createAgent();
 
     await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
@@ -306,7 +366,13 @@ describe('AcpStreamAdapter', () => {
       },
       (_msg, write, ctx) => write({ jsonrpc: '2.0', id: ctx.promptId, result: {} }),
     ]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
     const agent = createAgent(); // no toolCallPermissions -> no fs capability announced
 
     await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
@@ -392,7 +458,13 @@ describe('AcpStreamAdapter', () => {
       },
     ]);
 
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
     const agent = createAgent({
       toolCallPermissions: [
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', group: { slug: 'filesystem' } } },
@@ -412,7 +484,13 @@ describe('AcpStreamAdapter', () => {
 
   it('includes the memory context in the system preamble sent to the ACP, alongside the system prompt', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
     const agent = createAgent({ systemPrompt: 'Be extremely concise.' });
 
     await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go', memoryContext: 'User prefers metric units.' }));
@@ -458,7 +536,13 @@ describe('AcpStreamAdapter', () => {
         write({ jsonrpc: '2.0', id: ctx.promptId, result: {} });
       },
     ]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
 
     const { chunks } = await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'list mcps' }));
 
@@ -468,7 +552,13 @@ describe('AcpStreamAdapter', () => {
 
   it('omits the [Memory context] section entirely when no memory context is provided', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
-    const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
     const agent = createAgent();
 
     await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
@@ -513,7 +603,13 @@ describe('AcpStreamAdapter', () => {
 
     it('applies saved config options and modes to the session via session/set_config_option and session/set_mode', async () => {
       const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithOptions(), respondOk(), respondOk(), respondOk()]);
-      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
       const agent = createAgent({ acpOptions: { model: 'gpt-5', mode: 'code' } });
 
       await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
@@ -527,7 +623,13 @@ describe('AcpStreamAdapter', () => {
 
     it('does not send session/set_config_option or session/set_mode when the saved value matches the current one', async () => {
       const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithOptions(), respondOk()]);
-      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
       const agent = createAgent({ acpOptions: { model: 'gpt-4', mode: 'ask' } });
 
       await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
@@ -538,7 +640,13 @@ describe('AcpStreamAdapter', () => {
 
     it('does not send any session/set_* request when the agent has no saved acpOptions', async () => {
       const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithOptions(), respondOk()]);
-      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
       const agent = createAgent();
 
       await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
@@ -569,7 +677,13 @@ describe('AcpStreamAdapter', () => {
           },
         });
       const { process, received } = createScriptedAgent([respondOk(), respondSessionNewWithV2Options(), respondOk(), respondOk()]);
-      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
       const agent = createAgent({ acpOptions: { model: 'gpt-5' } });
 
       await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go' }));
@@ -596,7 +710,13 @@ describe('AcpStreamAdapter', () => {
             },
           }),
       ]);
-      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
 
       const result = await adapter.discoverOptions({ acpCommand: 'fake-acp-agent' });
 
@@ -619,7 +739,13 @@ describe('AcpStreamAdapter', () => {
 
     it('returns ok: false with the error message when the ACP process fails to respond', async () => {
       const { process } = createScriptedAgent([(msg, write) => write({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: 'boom' } })]);
-      const adapter = new AcpStreamAdapter(createProcessManager(process), createFileValidator(), createWorkspaceDispatcher(), createPinoLoggerMock() as any);
+      const adapter = new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
 
       const result = await adapter.discoverOptions({ acpCommand: 'fake-acp-agent' });
 

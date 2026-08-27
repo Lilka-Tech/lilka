@@ -68,7 +68,12 @@ describe('CreateImprovementProposalUseCase', () => {
   it('does NOT auto-apply when policy denies, and sends awaiting-approval notification', async () => {
     const repository = { create: mock(async () => baseProposal) } as any;
     const notifications: Array<{ type: string }> = [];
-    const createNotification = { execute: mock(async (data: any) => { notifications.push(data); return null; }) } as any;
+    const createNotification = {
+      execute: mock(async (data: any) => {
+        notifications.push(data);
+        return null;
+      }),
+    } as any;
     const getPrefs = { execute: mock(async () => ({ autoApplyImprovementProposals: true })) } as any;
     const applyUseCase = { execute: mock(async () => ({})) } as any;
     const approvalPolicy = { canAutoApply: mock(async () => false) } as any;
@@ -105,7 +110,11 @@ describe('CreateImprovementProposalUseCase', () => {
     const repository = { create: mock(async () => baseProposal) } as any;
     const createNotification = { execute: mock(async () => null) } as any;
     const getPrefs = { execute: mock(async () => ({ autoApplyImprovementProposals: true })) } as any;
-    const applyUseCase = { execute: mock(async () => { throw new Error('Applier crashed'); }) } as any;
+    const applyUseCase = {
+      execute: mock(async () => {
+        throw new Error('Applier crashed');
+      }),
+    } as any;
     const approvalPolicy = { canAutoApply: mock(async () => true) } as any;
     const logger = { warn: mock(() => {}) } as any;
 

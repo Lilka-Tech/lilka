@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
@@ -15,6 +15,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
@@ -71,6 +72,7 @@ export function createSandboxedTerminalCommand(command: string, args: string[], 
   if (process.platform === 'darwin') {
     const quotedRoot = escapeSandboxLiteral(workspaceRoot);
     const quotedHome = escapeSandboxLiteral(realpathSync(homedir()));
+    const deniedGitPaths = resolveGitMetadataPaths(workspaceRoot).map((path) => `(deny file-write* (subpath "${escapeSandboxLiteral(path)}"))`);
     const profile = [
       '(version 1)',
       '(allow default)',
@@ -79,10 +81,29 @@ export function createSandboxedTerminalCommand(command: string, args: string[], 
       `(deny file-read-data (require-all (subpath "/private/var/folders") (require-not (subpath "${quotedRoot}"))))`,
       `(deny file-read-data (require-all (subpath "/Volumes") (require-not (subpath "${quotedRoot}"))))`,
       `(deny file-write* (require-not (subpath "${quotedRoot}")))`,
+      ...deniedGitPaths,
     ].join(' ');
     return { command: '/usr/bin/sandbox-exec', args: ['-p', profile, command, ...args] };
   }
   throw new Error(`ACP native terminal sandbox is unavailable on ${process.platform}; terminal execution was blocked.`);
+}
+
+function resolveGitMetadataPaths(workspaceRoot: string): string[] {
+  const dotGit = resolve(workspaceRoot, '.git');
+  try {
+    if (statSync(dotGit).isDirectory()) return [realpathSync(dotGit)];
+    const pointer = readFileSync(dotGit, 'utf8').match(/^gitdir:\s*(.+)\s*$/i)?.[1];
+    if (!pointer) return [dotGit];
+    const gitDir = realpathSync(resolve(workspaceRoot, pointer));
+    try {
+      const commonPointer = readFileSync(resolve(gitDir, 'commondir'), 'utf8').trim();
+      return [dotGit, gitDir, realpathSync(resolve(gitDir, commonPointer))];
+    } catch {
+      return [dotGit, gitDir];
+    }
+  } catch {
+    return [dotGit];
+  }
 }
 
 export type OpenAcpConnectionParams = {
@@ -103,6 +124,7 @@ export class AcpStreamAdapter {
     private readonly processManager: AcpProcessManager,
     private readonly fileValidator: FileValidationService,
     private readonly workspaceDispatcher: WorkspaceToolDispatcher,
+    private readonly managedGitPolicy: ManagedGitPolicyService,
     @InjectPinoLogger(AcpStreamAdapter.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -502,6 +524,7 @@ export class AcpStreamAdapter {
     if (typeof command !== 'string') throw new Error('terminal/create requires a "command" string');
 
     const args = Array.isArray(params?.args) ? params.args.filter((arg): arg is string => typeof arg === 'string') : [];
+    this.managedGitPolicy.assertExecutableAllowed(command, args);
     const requestedCwd = typeof params?.cwd === 'string' ? params.cwd : context.workspaceCwd;
     if (!requestedCwd || !context.workspaceCwd) throw new Error('terminal/create requires a workspace cwd');
     const cwd = await this.fileValidator.validatePath(requestedCwd, context.workspaceCwd);

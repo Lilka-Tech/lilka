@@ -19,7 +19,9 @@ export function sanitizeGitRemoteUrl(url: string): string {
 }
 
 export function normalizeGitRemoteUrlForComparison(url: string): string {
-  let normalized = sanitizeGitRemoteUrl(url).replace(/\.git$/i, '').toLowerCase();
+  let normalized = sanitizeGitRemoteUrl(url)
+    .replace(/\.git$/i, '')
+    .toLowerCase();
   if (normalized.startsWith('git@')) {
     normalized = normalized.replace(':', '/');
   }

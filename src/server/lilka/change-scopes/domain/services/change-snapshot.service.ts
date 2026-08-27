@@ -1,10 +1,10 @@
-import { Injectable, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { DiffParserService } from '@/server/lilka/conversation-changes/domain/services/diff-parser.service';
 import { WorkspaceGitService } from '@/server/lilka/workspace-lineages/domain/services/workspace-git.service';
-import type { ChangeScopeRepositoryEntity } from '../entities/change-scope-repository.entity';
 import { ChangeScopeEntity } from '../entities/change-scope.entity';
+import type { ChangeScopeRepositoryEntity } from '../entities/change-scope-repository.entity';
 import { ChangeSnapshotEntity } from '../entities/change-snapshot.entity';
 import { ChangeScopeEventType, ChangeScopeFreshness } from '../enums/change-scope.enum';
 import { ChangeBaselineManifestRepository } from '../repositories/change-baseline-manifest.repository';
@@ -203,6 +203,7 @@ export class ChangeSnapshotService {
   ): Promise<ChangeSnapshotEntity> {
     const existing = await this.snapshots.findByRepositoryAndVersion(repository.id, repository.changeVersion);
     if (existing) return existing;
+    if (!repository.workspacePath) throw new Error(`Repository scope ${repository.id} has no physical workspace.`);
     try {
       const diff = await this.git.diffIncludingUntracked(repository.workspacePath, repository.baseSha);
       const changes = this.diffParser.parse(diff).map((change) => ({

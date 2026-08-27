@@ -44,6 +44,7 @@
   ],
   "ignoreMembers": ["VIDEO"],
   "ignoreDependencies": ["autoprefixer", "postcss", "pino-pretty", "typescript-language-server"],
+  "ignoreBinaries": ["gh"],
   "ignoreExportsUsedInFile": true,
   "rules": {
     "exports": "off",

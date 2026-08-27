@@ -1,10 +1,6 @@
-import type { CoworkCategory } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
+export type CoworkCategory = 'chat' | 'tasks';
 
-export function buildCoworkWorkspaceSessionKey(input: {
-  category: CoworkCategory;
-  taskId: string | null;
-  conversationId: string | null;
-}): string {
+export function buildCoworkWorkspaceSessionKey(input: { category: CoworkCategory; taskId: string | null; conversationId: string | null }): string {
   return `${input.category}:${input.taskId ?? ''}:${input.conversationId ?? ''}`;
 }
 

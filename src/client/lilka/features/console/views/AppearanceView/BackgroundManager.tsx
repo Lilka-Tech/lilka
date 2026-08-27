@@ -84,7 +84,7 @@ export function BackgroundManager() {
     setActiveId(id);
   }
 
-  const gridItems = useMemo(() => presets.map((item) => presetToGridItem(item, activeId, select)), [presets, activeId]);
+  const gridItems = presets.map((item) => presetToGridItem(item, activeId, select));
 
   const save = () => {
     if (!draft.name.trim()) return;

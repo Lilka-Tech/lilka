@@ -11,6 +11,7 @@ import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool
 import { getAgencyRuntimeCapability } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
@@ -28,6 +29,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly discoveryService: ToolDiscoveryService,
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
     @Optional() private readonly taskComments?: TaskCommentService,
+    @Optional() private readonly managedGitPolicy?: ManagedGitPolicyService,
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -284,6 +286,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           : isWorkspaceTool
             ? async (input: unknown, signal?: AbortSignal) => {
                 const args = this.toToolInput(input);
+                this.managedGitPolicy?.assertToolAllowed(definition.name);
 
                 if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
                   return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
@@ -321,6 +324,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
             : definition.execute
               ? async (input: unknown, signal?: AbortSignal) => {
                   const args = this.toToolInput(input);
+                  this.managedGitPolicy?.assertToolAllowed(definition.name);
 
                   if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
                     return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };

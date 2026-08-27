@@ -4,7 +4,7 @@ import { PathHelper } from '@server/shared/helpers/path.helper';
 import { ResultHelper } from '@server/shared/helpers/result.helper';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
-import { GitServiceContract, type GitCommandResult, type GitPushOptions, type GitRepositoryOverview } from '../../domain/contracts/git-service.contract';
+import { type GitCommandResult, type GitPushOptions, type GitRepositoryOverview, GitServiceContract } from '../../domain/contracts/git-service.contract';
 import type { GitStatusEntity } from '../../domain/entities/git-status.entity';
 import { GitStatusPorcelainParser } from '../helpers/git.helper';
 

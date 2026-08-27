@@ -20,6 +20,7 @@ import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.m
 import { WorkspaceLineagesModule } from '@/server/lilka/workspace-lineages/workspace-lineages.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
+import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
 import { AcpStreamPort } from './domain/contracts/acp-stream.port';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
@@ -109,6 +110,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
     { provide: ConversationGenerationRunRepository, useClass: ConversationGenerationRunRepositoryAdapter },
     AcpProcessManager,
+    ManagedGitPolicyService,
     AcpStreamAdapter,
     { provide: AcpStreamPort, useExisting: AcpStreamAdapter },
     GenerateConversationStreamUseCase,

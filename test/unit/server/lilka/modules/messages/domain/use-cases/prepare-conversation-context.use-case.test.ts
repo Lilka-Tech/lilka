@@ -4,6 +4,76 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('PrepareConversationContextUseCase checkpoints', () => {
+  it('sends only the bounded tail for sliding window and excludes old messages without deleting them', async () => {
+    const old = { id: 'message-1', content: 'old message' } as any;
+    const recent = { id: 'message-2', content: 'recent message' } as any;
+    const exclusions: Array<{ ids: string[]; reason: string }> = [];
+    const service = new PrepareConversationContextUseCase(
+      {
+        boundWithExclusions: () => ({ history: [recent], excluded: [old] }),
+      } as any,
+      {
+        markMessagesExcludedFromContext: async (ids: string[], reason: string) => exclusions.push({ ids, reason }),
+      } as any,
+      { findActive: async () => null } as any,
+      {
+        compact: async () => {
+          throw new Error('sliding window must not compact');
+        },
+      } as any,
+      {} as any,
+      createPinoLoggerMock() as any,
+    );
+
+    const result = await service.execute({
+      conversationId: 'conversation-id' as any,
+      strategy: AgentContextStrategy.SLIDING_WINDOW,
+      history: [old, recent],
+      currentPrompt: [{ type: 'text', text: 'continue' }],
+      model: { id: 'model-1', name: 'Qwen' } as any,
+    });
+
+    expect(result).toEqual({ history: [recent] });
+    expect(exclusions).toEqual([{ ids: ['message-1'], reason: AgentContextStrategy.SLIDING_WINDOW }]);
+  });
+
+  it('sends the checkpoint summary plus the bounded tail for compaction and records only compacted sources as excluded', async () => {
+    const old = { id: 'message-1', content: 'old message' } as any;
+    const recent = { id: 'message-2', content: 'recent message' } as any;
+    const exclusions: Array<{ ids: string[]; reason: string }> = [];
+    let compactedMessages: any[] = [];
+    const service = new PrepareConversationContextUseCase(
+      {
+        boundWithExclusions: () => ({ history: [recent], excluded: [old] }),
+      } as any,
+      {
+        markMessagesExcludedFromContext: async (ids: string[], reason: string) => exclusions.push({ ids, reason }),
+      } as any,
+      { findActive: async () => null } as any,
+      {
+        compact: async (input: any) => {
+          compactedMessages = input.messages;
+          return { summary: 'durable summary' };
+        },
+      } as any,
+      { getModelInstanceAsync: async () => ({}) } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    const result = await service.execute({
+      conversationId: 'conversation-id' as any,
+      strategy: AgentContextStrategy.COMPACTION,
+      history: [old, recent],
+      currentPrompt: [{ type: 'text', text: 'continue' }],
+      model: { id: 'model-1', name: 'Qwen' } as any,
+    });
+
+    expect(result.history).toEqual([recent]);
+    expect(result.conversationContext).toContain('durable summary');
+    expect(compactedMessages).toEqual([old]);
+    expect(exclusions).toEqual([{ ids: ['message-1'], reason: AgentContextStrategy.COMPACTION }]);
+  });
+
   it('uses the active append-only checkpoint as the effective conversation summary', async () => {
     const history = [{ id: 'message-2', content: 'recent message' }] as any[];
     const service = new PrepareConversationContextUseCase(

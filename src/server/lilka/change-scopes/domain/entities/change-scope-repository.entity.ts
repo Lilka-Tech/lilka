@@ -21,8 +21,8 @@ export class ChangeScopeRepositoryEntity {
   @Column('text')
   repositoryPath!: string;
 
-  @Column('text')
-  workspacePath!: string;
+  @Column('text', { nullable: true })
+  workspacePath?: string | null;
 
   @Column('text', { nullable: true })
   workspaceBundleId?: string | null;

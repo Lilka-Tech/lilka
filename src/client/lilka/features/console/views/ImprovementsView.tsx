@@ -84,15 +84,21 @@ export interface ImprovementsViewProps {
 export function ImprovementsView({ initialProposalId = null, embedded = false, projectId = null, isApprover = true }: ImprovementsViewProps) {
   return (
     <section style={embedded ? embeddedPanelStyle : improvementPanelStyle} aria-label="Melhorias">
-      {!embedded ? (
-        <TopBar icon="Sparkles" title="Melhorias" subtitle="Propostas do Improvement Manager, revisão e automação do projeto." />
-      ) : null}
+      {!embedded ? <TopBar icon="Sparkles" title="Melhorias" subtitle="Propostas do Improvement Manager, revisão e automação do projeto." /> : null}
       <ImprovementsWorkspace initialProposalId={initialProposalId} projectId={projectId} isApprover={isApprover} />
     </section>
   );
 }
 
-function ImprovementsWorkspace({ initialProposalId, projectId, isApprover }: { initialProposalId: string | null; projectId: string | null; isApprover: boolean }) {
+function ImprovementsWorkspace({
+  initialProposalId,
+  projectId,
+  isApprover,
+}: {
+  initialProposalId: string | null;
+  projectId: string | null;
+  isApprover: boolean;
+}) {
   const utils = trpc.useUtils();
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [reviewProposalId, setReviewProposalId] = useState<string | null>(initialProposalId);
@@ -190,9 +196,11 @@ function ImprovementsWorkspace({ initialProposalId, projectId, isApprover }: { i
                 />
                 <PreferenceRow
                   label="Aplicar melhorias automaticamente"
-                  help={isApprover
-                    ? 'Propostas pendentes são aplicadas sem revisão manual nesta tela.'
-                    : 'Somente aprovadores do projeto (owner ou admin) podem ativar a aprovação automática.'}
+                  help={
+                    isApprover
+                      ? 'Propostas pendentes são aplicadas sem revisão manual nesta tela.'
+                      : 'Somente aprovadores do projeto (owner ou admin) podem ativar a aprovação automática.'
+                  }
                   checked={prefs.autoApplyImprovementProposals}
                   disabled={updatePreferences.isPending || !isApprover}
                   onChange={(checked) => updatePreferences.mutate({ autoApplyImprovementProposals: checked })}

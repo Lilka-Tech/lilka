@@ -86,6 +86,7 @@ const ConversationToolCallSchema = z.object({
 
 export const ConversationMessageSchema = z.object({
   id: UuidSchema,
+  workspaceSegmentId: UuidSchema.nullable().optional(),
   role: z.enum(MessageRole).optional(),
   content: z.union([z.string(), z.array(ConversationMessageContentPartSchema)]),
   attachments: z.array(z.object({ id: z.string(), name: z.string(), mimeType: z.string(), size: z.number() }).passthrough()).optional(),
@@ -123,6 +124,7 @@ export const CreateConversationSchema = z.object({
     .nullable()
     .optional(),
   workspaceLineageId: z.string().uuid().nullable().optional(),
+  workspaceRootSelection: z.record(z.string(), z.string().uuid()).nullable().optional(),
 });
 
 export const UpdateConversationSchema = z.object({
@@ -138,6 +140,7 @@ export const UpdateConversationSchema = z.object({
     .nullable()
     .optional(),
   workspaceLineageId: z.string().uuid().nullable().optional(),
+  workspaceRootSelection: z.record(z.string(), z.string().uuid()).nullable().optional(),
   archived: z.boolean().optional(),
 });
 
@@ -166,6 +169,7 @@ export const ConversationListItemResponseSchema = z.object({
   linkedTaskId: z.string().nullable().optional(),
   baselineSha: z.string().nullable().optional(),
   workspaceLineageId: z.string().nullable().optional(),
+  workspaceRootSelection: z.record(z.string(), z.string()).nullable().optional(),
   lastMemoryExtractionAt: z.coerce.date().nullable().optional(),
   memoryExtractionStatus: z.enum(MemoryExtractionStatus).optional(),
   memoryExtractionAttemptedAt: z.coerce.date().nullable().optional(),

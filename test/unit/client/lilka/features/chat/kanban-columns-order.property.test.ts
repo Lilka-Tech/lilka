@@ -61,9 +61,7 @@ function buildSortedColumns(steps: StepResponse[]): { stepId: string; order: num
   const emptyTasks: TaskLike[] = [];
   const emptyAgentMap = new Map<string, AgentResponse>();
   const columns = buildColumns(emptyTasks, sorted, emptyAgentMap, 'Test Agency');
-  return columns
-    .filter((col) => col.stepId !== INTEGRATED_KANBAN_COLUMN_STEP_ID)
-    .map((col) => ({ stepId: col.stepId, order: col.order }));
+  return columns.filter((col) => col.stepId !== INTEGRATED_KANBAN_COLUMN_STEP_ID).map((col) => ({ stepId: col.stepId, order: col.order }));
 }
 
 // ---------------------------------------------------------------------------

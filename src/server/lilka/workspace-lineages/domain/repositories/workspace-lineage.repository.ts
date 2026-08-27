@@ -39,6 +39,10 @@ export class WorkspaceLineageRepository {
     });
   }
 
+  async findRetentionExpired(now: Date): Promise<WorkspaceLineageEntity[]> {
+    return this.repository.find({ where: { retentionUntil: LessThanOrEqual(now) }, order: { retentionUntil: 'ASC' } });
+  }
+
   async findInterruptedPromotions(): Promise<WorkspaceLineageEntity[]> {
     return this.repository
       .createQueryBuilder('lineage')
@@ -57,6 +61,10 @@ export class WorkspaceLineageRepository {
 
   async findByBundleId(workspaceBundleId: string): Promise<WorkspaceLineageEntity[]> {
     return this.repository.find({ where: { workspaceBundleId }, order: { repositoryRelativePath: 'ASC' } });
+  }
+
+  async findByRootId(workspaceRootId: string): Promise<WorkspaceLineageEntity[]> {
+    return this.repository.find({ where: { workspaceRootId }, order: { createdAt: 'ASC' } });
   }
 
   async update(id: string, input: Partial<WorkspaceLineageEntity>): Promise<WorkspaceLineageEntity | null> {

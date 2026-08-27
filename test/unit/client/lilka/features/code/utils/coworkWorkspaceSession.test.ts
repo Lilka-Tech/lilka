@@ -1,17 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  buildCoworkWorkspaceSessionKey,
-  coworkWorkspaceSessionShouldReset,
-} from '@/client/lilka/features/code/utils/coworkWorkspaceSession';
+import { buildCoworkWorkspaceSessionKey, coworkWorkspaceSessionShouldReset } from '@/client/lilka/features/code/utils/coworkWorkspaceSession';
 
 describe('buildCoworkWorkspaceSessionKey', () => {
   test('combines category, task and conversation into a stable key', () => {
-    expect(
-      buildCoworkWorkspaceSessionKey({ category: 'chat', taskId: null, conversationId: 'conv-1' }),
-    ).toBe('chat::conv-1');
-    expect(
-      buildCoworkWorkspaceSessionKey({ category: 'tasks', taskId: 'task-1', conversationId: null }),
-    ).toBe('tasks:task-1:');
+    expect(buildCoworkWorkspaceSessionKey({ category: 'chat', taskId: null, conversationId: 'conv-1' })).toBe('chat::conv-1');
+    expect(buildCoworkWorkspaceSessionKey({ category: 'tasks', taskId: 'task-1', conversationId: null })).toBe('tasks:task-1:');
   });
 });
 

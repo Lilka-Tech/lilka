@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { useProjectChanges } from '@/client/lilka/features/change-scopes/hooks/useProjectChanges';
+import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import {
   AGENCY_KANBAN_TASK_LIMIT,
   buildColumns,
@@ -8,9 +10,7 @@ import {
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
-import { useProjectChanges } from '@/client/lilka/features/change-scopes/hooks/useProjectChanges';
 import { buildTaskIntegrationIndex } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
-import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -45,9 +45,7 @@ export interface UseAgencyKanbanReturn {
   retryTask: (taskId: string) => void;
   cancelTask: (taskId: string) => void;
   deleteTask: (taskId: string) => Promise<unknown>;
-  integrateTask: (scopeId: string) => void;
   isActionPending: boolean;
-  isIntegrating: boolean;
   currentVersionLabel: string;
   agencyName: string;
   agencyEmoji: string | null;
@@ -104,13 +102,6 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     [projectChanges.data?.scopes],
   );
 
-  const integrateScope = trpc.changeScopeRouter.integrateNow.useMutation({
-    onSuccess: () => {
-      void projectChanges.refetch();
-      void tasksQuery.refetch();
-    },
-  });
-
   useAgencyTaskLiveSync(agencyId, options.subscribeToVisibleTasks ?? false);
 
   // --- Derived data ---
@@ -154,9 +145,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     retryTask: (taskId: string) => retryMutation.mutate({ id: taskId }),
     cancelTask: (taskId: string) => cancelMutation.mutate({ id: taskId }),
     deleteTask: (taskId: string) => deleteMutation.mutateAsync({ id: taskId }),
-    integrateTask: (scopeId: string) => integrateScope.mutate({ scopeId }),
     isActionPending: retryMutation.isPending || cancelMutation.isPending || deleteMutation.isPending,
-    isIntegrating: integrateScope.isPending,
     currentVersionLabel,
     agencyName,
     agencyEmoji,

@@ -2,10 +2,14 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import type { CommentKey } from '@/client/lilka/features/chat/components/ChangesPanel';
 import { type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
 import type { ProjectFileOpenTarget } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
-import { buildCoworkWorkspaceSessionKey, coworkWorkspaceSessionShouldReset } from '@/client/lilka/features/code/utils/coworkWorkspaceSession';
+import {
+  buildCoworkWorkspaceSessionKey,
+  type CoworkCategory,
+  coworkWorkspaceSessionShouldReset,
+} from '@/client/lilka/features/code/utils/coworkWorkspaceSession';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 
-export type CoworkCategory = 'chat' | 'tasks';
+export type { CoworkCategory } from '@/client/lilka/features/code/utils/coworkWorkspaceSession';
 
 export interface CoworkWorkspaceContextValue {
   projectScope: ProjectScope;
@@ -17,9 +21,7 @@ export interface CoworkWorkspaceContextValue {
   setResolvedConversationId: (conversationId: string | null) => void;
   taskId: string | null;
   draftAttachments: ChatComposerAttachment[];
-  setDraftAttachments: (
-    attachments: ChatComposerAttachment[] | ((prev: ChatComposerAttachment[]) => ChatComposerAttachment[]),
-  ) => void;
+  setDraftAttachments: (attachments: ChatComposerAttachment[] | ((prev: ChatComposerAttachment[]) => ChatComposerAttachment[])) => void;
   focusedCommentKey: CommentKey | null;
   setFocusedCommentKey: (key: CommentKey | null) => void;
   focusedFilePath: string | null;
@@ -87,12 +89,9 @@ export function CoworkWorkspaceProvider({
     setActiveScopeIdState(target.scopeId);
   }, []);
 
-  const setDraftAttachments = useCallback(
-    (value: ChatComposerAttachment[] | ((prev: ChatComposerAttachment[]) => ChatComposerAttachment[])) => {
-      setDraftAttachmentsState(value);
-    },
-    [],
-  );
+  const setDraftAttachments = useCallback((value: ChatComposerAttachment[] | ((prev: ChatComposerAttachment[]) => ChatComposerAttachment[])) => {
+    setDraftAttachmentsState(value);
+  }, []);
 
   const activeConversationId = conversationIdFromSelection(selectedConversationId, resolvedConversationId);
   const workspaceSessionKey = buildCoworkWorkspaceSessionKey({
@@ -161,6 +160,7 @@ export function CoworkWorkspaceProvider({
       setDraftAttachments,
       setResolvedConversationId,
       taskId,
+      setActiveScopeId,
     ],
   );
 
