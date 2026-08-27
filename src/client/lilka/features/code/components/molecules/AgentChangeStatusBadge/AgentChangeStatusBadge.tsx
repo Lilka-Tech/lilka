@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { FileChangeStatus } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
 import { AGENT_CHANGE_STATUS_META } from '@/client/lilka/features/code/hooks/useAgentChangeDecorations';
+import type { FileChangeStatus } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
 
 export function AgentChangeStatusBadge({ status, compact = false }: { status: FileChangeStatus; compact?: boolean }) {
   const meta = AGENT_CHANGE_STATUS_META[status];

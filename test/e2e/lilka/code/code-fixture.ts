@@ -38,6 +38,7 @@ export const test = base.extend<CodeTestFixtures>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright fixture that depends on no other fixtures.
   mockApi: async ({}, use) => {
     const serverUrl = getServerUrl();
+    let currentProjectId: string | null = null;
     const api: CodeMockApi = {
       async registerFixture(agentName, fixture) {
         await fetch(`${serverUrl}/__e2e/fixtures`, {
@@ -71,7 +72,7 @@ export const test = base.extend<CodeTestFixtures>({
         const res = await fetch(`${serverUrl}/__e2e/agency/seed`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...payload, projectId: currentProjectId }),
         });
         if (!res.ok) throw new Error(`Seed failed: ${await res.text()}`);
         return res.json();
@@ -80,7 +81,7 @@ export const test = base.extend<CodeTestFixtures>({
         const res = await fetch(`${serverUrl}/__e2e/agent/seed`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name }),
+          body: JSON.stringify({ name, projectId: currentProjectId }),
         });
         if (!res.ok) throw new Error(`Seed agent failed: ${await res.text()}`);
         return res.json();
@@ -92,7 +93,9 @@ export const test = base.extend<CodeTestFixtures>({
           body: JSON.stringify({ name, localFolderPath }),
         });
         if (!res.ok) throw new Error(`Seed project failed: ${await res.text()}`);
-        return res.json();
+        const project = (await res.json()) as { projectId: string };
+        currentProjectId = project.projectId;
+        return project;
       },
     };
     await api.clearFixtures();

@@ -88,7 +88,16 @@ describe('ChangeScopeService', () => {
         return scope;
       },
     };
-    const service = new ChangeScopeService({} as any, scopes as any, {} as any, {} as any, {} as any, {} as any, { publish: async () => ({}) } as any, noopIntegrationWorkspace);
+    const service = new ChangeScopeService(
+      {} as any,
+      scopes as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      { publish: async () => ({}) } as any,
+      noopIntegrationWorkspace,
+    );
     const common = {
       projectId: 'project-1',
       agentId: 'agent-1',
@@ -131,7 +140,16 @@ describe('ChangeScopeService', () => {
         return scope;
       },
     };
-    const service = new ChangeScopeService({} as any, scopes as any, {} as any, {} as any, {} as any, {} as any, { publish: async () => ({}) } as any, noopIntegrationWorkspace);
+    const service = new ChangeScopeService(
+      {} as any,
+      scopes as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      { publish: async () => ({}) } as any,
+      noopIntegrationWorkspace,
+    );
     const common = {
       projectId: 'project-1',
       agentId: 'agent-1',
@@ -489,9 +507,7 @@ describe('ChangeScopeService', () => {
         update: async (_id: string, patch: any) => Object.assign(scope, patch),
         findSiblingOwnerScopes: async () => [],
         findPendingReferencingLineage: async (lineageId: string, excludeScopeId: string) =>
-          lineageId === 'lineage-api' && excludeScopeId === scope.id
-            ? [{ id: 'scope-2', legacyLineageId: 'lineage-api', status: 'quiescent' }]
-            : [],
+          lineageId === 'lineage-api' && excludeScopeId === scope.id ? [{ id: 'scope-2', legacyLineageId: 'lineage-api', status: 'quiescent' }] : [],
       } as any,
       {
         findByScopeId: async () => [{ id: 'child-api', lineageId: 'lineage-api', repositoryId: 'api' }],

@@ -4,14 +4,13 @@ import type { FileChangeStatus } from '@/server/lilka/conversation-changes/domai
 
 export type ProjectScopeSummary = {
   id: string;
+  workspaceRootId?: string | null;
   label: string;
   status: string;
   readOnly: boolean;
   pendingFeedback: boolean;
   workspacePath: string | null;
-  owner:
-    | { kind: 'agency_task'; taskId: string }
-    | { kind: 'agent_run'; agentId: string; conversationId: string; generationRunId: string };
+  owner: { kind: 'agency_task'; taskId: string } | { kind: 'agent_run'; agentId: string; conversationId: string; generationRunId: string };
   repositories: Array<{
     repositoryId: string;
     repositoryRelativePath: string;
@@ -77,10 +76,7 @@ function inferChangeStatus(_path: string): FileChangeStatus {
   return 'modified';
 }
 
-function repositoryWorkspacePath(
-  scope: ProjectScopeSummary,
-  repositoryRelativePath: string | null,
-): string | null {
+function repositoryWorkspacePath(scope: ProjectScopeSummary, repositoryRelativePath: string | null): string | null {
   if (repositoryRelativePath && repositoryRelativePath !== '.') {
     const repository = scope.repositories.find((item) => item.repositoryRelativePath === repositoryRelativePath);
     if (repository?.workspacePath) return repository.workspacePath;
@@ -118,9 +114,7 @@ export function buildOverlayEntries(scopes: ProjectScopeSummary[], projectRoot: 
     const changedPaths = scope.changedFiles.length
       ? scope.changedFiles
       : scope.repositories.flatMap((repository) =>
-          repository.changedFiles.map((file) =>
-            repository.repositoryRelativePath === '.' ? file : `${repository.repositoryRelativePath}/${file}`,
-          ),
+          repository.changedFiles.map((file) => (repository.repositoryRelativePath === '.' ? file : `${repository.repositoryRelativePath}/${file}`)),
         );
     for (const rawPath of changedPaths) {
       const normalizedPath = normalizeRelativePath(rawPath);
@@ -159,10 +153,7 @@ export function detectPathConflicts(entries: ProjectFileOverlayEntry[]): Map<str
   return conflicts;
 }
 
-export function overlayEntriesForNormalizedPath(
-  entries: ProjectFileOverlayEntry[],
-  normalizedPath: string,
-): ProjectFileOverlayEntry[] {
+export function overlayEntriesForNormalizedPath(entries: ProjectFileOverlayEntry[], normalizedPath: string): ProjectFileOverlayEntry[] {
   return entries.filter((entry) => entry.normalizedPath === normalizedPath);
 }
 
@@ -191,9 +182,7 @@ export function resolveScopesForPathDiff(
 
   const scopeIds = [...new Set(pathEntries.map((entry) => entry.scopeId))];
   if (scopeIds.length > 0) {
-    return scopeIds
-      .map((scopeId) => pendingScopes.find((scope) => scope.id === scopeId))
-      .filter((scope): scope is ProjectScopeSummary => Boolean(scope));
+    return scopeIds.map((scopeId) => pendingScopes.find((scope) => scope.id === scopeId)).filter((scope): scope is ProjectScopeSummary => Boolean(scope));
   }
 
   const preferred = activeScopeId ? pendingScopes.find((scope) => scope.id === activeScopeId) : null;
@@ -268,7 +257,9 @@ export function mergeOverlayIntoFileTree(tree: FileNode[], entries: ProjectFileO
   return nextTree;
 }
 
-export function overlayEntriesToChangeList(entries: ProjectFileOverlayEntry[]): Array<{ path: string; workspaceRelativePath: string; status: FileChangeStatus }> {
+export function overlayEntriesToChangeList(
+  entries: ProjectFileOverlayEntry[],
+): Array<{ path: string; workspaceRelativePath: string; status: FileChangeStatus }> {
   return entries.map((entry) => ({
     path: entry.normalizedPath,
     workspaceRelativePath: entry.normalizedPath,

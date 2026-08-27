@@ -20,6 +20,8 @@ import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/creat
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
+import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
+import { LinkAgentToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agent-to-project.use-case';
 import { ProjectSyncNotifierModule } from '@/server/lilka/projects/project-sync-notifier.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
@@ -158,8 +160,9 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
     req.on('data', (chunk: string) => (body += chunk));
     req.on('end', async () => {
       try {
-        const { name } = JSON.parse(body) as { name: string };
+        const { name, projectId } = JSON.parse(body) as { name: string; projectId?: string | null };
         const agentId = await seedAgent(app, name);
+        if (projectId) await app.get(LinkAgentToProjectUseCase).execute({ projectId, agentId });
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({ agentId }));
@@ -213,6 +216,7 @@ export type SeedPayload = {
   agencyName: string;
   agents: string[];
   steps: SeedStepInput[];
+  projectId?: string | null;
 };
 
 export type SeedResult = {
@@ -308,6 +312,7 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
     description: `E2E agency: ${seed.agencyName}`,
     outputFormat: 'md',
   });
+  if (seed.projectId) await app.get(LinkAgencyToProjectUseCase).execute({ projectId: seed.projectId, agencyId: agency.id });
 
   const createStep = app.get(CreateStepUseCase);
   const stepIds: Record<string, string> = {};

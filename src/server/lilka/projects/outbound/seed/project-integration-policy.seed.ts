@@ -24,9 +24,7 @@ export class ProjectIntegrationPolicySeed implements OnApplicationBootstrap {
     if (!table.length) return;
     const applied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])) as Array<{ id: string }>;
     if (applied.length) return;
-    const existing = new Set(
-      ((await this.dataSource.query('PRAGMA table_info("project_entity")')) as Array<{ name: string }>).map((column) => column.name),
-    );
+    const existing = new Set(((await this.dataSource.query('PRAGMA table_info("project_entity")')) as Array<{ name: string }>).map((column) => column.name));
     const columns: Array<[string, string]> = [
       ['autoIntegrateAgencyTasks', 'boolean NOT NULL DEFAULT 0'],
       ['autoIntegrateConversations', 'boolean NOT NULL DEFAULT 0'],

@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, type RefObject, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -7,6 +7,7 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { readActiveWorkspaceRoot, writeActiveWorkspaceRoot } from '@/client/lilka/features/projects/components/GitBranchBar/workspaceRootStorage';
 import { useOptionalAgencyKanban } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
@@ -97,6 +98,7 @@ function StandaloneAgencyTaskCreateForm(props: AgencyTaskCreateFormProps) {
 function AgencyTaskCreateFormContent({
   agencyId,
   projectId,
+  repositoryPath,
   disabled = false,
   compact = false,
   chatDock = false,
@@ -121,8 +123,27 @@ function AgencyTaskCreateFormContent({
   const [localError, setLocalError] = useState<string | null>(null);
   const [configurationOpen, setConfigurationOpen] = useState(false);
   const [configurationStyle, setConfigurationStyle] = useState<CSSProperties | null>(null);
+  const project = trpc.projectRouter.queryProjectById.useQuery({ id: projectId ?? '' }, { enabled: Boolean(projectId), staleTime: 30_000 }).data;
+  const workspaceRoots = trpc.workspaceLineageRouter.queryWorkspaceRoots.useQuery(
+    { projectId: projectId ?? '00000000-0000-0000-0000-000000000000' },
+    { enabled: Boolean(projectId), staleTime: 5_000 },
+  ).data;
+  const selectedRepositoryPath = repositoryPath ?? project?.gitRepositories?.[0] ?? null;
+  const availableRoots = useMemo(
+    () => workspaceRoots?.filter((root) => root.repositoryPath === selectedRepositoryPath) ?? [],
+    [selectedRepositoryPath, workspaceRoots],
+  );
+  const [workspaceRootId, setWorkspaceRootId] = useState('');
   const composerRef = useRef<HTMLDivElement | null>(null);
   const configurationTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!projectId || !selectedRepositoryPath || !availableRoots.length) return;
+    const stored = readActiveWorkspaceRoot(projectId, selectedRepositoryPath);
+    const next = availableRoots.find((root) => root.id === stored)?.id ?? availableRoots[0].id;
+    setWorkspaceRootId(next);
+    writeActiveWorkspaceRoot(projectId, selectedRepositoryPath, next);
+  }, [availableRoots, projectId, selectedRepositoryPath]);
 
   const updateConfigurationPosition = useCallback(() => {
     const composer = composerRef.current;
@@ -207,6 +228,7 @@ function AgencyTaskCreateFormContent({
       dependsOnTaskId: startMode === 'dependency' ? dependsOnTaskId : undefined,
       targetStepId: startMode === 'dependency' && targetStepId ? targetStepId : undefined,
       startStepId: startStepId || undefined,
+      workspaceRootId: workspaceRootId || undefined,
       ...options,
     } as Parameters<typeof createTask.mutate>[0] & { stayOnForm?: boolean; openNewConversation?: boolean });
   };
@@ -259,6 +281,29 @@ function AgencyTaskCreateFormContent({
           )}
         </div>
       )}
+
+      {availableRoots.length > 0 ? (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--lk-fg-3)' }}>
+          <span>Branch:</span>
+          <select
+            value={workspaceRootId}
+            disabled={controlsDisabled}
+            onChange={(event) => {
+              setWorkspaceRootId(event.target.value);
+              if (projectId && selectedRepositoryPath) writeActiveWorkspaceRoot(projectId, selectedRepositoryPath, event.target.value);
+            }}
+            aria-label="Branch da task"
+            style={{ border: 0, background: 'transparent', color: 'var(--lk-fg)', fontSize: 11 }}
+          >
+            {availableRoots.map((root) => (
+              <option key={root.id} value={root.id}>
+                {root.branch}
+              </option>
+            ))}
+          </select>
+          <span title="Cada atuação será integrada automaticamente nesta branch e continuará atribuída à task.">· integração automática</span>
+        </label>
+      ) : null}
 
       <label
         style={{

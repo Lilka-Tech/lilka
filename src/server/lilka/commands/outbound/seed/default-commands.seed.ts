@@ -1,4 +1,4 @@
-import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
 import { QueryProjectsUseCase } from '@/server/lilka/projects/domain/use-cases/query-projects.use-case';
@@ -12,9 +12,7 @@ export class DefaultCommandsSeed {
   constructor(
     @InjectPinoLogger(DefaultCommandsSeed.name)
     private readonly logger: PinoLogger,
-    @Inject(forwardRef(() => EnsureDefaultProjectUseCase))
     private readonly ensureDefaultProjectUseCase: EnsureDefaultProjectUseCase,
-    @Inject(forwardRef(() => QueryProjectsUseCase))
     private readonly queryProjectsUseCase: QueryProjectsUseCase,
     private readonly commandRepository: CommandRepository,
     private readonly createCommandUseCase: CreateCommandUseCase,
@@ -23,7 +21,7 @@ export class DefaultCommandsSeed {
   async runBootstrap(): Promise<void> {
     const defaultProject = await this.ensureDefaultProjectUseCase.execute();
     const projects = await this.queryProjectsUseCase.execute();
-    const projectIds = new Set<UUID>([defaultProject.id, ...projects.map((project) => project.id)]);
+    const projectIds = new Set<UUID>([defaultProject.id as UUID, ...projects.map((project) => project.id as UUID)]);
 
     for (const projectId of projectIds) {
       await this.ensureDefaultCommandsForProject(projectId);

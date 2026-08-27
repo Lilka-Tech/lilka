@@ -6,9 +6,9 @@ import {
   mergeOverlayIntoFileTree,
   normalizedPathFromAbsolute,
   overlayEntriesForNormalizedPath,
+  type ProjectScopeSummary,
   resolveOpenTarget,
   resolveScopesForPathDiff,
-  type ProjectScopeSummary,
 } from '@/client/lilka/features/code/utils/projectFileOverlay';
 
 describe('projectFileOverlay', () => {

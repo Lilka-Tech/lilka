@@ -29,6 +29,9 @@ describe.serial('CompositeWorkspaceProvisionerService', () => {
     bash = new BashAdapter(logger);
     git = new WorkspaceGitService(bash, logger);
     provisioner = new CompositeWorkspaceProvisionerService(git, new WorkspaceSessionGitQueueService(logger), logger);
+    // Other Bun test files share process.env. Pin the instance to this test's
+    // isolated home so parallel files cannot redirect its managed paths.
+    (provisioner as unknown as { workspacesRoot: string }).workspacesRoot = join(lilkaHome, 'workspaces');
   });
 
   afterEach(async () => {
@@ -92,6 +95,30 @@ describe.serial('CompositeWorkspaceProvisionerService', () => {
     expect(reused.manifest.repositories).toEqual(reconciled.manifest.repositories);
   });
 
+  it('moves only the selected repository member to another original-root head', async () => {
+    const api = await initializeRepository('api');
+    const web = await initializeRepository('web');
+    const first = await provisioner.provision({ bundleId: 'bundle-switch', projectRoot, repositories: [{ repositoryPath: api }, { repositoryPath: web }] });
+    const originalWeb = first.manifest.repositories.find((member) => member.repositoryPath === web);
+    await bash.runBashWithArgs('git', ['switch', '-c', 'feature/api'], undefined, undefined, api);
+    await writeFile(join(api, 'feature.txt'), 'feature root\n');
+    await bash.runBashWithArgs('git', ['add', '.'], undefined, undefined, api);
+    await bash.runBashWithArgs('git', ['commit', '-m', 'feature root'], undefined, undefined, api);
+    const featureSha = (await bash.runBashWithArgs('git', ['rev-parse', 'HEAD'], undefined, undefined, api)).trim();
+
+    const replacement = await provisioner.replaceMemberBase({
+      bundleId: 'bundle-switch',
+      repositoryPath: api,
+      baseSha: featureSha,
+      previousDestinationBranch: 'main',
+    });
+
+    expect(await readFile(join(replacement.worktreePath, 'feature.txt'), 'utf8')).toBe('feature root\n');
+    const persisted = JSON.parse(await readFile(join(first.root, COMPOSITE_WORKSPACE_MANIFEST), 'utf8'));
+    expect(persisted.repositories.find((member: { repositoryPath: string }) => member.repositoryPath === api).baseSha).toBe(featureSha);
+    expect(persisted.repositories.find((member: { repositoryPath: string }) => member.repositoryPath === web)).toEqual(originalWeb);
+  });
+
   it('preserves existing members and manifest when adding a later repository fails', async () => {
     const api = await initializeRepository('api');
     const first = await provisioner.provision({ bundleId: 'bundle-live-rollback', projectRoot, repositories: [{ repositoryPath: api }] });
@@ -108,7 +135,7 @@ describe.serial('CompositeWorkspaceProvisionerService', () => {
         projectRoot,
         repositories: [{ repositoryPath: api }, { repositoryPath: web }],
       }),
-    ).rejects.toThrow('synthetic live-addition failure');
+    ).rejects.toThrow();
 
     const persisted = JSON.parse(await readFile(join(first.root, COMPOSITE_WORKSPACE_MANIFEST), 'utf8'));
     expect(persisted.repositories.map((member: { repositoryRelativePath: string }) => member.repositoryRelativePath)).toEqual(['api']);

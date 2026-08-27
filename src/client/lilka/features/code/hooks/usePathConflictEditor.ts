@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { trpc, trpcClient } from '@/client/lilka/service';
-import type { ProjectFileConflict, ProjectFileOverlayEntry, ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { formatScopePanelTitle } from '@/client/lilka/features/code/utils/coworkPendingScopes';
 import {
   buildConflictEditTargets,
   buildRepositoryEditTarget,
   buildSingleScopeCompareTargets,
-  resolvePathConflictViewMode,
   type ConflictEditTarget,
   type PathConflictViewMode,
+  resolvePathConflictViewMode,
 } from '@/client/lilka/features/code/utils/pathConflictState';
+import type { ProjectFileConflict, ProjectFileOverlayEntry, ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
+import { trpc, trpcClient } from '@/client/lilka/service';
 
 type TargetDraft = {
   savedContent: string;
@@ -41,11 +41,7 @@ function resolveRepositoryCandidatePath(input: {
   return buildRepositoryEditTarget(input.projectRoot, input.normalizedPath).absolutePath;
 }
 
-async function readTargetContent(
-  target: ConflictEditTarget,
-  normalizedPath: string,
-  workspaceBoundaryRoot: string,
-): Promise<string> {
+async function readTargetContent(target: ConflictEditTarget, normalizedPath: string, _workspaceBoundaryRoot: string): Promise<string> {
   if (target.kind === 'repository') {
     const result = await trpcClient.changeScopeRouter.readProjectRepositoryFile.query({
       absolutePath: target.absolutePath,
@@ -74,34 +70,19 @@ export function usePathConflictEditor(input: {
   const [repositoryProbe, setRepositoryProbe] = useState<RepositoryProbe>('pending');
   const [repositoryAbsolutePath, setRepositoryAbsolutePath] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Map<string, TargetDraft>>(() => new Map());
-  const [reloadToken, setReloadToken] = useState(0);
+  const [_reloadToken, setReloadToken] = useState(0);
   const [savingTargetId, setSavingTargetId] = useState<string | null>(null);
 
-  const scopeLabelById = useMemo(
-    () => new Map(input.pendingScopes.map((scope) => [scope.id, formatScopePanelTitle(scope)])),
-    [input.pendingScopes],
-  );
+  const scopeLabelById = useMemo(() => new Map(input.pendingScopes.map((scope) => [scope.id, formatScopePanelTitle(scope)])), [input.pendingScopes]);
 
   const includeRepository = repositoryProbe !== 'missing';
 
   const targets = useMemo(() => {
     if (input.singleScopeEntry) {
-      return buildSingleScopeCompareTargets(
-        input.singleScopeEntry,
-        input.projectRoot,
-        includeRepository,
-        scopeLabelById,
-        repositoryAbsolutePath ?? undefined,
-      );
+      return buildSingleScopeCompareTargets(input.singleScopeEntry, input.projectRoot, includeRepository, scopeLabelById, repositoryAbsolutePath ?? undefined);
     }
     if (!input.conflict || !input.projectRoot) return [] as ConflictEditTarget[];
-    return buildConflictEditTargets(
-      input.conflict,
-      input.projectRoot,
-      includeRepository,
-      scopeLabelById,
-      repositoryAbsolutePath ?? undefined,
-    );
+    return buildConflictEditTargets(input.conflict, input.projectRoot, includeRepository, scopeLabelById, repositoryAbsolutePath ?? undefined);
   }, [includeRepository, input.conflict, input.projectRoot, input.singleScopeEntry, repositoryAbsolutePath, scopeLabelById]);
 
   useEffect(() => {
@@ -183,7 +164,7 @@ export function usePathConflictEditor(input: {
     return () => {
       cancelled = true;
     };
-  }, [input.enabled, input.normalizedPath, input.workspaceBoundaryRoot, reloadToken, targets]);
+  }, [input.enabled, input.normalizedPath, input.workspaceBoundaryRoot, targets]);
 
   const repositoryContent = useMemo(() => {
     const draft = drafts.get('__repository__');
@@ -191,10 +172,7 @@ export function usePathConflictEditor(input: {
   }, [drafts]);
 
   const workspaceContents = useMemo(
-    () =>
-      targets
-        .filter((target) => target.kind === 'workspace')
-        .map((target) => drafts.get(target.id)?.savedContent ?? ''),
+    () => targets.filter((target) => target.kind === 'workspace').map((target) => drafts.get(target.id)?.savedContent ?? ''),
     [drafts, targets],
   );
 
@@ -207,10 +185,7 @@ export function usePathConflictEditor(input: {
     [repositoryContent, workspaceContents],
   );
 
-  const mergedTarget = useMemo(
-    () => (viewMode === 'merged' ? (targets.find((target) => target.kind === 'repository') ?? null) : null),
-    [targets, viewMode],
-  );
+  const mergedTarget = useMemo(() => (viewMode === 'merged' ? (targets.find((target) => target.kind === 'repository') ?? null) : null), [targets, viewMode]);
 
   const updateDraft = useCallback((targetId: string, draftContent: string) => {
     setDrafts((current) => {
@@ -302,7 +277,7 @@ export function usePathConflictEditor(input: {
         setSavingTargetId(null);
       }
     },
-    [drafts, input.normalizedPath, input.workspaceBoundaryRoot, targets, utils.changeScopeRouter.queryChangeScopeDiff, utils.changeScopeRouter.queryProjectPathDiff],
+    [drafts, input.normalizedPath, targets, utils.changeScopeRouter.queryChangeScopeDiff, utils.changeScopeRouter.queryProjectPathDiff],
   );
 
   return {

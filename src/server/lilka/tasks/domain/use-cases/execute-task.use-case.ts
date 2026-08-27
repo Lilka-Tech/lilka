@@ -9,7 +9,7 @@ import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/s
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import type { TaskRevisionEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision.entity';
 import { isCompositeWorkspaceBundle } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle.entity';
-import { TaskRevisionExecutionStatus, TaskRevisionSetStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import { TaskRevisionExecutionStatus, TaskRevisionKind, TaskRevisionSetStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { TaskRevisionRepository } from '@/server/lilka/workspace-lineages/domain/repositories/task-revision.repository';
 import { TaskRevisionSetRepository } from '@/server/lilka/workspace-lineages/domain/repositories/task-revision-set.repository';
 import { WorkspaceBundleRepository } from '@/server/lilka/workspace-lineages/domain/repositories/workspace-bundle.repository';
@@ -20,6 +20,7 @@ import {
 } from '@/server/lilka/workspace-lineages/domain/services/composite-workspace-files.service';
 import { WorkspaceBundlePromotionService } from '@/server/lilka/workspace-lineages/domain/services/workspace-bundle-promotion.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
+import { WorkspaceRootIntegrationCoordinatorService } from '@/server/lilka/workspace-lineages/domain/services/workspace-root-integration-coordinator.service';
 import { WorkspaceSessionGitQueueService } from '@/server/lilka/workspace-lineages/domain/services/workspace-session-git-queue.service';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
@@ -106,6 +107,7 @@ export class ExecuteTaskUseCase {
     @Optional() private readonly taskRevisionRepository?: TaskRevisionRepository,
     @Optional() private readonly workspaceBundlePromotions?: WorkspaceBundlePromotionService,
     @Optional() private readonly compositeWorkspaceFiles?: CompositeWorkspaceFilesService,
+    @Optional() private readonly workspaceRootIntegration?: WorkspaceRootIntegrationCoordinatorService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -207,6 +209,18 @@ export class ExecuteTaskUseCase {
         await Promise.all(worktreeInfo.members.map((member) => this.workspaceLineageRepository?.releaseContinuation(member.lineageId, task.id))).catch(
           () => undefined,
         );
+      }
+      // A sibling may have advanced the root while this lease was active. The
+      // worktree is synchronized only after every ownership lease is released.
+      if (this.workspaceRootIntegration && worktreeInfo) {
+        const lineageIds = worktreeInfo.members?.map((member) => member.lineageId) ?? (worktreeInfo.lineageId ? [worktreeInfo.lineageId] : []);
+        for (const lineageId of lineageIds) {
+          await this.workspaceRootIntegration
+            .synchronizePending(lineageId)
+            .catch((error) =>
+              this.logger.warn(`Deferred workspace sync failed lineageId="${lineageId}": ${error instanceof Error ? error.message : String(error)}`),
+            );
+        }
       }
       this.abortRegistry.unregister(task.id);
       stopLeaseHeartbeat();
@@ -664,6 +678,7 @@ export class ExecuteTaskUseCase {
     }
 
     const prepared = this.workspaceLineages ? await this.workspaceLineages.prepareTaskWorkspace(task) : null;
+    if (prepared?.lineage.id) await this.workspaceRootIntegration?.synchronizePending(prepared.lineage.id);
     const repoPath = prepared?.lineage.repositoryPath ?? configuredRepoPath;
     const baseRef = prepared?.baseSha ?? task.worktreeBaseBranch ?? undefined;
     // A lineage session owns one mutable workspace shared by every descendant.
@@ -968,6 +983,7 @@ export class ExecuteTaskUseCase {
           executionStatus,
         });
         revisions.push(revision);
+        await this.workspaceRootIntegration?.integrateRevision(revision.id);
         await this.taskRevisionSets.update(revisionSet.id, { capturedMemberCount: revisions.length });
       }
       await this.taskRevisionSets.update(revisionSet.id, { status: TaskRevisionSetStatus.COMPLETE, capturedMemberCount: revisions.length });
@@ -1019,7 +1035,7 @@ export class ExecuteTaskUseCase {
       }),
     );
     return {
-      outputSuffix: `\n\n[Lilka] Revisão composta ${revisionSet.id.slice(0, 8)} criada em ${revisions.length} repositório(s). Os worktrees foram preservados para revisão e promoção assíncronas.`,
+      outputSuffix: `\n\n[Lilka] Revisão composta ${revisionSet.id.slice(0, 8)} criada e integrada automaticamente em ${revisions.length} repositório(s). As worktrees foram preservadas para continuidade e autoria.`,
       agentFinalReport,
       worktreeHeadSha: primaryGitState.headSha,
       worktreePersistedAt,
@@ -1075,13 +1091,15 @@ export class ExecuteTaskUseCase {
                 ? TaskRevisionExecutionStatus.CANCELLED
                 : TaskRevisionExecutionStatus.COMPLETED,
           validationSummary: agentFinalReport,
+          kind: task.workspaceReconciliationRequestId ? TaskRevisionKind.CONFLICT_RESOLUTION : TaskRevisionKind.AGENT_CHANGE,
         })
       : null;
     const retainsWorkspace = Boolean(revision);
+    if (revision) await this.workspaceRootIntegration?.integrateRevision(revision.id);
 
     try {
       if (retainsWorkspace) {
-        outputSuffix += `\n\n[Lilka] Revisão imutável ${revision?.id.slice(0, 8)} criada em ${gitState.headSha.slice(0, 8)}. O worktree foi preservado para continuidade autônoma; revisão e promoção são assíncronas.`;
+        outputSuffix += `\n\n[Lilka] Revisão imutável ${revision?.id.slice(0, 8)} criada em ${gitState.headSha.slice(0, 8)} e integrada automaticamente. A worktree foi preservada para continuidade e autoria.`;
       } else if (task.worktreeCompletionAction === 'merge_local') {
         const destinationIsDirty = await this.gitWorktreeService.hasUncommittedChanges(worktreeInfo.repoPath);
         if (destinationIsDirty) {

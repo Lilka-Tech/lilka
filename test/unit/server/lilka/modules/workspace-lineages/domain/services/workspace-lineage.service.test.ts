@@ -109,6 +109,7 @@ function buildService(options: {
     canonicalRepositoryPath: async (path: string) => path,
     createSafeCheckpoint: async (_repositoryPath: string, baseSha: string) => baseSha,
     changedFiles: async () => ['src/changed.ts'],
+    diffBetween: async () => 'diff --git a/src/changed.ts b/src/changed.ts',
     hasUncommittedChanges: async () => false,
     isAncestor: async (_repo: string, ancestor: string) => ancestor === 'base-sha',
     assertMergeable: async () => {},
@@ -462,15 +463,7 @@ describe('WorkspaceLineageService', () => {
         assertMergeable: async () => {
           assertMergeableCalls += 1;
         },
-        promoteRevisionAtomically: async (
-          _repo: string,
-          _branch: string,
-          _expected: string,
-          _base: string,
-          _sha: string,
-          _sync: boolean,
-          prefer: boolean,
-        ) => {
+        promoteRevisionAtomically: async (_repo: string, _branch: string, _expected: string, _base: string, _sha: string, _sync: boolean, prefer: boolean) => {
           preferRevision = prefer;
           return 'promoted-head';
         },

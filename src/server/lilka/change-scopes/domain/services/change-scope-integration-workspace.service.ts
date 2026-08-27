@@ -26,15 +26,9 @@ export class ChangeScopeIntegrationWorkspaceService {
 
     const repositoryScopes = await this.scopeRepositories.findByScopeId(scope.id);
     const lineageIds = [
-      ...new Set(
-        [scope.legacyLineageId, ...repositoryScopes.map((repository) => repository.lineageId)].filter(
-          (value): value is string => Boolean(value),
-        ),
-      ),
+      ...new Set([scope.legacyLineageId, ...repositoryScopes.map((repository) => repository.lineageId)].filter((value): value is string => Boolean(value))),
     ];
-    const commitMessage = scope.conversationId
-      ? `Lilka integrate ${scope.conversationId.slice(0, 8)}`
-      : `Lilka integrate scope ${scope.id.slice(0, 8)}`;
+    const commitMessage = scope.conversationId ? `Lilka integrate ${scope.conversationId.slice(0, 8)}` : `Lilka integrate scope ${scope.id.slice(0, 8)}`;
     const syntheticTask = {
       id: scope.conversationId ? `conversation:${scope.conversationId}` : (scope.taskId ?? scope.id),
       projectId: scope.projectId,
@@ -44,7 +38,9 @@ export class ChangeScopeIntegrationWorkspaceService {
     for (const lineageId of lineageIds) {
       const lineage = await this.lineages.findOne({ where: { id: lineageId } });
       const worktreePath =
-        lineage?.activeWorktreePath ?? (lineageId === scope.legacyLineageId ? scope.workspacePath : null) ?? repositoryScopes.find((repository) => repository.lineageId === lineageId)?.workspacePath;
+        lineage?.activeWorktreePath ??
+        (lineageId === scope.legacyLineageId ? scope.workspacePath : null) ??
+        repositoryScopes.find((repository) => repository.lineageId === lineageId)?.workspacePath;
       if (!worktreePath) continue;
 
       const gitState = await this.git.persistBranchChanges(worktreePath, commitMessage);
@@ -87,14 +83,10 @@ export class ChangeScopeIntegrationWorkspaceService {
   }
 
   private async snapshotPathsToMaterialize(scope: ChangeScopeEntity): Promise<string[]> {
-    const snapshot = scope.latestSnapshotId
-      ? await this.snapshots.findById(scope.latestSnapshotId)
-      : await this.snapshots.findLatestByScopeId(scope.id);
+    const snapshot = scope.latestSnapshotId ? await this.snapshots.findById(scope.latestSnapshotId) : await this.snapshots.findLatestByScopeId(scope.id);
     if (!snapshot?.changedFiles?.length) return [];
 
-    const deletedPaths = new Set(
-      (snapshot.changes ?? []).filter((change) => change.status === 'deleted').map((change) => change.path),
-    );
+    const deletedPaths = new Set((snapshot.changes ?? []).filter((change) => change.status === 'deleted').map((change) => change.path));
     return snapshot.changedFiles.filter((file) => !deletedPaths.has(file));
   }
 }

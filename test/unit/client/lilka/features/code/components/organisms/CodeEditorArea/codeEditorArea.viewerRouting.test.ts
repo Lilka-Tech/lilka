@@ -56,7 +56,8 @@ describe('CodeEditorArea document viewer routing', () => {
 
   it('never exposes the Monaco surface without an active file', () => {
     const code = source();
-    expect(code).toContain('Boolean(activeFilePath) && !showChangeDiff');
+    expect(code).toContain('activeFilePath !== null &&');
+    expect(code).toContain('!showChangeDiff &&');
     expect(code).toContain('activeIsTerminal || !activeFilePath || !activeIsMonaco || showChangeDiff');
   });
 });

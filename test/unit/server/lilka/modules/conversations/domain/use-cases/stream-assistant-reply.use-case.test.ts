@@ -160,7 +160,11 @@ describe('GenerateConversationStreamUseCase', () => {
         findHistoryByConversationId: async () => [],
         findContextHistoryByConversationId: async () => [],
         createUserConversationMessage: async () => ({}),
-        createAssistantConversationMessage: async (_conversationId: string, result: any) => persistedAssistantTexts.push(result.text),
+        createAssistantConversationMessage: async (_conversationId: string, result: any) => {
+          persistedAssistantTexts.push(result.text);
+          return { id: 'partial-assistant-message' };
+        },
+        updateMessage: async () => ({}),
       } as any,
       { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
       {

@@ -59,7 +59,7 @@ export function PlainTextMonacoEditor({ path, value, language = 'markdown', onCh
       model.dispose();
       editorRef.current = null;
     };
-  }, [language, path]);
+  }, [language, path, effectiveTheme, value]);
 
   useEffect(() => {
     defineLilkaMonacoTheme(effectiveTheme);

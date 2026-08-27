@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ProjectGitBoundaryService } from '../../services/project-git-boundary.service';
 import { GitServiceContract } from '../contracts/git-service.contract';
-import { ProjectGitBoundaryService } from '../services/project-git-boundary.service';
 
 export interface ProjectGitRepositoryOverviewItem {
   path: string;

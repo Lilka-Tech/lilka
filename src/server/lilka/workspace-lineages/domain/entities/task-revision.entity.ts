@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-import { TaskRevisionExecutionStatus, TaskRevisionReviewStatus } from '../enums/workspace-lineage.enum';
+import { TaskRevisionExecutionStatus, TaskRevisionKind, TaskRevisionReviewStatus } from '../enums/workspace-lineage.enum';
 
 @Entity()
 @Index(['taskId', 'attempt', 'lineageId'], { unique: true })
@@ -30,6 +30,9 @@ export class TaskRevisionEntity {
   @Column('text')
   lineageId!: string;
 
+  @Column({ nullable: true })
+  workspaceRootId?: string | null;
+
   @Column('text', { nullable: true })
   workspaceSessionId?: string | null;
 
@@ -53,6 +56,15 @@ export class TaskRevisionEntity {
 
   @Column('simple-json', { nullable: true })
   changedFiles?: string[] | null;
+
+  @Column('text', { nullable: true })
+  patch?: string | null;
+
+  @Column('text', { nullable: true })
+  integrationCommitSha?: string | null;
+
+  @Column('text', { default: TaskRevisionKind.AGENT_CHANGE })
+  kind!: TaskRevisionKind;
 
   @Column('text', { nullable: true })
   validationSummary?: string | null;

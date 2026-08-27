@@ -1,16 +1,12 @@
 import { type CSSProperties, useMemo } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import {
-  type CommentKey,
-  type CommentsMap,
-  type ReviewCommentContext,
-} from '@/client/lilka/features/chat/components/ChangesPanel';
+import { type CommentKey, type CommentsMap, type ReviewCommentContext } from '@/client/lilka/features/chat/components/ChangesPanel';
 import { ConflictEditableColumn } from '@/client/lilka/features/code/components/organisms/CoworkChangeDiffViewer/ConflictEditableColumn';
+import { ScopeDiffColumn } from '@/client/lilka/features/code/components/organisms/CoworkChangeDiffViewer/ScopeDiffColumn';
 import { usePathConflictEditor } from '@/client/lilka/features/code/hooks/usePathConflictEditor';
+import { formatScopePanelTitle } from '@/client/lilka/features/code/utils/coworkPendingScopes';
 import type { ProjectFileConflict, ProjectFileOverlayEntry, ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { resolveScopesForPathDiff } from '@/client/lilka/features/code/utils/projectFileOverlay';
-import { formatScopePanelTitle } from '@/client/lilka/features/code/utils/coworkPendingScopes';
-import { ScopeDiffColumn } from '@/client/lilka/features/code/components/organisms/CoworkChangeDiffViewer/ScopeDiffColumn';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -156,7 +152,7 @@ export function CoworkChangeDiffViewer({
     const target = pathEditor.mergedTarget;
     const draft = pathEditor.drafts.get(target.id);
     return (
-      <div style={rootStyle} aria-label={`Arquivo unificado ${normalizedPath}`}>
+      <div role="region" style={rootStyle} aria-label={`Arquivo unificado ${normalizedPath}`}>
         <div style={bannerStyle}>
           <span>As versões convergiram. Editar aqui altera o repositório original.</span>
         </div>
@@ -165,9 +161,7 @@ export function CoworkChangeDiffViewer({
             <div style={{ ...columnHeaderStyle, justifyContent: 'space-between' }}>
               <span>{target.label}</span>
             </div>
-            {draft ? (
-              <ConflictEditableColumn {...conflictColumnProps(target, draft)} />
-            ) : null}
+            {draft ? <ConflictEditableColumn {...conflictColumnProps(target, draft)} /> : null}
           </div>
         </div>
       </div>
@@ -176,11 +170,9 @@ export function CoworkChangeDiffViewer({
 
   if (conflict && pathEditor.targets.length > 0) {
     return (
-      <div style={rootStyle} aria-label={`Conflito em ${normalizedPath}`}>
+      <div role="region" style={rootStyle} aria-label={`Conflito em ${normalizedPath}`}>
         <div style={bannerStyle}>
-          <span>
-            Compare e edite cada versão. A coluna do repositório original aparece primeiro quando o arquivo já foi integrado.
-          </span>
+          <span>Compare e edite cada versão. A coluna do repositório original aparece primeiro quando o arquivo já foi integrado.</span>
         </div>
         <div style={scrollRowStyle}>
           {pathEditor.targets.map((target) => {
@@ -233,7 +225,7 @@ export function CoworkChangeDiffViewer({
       const draft = pathEditor.drafts.get(target.id);
       const scope = scopeById.get(singleScopeEntry.scopeId);
       return (
-        <div style={rootStyle} aria-label={`Alteração em ${normalizedPath}`}>
+        <div role="region" style={rootStyle} aria-label={`Alteração em ${normalizedPath}`}>
           <div style={{ flex: 1, minHeight: 0, padding: 12, display: 'flex' }}>
             <div style={{ ...columnShellStyle, flex: 1, minWidth: 0 }}>
               <div style={columnHeaderStyle}>
@@ -267,7 +259,7 @@ export function CoworkChangeDiffViewer({
     }
 
     return (
-      <div style={rootStyle} aria-label={`Comparação em ${normalizedPath}`}>
+      <div role="region" style={rootStyle} aria-label={`Comparação em ${normalizedPath}`}>
         <div style={bannerStyle}>
           <span>Compare o workspace com o repositório original integrado.</span>
         </div>
@@ -300,7 +292,7 @@ export function CoworkChangeDiffViewer({
   }
 
   return (
-    <div style={rootStyle} aria-label={`Diff de ${normalizedPath}`}>
+    <div role="region" style={rootStyle} aria-label={`Diff de ${normalizedPath}`}>
       {scopesToShow.length === 0 ? (
         <div style={{ flex: 1, display: 'grid', placeItems: 'center', padding: 24, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
           Nenhum workspace pendente para este arquivo.

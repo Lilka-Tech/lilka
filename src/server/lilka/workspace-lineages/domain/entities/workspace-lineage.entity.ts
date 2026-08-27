@@ -26,6 +26,10 @@ export class WorkspaceLineageEntity {
   @Column('text')
   repositoryPath!: string;
 
+  /** Shared product-branch root. destinationBranch remains as a legacy mirror. */
+  @Column({ nullable: true })
+  workspaceRootId?: string | null;
+
   @Column('text', { nullable: true })
   rootTaskId?: string | null;
 

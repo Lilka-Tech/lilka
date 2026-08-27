@@ -9,7 +9,10 @@ describe('ChangeScopeIntegrationWorkspaceService', () => {
       {
         findById: async () => ({
           changedFiles: ['hello_world.py', 'test.c'],
-          changes: [{ path: 'hello_world.py', status: 'modified' }, { path: 'test.c', status: 'added' }],
+          changes: [
+            { path: 'hello_world.py', status: 'modified' },
+            { path: 'test.c', status: 'added' },
+          ],
         }),
       } as any,
       {

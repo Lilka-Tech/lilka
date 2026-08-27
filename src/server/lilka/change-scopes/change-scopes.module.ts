@@ -19,15 +19,15 @@ import { ChangeScopeEventRepository } from './domain/repositories/change-scope-e
 import { ChangeScopeRepositoryRepository } from './domain/repositories/change-scope-repository.repository';
 import { ChangeSnapshotRepository } from './domain/repositories/change-snapshot.repository';
 import { WorkspaceLeaseRepository } from './domain/repositories/workspace-lease.repository';
-import { ChangeScopeIntegrationWorkspaceService } from './domain/services/change-scope-integration-workspace.service';
 import { ChangeScopeService } from './domain/services/change-scope.service';
 import { ChangeScopeEventService } from './domain/services/change-scope-event.service';
+import { ChangeScopeIntegrationWorkspaceService } from './domain/services/change-scope-integration-workspace.service';
 import { ChangeScopeLiveTrackingService } from './domain/services/change-scope-live-tracking.service';
 import { ChangeSnapshotService } from './domain/services/change-snapshot.service';
 import { HashManifestService } from './domain/services/hash-manifest.service';
+import { ProjectAutoIntegrationService } from './domain/services/project-auto-integration.service';
 import { ProjectChangeIndexService } from './domain/services/project-change-index.service';
 import { ProjectPathDiffService } from './domain/services/project-path-diff.service';
-import { ProjectAutoIntegrationService } from './domain/services/project-auto-integration.service';
 import { TextDiffService } from './domain/services/text-diff.service';
 import { ChangeScopeRouter } from './inbound/routers/change-scope.router';
 import { ChangeScopeMigrationSeed } from './outbound/seed/change-scope-migration.seed';

@@ -1,6 +1,6 @@
 import type React from 'react';
-import { ComposerAttachmentChip } from '@/client/lilka/components/molecules/ComposerAttachmentChip';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { ComposerAttachmentChip } from '@/client/lilka/components/molecules/ComposerAttachmentChip';
 
 interface FileAttachmentChipProps {
   name: string;

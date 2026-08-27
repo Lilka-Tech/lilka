@@ -7,8 +7,6 @@ import { WORKSPACE_TOOL_GROUP } from '../types/tool.types';
 
 @Injectable()
 export class WorkspaceToolDispatcher {
-  private workspaceTools: Map<string, ToolDefinition> | null = null;
-
   constructor(
     @InjectPinoLogger(WorkspaceToolDispatcher.name)
     private readonly logger: PinoLogger,
@@ -16,15 +14,13 @@ export class WorkspaceToolDispatcher {
   ) {}
 
   private getMap(): Map<string, ToolDefinition> {
-    if (!this.workspaceTools) {
-      this.workspaceTools = new Map();
-      for (const tool of this.toolRegistry.values()) {
-        if (tool.group === WORKSPACE_TOOL_GROUP) {
-          this.workspaceTools.set(tool.name, tool);
-        }
+    const workspaceTools = new Map<string, ToolDefinition>();
+    for (const tool of this.toolRegistry.values()) {
+      if (tool.group === WORKSPACE_TOOL_GROUP) {
+        workspaceTools.set(tool.name, tool);
       }
     }
-    return this.workspaceTools;
+    return workspaceTools;
   }
 
   has(name: string): boolean {

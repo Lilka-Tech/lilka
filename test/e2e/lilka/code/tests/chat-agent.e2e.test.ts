@@ -5,8 +5,8 @@ import { errorResponse, multiStepResponse, reasoningResponse, textResponse, tool
 
 const AGENT_NAME = 'E2E Agent';
 
-// Cowork agent chat: pick an agent via the WorkLauncher ("Novo" → Chat mode →
-// agent), which starts a chat in CodeChatPanel. Messages stream in real time and
+// Cowork agent chat: create a chat and pick an agent from the composer selector.
+// Messages stream in real time and
 // render as user/assistant bubbles with tool calls.
 
 function panel(page: Page) {
@@ -21,12 +21,12 @@ async function openCoworkChat(page: Page) {
 
 async function pickAgent(page: Page, agentName: string) {
   await openCoworkChat(page);
-  await page.getByRole('button', { name: 'Iniciar novo trabalho' }).click();
-  await page.getByRole('button', { name: 'Selecionar modo Chat' }).click();
+  await page.getByRole('button', { name: 'Selecionar agente' }).click();
   // Match by the exact agent-name label so seeded agencies' agents (whose
   // descriptions may contain the same words) don't cause ambiguity.
   await page
-    .getByRole('menuitem')
+    .getByRole('listbox')
+    .getByRole('button')
     .filter({ has: page.getByText(agentName, { exact: true }) })
     .first()
     .click();

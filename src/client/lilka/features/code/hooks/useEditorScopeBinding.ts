@@ -1,13 +1,9 @@
 import { useMemo } from 'react';
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
-import type { ProjectFileOpenTarget } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
+import type { ProjectFileOverlayEntry } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
 import { resolveOpenTarget } from '@/client/lilka/features/code/utils/projectFileOverlay';
 
-export function useEditorScopeBinding(
-  activeFilePath: string | null,
-  projectRoot: string,
-  overlayEntries: ProjectFileOpenTarget[],
-) {
+export function useEditorScopeBinding(activeFilePath: string | null, projectRoot: string, overlayEntries: ProjectFileOverlayEntry[]) {
   const cowork = useCoworkWorkspace();
 
   const binding = useMemo(() => {

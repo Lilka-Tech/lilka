@@ -40,11 +40,14 @@ describe('coworkPendingScopes', () => {
   });
 
   test('filterActionablePendingScopes uses overlay counts as fallback', () => {
-    const scopes = [
-      makeScope({ id: 's1', status: 'failed', fileCount: 0 }),
-      makeScope({ id: 's2', status: 'review_pending', fileCount: 1 }),
-    ];
-    const filtered = filterActionablePendingScopes(scopes, new Map([['s1', 0], ['s2', 1]]));
+    const scopes = [makeScope({ id: 's1', status: 'failed', fileCount: 0 }), makeScope({ id: 's2', status: 'review_pending', fileCount: 1 })];
+    const filtered = filterActionablePendingScopes(
+      scopes,
+      new Map([
+        ['s1', 0],
+        ['s2', 1],
+      ]),
+    );
     expect(filtered.map((scope) => scope.id)).toEqual(['s2']);
   });
 

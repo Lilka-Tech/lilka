@@ -53,10 +53,7 @@ export function TaskExecutionHistory({
   );
   const supportsConversationChanges = supportsConversationChangesProp ?? projectQuery.data?.supportsConversationChanges ?? false;
   const commentsQuery = trpc.taskRouter.queryTaskComments.useQuery({ taskId: task?.id ?? '', limit: 50 }, { enabled: Boolean(task?.id), staleTime: 5_000 });
-  const projectChanges = useProjectChanges(
-    task?.projectId ?? null,
-    Boolean(task?.id && task?.projectId && supportsConversationChanges),
-  );
+  const projectChanges = useProjectChanges(task?.projectId ?? null, Boolean(task?.id && task?.projectId && supportsConversationChanges));
   const taskScope = projectChanges.data?.scopes.find((scope) => scope.owner.kind === 'agency_task' && scope.owner.taskId === task?.id) ?? null;
   const changesQuery = trpc.changeScopeRouter.queryChangeScopeDiff.useQuery(
     { scopeId: taskScope?.id ?? '' },

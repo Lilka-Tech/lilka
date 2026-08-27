@@ -1,5 +1,6 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
+import { type AgentChangeDecoration, useAgentChangeDecorations } from '@client/lilka/features/code/hooks/useAgentChangeDecorations';
 import {
   DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS,
   type FileNode,
@@ -9,11 +10,6 @@ import {
   useFileTree,
 } from '@client/lilka/features/code/hooks/useFileTree';
 import { type GitStatusEntry, type GitTreeStatus, toRelativePath, useGitStatusDecorations } from '@client/lilka/features/code/hooks/useGitStatusDecorations';
-import { type AgentChangeDecoration, useAgentChangeDecorations } from '@client/lilka/features/code/hooks/useAgentChangeDecorations';
-import { AgentChangeStatusBadge } from '@/client/lilka/features/code/components/molecules/AgentChangeStatusBadge/AgentChangeStatusBadge';
-import type { FileChangeEntry } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
-import type { ProjectFileOverlayEntry } from '@/client/lilka/features/code/utils/projectFileOverlay';
-import { mergeOverlayIntoFileTree, normalizedPathFromAbsolute, overlayEntriesForNormalizedPath, overlayEntryToOpenTarget, resolveOpenTarget } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { type CSSProperties, type DragEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
@@ -23,6 +19,15 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
+import { AgentChangeStatusBadge } from '@/client/lilka/features/code/components/molecules/AgentChangeStatusBadge/AgentChangeStatusBadge';
+import type { ProjectFileOverlayEntry } from '@/client/lilka/features/code/utils/projectFileOverlay';
+import {
+  mergeOverlayIntoFileTree,
+  normalizedPathFromAbsolute,
+  overlayEntriesForNormalizedPath,
+  overlayEntryToOpenTarget,
+  resolveOpenTarget,
+} from '@/client/lilka/features/code/utils/projectFileOverlay';
 import {
   joinWorkspacePath,
   useWorkspaceFileActions,
@@ -33,6 +38,7 @@ import {
 } from '@/client/lilka/features/workspace-files';
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { trpcClient } from '@/client/lilka/service';
+import type { FileChangeEntry } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 const asideStyle: CSSProperties = {
@@ -134,13 +140,7 @@ function collectKnownAbsolutePaths(nodes: FileNode[]): Set<string> {
   return paths;
 }
 
-function AgentChangeTrailing({
-  decoration,
-  onSelect,
-}: {
-  decoration: AgentChangeDecoration | null;
-  onSelect?: (payload: AgentChangeSelectPayload) => void;
-}) {
+function AgentChangeTrailing({ decoration, onSelect }: { decoration: AgentChangeDecoration | null; onSelect?: (payload: AgentChangeSelectPayload) => void }) {
   if (!decoration) return null;
   const title = decoration.conflict
     ? 'Conflito: múltiplos chats alteraram este arquivo'
@@ -177,9 +177,7 @@ function AgentChangeTrailing({
         cursor: 'pointer',
       }}
     >
-      {decoration.conflict ? (
-        <Icon name="Zap" size="sm" style={{ width: 10, height: 10, color: 'var(--lk-warning)', flexShrink: 0 }} />
-      ) : null}
+      {decoration.conflict ? <Icon name="Zap" size="sm" style={{ width: 10, height: 10, color: 'var(--lk-warning)', flexShrink: 0 }} /> : null}
       <AgentChangeStatusBadge status={decoration.status} compact />
     </span>
   );
@@ -333,11 +331,7 @@ function FileRow({
         padding: `1px 4px 1px ${treeRowPaddingLeft(depth, TREE_FILE_ICON_OFFSET)}px`,
         boxSizing: 'border-box',
         border: 0,
-        background: active
-          ? 'var(--lk-panel)'
-          : hasConflict
-            ? 'color-mix(in oklab, var(--lk-warning) 10%, transparent)'
-            : 'transparent',
+        background: active ? 'var(--lk-panel)' : hasConflict ? 'color-mix(in oklab, var(--lk-warning) 10%, transparent)' : 'transparent',
         boxShadow: hasConflict ? 'inset 2px 0 0 var(--lk-warning)' : undefined,
         borderRadius: 4,
         cursor: 'pointer',
@@ -490,10 +484,7 @@ export function CodeExplorer({
   );
   const { isGitIgnoredPath, statusForPath: rawStatusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, gitVisibilityOptions);
 
-  const mergedTree = useMemo(
-    () => (projectRoot ? mergeOverlayIntoFileTree(tree, overlayEntries, projectRoot) : tree),
-    [overlayEntries, projectRoot, tree],
-  );
+  const mergedTree = useMemo(() => (projectRoot ? mergeOverlayIntoFileTree(tree, overlayEntries, projectRoot) : tree), [overlayEntries, projectRoot, tree]);
   const visibleRootNodesRaw = useMemo(() => sortCodeExplorerNodes(mergedTree), [mergedTree]);
   const visibleRootNodes = useMemo(
     () => filterCodeExplorerProtectedNodes(visibleRootNodesRaw, visibilityOptions, isGitIgnoredPath),
@@ -510,13 +501,7 @@ export function CodeExplorer({
     },
     [knownAbsolutePaths, rawStatusForPath],
   );
-  const { decorationForAbsolutePath } = useAgentChangeDecorations(
-    agentChanges,
-    projectRoot,
-    knownAbsolutePaths,
-    overlayEntries,
-    conflictPaths,
-  );
+  const { decorationForAbsolutePath } = useAgentChangeDecorations(agentChanges, projectRoot, knownAbsolutePaths, overlayEntries, conflictPaths);
   const iconTargets = useMemo(() => collectVisibleIconTargets(visibleRootNodes, gitRoot), [gitRoot, visibleRootNodes]);
   const resolvedIcons = useResolvedFileSystemIcons('code', iconTargets);
   const resolvedIconForPath = useCallback((path: string) => resolvedIcons.get(path), [resolvedIcons]);

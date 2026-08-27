@@ -135,9 +135,7 @@ export function ConsoleCatalogGrid({
 
   const filteredSections = useMemo(() => {
     if (sections?.length) {
-      return sections
-        .map((section) => ({ ...section, items: filterItems(section.items, term) }))
-        .filter((section) => section.items.length > 0);
+      return sections.map((section) => ({ ...section, items: filterItems(section.items, term) })).filter((section) => section.items.length > 0);
     }
     return [{ title: '', items: filterItems(items, term) }];
   }, [items, sections, term]);
@@ -145,7 +143,7 @@ export function ConsoleCatalogGrid({
   const totalCount = filteredSections.reduce((count, section) => count + section.items.length, 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-label={ariaLabel}>
+    <div role="region" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-label={ariaLabel}>
       <div style={consoleCatalogToolbarStyle}>
         <div style={{ position: 'relative', flex: '1 1 240px' }}>
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />

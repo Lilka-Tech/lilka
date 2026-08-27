@@ -68,7 +68,7 @@ function SnapshotCoverage({ snapshot, repoCount }: { snapshot: ProjectSnapshot |
       ['Triggers em revisão', snapshot.triggers.length],
       ['Melhorias em revisão', snapshot.improvements.length],
     ] as const;
-  }, [snapshot]);
+  }, [snapshot, repoCount]);
   if (!snapshot) return <InlineStatus compact>Carregando a cobertura do pacote compartilhado…</InlineStatus>;
   return (
     <fieldset style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: 0, padding: 0, border: 0 }}>
@@ -362,7 +362,16 @@ export function ProjectTeamPanel({ showJoinForm = true, hideHeader = false }: Pr
                         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Entrou em {formatDate(member.joinedAt)}</div>
                       </div>
                       {member.role === 'owner' ? (
-                        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)', padding: '4px 8px', borderRadius: 4, background: 'var(--lk-accent-soft)' }}>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            color: 'var(--lk-fg-3)',
+                            padding: '4px 8px',
+                            borderRadius: 4,
+                            background: 'var(--lk-accent-soft)',
+                          }}
+                        >
                           Owner
                         </span>
                       ) : (

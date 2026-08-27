@@ -139,7 +139,7 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
   useEffect(() => {
     setParseError(null);
     createProposal.reset();
-  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [createProposal.reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Focus management
   useEffect(() => {

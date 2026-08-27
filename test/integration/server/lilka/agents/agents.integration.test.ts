@@ -6,6 +6,7 @@ import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
+import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { CreateToolUseCase } from '@/server/lilka/tools/domain/use-cases/create-tool.use-case';
 import { CreateToolGroupUseCase } from '@/server/lilka/tools/domain/use-cases/create-tool-group.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -147,6 +148,7 @@ describe('AgentService integration', () => {
   it('keeps all TOOL permissions for ACP agents (ACP is an execution backend, not a restricted agent kind)', async () => {
     const createToolGroup = app.get(CreateToolGroupUseCase);
     const createTool = app.get(CreateToolUseCase);
+    const toolRegistry = app.get(ToolRegistryContract);
 
     const filesystemGroup = await createToolGroup.execute({ name: 'Custom Group A', slug: 'custom-group-a', description: 'test group a' });
     const genericGroup = await createToolGroup.execute({ name: 'Custom Group B', slug: 'custom-group-b', description: 'test group b' });
@@ -172,6 +174,16 @@ describe('AgentService integration', () => {
       parametersSchema: {},
       groupId: genericGroup.id,
     });
+
+    for (const name of ['custom_tool_alpha', 'custom_tool_beta', 'custom_tool_gamma']) {
+      toolRegistry.register(name, {
+        name,
+        description: 'test',
+        group: 'custom',
+        parametersSchema: {},
+        execute: async () => 'done',
+      });
+    }
 
     const agent = await createAgent.execute({
       name: 'ACP Agent With Tools',

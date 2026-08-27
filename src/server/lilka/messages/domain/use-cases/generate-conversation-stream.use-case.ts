@@ -23,14 +23,15 @@ import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-case
 import { TaskRevisionExecutionStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
+import { WorkspaceRootIntegrationCoordinatorService } from '@/server/lilka/workspace-lineages/domain/services/workspace-root-integration-coordinator.service';
 import { WorkspaceSessionGitQueueService } from '@/server/lilka/workspace-lineages/domain/services/workspace-session-git-queue.service';
-import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type {
@@ -737,6 +738,8 @@ export class GenerateConversationStreamUseCase {
   }
 
   private async beginWorkspaceActivity(lineageId: string): Promise<void> {
+    const coordinator = this.moduleRef.get(WorkspaceRootIntegrationCoordinatorService, { strict: false });
+    await coordinator.synchronizePending(lineageId);
     const service = this.moduleRef.get(WorkspaceLineageService, { strict: false });
     await service.beginMeaningfulActivity(lineageId);
   }
@@ -754,6 +757,7 @@ export class GenerateConversationStreamUseCase {
   }): Promise<void> {
     const git = this.moduleRef.get(GitWorktreeService, { strict: false });
     const lineages = this.moduleRef.get(WorkspaceLineageService, { strict: false });
+    const coordinator = this.moduleRef.get(WorkspaceRootIntegrationCoordinatorService, { strict: false });
     let queue: WorkspaceSessionGitQueueService | null = null;
     try {
       queue = this.moduleRef.get(WorkspaceSessionGitQueueService, { strict: false });
@@ -766,7 +770,7 @@ export class GenerateConversationStreamUseCase {
       for (const lineage of input.workspace.lineages) {
         if (!lineage.activeWorktreePath) throw new Error(`Workspace lineage ${lineage.id} has no active worktree.`);
         const gitState = await git.persistBranchChanges(lineage.activeWorktreePath, commitMessage);
-        await lineages.recordRevision({
+        const revision = await lineages.recordRevision({
           task: {
             id: `conversation:${input.conversationId}`,
             projectId: input.projectId,
@@ -782,6 +786,7 @@ export class GenerateConversationStreamUseCase {
           executionStatus: TaskRevisionExecutionStatus.COMPLETED,
           validationSummary: `Conversation generation ${input.generationRunId} completed.`,
         });
+        await coordinator.integrateRevision(revision.id);
       }
     };
     if (queue)

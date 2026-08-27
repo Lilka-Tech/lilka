@@ -120,7 +120,10 @@ function readStoredEditorState(): StoredEditorState {
 function writeStoredEditorState(tabs: OpenTab[], activeKey: string | null): void {
   try {
     // Only persist file tabs; terminals are ephemeral.
-    const openFiles = tabs.filter(isFileTab).filter((file) => !isScratchDocumentPath(file.path)).map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false }));
+    const openFiles = tabs
+      .filter(isFileTab)
+      .filter((file) => !isScratchDocumentPath(file.path))
+      .map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false }));
     const activeFilePath = activeKey && !activeKey.startsWith('__terminal__/') && !isScratchDocumentPath(activeKey) ? activeKey : null;
     localStorage.setItem(CODE_EDITOR_STATE_KEY, JSON.stringify({ openFiles, activeFilePath }));
   } catch {

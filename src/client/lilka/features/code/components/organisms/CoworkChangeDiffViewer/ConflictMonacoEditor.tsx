@@ -1,9 +1,9 @@
+import * as monaco from 'monaco-editor';
+import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
+import { useTheme } from '@/client/lilka/contexts/ThemeContext';
 import { LILKA_MONACO_THEME_ID } from '@/client/lilka/features/appearance/workbenchTheme';
 import { defineLilkaMonacoTheme } from '@/client/lilka/features/code/hooks/useMonacoEditor';
 import { detectEditorLanguage } from '@/client/lilka/features/code/utils/detectEditorLanguage';
-import { useTheme } from '@/client/lilka/contexts/ThemeContext';
-import * as monaco from 'monaco-editor';
-import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
 
 export function ConflictMonacoEditor({
   editorKey,
@@ -65,7 +65,7 @@ export function ConflictMonacoEditor({
       if (monaco.editor.getModel(uri)) model.dispose();
       editorRef.current = null;
     };
-  }, [editorKey, language]);
+  }, [editorKey, language, content, disabled, effectiveTheme, readOnly]);
 
   useEffect(() => {
     void themeSignature;
@@ -97,5 +97,5 @@ export function ConflictMonacoEditor({
     background: 'var(--lk-bg)',
   };
 
-  return <div ref={containerRef} style={containerStyle} aria-label={`Editor Monaco ${normalizedPath}`} />;
+  return <div ref={containerRef} role="region" style={containerStyle} aria-label={`Editor Monaco ${normalizedPath}`} />;
 }

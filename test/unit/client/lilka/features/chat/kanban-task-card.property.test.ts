@@ -207,6 +207,10 @@ describe('Property 5: Task card displays complete information', () => {
           expectedStatus = task.status === 'cancelled' ? 'skipped' : 'error';
         }
 
+        if (task.status === 'completed' && currentStepId === step.id) {
+          expectedStatus = 'done';
+        }
+
         // When the step is completed but the task is still live and no later activity exists, status becomes 'running'
         if (record?.status === 'completed' && (task.status === 'running' || task.status === 'pending')) {
           const hasLaterActivity = (task.stepExecutions ?? []).some((item) => {

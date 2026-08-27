@@ -203,13 +203,7 @@ export function IconThemeManager() {
           {!isLoading && hasIconThemes ? (
             <ConsoleCatalogGrid
               items={availableIconThemes.map((theme) =>
-                iconThemeToGridItem(
-                  theme,
-                  Boolean(activeIconThemeId && theme.id === activeIconThemeId),
-                  busy,
-                  selectIconTheme,
-                  removeIconTheme,
-                ),
+                iconThemeToGridItem(theme, Boolean(activeIconThemeId && theme.id === activeIconThemeId), busy, selectIconTheme, removeIconTheme),
               )}
               searchPlaceholder="Buscar pacotes de ícones..."
               ariaLabel="Ícones disponíveis"

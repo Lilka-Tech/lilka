@@ -1,22 +1,14 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  type CommentKey,
-  type CommentsMap,
-  type ReviewCommentContext,
-  makeCommentKey,
-} from '@/client/lilka/features/chat/components/ChangesPanel';
+import { type CommentKey, type CommentsMap, makeCommentKey, type ReviewCommentContext } from '@/client/lilka/features/chat/components/ChangesPanel';
 import { isReviewCommentAttachment, type ReviewCommentAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
-import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { reviewCommentsForScope } from '@/client/lilka/features/code/utils/coworkReviewComments';
-import { trpc, trpcClient } from '@/client/lilka/service';
+import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
+import { trpc } from '@/client/lilka/service';
 
 export function useCoworkChangeReview(pendingScopes: ProjectScopeSummary[]) {
   const cowork = useCoworkWorkspace();
   const pendingFeedbackQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const [integratingScopeId, setIntegratingScopeId] = useState<string | null>(null);
-
-  const integrateScope = trpc.changeScopeRouter.integrateNow.useMutation();
   const adoptWorkspaceFile = trpc.changeScopeRouter.adoptWorkspaceFileVersion.useMutation();
   const setScopePendingFeedback = trpc.changeScopeRouter.setPendingFeedback.useMutation();
   const utils = trpc.useUtils();
@@ -36,16 +28,12 @@ export function useCoworkChangeReview(pendingScopes: ProjectScopeSummary[]) {
 
   const comments = useMemo<CommentsMap>(() => {
     if (!cowork) return new Map();
-    return new Map(
-      cowork.draftAttachments.filter(isReviewCommentAttachment).map((attachment) => [makeCommentKey(attachment), attachment.comment]),
-    );
+    return new Map(cowork.draftAttachments.filter(isReviewCommentAttachment).map((attachment) => [makeCommentKey(attachment), attachment.comment]));
   }, [cowork]);
 
   const updatePendingFeedback = useCallback(
     (scopeId: string, pending: boolean) => {
-      pendingFeedbackQueue.current = pendingFeedbackQueue.current
-        .catch(() => undefined)
-        .then(() => setScopePendingFeedback.mutateAsync({ scopeId, pending }));
+      pendingFeedbackQueue.current = pendingFeedbackQueue.current.catch(() => undefined).then(() => setScopePendingFeedback.mutateAsync({ scopeId, pending }));
       return pendingFeedbackQueue.current;
     },
     [setScopePendingFeedback],
@@ -85,40 +73,6 @@ export function useCoworkChangeReview(pendingScopes: ProjectScopeSummary[]) {
     [cowork, updatePendingFeedback],
   );
 
-  const handleIntegrate = useCallback(
-    (scopeId: string) => {
-      if (integratingScopeId) return;
-      const scope = pendingScopes.find((item) => item.id === scopeId);
-      setIntegrationNotice(null);
-
-      void (async () => {
-        try {
-          if (scope?.pendingFeedback && cowork && !reviewCommentsForScope(cowork.draftAttachments, scopeId)) {
-            await setScopePendingFeedback.mutateAsync({ scopeId, pending: false });
-          }
-
-          setIntegratingScopeId(scopeId);
-          await trpcClient.changeScopeRouter.integrateNow.mutate({ scopeId });
-          setIntegrationNotice('Alterações integradas ao repositório original.');
-          void utils.changeScopeRouter.queryProjectChangeIndex.invalidate();
-          void utils.changeScopeRouter.queryOwnerChangeScope.invalidate();
-          void utils.changeScopeRouter.queryChangeScopeDiff.invalidate({ scopeId });
-          window.dispatchEvent(new Event('lilka:code:refresh-git'));
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          setIntegrationNotice(message || 'Não foi possível integrar as alterações.');
-          void utils.changeScopeRouter.queryProjectChangeIndex.invalidate();
-          void utils.changeScopeRouter.queryOwnerChangeScope.invalidate();
-          void utils.changeScopeRouter.queryChangeScopeDiff.invalidate({ scopeId });
-          window.dispatchEvent(new Event('lilka:code:refresh-git'));
-        } finally {
-          setIntegratingScopeId(null);
-        }
-      })();
-    },
-    [cowork, integratingScopeId, pendingScopes, setScopePendingFeedback, utils.changeScopeRouter.queryChangeScopeDiff, utils.changeScopeRouter.queryProjectChangeIndex],
-  );
-
   const handleAdoptWorkspaceFile = useCallback(
     (input: { sourceScopeId: string; normalizedPath: string; peerScopeIds: string[] }) => {
       const targetScopeIds = input.peerScopeIds.filter((scopeId) => scopeId !== input.sourceScopeId);
@@ -135,9 +89,7 @@ export function useCoworkChangeReview(pendingScopes: ProjectScopeSummary[]) {
           setIntegrationNotice('Versão copiada para os outros workspaces.');
           await utils.changeScopeRouter.queryProjectChangeIndex.invalidate();
           await Promise.all(
-            [...new Set([input.sourceScopeId, ...targetScopeIds])].map((scopeId) =>
-              utils.changeScopeRouter.queryChangeScopeDiff.invalidate({ scopeId }),
-            ),
+            [...new Set([input.sourceScopeId, ...targetScopeIds])].map((scopeId) => utils.changeScopeRouter.queryChangeScopeDiff.invalidate({ scopeId })),
           );
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -154,8 +106,7 @@ export function useCoworkChangeReview(pendingScopes: ProjectScopeSummary[]) {
         cowork &&
           cowork.category === 'chat' &&
           scope.owner.kind === 'agent_run' &&
-          (cowork.selectedConversationId === scope.owner.conversationId ||
-            cowork.resolvedConversationId === scope.owner.conversationId),
+          (cowork.selectedConversationId === scope.owner.conversationId || cowork.resolvedConversationId === scope.owner.conversationId),
       ),
     [cowork],
   );
@@ -165,11 +116,8 @@ export function useCoworkChangeReview(pendingScopes: ProjectScopeSummary[]) {
     scopeDiffById,
     handleAddComment,
     handleRemoveComment,
-    handleIntegrate,
     handleAdoptWorkspaceFile,
     commentsEnabledForScope,
-    integratingScopeId,
-    isIntegrating: integratingScopeId !== null || integrateScope.isPending,
     isAdoptingWorkspaceFile: adoptWorkspaceFile.isPending,
     integrationNotice,
     clearIntegrationNotice: () => setIntegrationNotice(null),

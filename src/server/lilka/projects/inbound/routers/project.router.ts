@@ -60,8 +60,8 @@ import { RemoveConversationFromProjectUseCase } from '../../domain/use-cases/rem
 import { SyncProjectGitOriginsUseCase } from '../../domain/use-cases/sync-project-git-origins.use-case';
 import { UnlinkAgencyFromProjectUseCase } from '../../domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from '../../domain/use-cases/unlink-agent-from-project.use-case';
-import { UpdateProjectGitOriginsUseCase } from '../../domain/use-cases/update-project-git-origins.use-case';
 import { UpdateProjectUseCase } from '../../domain/use-cases/update-project.use-case';
+import { UpdateProjectGitOriginsUseCase } from '../../domain/use-cases/update-project-git-origins.use-case';
 
 @Router()
 export class ProjectRouter {
@@ -293,15 +293,15 @@ export class ProjectRouter {
   }
 
   @Mutation({ input: UpdateProjectGitOriginsInputSchema, output: ProjectGitOriginsResponseSchema })
-  async updateProjectGitOrigins(@Input() data: { projectId: string; add?: Array<{ name: string; remoteUrl: string; defaultBranch?: string | null }>; removeRefs?: string[] }) {
+  async updateProjectGitOrigins(
+    @Input() data: { projectId: string; add?: Array<{ name: string; remoteUrl: string; defaultBranch?: string | null }>; removeRefs?: string[] },
+  ) {
     this.logger.info(`Updating git origins for project ${data.projectId}`);
     return this.updateProjectGitOriginsUseCase.execute(data);
   }
 
   @Mutation({ input: CloneProjectGitOriginsInputSchema, output: CloneProjectGitOriginsResultSchema })
-  async cloneProjectGitOrigins(
-    @Input() data: { projectId: string; parentPath: string; originRefs?: string[]; setWorkspace?: boolean },
-  ) {
+  async cloneProjectGitOrigins(@Input() data: { projectId: string; parentPath: string; originRefs?: string[]; setWorkspace?: boolean }) {
     this.logger.info(`Cloning git origins for project ${data.projectId}`);
     return this.cloneProjectGitOriginsUseCase.execute(data);
   }

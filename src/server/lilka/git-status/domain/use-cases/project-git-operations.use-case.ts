@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { invalidateGitRepositoryDiscoveryCache } from '@/server/shared/helpers/git-workspace.helper';
+import { ProjectGitBoundaryService } from '../../services/project-git-boundary.service';
 import type { GitCommandResult } from '../contracts/git-service.contract';
 import { GitServiceContract } from '../contracts/git-service.contract';
 import { GitBranchValidationService } from '../services/git-branch-validation.service';
-import { ProjectGitBoundaryService } from '../services/project-git-boundary.service';
 
 @Injectable()
 export class CheckoutRepositoryBranchUseCase {

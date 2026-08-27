@@ -31,10 +31,7 @@ export function versionsStillConflict(contents: string[]): boolean {
   return uniqueNonEmptyContents(contents).length > 1;
 }
 
-export function buildSingleScopeEditTarget(
-  entry: ProjectFileOverlayEntry,
-  scopeLabelById: Map<string, string> = new Map(),
-): ConflictEditTarget {
+export function buildSingleScopeEditTarget(entry: ProjectFileOverlayEntry, scopeLabelById: Map<string, string> = new Map()): ConflictEditTarget {
   return {
     id: entry.scopeId,
     kind: 'workspace',
@@ -57,10 +54,7 @@ export function buildSingleScopeCompareTargets(
   return [buildRepositoryEditTarget(projectRoot, entry.normalizedPath, repositoryAbsolutePath), workspace];
 }
 
-export function resolvePathConflictViewMode(input: {
-  repositoryContent: string | null;
-  workspaceContents: string[];
-}): PathConflictViewMode {
+export function resolvePathConflictViewMode(input: { repositoryContent: string | null; workspaceContents: string[] }): PathConflictViewMode {
   const workspaceUnique = uniqueNonEmptyContents(input.workspaceContents);
   if (workspaceUnique.length > 1) return 'split';
   if (input.repositoryContent == null) return 'split';

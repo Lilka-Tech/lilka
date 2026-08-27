@@ -1,11 +1,7 @@
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { buildStableGitOriginRef, normalizeGitRemoteUrlForComparison, sanitizeGitRemoteUrl } from '@/server/shared/helpers/git-origin-url.helper';
 import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.schema';
-import {
-  buildStableGitOriginRef,
-  normalizeGitRemoteUrlForComparison,
-  sanitizeGitRemoteUrl,
-} from '@/server/shared/helpers/git-origin-url.helper';
 
 export function sanitizeProjectGitOrigins(origins: ProjectGitOrigin[]): ProjectGitOrigin[] {
   return origins.map((origin) => ({

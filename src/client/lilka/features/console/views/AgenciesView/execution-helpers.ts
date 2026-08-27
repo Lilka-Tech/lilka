@@ -1,15 +1,15 @@
 import type { StatusKind } from '@/client/lilka/components/molecules/StatusChip';
-import { trpc } from '@/client/lilka/service';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import {
   buildSpawnedTaskGroups,
   groupCanIntegrateFromKanban,
   INTEGRATED_KANBAN_COLUMN_STEP_ID,
-  type TaskIntegrationInfo,
   resolveGroupIntegrationScope,
+  type TaskIntegrationInfo,
   taskBelongsInIntegratedColumn,
 } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
+import { trpc } from '@/client/lilka/service';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import type { RunColumnData, StepExecutionCardData } from './RunColumn';
 
 /** Default task limit used by agency kanban queries and cache updates. Keep in sync across all setData/useQuery calls. */
@@ -390,11 +390,7 @@ export function isTaskLiveStatus(status: TaskStatus | string | null | undefined)
   return status === 'running' || status === 'pending';
 }
 
-export function pickTaskColumnStepId(
-  task: TaskLike,
-  steps: StepResponse[],
-  integration?: TaskIntegrationInfo,
-): string | null {
+export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[], integration?: TaskIntegrationInfo): string | null {
   if (steps.length === 0) return null;
   const stepIds = new Set(steps.map((step) => step.id));
 
@@ -507,9 +503,7 @@ export function buildColumns(
   // fallback first column makes it look as if the planner is still working.
   const sortedTasks = tasks.filter((task) => task.status !== 'cancelled').sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const spawnedGroups = buildSpawnedTaskGroups(sortedTasks);
-  const groupedChildTaskIds = new Set<string>(
-    [...spawnedGroups.values()].flatMap((members) => members.map((member) => member.id)),
-  );
+  const groupedChildTaskIds = new Set<string>([...spawnedGroups.values()].flatMap((members) => members.map((member) => member.id)));
 
   // Pre-compute which step each task belongs to — avoids calling
   // pickTaskColumnStepId once per task per step (O(T×S²) → O(T×S + S)).

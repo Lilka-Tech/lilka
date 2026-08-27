@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { reviewCommentsForScope } from '@/client/lilka/features/code/utils/coworkReviewComments';
 import type { ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
+import { reviewCommentsForScope } from '@/client/lilka/features/code/utils/coworkReviewComments';
 
 const scopeAComment: ChatComposerAttachment = {
   kind: 'review-comment',

@@ -15,6 +15,7 @@ export const ChangeScopeOwnerSchema = z.discriminatedUnion('kind', [AgencyTaskOw
 
 export const ChangeScopeSummarySchema = z.object({
   id: z.string().min(1),
+  workspaceRootId: z.string().nullable(),
   owner: ChangeScopeOwnerSchema,
   label: z.string(),
   status: z.enum(ChangeScopeStatus),

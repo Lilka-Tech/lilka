@@ -161,7 +161,7 @@
 }
 
 .card--unread::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 3px;
   top: 50%;
@@ -309,7 +309,9 @@
   color: var(--lk-fg-3);
   cursor: pointer;
   border-radius: var(--lk-r-sm);
-  transition: color 120ms ease, background 120ms ease;
+  transition:
+    color 120ms ease,
+    background 120ms ease;
 }
 
 .markAllButton:hover:not(:disabled) {

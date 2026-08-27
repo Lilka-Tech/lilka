@@ -73,6 +73,7 @@ export type CreateTaskInput = {
   workspaceLineageId?: string | null;
   workspaceBundleId?: string | null;
   workspaceBaseSha?: string | null;
+  workspaceReconciliationRequestId?: string | null;
 };
 
 export type UpdateTaskInput = {

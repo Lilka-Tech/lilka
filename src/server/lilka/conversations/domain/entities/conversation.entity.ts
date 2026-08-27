@@ -58,6 +58,10 @@ export class ConversationEntity {
   @Column({ type: 'varchar', nullable: true })
   workspaceBundleId?: string | null;
 
+  /** Immutable root selection captured when the current conversation segment starts. */
+  @Column({ type: 'simple-json', nullable: true })
+  workspaceRootSelection?: Record<string, string> | null;
+
   @Column({ type: 'datetime', nullable: true })
   lastMemoryExtractionAt?: Date | null;
 

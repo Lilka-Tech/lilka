@@ -3,8 +3,8 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ChangesPanel, type CommentKey, type CommentsMap, type ReviewCommentContext } from '@/client/lilka/features/chat/components/ChangesPanel';
 import { ConflictMonacoEditor } from '@/client/lilka/features/code/components/organisms/CoworkChangeDiffViewer/ConflictMonacoEditor';
-import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import type { ConflictEditTarget } from '@/client/lilka/features/code/utils/pathConflictState';
+import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { buildRepositoryWorkspaceDiff } from '@/client/lilka/features/code/utils/repositoryWorkspaceDiff';
 
 const footerStyle: CSSProperties = {
@@ -80,7 +80,7 @@ export function ConflictEditableColumn({
   useEffect(() => {
     if (target.kind !== 'workspace' || isDirty) return;
     setIsEditingWorkspace(false);
-  }, [isDirty, savedContent, target.kind]);
+  }, [isDirty, target.kind]);
 
   const workspaceComparisonChanges = useMemo(() => {
     if (target.kind !== 'workspace') return [];

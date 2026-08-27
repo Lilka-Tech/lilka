@@ -1,7 +1,6 @@
-import type { CSSProperties } from 'react';
 import { GitBranchBar } from '@/client/lilka/features/projects/components/GitBranchBar/GitBranchBar';
-import { BottomBarLeftToggles, BottomBarRightToggles } from '@/client/lilka/layouts/AppBottomBar/bottomBarToggles';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
+import { BottomBarLeftToggles, BottomBarRightToggles } from '@/client/lilka/layouts/AppBottomBar/bottomBarToggles';
 
 interface AppBottomBarProps {
   projectId: string;
@@ -12,7 +11,7 @@ interface AppBottomBarProps {
 
 export function AppBottomBar({ projectId, activeTab, brokerView, supportsConversationChanges }: AppBottomBarProps) {
   return (
-    <div className="lk-electron-bottombar" aria-label="Barra inferior do projeto">
+    <div role="contentinfo" className="lk-electron-bottombar" aria-label="Barra inferior do projeto">
       <BottomBarLeftToggles activeTab={activeTab} brokerView={brokerView} />
       <div className="lk-electron-bottombar__center" aria-hidden="true" />
       <div className="lk-electron-bottombar__right">

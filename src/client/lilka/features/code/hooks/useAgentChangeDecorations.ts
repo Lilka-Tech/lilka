@@ -68,9 +68,7 @@ export function useAgentChangeDecorations(
       const keys = relativeKeysForChange(change);
       const primaryKey = keys[0] ?? normalizeRelativePath(change.path);
       const absoluteCandidates = keys.map((key) => (projectRoot ? `${projectRoot.replace(/\/+$/, '')}/${key}` : key));
-      const existsInProjectTree = knownAbsolutePaths
-        ? absoluteCandidates.some((candidate) => knownAbsolutePaths.has(candidate))
-        : false;
+      const existsInProjectTree = knownAbsolutePaths ? absoluteCandidates.some((candidate) => knownAbsolutePaths.has(candidate)) : false;
       const decoration: AgentChangeDecoration = {
         status: change.status,
         worktreeOnly: knownAbsolutePaths ? !existsInProjectTree : false,

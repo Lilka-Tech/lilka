@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { ProjectChangeIndexResponseSchema } from '@/server/lilka/change-scopes/inbound/dtos/change-scope.dto';
-import { ChangeScopeRouter } from '@/server/lilka/change-scopes/inbound/routers/change-scope.router';
+import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { ChangeScopesModule } from '@/server/lilka/change-scopes/change-scopes.module';
 import { ChangeScopeFreshness, ChangeScopeOwnerKind, ChangeScopeStatus } from '@/server/lilka/change-scopes/domain/enums/change-scope.enum';
 import { ChangeScopeRepository } from '@/server/lilka/change-scopes/domain/repositories/change-scope.repository';
 import { ChangeSnapshotRepository } from '@/server/lilka/change-scopes/domain/repositories/change-snapshot.repository';
-import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { ProjectChangeIndexResponseSchema } from '@/server/lilka/change-scopes/inbound/dtos/change-scope.dto';
+import { ChangeScopeRouter } from '@/server/lilka/change-scopes/inbound/routers/change-scope.router';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { createTestApp } from '../setup';
 

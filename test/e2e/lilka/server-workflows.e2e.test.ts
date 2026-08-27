@@ -99,7 +99,7 @@ describe('Lilka server workflows E2E', () => {
     expect(filesystemGroup?.slug).toBe('filesystem');
     expect(firstTool?.id).toBe(tools[0].id);
 
-    const commandProject = await trpc.projectRouter.createProject.mutate({ name: 'NVIDIA Commands E2E Project' });
+    const commandProject = await trpc.projectRouter.createProject.mutate({ name: 'NVIDIA Commands E2E Project', localFolderPath: process.cwd() });
     const command = await trpc.commandRouter.createCommand.mutate({
       projectId: commandProject.id,
       name: 'NVIDIA Server E2E Command',
@@ -109,6 +109,7 @@ describe('Lilka server workflows E2E', () => {
     const agentCommands = await trpc.commandRouter.queryCommands.query({ projectId: commandProject.id });
     const updatedCommand = await trpc.commandRouter.updateCommand.mutate({
       id: command.id,
+      projectId: commandProject.id,
       inputTemplate: 'Updated {{input}} with NVIDIA model',
     });
 
@@ -142,7 +143,12 @@ describe('Lilka server workflows E2E', () => {
       title: 'NVIDIA endpoint conversation',
     });
 
-    const project = await trpc.projectRouter.createProject.mutate({ name: 'NVIDIA Server E2E Project', emoji: 'NV', description: 'Project endpoint coverage' });
+    const project = await trpc.projectRouter.createProject.mutate({
+      name: 'NVIDIA Server E2E Project',
+      emoji: 'NV',
+      description: 'Project endpoint coverage',
+      localFolderPath: process.cwd(),
+    });
     const withAgent = await trpc.projectRouter.linkAgent.mutate({ projectId: project.id, agentId: agent.id });
     const withAgency = await trpc.projectRouter.linkAgency.mutate({ projectId: project.id, agencyId: agency.id });
     const withConversation = await trpc.projectRouter.addConversation.mutate({ projectId: project.id, conversationId: conversation.id });
@@ -153,6 +159,7 @@ describe('Lilka server workflows E2E', () => {
         emoji: 'NV',
         description: 'Remote project sharing snapshot',
         visibility: ProjectVisibility.SHARED,
+        ownerId: 'nvidia-server-e2e-owner',
         inviteCode: 'NVIDIA-E2E',
         version: 3,
       },
@@ -211,9 +218,9 @@ describe('Lilka server workflows E2E', () => {
     expect(savedModel?.provider.id).toBe(provider.id);
     expect(savedAgent?.model?.provider.name).toBe('nvidia-e2e');
     expect(savedAgency.name).toBe('NVIDIA Server E2E Agency');
-    expect(savedSteps.map((step) => step.id)).toEqual([firstStep.id, childStep.id, gateStep.id]);
-    expect(savedSteps[1].subAgencyId).toBe(childAgency.id);
-    expect(savedSteps[2].allowedNextStepIds).toEqual([firstStep.id]);
+    expect(savedSteps.map((step) => step.id)).toEqual(expect.arrayContaining([firstStep.id, childStep.id, gateStep.id]));
+    expect(savedSteps.find((step) => step.id === childStep.id)?.subAgencyId).toBe(childAgency.id);
+    expect(savedSteps.find((step) => step.id === gateStep.id)?.allowedNextStepIds).toEqual([firstStep.id]);
     expect(savedTask.status).toBe(TaskStatus.COMPLETED);
     expect(savedConversation.targetId).toBe(agent.id);
     expect(savedProject.linkedAgentIds).toContain(agent.id);

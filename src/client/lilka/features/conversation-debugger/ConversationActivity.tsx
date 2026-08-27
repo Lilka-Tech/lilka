@@ -31,18 +31,13 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
   const hasRunningExecution = runs.some((run) => run.status === 'running');
   const traceQueries = trpc.useQueries((t) =>
     runs.map((run) =>
-      t.executionTraceRouter.queryExecutionTrace(
-        { projectId, traceId: run.id },
-        { refetchInterval: run.status === 'running' ? 1_000 : false },
-      ),
+      t.executionTraceRouter.queryExecutionTrace({ projectId, traceId: run.id }, { refetchInterval: run.status === 'running' ? 1_000 : false }),
     ),
   );
 
   const mergedEvents = useMemo(() => {
     const events = traceQueries.flatMap((query) => query.data?.events ?? []);
-    return events.sort(
-      (left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime() || left.sequence - right.sequence,
-    );
+    return events.sort((left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime() || left.sequence - right.sequence);
   }, [traceQueries]);
 
   const mergedSnapshots = useMemo(() => traceQueries.flatMap((query) => query.data?.snapshots ?? []), [traceQueries]);

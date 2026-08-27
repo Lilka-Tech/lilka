@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useProjectChanges } from '@/client/lilka/features/change-scopes/hooks/useProjectChanges';
+import { dedupeScopesByOwner, filterActionablePendingScopes } from '@/client/lilka/features/code/utils/coworkPendingScopes';
 import {
   buildOverlayEntries,
   countUniqueOverlayPaths,
@@ -9,7 +10,6 @@ import {
   type ProjectFileOverlayEntry,
   type ProjectScopeSummary,
 } from '@/client/lilka/features/code/utils/projectFileOverlay';
-import { dedupeScopesByOwner, filterActionablePendingScopes } from '@/client/lilka/features/code/utils/coworkPendingScopes';
 import { isScopeIntegrated } from '@/client/lilka/features/code/utils/scopeIntegration';
 
 export function useProjectFileOverlay(projectId: string | null, projectRoot: string, enabled = true) {
@@ -20,10 +20,7 @@ export function useProjectFileOverlay(projectId: string | null, projectRoot: str
     return scopes.filter((scope) => !isScopeIntegrated(scope));
   }, [projectChanges.data?.scopes]);
 
-  const overlayEntriesFromRaw = useMemo(
-    () => (projectRoot ? buildOverlayEntries(rawPendingScopes, projectRoot) : []),
-    [rawPendingScopes, projectRoot],
-  );
+  const overlayEntriesFromRaw = useMemo(() => (projectRoot ? buildOverlayEntries(rawPendingScopes, projectRoot) : []), [rawPendingScopes, projectRoot]);
 
   const overlayCountByScopeId = useMemo(() => {
     const counts = new Map<string, number>();
@@ -36,20 +33,14 @@ export function useProjectFileOverlay(projectId: string | null, projectRoot: str
     return counts;
   }, [overlayEntriesFromRaw, rawPendingScopes]);
 
-  const allPendingScopes = useMemo(
-    () => dedupeScopesByOwner(rawPendingScopes, overlayCountByScopeId),
-    [rawPendingScopes, overlayCountByScopeId],
-  );
+  const allPendingScopes = useMemo(() => dedupeScopesByOwner(rawPendingScopes, overlayCountByScopeId), [rawPendingScopes, overlayCountByScopeId]);
 
   const overlayEntries = useMemo(() => {
     const canonicalScopeIds = new Set(allPendingScopes.map((scope) => scope.id));
     return overlayEntriesFromRaw.filter((entry) => canonicalScopeIds.has(entry.scopeId));
   }, [allPendingScopes, overlayEntriesFromRaw]);
 
-  const pendingScopes = useMemo(
-    () => filterActionablePendingScopes(allPendingScopes, overlayCountByScopeId),
-    [allPendingScopes, overlayCountByScopeId],
-  );
+  const pendingScopes = useMemo(() => filterActionablePendingScopes(allPendingScopes, overlayCountByScopeId), [allPendingScopes, overlayCountByScopeId]);
 
   const conflicts = useMemo(() => detectPathConflicts(overlayEntries), [overlayEntries]);
 

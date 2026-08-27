@@ -37,18 +37,12 @@ function compareScopePrecedence(left: ProjectScopeSummary, right: ProjectScopeSu
 }
 
 /** One workspace per chat/task — hides legacy duplicate scopes for the same owner. */
-export function dedupeScopesByOwner(
-  scopes: ProjectScopeSummary[],
-  overlayCountByScopeId: Map<string, number> = new Map(),
-): ProjectScopeSummary[] {
+export function dedupeScopesByOwner(scopes: ProjectScopeSummary[], overlayCountByScopeId: Map<string, number> = new Map()): ProjectScopeSummary[] {
   const bestByOwner = new Map<string, ProjectScopeSummary>();
   for (const scope of scopes) {
     const key = scopeOwnerKey(scope);
     const existing = bestByOwner.get(key);
-    if (
-      !existing ||
-      compareScopePrecedence(scope, existing, overlayCountByScopeId.get(scope.id) ?? 0, overlayCountByScopeId.get(existing.id) ?? 0) > 0
-    ) {
+    if (!existing || compareScopePrecedence(scope, existing, overlayCountByScopeId.get(scope.id) ?? 0, overlayCountByScopeId.get(existing.id) ?? 0) > 0) {
       bestByOwner.set(key, scope);
     }
   }
@@ -68,10 +62,7 @@ export function isActionablePendingScope(scope: ProjectScopeSummary, overlayFile
   return scope.status === 'active' || scope.status === 'preparing';
 }
 
-export function filterActionablePendingScopes(
-  scopes: ProjectScopeSummary[],
-  overlayCountByScopeId: Map<string, number> = new Map(),
-): ProjectScopeSummary[] {
+export function filterActionablePendingScopes(scopes: ProjectScopeSummary[], overlayCountByScopeId: Map<string, number> = new Map()): ProjectScopeSummary[] {
   return scopes.filter((scope) => isActionablePendingScope(scope, overlayCountByScopeId.get(scope.id) ?? 0));
 }
 

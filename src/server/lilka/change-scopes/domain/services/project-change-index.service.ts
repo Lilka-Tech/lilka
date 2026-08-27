@@ -3,8 +3,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
 import type { ChangeScopeEntity } from '../entities/change-scope.entity';
-import { ChangeScopeOwnerKind } from '../enums/change-scope.enum';
+import { ChangeScopeOwnerKind, ChangeScopeStatus } from '../enums/change-scope.enum';
+import { ChangeScopeRepository } from '../repositories/change-scope.repository';
+import { ChangeScopeEventRepository } from '../repositories/change-scope-event.repository';
+import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-repository.repository';
+import { ChangeSnapshotRepository } from '../repositories/change-snapshot.repository';
+import { WorkspaceLeaseRepository } from '../repositories/workspace-lease.repository';
+import { isScopeIntegrated } from './change-scope-integration';
 import {
   buildChangeScopeOwner,
   dedupeChangeScopeSummariesByOwner,
@@ -12,19 +19,14 @@ import {
   normalizeChangedFiles,
   normalizeScopeFreshness,
   normalizeScopeStatus,
-} from './change-scope-response.mapper';
-import { isScopeIntegrated } from './change-scope-integration';
-import { ChangeScopeRepository } from '../repositories/change-scope.repository';
-import { ChangeScopeEventRepository } from '../repositories/change-scope-event.repository';
-import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-repository.repository';
-import { ChangeSnapshotRepository } from '../repositories/change-snapshot.repository';
-import { WorkspaceLeaseRepository } from '../repositories/workspace-lease.repository';
+} from './change-scope-response-normalizer';
 
 @Injectable()
 export class ProjectChangeIndexService {
   constructor(
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     @InjectRepository(AgentEntity) private readonly agents: Repository<AgentEntity>,
+    @InjectRepository(WorkspaceLineageEntity) private readonly lineages: Repository<WorkspaceLineageEntity>,
     private readonly scopes: ChangeScopeRepository,
     private readonly scopeRepositories: ChangeScopeRepositoryRepository,
     private readonly snapshots: ChangeSnapshotRepository,
@@ -105,6 +107,9 @@ export class ProjectChangeIndexService {
     const agentIds = scopes.flatMap((scope) => (scope.agentId ? [scope.agentId] : []));
     const tasks: TaskEntity[] = taskIds.length ? await this.tasks.find({ where: { id: In(taskIds) } }) : [];
     const agents: AgentEntity[] = agentIds.length ? await this.agents.find({ where: { id: In(agentIds) } }) : [];
+    const lineageIds = scopes.flatMap((scope) => (scope.legacyLineageId ? [scope.legacyLineageId] : []));
+    const lineages = lineageIds.length ? await this.lineages.find({ where: { id: In(lineageIds) } }) : [];
+    const lineageById = new Map(lineages.map((lineage) => [lineage.id, lineage]));
     const taskById = new Map<string, TaskEntity>(tasks.map((task) => [task.id, task]));
     const agentById = new Map<string, AgentEntity>(agents.map((agent) => [agent.id, agent]));
     return (
@@ -153,12 +158,13 @@ export class ProjectChangeIndexService {
           const integrated = isScopeIntegrated(scope);
           return {
             id: scope.id,
+            workspaceRootId: scope.legacyLineageId ? (lineageById.get(scope.legacyLineageId)?.workspaceRootId ?? null) : null,
             owner,
             label:
               owner.kind === ChangeScopeOwnerKind.AGENCY_TASK
                 ? task?.input?.trim().slice(0, 80) || `Task ${owner.taskId.slice(0, 8)}`
                 : agent?.name || `Agente ${owner.agentId.slice(0, 8)}`,
-            status: integrated ? ('integrated' as const) : status,
+            status: integrated ? ChangeScopeStatus.INTEGRATED : status,
             freshness,
             statusReason: scope.statusReason ?? null,
             pendingFeedback: Boolean(scope.pendingFeedback),

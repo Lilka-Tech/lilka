@@ -82,10 +82,7 @@ export class ChangeScopeRepository {
     });
   }
 
-  findOwnerScopesByProject(
-    projectId: string,
-    owner: { conversationId?: string | null; taskId?: string | null },
-  ): Promise<ChangeScopeEntity[]> {
+  findOwnerScopesByProject(projectId: string, owner: { conversationId?: string | null; taskId?: string | null }): Promise<ChangeScopeEntity[]> {
     if (owner.taskId?.trim()) {
       return this.repository.find({
         where: { projectId, taskId: owner.taskId.trim() },

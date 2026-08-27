@@ -25,12 +25,10 @@ const labelStyle: CSSProperties = {
 
 export interface EditorScopeFooterProps {
   binding: ProjectFileOpenTarget;
-  integrating?: boolean;
-  onIntegrate?: () => void;
   onViewChanges?: () => void;
 }
 
-export function EditorScopeFooter({ binding, integrating = false, onIntegrate, onViewChanges }: EditorScopeFooterProps) {
+export function EditorScopeFooter({ binding, onViewChanges }: EditorScopeFooterProps) {
   const ownerLabel = binding.ownerKind === 'agency_task' ? `task · ${binding.scopeLabel}` : `chat · ${binding.scopeLabel}`;
 
   return (
@@ -41,11 +39,6 @@ export function EditorScopeFooter({ binding, integrating = false, onIntegrate, o
       {onViewChanges ? (
         <Button variant="ghost" size="sm" onClick={onViewChanges}>
           Ver alterações
-        </Button>
-      ) : null}
-      {onIntegrate ? (
-        <Button variant="primary" size="sm" disabled={integrating} onClick={onIntegrate}>
-          {integrating ? 'Integrando…' : 'Integrar'}
         </Button>
       ) : null}
     </div>

@@ -1,9 +1,8 @@
-import path from 'node:path';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
-import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
 import { isValidGitRemoteUrl, readGitRemoteUrl } from '@/server/shared/helpers/git-origin-url.helper';
+import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
 import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectRepository } from '../repositories/project.repository';
 import { buildAutoGitOrigin, mergeProjectGitOrigins } from '../services/project-git-origins.service';

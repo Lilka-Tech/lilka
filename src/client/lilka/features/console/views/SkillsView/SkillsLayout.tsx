@@ -124,12 +124,7 @@ export function SkillsLayout() {
   return (
     <WorkspaceShell>
       <ContextNav items={categoriesWithCounts} activeId={category} onSelect={(id) => setCategory(id as SkillCategory)} ariaLabel="Categorias de Skills" />
-      <ContentShell
-        breadcrumbs={['Console', 'Skills', title]}
-        title={title}
-        description="Gerencie skills reutilizáveis para agentes."
-        icon="Sparkles"
-      >
+      <ContentShell breadcrumbs={['Console', 'Skills', title]} title={title} description="Gerencie skills reutilizáveis para agentes." icon="Sparkles">
         <ConsoleCatalogGrid
           items={gridItems}
           isLoading={skillsQuery.isLoading}

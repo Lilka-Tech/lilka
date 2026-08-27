@@ -1,5 +1,11 @@
 import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
-import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+
+type IntegrationTaskLike = {
+  id: string;
+  status: string;
+  spawnedByTaskId?: string | null;
+  createdAt: string | Date;
+};
 
 export const INTEGRATED_KANBAN_COLUMN_STEP_ID = '__lilka_integrated__';
 
@@ -26,11 +32,11 @@ export function buildTaskIntegrationIndex(scopes: ProjectScopeSummary[]): Map<st
   return map;
 }
 
-export function taskBelongsInIntegratedColumn(task: TaskLike, integration: TaskIntegrationInfo | undefined): boolean {
+export function taskBelongsInIntegratedColumn(task: IntegrationTaskLike, integration: TaskIntegrationInfo | undefined): boolean {
   return task.status === 'completed' && Boolean(integration?.integrated);
 }
 
-export function taskCanIntegrateFromKanban(task: TaskLike, integration: TaskIntegrationInfo | undefined): boolean {
+export function taskCanIntegrateFromKanban(task: IntegrationTaskLike, integration: TaskIntegrationInfo | undefined): boolean {
   if (task.status !== 'completed') return false;
   if (integration?.integrated) return false;
   if (integration?.pendingFeedback) return false;
@@ -38,7 +44,7 @@ export function taskCanIntegrateFromKanban(task: TaskLike, integration: TaskInte
 }
 
 /** Walks spawnedByTaskId until the root task created outside a step spawn chain. */
-export function resolveSpawnRootTaskId(taskId: string, tasksById: Map<string, TaskLike>): string {
+export function resolveSpawnRootTaskId<T extends IntegrationTaskLike>(taskId: string, tasksById: Map<string, T>): string {
   let currentId = taskId;
   while (true) {
     const parentId = tasksById.get(currentId)?.spawnedByTaskId;
@@ -48,9 +54,9 @@ export function resolveSpawnRootTaskId(taskId: string, tasksById: Map<string, Ta
 }
 
 /** Groups tasks spawned by an agent during step execution (spawnedByTaskId). Chat-created tasks stay standalone. */
-export function buildSpawnedTaskGroups(tasks: TaskLike[]): Map<string, TaskLike[]> {
+export function buildSpawnedTaskGroups<T extends IntegrationTaskLike>(tasks: T[]): Map<string, T[]> {
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
-  const groups = new Map<string, TaskLike[]>();
+  const groups = new Map<string, T[]>();
 
   for (const task of tasks) {
     if (!task.spawnedByTaskId) continue;
@@ -69,8 +75,8 @@ export function buildSpawnedTaskGroups(tasks: TaskLike[]): Map<string, TaskLike[
 }
 
 export function resolveGroupIntegrationScope(
-  rootTask: TaskLike,
-  members: TaskLike[],
+  rootTask: IntegrationTaskLike,
+  members: IntegrationTaskLike[],
   integrationById: Map<string, TaskIntegrationInfo>,
 ): TaskIntegrationInfo | undefined {
   const candidates = [rootTask, ...members];
@@ -82,8 +88,8 @@ export function resolveGroupIntegrationScope(
 }
 
 export function groupCanIntegrateFromKanban(
-  rootTask: TaskLike,
-  members: TaskLike[],
+  rootTask: IntegrationTaskLike,
+  members: IntegrationTaskLike[],
   integration: TaskIntegrationInfo | undefined,
 ): boolean {
   const tasks = [rootTask, ...members];

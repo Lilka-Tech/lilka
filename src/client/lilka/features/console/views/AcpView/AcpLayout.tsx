@@ -176,7 +176,12 @@ export function AcpLayout() {
   return (
     <WorkspaceShell>
       <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
-      <ContentShell breadcrumbs={['Console', 'ACP', 'Instalados']} title="Provedores instalados" description="Gerencie provedores Agent Communication Protocol." icon="Model">
+      <ContentShell
+        breadcrumbs={['Console', 'ACP', 'Instalados']}
+        title="Provedores instalados"
+        description="Gerencie provedores Agent Communication Protocol."
+        icon="Model"
+      >
         {installedProviders.length === 0 && !providersQuery.isLoading && !providersQuery.isError ? (
           <EmptyState
             icon={Cpu}

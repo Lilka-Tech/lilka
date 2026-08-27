@@ -41,37 +41,36 @@ export function OAuthTab() {
     }
   };
 
-  const gridItems = useMemo(() => {
-    return (providers.data ?? []).map((provider): ConsoleCatalogGridItem => {
-      const connection = connections.data?.find((item) => item.providerName === `${provider.name}-account`);
-      const isConnecting = connectingProvider === provider.name;
-      const connected = connection?.status === 'connected';
-      const requiresReauth = connection?.status === 'requires_reauth';
+  const gridItems = (providers.data ?? []).map((provider): ConsoleCatalogGridItem => {
+    const connection = connections.data?.find((item) => item.providerName === `${provider.name}-account`);
+    const isConnecting = connectingProvider === provider.name;
+    const connected = connection?.status === 'connected';
+    const requiresReauth = connection?.status === 'requires_reauth';
 
-      return {
-        id: provider.name,
-        name: provider.displayName,
-        description: connected && connection?.userEmail ? `Conectado como ${connection.userEmail}` : requiresReauth ? 'Conexão expirada' : 'Nenhuma conta conectada',
-        icon: 'User',
-        badges: connected ? <Chip tone="ok">conectado</Chip> : requiresReauth ? <Chip tone="default">expirado</Chip> : undefined,
-        footer: connected ? (
-          <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
-            Desconectar
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={isConnecting}
-            onClick={() => void handleConnect(provider.name)}
-            leftIcon={<Icon name="LogIn" size="sm" />}
-          >
-            {isConnecting ? 'Conectando...' : requiresReauth ? 'Reconectar' : 'Conectar conta'}
-          </Button>
-        ),
-      };
-    });
-  }, [connectingProvider, connections.data, disconnectOAuth, providers.data]);
+    return {
+      id: provider.name,
+      name: provider.displayName,
+      description:
+        connected && connection?.userEmail ? `Conectado como ${connection.userEmail}` : requiresReauth ? 'Conexão expirada' : 'Nenhuma conta conectada',
+      icon: 'User',
+      badges: connected ? <Chip tone="ok">conectado</Chip> : requiresReauth ? <Chip tone="default">expirado</Chip> : undefined,
+      footer: connected ? (
+        <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
+          Desconectar
+        </Button>
+      ) : (
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={isConnecting}
+          onClick={() => void handleConnect(provider.name)}
+          leftIcon={<Icon name="LogIn" size="sm" />}
+        >
+          {isConnecting ? 'Conectando...' : requiresReauth ? 'Reconectar' : 'Conectar conta'}
+        </Button>
+      ),
+    };
+  });
 
   if (providers.isLoading || connections.isLoading) return <InlineStatus compact>Carregando conexões OAuth.</InlineStatus>;
   if (providers.isError || connections.isError) {

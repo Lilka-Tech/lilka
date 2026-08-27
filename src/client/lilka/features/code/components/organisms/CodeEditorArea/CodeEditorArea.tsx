@@ -4,14 +4,14 @@ import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboar
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
+import { CoworkChangeDiffViewer } from '@/client/lilka/features/code/components/organisms/CoworkChangeDiffViewer';
+import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
 import { isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
-import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
+import { useCoworkChangeReview } from '@/client/lilka/features/code/hooks/useCoworkChangeReview';
 import { useEditorScopeBinding } from '@/client/lilka/features/code/hooks/useEditorScopeBinding';
 import { useProjectFileOverlay } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
-import { CoworkChangeDiffViewer } from '@/client/lilka/features/code/components/organisms/CoworkChangeDiffViewer';
-import { useCoworkChangeReview } from '@/client/lilka/features/code/hooks/useCoworkChangeReview';
-import { resolveOpenTarget, normalizedPathFromAbsolute } from '@/client/lilka/features/code/utils/projectFileOverlay';
+import { normalizedPathFromAbsolute, resolveOpenTarget } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { filesystemContent } from '../../../documents/filesystemContent';
@@ -111,9 +111,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   const activeOverlayEntries = useMemo(() => {
     if (!activeNormalizedPath && !activeFilePath) return [];
     return overlayQuery.overlayEntries.filter(
-      (entry) =>
-        (activeNormalizedPath && entry.normalizedPath === activeNormalizedPath) ||
-        (activeFilePath && entry.displayAbsolutePath === activeFilePath),
+      (entry) => (activeNormalizedPath && entry.normalizedPath === activeNormalizedPath) || (activeFilePath && entry.displayAbsolutePath === activeFilePath),
     );
   }, [activeFilePath, activeNormalizedPath, overlayQuery.overlayEntries]);
 
@@ -150,7 +148,10 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     () => (activeDescriptor ? (htmlBrowserPaths.has(activeDescriptor.path) ? htmlBrowserStrategy : resolveViewerStrategy(activeDescriptor)) : null),
     [activeDescriptor, htmlBrowserPaths],
   );
-  const activeIsMonaco = Boolean(activeFilePath) && !showChangeDiff && (isScratchDocumentPath(activeFilePath) || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
+  const activeIsMonaco =
+    activeFilePath !== null &&
+    !showChangeDiff &&
+    (isScratchDocumentPath(activeFilePath) || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
   const handleOpenAsText = useCallback((path: string) => {
     setHtmlBrowserPaths((current) => {
@@ -301,7 +302,17 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           markChangedOnDisk(file.path, true);
         });
     }
-  }, [activeFilePath, isMonacoPath, markChangedOnDisk, markDirty, openFiles, replaceFileContent, resolveFilesystemPath, workspaceBoundaryRoot, workspaceChange]);
+  }, [
+    activeFilePath,
+    isMonacoPath,
+    markChangedOnDisk,
+    markDirty,
+    openFiles,
+    replaceFileContent,
+    resolveFilesystemPath,
+    workspaceBoundaryRoot,
+    workspaceChange,
+  ]);
 
   const handleReloadFromDisk = useCallback(
     (e: MouseEvent, path: string, language: string) => {
@@ -702,7 +713,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
           <CoworkChangeDiffViewer
             normalizedPath={activeNormalizedPath}
             projectRoot={projectRoot}
-            workspaceBoundaryRoot={workspaceBoundaryRoot}
+            workspaceBoundaryRoot={workspaceBoundaryRoot ?? projectRoot}
             conflict={activeChangeConflict}
             pathEntries={activeOverlayEntries}
             pendingScopes={overlayQuery.pendingScopes}

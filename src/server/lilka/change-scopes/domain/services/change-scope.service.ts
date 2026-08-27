@@ -7,6 +7,7 @@ import { isCompositeWorkspaceBundle } from '@/server/lilka/workspace-lineages/do
 import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
 import { WorkspaceBundleRepository } from '@/server/lilka/workspace-lineages/domain/repositories/workspace-bundle.repository';
 import { CompositeWorkspaceFilesService } from '@/server/lilka/workspace-lineages/domain/services/composite-workspace-files.service';
+import { isGitMergeConflictFailure } from '@/server/lilka/workspace-lineages/domain/services/promotion-failure.classifier';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import { ChangeScopeEntity } from '../entities/change-scope.entity';
 import { ChangeScopeRepositoryEntity } from '../entities/change-scope-repository.entity';
@@ -16,10 +17,9 @@ import { ChangeScopeRepository } from '../repositories/change-scope.repository';
 import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-repository.repository';
 import { WorkspaceLeaseRepository } from '../repositories/workspace-lease.repository';
 import { ChangeScopeEventService } from './change-scope-event.service';
-import { resolveScopeWorkspaceFilePath } from './change-scope-workspace-path';
 import { isScopeIntegrated } from './change-scope-integration';
 import { ChangeScopeIntegrationWorkspaceService } from './change-scope-integration-workspace.service';
-import { isGitMergeConflictFailure } from '@/server/lilka/workspace-lineages/domain/services/promotion-failure.classifier';
+import { resolveScopeWorkspaceFilePath } from './change-scope-workspace-path';
 
 export type EffectiveChangeScopeWorkspace = {
   scope: ChangeScopeEntity;
@@ -404,10 +404,7 @@ export class ChangeScopeService {
       await this.events.publish({
         projectId: scope.projectId,
         scopeId,
-        type:
-          failed || integrationIncomplete
-            ? ChangeScopeEventType.INTEGRATION_CONFLICTED
-            : ChangeScopeEventType.INTEGRATION_COMPLETED,
+        type: failed || integrationIncomplete ? ChangeScopeEventType.INTEGRATION_CONFLICTED : ChangeScopeEventType.INTEGRATION_COMPLETED,
         idempotencyKey: `integration-result:${scopeId}:${result.revision.id}`,
         payload: {
           promoted: !failed && !integrationIncomplete,

@@ -129,17 +129,15 @@ export function ProjectGitOriginsSection({ projectId, localOrigins, remoteSnapsh
   );
 
   return (
-    <div style={blockStyle} aria-label="Repositórios remotos">
+    <div role="region" style={blockStyle} aria-label="Repositórios remotos">
       <div style={rowStyle}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 12, fontWeight: 700 }}>Repositórios remotos</div>
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
-            URLs compartilhadas com a equipe para download local via git clone.
-          </div>
+          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>URLs compartilhadas com a equipe para download local via git clone.</div>
         </div>
         {canManage ? (
           <Button size="sm" variant="ghost" disabled={syncMutation.isPending} onClick={() => syncMutation.mutate({ projectId })}>
-            <Icon name="RefreshCw" size="sm" /> Atualizar do workspace
+            <Icon name="Refresh" size="sm" /> Atualizar do workspace
           </Button>
         ) : null}
       </div>
@@ -163,14 +161,10 @@ export function ProjectGitOriginsSection({ projectId, localOrigins, remoteSnapsh
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 600 }}>{origin.name}</div>
                   <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>{origin.remoteUrl}</div>
-                  {origin.defaultBranch ? (
-                    <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Branch: {origin.defaultBranch}</div>
-                  ) : null}
+                  {origin.defaultBranch ? <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Branch: {origin.defaultBranch}</div> : null}
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', alignSelf: 'center' }}>
-                    {origin.source === 'manual' ? 'manual' : 'auto'}
-                  </span>
+                  <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', alignSelf: 'center' }}>{origin.source === 'manual' ? 'manual' : 'auto'}</span>
                   <Button size="sm" disabled={cloneMutation.isPending} onClick={() => startClone([origin.ref])}>
                     <Icon name="Download" size="sm" /> Baixar
                   </Button>
@@ -188,7 +182,13 @@ export function ProjectGitOriginsSection({ projectId, localOrigins, remoteSnapsh
 
       {canManage ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <input value={manualName} onChange={(event) => setManualName(event.target.value)} placeholder="Nome" style={inputStyle} aria-label="Nome do repositório" />
+          <input
+            value={manualName}
+            onChange={(event) => setManualName(event.target.value)}
+            placeholder="Nome"
+            style={inputStyle}
+            aria-label="Nome do repositório"
+          />
           <input
             value={manualUrl}
             onChange={(event) => setManualUrl(event.target.value)}
@@ -202,8 +202,16 @@ export function ProjectGitOriginsSection({ projectId, localOrigins, remoteSnapsh
         </div>
       ) : null}
 
-      {statusMessage ? <InlineStatus tone="success" compact>{statusMessage}</InlineStatus> : null}
-      {errorMessage ? <InlineStatus tone="error" compact>{errorMessage}</InlineStatus> : null}
+      {statusMessage ? (
+        <InlineStatus tone="success" compact>
+          {statusMessage}
+        </InlineStatus>
+      ) : null}
+      {errorMessage ? (
+        <InlineStatus tone="error" compact>
+          {errorMessage}
+        </InlineStatus>
+      ) : null}
       <InlineStatus compact role="note">
         Repositórios privados exigem credenciais Git já configuradas neste computador (SSH ou HTTPS).
       </InlineStatus>

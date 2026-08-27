@@ -25,7 +25,7 @@ const COMMIT_COMMAND_TEMPLATE = [
   'Use HEREDOC para preservar a formatação:',
   '',
   '```',
-  'git commit -m "$(cat <<\'EOF\'',
+  "git commit -m \"$(cat <<'EOF'",
   'tipo(escopo): descrição',
   '',
   'corpo opcional',

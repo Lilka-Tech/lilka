@@ -10,6 +10,7 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
+import { readActiveWorkspaceRoot } from '@/client/lilka/features/projects/components/GitBranchBar/workspaceRootStorage';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
@@ -353,6 +354,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         targetName: selectedAgent.name,
         title: titleFromPrompt(text, attachments),
         ...(projectScope ? { projectId: projectScope.projectId } : {}),
+        ...(projectScope
+          ? {
+              workspaceRootSelection: Object.fromEntries(
+                (projectScope.project.gitRepositories ?? [])
+                  .map((repositoryPath) => [repositoryPath, readActiveWorkspaceRoot(projectScope.projectId, repositoryPath)] as const)
+                  .filter((entry): entry is readonly [string, string] => Boolean(entry[1])),
+              ),
+            }
+          : {}),
       });
 
       setPendingInitialSend({ conversationId: next.id, text, attachments: uploaded.length > 0 ? uploaded : undefined });
@@ -762,7 +772,7 @@ function ActiveChatPane({
 
   useEffect(() => {
     setDebugOpen(false);
-  }, [conversation.id]);
+  }, []);
 
   if (isAgencyConversation && conversationTargetId) {
     return (
@@ -777,13 +787,7 @@ function ActiveChatPane({
         />
         {debugOpen && projectId && (
           <div style={activityOverlayStyle}>
-            <ConversationActivity
-              projectId={projectId}
-              conversationId={conversation.id}
-              messages={messages}
-              overlay
-              onClose={() => setDebugOpen(false)}
-            />
+            <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} overlay onClose={() => setDebugOpen(false)} />
           </div>
         )}
       </div>
@@ -1152,6 +1156,8 @@ function ActiveChatPaneWithChanges({
             onClearDraft();
           }}
           disabled={isLoading || streaming !== null}
+          projectId={projectScope?.projectId ?? null}
+          conversationId={conversation.id}
           fileCandidates={promptFileCandidates}
           agents={agents}
           selectedAgentId={selectedAgentId}
@@ -1165,13 +1171,7 @@ function ActiveChatPaneWithChanges({
 
         {debugOpen && projectId && (
           <div style={activityOverlayStyle}>
-            <ConversationActivity
-              projectId={projectId}
-              conversationId={conversation.id}
-              messages={messages}
-              overlay
-              onClose={onDebugClose}
-            />
+            <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} overlay onClose={onDebugClose} />
           </div>
         )}
       </div>
@@ -1364,6 +1364,7 @@ function EmptyState({
         acpDiscovery={acpWarm.discovery}
         acpWarmStatus={acpWarm.status}
         onAcpRefresh={acpWarm.refresh}
+        projectId={projectScope?.projectId ?? null}
       />
     </div>
   );

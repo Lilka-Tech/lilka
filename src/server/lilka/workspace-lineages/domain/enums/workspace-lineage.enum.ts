@@ -4,6 +4,50 @@ export enum WorkspaceStrategy {
   FORK = 'fork',
 }
 
+export enum WorkspaceRootKind {
+  PHYSICAL_CHECKOUT = 'physical_checkout',
+  MANAGED_WORKTREE = 'managed_worktree',
+}
+
+export enum WorkspaceRootStatus {
+  ACTIVE = 'active',
+  SYNCING = 'syncing',
+  CONFLICTED = 'conflicted',
+  PAUSED = 'paused',
+  FAILED = 'failed',
+  CLOSED = 'closed',
+}
+
+export enum WorkspaceSyncStatus {
+  SYNCED = 'synced',
+  SYNC_PENDING = 'sync_pending',
+  SYNCING = 'syncing',
+  CONFLICTED = 'conflicted',
+  BLOCKED_ACTIVE = 'blocked_active',
+  FAILED = 'failed',
+}
+
+export enum TaskRevisionKind {
+  AGENT_CHANGE = 'agent_change',
+  CONFLICT_RESOLUTION = 'conflict_resolution',
+  ROOT_PROMOTION_CONFLICT_RESOLUTION = 'root_promotion_conflict_resolution',
+}
+
+export enum WorkspaceRootPromotionStatus {
+  PENDING = 'pending',
+  PREPARING = 'preparing',
+  MERGING = 'merging',
+  RECONCILING = 'reconciling',
+  VALIDATING = 'validating',
+  COMMITTING = 'committing',
+  UPDATING_REF = 'updating_ref',
+  COMPLETED = 'completed',
+  CONFLICTED = 'conflicted',
+  FAILED = 'failed',
+  CANCELLED = 'cancelled',
+  CLEANUP_PENDING = 'cleanup_pending',
+}
+
 export enum WorkspaceLineageStatus {
   ACTIVE = 'active',
   PROMOTING = 'promoting',

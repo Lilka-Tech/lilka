@@ -1,12 +1,13 @@
 import { type CSSProperties, useCallback, useMemo, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel';
-import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
+import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useCoworkChangeReview } from '@/client/lilka/features/code/hooks/useCoworkChangeReview';
 import type { ProjectFileConflict, ProjectFileOverlayEntry, ProjectScopeSummary } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
 import { formatScopePanelTitle } from '@/client/lilka/features/code/utils/coworkPendingScopes';
+import { useWorkspaceRootEvents } from '@/client/lilka/features/projects/hooks/useWorkspaceRootEvents';
+import { trpc } from '@/client/lilka/service';
 import type { FileChangeStatus } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
 
 const panelHostStyle: CSSProperties = {
@@ -110,22 +111,35 @@ function statusLabel(status: FileChangeStatus): string {
 }
 
 export interface CoworkChangesPanelProps {
+  projectId: string;
   pendingScopes: ProjectScopeSummary[];
   conflicts: ProjectFileConflict[];
   overlayEntries: ProjectFileOverlayEntry[];
 }
 
-export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }: CoworkChangesPanelProps) {
+export function CoworkChangesPanel({ projectId, pendingScopes, conflicts, overlayEntries }: CoworkChangesPanelProps) {
+  useWorkspaceRootEvents(projectId);
   const cowork = useCoworkWorkspace();
   const { openFile } = useEditor();
   const [expandedScopeIds, setExpandedScopeIds] = useState<Set<string>>(() => new Set());
-  const { comments, handleIntegrate, integratingScopeId, integrationNotice, clearIntegrationNotice } = useCoworkChangeReview(pendingScopes);
+  const roots = trpc.workspaceLineageRouter.queryWorkspaceRoots.useQuery({ projectId }, { refetchInterval: 10_000 }).data ?? [];
+  const reconciliationsQuery = trpc.workspaceLineageRouter.queryWorkspaceReconciliations.useQuery({ projectId }, { refetchInterval: 2_000 });
+  const reconciliations = reconciliationsQuery.data ?? [];
+  const retryConflict = trpc.workspaceLineageRouter.retryWorkspaceConflict.useMutation({ onSuccess: () => reconciliationsQuery.refetch() });
+  const [selectedRootId, setSelectedRootId] = useState<string>('all');
+  const visibleScopes = useMemo(
+    () => (selectedRootId === 'all' ? pendingScopes : pendingScopes.filter((scope) => scope.workspaceRootId === selectedRootId)),
+    [pendingScopes, selectedRootId],
+  );
+  const visibleScopeIds = useMemo(() => new Set(visibleScopes.map((scope) => scope.id)), [visibleScopes]);
+  const visibleOverlayEntries = useMemo(() => overlayEntries.filter((entry) => visibleScopeIds.has(entry.scopeId)), [overlayEntries, visibleScopeIds]);
+  const { comments, integrationNotice, clearIntegrationNotice } = useCoworkChangeReview(pendingScopes);
 
   const conflictPaths = useMemo(() => new Set(conflicts.map((conflict) => conflict.normalizedPath)), [conflicts]);
 
   const filesByScopeId = useMemo(() => {
     const map = new Map<string, ProjectFileOverlayEntry[]>();
-    for (const entry of overlayEntries) {
+    for (const entry of visibleOverlayEntries) {
       const bucket = map.get(entry.scopeId) ?? [];
       bucket.push(entry);
       map.set(entry.scopeId, bucket);
@@ -134,7 +148,7 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
       bucket.sort((left, right) => left.normalizedPath.localeCompare(right.normalizedPath));
     }
     return map;
-  }, [overlayEntries]);
+  }, [visibleOverlayEntries]);
 
   const openChangeFile = useCallback(
     (entry: ProjectFileOverlayEntry) => {
@@ -190,15 +204,56 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
         </div>
       ) : null}
 
+      {reconciliations
+        .filter((item) => item.status !== 'completed')
+        .map((item) => (
+          <div key={item.id} style={conflictBoxStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <strong style={{ fontSize: 11.5 }}>
+                {item.status === 'running'
+                  ? 'Autorresolução em execução'
+                  : item.status === 'pending'
+                    ? 'Autorresolução enfileirada'
+                    : 'Reconciliação bloqueada'}
+              </strong>
+              <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--lk-fg-3)' }}>tentativa {item.attempt}/2</span>
+            </div>
+            {item.error ? <div style={{ marginTop: 5, fontSize: 10.5, color: 'var(--lk-err)' }}>{item.error}</div> : null}
+            {item.status === 'failed' && item.attempt >= 2 ? (
+              <button
+                type="button"
+                className="lk-btn lk-ghost lk-sm"
+                style={{ marginTop: 8 }}
+                onClick={() => retryConflict.mutate({ lineageId: item.lineageId })}
+              >
+                Tentar novamente após resolução manual
+              </button>
+            ) : null}
+          </div>
+        ))}
+
       {/* Alterações por chat/task — top */}
       <div style={sectionHeaderStyle}>
-        <Icon name="GitBranch" size="sm" />
+        <Icon name="Branch" size="sm" />
         <strong style={{ fontSize: 12 }}>Alterações por chat/task</strong>
-        <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--lk-fg-3)' }}>{pendingScopes.length} workspace(s)</span>
+        <select
+          value={selectedRootId}
+          onChange={(event) => setSelectedRootId(event.target.value)}
+          aria-label="Filtrar por branch"
+          style={{ marginLeft: 'auto', maxWidth: 150, border: '1px solid var(--lk-border)', background: 'var(--lk-bg)', color: 'var(--lk-fg)', fontSize: 10.5 }}
+        >
+          <option value="all">Todas as branches</option>
+          {roots.map((root) => (
+            <option key={root.id} value={root.id}>
+              {root.branch}
+            </option>
+          ))}
+        </select>
+        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{visibleScopes.length} workspace(s)</span>
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-        {pendingScopes.length === 0 ? (
+        {visibleScopes.length === 0 ? (
           <ChangesPanel
             changes={[]}
             isLoading={false}
@@ -211,7 +266,7 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
             emptyDescription="Quando um agente alterar arquivos, a lista aparecerá aqui agrupada por chat ou task. Clique em um arquivo para revisar o diff no editor principal."
           />
         ) : (
-          pendingScopes.map((scope) => {
+          visibleScopes.map((scope) => {
             const expanded = expandedScopeIds.has(scope.id) || cowork.activeScopeId === scope.id;
             const scopeFiles = filesByScopeId.get(scope.id) ?? [];
             const fileCount = scopeFiles.length || scope.fileCount || 0;
@@ -219,7 +274,11 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
               <div key={scope.id} style={scopeCardStyle}>
                 <div style={{ display: 'flex', alignItems: 'stretch', gap: 8, paddingRight: 8 }}>
                   <button type="button" style={scopeHeaderButtonStyle} onClick={() => toggleScope(scope.id)}>
-                    <Icon name="ChevR" size="sm" style={{ width: 10, height: 10, color: 'var(--lk-fg-4)', transform: expanded ? 'rotate(90deg)' : undefined }} />
+                    <Icon
+                      name="ChevR"
+                      size="sm"
+                      style={{ width: 10, height: 10, color: 'var(--lk-fg-4)', transform: expanded ? 'rotate(90deg)' : undefined }}
+                    />
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: 'block', fontSize: 12, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {formatScopePanelTitle(scope)}
@@ -229,25 +288,12 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
                       </span>
                     </span>
                   </button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={integratingScopeId === scope.id}
-                    title={
-                      scope.pendingFeedback
-                        ? 'Há comentários de review pendentes; a integração pode ser rejeitada até resolvê-los.'
-                        : integratingScopeId === scope.id
-                          ? 'Integrando…'
-                          : 'Integrar ao código original'
-                    }
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      handleIntegrate(scope.id);
-                    }}
-                    style={{ alignSelf: 'center', flexShrink: 0, opacity: integratingScopeId && integratingScopeId !== scope.id ? 0.55 : 1 }}
+                  <span
+                    style={{ alignSelf: 'center', flexShrink: 0, fontSize: 10.5, color: 'var(--lk-fg-3)' }}
+                    title="A integração ocorre automaticamente ao final de cada atuação."
                   >
-                    {integratingScopeId === scope.id ? 'Integrando…' : 'Integrar'}
-                  </Button>
+                    Automático
+                  </span>
                 </div>
                 {expanded ? (
                   <div style={fileListStyle}>
@@ -300,12 +346,24 @@ export function CoworkChangesPanel({ pendingScopes, conflicts, overlayEntries }:
             <strong style={{ fontSize: 12 }}>Conflitos entre workspaces</strong>
           </div>
           <div style={{ padding: '0 12px 8px', fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
-            Dois chats tocaram o mesmo caminho em workspaces separados. Isso é overlap entre chats, não conflito com o repositório original — você ainda pode integrar cada chat. Abra o diff comparativo e use "Usar esta versão" para alinhar os workspaces antes de integrar.
+            Dois chats tocaram o mesmo caminho em workspaces separados. Isso é overlap entre chats, não conflito com o repositório original — você ainda pode
+            integrar cada chat. Abra o diff comparativo e use "Usar esta versão" para alinhar os workspaces antes de integrar.
           </div>
           {conflicts.map((conflict) => (
             <div key={conflict.normalizedPath} style={conflictBoxStyle}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
-                <div style={{ flex: 1, minWidth: 0, fontSize: 11.5, fontWeight: 650, fontFamily: 'var(--lk-ff-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    fontSize: 11.5,
+                    fontWeight: 650,
+                    fontFamily: 'var(--lk-ff-mono)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   {conflict.normalizedPath}
                 </div>
                 <span style={{ flexShrink: 0, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{conflict.entries.length} versões</span>

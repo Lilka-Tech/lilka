@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import {
-  buildTaskIntegrationIndex,
   buildSpawnedTaskGroups,
+  buildTaskIntegrationIndex,
   groupCanIntegrateFromKanban,
   INTEGRATED_KANBAN_COLUMN_STEP_ID,
   resolveSpawnRootTaskId,
@@ -47,9 +47,7 @@ describe('taskIntegration kanban helpers', () => {
   });
 
   it('allows integrate for completed tasks even when the scope has no file changes', () => {
-    const index = buildTaskIntegrationIndex([
-      makeScope({ status: 'failed', changedFiles: [], fileCount: 0, workspacePath: null }),
-    ]);
+    const index = buildTaskIntegrationIndex([makeScope({ status: 'failed', changedFiles: [], fileCount: 0, workspacePath: null })]);
     const info = index.get('task-1');
     expect(info?.canIntegrate).toBe(true);
     expect(taskCanIntegrateFromKanban(makeTask(), info)).toBe(true);

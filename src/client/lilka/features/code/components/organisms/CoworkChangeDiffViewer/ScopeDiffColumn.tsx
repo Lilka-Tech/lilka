@@ -1,13 +1,8 @@
 import { type CSSProperties, useMemo } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import {
-  ChangesPanel,
-  type CommentKey,
-  type CommentsMap,
-  type ReviewCommentContext,
-} from '@/client/lilka/features/chat/components/ChangesPanel';
-import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
+import { ChangesPanel, type CommentKey, type CommentsMap, type ReviewCommentContext } from '@/client/lilka/features/chat/components/ChangesPanel';
 import { changeMatchesPath } from '@/client/lilka/features/code/utils/matchChangePath';
+import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { trpc } from '@/client/lilka/service';
 
 const columnShellStyle: CSSProperties = {

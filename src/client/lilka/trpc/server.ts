@@ -29,7 +29,7 @@ import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversa
 import { QueryExecutionTraceInputSchema, ExecutionTraceDetailResponseSchema, ListExecutionRunsInputSchema, ExecutionRunsSchema, ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ListExecutionEventsInputSchema, ExecutionEventsPageSchema, ExportExecutionEventsInputSchema, ExecutionEventsExportSchema } from "../../../server/lilka/execution-traces/inbound/routers/../dtos/execution-trace.dto";
 import { ListDirectorySchema, DirectoryListingResponseSchema, ReadFileSchema, FilesystemResponseSchema, GetFileStatSchema, SearchFilesSchema, FilesystemListResponseSchema, DiffFilesSchema, WriteFileSchema, WriteFileBinarySchema, DeleteFileSchema, CreateDirectorySchema, DeleteDirectorySchema, MovePathSchema, CopyPathSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
-import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, ProjectGitOverviewInputSchema, ProjectGitOverviewResponseSchema, ProjectGitScopedInputSchema, RepositoryBranchesResponseSchema, StageFileInputSchema, StageResponseSchema, UnstageFileInputSchema, UnstageResponseSchema, CheckoutRepositoryBranchInputSchema, GitCommandResponseSchema, CreateRepositoryBranchInputSchema, PullRepositoryInputSchema, PushRepositoryInputSchema, CommitRepositoryInputSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
+import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, ProjectGitOverviewInputSchema, ProjectGitOverviewResponseSchema, ProjectGitScopedInputSchema, RepositoryBranchesResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
 import { QueryLabsSchema, LabListResponseSchema, QueryLabByIdSchema, LabDetailResponseSchema, CreateLabSchema, LabResponseSchema, UpdateLabSchema, DeleteLabSchema, QuerySourcesSchema, SourceListResponseSchema, AddSourceSchema, SourceResponseSchema, RemoveSourceSchema, ProcessSourceSchema, SearchKnowledgeSchema, ChunkListResponseSchema, QueryNotesSchema, NoteListResponseSchema, CreateNoteSchema, NoteResponseSchema, UpdateNoteSchema, DeleteNoteSchema, QueryArtifactsSchema, ArtifactListResponseSchema, CreateArtifactSchema, ArtifactResponseSchema, DeleteArtifactSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
@@ -56,7 +56,7 @@ import { ToolGroupListResponseSchema, QueryToolGroupBySlugInput, ToolGroupRespon
 import { QueryCapabilityCatalogInput, CapabilityCatalogResponseSchema } from "@/server/lilka/tools/inbound/dtos/capability-catalog.dto";
 import { QueryTriggersInput, TriggerListResponseSchema, QueryTriggerByIdInput, TriggerResponseSchema, QueryValidateCronInput, ValidateCronResponseSchema, MutationCreateTriggerInput, MutationUpdateTriggerInput, MutationDeleteTriggerInput, DeleteTriggerResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
 import { QueryUserSettingsSchema, UserSettingsResponseSchema, UpdateUserSettingsSchema, AddModelPreferenceSchema, ModelPreferenceResponseSchema, RemoveModelPreferenceSchema, RemoveModelPreferenceResponseSchema, QueryModelPreferencesSchema, ModelPreferenceListResponseSchema, SaveRemotePreferencesSchema } from "@/server/lilka/user-settings/inbound/dtos/user-settings.dto";
-import { QueryTaskBundlePromotionInput, TaskBundlePromotionSchema, QueryRevisionByTaskInput, RevisionWithLineageSchema, LineageMutationInput, WorkspaceSessionsOutput, ReviewRevisionInput, TaskRevisionSchema, PromoteRevisionInput, PromoteRevisionOutput, WorkspaceLineageSchema, SetPendingFeedbackInput, CleanupLineageOutput } from "../../../server/lilka/workspace-lineages/inbound/routers/../dtos/workspace-lineage.dto";
+import { SubscribeWorkspaceRootEventsInput, WorkspaceRootEventOutput, ConversationWorkspaceSegmentInput, ConversationWorkspaceSegmentsOutput, ContinueConversationWorkspaceInput, WorkspaceLineageSchema, QueryWorkspaceReconciliationsInput, WorkspaceReconciliationsOutput, QueryWorkspaceRootsInput, WorkspaceRootsOutput, CreateFeatureRootInput, WorkspaceRootSchema, WorkspaceRootMutationInput, QueryWorkspaceRootPromotionsInput, WorkspaceRootPromotionsOutput, WorkspaceRootPromotionSchema, WorkspaceRootPromotionMutationInput, CompleteWorkspaceRootPromotionInput, LineageMutationInput, WorkspaceOperationOutput, QueryTaskBundlePromotionInput, TaskBundlePromotionSchema, QueryRevisionByTaskInput, RevisionWithLineageSchema, WorkspaceSessionsOutput, ReviewRevisionInput, TaskRevisionSchema, SetPendingFeedbackInput, CleanupLineageOutput } from "../../../server/lilka/workspace-lineages/inbound/routers/../dtos/workspace-lineage.dto";
 
 const appRouter = t.router({
   acpRouter: t.router({
@@ -315,9 +315,6 @@ const appRouter = t.router({
       .input(SetChangeScopePendingFeedbackSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deferIntegration: publicProcedure
-      .input(ChangeScopeActionSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    integrateNow: publicProcedure
       .input(ChangeScopeActionSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     adoptWorkspaceFileVersion: publicProcedure
@@ -614,35 +611,7 @@ const appRouter = t.router({
     queryRepositoryBranches: publicProcedure
       .input(ProjectGitScopedInputSchema)
       .output(RepositoryBranchesResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    stageFile: publicProcedure
-      .input(StageFileInputSchema)
-      .output(StageResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    unstageFile: publicProcedure
-      .input(UnstageFileInputSchema)
-      .output(UnstageResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    checkoutRepositoryBranch: publicProcedure
-      .input(CheckoutRepositoryBranchInputSchema)
-      .output(GitCommandResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createRepositoryBranch: publicProcedure
-      .input(CreateRepositoryBranchInputSchema)
-      .output(GitCommandResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    pullRepository: publicProcedure
-      .input(PullRepositoryInputSchema)
-      .output(GitCommandResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    pushRepository: publicProcedure
-      .input(PushRepositoryInputSchema)
-      .output(GitCommandResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    commitRepository: publicProcedure
-      .input(CommitRepositoryInputSchema)
-      .output(GitCommandResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   improvementRouter: t.router({
     queryProposals: publicProcedure
@@ -1509,6 +1478,58 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   workspaceLineageRouter: t.router({
+    subscribeWorkspaceRootEvents: publicProcedure
+      .input(SubscribeWorkspaceRootEventsInput)
+      .output(WorkspaceRootEventOutput)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryConversationWorkspaceSegments: publicProcedure
+      .input(ConversationWorkspaceSegmentInput)
+      .output(ConversationWorkspaceSegmentsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    continueConversationInWorkspaceRoot: publicProcedure
+      .input(ContinueConversationWorkspaceInput)
+      .output(WorkspaceLineageSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryWorkspaceReconciliations: publicProcedure
+      .input(QueryWorkspaceReconciliationsInput)
+      .output(WorkspaceReconciliationsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryWorkspaceRoots: publicProcedure
+      .input(QueryWorkspaceRootsInput)
+      .output(WorkspaceRootsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createFeatureWorkspaceRoot: publicProcedure
+      .input(CreateFeatureRootInput)
+      .output(WorkspaceRootSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    publishWorkspaceRoot: publicProcedure
+      .input(WorkspaceRootMutationInput)
+      .output(WorkspaceRootSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    closeWorkspaceRoot: publicProcedure
+      .input(WorkspaceRootMutationInput)
+      .output(WorkspaceRootSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryWorkspaceRootPromotions: publicProcedure
+      .input(QueryWorkspaceRootPromotionsInput)
+      .output(WorkspaceRootPromotionsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    promoteWorkspaceRoot: publicProcedure
+      .input(WorkspaceRootMutationInput)
+      .output(WorkspaceRootPromotionSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    retryWorkspaceRootPromotion: publicProcedure
+      .input(WorkspaceRootPromotionMutationInput)
+      .output(WorkspaceRootPromotionSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    completeWorkspaceRootPromotion: publicProcedure
+      .input(CompleteWorkspaceRootPromotionInput)
+      .output(WorkspaceRootPromotionSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    retryWorkspaceConflict: publicProcedure
+      .input(LineageMutationInput)
+      .output(WorkspaceOperationOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryTaskBundlePromotion: publicProcedure
       .input(QueryTaskBundlePromotionInput)
       .output(TaskBundlePromotionSchema.nullable())
@@ -1524,14 +1545,6 @@ const appRouter = t.router({
     reviewRevision: publicProcedure
       .input(ReviewRevisionInput)
       .output(TaskRevisionSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    promoteRevision: publicProcedure
-      .input(PromoteRevisionInput)
-      .output(PromoteRevisionOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    integrateWorkspaceNow: publicProcedure
-      .input(LineageMutationInput)
-      .output(PromoteRevisionOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deferWorkspacePromotion: publicProcedure
       .input(LineageMutationInput)

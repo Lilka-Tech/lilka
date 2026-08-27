@@ -13,6 +13,8 @@ const MANIFEST_VERSION = 1 as const;
 export interface CompositeWorkspaceMemberInput {
   repositoryPath: string;
   repositoryRelativePath?: string;
+  baseSha?: string;
+  checkpointPath?: string;
 }
 
 export interface CompositeWorkspaceMember {
@@ -63,7 +65,7 @@ export class CompositeWorkspaceProvisionerService {
         if (resolve(projectRoot, repositoryRelativePath) !== repositoryPath) {
           throw new Error(`Repository relative path "${repositoryRelativePath}" does not resolve to ${repositoryPath}.`);
         }
-        return { repositoryPath, repositoryRelativePath };
+        return { repositoryPath, repositoryRelativePath, baseSha: member.baseSha, checkpointPath: member.checkpointPath };
       }),
     );
     this.assertIndependentMembers(normalized);
@@ -85,10 +87,51 @@ export class CompositeWorkspaceProvisionerService {
     return true;
   }
 
+  /**
+   * Moves one member of an existing composite conversation to another product
+   * root. Other repositories keep their current worktrees and baselines.
+   */
+  async replaceMemberBase(input: {
+    bundleId: string;
+    repositoryPath: string;
+    baseSha: string;
+    previousDestinationBranch: string;
+  }): Promise<CompositeWorkspaceMember> {
+    const root = join(this.workspacesRoot, input.bundleId);
+    const manifestPath = join(root, COMPOSITE_WORKSPACE_MANIFEST);
+    return this.gitQueue.runExclusiveMany([`bundle:${input.bundleId}`, `repository:${input.repositoryPath}`], async () => {
+      const manifest = await this.readManifest(manifestPath);
+      if (!manifest || manifest.bundleId !== input.bundleId) throw new Error(`Composite workspace ${input.bundleId} is unavailable.`);
+      const member = manifest.repositories.find((candidate) => candidate.repositoryPath === input.repositoryPath);
+      if (!member) throw new Error(`Repository ${input.repositoryPath} is not a member of composite workspace ${input.bundleId}.`);
+      if (!(await this.git.removeCleanWorktree(member.repositoryPath, member.worktreePath))) {
+        throw new Error('The selected repository worktree has local changes and cannot switch roots before they are integrated.');
+      }
+      const removedBranch = await this.git.removeMergedTechnicalBranch(member.repositoryPath, member.branch, input.previousDestinationBranch);
+      if (!removedBranch) {
+        await this.git.createManagedWorktree(member.repositoryPath, member.worktreePath, member.branch, member.baseSha);
+        throw new Error(`Managed branch ${member.branch} is not fully integrated and was preserved.`);
+      }
+      try {
+        await this.git.createManagedWorktree(member.repositoryPath, member.worktreePath, member.branch, input.baseSha);
+      } catch (error) {
+        await this.git.createManagedWorktree(member.repositoryPath, member.worktreePath, member.branch, member.baseSha).catch(() => undefined);
+        throw error;
+      }
+      const replacement = { ...member, baseSha: input.baseSha };
+      const updated = {
+        ...manifest,
+        repositories: manifest.repositories.map((candidate) => (candidate.repositoryPath === member.repositoryPath ? replacement : candidate)),
+      };
+      await this.writeManifest(manifestPath, updated);
+      return replacement;
+    });
+  }
+
   private async provisionLocked(
     bundleId: string,
     projectRoot: string,
-    repositories: Array<{ repositoryPath: string; repositoryRelativePath: string }>,
+    repositories: Array<{ repositoryPath: string; repositoryRelativePath: string; baseSha?: string; checkpointPath?: string }>,
   ): Promise<CompositeWorkspaceProvisionResult> {
     const root = join(this.workspacesRoot, bundleId);
     const manifestPath = join(root, COMPOSITE_WORKSPACE_MANIFEST);
@@ -105,8 +148,8 @@ export class CompositeWorkspaceProvisionerService {
     const created: CompositeWorkspaceMember[] = [];
     try {
       for (const repository of repositories) {
-        const baseSha = await this.git.resolveCommit(repository.repositoryPath);
-        const checkpointSha = await this.git.createSafeCheckpoint(repository.repositoryPath, baseSha);
+        const baseSha = repository.baseSha ?? (await this.git.resolveCommit(repository.repositoryPath));
+        const checkpointSha = await this.git.createSafeCheckpoint(repository.checkpointPath ?? repository.repositoryPath, baseSha);
         const worktreePath = repository.repositoryRelativePath === '.' ? root : join(root, repository.repositoryRelativePath);
         const branch = this.branchName(bundleId);
         const prepared = { ...repository, worktreePath, branch, baseSha: checkpointSha };
@@ -150,7 +193,7 @@ export class CompositeWorkspaceProvisionerService {
     manifestPath: string,
     bundleId: string,
     projectRoot: string,
-    repositories: Array<{ repositoryPath: string; repositoryRelativePath: string }>,
+    repositories: Array<{ repositoryPath: string; repositoryRelativePath: string; baseSha?: string; checkpointPath?: string }>,
     manifest: CompositeWorkspaceManifest,
   ): Promise<CompositeWorkspaceProvisionResult> {
     if (manifest.version !== MANIFEST_VERSION || manifest.bundleId !== bundleId || manifest.projectRoot !== projectRoot) {
@@ -185,8 +228,8 @@ export class CompositeWorkspaceProvisionerService {
     const created: CompositeWorkspaceMember[] = [];
     try {
       for (const repository of additions) {
-        const baseSha = await this.git.resolveCommit(repository.repositoryPath);
-        const checkpointSha = await this.git.createSafeCheckpoint(repository.repositoryPath, baseSha);
+        const baseSha = repository.baseSha ?? (await this.git.resolveCommit(repository.repositoryPath));
+        const checkpointSha = await this.git.createSafeCheckpoint(repository.checkpointPath ?? repository.repositoryPath, baseSha);
         const worktreePath = join(root, repository.repositoryRelativePath);
         const branch = this.branchName(bundleId);
         const prepared = { ...repository, worktreePath, branch, baseSha: checkpointSha };

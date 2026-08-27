@@ -1,123 +1,58 @@
-import { type CSSProperties, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button } from '@/client/lilka/components/atoms/Button';
+import type { CSSProperties } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { useProjectFileOverlay } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
 
-const tableStyle: CSSProperties = {
-  width: '100%',
-  borderCollapse: 'collapse',
-  fontSize: 12,
-};
-
-const thStyle: CSSProperties = {
-  textAlign: 'left',
-  padding: '10px 12px',
-  borderBottom: '1px solid var(--lk-border)',
-  color: 'var(--lk-fg-3)',
-  fontWeight: 650,
-};
-
-const tdStyle: CSSProperties = {
-  padding: '10px 12px',
-  borderBottom: '1px solid var(--lk-border)',
-  verticalAlign: 'top',
-};
+const cell: CSSProperties = { padding: '9px 12px', borderBottom: '1px solid var(--lk-border)', textAlign: 'left' };
 
 export function HarnessWorkspacesContent() {
   const { projectId } = useActiveProject();
-  const navigate = useNavigate();
-  const projectQuery = trpc.projectRouter.queryProjectById.useQuery(
-    { id: projectId ?? '00000000-0000-0000-0000-000000000000' },
-    { enabled: Boolean(projectId) },
+  const roots = trpc.workspaceLineageRouter.queryWorkspaceRoots.useQuery(
+    { projectId: projectId ?? '00000000-0000-0000-0000-000000000000' },
+    { enabled: Boolean(projectId), refetchInterval: 10_000 },
   );
-  const projectRoot = projectQuery.data?.localFolderPath ?? '';
-  const overlay = useProjectFileOverlay(projectId, projectRoot, Boolean(projectId && projectRoot));
-  const integrateScope = trpc.changeScopeRouter.integrateNow.useMutation({
-    onSuccess: () => void overlay.refetch(),
-  });
-
-  const rows = useMemo(() => overlay.allPendingScopes, [overlay.allPendingScopes]);
-
   if (!projectId) return null;
-
-  if (!projectRoot) {
+  if (!roots.data?.length && !roots.isLoading)
     return (
       <EmptyState
-        icon="Folder"
-        title="Projeto sem pasta local"
-        description="Configure a pasta local do projeto para listar workspaces pendentes de integração."
+        icon="Branch"
+        title="Raízes gerenciadas automaticamente"
+        description="A primeira conversa ou task cria a raiz da branch. Cada atuação é integrada e sincronizada pelo Lilka, sem toggles ou integração manual."
         density="inline"
       />
     );
-  }
-
-  if (rows.length === 0 && !overlay.isLoading) {
-    return (
-      <EmptyState
-        icon="GitBranch"
-        title="Nenhum workspace pendente"
-        description="Quando agentes alterarem arquivos no Cowork, os workspaces aparecerão aqui até você integrá-los manualmente."
-        density="inline"
-      />
-    );
-  }
-
   return (
     <div style={{ padding: '0 4px 12px', overflow: 'auto' }}>
-      <table style={tableStyle}>
+      <p style={{ color: 'var(--lk-fg-3)', fontSize: 12, margin: '0 0 12px' }}>
+        Integração automática ativa. Worktrees de trabalho permanecem isoladas para preservar autoria; publicação e retenção são controladas por raiz.
+      </p>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
         <thead>
           <tr>
-            <th style={thStyle}>Origem</th>
-            <th style={thStyle}>Arquivos</th>
-            <th style={thStyle}>Status</th>
-            <th style={thStyle}>Conflitos</th>
-            <th style={thStyle}>Ações</th>
+            <th style={cell}>Branch</th>
+            <th style={cell}>Tipo</th>
+            <th style={cell}>Sync</th>
+            <th style={cell}>HEAD</th>
+            <th style={cell}>Publicação</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((scope) => {
-            const fileCount = overlay.overlayEntries.filter((entry) => entry.scopeId === scope.id).length || scope.fileCount;
-            const conflictCount = overlay.conflicts.filter((conflict) => conflict.entries.some((entry) => entry.scopeId === scope.id)).length;
-            const ownerKind = scope.owner.kind === 'agency_task' ? 'Task' : 'Chat';
-            return (
-              <tr key={scope.id}>
-                <td style={tdStyle}>
-                  <strong style={{ display: 'block', color: 'var(--lk-fg)' }}>{scope.label}</strong>
-                  <span style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>{ownerKind}</span>
-                </td>
-                <td style={tdStyle}>{fileCount}</td>
-                <td style={tdStyle}>{scope.status}</td>
-                <td style={tdStyle}>{conflictCount > 0 ? `${conflictCount} path(s)` : '—'}</td>
-                <td style={tdStyle}>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        const params = new URLSearchParams({ scopeId: scope.id });
-                        if (scope.owner.kind === 'agency_task') params.set('taskId', scope.owner.taskId);
-                        if (scope.owner.kind === 'agent_run') params.set('conversationId', scope.owner.conversationId);
-                        navigate(`/projects/${projectId}/code?${params.toString()}`);
-                      }}
-                    >
-                      Abrir no Cowork
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={scope.pendingFeedback || integrateScope.isPending}
-                      onClick={() => integrateScope.mutate({ scopeId: scope.id })}
-                    >
-                      Integrar
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
+          {roots.data?.map((root) => (
+            <tr key={root.id}>
+              <td style={cell}>
+                <strong>{root.branch}</strong>
+              </td>
+              <td style={cell}>{root.kind === 'physical_checkout' ? 'Checkout físico' : 'Worktree original'}</td>
+              <td style={cell}>
+                {root.status}
+                {root.syncError ? ` · ${root.syncError}` : ''}
+              </td>
+              <td style={cell}>
+                <code>{root.headSha.slice(0, 8)}</code>
+              </td>
+              <td style={cell}>{root.publishedAt ? new Date(root.publishedAt).toLocaleString() : 'Não publicada nesta sessão'}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

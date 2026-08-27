@@ -98,7 +98,7 @@ test.describe('Code Chat: Panel UI', () => {
 
     await expect(codeChatPanel(page)).not.toBeVisible({ timeout: 5000 });
     // Reopening now happens exclusively via the top-bar toggle (no in-panel rail).
-    await expect(page.getByRole('button', { name: 'Mostrar chat do Cowork' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mostrar painel do Cowork' })).toBeVisible();
   });
 
   test('multiple file attachments can be added and removed individually', async ({ page }) => {

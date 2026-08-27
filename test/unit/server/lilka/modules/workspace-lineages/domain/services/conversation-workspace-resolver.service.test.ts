@@ -79,6 +79,7 @@ describe('ConversationWorkspaceResolverService', () => {
       { findOne: async () => ({ id: 'project-1', localFolderPath: '/repo' }) } as any,
       { findById: async () => lineage, update: async (_id: string, update: any) => Object.assign(lineage, update) } as any,
       {
+        canonicalRepositoryPath: async () => '/repo',
         isRegisteredWorktree: async () => false,
         registeredWorktreeBranchForPath: async () => null,
         createConversationWorktree: async (_repo: string, _conversation: string, sha: string) => {
@@ -112,6 +113,7 @@ describe('ConversationWorkspaceResolverService', () => {
         update: async (_id: string, update: any) => Object.assign(lineage, update),
       } as any,
       {
+        canonicalRepositoryPath: async () => '/repo',
         resolveCommit: async () => 'new-destination-head',
         createConversationWorktree: async () => ({ path: '/home/test/.lilka/workspaces/conversation-1', branch: 'lilka/conversation-conversa' }),
       } as any,

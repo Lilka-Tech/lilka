@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import type { ProjectFileOverlayEntry } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import {
   buildConflictEditTargets,
   buildSingleScopeCompareTargets,
   resolvePathConflictViewMode,
   versionsStillConflict,
 } from '@/client/lilka/features/code/utils/pathConflictState';
+import type { ProjectFileOverlayEntry } from '@/client/lilka/features/code/utils/projectFileOverlay';
 
 const projectRoot = '/Users/dev/project';
 

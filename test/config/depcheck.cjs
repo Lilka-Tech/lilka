@@ -2,6 +2,7 @@ module.exports = {
   ignores: [
     // Bun runtime/test specifier; provided by Bun, not package.json.
     'bun:test',
+    'bun',
 
     // TypeScript path aliases from tsconfig.json. Depcheck does not resolve them
     // in this Bun/NodeNext workspace and reports them as missing packages.
