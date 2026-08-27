@@ -67,7 +67,7 @@ export class CallbackWorkerService implements OnApplicationBootstrap, OnApplicat
       `INSERT INTO cloud_callback_delivery (id, "tenantId", "runId", "endpointId", "targetUrl", status, attempts, "availableAt")
        SELECT gen_random_uuid(), r."tenantId", r.id, e.id, e.callback->>'url', 'pending', 0, now()
          FROM cloud_run r
-         JOIN cloud_webhook_delivery d ON d.id = r.trigger->>'sourceId'
+         JOIN cloud_webhook_delivery d ON d.id::text = r.trigger->>'sourceId'
          JOIN cloud_webhook_endpoint e ON e.id = d."endpointId"
         WHERE r.status IN ('succeeded','failed','cancelled','timed_out') AND e.callback IS NOT NULL AND e.callback->>'url' IS NOT NULL
        ON CONFLICT ("runId", "targetUrl") DO NOTHING`,

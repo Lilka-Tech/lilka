@@ -53,7 +53,13 @@ export class StripeEventService {
     try {
       const parsed = this.parse(event.payload);
       if (parsed.type.startsWith('customer.subscription.')) {
-        if (!parsed.tenantId) throw new Error('Stripe subscription event is missing tenant_id metadata');
+        // Stripe's dashboard/CLI fixtures and subscriptions created outside Lilka do
+        // not carry our tenant binding. They are valid signed events, but they do
+        // not belong to this control plane and must not be retried forever.
+        if (!parsed.tenantId) {
+          await this.billing.markProviderEvent(event.providerEventId, 'processed');
+          return;
+        }
         await this.billing.upsertProviderSubscription({ tenantId: parsed.tenantId, providerSubscriptionId: String(parsed.object.id), planCode: 'pro', status: this.mapStatus(String(parsed.object.status)), providerCreatedAt: parsed.createdAt, periodEnd: parsed.object.current_period_end ? new Date(Number(parsed.object.current_period_end) * 1000) : null });
       }
       await this.billing.markProviderEvent(event.providerEventId, 'processed');
