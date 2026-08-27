@@ -1,79 +1,105 @@
-import { ArrowRight, Bot, Check, Code2, FolderTree, GitBranch, Layers3, Network, RefreshCw, ScanSearch, ShieldCheck, Workflow, Wrench } from 'lucide-react';
+import {
+  ArrowRight,
+  Bot,
+  Check,
+  Cloud,
+  Code2,
+  Download,
+  FolderTree,
+  GitBranch,
+  Layers3,
+  LockKeyhole,
+  Network,
+  RefreshCw,
+  ScanSearch,
+  ShieldCheck,
+  Workflow,
+  Wrench,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
 import { getWebsiteConfig } from './config';
 
 const officialLogo = '/images/lilka-logo.png';
+const legalVersion = '27 de agosto de 2026';
 
 export function App() {
-  const { lilkaAppUrl } = getWebsiteConfig();
-
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  const { lilkaDownloadUrl } = getWebsiteConfig();
+  if (path === '/privacy') return <LegalPage kind="privacy" />;
+  if (path === '/retention') return <LegalPage kind="retention" />;
+  if (path === '/terms') return <LegalPage kind="terms" />;
   return (
     <div className="site-shell">
-      <Header lilkaAppUrl={lilkaAppUrl} />
+      <Header downloadUrl={lilkaDownloadUrl} />
       <main>
-        <Hero lilkaAppUrl={lilkaAppUrl} />
+        <Hero downloadUrl={lilkaDownloadUrl} />
+        <ProductOverview />
         <Agents />
         <Agencies />
         <Cowork />
         <Harness />
         <Marketplace />
-        <Closing lilkaAppUrl={lilkaAppUrl} />
+        <Pricing downloadUrl={lilkaDownloadUrl} />
+        <Trust />
+        <Closing downloadUrl={lilkaDownloadUrl} />
       </main>
       <Footer />
     </div>
   );
 }
 
-function Header({ lilkaAppUrl }: { lilkaAppUrl: string }) {
+function Header({ downloadUrl }: { downloadUrl: string }) {
   return (
     <header className="site-header">
-      <nav className="page-width nav-content" aria-label="Navegacao principal">
-        <a className="brand" href="#inicio" aria-label="Lilka, inicio">
+      <nav className="page-width nav-content" aria-label="Navegação principal">
+        <a className="brand" href="/#inicio" aria-label="Lilka, início">
           <img className="brand-mark" src={officialLogo} alt="" />
           <span>Lilka</span>
         </a>
         <div className="nav-links">
-          <a href="#agentes">Agentes</a>
-          <a href="#agencias">Agencias</a>
-          <a href="#harness">Harness</a>
+          <a href="#produto">Produto</a>
+          <a href="#agencias">Agências</a>
           <a href="#marketplace">Marketplace</a>
+          <a href="#planos">Planos</a>
         </div>
-        <a className="button button-small" href={lilkaAppUrl}>
-          Abrir Lilka <ArrowRight size={16} />
+        <a className="button button-small" href={downloadUrl}>
+          <Download size={16} /> Baixar para macOS
         </a>
       </nav>
     </header>
   );
 }
 
-function Hero({ lilkaAppUrl }: { lilkaAppUrl: string }) {
+function Hero({ downloadUrl }: { downloadUrl: string }) {
   return (
     <section id="inicio" className="hero page-width">
       <div className="hero-copy">
         <p className="eyebrow">
-          <span /> Harness compartilhado para equipes
+          <span /> O workspace para construir com agentes
         </p>
-        <h1>Crie agentes que voce consegue explicar.</h1>
+        <h1>Agentes de IA que trabalham dentro do seu projeto.</h1>
         <p className="hero-lede">
-          Lilka deixa cada capacidade visivel. Voce define tools, skills, MCPs, memoria e permissoes; organiza agentes em agencias; e compartilha o harness que
-          faz o projeto evoluir.
+          Crie agentes, combine-os em agências e acompanhe cada etapa. Tools, skills, MCPs, memória e permissões permanecem explícitos — do primeiro prompt à
+          entrega.
         </p>
         <div className="hero-actions">
-          <a className="button" href={lilkaAppUrl}>
-            Abrir o Lilka <ArrowRight size={18} />
+          <a className="button" href={downloadUrl}>
+            <Download size={18} /> Baixar Lilka para Mac
           </a>
-          <a className="text-link" href="#agentes">
-            Ver como funciona <ArrowRight size={16} />
+          <a className="text-link" href="#produto">
+            Conhecer o produto <ArrowRight size={16} />
           </a>
         </div>
+        <p className="download-note">Beta para Macs com Apple Silicon · gratuito · aproximadamente 202 MB</p>
         <div className="hero-proof">
           <span>
-            <Check size={15} /> Capacidades explicitas
+            <Check size={15} /> Execução observável
           </span>
           <span>
-            <Check size={15} /> Execucao observavel
+            <Check size={15} /> Contexto por projeto
           </span>
           <span>
-            <Check size={15} /> Contexto compartilhado
+            <Check size={15} /> Controle local
           </span>
         </div>
       </div>
@@ -81,17 +107,45 @@ function Hero({ lilkaAppUrl }: { lilkaAppUrl: string }) {
         <div className="hero-flow">
           <FlowNode index="01" icon={<Bot size={19} />} title="Agente" detail="tools, skills, MCPs" />
           <FlowConnector />
-          <FlowNode index="02" icon={<Workflow size={19} />} title="Agencia" detail="loops, gates, retries" />
+          <FlowNode index="02" icon={<Workflow size={19} />} title="Agência" detail="gates, loops, retries" />
           <FlowConnector />
-          <FlowNode index="03" icon={<Layers3 size={19} />} title="Harness" detail="memoria e equipe" />
+          <FlowNode index="03" icon={<Layers3 size={19} />} title="Harness" detail="memória e equipe" />
         </div>
-        <ScreenshotFrame src="/images/lilka-agents.png" alt="Tela real do Workshop do Lilka para configurar um agente" priority />
+        <ScreenshotFrame src="/images/lilka-agents.png" alt="Workshop do Lilka configurando um agente" priority />
       </div>
     </section>
   );
 }
 
-function FlowNode({ index, icon, title, detail }: { index: string; icon: React.ReactNode; title: string; detail: string }) {
+function ProductOverview() {
+  return (
+    <section id="produto" className="product-strip">
+      <div className="page-width product-grid">
+        <ProductCard icon={<Bot />} title="Agentes" text="Defina instruções, modelo, tools, skills e memória em um contrato visível." />
+        <ProductCard icon={<Workflow />} title="Agências" text="Distribua etapas, quality gates e retries entre agentes especializados." />
+        <ProductCard icon={<Code2 />} title="Cowork" text="Trabalhe com arquivos, código, chat e execução dentro do mesmo projeto." />
+        <ProductCard icon={<Cloud />} title="Cloud" text="Prepare deployments e webhooks; execução cloud está entrando em beta privado." badge="Em breve" />
+      </div>
+    </section>
+  );
+}
+
+function ProductCard({ icon, title, text, badge }: { icon: ReactNode; title: string; text: string; badge?: string }) {
+  return (
+    <article className="product-card">
+      <i>{icon}</i>
+      <div>
+        <h3>
+          {title}
+          {badge && <span className="status-badge">{badge}</span>}
+        </h3>
+        <p>{text}</p>
+      </div>
+    </article>
+  );
+}
+
+function FlowNode({ index, icon, title, detail }: { index: string; icon: ReactNode; title: string; detail: string }) {
   return (
     <div className="flow-node">
       <span>{index}</span>
@@ -103,7 +157,6 @@ function FlowNode({ index, icon, title, detail }: { index: string; icon: React.R
     </div>
   );
 }
-
 function FlowConnector() {
   return (
     <div className="flow-connector" aria-hidden="true">
@@ -111,12 +164,11 @@ function FlowConnector() {
     </div>
   );
 }
-
 function ScreenshotFrame({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
   return (
     <figure className={`screenshot-frame${priority ? ' screenshot-frame-hero' : ''}`}>
       <img src={src} alt={alt} />
-      <figcaption>Captura real do Lilka em execucao local</figcaption>
+      <figcaption>Interface real do Lilka Desktop</figcaption>
     </figure>
   );
 }
@@ -129,38 +181,26 @@ function Agents() {
           <p className="eyebrow">01. Agentes</p>
           <h2>Monte a capacidade antes de delegar o trabalho.</h2>
         </div>
-        <p>Um agente Lilka nao e uma caixa-preta. Seu modelo, instrucoes e o acesso a cada tool, skill, MCP e memoria ficam declarados no mesmo lugar.</p>
+        <p>O agente Lilka não é uma caixa-preta. Modelo, instruções e acesso a cada tool, skill, MCP e memória ficam declarados no mesmo lugar.</p>
       </div>
       <div className="page-width agents-layout">
-        <ScreenshotFrame src="/images/lilka-agents.png" alt="Configuracao de agentes no Workshop do Lilka" />
+        <ScreenshotFrame src="/images/lilka-agents.png" alt="Configuração de agentes no Workshop do Lilka" />
         <div className="capability-list">
-          <Capability
-            icon={<Wrench size={18} />}
-            title="Tools no momento certo"
-            text="Disponibilize somente as acoes que o agente precisa para cumprir sua parte do trabalho."
-          />
+          <Capability icon={<Wrench size={18} />} title="Tools no momento certo" text="Disponibilize somente as ações necessárias para cada trabalho." />
           <Capability
             icon={<ScanSearch size={18} />}
-            title="Skills e MCPs gerenciaveis"
-            text="Conecte conhecimento e integracoes de forma visivel, revisavel e reaproveitavel."
+            title="Skills e MCPs gerenciáveis"
+            text="Conecte conhecimento e integrações de forma revisável e reaproveitável."
           />
-          <Capability
-            icon={<ShieldCheck size={18} />}
-            title="Permissoes sem ambiguidade"
-            text="Deixe claro o que o agente le, escreve, executa e compartilha em cada projeto."
-          />
-          <Capability
-            icon={<GitBranch size={18} />}
-            title="Uso rastreavel"
-            text="Veja onde o agente entra, quais agencias dependem dele e como ele esta sendo executado."
-          />
+          <Capability icon={<ShieldCheck size={18} />} title="Permissões explícitas" text="Veja o que o agente lê, escreve, executa e compartilha." />
+          <Capability icon={<GitBranch size={18} />} title="Uso rastreável" text="Acompanhe dependências e execuções sem perder a origem da mudança." />
         </div>
       </div>
     </section>
   );
 }
 
-function Capability({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+function Capability({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
   return (
     <article className="capability">
       <i>{icon}</i>
@@ -177,9 +217,9 @@ function Agencies() {
     <section id="agencias" className="section agencies-section">
       <div className="page-width agencies-layout">
         <div className="agencies-copy">
-          <p className="eyebrow">02. Agencias</p>
-          <h2>Transforme agentes em uma operacao que continua sem voce.</h2>
-          <p>Uma agencia estrutura a pipeline: decide quem faz cada etapa, como a qualidade e verificada e quando o fluxo precisa tentar de novo.</p>
+          <p className="eyebrow">02. Agências</p>
+          <h2>Transforme agentes em uma operação coordenada.</h2>
+          <p>Uma agência define quem faz cada etapa, como a qualidade é verificada e quando o fluxo deve tentar novamente.</p>
           <div className="agency-features">
             <span>
               <RefreshCw size={16} /> Loops e retries
@@ -188,21 +228,21 @@ function Agencies() {
               <ShieldCheck size={16} /> Quality gates
             </span>
             <span>
-              <Network size={16} /> Subagencias
+              <Network size={16} /> Subagências
             </span>
             <span>
               <Layers3 size={16} /> Ramos paralelos
             </span>
           </div>
         </div>
-        <ScreenshotFrame src="/images/lilka-agencies.png" alt="Kanban de uma agencia no Workshop do Lilka" />
+        <ScreenshotFrame src="/images/lilka-agencies.png" alt="Kanban de uma agência no Lilka" />
       </div>
       <div className="page-width execution-line">
         <span>Contexto</span>
         <b />
-        <span>Implementacao</span>
+        <span>Implementação</span>
         <b />
-        <span>Validacao</span>
+        <span>Validação</span>
         <b />
         <span>Entrega</span>
       </div>
@@ -218,14 +258,11 @@ function Cowork() {
           <p className="eyebrow">03. Cowork</p>
           <h2>Guie a IA dentro do projeto e veja o trabalho acontecer.</h2>
         </div>
-        <p>
-          Cowork une explorador de arquivos, editor, visualizador e agente. O contexto nao some em uma conversa: voce acompanha as mudancas no mesmo espaco onde
-          elas acontecem.
-        </p>
+        <p>Cowork reúne arquivos, editor, visualizador e agente. O contexto acompanha as mudanças no mesmo espaço onde elas acontecem.</p>
       </div>
       <div className="page-width cowork-surface">
         <aside>
-          <p>CALEUL</p>
+          <p>PROJETO</p>
           <strong>
             <FolderTree size={15} /> app
           </strong>
@@ -244,8 +281,7 @@ function Cowork() {
           <pre>
             <code>
               <em>const</em> agency = createAgency({'{'}
-              <mark>qualityGate</mark>: validateChange, retry: {'{'} maxAttempts: 2 {'}'}, agents: [planner, builder, reviewer]
-              {'}'});
+              <mark>qualityGate</mark>: validateChange, retry: {'{'} maxAttempts: 2 {'}'}, agents: [planner, builder, reviewer]{'}'});
             </code>
           </pre>
           <div className="editor-status">
@@ -261,7 +297,7 @@ function Cowork() {
             <strong>Build Agent</strong>
             <small>Executando</small>
           </div>
-          <p>Analisei o escopo e atualizei o fluxo. A validacao esta pronta para rodar.</p>
+          <p>Analisei o escopo e atualizei o fluxo. A validação está pronta.</p>
           <span className="agent-action">
             <Check size={14} /> 3 arquivos alterados
           </span>
@@ -278,20 +314,20 @@ function Harness() {
   return (
     <section id="harness" className="section harness-section">
       <div className="page-width harness-layout">
-        <ScreenshotFrame src="/images/lilka-harness.png" alt="Tela real do Harness de um projeto no Lilka" />
+        <ScreenshotFrame src="/images/lilka-harness.png" alt="Harness de projeto no Lilka" />
         <div>
           <p className="eyebrow">04. Harness do projeto</p>
-          <h2>O que sua equipe aprende deixa de morar em repositorios isolados.</h2>
-          <p>O Harness conecta os recursos que importam ao projeto: agentes, agencias, chats, memorias de projeto com MemPalace, gravacoes e gatilhos.</p>
+          <h2>O aprendizado da equipe permanece com o projeto.</h2>
+          <p>O Harness conecta agentes, agências, chats, memória, gravações e gatilhos ao contexto certo.</p>
           <ul className="harness-list">
             <li>
-              <Check size={17} /> Um escopo claro para cada projeto
+              <Check size={17} /> Escopo claro para cada projeto
             </li>
             <li>
-              <Check size={17} /> Memoria de equipe injetada no contexto certo
+              <Check size={17} /> Memória injetada no contexto correto
             </li>
             <li>
-              <Check size={17} /> Componentes que evoluem junto com o trabalho
+              <Check size={17} /> Componentes que evoluem com o trabalho
             </li>
           </ul>
         </div>
@@ -299,43 +335,146 @@ function Harness() {
     </section>
   );
 }
-
 function Marketplace() {
   return (
     <section id="marketplace" className="section marketplace-section">
       <div className="page-width marketplace-layout">
         <div>
           <p className="eyebrow">05. Marketplace</p>
-          <h2>Explore o harness que outras pessoas ja colocaram para funcionar.</h2>
-          <p>
-            Encontre agentes, agencias e skills para partir de uma base concreta. Instale, adapte ao seu projeto e compartilhe de volta o que sua equipe
-            aprendeu.
-          </p>
-          <a className="text-link" href="#inicio">
-            Voltar ao inicio <ArrowRight size={16} />
-          </a>
+          <h2>Comece com agentes, agências e skills que já funcionam.</h2>
+          <p>Instale pacotes gratuitos, adapte-os ao projeto e publique seu próprio trabalho. Pacotes pagos e remuneração de criadores estão em preparação.</p>
+          <span className="coming-line">Marketplace pago · em breve</span>
         </div>
-        <ScreenshotFrame src="/images/lilka-marketplace.png" alt="Marketplace real do Lilka" />
+        <ScreenshotFrame src="/images/lilka-marketplace.png" alt="Marketplace do Lilka" />
       </div>
     </section>
   );
 }
 
-function Closing({ lilkaAppUrl }: { lilkaAppUrl: string }) {
+const plans = [
+  {
+    name: 'Local',
+    price: 'Grátis',
+    description: 'Para construir e executar no seu próprio computador.',
+    features: ['Agentes e agências locais', 'Projetos, Cowork e Harness', 'Marketplace gratuito', 'Suas próprias chaves de IA'],
+    cta: 'Baixar agora',
+    active: true,
+  },
+  {
+    name: 'Cloud Pro',
+    price: 'R$ 149/mês',
+    description: 'Para executar automações confiáveis na nuvem Lilka.',
+    features: ['Tudo do plano Local', 'Deployments cloud', 'Webhooks por tenant', 'Runs, logs e artefatos'],
+    cta: 'Em breve',
+    active: false,
+  },
+  {
+    name: 'Teams',
+    price: 'Sob consulta',
+    description: 'Para equipes que precisam de governança e suporte.',
+    features: ['Tudo do Cloud Pro', 'Organizações e RBAC', 'Retenção configurável', 'Onboarding e suporte'],
+    cta: 'Beta privado',
+    active: false,
+  },
+];
+
+function Pricing({ downloadUrl }: { downloadUrl: string }) {
+  return (
+    <section id="planos" className="section pricing-section">
+      <div className="page-width pricing-heading">
+        <p className="eyebrow">Planos</p>
+        <h2>Comece local. Leve para a nuvem quando estiver pronto.</h2>
+        <p>A compra ainda não está habilitada. Preços e limites cloud poderão mudar antes do lançamento comercial.</p>
+      </div>
+      <div className="page-width pricing-grid">
+        {plans.map((plan) => (
+          <article className={`price-card${plan.name === 'Cloud Pro' ? ' featured' : ''}`} key={plan.name}>
+            <div>
+              <span className="plan-name">{plan.name}</span>
+              {plan.name === 'Cloud Pro' && <span className="status-badge">Planejado</span>}
+            </div>
+            <strong className="price">{plan.price}</strong>
+            <p>{plan.description}</p>
+            <ul>
+              {plan.features.map((feature) => (
+                <li key={feature}>
+                  <Check size={15} /> {feature}
+                </li>
+              ))}
+            </ul>
+            {plan.active ? (
+              <a className="button" href={downloadUrl}>
+                <Download size={16} /> {plan.cta}
+              </a>
+            ) : (
+              <button type="button" className="button button-muted" disabled>
+                {plan.cta}
+              </button>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Trust() {
+  return (
+    <section className="trust-section">
+      <div className="page-width trust-grid">
+        <div>
+          <p className="eyebrow">Confiança e transparência</p>
+          <h2>Controle antes da escala.</h2>
+          <p>
+            Execução cloud pública de código não confiável continuará bloqueada até existir isolamento aprovado. No beta, somente workloads confiáveis e
+            autorizados poderão executar.
+          </p>
+        </div>
+        <div className="trust-links">
+          <a href="/privacy">
+            <LockKeyhole size={18} />
+            <span>
+              <strong>Privacidade</strong>
+              <small>Como tratamos dados e telemetria</small>
+            </span>
+            <ArrowRight size={17} />
+          </a>
+          <a href="/retention">
+            <RefreshCw size={18} />
+            <span>
+              <strong>Retenção de dados</strong>
+              <small>Prazos, exportação e exclusão</small>
+            </span>
+            <ArrowRight size={17} />
+          </a>
+          <a href="/terms">
+            <ShieldCheck size={18} />
+            <span>
+              <strong>Termos de uso</strong>
+              <small>Regras do Desktop, Cloud e Marketplace</small>
+            </span>
+            <ArrowRight size={17} />
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Closing({ downloadUrl }: { downloadUrl: string }) {
   return (
     <section className="closing">
       <div className="page-width closing-inner">
         <img src={officialLogo} alt="" />
         <p className="eyebrow">Lilka para equipes que constroem com IA</p>
-        <h2>Um harness explicito para agentes que realmente trabalham no seu projeto.</h2>
-        <a className="button" href={lilkaAppUrl}>
-          Abrir Lilka <ArrowRight size={18} />
+        <h2>Construa localmente hoje. Prepare sua operação para a nuvem.</h2>
+        <a className="button" href={downloadUrl}>
+          <Download size={18} /> Baixar Lilka
         </a>
       </div>
     </section>
   );
 }
-
 function Footer() {
   return (
     <footer className="footer">
@@ -344,9 +483,237 @@ function Footer() {
           <img className="brand-mark" src={officialLogo} alt="" />
           <span>Lilka</span>
         </div>
-        <p>Agentes, agencias e harness compartilhado.</p>
-        <span>Feito para trabalho real.</span>
+        <div className="footer-links">
+          <a href="/privacy">Privacidade</a>
+          <a href="/retention">Retenção</a>
+          <a href="/terms">Termos</a>
+        </div>
+        <span>© 2026 Lilka</span>
       </div>
     </footer>
+  );
+}
+
+type LegalKind = 'privacy' | 'retention' | 'terms';
+const legalContent: Record<LegalKind, { eyebrow: string; title: string; intro: string; sections: Array<{ title: string; body: ReactNode }> }> = {
+  privacy: {
+    eyebrow: 'Política de privacidade',
+    title: 'Privacidade no Lilka',
+    intro: 'Esta política explica quais dados o Lilka trata, para quais finalidades e quais controles oferecemos.',
+    sections: [
+      {
+        title: '1. Escopo',
+        body: (
+          <p>
+            Aplica-se ao site, Lilka Desktop, serviços cloud, webhooks e marketplace. Integrações de terceiros também seguem as políticas dos respectivos
+            provedores.
+          </p>
+        ),
+      },
+      {
+        title: '2. Dados tratados',
+        body: (
+          <>
+            <p>
+              Podemos tratar dados de conta e organização, configurações de agentes, metadados de projetos, eventos de execução, logs técnicos, uso, cobrança e
+              suporte.
+            </p>
+            <p>
+              Prompts, entradas, artefatos e credenciais BYOK são tratados apenas conforme necessário para executar a funcionalidade solicitada. Segredos não
+              devem ser gravados em logs.
+            </p>
+          </>
+        ),
+      },
+      {
+        title: '3. Finalidades',
+        body: (
+          <p>
+            Usamos os dados para autenticar usuários, executar e proteger o serviço, medir quotas, processar pagamentos, diagnosticar falhas, prevenir abuso,
+            prestar suporte e cumprir obrigações legais.
+          </p>
+        ),
+      },
+      {
+        title: '4. Compartilhamento',
+        body: (
+          <p>
+            Dados podem ser enviados a provedores escolhidos pelo usuário e a fornecedores essenciais de infraestrutura, armazenamento, observabilidade e
+            pagamentos. Não vendemos dados pessoais.
+          </p>
+        ),
+      },
+      {
+        title: '5. Segurança',
+        body: (
+          <p>
+            Aplicamos segregação por tenant, acesso mínimo, criptografia de segredos, trilhas de auditoria e controles de rede. O usuário continua responsável
+            pelas permissões concedidas aos seus agentes e integrações.
+          </p>
+        ),
+      },
+      {
+        title: '6. Direitos e contato',
+        body: (
+          <p>
+            Você pode solicitar acesso, correção, exportação ou exclusão conforme a legislação aplicável. Envie a solicitação para{' '}
+            <a href="mailto:contato@lilka.tech">contato@lilka.tech</a>.
+          </p>
+        ),
+      },
+    ],
+  },
+  retention: {
+    eyebrow: 'Política de retenção',
+    title: 'Retenção e exclusão de dados',
+    intro: 'Mantemos dados pelo tempo necessário para operar o produto, cumprir contratos e atender obrigações legais.',
+    sections: [
+      {
+        title: '1. Dados locais',
+        body: (
+          <p>
+            Projetos e configurações armazenados apenas no Lilka Desktop permanecem no dispositivo e são controlados pelo usuário. A remoção do aplicativo não
+            garante a remoção automática das pastas de projeto.
+          </p>
+        ),
+      },
+      {
+        title: '2. Dados cloud',
+        body: (
+          <p>
+            Runs, eventos, logs e artefatos seguem o prazo configurado pelo plano e pelo tenant. Durante o beta, o prazo padrão pretendido é de até 30 dias para
+            logs e artefatos operacionais, salvo obrigação legal ou configuração diferente.
+          </p>
+        ),
+      },
+      {
+        title: '3. Conta, cobrança e auditoria',
+        body: (
+          <p>
+            Registros financeiros, antifraude, consentimento e auditoria podem permanecer por períodos maiores para cumprimento legal, defesa de direitos e
+            integridade contábil.
+          </p>
+        ),
+      },
+      {
+        title: '4. Exclusão e legal hold',
+        body: (
+          <p>
+            Solicitações de exclusão entram em fluxo verificável. Uma retenção legal pode suspender temporariamente a eliminação de registros específicos.
+            Backups expiram conforme seu ciclo próprio.
+          </p>
+        ),
+      },
+      {
+        title: '5. Exportação',
+        body: (
+          <p>
+            Antes de excluir um tenant, o responsável deve exportar os dados que deseja preservar. Solicitações podem ser enviadas para{' '}
+            <a href="mailto:contato@lilka.tech">contato@lilka.tech</a>.
+          </p>
+        ),
+      },
+    ],
+  },
+  terms: {
+    eyebrow: 'Termos de uso',
+    title: 'Termos do Lilka',
+    intro: 'Ao usar o Lilka, você concorda com estes termos. Durante o beta, recursos, limites e preços podem mudar antes do lançamento comercial.',
+    sections: [
+      {
+        title: '1. Conta e autorização',
+        body: (
+          <p>
+            Você deve fornecer informações corretas, proteger suas credenciais e usar somente projetos, dados, sistemas e integrações para os quais possui
+            autorização.
+          </p>
+        ),
+      },
+      {
+        title: '2. Agentes e resultados',
+        body: (
+          <p>
+            Agentes podem produzir resultados incorretos ou executar ações indesejadas. Você é responsável por revisar permissões, saídas e ações de impacto
+            antes de utilizá-las em produção.
+          </p>
+        ),
+      },
+      {
+        title: '3. Uso aceitável',
+        body: (
+          <p>
+            É proibido usar o Lilka para invasão, malware, fraude, violação de direitos, coleta indevida de dados, evasão de controles ou atividade ilegal.
+            Podemos suspender workloads que representem risco.
+          </p>
+        ),
+      },
+      {
+        title: '4. Cloud e BYOK',
+        body: (
+          <p>
+            O uso cloud depende do plano, quotas e disponibilidade. Chaves de provedores de IA pertencem ao usuário; custos desses provedores não estão
+            incluídos, salvo indicação expressa.
+          </p>
+        ),
+      },
+      {
+        title: '5. Marketplace',
+        body: (
+          <p>
+            Criadores devem possuir direitos sobre o que publicam. Licença do pacote, assinatura cloud e taxas de marketplace são independentes. Compras pagas e
+            payouts ainda não estão disponíveis nesta versão.
+          </p>
+        ),
+      },
+      {
+        title: '6. Disponibilidade',
+        body: (
+          <p>
+            O beta é fornecido para avaliação, sem garantia de disponibilidade contínua. Na extensão permitida por lei, a responsabilidade do Lilka fica
+            limitada aos valores pagos pelo serviço no período aplicável.
+          </p>
+        ),
+      },
+      {
+        title: '7. Alterações e contato',
+        body: (
+          <p>
+            Podemos atualizar estes termos com aviso e nova data de vigência. Dúvidas podem ser enviadas para{' '}
+            <a href="mailto:contato@lilka.tech">contato@lilka.tech</a>.
+          </p>
+        ),
+      },
+    ],
+  },
+};
+
+function LegalPage({ kind }: { kind: LegalKind }) {
+  const document = legalContent[kind];
+  return (
+    <div className="legal-shell">
+      <header className="legal-header">
+        <a className="brand" href="/">
+          <img className="brand-mark" src={officialLogo} alt="" />
+          <span>Lilka</span>
+        </a>
+        <a className="text-link" href="/">
+          Voltar ao site <ArrowRight size={16} />
+        </a>
+      </header>
+      <main className="legal-main">
+        <p className="eyebrow">{document.eyebrow}</p>
+        <h1>{document.title}</h1>
+        <p className="legal-intro">{document.intro}</p>
+        <p className="legal-date">Versão inicial · vigente a partir de {legalVersion}</p>
+        <aside>Este documento é uma versão pública inicial do beta e será revisado antes do lançamento comercial e da expansão regional.</aside>
+        {document.sections.map((section) => (
+          <section key={section.title}>
+            <h2>{section.title}</h2>
+            {section.body}
+          </section>
+        ))}
+      </main>
+      <Footer />
+    </div>
   );
 }
