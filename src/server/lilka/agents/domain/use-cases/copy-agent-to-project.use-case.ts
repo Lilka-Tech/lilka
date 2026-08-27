@@ -86,7 +86,8 @@ export class CopyAgentToProjectUseCase {
         frequencyPenalty: source.frequencyPenalty,
         reasoningEffort: source.reasoningEffort,
         contextStrategy: source.contextStrategy,
-        knowledgeLabIds: source.knowledgeLabIds,
+        // Knowledge is project-owned. A copy never carries bindings across the project boundary.
+        knowledgeLabIds: [],
         scopeType: AgentScopeType.PROJECT,
         scopeProjectId: targetProjectId,
         ...(source.model ? { model: { id: source.model.id } } : {}),

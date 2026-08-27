@@ -1,0 +1,11 @@
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { TenantRepository } from '../../../tenancy/domain/repositories/tenant.repository';
+import { BillingRepository } from '../repositories/billing.repository';
+
+export type PaidCapability = 'cloud_runs' | 'webhooks';
+@Injectable()
+export class EntitlementPolicy {
+  constructor(private billing: BillingRepository, private tenants: TenantRepository) {}
+  async effective(tenantId: string) { const tenant = await this.tenants.findTenant(tenantId); if (!tenant || tenant.status !== 'active') return { capabilities: [] as string[], limits: { webhookEndpoints: 0, monthlyTriggers: 0, concurrentRuns: 0, monthlyComputeMs: 0, monthlyBudgetCents: 0 } }; const plan = await this.billing.currentPlan(tenantId); return { plan: plan.code, capabilities: plan.capabilities, limits: plan.limits }; }
+  async require(tenantId: string, capability: PaidCapability) { const entitlement = await this.effective(tenantId); if (!entitlement.capabilities.includes(capability)) throw new ForbiddenException(`The ${capability} capability requires an active paid plan`); return entitlement; }
+}

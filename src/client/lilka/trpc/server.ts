@@ -32,7 +32,7 @@ import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, Filesystem
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, ProjectGitOverviewInputSchema, ProjectGitOverviewResponseSchema, ProjectGitScopedInputSchema, RepositoryBranchesResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
-import { QueryLabsSchema, LabListResponseSchema, QueryLabByIdSchema, LabDetailResponseSchema, CreateLabSchema, LabResponseSchema, UpdateLabSchema, DeleteLabSchema, QuerySourcesSchema, SourceListResponseSchema, AddSourceSchema, SourceResponseSchema, RemoveSourceSchema, ProcessSourceSchema, SearchKnowledgeSchema, ChunkListResponseSchema, QueryNotesSchema, NoteListResponseSchema, CreateNoteSchema, NoteResponseSchema, UpdateNoteSchema, DeleteNoteSchema, QueryArtifactsSchema, ArtifactListResponseSchema, CreateArtifactSchema, ArtifactResponseSchema, DeleteArtifactSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
+import { QueryLabsSchema, LabListResponseSchema, QueryLabByIdSchema, LabDetailResponseSchema, CreateLabSchema, LabResponseSchema, UpdateLabSchema, DeleteLabSchema, QuerySourcesSchema, SourceListResponseSchema, AddSourceSchema, SourceResponseSchema, RemoveSourceSchema, ProcessSourceSchema, KnowledgePageInputSchema, SourceVersionPageResponseSchema, IngestionJobPageResponseSchema, SearchKnowledgeSchema, ChunkListResponseSchema, RetrieveKnowledgeSchema, RetrieveKnowledgeResponseSchema, QueryNotesSchema, NoteListResponseSchema, CreateNoteSchema, NoteResponseSchema, UpdateNoteSchema, DeleteNoteSchema, QueryArtifactsSchema, ArtifactListResponseSchema, CreateArtifactSchema, ArtifactResponseSchema, UpdateArtifactSchema, DeleteArtifactSchema, IncorporateDerivedSchema, IncorporateDerivedResponseSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, QueryMemoryProfilesSchema, MemoryProfileListResponseSchema, UpsertMemoryProfileSchema, MemoryProfileResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema, RetryProjectMemoryExtractionSchema, RetryProjectMemoryExtractionResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
@@ -774,9 +774,21 @@ const appRouter = t.router({
       .input(ProcessSourceSchema)
       .output(SourceResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    querySourceVersions: publicProcedure
+      .input(KnowledgePageInputSchema)
+      .output(SourceVersionPageResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryIngestionJobs: publicProcedure
+      .input(KnowledgePageInputSchema)
+      .output(IngestionJobPageResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     searchKnowledge: publicProcedure
       .input(SearchKnowledgeSchema)
       .output(ChunkListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    retrieveKnowledge: publicProcedure
+      .input(RetrieveKnowledgeSchema)
+      .output(RetrieveKnowledgeResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryNotes: publicProcedure
       .input(QueryNotesSchema)
@@ -802,9 +814,17 @@ const appRouter = t.router({
       .input(CreateArtifactSchema)
       .output(ArtifactResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateArtifact: publicProcedure
+      .input(UpdateArtifactSchema)
+      .output(ArtifactResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteArtifact: publicProcedure
       .input(DeleteArtifactSchema)
       .output(ArtifactResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    incorporateDerived: publicProcedure
+      .input(IncorporateDerivedSchema)
+      .output(IncorporateDerivedResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   lspRouter: t.router({

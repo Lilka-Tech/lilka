@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserAccountsModule } from '../users/user-accounts.module';
+import { TenancyModule } from '../tenancy/tenancy.module';
 import { AuthSessionEntity } from './domain/entities/auth-session.entity';
 import { AuthSessionRepository } from './domain/repositories/auth-session.repository';
 import { ApiAccessTokenService } from './domain/services/api-access-token.service';
@@ -12,7 +13,7 @@ import { AuthRouter } from './inbound/routers/auth.router';
 import { TypeOrmAuthSessionRepository } from './outbound/adapters/typeorm-auth-session.repository';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AuthSessionEntity]), UserAccountsModule],
+  imports: [TypeOrmModule.forFeature([AuthSessionEntity]), UserAccountsModule, TenancyModule],
   providers: [
     AuthRouter,
     GoogleIdTokenVerifierService,

@@ -167,6 +167,16 @@ export class ConnectorService implements OnModuleInit {
     }
   }
 
+  /** Returns executable definitions without exposing the connector credential. */
+  async getToolDefinitionsForConnector(id: string) {
+    const connector = await this.repo.findById(id);
+    if (!connector || connector.status !== 'connected') throw new Error('Connector is unavailable or disconnected');
+    const provider = this.registry.get(connector.providerSlug);
+    if (!provider) throw new Error(`Provider ${connector.providerSlug} is unavailable`);
+    const accessToken = await this.getAccessToken(connector);
+    return provider.getToolDefinitions({ connectorId: connector.id, accessToken, providerConfig: connector.providerConfig });
+  }
+
   private async registerToolsForConnector(connector: ConnectorEntity): Promise<void> {
     if (!this.toolRegistry) return;
 

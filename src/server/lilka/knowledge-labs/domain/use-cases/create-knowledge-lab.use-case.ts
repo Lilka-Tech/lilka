@@ -6,7 +6,7 @@ import { KnowledgeLabRepository } from '../repositories/knowledge-lab.repository
 export interface CreateKnowledgeLabInput {
   name: string;
   description?: string | null;
-  projectId?: UUID | null;
+  projectId: UUID;
   tags?: string[];
 }
 
@@ -23,7 +23,7 @@ export class CreateKnowledgeLabUseCase {
     const lab = await this.labRepository.create({
       name: input.name,
       description: input.description ?? null,
-      projectId: input.projectId ?? null,
+      projectId: input.projectId,
       tags: input.tags ?? [],
       status: 'active',
     });

@@ -6,6 +6,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
+import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -26,6 +27,7 @@ export class CreateAgentUseCase {
     @Optional()
     @Inject(ProjectLinkContract)
     private readonly projectLink?: ProjectLinkContract,
+    @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
   ) {}
 
   async execute(data: AgentMutationData): Promise<AgentEntity> {
@@ -41,6 +43,8 @@ export class CreateAgentUseCase {
       ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
     });
 
+    if (data.knowledgeLabIds !== undefined) await this.knowledgeBindings?.replace(agent, data.knowledgeLabIds as UUID[]);
+
     try {
       if (this.projectLink && agent.scopeProjectId) {
         await this.projectLink.linkAgentToProject(agent.scopeProjectId, agent.id as UUID);
@@ -52,7 +56,7 @@ export class CreateAgentUseCase {
     }
 
     this.logger.info(`Agent ${agent.id} created`);
-    return agent;
+    return data.knowledgeLabIds !== undefined && this.knowledgeBindings ? this.agentRepository.findAgentById(agent.id as UUID) : agent;
   }
 
   /**

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ProjectPickerDialog } from '@/client/lilka/components/molecules/ProjectPickerDialog';
@@ -18,7 +19,7 @@ import type { ListingSummary, MarketFilterId, MarketItem, MarketSortId } from '.
 
 // --- Category definitions for Column 1 ---
 
-type MarketCategory = 'discover' | 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme' | 'installed' | 'published';
+type MarketCategory = 'discover' | 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme' | 'installed' | 'published' | 'cloud';
 
 const MARKET_CATEGORIES: ContextNavItem[] = [
   { id: 'discover', label: 'Descobrir', icon: 'Search' },
@@ -29,6 +30,7 @@ const MARKET_CATEGORIES: ContextNavItem[] = [
   { id: 'iconTheme', label: 'Ícones', icon: 'Image' },
   { id: 'installed', label: 'Instalados', icon: 'Check' },
   { id: 'published', label: 'Publicados', icon: 'Globe' },
+  { id: 'cloud', label: 'Cloud', icon: 'Globe' },
 ];
 
 // --- Sort options ---
@@ -46,7 +48,7 @@ function collectMarketplaceIds(records: Array<{ marketplaceId?: unknown }> | und
 }
 
 function categoryToFilter(category: MarketCategory): MarketFilterId {
-  if (category === 'discover' || category === 'installed' || category === 'published') return 'all';
+  if (category === 'discover' || category === 'installed' || category === 'published' || category === 'cloud') return 'all';
   return category;
 }
 
@@ -111,6 +113,7 @@ const downloadAgency: MarketInstallDispatch['downloadAgency'] = async ({ id }) =
 // --- Main layout component ---
 
 export function MarketplaceLayout() {
+  const navigate = useNavigate();
   const [category, setCategory] = useState<MarketCategory>('discover');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useState<MarketSortId>('recent');
@@ -316,6 +319,7 @@ export function MarketplaceLayout() {
       iconTheme: allItems.filter((i) => i.type === 'iconTheme').length,
       installed: allItems.filter((i) => i.installed || i.active).length,
       published: allItems.filter((i) => i.sellerId !== null).length,
+      cloud: 0,
     } as Record<MarketCategory, number>;
   }, [agencyCatalogQuery.data?.entries, iconCatalogQuery.data, localInstallState, skillCatalogQuery.data, themeCatalogQuery.data]);
 
@@ -386,6 +390,7 @@ export function MarketplaceLayout() {
         items={categoriesWithCounts}
         activeId={category}
         onSelect={(id) => {
+          if (id === 'cloud') { navigate('/cloud'); return; }
           setCategory(id as MarketCategory);
           setSelectedId(null);
         }}

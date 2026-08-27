@@ -6,6 +6,9 @@ export class ProjectEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  @Column()
+  tenantId!: string;
+
   @Column({ length: 100 })
   name!: string;
 

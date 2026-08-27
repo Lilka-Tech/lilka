@@ -19,17 +19,17 @@ export class TypeOrmProjectRepository extends ProjectRepository {
     super();
   }
 
-  async findById(id: string): Promise<ProjectEntity | null> {
-    return this.projectRepo.findOne({ where: { id } });
+  async findById(id: string, tenantId?: string): Promise<ProjectEntity | null> {
+    return this.projectRepo.findOne({ where: { id, ...(tenantId ? { tenantId } : {}) } });
   }
 
   async findByOwnerId(ownerId: string): Promise<ProjectEntity[]> {
     return this.projectRepo.find({ where: { ownerId } });
   }
 
-  async findByMemberId(userId: string): Promise<ProjectEntity[]> {
+  async findByMemberId(userId: string, tenantId?: string): Promise<ProjectEntity[]> {
     const members = await this.memberRepo.find({ where: { userId }, relations: ['project'] });
-    return members.map((m) => m.project);
+    return members.map((m) => m.project).filter((project) => !tenantId || project.tenantId === tenantId);
   }
 
   async save(project: Partial<ProjectEntity>): Promise<ProjectEntity> {
@@ -84,7 +84,7 @@ export class TypeOrmProjectRepository extends ProjectRepository {
   }
 
   async findMembers(projectId: string): Promise<ProjectMemberEntity[]> {
-    return this.memberRepo.find({ where: { projectId } });
+    return this.memberRepo.find({ where: { projectId }, relations: ['user'], order: { joinedAt: 'ASC' } });
   }
 
   async updateMemberRole(projectId: string, userId: string, role: 'admin' | 'editor' | 'viewer'): Promise<boolean> {
@@ -119,19 +119,25 @@ export class TypeOrmProjectRepository extends ProjectRepository {
       const inviteRepository = manager.getRepository(ProjectInviteEntity);
       const memberRepository = manager.getRepository(ProjectMemberEntity);
       const projectRepository = manager.getRepository(ProjectEntity);
-      const invite = await inviteRepository
-        .createQueryBuilder('invite')
-        .setLock('pessimistic_write')
-        .where('invite.tokenHash = :tokenHash', { tokenHash })
-        .getOne();
+      const inviteQuery = inviteRepository.createQueryBuilder('invite').where('invite.tokenHash = :tokenHash', { tokenHash });
+      // SQLite serializes writers and does not implement SELECT ... FOR UPDATE.
+      // PostgreSQL still takes a row lock to make concurrent joins deterministic.
+      if (manager.connection.options.type !== 'sqlite') inviteQuery.setLock('pessimistic_write');
+      const invite = await inviteQuery.getOne();
       if (!invite || invite.revokedAt || invite.expiresAt <= now) return { status: 'invalid' as const };
 
       const project = await projectRepository.findOne({ where: { id: invite.projectId } });
       if (!project || project.visibility !== 'shared') return { status: 'invalid' as const };
       const existing = await memberRepository.findOne({ where: { projectId: project.id, userId } });
       if (existing) return { status: 'already-member' as const, project };
-      await memberRepository.save(memberRepository.create({ projectId: project.id, userId, role: invite.role }));
-      return { status: 'joined' as const, project };
+      const inserted = await memberRepository
+        .createQueryBuilder()
+        .insert()
+        .into(ProjectMemberEntity)
+        .values({ projectId: project.id, userId, role: invite.role })
+        .orIgnore()
+        .execute();
+      return inserted.identifiers.length > 0 ? { status: 'joined' as const, project } : { status: 'already-member' as const, project };
     });
   }
 }

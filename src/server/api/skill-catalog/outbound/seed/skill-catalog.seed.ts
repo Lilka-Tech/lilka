@@ -16,6 +16,7 @@ export class SkillCatalogSeed implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    if (process.env.NODE_ENV === 'test' || process.env.LILKA_SKIP_MARKETPLACE_SEEDS === 'true') return;
     this.seedInBackground();
   }
 

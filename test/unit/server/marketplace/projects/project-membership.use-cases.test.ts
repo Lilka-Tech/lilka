@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CreateProjectUseCase } from '@server/api/projects/domain/use-cases/create-project.use-case';
 import {
   CreateProjectInviteUseCase,
@@ -295,12 +295,12 @@ describe('Project membership use-cases', () => {
     expect(receivedHash).toBe(hashProjectInviteToken('a'.repeat(43)));
   });
 
-  it('rejects duplicate invite joins', async () => {
+  it('returns the project for duplicate invite joins so retries are safe', async () => {
     const repository = {
       joinByActiveInvite: async () => ({ status: 'already-member', project: { id: 'project-1' } }),
     } as any;
     const useCase = new JoinProjectByInviteUseCase(logger, repository);
 
-    await expect(useCase.execute('user-2', 'abc')).rejects.toThrow(ConflictException);
+    await expect(useCase.execute('user-2', 'abc')).resolves.toEqual({ id: 'project-1' });
   });
 });

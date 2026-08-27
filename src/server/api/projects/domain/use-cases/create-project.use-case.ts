@@ -12,10 +12,11 @@ export class CreateProjectUseCase {
     private readonly repository: ProjectRepository,
   ) {}
 
-  async execute(ownerId: string, input: CreateProjectCommand): Promise<ProjectEntity> {
+  async execute(ownerId: string, input: CreateProjectCommand, tenantId?: string): Promise<ProjectEntity> {
     this.logger.info(`Creating project name="${input.name}" owner=${ownerId}`);
     const project = await this.repository.createWithOwnerMember(
       {
+        ...(tenantId ? { tenantId } : {}),
         name: input.name,
         emoji: input.emoji ?? null,
         description: input.description ?? null,

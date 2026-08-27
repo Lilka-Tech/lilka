@@ -18,14 +18,14 @@ export class SyncProjectUseCase {
     private readonly repository: ProjectRepository,
   ) {}
 
-  async execute(userId: string, input: SyncProjectCommand): Promise<SyncResult> {
+  async execute(userId: string, input: SyncProjectCommand, tenantId?: string): Promise<SyncResult> {
     this.logger.info(`Syncing project id=${input.id} clientVersion=${input.version}`);
     const snapshotVersion = (input.snapshot as Record<string, unknown>).schemaVersion;
     if (snapshotVersion !== PROJECT_SNAPSHOT_SCHEMA_VERSION) {
       throw new BadRequestException(`Unsupported project snapshot schemaVersion: ${String(snapshotVersion)}`);
     }
 
-    const project = await this.repository.findById(input.id);
+    const project = await this.repository.findById(input.id, tenantId);
     if (!project) throw new NotFoundException('Project not found');
 
     // Check membership

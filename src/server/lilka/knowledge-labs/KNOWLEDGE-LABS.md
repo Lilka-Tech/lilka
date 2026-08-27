@@ -14,9 +14,9 @@ Knowledge Labs and Agents are two separate concepts:
 
 Agents interact with Knowledge Labs exclusively through **workspace tools**, not via tight coupling. The `knowledgeLabIds` field on `AgentEntity` is an optional binding that signals "this agent primarily works with these labs" — useful for context injection and tool scoping in future iterations.
 
-### 2. Project-Scoped by Default
+### 2. Project-Owned
 
-Each Knowledge Lab has an optional `projectId` field. When set, the lab is scoped to a specific project and visible to all agents operating within that project context. When null, the lab is global.
+Every Knowledge Lab has a required `projectId`. Global labs do not exist. Automatic retrieval requires an explicit `AgentKnowledgeLabBinding`; workspace tools remain independently permissioned but must prove the active project and can never cross that boundary.
 
 ### 3. Source → Chunk Pipeline
 
@@ -142,21 +142,21 @@ src/server/lilka/knowledge-labs/
 
 ## Limitations & Next Steps
 
-### Current Limitations
-1. **Search is keyword-based** — no semantic/vector search yet (embedding column exists but unused)
-2. **No automatic re-processing** — sources must be manually processed; no file-watcher integration yet
-3. **No connector integration** — source types `connector` and `repository` are defined but not wired to Lilka's existing `ConnectorsModule`
-4. **No collaborative multi-agent coordination** — agents can share the same lab but have no coordination protocol
-5. **No permission/access control** — all labs are accessible to all agents
+### V2 Runtime Contract
 
-### Planned Evolution
-1. **Embedding generation** — integrate with local AI models for vector embeddings on chunks
-2. **Hybrid search** — combine keyword (BM25-style), semantic (cosine similarity), and entity-based search
-3. **File watcher integration** — auto-mark sources as `stale` when filesystem changes are detected
-4. **Connector sources** — pull content from Notion, Gmail, GitHub connectors automatically
-5. **Knowledge Graph** — use entity/relation chunk types to build explorable knowledge graphs
-6. **Agent context injection** — automatically inject relevant lab knowledge into agent system prompts when `knowledgeLabIds` is configured
-7. **Versioning** — track knowledge evolution over time
-8. **Multi-lab search** — search across multiple labs simultaneously
-9. **Conflict detection** — identify contradictions between sources
-10. **Continuous learning** — re-index on schedule via the existing `SchedulerModule`/`TriggersModule`
+- Sources publish immutable `KnowledgeSourceVersion` rows. A failed replacement never invalidates the previously published version.
+- Durable ingestion jobs have idempotency keys, leases, attempts, progress, retry scheduling, and restart recovery.
+- Text, code, HTML, PDF, DOCX, PPTX, spreadsheets, OCR images, Git worktrees, public URLs, and configured connector read tools share one extraction pipeline.
+- Files and repositories are constrained to the project folder; public URLs block private/local addresses and redirects.
+- Retrieval combines SQLite FTS5/BM25 and optional local Ollama-compatible embeddings. Embedding outages degrade to lexical retrieval.
+- Retrieved material is explicitly untrusted, token-bounded, and cited by source version and chunk.
+- The same generated Knowledge context is supplied to internal chat, task steps, fallback models, and ACP execution.
+- Notes and artifacts remain outside retrieval until explicitly incorporated as a versioned source.
+- File events plus periodic reconciliation keep enabled sources fresh and recover abandoned jobs after restart.
+
+### Operational Configuration
+
+- `LILKA_KNOWLEDGE_V2=false` disables automatic context injection without deleting V2 data.
+- `LILKA_EMBEDDING_BASE_URL` and `LILKA_EMBEDDING_MODEL` select the local embedding endpoint/model.
+- `LILKA_KNOWLEDGE_RECONCILE_MS` controls reconciliation frequency.
+- `LILKA_KNOWLEDGE_MAX_SOURCES_PER_LAB` controls the per-lab source quota.

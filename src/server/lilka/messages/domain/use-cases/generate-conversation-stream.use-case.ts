@@ -48,6 +48,7 @@ import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
+import { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
@@ -86,6 +87,7 @@ export class GenerateConversationStreamUseCase {
     private readonly logger: PinoLogger,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
+    @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
   ) {}
 
   async *execute(input: {
@@ -176,13 +178,18 @@ export class GenerateConversationStreamUseCase {
     let conversationContext: string | undefined;
 
     // Memory context is built for every agent, regardless of backend type.
-    const memoryContext = await this.memoryContext.buildContext({
-      agentId: input.agentId,
-      projectId: conversation.projectId ?? input.projectId ?? null,
-      agencyId: conversation.kind === ConversationKind.AGENCY ? (conversation.targetId ?? null) : null,
-      conversationId,
-      query: input.userPrompt,
-    });
+    const activeProjectId = conversation.projectId ?? input.projectId ?? null;
+    const [memoryOnlyContext, linkedKnowledgeContext] = await Promise.all([
+      this.memoryContext.buildContext({
+        agentId: input.agentId,
+        projectId: activeProjectId,
+        agencyId: conversation.kind === ConversationKind.AGENCY ? (conversation.targetId ?? null) : null,
+        conversationId,
+        query: input.userPrompt,
+      }),
+      this.knowledgeContext?.buildContext({ agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt }) ?? Promise.resolve(''),
+    ]);
+    const memoryContext = [memoryOnlyContext, linkedKnowledgeContext].filter(Boolean).join('\n\n');
 
     // Legacy single-backend preparation. Unified sequences rebuild below for every
     // backend attempt so ACP -> model and differently-sized model fallbacks never
@@ -309,6 +316,7 @@ export class GenerateConversationStreamUseCase {
                 contextSnapshot,
                 { ...input, context: effectiveContext },
                 memoryContext,
+                linkedKnowledgeContext,
                 userMessage.id,
               ),
           });
@@ -335,6 +343,7 @@ export class GenerateConversationStreamUseCase {
                 contextSnapshot,
                 { ...input, context: effectiveContext },
                 memoryContext,
+                linkedKnowledgeContext,
                 userMessage.id,
               ),
           });
@@ -395,6 +404,7 @@ export class GenerateConversationStreamUseCase {
                       contextSnapshot,
                       { ...input, context: effectiveContext },
                       memoryContext,
+                      linkedKnowledgeContext,
                       userMessage.id,
                     ),
                 });
@@ -429,6 +439,7 @@ export class GenerateConversationStreamUseCase {
                       contextSnapshot,
                       { ...input, context: effectiveContext },
                       memoryContext,
+                      linkedKnowledgeContext,
                       userMessage.id,
                     ),
                 });
@@ -716,6 +727,7 @@ export class GenerateConversationStreamUseCase {
     contextSnapshot: Record<string, unknown>,
     input: { attachments?: LocalAttachmentRef[]; uploadedAttachmentParts?: ParsedUserPrompt[]; context?: WorkspaceContext },
     memoryContext: string,
+    knowledgeContext: string,
     userMessageId: string,
   ): Promise<void> {
     if (!traceId || !this.executionTraces) return;
@@ -724,6 +736,7 @@ export class GenerateConversationStreamUseCase {
         ...contextSnapshot,
         canonicalMessageIds: [userMessageId],
         memoryContext,
+        knowledgeContext,
         workspace: input.context ?? null,
         attachments: [...(input.attachments ?? []), ...(input.uploadedAttachmentParts ?? [])],
         timestamp: new Date().toISOString(),

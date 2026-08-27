@@ -1,14 +1,21 @@
+import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { LessThan, type Repository } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
+import { KnowledgeIngestionJobEntity } from '../../domain/entities/knowledge-ingestion-job.entity';
+import { KnowledgeSourceVersionEntity } from '../../domain/entities/knowledge-source-version.entity';
 import { KnowledgeArtifactRepository } from '../../domain/repositories/knowledge-artifact.repository';
 import { KnowledgeNoteRepository } from '../../domain/repositories/knowledge-note.repository';
 import { KnowledgeSourceRepository } from '../../domain/repositories/knowledge-source.repository';
+import { KnowledgeAccessPolicyService } from '../../domain/services/knowledge-access-policy.service';
+import { KnowledgeRetrievalService } from '../../domain/services/knowledge-retrieval.service';
 import { AddKnowledgeSourceUseCase } from '../../domain/use-cases/add-knowledge-source.use-case';
 import { CreateKnowledgeArtifactUseCase } from '../../domain/use-cases/create-knowledge-artifact.use-case';
 import { CreateKnowledgeLabUseCase } from '../../domain/use-cases/create-knowledge-lab.use-case';
 import { CreateKnowledgeNoteUseCase } from '../../domain/use-cases/create-knowledge-note.use-case';
 import { DeleteKnowledgeLabUseCase } from '../../domain/use-cases/delete-knowledge-lab.use-case';
+import { IncorporateDerivedKnowledgeUseCase } from '../../domain/use-cases/incorporate-derived-knowledge.use-case';
 import { ProcessKnowledgeSourceUseCase } from '../../domain/use-cases/process-knowledge-source.use-case';
 import { QueryKnowledgeLabByIdUseCase } from '../../domain/use-cases/query-knowledge-lab-by-id.use-case';
 import { QueryKnowledgeLabsUseCase } from '../../domain/use-cases/query-knowledge-labs.use-case';
@@ -33,6 +40,10 @@ import {
   DeleteArtifactSchema,
   DeleteLabSchema,
   DeleteNoteSchema,
+  IncorporateDerivedResponseSchema,
+  IncorporateDerivedSchema,
+  IngestionJobPageResponseSchema,
+  KnowledgePageInputSchema,
   type LabDetailResponse,
   LabDetailResponseSchema,
   LabListResponseSchema,
@@ -47,16 +58,20 @@ import {
   QueryNotesSchema,
   QuerySourcesSchema,
   RemoveSourceSchema,
+  RetrieveKnowledgeResponseSchema,
+  RetrieveKnowledgeSchema,
   type SearchKnowledgeInput,
   SearchKnowledgeSchema,
   SourceListResponseSchema,
   SourceResponseSchema,
+  SourceVersionPageResponseSchema,
   toArtifactResponse,
   toChunkResponse,
   toLabDetailResponse,
   toLabResponse,
   toNoteResponse,
   toSourceResponse,
+  UpdateArtifactSchema,
   type UpdateLabInput,
   UpdateLabSchema,
   type UpdateNoteInput,
@@ -82,16 +97,24 @@ export class KnowledgeLabsRouter {
     private readonly artifactRepository: KnowledgeArtifactRepository,
     private readonly noteRepository: KnowledgeNoteRepository,
     private readonly sourceRepository: KnowledgeSourceRepository,
+    private readonly incorporateDerivedUseCase: IncorporateDerivedKnowledgeUseCase,
+    private readonly retrievalService: KnowledgeRetrievalService,
+    private readonly accessPolicy: KnowledgeAccessPolicyService,
+    @InjectRepository(KnowledgeSourceVersionEntity)
+    private readonly versionRepository: Repository<KnowledgeSourceVersionEntity>,
+    @InjectRepository(KnowledgeIngestionJobEntity)
+    private readonly jobRepository: Repository<KnowledgeIngestionJobEntity>,
   ) {}
 
   @Query({ input: QueryLabsSchema, output: LabListResponseSchema })
-  async queryLabs(@Input() data?: { projectId?: UUID | null }) {
-    const labs = await this.queryLabsUseCase.execute(data?.projectId ?? null);
+  async queryLabs(@Input() data: { projectId: UUID }) {
+    const labs = await this.queryLabsUseCase.execute(data.projectId);
     return labs.map(toLabResponse);
   }
 
   @Query({ input: QueryLabByIdSchema, output: LabDetailResponseSchema })
-  async queryLabById(@Input() data: { id: UUID }): Promise<LabDetailResponse> {
+  async queryLabById(@Input() data: { id: UUID; projectId: UUID }): Promise<LabDetailResponse> {
+    await this.accessPolicy.assertLabInProject(data.id, data.projectId);
     const lab = await this.queryLabByIdUseCase.execute(data.id);
     return toLabDetailResponse(lab);
   }
@@ -104,92 +127,204 @@ export class KnowledgeLabsRouter {
 
   @Mutation({ input: UpdateLabSchema, output: LabResponseSchema })
   async updateLab(@Input() data: UpdateLabInput) {
-    const { id, ...rest } = data;
+    await this.accessPolicy.assertLabInProject(data.id, data.projectId);
+    const { id, projectId: _projectId, ...rest } = data;
     const lab = await this.updateLabUseCase.execute(id, rest);
     return toLabResponse(lab);
   }
 
   @Mutation({ input: DeleteLabSchema, output: LabResponseSchema })
-  async deleteLab(@Input() data: { id: UUID }) {
+  async deleteLab(@Input() data: { id: UUID; projectId: UUID }) {
+    await this.accessPolicy.assertLabInProject(data.id, data.projectId);
     const lab = await this.deleteLabUseCase.execute(data.id);
     return toLabResponse(lab);
   }
 
   @Query({ input: QuerySourcesSchema, output: SourceListResponseSchema })
-  async querySources(@Input() data: { labId: UUID }) {
+  async querySources(@Input() data: { labId: UUID; projectId: UUID }) {
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId);
     const sources = await this.sourceRepository.findByLabId(data.labId);
     return sources.map(toSourceResponse);
   }
 
   @Mutation({ input: AddSourceSchema, output: SourceResponseSchema })
   async addSource(@Input() data: AddSourceInput) {
-    const source = await this.addSourceUseCase.execute(data);
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId);
+    const { projectId: _projectId, ...input } = data;
+    const source = await this.addSourceUseCase.execute(input);
     return toSourceResponse(source);
   }
 
   @Mutation({ input: RemoveSourceSchema, output: SourceResponseSchema })
-  async removeSource(@Input() data: { id: UUID }) {
+  async removeSource(@Input() data: { id: UUID; projectId: UUID }) {
+    const existing = await this.sourceRepository.findById(data.id);
+    await this.accessPolicy.assertLabInProject(existing.labId, data.projectId);
     const source = await this.removeSourceUseCase.execute(data.id);
     return toSourceResponse(source);
   }
 
   @Mutation({ input: ProcessSourceSchema, output: SourceResponseSchema })
-  async processSource(@Input() data: { id: UUID }) {
+  async processSource(@Input() data: { id: UUID; projectId: UUID }) {
+    const existing = await this.sourceRepository.findById(data.id);
+    await this.accessPolicy.assertLabInProject(existing.labId, data.projectId);
     await this.processSourceUseCase.execute(data.id);
     const source = await this.sourceRepository.findById(data.id);
     return toSourceResponse(source);
   }
 
+  @Query({ input: KnowledgePageInputSchema, output: SourceVersionPageResponseSchema })
+  async querySourceVersions(@Input() data: { projectId: UUID; labId: UUID; sourceId?: UUID; cursor?: string; limit: number }) {
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId);
+    if (data.sourceId) {
+      const source = await this.sourceRepository.findById(data.sourceId);
+      if (source.labId !== data.labId) throw new Error('Source does not belong to the requested Knowledge Lab');
+    }
+    const items = await this.versionRepository.find({
+      where: {
+        ...(data.sourceId ? { sourceId: data.sourceId } : {}),
+        ...(data.cursor ? { createdAt: LessThan(new Date(data.cursor)) } : {}),
+        source: { labId: data.labId },
+      },
+      relations: ['source'],
+      order: { createdAt: 'DESC' },
+      take: data.limit + 1,
+    });
+    const page = items.slice(0, data.limit);
+    return {
+      items: page.map((version) => ({
+        id: version.id,
+        sourceId: version.sourceId,
+        previousVersionId: version.previousVersionId ?? null,
+        status: version.status,
+        contentHash: version.contentHash,
+        parser: version.parser,
+        parserVersion: version.parserVersion,
+        metadata: version.metadata ?? null,
+        errorMessage: version.errorMessage ?? null,
+        createdBy: version.createdBy ?? null,
+        createdAt: version.createdAt.toISOString(),
+      })),
+      nextCursor: items.length > data.limit ? (page.at(-1)?.createdAt.toISOString() ?? null) : null,
+    };
+  }
+
+  @Query({ input: KnowledgePageInputSchema, output: IngestionJobPageResponseSchema })
+  async queryIngestionJobs(@Input() data: { projectId: UUID; labId: UUID; sourceId?: UUID; cursor?: string; limit: number }) {
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId);
+    const items = await this.jobRepository.find({
+      where: {
+        projectId: data.projectId,
+        labId: data.labId,
+        ...(data.sourceId ? { sourceId: data.sourceId } : {}),
+        ...(data.cursor ? { createdAt: LessThan(new Date(data.cursor)) } : {}),
+      },
+      order: { createdAt: 'DESC' },
+      take: data.limit + 1,
+    });
+    const page = items.slice(0, data.limit);
+    return {
+      items: page.map((job) => ({
+        id: job.id,
+        projectId: job.projectId,
+        labId: job.labId,
+        sourceId: job.sourceId,
+        sourceVersionId: job.sourceVersionId ?? null,
+        status: job.status,
+        stage: job.stage,
+        attempt: job.attempt,
+        progress: job.progress,
+        nextAttemptAt: job.nextAttemptAt?.toISOString() ?? null,
+        errorMessage: job.errorMessage ?? null,
+        createdAt: job.createdAt.toISOString(),
+        updatedAt: job.updatedAt.toISOString(),
+      })),
+      nextCursor: items.length > data.limit ? (page.at(-1)?.createdAt.toISOString() ?? null) : null,
+    };
+  }
+
   @Query({ input: SearchKnowledgeSchema, output: ChunkListResponseSchema })
   async searchKnowledge(@Input() data: SearchKnowledgeInput): Promise<ChunkResponse[]> {
-    const chunks = await this.searchKnowledgeUseCase.execute(data);
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId);
+    const { projectId: _projectId, ...input } = data;
+    const chunks = await this.searchKnowledgeUseCase.execute(input);
     return chunks.map(toChunkResponse);
   }
 
+  @Query({ input: RetrieveKnowledgeSchema, output: RetrieveKnowledgeResponseSchema })
+  async retrieveKnowledge(@Input() data: { projectId: UUID; labId: UUID; query: string; limit?: number }) {
+    return this.retrievalService.retrieveForLab(data);
+  }
+
   @Query({ input: QueryNotesSchema, output: NoteListResponseSchema })
-  async queryNotes(@Input() data: { labId: UUID; status?: string }) {
+  async queryNotes(@Input() data: { labId: UUID; projectId: UUID; status?: string }) {
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId);
     const notes = await this.noteRepository.findByLabId(data.labId, { status: data.status });
     return notes.map(toNoteResponse);
   }
 
   @Mutation({ input: CreateNoteSchema, output: NoteResponseSchema })
   async createNote(@Input() data: CreateNoteInput): Promise<NoteResponse> {
-    const note = await this.createNoteUseCase.execute(data);
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId);
+    const { projectId: _projectId, ...input } = data;
+    const note = await this.createNoteUseCase.execute(input);
     return toNoteResponse(note);
   }
 
   @Mutation({ input: UpdateNoteSchema, output: NoteResponseSchema })
   async updateNote(@Input() data: UpdateNoteInput): Promise<NoteResponse> {
-    const { id, ...rest } = data;
+    const existing = await this.noteRepository.findById(data.id);
+    await this.accessPolicy.assertLabInProject(existing.labId, data.projectId);
+    const { id, projectId: _projectId, ...rest } = data;
     const note = await this.updateNoteUseCase.execute(id, rest);
     return toNoteResponse(note);
   }
 
   @Mutation({ input: DeleteNoteSchema, output: NoteResponseSchema })
-  async deleteNote(@Input() data: { id: UUID }): Promise<NoteResponse> {
+  async deleteNote(@Input() data: { id: UUID; projectId: UUID }): Promise<NoteResponse> {
     const note = await this.noteRepository.findById(data.id);
+    await this.accessPolicy.assertLabInProject(note.labId, data.projectId);
     const response = toNoteResponse(note);
     await this.noteRepository.delete(data.id);
     return response;
   }
 
   @Query({ input: QueryArtifactsSchema, output: ArtifactListResponseSchema })
-  async queryArtifacts(@Input() data: { labId: UUID }) {
+  async queryArtifacts(@Input() data: { labId: UUID; projectId: UUID }) {
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId);
     const artifacts = await this.artifactRepository.findByLabId(data.labId);
     return artifacts.map(toArtifactResponse);
   }
 
   @Mutation({ input: CreateArtifactSchema, output: ArtifactResponseSchema })
   async createArtifact(@Input() data: CreateArtifactInput): Promise<ArtifactResponse> {
-    const artifact = await this.createArtifactUseCase.execute(data);
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId);
+    const { projectId: _projectId, ...input } = data;
+    const artifact = await this.createArtifactUseCase.execute(input);
     return toArtifactResponse(artifact);
   }
 
+  @Mutation({ input: UpdateArtifactSchema, output: ArtifactResponseSchema })
+  async updateArtifact(@Input() data: { id: UUID; projectId: UUID; title?: string; content?: string; status?: 'draft' | 'published' }) {
+    const existing = await this.artifactRepository.findById(data.id);
+    await this.accessPolicy.assertLabInProject(existing.labId, data.projectId);
+    const { id, projectId: _projectId, ...changes } = data;
+    return toArtifactResponse(await this.artifactRepository.update(id, changes));
+  }
+
   @Mutation({ input: DeleteArtifactSchema, output: ArtifactResponseSchema })
-  async deleteArtifact(@Input() data: { id: UUID }): Promise<ArtifactResponse> {
+  async deleteArtifact(@Input() data: { id: UUID; projectId: UUID }): Promise<ArtifactResponse> {
     const artifact = await this.artifactRepository.findById(data.id);
+    await this.accessPolicy.assertLabInProject(artifact.labId, data.projectId);
     const response = toArtifactResponse(artifact);
     await this.artifactRepository.delete(data.id);
     return response;
+  }
+
+  @Mutation({ input: IncorporateDerivedSchema, output: IncorporateDerivedResponseSchema })
+  async incorporateDerived(@Input() data: { id: UUID; projectId: UUID; kind: 'note' | 'artifact'; createdBy?: string }) {
+    const derived = data.kind === 'note' ? await this.noteRepository.findById(data.id) : await this.artifactRepository.findById(data.id);
+    await this.accessPolicy.assertLabInProject(derived.labId, data.projectId);
+    const { projectId: _projectId, ...input } = data;
+    return this.incorporateDerivedUseCase.execute(input);
   }
 }

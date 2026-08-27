@@ -41,6 +41,7 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   scopeType: z.enum(AgentScopeType).optional(),
   scopeProjectId: UuidSchema.nullable().optional(),
   toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
+  knowledgeLabIds: z.array(UuidSchema).optional(),
 });
 
 export const UpdateAgentSchema = z
@@ -67,6 +68,7 @@ export const UpdateAgentSchema = z
         scopeType: z.enum(AgentScopeType).optional(),
         scopeProjectId: UuidSchema.nullable().optional(),
         toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
+        knowledgeLabIds: z.array(UuidSchema).optional(),
       }),
   );
 
@@ -153,6 +155,8 @@ export const AgentResponseSchema = z.object({
   frequencyPenalty: z.number().nullable().optional(),
   reasoningEffort: z.number().min(0).max(1).nullable().optional(),
   toolCallPermissions: AgentToolCallPermissionResponseSchema.array().optional(),
+  knowledgeLabIds: z.array(UuidSchema),
+  knowledgeLabs: z.array(z.object({ id: UuidSchema, name: z.string(), projectId: UuidSchema })),
 });
 
 export const AgentListResponseSchema = z.array(AgentResponseSchema);
@@ -226,6 +230,12 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     presencePenalty: entity.presencePenalty ?? null,
     frequencyPenalty: entity.frequencyPenalty ?? null,
     reasoningEffort: entity.reasoningEffort ?? null,
+    knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
+    knowledgeLabs: entity.knowledgeLabBindings?.filter((binding) => binding.lab).map((binding) => ({
+      id: binding.lab.id,
+      name: binding.lab.name,
+      projectId: binding.lab.projectId,
+    })) ?? [],
     toolCallPermissions: entity.toolCallPermissions?.map((permission) => ({
       id: permission.id,
       agentId: permission.agentId,

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GetOrCreateUserUseCase } from '../../../users/domain/use-cases/get-or-create-user.use-case';
 import type { AuthSessionResult } from '../dtos/auth-session.result';
@@ -11,6 +11,7 @@ import {
   getRefreshTokenTtlMs,
   hashAuthToken,
 } from '../services/google-id-token-verifier.service';
+import { TenantRepository } from '../../../tenancy/domain/repositories/tenant.repository';
 
 @Injectable()
 export class SignInWithGoogleUseCase {
@@ -21,12 +22,14 @@ export class SignInWithGoogleUseCase {
     private readonly accessTokens: ApiAccessTokenService,
     private readonly sessions: AuthSessionRepository,
     private readonly getOrCreateUser: GetOrCreateUserUseCase,
+    @Optional() private readonly tenants?: TenantRepository,
   ) {}
 
   async execute(idToken: string): Promise<AuthSessionResult> {
     this.logger.info('Signing in with Google ID token');
     const identity = await this.googleVerifier.verify(idToken);
     const user = await this.getOrCreateUser.execute(identity.externalIdentity, identity.displayName, identity.email, identity.avatarUrl);
+    await this.tenants?.ensurePersonal(user.id, user.displayName);
 
     return this.issueSession({
       sub: identity.externalIdentity,

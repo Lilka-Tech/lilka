@@ -1,0 +1,11 @@
+import { z } from 'zod';
+export const CheckoutInputSchema = z.object({ successUrl: z.string().url(), cancelUrl: z.string().url() });
+export const PortalInputSchema = z.object({ returnUrl: z.string().url() });
+export const UrlOutputSchema = z.object({ url: z.string().url() });
+export const EntitlementOutputSchema = z.object({ plan: z.string().optional(), capabilities: z.array(z.string()), limits: z.object({ webhookEndpoints: z.number(), monthlyTriggers: z.number(), concurrentRuns: z.number(), monthlyComputeMs: z.number(), monthlyBudgetCents: z.number() }) });
+export const UsageInputSchema = z.object({ from: z.coerce.date(), to: z.coerce.date() });
+export const UsageOutputSchema = z.record(z.string(), z.number());
+export const StripeWebhookInputSchema = z.object({ rawBody: z.string(), signature: z.string() });
+export const StripeWebhookOutputSchema = z.object({ duplicate: z.boolean() });
+export const ReplayBillingEventInputSchema = z.object({ providerEventId: z.string().min(1) });
+export const SuccessOutputSchema = z.object({ success: z.literal(true) });

@@ -1,0 +1,119 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { RunnerExecutionPort } from './runner-execution.port';
+import { RunnerJobRepository } from './runner-job.repository';
+
+@Injectable()
+export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly logger = new Logger(RunnerLoopService.name);
+  private readonly runnerId = process.env.RUNNER_ID ?? randomUUID();
+  private readonly leaseMs = Number(process.env.RUNNER_LEASE_MS ?? 30_000);
+  private readonly pollMs = Number(process.env.RUNNER_POLL_MS ?? 1_000);
+  private readonly controller = new AbortController();
+  private loopPromise?: Promise<void>;
+  private processing = false;
+
+  constructor(
+    private readonly jobs: RunnerJobRepository,
+    private readonly execution: RunnerExecutionPort,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    this.loopPromise = this.runLoop();
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    this.controller.abort();
+    await this.loopPromise;
+  }
+
+  isReady(): boolean {
+    return !this.controller.signal.aborted;
+  }
+
+  isProcessing(): boolean {
+    return this.processing;
+  }
+
+  private async runLoop(): Promise<void> {
+    while (!this.controller.signal.aborted) {
+      try {
+        await this.jobs.recoverStale();
+        const claimed = await this.jobs.claimNext(this.runnerId, this.leaseMs);
+        if (!claimed) {
+          await this.wait();
+          continue;
+        }
+        this.processing = true;
+        await this.jobs.transition(claimed.job.runId, claimed.attemptId, this.runnerId, 'provisioning');
+        await this.jobs.transition(claimed.job.runId, claimed.attemptId, this.runnerId, 'running');
+        const heartbeat = setInterval(() => void this.jobs.heartbeat(claimed.attemptId, this.runnerId, this.leaseMs), Math.max(1_000, this.leaseMs / 3));
+        const executionController = new AbortController();
+        const abortOnShutdown = () => executionController.abort('shutdown');
+        this.controller.signal.addEventListener('abort', abortOnShutdown, { once: true });
+        const remainingMs = Math.min(claimed.job.limits.durationMs, new Date(claimed.job.limits.deadline).getTime() - Date.now());
+        const deadline = setTimeout(() => executionController.abort('deadline'), Math.max(0, remainingMs));
+        let checkingCancellation = false;
+        const cancellation = setInterval(
+          async () => {
+            if (checkingCancellation || executionController.signal.aborted) return;
+            checkingCancellation = true;
+            try {
+              if (await this.jobs.isCancellationRequested(claimed.job.runId)) executionController.abort('cancel_requested');
+            } finally {
+              checkingCancellation = false;
+            }
+          },
+          Math.min(1_000, Math.max(250, this.pollMs)),
+        );
+        try {
+          const result = await this.executeWithAbort(claimed.job, executionController);
+          await this.jobs.complete(claimed.job.runId, claimed.attemptId, this.runnerId, result.status, result.outcome, result.usage);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          const reason = executionController.signal.reason;
+          const status = reason === 'cancel_requested' ? 'cancelled' : reason === 'deadline' ? 'timed_out' : 'failed';
+          const code = status === 'cancelled' ? 'RUN_CANCELLED' : status === 'timed_out' ? 'RUN_TIMEOUT' : 'RUNNER_EXECUTION_FAILED';
+          await this.jobs.complete(claimed.job.runId, claimed.attemptId, this.runnerId, status, { code, message }, {});
+        } finally {
+          clearInterval(heartbeat);
+          clearInterval(cancellation);
+          clearTimeout(deadline);
+          this.controller.signal.removeEventListener('abort', abortOnShutdown);
+          this.processing = false;
+        }
+      } catch (error) {
+        this.logger.error(error instanceof Error ? error.stack : String(error));
+        await this.wait();
+      }
+    }
+  }
+
+  private wait(): Promise<void> {
+    return new Promise((resolve) => {
+      const timeout = setTimeout(resolve, this.pollMs);
+      this.controller.signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timeout);
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  }
+
+  private async executeWithAbort(job: Parameters<RunnerExecutionPort['execute']>[0], controller: AbortController) {
+    if (controller.signal.aborted) throw new Error(String(controller.signal.reason ?? 'Execution aborted'));
+    let onAbort: (() => void) | undefined;
+    const aborted = new Promise<never>((_, reject) => {
+      onAbort = () => reject(new Error(String(controller.signal.reason ?? 'Execution aborted')));
+      controller.signal.addEventListener('abort', onAbort, { once: true });
+    });
+    try {
+      return await Promise.race([this.execution.execute(job, controller.signal), aborted]);
+    } finally {
+      if (onAbort) controller.signal.removeEventListener('abort', onAbort);
+    }
+  }
+}

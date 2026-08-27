@@ -11,11 +11,8 @@ export class QueryKnowledgeLabsUseCase {
     private readonly labRepository: KnowledgeLabRepository,
   ) {}
 
-  async execute(projectId?: UUID | null) {
+  async execute(projectId: UUID) {
     this.logger.info('Querying knowledge labs');
-    if (projectId) {
-      return this.labRepository.findByProjectId(projectId);
-    }
-    return this.labRepository.findAll();
+    return this.labRepository.findByProjectId(projectId);
   }
 }

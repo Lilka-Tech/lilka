@@ -3,6 +3,7 @@ import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.type
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { KnowledgeArtifactRepository } from '@/server/lilka/knowledge-labs/domain/repositories/knowledge-artifact.repository';
 import { KnowledgeNoteRepository } from '@/server/lilka/knowledge-labs/domain/repositories/knowledge-note.repository';
+import { KnowledgeAccessPolicyService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-access-policy.service';
 import { AddKnowledgeSourceUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/add-knowledge-source.use-case';
 import { CreateKnowledgeArtifactUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/create-knowledge-artifact.use-case';
 import { CreateKnowledgeNoteUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/create-knowledge-note.use-case';
@@ -38,6 +39,7 @@ export class KnowledgeLabTools {
     private readonly addSourceUseCase: AddKnowledgeSourceUseCase,
     private readonly noteRepository: KnowledgeNoteRepository,
     private readonly artifactRepository: KnowledgeArtifactRepository,
+    private readonly accessPolicy: KnowledgeAccessPolicyService,
   ) {}
 
   registerAll(): void {
@@ -52,11 +54,13 @@ export class KnowledgeLabTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            projectId: { type: 'string', description: 'Optional project ID to filter labs by project.' },
+            projectId: { type: 'string', description: 'Active project ID. Knowledge Labs never cross project boundaries.' },
           },
+          required: ['projectId'],
         },
         execute: async ({ projectId }: { projectId?: string }) => {
-          const labs = await this.queryLabsUseCase.execute(projectId as UUID | undefined);
+          if (!projectId) throw new Error('projectId is required');
+          const labs = await this.queryLabsUseCase.execute(projectId as UUID);
           return WorkspaceToolResultHelper.build('knowledge_labs', 'listed', {
             extra: {
               count: labs.length,
@@ -84,6 +88,7 @@ export class KnowledgeLabTools {
           type: 'object',
           properties: {
             labId: { type: 'string', description: 'The UUID of the Knowledge Lab to search within.' },
+            projectId: { type: 'string', description: 'Active project ID.' },
             query: { type: 'string', description: 'The search query — use descriptive keywords for best results.' },
             limit: { type: 'number', description: 'Maximum number of results to return (1-50). Defaults to 10.' },
             chunkTypes: {
@@ -92,9 +97,10 @@ export class KnowledgeLabTools {
               description: 'Filter results by chunk type.',
             },
           },
-          required: ['labId', 'query'],
+          required: ['labId', 'projectId', 'query'],
         },
-        execute: async (input: { labId: string; query: string; limit?: number; chunkTypes?: string[] }) => {
+        execute: async (input: { labId: string; projectId: string; query: string; limit?: number; chunkTypes?: string[] }) => {
+          await this.accessPolicy.assertLabInProject(input.labId as UUID, input.projectId as UUID);
           const chunks = await this.searchKnowledgeUseCase.execute({
             labId: input.labId as UUID,
             query: input.query,
@@ -127,10 +133,12 @@ export class KnowledgeLabTools {
           type: 'object',
           properties: {
             labId: { type: 'string', description: 'The UUID of the Knowledge Lab to read.' },
+            projectId: { type: 'string', description: 'Active project ID.' },
           },
-          required: ['labId'],
+          required: ['labId', 'projectId'],
         },
-        execute: async ({ labId }: { labId: string }) => {
+        execute: async ({ labId, projectId }: { labId: string; projectId: string }) => {
+          await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
           const lab = await this.queryLabByIdUseCase.execute(labId as UUID);
           return WorkspaceToolResultHelper.build('knowledge_lab', 'read', {
             id: lab.id,
@@ -164,15 +172,25 @@ export class KnowledgeLabTools {
           type: 'object',
           properties: {
             labId: { type: 'string', description: 'The UUID of the Knowledge Lab to add the note to.' },
+            projectId: { type: 'string', description: 'Active project ID.' },
             title: { type: 'string', description: 'A concise, descriptive title for the note.' },
             content: { type: 'string', description: 'The full content of the note (insights, analysis, hypothesis).' },
             sourceIds: { type: 'array', items: { type: 'string' }, description: 'UUIDs of sources that support this note.' },
             tags: { type: 'array', items: { type: 'string' }, description: 'Tags for categorization.' },
             proposedBy: { type: 'string', description: 'Identifier of the agent proposing this note.' },
           },
-          required: ['labId', 'title', 'content'],
+          required: ['labId', 'projectId', 'title', 'content'],
         },
-        execute: async (input: { labId: string; title: string; content: string; sourceIds?: string[]; tags?: string[]; proposedBy?: string }) => {
+        execute: async (input: {
+          labId: string;
+          projectId: string;
+          title: string;
+          content: string;
+          sourceIds?: string[];
+          tags?: string[];
+          proposedBy?: string;
+        }) => {
+          await this.accessPolicy.assertLabInProject(input.labId as UUID, input.projectId as UUID);
           const note = await this.createNoteUseCase.execute({
             labId: input.labId as UUID,
             title: input.title,
@@ -199,6 +217,7 @@ export class KnowledgeLabTools {
           type: 'object',
           properties: {
             labId: { type: 'string', description: 'The UUID of the Knowledge Lab.' },
+            projectId: { type: 'string', description: 'Active project ID.' },
             artifactType: {
               type: 'string',
               enum: Object.values(KnowledgeArtifactType),
@@ -210,10 +229,11 @@ export class KnowledgeLabTools {
             citations: { type: 'array', items: { type: 'string' }, description: 'Human-readable citation strings.' },
             createdBy: { type: 'string', description: 'Identifier of the agent creating this artifact.' },
           },
-          required: ['labId', 'artifactType', 'title', 'content'],
+          required: ['labId', 'projectId', 'artifactType', 'title', 'content'],
         },
         execute: async (input: {
           labId: string;
+          projectId: string;
           artifactType: KnowledgeArtifactType;
           title: string;
           content: string;
@@ -221,6 +241,7 @@ export class KnowledgeLabTools {
           citations?: string[];
           createdBy?: string;
         }) => {
+          await this.accessPolicy.assertLabInProject(input.labId as UUID, input.projectId as UUID);
           const artifact = await this.createArtifactUseCase.execute({
             labId: input.labId as UUID,
             artifactType: input.artifactType,
@@ -247,11 +268,13 @@ export class KnowledgeLabTools {
           type: 'object',
           properties: {
             labId: { type: 'string', description: 'The UUID of the Knowledge Lab.' },
+            projectId: { type: 'string', description: 'Active project ID.' },
             status: { type: 'string', enum: ['proposed', 'accepted', 'rejected'], description: 'Filter notes by status.' },
           },
-          required: ['labId'],
+          required: ['labId', 'projectId'],
         },
-        execute: async ({ labId, status }: { labId: string; status?: string }) => {
+        execute: async ({ labId, projectId, status }: { labId: string; projectId: string; status?: string }) => {
+          await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
           const notes = await this.noteRepository.findByLabId(labId as UUID, { status });
           return WorkspaceToolResultHelper.build('knowledge_notes', 'listed', {
             extra: {
@@ -276,10 +299,12 @@ export class KnowledgeLabTools {
           type: 'object',
           properties: {
             labId: { type: 'string', description: 'The UUID of the Knowledge Lab.' },
+            projectId: { type: 'string', description: 'Active project ID.' },
           },
-          required: ['labId'],
+          required: ['labId', 'projectId'],
         },
-        execute: async ({ labId }: { labId: string }) => {
+        execute: async ({ labId, projectId }: { labId: string; projectId: string }) => {
+          await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
           const artifacts = await this.artifactRepository.findByLabId(labId as UUID);
           return WorkspaceToolResultHelper.build('knowledge_artifacts', 'listed', {
             extra: {
@@ -306,6 +331,7 @@ export class KnowledgeLabTools {
           type: 'object',
           properties: {
             labId: { type: 'string', description: 'The UUID of the Knowledge Lab.' },
+            projectId: { type: 'string', description: 'Active project ID.' },
             sourceType: {
               type: 'string',
               enum: Object.values(KnowledgeSourceType),
@@ -316,9 +342,18 @@ export class KnowledgeLabTools {
             content: { type: 'string', description: 'Direct text content (for text/code source types).' },
             mimeType: { type: 'string', description: 'MIME type of the source content.' },
           },
-          required: ['labId', 'sourceType', 'name'],
+          required: ['labId', 'projectId', 'sourceType', 'name'],
         },
-        execute: async (input: { labId: string; sourceType: KnowledgeSourceType; name: string; uri?: string; content?: string; mimeType?: string }) => {
+        execute: async (input: {
+          labId: string;
+          projectId: string;
+          sourceType: KnowledgeSourceType;
+          name: string;
+          uri?: string;
+          content?: string;
+          mimeType?: string;
+        }) => {
+          await this.accessPolicy.assertLabInProject(input.labId as UUID, input.projectId as UUID);
           const source = await this.addSourceUseCase.execute({
             labId: input.labId as UUID,
             sourceType: input.sourceType,

@@ -53,9 +53,11 @@ export class RecordingFileServer implements OnModuleInit {
   onModuleInit() {
     const fastify = this.httpAdapterHost.httpAdapter.getInstance<FastifyInstance>();
 
-    fastify.addContentTypeParser('application/octet-stream', (_request, payload, done) => {
-      done(null, payload);
-    });
+    if (!fastify.hasContentTypeParser('application/octet-stream')) {
+      fastify.addContentTypeParser('application/octet-stream', (_request, payload, done) => {
+        done(null, payload);
+      });
+    }
 
     fastify.post(
       '/api/recordings/upload/:projectId',
