@@ -3,8 +3,8 @@ import { z } from 'zod';
 const LILKA_APP_URL_ENV = 'VITE_LILKA_APP_URL';
 const LILKA_DOWNLOAD_URL_ENV = 'VITE_LILKA_DOWNLOAD_URL';
 const LILKA_WINDOWS_DOWNLOAD_URL_ENV = 'VITE_LILKA_WINDOWS_DOWNLOAD_URL';
-const DEFAULT_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka/releases/latest/download/Lilka-0.0.1-arm64.dmg';
-const DEFAULT_WINDOWS_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka/releases/latest/download/Lilka-Setup-0.0.1-x64.exe';
+const DEFAULT_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka-releases/releases/latest/download/Lilka-0.0.1-arm64.dmg';
+const DEFAULT_WINDOWS_DOWNLOAD_URL = 'https://github.com/Lilka-Tech/lilka-releases/releases/latest/download/Lilka-Setup-0.0.1-x64.exe';
 
 type WebsiteEnv = Record<string, string | boolean | undefined>;
 
