@@ -273,8 +273,8 @@ Each module follows hexagonal architecture: `domain/` (entities, contracts, use-
 
 ## License
 
-Lilka is source-available under the **Business Source License 1.1**. Free for personal, educational, non-commercial, and content-creation purposes (videos, demos, tutorials, reviews).
+Lilka is **source-available** under the [Elastic License 2.0](LICENSE). You may use, copy, modify, create derivative works from, and redistribute the software, subject to the license terms.
 
-A separate commercial license is required for commercial, business, or organizational use.
+You may not offer Lilka or a modified version as a hosted or managed service when customers receive access to a substantial set of Lilka's features or functionality. This preserves Lilka Tech's exclusive right to commercialize the Lilka hosting platform.
 
-See [LICENSE](LICENSE) for full terms and [COMMERCIAL.md](COMMERCIAL.md) for commercial licensing.
+Because ELv2 includes this managed-service restriction, Lilka is not OSI-approved open-source software. The source remains public and open to community use and contributions under the terms above. The Lilka name and logo remain protected brand assets; see [NOTICE](NOTICE).

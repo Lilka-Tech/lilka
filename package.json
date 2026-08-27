@@ -4,6 +4,7 @@
   "private": true,
   "description": "Lilka — AI-powered development environment",
   "author": "Lilka Team",
+  "license": "Elastic-2.0",
   "main": "src/client/lilka/dist-electron/main.js",
   "scripts": {
     "start:dev": "bun run trpc:generate && concurrently --kill-others-on-fail \"bun run start:server:dev\" \"bun run start:api:dev\" \"bun run start:electron:dev\"",
