@@ -32,6 +32,21 @@ describe('StripeEventService', () => {
     expect(billing.upsertProviderSubscription).toHaveBeenCalledTimes(1);
   });
 
+  test('acknowledges signed subscription fixtures that are not bound to a Lilka tenant', async () => {
+    const payload = stripeEvent('evt_fixture', null);
+    const billing = {
+      recordProviderEvent: mock(async () => 'created'),
+      findProviderEvent: mock(async () => stored(payload)),
+      upsertProviderSubscription: mock(async () => {}),
+      markProviderEvent: mock(async () => {}),
+    };
+    const service = new StripeEventService({ verifyWebhook: mock(async () => payload) } as never, billing as never);
+
+    expect(await service.receive('{}', 'signature')).toEqual({ duplicate: false });
+    expect(billing.upsertProviderSubscription).not.toHaveBeenCalled();
+    expect(billing.markProviderEvent).toHaveBeenCalledWith('evt_fixture', 'processed');
+  });
+
   test('moves exhausted reconciliation events to dead letter', async () => {
     const payload = stripeEvent();
     const billing = { listRetryableProviderEvents: mock(async () => [stored(payload, 'failed', 5)]), markProviderEvent: mock(async () => {}) };
