@@ -682,7 +682,17 @@ const legalContent: Record<LegalKind, { eyebrow: string; title: string; intro: s
         ),
       },
       {
-        title: '6. Disponibilidade',
+        title: '6. Licença do software',
+        body: (
+          <p>
+            O código-fonte do Lilka é disponibilizado sob a Elastic License 2.0. É permitido usar, copiar, modificar e redistribuir o software conforme essa
+            licença, mas não oferecer o Lilka ou uma versão modificada como serviço hospedado ou gerenciado que exponha a terceiros parte substancial de suas
+            funcionalidades. O nome e a marca Lilka não são licenciados com o código.
+          </p>
+        ),
+      },
+      {
+        title: '7. Disponibilidade',
         body: (
           <p>
             O beta é fornecido para avaliação, sem garantia de disponibilidade contínua. Na extensão permitida por lei, a responsabilidade do Lilka fica
@@ -691,7 +701,7 @@ const legalContent: Record<LegalKind, { eyebrow: string; title: string; intro: s
         ),
       },
       {
-        title: '7. Alterações e contato',
+        title: '8. Alterações e contato',
         body: (
           <p>
             Podemos atualizar estes termos com aviso e nova data de vigência. Dúvidas podem ser enviadas para{' '}
