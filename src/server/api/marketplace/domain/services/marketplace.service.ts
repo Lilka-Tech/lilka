@@ -95,6 +95,16 @@ export class MarketplaceService {
     return listing;
   }
 
+  async requireArtifactAccess(tenantId: string, artifact: { ref: string; version: string | null; digest?: string | null }) {
+    const repo = this.dataSource.getRepository(MarketplaceListingVersionEntity);
+    const listing = artifact.digest
+      ? await repo.findOne({ where: [{ digest: artifact.digest }, { artifactRef: artifact.ref, version: artifact.version ?? '' }], order: { createdAt: 'DESC' } })
+      : await repo.findOne({ where: { artifactRef: artifact.ref, version: artifact.version ?? '' }, order: { createdAt: 'DESC' } });
+    if (!listing) return false;
+    await this.requirePackageAccess(tenantId, listing.id);
+    return true;
+  }
+
   async createPayout(input: { sellerTenantId: string; currency: string; amountMinor: number; idempotencyKey: string }) {
     return this.dataSource.transaction(async manager => {
       const existing = await manager.findOne(MarketplacePayoutEntity, { where: { sellerTenantId: input.sellerTenantId, idempotencyKey: input.idempotencyKey } });
@@ -109,6 +119,59 @@ export class MarketplaceService {
       await manager.save(MarketplaceLedgerEntryEntity, [manager.create(MarketplaceLedgerEntryEntity, { transactionId: payout.id, orderId, account: 'seller_payable', direction: 'debit', amountMinor: input.amountMinor, currency: input.currency, kind: 'payout' }), manager.create(MarketplaceLedgerEntryEntity, { transactionId: payout.id, orderId, account: 'payout_clearing', direction: 'credit', amountMinor: input.amountMinor, currency: input.currency, kind: 'payout' })]);
       return payout;
     });
+  }
+
+  async settlePayout(id: string, input: { status: 'paid' | 'failed'; providerPayoutId?: string; failureCode?: string }) {
+    return this.dataSource.transaction(async manager => {
+      const payout = await manager.findOneByOrFail(MarketplacePayoutEntity, { id });
+      if (payout.status !== 'pending') return { payout, duplicate: true };
+      if (input.status === 'paid' && !input.providerPayoutId) throw new BadRequestException('Paid payout requires provider reference');
+      payout.status = input.status; payout.providerPayoutId = input.providerPayoutId ?? null; payout.failureCode = input.failureCode ?? null;
+      await manager.save(payout);
+      if (input.status === 'failed') {
+        const reservation = await manager.findOneOrFail(MarketplaceLedgerEntryEntity, { where: { transactionId: payout.id, account: 'seller_payable', direction: 'debit' } });
+        const transactionId = `${payout.id}:failed`;
+        await manager.save(MarketplaceLedgerEntryEntity, [manager.create(MarketplaceLedgerEntryEntity, { transactionId, orderId: reservation.orderId, account: 'payout_clearing', direction: 'debit', amountMinor: payout.amountMinor, currency: payout.currency, kind: 'payout' }), manager.create(MarketplaceLedgerEntryEntity, { transactionId, orderId: reservation.orderId, account: 'seller_payable', direction: 'credit', amountMinor: payout.amountMinor, currency: payout.currency, kind: 'payout' })]);
+      }
+      return { payout, duplicate: false };
+    });
+  }
+
+  async resolveDispute(providerPaymentId: string, outcome: 'won' | 'lost') {
+    return this.dataSource.transaction(async manager => {
+      const payment = await manager.findOne(MarketplacePaymentEntity, { where: { providerPaymentId } });
+      if (!payment) throw new NotFoundException('Payment not found');
+      if (payment.status !== 'disputed') return { payment, duplicate: true };
+      if (outcome === 'lost') return { payment, duplicate: true };
+      const order = await manager.findOneByOrFail(MarketplaceOrderEntity, { id: payment.orderId });
+      payment.status = 'succeeded'; order.status = 'paid'; await manager.save(payment); await manager.save(order);
+      const entitlement = await manager.findOneByOrFail(MarketplacePurchaseEntitlementEntity, { orderId: order.id });
+      entitlement.status = 'active'; entitlement.reason = null; entitlement.revokedAt = null; await manager.save(entitlement);
+      const transactionId = `dispute-won:${payment.id}`;
+      const original = await manager.find(MarketplaceLedgerEntryEntity, { where: { transactionId: `dispute:${payment.id}` } });
+      await manager.save(MarketplaceLedgerEntryEntity, original.map(entry => manager.create(MarketplaceLedgerEntryEntity, { transactionId, orderId: entry.orderId, account: entry.account, direction: entry.direction === 'debit' ? 'credit' : 'debit', amountMinor: entry.amountMinor, currency: entry.currency, kind: 'dispute' })));
+      return { payment, entitlement, duplicate: false };
+    });
+  }
+
+  reportListing(input: { listingVersionId: string; reporterTenantId: string | null; reasonCode: string; details?: string }) { const repo = this.dataSource.getRepository(MarketplaceModerationCaseEntity); return repo.save(repo.create({ ...input, details: input.details ?? null, status: 'open', decision: null })); }
+
+  async decideModeration(input: { caseId: string; decision: 'suspend' | 'dismiss'; reason: string }) {
+    return this.dataSource.transaction(async manager => {
+      const moderation = await manager.findOneByOrFail(MarketplaceModerationCaseEntity, { id: input.caseId });
+      if (moderation.status === 'actioned' || moderation.status === 'dismissed') return moderation;
+      moderation.status = input.decision === 'suspend' ? 'actioned' : 'dismissed'; moderation.decision = `${input.decision}:${input.reason}`;
+      if (input.decision === 'suspend') { const listing = await manager.findOneByOrFail(MarketplaceListingVersionEntity, { id: moderation.listingVersionId }); listing.status = 'suspended'; await manager.save(listing); }
+      return manager.save(moderation);
+    });
+  }
+
+  async appealModeration(caseId: string, sellerTenantId: string, details: string) {
+    const repo = this.dataSource.getRepository(MarketplaceModerationCaseEntity); const moderation = await repo.findOneByOrFail({ id: caseId }); const listing = await this.dataSource.getRepository(MarketplaceListingVersionEntity).findOneByOrFail({ id: moderation.listingVersionId, sellerTenantId }); if (listing.status !== 'suspended') throw new ConflictException('Only suspended listings can be appealed'); moderation.status = 'appealed'; moderation.details = `${moderation.details ?? ''}\nAppeal: ${details}`.trim(); return repo.save(moderation);
+  }
+
+  async resolveAppeal(caseId: string, reinstate: boolean, reason: string) {
+    return this.dataSource.transaction(async manager => { const moderation = await manager.findOneByOrFail(MarketplaceModerationCaseEntity, { id: caseId }); if (moderation.status !== 'appealed') throw new ConflictException('Moderation case is not under appeal'); moderation.status = reinstate ? 'dismissed' : 'actioned'; moderation.decision = `${reinstate ? 'reinstated' : 'appeal_denied'}:${reason}`; if (reinstate) { const listing = await manager.findOneByOrFail(MarketplaceListingVersionEntity, { id: moderation.listingVersionId }); listing.status = 'published'; await manager.save(listing); } return manager.save(moderation); });
   }
 
   async suspendListing(listingVersionId: string, reason: string, actorTenantId: string | null = null) {

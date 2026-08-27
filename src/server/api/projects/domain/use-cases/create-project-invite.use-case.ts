@@ -16,8 +16,8 @@ export class CreateProjectInviteUseCase {
     private readonly repository: ProjectRepository,
   ) {}
 
-  async execute(ownerId: string, projectId: string, now = new Date()): Promise<CreatedProjectInvite> {
-    const project = await this.repository.findById(projectId);
+  async execute(ownerId: string, projectId: string, now = new Date(), tenantId?: string): Promise<CreatedProjectInvite> {
+    const project = await this.repository.findById(projectId, tenantId);
     if (!project) throw new NotFoundException('Project not found');
     if (project.ownerId !== ownerId) throw new ForbiddenException('Only the owner can manage project invites');
     if (project.visibility !== 'shared') throw new ForbiddenException('Private projects cannot create invites');

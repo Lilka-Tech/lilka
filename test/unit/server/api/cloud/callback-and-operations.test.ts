@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { CallbackService } from '@/server/api/cloud/domain/services/callback.service';
+import { CloudKillSwitchService } from '@/server/api/cloud/domain/services/cloud-kill-switch.service';
 import { CloudOperationsService } from '@/server/api/cloud/domain/services/cloud-operations.service';
 import { WebhookSecurityService } from '@/server/api/cloud/domain/services/webhook-security.service';
 
@@ -60,5 +61,13 @@ describe('cloud operations', () => {
     expect(replayed.status).toBe('replayed');
     expect(queries.some((sql) => sql.includes("cloud_callback_delivery SET status = 'pending'"))).toBe(true);
     expect(queries.some((sql) => sql.includes('INSERT INTO cloud_run'))).toBe(false);
+  });
+
+  it('fails execution closed when an active tenant kill switch exists', async () => {
+    const switches = { findOne: async () => ({ scopeType: 'tenant', expiresAt: null }) };
+    const service = new CloudKillSwitchService({} as never, switches as never, {} as never);
+    await expect(service.assertExecutionAllowed({ tenantId: 'tenant-1', deploymentId: 'dep-1', artifactDigest: 'sha256:x' })).rejects.toThrow(
+      'Cloud execution disabled by tenant kill switch',
+    );
   });
 });

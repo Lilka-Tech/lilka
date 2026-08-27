@@ -18,6 +18,10 @@ export class CloudPackageValidator {
     if (/\b(postinstall|preinstall|install)\b/.test(serialized)) errors.push('lifecycle scripts are not supported in cloud artifacts');
     if (/\.(exe|dylib|so|dll)"/.test(serialized)) errors.push('native binary is not supported');
     if ((artifact.snapshot.manifest.network?.allowHosts.length ?? 0) > 0) warnings.push('artifact requests outbound network access');
-    return { status: errors.length ? 'rejected' : 'approved', report: { errors, warnings, inventory, checkedAt: new Date().toISOString() } };
+    const packages = inventory.map((id) => ({ id, kind: String(artifact.snapshot.dependencies[id]?.kind ?? 'unknown') }));
+    return {
+      status: errors.length ? 'rejected' : 'approved',
+      report: { errors, warnings, inventory, checkedAt: new Date().toISOString(), sbom: { format: 'spdx-lite', packages } },
+    };
   }
 }

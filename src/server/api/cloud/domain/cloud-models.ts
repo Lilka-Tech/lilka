@@ -20,6 +20,7 @@ export interface ValidationReport {
   warnings: string[];
   inventory: string[];
   checkedAt: string;
+  sbom?: { format: 'spdx-lite'; packages: Array<{ id: string; kind: string }> };
 }
 export interface CloudDeploymentRevision {
   id: string;

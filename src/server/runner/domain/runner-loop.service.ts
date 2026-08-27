@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
 import { RunnerExecutionPort } from './runner-execution.port';
+import { RunnerArtifactPublisher } from './runner-artifact.publisher';
 import { RunnerJobRepository } from './runner-job.repository';
 
 @Injectable()
@@ -16,6 +18,7 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
   constructor(
     private readonly jobs: RunnerJobRepository,
     private readonly execution: RunnerExecutionPort,
+    private readonly artifacts: RunnerArtifactPublisher,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -68,13 +71,29 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
         );
         try {
           const result = await this.executeWithAbort(claimed.job, executionController);
-          await this.jobs.complete(claimed.job.runId, claimed.attemptId, this.runnerId, result.status, result.outcome, result.usage);
+          const artifacts = await this.artifacts.publish(claimed.job, result.artifacts ?? []);
+          if (artifacts.length) result.outcome.artifacts = artifacts;
+          await this.jobs.complete(
+            claimed.job.runId,
+            claimed.attemptId,
+            this.runnerId,
+            result.status,
+            redactCloudValue(result.outcome) as Record<string, unknown>,
+            result.usage,
+          );
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           const reason = executionController.signal.reason;
           const status = reason === 'cancel_requested' ? 'cancelled' : reason === 'deadline' ? 'timed_out' : 'failed';
           const code = status === 'cancelled' ? 'RUN_CANCELLED' : status === 'timed_out' ? 'RUN_TIMEOUT' : 'RUNNER_EXECUTION_FAILED';
-          await this.jobs.complete(claimed.job.runId, claimed.attemptId, this.runnerId, status, { code, message }, {});
+          await this.jobs.complete(
+            claimed.job.runId,
+            claimed.attemptId,
+            this.runnerId,
+            status,
+            redactCloudValue({ code, message }) as Record<string, unknown>,
+            {},
+          );
         } finally {
           clearInterval(heartbeat);
           clearInterval(cancellation);

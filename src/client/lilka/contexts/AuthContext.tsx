@@ -138,6 +138,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const logout = useCallback(async () => {
+    localStorage.removeItem('lilka:active-tenant-id');
     if (isMockAuth) {
       saveMockUser(null);
       setUser(null);

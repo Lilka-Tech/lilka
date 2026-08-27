@@ -1,4 +1,7 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
+import type { CloudManifest } from '../domain/cloud-manifest';
+import type { SnapshotAgencySource, SnapshotAgentSource } from '../domain/cloud-snapshot.builder';
+import { CloudArtifactPublishingService } from '../domain/services/cloud-artifact-publishing.service';
 import { TypeOrmCloudControlPlaneService } from '../domain/typeorm-cloud-control-plane.service';
 import { RestTenantContextService } from './rest-tenant-context.service';
 
@@ -6,8 +9,44 @@ import { RestTenantContextService } from './rest-tenant-context.service';
 export class CloudControlPlaneController {
   constructor(
     private readonly cloud: TypeOrmCloudControlPlaneService,
+    private readonly artifactPublishing: CloudArtifactPublishingService,
     private readonly context: RestTenantContextService,
   ) {}
+
+  @Post('artifacts')
+  async publishArtifact(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Body() body: {
+      manifest: CloudManifest;
+      source: { kind: 'agent'; value: SnapshotAgentSource } | { kind: 'agency'; value: SnapshotAgencySource };
+      sourceVersion: string;
+    },
+  ) {
+    const tenant = await this.context.require(auth, tenantId, 'resources:write');
+    return this.artifactPublishing.publish(tenant.tenantId, tenant.userId, body);
+  }
+
+  @Get('artifacts/:digest')
+  async getArtifact(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('digest') digest: string,
+  ) {
+    const tenant = await this.context.require(auth, tenantId, 'resources:read');
+    return this.artifactPublishing.get(tenant.tenantId, digest);
+  }
+
+  @Post('artifacts/:digest/review')
+  async reviewArtifact(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('digest') digest: string,
+    @Body() body: { status: 'approved' | 'rejected' | 'quarantined'; reason: string },
+  ) {
+    const tenant = await this.context.require(auth, tenantId, 'resources:write');
+    return this.artifactPublishing.review(tenant.tenantId, tenant.userId, digest, body.status, body.reason);
+  }
 
   @Get('deployments')
   async listDeployments(@Headers('authorization') auth?: string, @Headers('x-lilka-tenant-id') tenantId?: string) {
@@ -47,6 +86,15 @@ export class CloudControlPlaneController {
     return this.cloud.createRevision(tenant.tenantId, id, body);
   }
 
+  @Get('deployments/:id/revisions') async revisions(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('id') id: string,
+  ) {
+    const tenant = await this.context.require(auth, tenantId, 'resources:read');
+    return this.cloud.listRevisions(tenant.tenantId, id);
+  }
+
   @Post('deployments/:id/activate')
   async activate(
     @Headers('authorization') auth: string | undefined,
@@ -72,6 +120,21 @@ export class CloudControlPlaneController {
   async disable(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write');
     return this.cloud.updateDeployment(tenant.tenantId, id, { status: 'inactive' });
+  }
+
+  @Post('deployments/:id/test') async testDeployment(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Param('id') id: string,
+    @Body() body: { input?: unknown },
+  ) {
+    const tenant = await this.context.require(auth, tenantId, 'resources:write');
+    return this.cloud.createRun(tenant.tenantId, {
+      deploymentId: id,
+      idempotencyKey: idempotencyKey ?? `test:${crypto.randomUUID()}`,
+      payload: { test: true, input: body.input ?? {} },
+    });
   }
 
   @Get('runs')
@@ -115,9 +178,24 @@ export class CloudControlPlaneController {
   }
 
   @Get('runs/:id/events')
-  async events(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) {
+  async events(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('id') id: string,
+    @Query('after') after?: string,
+    @Query('limit') limit?: string,
+  ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:read', 'runs:read');
-    return this.cloud.listEvents(tenant.tenantId, id);
+    return this.cloud.listEvents(tenant.tenantId, id, after === undefined ? 0 : Number(after), limit === undefined ? 100 : Number(limit));
+  }
+
+  @Get('runs/:id/details') async details(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('id') id: string,
+  ) {
+    const tenant = await this.context.require(auth, tenantId, 'resources:read', 'runs:read');
+    return this.cloud.getRunDetails(tenant.tenantId, id);
   }
 
   @Get('runs/:id/artifacts')

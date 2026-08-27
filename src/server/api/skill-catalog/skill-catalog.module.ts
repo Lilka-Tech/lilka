@@ -3,6 +3,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { CatalogPublishingModule } from '../catalog-publishing/catalog-publishing.module';
 import { UserAccountsModule } from '../users/user-accounts.module';
+import { MarketplaceModule } from '../marketplace/marketplace.module';
+import { TenancyModule } from '../tenancy/tenancy.module';
 import type { SkillSourceContract } from './domain/contracts/skill-source.contract';
 import { SKILL_SOURCES } from './domain/contracts/skill-sources.token';
 import { SkillCatalogEntryEntity } from './domain/entities/skill-catalog-entry.entity';
@@ -20,7 +22,7 @@ import { GithubSkillContentHelper } from './outbound/helpers/github-skill-conten
 import { SkillCatalogSeed } from './outbound/seed/skill-catalog.seed';
 
 @Module({
-  imports: [GlobalModule, CatalogPublishingModule, TypeOrmModule.forFeature([SkillCatalogEntryEntity]), UserAccountsModule],
+  imports: [GlobalModule, CatalogPublishingModule, TypeOrmModule.forFeature([SkillCatalogEntryEntity]), UserAccountsModule, MarketplaceModule, TenancyModule],
   providers: [
     SkillCatalogRouter,
     SkillCatalogSeed,

@@ -43,9 +43,35 @@ export class CloudOperationsService {
     return this.deadLetters.save(item);
   }
 
-  async runMaintenance(): Promise<{ expiredReservations: number; redactedDeliveries: number; deadLetteredOutbox: number }> {
+  async runMaintenance(): Promise<{
+    expiredReservations: number;
+    releasedReservations: number;
+    reconciledUsage: number;
+    redactedDeliveries: number;
+    deadLetteredOutbox: number;
+  }> {
     const expired = await this.dataSource.query(
       `UPDATE billing_quota_reservation SET status = 'expired', "releasedAt" = now() WHERE status = 'active' AND "expiresAt" <= now() RETURNING id`,
+    );
+    const released = await this.dataSource.query(
+      `UPDATE billing_quota_reservation q SET status = 'released', "releasedAt" = now()
+        FROM cloud_run r WHERE q."tenantId" = r."tenantId" AND q."idempotencyKey" = r."idempotencyKey"
+          AND q.status = 'active' AND r.status IN ('succeeded','failed','cancelled','timed_out') RETURNING q.id,q."tenantId"`,
+    );
+    const usage = await this.dataSource.query(
+      `INSERT INTO billing_usage_event (id,"idempotencyKey","tenantId","runId",metric,quantity,"costCents","occurredAt",metadata,"recordedAt")
+       SELECT gen_random_uuid(), 'attempt:' || a.id::text || ':' || mapped.metric, r."tenantId", r.id, mapped.metric,
+              GREATEST(0, floor(mapped.quantity))::bigint, 0, COALESCE(a."terminalAt", r."terminalAt", now()),
+              jsonb_build_object('attemptId',a.id,'source','runner-reconciliation')::text, now()
+         FROM cloud_run_attempt a JOIN cloud_run r ON r.id = a."runId"
+         CROSS JOIN LATERAL (VALUES
+           ('compute_ms', COALESCE((a.usage->>'durationMs')::numeric,0)),
+           ('input_tokens', COALESCE((a.usage->>'inputTokens')::numeric,0)),
+           ('output_tokens', COALESCE((a.usage->>'outputTokens')::numeric,0)),
+           ('egress_bytes', COALESCE((a.usage->>'egressBytes')::numeric,0))
+         ) mapped(metric,quantity)
+        WHERE a.status IN ('succeeded','failed','cancelled','timed_out') AND mapped.quantity > 0
+       ON CONFLICT ("idempotencyKey") DO NOTHING RETURNING id,"tenantId"`,
     );
     const redacted = await this.dataSource.query(
       `UPDATE cloud_webhook_delivery d SET payload = '{}'::jsonb, "canonicalInput" = NULL, "updatedAt" = now()
@@ -53,10 +79,11 @@ export class CloudOperationsService {
           AND d."createdAt" < now() - (e."retentionDays" * interval '1 day') RETURNING d.id`,
     );
     const poisoned = await this.dataSource.transaction(async (manager) => {
-      const rows = (await manager.query(
+      const result = await manager.query(
         `UPDATE cloud_run_outbox SET "deadLetteredAt" = now() WHERE "deadLetteredAt" IS NULL AND attempts >= $1 RETURNING id, "tenantId", "runId"`,
         [Number(process.env.CLOUD_OUTBOX_MAX_ATTEMPTS ?? 8)],
-      )) as Array<{ id: string; tenantId: string; runId: string }>;
+      );
+      const rows = rowsOf<{ id: string; tenantId: string; runId: string }>(result);
       for (const row of rows)
         await manager.query(
           `INSERT INTO cloud_dead_letter (id, "tenantId", stage, "sourceId", "reasonCode", envelope, status, "replayCount", "createdAt")
@@ -65,10 +92,31 @@ export class CloudOperationsService {
         );
       return rows;
     });
-    return { expiredReservations: rowCount(expired), redactedDeliveries: rowCount(redacted), deadLetteredOutbox: poisoned.length };
+    const corrections = [
+      ...rowsOf<{ id: string; tenantId: string }>(released).map((row) => ({ tenantId: row.tenantId, kind: 'reservation_released', sourceId: row.id })),
+      ...rowsOf<{ id: string; tenantId: string }>(usage).map((row) => ({ tenantId: row.tenantId, kind: 'usage_recovered', sourceId: row.id })),
+    ];
+    for (const correction of corrections)
+      await this.dataSource.query(
+        `INSERT INTO cloud_audit_event (id,"tenantId","correlationId",action,"actorId",details,"createdAt")
+         VALUES (gen_random_uuid(),$1,gen_random_uuid(),'cloud.reconciliation.corrected','system:reconciler',$2,now())`,
+        [correction.tenantId, JSON.stringify({ kind: correction.kind, sourceId: correction.sourceId, alert: correction.kind === 'usage_recovered' })],
+      );
+    return {
+      expiredReservations: rowCount(expired),
+      releasedReservations: rowCount(released),
+      reconciledUsage: rowCount(usage),
+      redactedDeliveries: rowCount(redacted),
+      deadLetteredOutbox: poisoned.length,
+    };
   }
 }
 
 function rowCount(result: unknown): number {
-  return Array.isArray(result) ? (Array.isArray(result[0]) ? result[0].length : result.length) : 0;
+  return rowsOf(result).length;
+}
+
+function rowsOf<T = unknown>(result: unknown): T[] {
+  if (!Array.isArray(result)) return [];
+  return Array.isArray(result[0]) ? (result[0] as T[]) : (result as T[]);
 }

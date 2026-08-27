@@ -8,6 +8,7 @@ import { BillingPlanEntity } from './domain/entities/billing-plan.entity';
 import { BillingSubscriptionEntity } from './domain/entities/billing-subscription.entity';
 import { QuotaReservationEntity } from './domain/entities/quota-reservation.entity';
 import { UsageEventEntity } from './domain/entities/usage-event.entity';
+import { UsageMeterExportEntity } from './domain/entities/usage-meter-export.entity';
 import { BillingRepository } from './domain/repositories/billing.repository';
 import { BillingReconciliationWorkerService } from './domain/services/billing-reconciliation-worker.service';
 import { EntitlementPolicy } from './domain/services/entitlement.policy';
@@ -15,6 +16,8 @@ import { QuotaService } from './domain/services/quota.service';
 import { StripeEventService } from './domain/services/stripe-event.service';
 import { SubscriptionService } from './domain/services/subscription.service';
 import { UsageLedgerService } from './domain/services/usage-ledger.service';
+import { UsageMeterExportService } from './domain/services/usage-meter-export.service';
+import { QuotaStatusService } from './domain/services/quota-status.service';
 import { StripeWebhookController } from './inbound/controllers/stripe-webhook.controller';
 import { BillingRouter } from './inbound/routers/billing.router';
 import { StripeHttpAdapter } from './outbound/adapters/stripe-http.adapter';
@@ -28,6 +31,7 @@ import { TypeOrmBillingRepository } from './outbound/adapters/typeorm-billing.re
       BillingSubscriptionEntity,
       QuotaReservationEntity,
       UsageEventEntity,
+      UsageMeterExportEntity,
     ]),
     TenancyModule,
   ],
@@ -40,9 +44,11 @@ import { TypeOrmBillingRepository } from './outbound/adapters/typeorm-billing.re
     StripeEventService,
     SubscriptionService,
     UsageLedgerService,
+    UsageMeterExportService,
+    QuotaStatusService,
     { provide: BillingRepository, useClass: TypeOrmBillingRepository },
     { provide: PaymentProviderContract, useClass: StripeHttpAdapter },
   ],
-  exports: [EntitlementPolicy, QuotaService, UsageLedgerService, BillingRepository],
+  exports: [EntitlementPolicy, QuotaService, QuotaStatusService, UsageLedgerService, UsageMeterExportService, BillingRepository],
 })
 export class BillingModule {}

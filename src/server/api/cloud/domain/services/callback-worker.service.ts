@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { CallbackService, type RunCallbackPayload } from './callback.service';
+import { CloudRedactionService } from './redaction.service';
 import { SecretVaultPort } from './secret-vault.service';
 
 type CallbackClaim = {
@@ -29,6 +30,7 @@ export class CallbackWorkerService implements OnApplicationBootstrap, OnApplicat
     private readonly dataSource: DataSource,
     private readonly callbacks: CallbackService,
     private readonly vault: SecretVaultPort,
+    private readonly redaction: CloudRedactionService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -103,7 +105,14 @@ export class CallbackWorkerService implements OnApplicationBootstrap, OnApplicat
 
   private payload(claim: CallbackClaim): RunCallbackPayload {
     const status = claim.runStatus === 'succeeded' ? 'completed' : claim.runStatus === 'cancelled' ? 'cancelled' : 'failed';
-    return { version: 1, runId: claim.runId, deliveryId: claim.id, status, correlationId: claim.correlationId, result: claim.outcome ?? undefined };
+    return {
+      version: 1,
+      runId: claim.runId,
+      deliveryId: claim.id,
+      status,
+      correlationId: claim.correlationId,
+      result: claim.outcome ? this.redaction.sanitize(claim.outcome) : undefined,
+    };
   }
 
   private async fail(claim: CallbackClaim, error: unknown): Promise<void> {

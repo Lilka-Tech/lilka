@@ -32,6 +32,7 @@ export class CallbackService {
         'x-lilka-correlation-id': payload.correlationId,
       },
       body,
+      signal: AbortSignal.timeout(Number(process.env.CLOUD_CALLBACK_TIMEOUT_MS ?? 10_000)),
     });
   }
 }

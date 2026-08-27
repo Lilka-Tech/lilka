@@ -11,6 +11,7 @@ import { TenancyModule } from '../tenancy/tenancy.module';
 import { RestTenantContextService } from '../cloud/inbound/rest-tenant-context.service';
 import { BillingModule } from '../billing/billing.module';
 import { PublicUsageController } from './inbound/public-usage.controller';
+import { PublicBillingController } from './inbound/public-billing.controller';
 export const MARKETPLACE_ENTITIES = [TenantApiKeyEntity, MarketplaceListingVersionEntity, MarketplaceSellerAccountEntity, MarketplaceFeePolicyEntity, MarketplaceOrderEntity, MarketplacePaymentEntity, MarketplaceLedgerEntryEntity, MarketplacePurchaseEntitlementEntity, MarketplacePayoutEntity, MarketplaceModerationCaseEntity];
-@Module({ imports: [TypeOrmModule.forFeature(MARKETPLACE_ENTITIES), AuthModule, TenancyModule, BillingModule], controllers: [MarketplaceController, PublicUsageController], providers: [ApiKeyService, MarketplaceEconomicsService, MarketplaceService, RestTenantContextService], exports: [ApiKeyService, MarketplaceEconomicsService, MarketplaceService] })
+@Module({ imports: [TypeOrmModule.forFeature(MARKETPLACE_ENTITIES), AuthModule, TenancyModule, BillingModule], controllers: [MarketplaceController, PublicUsageController, PublicBillingController], providers: [ApiKeyService, MarketplaceEconomicsService, MarketplaceService, RestTenantContextService], exports: [ApiKeyService, MarketplaceEconomicsService, MarketplaceService] })
 export class MarketplaceModule {}

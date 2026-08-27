@@ -6,6 +6,7 @@ import { CloudArtifactService, CloudEventStream } from '@/server/api/cloud/domai
 import { CloudPackageValidator } from '@/server/api/cloud/domain/cloud-package-validator';
 import { type CloudRunGate, CloudRunService, FairCloudDispatcher } from '@/server/api/cloud/domain/cloud-run.service';
 import { CloudLilkaRuntime } from '@/server/api/cloud/domain/cloud-runtime';
+import { CloudSnapshotBuilder } from '@/server/api/cloud/domain/cloud-snapshot.builder';
 import { InMemoryCloudStore } from '@/server/api/cloud/domain/cloud-store';
 import { CloudWorkerService } from '@/server/api/cloud/domain/cloud-worker.service';
 
@@ -98,6 +99,37 @@ describe('cloud package and execution plane', () => {
     );
     expect(result.output).toBe('reported');
     expect(result.trace.map((item) => item.stepId)).toEqual(['triage', 'triage', 'report']);
+  });
+
+  test('builds complete agent and ordered agency snapshots without embedding secret values', () => {
+    const builder = new CloudSnapshotBuilder();
+    const agent = {
+      id: 'agent:triage',
+      name: 'Triage',
+      description: 'triages alerts',
+      systemPrompt: 'Analyze the alert',
+      modelRequirements: ['openai-compatible'],
+      skills: [{ id: 'skill:incident', name: 'Incident', description: 'runbook', content: 'safe content' }],
+      tools: [{ id: 'tool:datadog', name: 'Datadog', description: 'read monitor', parametersSchema: { type: 'object' } }],
+    };
+    const agencyManifest = { ...manifest, target: { kind: 'agency' as const, id: 'agency:incident' } };
+    const snapshot = builder.buildAgency(
+      agencyManifest,
+      {
+        id: 'agency:incident',
+        name: 'Incident',
+        description: 'Handle incidents',
+        steps: [
+          { id: 'report', order: 2, name: 'Report', prompt: 'Report', agent },
+          { id: 'triage', order: 1, name: 'Triage', prompt: 'Triage', agent, qualityGate: { includes: 'PASS' }, maxAttempts: 2 },
+        ],
+      },
+      { publisherId: 'tenant:a', sourceVersion: '1', createdAt: 'fixed' },
+    );
+    const target = snapshot.snapshot.target as { steps: Array<{ id: string }> };
+    expect(target.steps.map((step) => step.id)).toEqual(['triage', 'report']);
+    expect(snapshot.snapshot.dependencies['skill:incident']).toMatchObject({ kind: 'skill', content: 'safe content' });
+    expect(snapshot.canonicalJson).not.toContain('canary-secret-value');
   });
 
   test('deployment revisions stay immutable and rollback selects an exact prior revision', () => {

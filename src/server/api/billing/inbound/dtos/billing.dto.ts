@@ -9,3 +9,4 @@ export const StripeWebhookInputSchema = z.object({ rawBody: z.string(), signatur
 export const StripeWebhookOutputSchema = z.object({ duplicate: z.boolean() });
 export const ReplayBillingEventInputSchema = z.object({ providerEventId: z.string().min(1) });
 export const SuccessOutputSchema = z.object({ success: z.literal(true) });
+export const QuotaStatusOutputSchema = z.object({ usage: z.record(z.string(), z.number()), limits: EntitlementOutputSchema.shape.limits, warnings: z.array(z.object({ metric: z.enum(['compute_ms', 'cost_cents']), severity: z.enum(['warning', 'critical']), used: z.number(), limit: z.number(), percentage: z.number() })), resetAt: z.date() });

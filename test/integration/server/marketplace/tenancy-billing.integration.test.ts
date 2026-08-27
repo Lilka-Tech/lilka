@@ -64,4 +64,16 @@ describe('tenancy and billing persistence', () => {
     await billing.releaseRun('run:a');
     expect((await billing.reserveRun(tenantA.id, 'run:b', 1, 60_000)).id).toBeString();
   });
+
+  test('usage meter export checkpoint removes an event from the pending cursor', async () => {
+    const { moduleRef, tenantA } = await fixture();
+    const billing = moduleRef.get(BillingRepository);
+    await billing.recordUsage({ idempotencyKey: 'meter:run', tenantId: tenantA.id, metric: 'run', quantity: 1, occurredAt: new Date() });
+    const [pending] = await billing.listUnexportedUsage(10);
+    expect(pending.tenantId).toBe(tenantA.id);
+    await billing.markUsageExported(pending.id, `lilka_usage_${pending.id}`);
+    expect(await billing.listUnexportedUsage(10)).toEqual([]);
+    await billing.markUsageExported(pending.id, `lilka_usage_${pending.id}`);
+    expect(await billing.listUnexportedUsage(10)).toEqual([]);
+  });
 });

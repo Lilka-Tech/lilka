@@ -79,8 +79,6 @@ export class ProjectRouter {
   async listMyProjects(@Ctx() ctx: MarketplaceContextData) {
     this.logger.info('Listing my projects');
     const { userId } = await this.currentTenant.require(ctx, 'resources:read');
-    // Membership is the authorization boundary for shared projects. Restricting
-    // by the caller's active tenant would hide projects owned by another tenant.
     const projects = await this.listMyProjectsUseCase.execute(userId);
     return toProjectListOutput(projects);
   }

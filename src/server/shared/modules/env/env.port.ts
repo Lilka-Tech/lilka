@@ -18,9 +18,11 @@ const validationSchema = Joi.object({
 
   DATABASE_URL: Joi.string().default('sqlite:dev.db'),
 
-  STRIPE_SECRET_KEY: Joi.string().default('sk_test_51S6iSFLY4n5oX0x7v0j2l3z1y4x3w2v1u0t9s8r7q6p5o4n3m2l1k0j9i8h7g6f5e4d3c2b1a0d9c8b7a6'),
+  STRIPE_SECRET_KEY: Joi.string().optional(),
 
-  STRIPE_WEBHOOK_SECRET: Joi.string().default('whsec_X6iSFLY4n5oX0x7v0j2l3z1y4x3w2v1u0t9s8r7q6p5o4n3m2l1k0j9i8h7g6f5e4d3c2b1a0d9c8b7a6'),
+  STRIPE_PRO_PRICE_ID: Joi.string().optional(),
+
+  STRIPE_WEBHOOK_SECRET: Joi.string().optional(),
 
   BILLING_SUCCESS_URL: Joi.string().uri().default('http://localhost:5173/settings?billing=success'),
 

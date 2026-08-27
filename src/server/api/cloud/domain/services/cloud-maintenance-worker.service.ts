@@ -1,4 +1,5 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { CloudDataLifecycleService } from './cloud-data-lifecycle.service';
 import { CloudOperationsService } from './cloud-operations.service';
 
 @Injectable()
@@ -6,7 +7,10 @@ export class CloudMaintenanceWorkerService implements OnApplicationBootstrap, On
   private readonly logger = new Logger(CloudMaintenanceWorkerService.name);
   private timer?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly operations: CloudOperationsService) {}
+  constructor(
+    private readonly operations: CloudOperationsService,
+    private readonly lifecycle: CloudDataLifecycleService,
+  ) {}
 
   onApplicationBootstrap(): void {
     if (process.env.CLOUD_BACKGROUND_JOBS_ENABLED === 'false') return;
@@ -23,7 +27,8 @@ export class CloudMaintenanceWorkerService implements OnApplicationBootstrap, On
   private async run(): Promise<void> {
     try {
       const result = await this.operations.runMaintenance();
-      if (result.expiredReservations || result.redactedDeliveries || result.deadLetteredOutbox) this.logger.log(result);
+      await this.lifecycle.processDueDeletion();
+      if (Object.values(result).some(Boolean)) this.logger.log(result);
     } catch (error) {
       this.logger.error(error instanceof Error ? error.message : String(error));
     }
