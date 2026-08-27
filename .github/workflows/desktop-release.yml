@@ -24,7 +24,7 @@ jobs:
         run: |
           $env:ELECTRON = 'true'
           bunx vite build --config src/client/lilka/vite.config.ts
-          bunx electron-builder --config electron-builder.yml --win --x64
+          bunx electron-builder --config electron-builder.yml --win --x64 --publish never
           Move-Item 'dist-electron-out/Lilka Setup 0.0.1.exe' 'dist-electron-out/Lilka-Setup-0.0.1-x64.exe'
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
