@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPickerDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
@@ -141,6 +142,7 @@ export function HarnessGeneralContent() {
   const [description, setDescription] = useState('');
   const [localFolderPath, setLocalFolderPath] = useState('');
   const [recordingsTtlDays, setRecordingsTtlDays] = useState('');
+  const [useRtk, setUseRtk] = useState(false);
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -151,6 +153,7 @@ export function HarnessGeneralContent() {
     setDescription(project.description ?? '');
     setLocalFolderPath(project.localFolderPath ?? '');
     setRecordingsTtlDays(project.recordingsTtlDays ? String(project.recordingsTtlDays) : '');
+    setUseRtk(project.useRtk ?? false);
   }, [project]);
 
   const isDirty = Boolean(
@@ -158,6 +161,7 @@ export function HarnessGeneralContent() {
       (name.trim() !== (project.name ?? '') ||
         description.trim() !== (project.description ?? '') ||
         localFolderPath.trim() !== (project.localFolderPath ?? '') ||
+        useRtk !== (project.useRtk ?? false) ||
         (recordingsTtlDays.trim() || null) !== (project.recordingsTtlDays ? String(project.recordingsTtlDays) : null)),
   );
 
@@ -183,7 +187,11 @@ export function HarnessGeneralContent() {
       await harnessStatus.refetch();
     },
   });
-  const decideTrust = trpc.harnessRouter.decideTrust.useMutation({ onSuccess: async () => { await harnessStatus.refetch(); } });
+  const decideTrust = trpc.harnessRouter.decideTrust.useMutation({
+    onSuccess: async () => {
+      await harnessStatus.refetch();
+    },
+  });
 
   const saveStatus: FormSaveStatus = updateMutation.isPending
     ? 'saving'
@@ -210,8 +218,9 @@ export function HarnessGeneralContent() {
       description: description.trim() || null,
       localFolderPath: localFolderPath.trim() || null,
       recordingsTtlDays: trimmedTtl ? Number.parseInt(trimmedTtl, 10) : null,
+      useRtk,
     });
-  }, [projectId, canSave, name, description, localFolderPath, recordingsTtlDays, updateMutation]);
+  }, [projectId, canSave, name, description, localFolderPath, recordingsTtlDays, useRtk, updateMutation]);
 
   const handleDelete = useCallback(() => {
     if (!projectId) return;
@@ -297,6 +306,18 @@ export function HarnessGeneralContent() {
         helperText="Opcional. Quantidade de dias para manter as gravações antes de serem deletadas automaticamente."
       />
 
+      <Toggle
+        on={useRtk}
+        disabled={updateMutation.isPending}
+        onChange={(next) => {
+          clearSaveError();
+          setUseRtk(next);
+        }}
+        label="Filtrar saída de terminal com RTK"
+        helpText="Prefixa comandos run_shell com RTK para reduzir o volume de saída enviado à IA. Requer RTK instalado nesta máquina."
+        ariaLabel="Usar RTK neste projeto"
+      />
+
       <div style={fieldGroupStyle}>
         <label htmlFor={`${fieldPrefix}-description`}>
           <span style={labelStyle}>Descrição</span>
@@ -359,7 +380,8 @@ export function HarnessGeneralContent() {
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Harness Git-native</div>
             <p style={{ ...helperStyle, marginTop: 4 }}>
-              Agentes, agências, skills e o histórico colaborativo ficam em <code>.lilka/</code>. Credenciais, providers e arquivos privados continuam apenas nesta máquina.
+              Agentes, agências, skills e o histórico colaborativo ficam em <code>.lilka/</code>. Credenciais, providers e arquivos privados continuam apenas
+              nesta máquina.
             </p>
           </div>
           {harnessStatus.data ? (
@@ -376,21 +398,45 @@ export function HarnessGeneralContent() {
         ) : null}
 
         {(harnessStatus.data?.changedPaths.length ?? 0) > 0 ? (
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)' }}>{harnessStatus.data?.changedPaths.length} arquivo(s) alterado(s), sem commit ou push automático.</div>
+          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)' }}>
+            {harnessStatus.data?.changedPaths.length} arquivo(s) alterado(s), sem commit ou push automático.
+          </div>
         ) : null}
 
         {(harnessStatus.data?.reconciliation?.pendingReview.length ?? 0) > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <InlineStatus tone="warning" compact>{harnessStatus.data?.reconciliation?.pendingReview.length} recurso(s) executável(is) precisam de revisão.</InlineStatus>
+            <InlineStatus tone="warning" compact>
+              {harnessStatus.data?.reconciliation?.pendingReview.length} recurso(s) executável(is) precisam de revisão.
+            </InlineStatus>
             {harnessStatus.data?.reconciliation?.pendingReview.map((item) => {
               const digest = item.reason.match(/sha256:([a-f0-9]{64})/)?.[1];
-              return <div key={item.path} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11.5 }}>
-                <span style={{ overflowWrap: 'anywhere' }}>{item.path}</span>
-                <span style={{ display: 'flex', gap: 6 }}>
-                  <Button size="sm" variant="default" disabled={!digest || decideTrust.isPending} onClick={() => digest && decideTrust.mutate({ projectId, path: item.path, digest, decision: 'rejected', reason: 'Rejected in harness review' })}>Rejeitar</Button>
-                  <Button size="sm" variant="accent" disabled={!digest || decideTrust.isPending} onClick={() => digest && decideTrust.mutate({ projectId, path: item.path, digest, decision: 'trusted', reason: 'Approved in harness review' })}>Confiar neste digest</Button>
-                </span>
-              </div>;
+              return (
+                <div key={item.path} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11.5 }}>
+                  <span style={{ overflowWrap: 'anywhere' }}>{item.path}</span>
+                  <span style={{ display: 'flex', gap: 6 }}>
+                    <Button
+                      size="sm"
+                      variant="default"
+                      disabled={!digest || decideTrust.isPending}
+                      onClick={() =>
+                        digest && decideTrust.mutate({ projectId, path: item.path, digest, decision: 'rejected', reason: 'Rejected in harness review' })
+                      }
+                    >
+                      Rejeitar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="accent"
+                      disabled={!digest || decideTrust.isPending}
+                      onClick={() =>
+                        digest && decideTrust.mutate({ projectId, path: item.path, digest, decision: 'trusted', reason: 'Approved in harness review' })
+                      }
+                    >
+                      Confiar neste digest
+                    </Button>
+                  </span>
+                </div>
+              );
             })}
           </div>
         ) : null}

@@ -263,6 +263,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           attachedSkills: options?.attachedSkills,
           subagentDiscovery: options?.subagentDiscovery,
           toolExecutionMode,
+          transformToolArgs: (name, args) => this.applyProjectOutputFilters(name, args, options),
         }) as DomainToolSet,
       );
     }
@@ -297,6 +298,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                 if ((definition.name === 'run_shell' || definition.name.startsWith('git_')) && workspaceCwd && !args.cwd) {
                   args.cwd = workspaceCwd;
                 }
+                this.applyProjectOutputFilters(definition.name, args, options);
                 if (definition.name === 'run_validation' && workspaceCwd && !args.cwd) {
                   args.workspaceCwd = workspaceCwd;
                 }
@@ -335,6 +337,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   if ((definition.name === 'run_shell' || definition.name.startsWith('git_')) && workspaceCwd && !args.cwd) {
                     args.cwd = workspaceCwd;
                   }
+                  this.applyProjectOutputFilters(definition.name, args, options);
                   if (definition.name === 'run_validation' && workspaceCwd && !args.cwd) {
                     args.workspaceCwd = workspaceCwd;
                   }
@@ -401,7 +404,12 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }));
   }
 
-  private async executeWithTigGit<T>(name: string, args: Record<string, unknown>, options: ToolSetBuildOptions | undefined, execute: () => Promise<T>): Promise<T> {
+  private async executeWithTigGit<T>(
+    name: string,
+    args: Record<string, unknown>,
+    options: ToolSetBuildOptions | undefined,
+    execute: () => Promise<T>,
+  ): Promise<T> {
     const mapped = this.tigGitCatalog.resolve(name, args);
     if (!mapped) return execute();
     const context = options?.tigGitContext;
@@ -421,6 +429,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       shellCommand: mapped.shellCommand,
       execute,
     });
+  }
+
+  private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {
+    if (name === 'run_shell' && options?.useRtk) args.useRtk = true;
+    return args;
   }
 
   private requiresSkillRef(name: string): boolean {

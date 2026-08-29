@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
-import { ProjectGitOriginSchema, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { HarnessEventV1Schema, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
+import { ProjectGitOriginSchema, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 export const CreateProjectSchema = z.object({
   name: z.string().min(1).max(100),
@@ -11,6 +11,7 @@ export const CreateProjectSchema = z.object({
   description: z.string().max(500).optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
+  useRtk: z.boolean().optional(),
 });
 
 export const UpdateProjectSchema = z.object({
@@ -20,6 +21,7 @@ export const UpdateProjectSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   localFolderPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
+  useRtk: z.boolean().optional(),
 });
 
 export const LinkAgencySchema = z.object({
@@ -60,6 +62,7 @@ export const ProjectListItemResponseSchema = z.object({
   workspaceKind: z.enum(GitWorkspaceKind),
   gitRepositories: z.string().array(),
   recordingsTtlDays: z.number().int().nullable().optional(),
+  useRtk: z.boolean(),
   autoIntegrateAgencyTasks: z.boolean(),
   autoIntegrateConversations: z.boolean(),
   /** Null for local-only projects. Remote projects retain their authoritative owner. */
@@ -168,7 +171,12 @@ export const HarnessStatusResponseSchema = z.object({
   reconciliation: HarnessReconciliationResultSchema.nullable(),
 });
 export const InitializeHarnessInputSchema = z.object({ projectId: z.uuid() });
-export const InitializeHarnessResponseSchema = z.object({ projectId: z.uuid(), projectRef: z.string(), events: z.number().int().nonnegative(), status: HarnessStatusResponseSchema });
+export const InitializeHarnessResponseSchema = z.object({
+  projectId: z.uuid(),
+  projectRef: z.string(),
+  events: z.number().int().nonnegative(),
+  status: HarnessStatusResponseSchema,
+});
 export const MigrateHarnessInputSchema = z.object({ projectId: z.uuid(), snapshot: ProjectSnapshotSchema });
 export const AppendHarnessEventInputSchema = z.object({ projectId: z.uuid(), event: HarnessEventV1Schema.omit({ projectRef: true }) });
 export const AppendHarnessEventResponseSchema = z.object({ path: z.string(), event: HarnessEventV1Schema });

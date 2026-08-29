@@ -418,6 +418,7 @@ export class ApplyProjectSnapshotUseCase {
       name: snapshot.meta.name,
       emoji: snapshot.meta.emoji ?? null,
       description: snapshot.meta.description ?? null,
+      useRtk: snapshot.meta.useRtk,
       visibility: snapshot.meta.visibility,
       linkedAgentIds: snapshot.meta.linkedAgentRefs.map((ref) => this.requiredMapping(ids, ref, 'linked agent')),
       linkedAgencyIds: agencyIds,

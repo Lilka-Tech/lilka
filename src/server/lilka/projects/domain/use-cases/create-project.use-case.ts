@@ -13,6 +13,7 @@ export type CreateProjectInput = {
   description?: string;
   localFolderPath?: string | null;
   recordingsTtlDays?: number | null;
+  useRtk?: boolean;
 };
 
 @Injectable()
@@ -42,6 +43,7 @@ export class CreateProjectUseCase {
         description: data.description ?? null,
         localFolderPath,
         recordingsTtlDays: data.recordingsTtlDays ?? null,
+        useRtk: data.useRtk ?? false,
       });
     });
     this.logger.debug('completed');

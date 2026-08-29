@@ -223,6 +223,7 @@ export class BuildProjectSnapshotUseCase {
         name: refreshedProject.name,
         emoji: refreshedProject.emoji ?? null,
         description: refreshedProject.description ?? null,
+        useRtk: refreshedProject.useRtk ?? false,
         visibility: refreshedProject.visibility,
         linkedAgentRefs: serializedAgents.map((a) => a.ref),
         linkedAgencyRefs: serializedAgencies.map((a) => a.ref),

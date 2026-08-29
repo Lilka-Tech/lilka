@@ -36,6 +36,7 @@ export type AcpIncomingRequestContext = {
   sessionId?: string;
   terminals: Map<string, AcpTerminalHandle>;
   tigGitContext?: { turnId: string; scopeId: string; repositoryId: string; userInstruction: string };
+  useRtk?: boolean;
 };
 
 /** Live JSON-RPC transport to an external ACP process, kept open for warm sessions. */

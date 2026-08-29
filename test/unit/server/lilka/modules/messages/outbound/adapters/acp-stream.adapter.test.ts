@@ -167,6 +167,58 @@ describe('AcpStreamAdapter', () => {
       ]);
       expect(capabilities).toEqual({ terminal: true });
     });
+
+    it('does not announce the native terminal when the project requires the MCP RTK path', () => {
+      const adapter = new AcpStreamAdapter(
+        {} as any,
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        { assertExecutableAllowed: () => undefined } as any,
+        createPinoLoggerMock() as any,
+      );
+      const capabilities = adapter.resolveClientCapabilities(
+        [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } } as any],
+        { disableNativeTerminal: true },
+      );
+      expect(capabilities).toEqual({});
+    });
+  });
+
+  it('routes RTK projects through lilka-workspace MCP and injects a mandatory ACP policy', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const workspaceDispatcher = {
+      getSchema: (name: string) =>
+        name === 'run_shell'
+          ? { name, group: 'system', description: 'Run shell', parametersSchema: { type: 'object', properties: { command: { type: 'string' } } } }
+          : null,
+      execute: async () => ({}),
+      listAll: () => [],
+      has: (name: string) => name === 'run_shell',
+    } as any;
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      workspaceDispatcher,
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+      {} as any,
+      {} as any,
+      { resolve: () => null } as any,
+      { get: () => ({ findById: async () => ({ useRtk: true }) }) } as any,
+    );
+    const agent = createAgent({
+      toolCallPermissions: [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } }],
+    });
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'inspect', projectId: 'project-rtk' }));
+
+    const initializeRequest = received.find((message) => message.method === 'initialize');
+    const sessionRequest = received.find((message) => message.method === 'session/new');
+    const promptRequest = received.find((message) => message.method === 'session/prompt');
+    expect(initializeRequest.params.clientCapabilities.terminal).toBeUndefined();
+    expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(true);
+    expect(promptRequest.params.prompt[0].text).toContain('Never use the ACP native terminal capability');
+    expect(promptRequest.params.prompt[0].text).toContain('run_shell from the lilka-workspace MCP server');
   });
 
   it('sends the resolved clientCapabilities during initialize', async () => {
@@ -506,7 +558,7 @@ describe('AcpStreamAdapter', () => {
       ],
     });
 
-    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'run it', workspaceCwd: workspaceDir }));
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'run it', workspaceCwd: workspaceDir, projectId: 'project-rtk' }));
 
     expect(readFileSync(writeTargetPath, 'utf-8')).toBe('echo of: original content');
     expect(ctx.terminalOutput).toBe('term-output');

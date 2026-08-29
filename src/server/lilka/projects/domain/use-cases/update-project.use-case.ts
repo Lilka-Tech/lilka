@@ -13,6 +13,7 @@ export type UpdateProjectInput = {
   description?: string | null;
   localFolderPath?: string | null;
   recordingsTtlDays?: number | null;
+  useRtk?: boolean;
 };
 
 @Injectable()
@@ -52,6 +53,9 @@ export class UpdateProjectUseCase {
       }
       if (fields.recordingsTtlDays !== undefined) {
         updateData.recordingsTtlDays = fields.recordingsTtlDays;
+      }
+      if (fields.useRtk !== undefined) {
+        updateData.useRtk = fields.useRtk;
       }
       if (Object.keys(updateData).length > 0) {
         await this.projectRepository.update(id, updateData);

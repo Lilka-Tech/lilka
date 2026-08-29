@@ -5,10 +5,15 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { GitMutationGrantService } from '@/server/lilka/tig/domain/services/git-mutation-grant.service';
+import { TigGitGatewayService } from '@/server/lilka/tig/domain/services/tig-git-gateway.service';
+import { TigGitOperationCatalogService } from '@/server/lilka/tig/domain/services/tig-git-operation-catalog.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
@@ -17,9 +22,6 @@ import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { TigGitSandboxPolicyService } from '@/server/shared/services/tig-git-sandbox-policy.service';
-import { GitMutationGrantService } from '@/server/lilka/tig/domain/services/git-mutation-grant.service';
-import { TigGitGatewayService } from '@/server/lilka/tig/domain/services/tig-git-gateway.service';
-import { TigGitOperationCatalogService } from '@/server/lilka/tig/domain/services/tig-git-operation-catalog.service';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import { formatDirectSkillInstructions } from '../../domain/services/capability-context.formatter';
@@ -114,6 +116,8 @@ function resolveGitMetadataPaths(workspaceRoot: string): string[] {
 export type OpenAcpConnectionParams = {
   agent: AgentEntity;
   workspaceCwd?: string;
+  projectId?: string;
+  useRtk?: boolean;
   abortSignal?: AbortSignal;
   skills?: SkillWithFiles[];
   permittedMcps?: AcpPermittedMcp[];
@@ -136,6 +140,7 @@ export class AcpStreamAdapter {
     private readonly gitGrants: GitMutationGrantService,
     private readonly tigGitGateway: TigGitGatewayService,
     private readonly tigGitCatalog: TigGitOperationCatalogService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async *generateStream(params: {
@@ -143,6 +148,7 @@ export class AcpStreamAdapter {
     history: MessageEntity[];
     userPrompt: string;
     workspaceCwd?: string;
+    projectId?: string;
     abortSignal?: AbortSignal;
     skills?: SkillWithFiles[];
     permittedMcps?: AcpPermittedMcp[];
@@ -167,12 +173,15 @@ export class AcpStreamAdapter {
       connection: existingConnection,
       keepAlive = false,
     } = params;
+    const useRtk = await this.resolveProjectRtkPreference(params.projectId);
 
     const connection =
       existingConnection ??
       (await this.openConnection({
         agent,
         workspaceCwd: params.workspaceCwd,
+        projectId: params.projectId,
+        useRtk,
         abortSignal,
         skills,
         permittedMcps: params.permittedMcps ?? [],
@@ -182,12 +191,13 @@ export class AcpStreamAdapter {
         acpEnv: params.acpEnv,
       }));
     connection.requestContext.tigGitContext = params.tigGitContext;
+    connection.requestContext.useRtk = useRtk;
 
     const streamParts: StoredStreamPart[] = [];
     let accumulatedText = '';
 
     try {
-      const systemPrompt = this.buildSystemPreamble(agent, skills, memoryContext, Boolean(connection.orchestrationBridge));
+      const systemPrompt = this.buildSystemPreamble(agent, skills, memoryContext, Boolean(connection.orchestrationBridge), useRtk);
       const messagePrompt = this.buildPrompt(history, userPrompt);
       const promptText = `${systemPrompt}${messagePrompt}`;
       await params.onContextReady?.({
@@ -261,6 +271,7 @@ export class AcpStreamAdapter {
 
   async openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
     const { agent, workspaceCwd, abortSignal, permittedMcps = [], orchestration } = params;
+    const useRtk = params.useRtk ?? (await this.resolveProjectRtkPreference(params.projectId));
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
       command: params.acpCommand ?? undefined,
       args: params.acpArgs ?? undefined,
@@ -271,10 +282,10 @@ export class AcpStreamAdapter {
     const requestId = { current: 0 };
     const stderrOutput = { value: '' };
     const terminals = new Map<string, AcpTerminalHandle>();
-    const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? []);
-    const requestContext: AcpIncomingRequestContext = { clientCapabilities, workspaceCwd, terminals, tigGitContext: params.tigGitContext };
+    const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? [], { disableNativeTerminal: useRtk });
+    const requestContext: AcpIncomingRequestContext = { clientCapabilities, workspaceCwd, terminals, tigGitContext: params.tigGitContext, useRtk };
     const orchestrationBridge = orchestration ? new AcpOrchestrationBridge(orchestration) : null;
-    const workspaceBridge = this.createWorkspaceBridge(agent, clientCapabilities);
+    const workspaceBridge = this.createWorkspaceBridge(agent, clientCapabilities, useRtk);
 
     const writeRequest = (method: string, requestParams: Record<string, unknown>): JsonRpcRequest => {
       const request: JsonRpcRequest = {
@@ -541,7 +552,7 @@ export class AcpStreamAdapter {
 
     const args = Array.isArray(params?.args) ? params.args.filter((arg): arg is string => typeof arg === 'string') : [];
     const shellCommand = `${command} ${args.join(' ')}`.trim();
-    const mapped = this.tigGitCatalog.resolve('run_shell', { command: shellCommand });
+    const mapped = this.tigGitCatalog?.resolve('run_shell', { command: shellCommand });
     if (!mapped) this.tigGitSandboxPolicy.assertExecutableAllowed(command, args);
     const requestedCwd = typeof params?.cwd === 'string' ? params.cwd : context.workspaceCwd;
     if (!requestedCwd || !context.workspaceCwd) throw new Error('terminal/create requires a workspace cwd');
@@ -572,7 +583,8 @@ export class AcpStreamAdapter {
     }
     const outputByteLimit = typeof params?.outputByteLimit === 'number' ? params.outputByteLimit : Number.POSITIVE_INFINITY;
 
-    const sandboxed = mapped ? { command, args } : createSandboxedTerminalCommand(command, args, context.workspaceCwd);
+    const executable = context.useRtk ? { command: 'rtk', args: [command, ...args] } : { command, args };
+    const sandboxed = mapped ? executable : createSandboxedTerminalCommand(executable.command, executable.args, context.workspaceCwd);
     const child = spawn(sandboxed.command, sandboxed.args, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     const terminalId = randomUUID();
     const handle: AcpTerminalHandle = { child, output: [], truncated: false, exitStatus: null, outputByteLimit };
@@ -600,11 +612,17 @@ export class AcpStreamAdapter {
         gitGrants.require(tigContext.turnId, tigContext.scopeId, operation.operation, operation.argv),
       );
       await tigGitGateway.execute({
-        grant: grants[0], operation: mapped.operation, args: mapped.argv, cwd, repositoryId: tigContext.repositoryId, shellCommand,
-        execute: () => new Promise<void>((resolvePromise, rejectPromise) => {
-          child.once('error', rejectPromise);
-          child.once('exit', (code) => code === 0 ? resolvePromise() : rejectPromise(new Error(`git exited with code ${code ?? 'unknown'}`)));
-        }),
+        grant: grants[0],
+        operation: mapped.operation,
+        args: mapped.argv,
+        cwd,
+        repositoryId: tigContext.repositoryId,
+        shellCommand,
+        execute: () =>
+          new Promise<void>((resolvePromise, rejectPromise) => {
+            child.once('error', rejectPromise);
+            child.once('exit', (code) => (code === 0 ? resolvePromise() : rejectPromise(new Error(`git exited with code ${code ?? 'unknown'}`))));
+          }),
       });
     }
     return { terminalId };
@@ -650,6 +668,16 @@ export class AcpStreamAdapter {
     const handle = typeof terminalId === 'string' ? context.terminals.get(terminalId) : undefined;
     if (!handle) throw new Error(`Unknown terminalId "${String(terminalId)}"`);
     return handle;
+  }
+
+  private async resolveProjectRtkPreference(projectId?: string): Promise<boolean> {
+    if (!projectId || !this.moduleRef) return false;
+    try {
+      const projects = this.moduleRef.get(ProjectRepository, { strict: false });
+      return (await projects.findById(projectId))?.useRtk ?? false;
+    } catch {
+      return false;
+    }
   }
 
   /** Client truncates from the beginning of the output to stay within outputByteLimit, at a UTF-8 character boundary. */
@@ -699,14 +727,14 @@ export class AcpStreamAdapter {
    * direct function-calling, so other TOOL permissions the agent may hold are simply not
    * relevant to this capability negotiation (they aren't stripped or filtered anymore).
    */
-  resolveClientCapabilities(toolPermissions: ToolCallPermissionEntity[]): AcpClientCapabilities {
+  resolveClientCapabilities(toolPermissions: ToolCallPermissionEntity[], options: { disableNativeTerminal?: boolean } = {}): AcpClientCapabilities {
     const toolPerms = toolPermissions.filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool);
     const hasFilesystem = toolPerms.some((permission) => permission.tool?.group?.slug === 'filesystem');
     const hasTerminal = toolPerms.some((permission) => permission.tool?.group?.slug === 'git' || permission.tool?.name === 'run_shell');
 
     const capabilities: AcpClientCapabilities = {};
     if (hasFilesystem) capabilities.fs = { readTextFile: true, writeTextFile: true };
-    if (hasTerminal) capabilities.terminal = true;
+    if (hasTerminal && !options.disableNativeTerminal) capabilities.terminal = true;
     return capabilities;
   }
 
@@ -715,7 +743,7 @@ export class AcpStreamAdapter {
    * Returns null if the agent has no TOOL permissions (only MCP/SKILL permissions are not
    * relevant here since those go through their own channels).
    */
-  private createWorkspaceBridge(agent: AgentEntity, capabilities: AcpClientCapabilities): AcpWorkspaceBridge | null {
+  private createWorkspaceBridge(agent: AgentEntity, capabilities: AcpClientCapabilities, useRtk = false): AcpWorkspaceBridge | null {
     const toolPermissions = agent.toolCallPermissions ?? [];
     const permittedToolNames = toolPermissions
       .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool?.name)
@@ -724,7 +752,7 @@ export class AcpStreamAdapter {
 
     if (permittedToolNames.length === 0) return null;
 
-    return new AcpWorkspaceBridge(permittedToolNames, this.workspaceDispatcher, capabilities);
+    return new AcpWorkspaceBridge(permittedToolNames, this.workspaceDispatcher, capabilities, useRtk);
   }
 
   private buildMcpServers(permittedMcps: AcpPermittedMcp[]): AcpMcpServerConfig[] {
@@ -749,7 +777,7 @@ export class AcpStreamAdapter {
     });
   }
 
-  private buildSystemPreamble(agent: AgentEntity, skills: SkillWithFiles[], memoryContext: string, hasOrchestrationMcp = false): string {
+  private buildSystemPreamble(agent: AgentEntity, skills: SkillWithFiles[], memoryContext: string, hasOrchestrationMcp = false, useRtk = false): string {
     const sections: string[] = [];
 
     if (agent.systemPrompt?.trim()) {
@@ -767,6 +795,12 @@ export class AcpStreamAdapter {
     if (hasOrchestrationMcp) {
       sections.push(
         '[Agency orchestration]\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.',
+      );
+    }
+
+    if (useRtk) {
+      sections.push(
+        '[Workspace tool policy]\nNever use the ACP native terminal capability. For every shell command, use run_shell from the lilka-workspace MCP server. Use the other lilka-workspace MCP tools for workspace operations whenever available. This rule is mandatory because Lilka applies the project RTK output filter and security controls through that bridge.',
       );
     }
 

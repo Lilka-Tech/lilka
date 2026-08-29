@@ -13,6 +13,7 @@ export type DiscoveryToolSetBuildOptions = {
   attachedSkills?: AttachedSkillMetadata[];
   subagentDiscovery?: SubagentDiscoveryContext;
   toolExecutionMode?: ToolExecutionMode;
+  transformToolArgs?: (name: string, args: Record<string, unknown>) => Record<string, unknown>;
 };
 
 @Injectable()
@@ -53,7 +54,8 @@ export class DiscoveryToolSetBuilder {
         description: DiscoveryTools.execute_tool.description,
         inputSchema: jsonSchema(executeToolSchema),
         execute: async (input) => {
-          const args = this.extractToolArgs(input);
+          const rawArgs = this.extractToolArgs(input);
+          const args = options.transformToolArgs ? options.transformToolArgs(input.name, rawArgs) : rawArgs;
 
           if (isAsync) {
             const explicitBlocking = (input as Record<string, unknown>).blocking;

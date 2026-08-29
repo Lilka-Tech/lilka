@@ -21,6 +21,7 @@ export function toProjectListItemResponse(entity: ProjectEntity, workspace?: Git
     workspaceKind,
     gitRepositories: workspace?.repositories ?? (workspaceKind === GitWorkspaceKind.SingleRepository && entity.localFolderPath ? [entity.localFolderPath] : []),
     recordingsTtlDays: entity.recordingsTtlDays ?? null,
+    useRtk: entity.useRtk ?? false,
     autoIntegrateAgencyTasks: entity.autoIntegrateAgencyTasks ?? false,
     autoIntegrateConversations: entity.autoIntegrateConversations ?? false,
     ownerId: entity.ownerId ?? null,
