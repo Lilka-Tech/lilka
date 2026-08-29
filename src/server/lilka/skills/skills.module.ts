@@ -40,6 +40,7 @@ import { SkillRouter } from './inbound/routers/skill.router';
 import { SkillGroupRouter } from './inbound/routers/skill-group.router';
 import { HuggingFaceSkillCatalogSourceAdapter } from './outbound/adapters/catalog/hugging-face-skill-catalog-source.adapter';
 import { InstalledSkillCatalogSourceAdapter } from './outbound/adapters/catalog/installed-skill-catalog-source.adapter';
+import { LilkaMarketplaceCatalogSourceAdapter } from './outbound/adapters/catalog/lilka-marketplace-catalog-source.adapter';
 import { SkillRegistryCatalogSourceAdapter } from './outbound/adapters/catalog/skill-registry-catalog-source.adapter';
 import { SkillsShCatalogSourceAdapter } from './outbound/adapters/catalog/skills-sh-catalog-source.adapter';
 
@@ -94,6 +95,7 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
     GetSkillScriptsUseCase,
     ExecuteSkillScriptUseCase,
     InstalledSkillCatalogSourceAdapter,
+    LilkaMarketplaceCatalogSourceAdapter,
     SkillRegistryCatalogSourceAdapter,
     SkillsShCatalogSourceAdapter,
     HuggingFaceSkillCatalogSourceAdapter,
@@ -102,11 +104,12 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
       provide: SKILL_CATALOG_SOURCE,
       useFactory: (
         installed: InstalledSkillCatalogSourceAdapter,
+        marketplace: LilkaMarketplaceCatalogSourceAdapter,
         registry: SkillRegistryCatalogSourceAdapter,
         skillsSh: SkillsShCatalogSourceAdapter,
         hf: HuggingFaceSkillCatalogSourceAdapter,
-      ) => [installed, registry, skillsSh, hf],
-      inject: [InstalledSkillCatalogSourceAdapter, SkillRegistryCatalogSourceAdapter, SkillsShCatalogSourceAdapter, HuggingFaceSkillCatalogSourceAdapter],
+      ) => [installed, marketplace, registry, skillsSh, hf],
+      inject: [InstalledSkillCatalogSourceAdapter, LilkaMarketplaceCatalogSourceAdapter, SkillRegistryCatalogSourceAdapter, SkillsShCatalogSourceAdapter, HuggingFaceSkillCatalogSourceAdapter],
     },
     {
       provide: SkillExecutionContract,
