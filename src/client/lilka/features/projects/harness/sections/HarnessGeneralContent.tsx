@@ -183,6 +183,7 @@ export function HarnessGeneralContent() {
       await harnessStatus.refetch();
     },
   });
+  const decideTrust = trpc.harnessRouter.decideTrust.useMutation({ onSuccess: async () => { await harnessStatus.refetch(); } });
 
   const saveStatus: FormSaveStatus = updateMutation.isPending
     ? 'saving'
@@ -379,9 +380,19 @@ export function HarnessGeneralContent() {
         ) : null}
 
         {(harnessStatus.data?.reconciliation?.pendingReview.length ?? 0) > 0 ? (
-          <InlineStatus tone="warning" compact>
-            {harnessStatus.data?.reconciliation?.pendingReview.length} recurso(s) executável(is) precisam de revisão antes de serem confiados.
-          </InlineStatus>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <InlineStatus tone="warning" compact>{harnessStatus.data?.reconciliation?.pendingReview.length} recurso(s) executável(is) precisam de revisão.</InlineStatus>
+            {harnessStatus.data?.reconciliation?.pendingReview.map((item) => {
+              const digest = item.reason.match(/sha256:([a-f0-9]{64})/)?.[1];
+              return <div key={item.path} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11.5 }}>
+                <span style={{ overflowWrap: 'anywhere' }}>{item.path}</span>
+                <span style={{ display: 'flex', gap: 6 }}>
+                  <Button size="sm" variant="default" disabled={!digest || decideTrust.isPending} onClick={() => digest && decideTrust.mutate({ projectId, path: item.path, digest, decision: 'rejected', reason: 'Rejected in harness review' })}>Rejeitar</Button>
+                  <Button size="sm" variant="accent" disabled={!digest || decideTrust.isPending} onClick={() => digest && decideTrust.mutate({ projectId, path: item.path, digest, decision: 'trusted', reason: 'Approved in harness review' })}>Confiar neste digest</Button>
+                </span>
+              </div>;
+            })}
+          </div>
         ) : null}
 
         {harnessStatus.data?.error || initializeHarness.error || reconcileHarness.error ? (
