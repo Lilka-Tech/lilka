@@ -25,7 +25,14 @@ export function TigRootBar({ projectId }: { projectId: string }) {
     localStorage.setItem(preferenceKey(projectId), selected.id);
   }, [projectId, selected]);
 
-  if (roots.isLoading) return <div className="lk-electron-bottombar__tig-bar" aria-label="TIG"><div className="lk-electron-bottombar__tig-shell"><span className="lk-electron-bottombar__tig-empty">TIG · preparando Root</span></div></div>;
+  if (roots.isLoading)
+    return (
+      <div className="lk-electron-bottombar__tig-bar" role="status" aria-label="TIG">
+        <div className="lk-electron-bottombar__tig-shell">
+          <span className="lk-electron-bottombar__tig-empty">TIG · preparando Root</span>
+        </div>
+      </div>
+    );
   if (!selected) return null;
   const state = status.data?.root.status ?? selected.status;
   const active = status.data?.activeScopes ?? 0;
@@ -33,7 +40,9 @@ export function TigRootBar({ projectId }: { projectId: string }) {
   return (
     <div className="lk-electron-bottombar__tig-bar" role="toolbar" aria-label="TIG Root ativa" title={status.data?.root.integrationError ?? undefined}>
       <div className={`lk-electron-bottombar__tig-shell${state === 'failed' || state === 'conflicted' ? ' lk-electron-bottombar__tig-shell--error' : ''}`}>
-        <span className="lk-electron-bottombar__tig-root-icon" aria-hidden="true">TIG</span>
+        <span className="lk-electron-bottombar__tig-label" aria-hidden="true">
+          TIG
+        </span>
         <span className="lk-electron-bottombar__tig-sep" aria-hidden="true" />
         <Icon name="Layers" size="sm" className="lk-electron-bottombar__tig-root-icon" />
         <select
@@ -46,7 +55,11 @@ export function TigRootBar({ projectId }: { projectId: string }) {
           }}
           aria-label="TIG Root"
         >
-          {roots.data?.map((root) => <option key={root.id} value={root.id}>{root.name}</option>)}
+          {roots.data?.map((root) => (
+            <option key={root.id} value={root.id}>
+              {root.name}
+            </option>
+          ))}
         </select>
         <span className="lk-electron-bottombar__tig-sep" aria-hidden="true" />
         <span className="lk-electron-bottombar__tig-empty-detail" role="status">

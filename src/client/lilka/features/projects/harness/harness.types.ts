@@ -1,4 +1,4 @@
-export type HarnessCategory = 'overview' | 'resources' | 'workshop' | 'settings';
+export type HarnessCategory = 'resources' | 'workshop' | 'settings';
 
 export interface HarnessCategoryConfig {
   id: HarnessCategory;
@@ -7,7 +7,6 @@ export interface HarnessCategoryConfig {
 }
 
 export const HARNESS_CATEGORIES: HarnessCategoryConfig[] = [
-  { id: 'overview', label: 'Visão geral', icon: 'Home' },
   { id: 'resources', label: 'Recursos', icon: 'Layers' },
   { id: 'workshop', label: 'Workshop', icon: 'Sparkles' },
   { id: 'settings', label: 'Configuração', icon: 'Settings' },
@@ -23,9 +22,6 @@ export interface HarnessSectionDef {
 }
 
 export const HARNESS_SECTIONS: HarnessSectionDef[] = [
-  // Overview
-  { id: 'overview', label: 'Resumo do projeto', icon: 'FolderOpen', category: 'overview', path: 'overview' },
-
   // Resources
   { id: 'sharing', label: 'Compartilhamento', icon: 'Share', category: 'resources', path: 'resources/sharing' },
   { id: 'agents', label: 'Agentes vinculados', icon: 'Agents', category: 'resources', path: 'resources/agents' },
@@ -37,7 +33,7 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
   { id: 'recordings', label: 'Gravações', icon: 'PlayO', category: 'resources', path: 'resources/recordings' },
   { id: 'triggers', label: 'Triggers', icon: 'Zap', category: 'resources', path: 'resources/triggers' },
   { id: 'improvements', label: 'Melhorias', icon: 'Sparkles', category: 'resources', path: 'resources/improvements' },
-  { id: 'workspaces', label: 'Workspaces pendentes', icon: 'GitBranch', category: 'resources', path: 'resources/workspaces' },
+  { id: 'workspaces', label: 'TIG Roots', icon: 'GitBranch', category: 'resources', path: 'resources/workspaces' },
 
   // Workshop
   { id: 'workshop-agents', label: 'Agentes', icon: 'Agents', category: 'workshop', path: 'workshop/agents' },

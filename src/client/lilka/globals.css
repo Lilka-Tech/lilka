@@ -668,6 +668,15 @@ body[data-electron="true"] .lk-electron-bottombar__tig-root-icon {
   color: var(--lk-fg-4);
 }
 
+body[data-electron="true"] .lk-electron-bottombar__tig-label {
+  flex: 0 0 auto;
+  padding: 0 8px;
+  color: var(--lk-fg-4);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 body[data-electron="true"] .lk-electron-bottombar__tig-empty {
   display: inline-flex;
   align-items: center;
@@ -683,8 +692,11 @@ body[data-electron="true"] .lk-electron-bottombar__tig-empty {
 }
 
 body[data-electron="true"] .lk-electron-bottombar__tig-empty-detail {
+  flex: 0 0 auto;
+  padding: 0 8px;
   color: var(--lk-fg-4);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 body[data-electron="true"] .lk-electron-bottombar__tig-shell--error {
@@ -700,10 +712,11 @@ body[data-electron="true"] .lk-electron-bottombar__tig-sep {
 
 body[data-electron="true"] .lk-electron-bottombar__tig-root-select {
   height: 100%;
-  width: 150px;
-  max-width: 150px;
-  flex: 0 0 150px;
-  padding: 0 8px;
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  flex: 1 1 150px;
+  padding: 0 24px 0 5px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -718,13 +731,6 @@ body[data-electron="true"] .lk-electron-bottombar__tig-root-select {
 body[data-electron="true"] .lk-electron-bottombar__tig-root-select:hover {
   background: color-mix(in oklab, var(--lk-bg-2) 88%, transparent);
   color: var(--lk-fg);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-root-select {
-  width: 100%;
-  max-width: none;
-  flex: 1 1 auto;
-  padding-left: 5px;
 }
 
 @media (max-width: 760px) {

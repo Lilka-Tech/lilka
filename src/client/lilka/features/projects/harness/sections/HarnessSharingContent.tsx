@@ -1,5 +1,4 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiShared';
 
 const sharedBoundaryItems = [
@@ -44,10 +43,9 @@ export function HarnessSharingContent() {
           </div>
         </div>
       </div>
-      <InlineStatus compact role="note">
-        Quando o pacote chega em outro computador, o modelo é escolhido localmente conforme os requisitos do agente. Triggers e melhorias importados permanecem
-        em revisão até uma ação explícita.
-      </InlineStatus>
+      <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
+        Em outro computador, cada agente usa um modelo local compatível com seus requisitos. Triggers importados permanecem desativados até serem revisados.
+      </p>
     </>
   );
 }
