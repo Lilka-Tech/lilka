@@ -41,7 +41,6 @@ export class ChangeScopeMigrationSeed implements OnApplicationBootstrap {
         headSha text,
         workspacePath text,
         workspaceDriver text NOT NULL DEFAULT 'git_worktree',
-        legacyLineageId text,
         changeVersion integer NOT NULL DEFAULT 0,
         status text NOT NULL DEFAULT 'preparing',
         freshness text NOT NULL DEFAULT 'reconciling',
@@ -110,25 +109,6 @@ export class ChangeScopeMigrationSeed implements OnApplicationBootstrap {
       if (!scopeColumns.some((column) => column.name === 'pendingFeedback')) {
         await manager.query('ALTER TABLE change_scope_entity ADD COLUMN pendingFeedback boolean NOT NULL DEFAULT 0');
       }
-      const taskTable = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='task_entity'")) as Array<{ name: string }>;
-      const lineageTable = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='workspace_lineage_entity'")) as Array<{
-        name: string;
-      }>;
-      if (taskTable.length && lineageTable.length) {
-        await manager.query(`INSERT OR IGNORE INTO change_scope_entity (
-          id, projectId, ownerKind, taskId, repositoryPath, destinationBranch,
-          baseSha, headSha, workspacePath, legacyLineageId, changeVersion, status,
-          freshness, lastMeaningfulActivityAt, createdAt, updatedAt
-        )
-        SELECT lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-a' || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6))),
-          t.projectId, 'agency_task', t.id, l.repositoryPath, l.destinationBranch,
-          l.baseSha, l.continuationHeadSha, l.activeWorktreePath, l.id, 0,
-          CASE WHEN l.status = 'promoted' THEN 'integrated' ELSE 'active' END,
-          'reconciling', COALESCE(l.lastMeaningfulActivityAt, t.updatedAt), t.createdAt, t.updatedAt
-        FROM task_entity t
-        JOIN workspace_lineage_entity l ON l.id = t.workspaceLineageId
-        WHERE t.agencyId IS NOT NULL AND t.projectId IS NOT NULL AND l.activeWorktreePath IS NOT NULL`);
-      }
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
         MIGRATION_ID,
         JSON.stringify({ kind: 'structural-and-data', schemaVersion: 1, module: 'change-scopes' }),
@@ -160,9 +140,6 @@ export class ChangeScopeMigrationSeed implements OnApplicationBootstrap {
         repositoryRelativePath text NOT NULL,
         repositoryPath text NOT NULL,
         workspacePath text NOT NULL,
-        workspaceBundleId text,
-        lineageId text,
-        workspaceSessionId text,
         destinationBranch text NOT NULL,
         baseSha text NOT NULL,
         headSha text,

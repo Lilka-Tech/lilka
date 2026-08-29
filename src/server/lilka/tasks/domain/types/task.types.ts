@@ -163,6 +163,7 @@ export type TaskStepMessageInput = {
   content?: TaskStepMessageContentPart[];
   attachments?: Array<{ path: string; mimeType?: string }>;
   context?: WorkspaceContext;
+  tigRootId?: string | null;
   abortSignal?: AbortSignal;
   canExitSubagency?: boolean;
   terminalStep?: boolean;
