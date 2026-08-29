@@ -24,7 +24,6 @@ import { HarnessConversationsContent } from './sections/HarnessConversationsCont
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
-import { HarnessOverviewContent } from './sections/HarnessOverviewContent';
 import { HarnessSharingContent } from './sections/HarnessSharingContent';
 import { HarnessTeamContent } from './sections/HarnessTeamContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
@@ -60,8 +59,8 @@ export function HarnessLayout() {
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static responsive CSS, no user input */}
       <style dangerouslySetInnerHTML={{ __html: HARNESS_RESPONSIVE_CSS }} />
       <Routes>
-        <Route index element={<Navigate to="overview" replace />} />
-        <Route path="overview" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
+        <Route index element={<Navigate to="resources/sharing" replace />} />
+        <Route path="overview" element={<Navigate to="../resources/sharing" replace />} />
         <Route path="resources/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="harness-improvements" element={<Navigate to="resources/improvements" replace />} />
         <Route path="settings/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
@@ -235,8 +234,8 @@ function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSe
 }
 
 function resolveFromUrl(params: { sectionId?: string }, pathname: string): { activeCategory: HarnessCategory; activeSection: HarnessSectionDef | null } {
-  // pathname pattern: /projects/:id/harness/overview | /projects/:id/harness/resources/:sectionId | /projects/:id/harness/settings/:sectionId
-  const pathAfterHarness = pathname.split('/harness/')[1] ?? 'overview';
+  // pathname pattern: /projects/:id/harness/resources/:sectionId | /projects/:id/harness/settings/:sectionId
+  const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/sharing';
 
   // Workshop category is handled by a separate shell
   if (pathAfterHarness.startsWith('workshop')) {
@@ -254,9 +253,8 @@ function resolveFromUrl(params: { sectionId?: string }, pathname: string): { act
     if (byId) return { activeCategory: byId.category, activeSection: byId };
   }
 
-  // Default to overview
-  const overviewSection = HARNESS_SECTIONS.find((s) => s.id === 'overview') ?? null;
-  return { activeCategory: 'overview', activeSection: overviewSection };
+  const resourcesSection = getSectionsForCategory('resources')[0] ?? null;
+  return { activeCategory: 'resources', activeSection: resourcesSection };
 }
 
 interface ContentAreaProps {
@@ -268,7 +266,6 @@ interface ContentAreaProps {
 }
 
 const SECTION_DESCRIPTIONS: Record<string, string> = {
-  overview: 'Objetivo e métricas do harness compartilhado.',
   sharing: 'Ao publicar o projeto, o pacote remoto preserva a continuidade do trabalho sem transportar credenciais ou acesso local.',
   agents: 'Disponíveis no Broker e no Cowork deste projeto. Usam skills, MCPs e memórias do harness sem mudar a configuração global do agente.',
   agencies: 'Workflows executados neste projeto. Crie e monitore tasks na área Agências do Broker.',
@@ -279,7 +276,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   recordings: 'Vídeos capturados e salvos neste projeto. Inicie novas gravações e gerencie o histórico em um só lugar.',
   triggers: 'Automações e gatilhos configurados para o projeto.',
   improvements: 'Propostas do Improvement Manager, aprovação automática e agendamento via Self Improvement.',
-  workspaces: 'Workspaces Git pendentes de integração manual após alterações de agentes no Cowork.',
+  workspaces: 'Linhas de trabalho isoladas do projeto. Escolha a Root ativa na barra inferior e gerencie as demais aqui.',
   general: 'Nome, pasta local e configurações gerais do projeto.',
   team: 'Convites, sincronização e prévia do snapshot remoto.',
 };
@@ -288,13 +285,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, toas
   const [triggerHeaderActionsTarget, setTriggerHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
 
   if (!section) {
-    const overviewSection = HARNESS_SECTIONS.find((s) => s.id === 'overview');
-    if (!overviewSection) return null;
-    return (
-      <HarnessContentShell section={overviewSection} category="overview" description={SECTION_DESCRIPTIONS.overview}>
-        <HarnessOverviewContent toast={toast} />
-      </HarnessContentShell>
-    );
+    return null;
   }
 
   const description = SECTION_DESCRIPTIONS[section.id];
@@ -324,8 +315,6 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, toas
 
 function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast']) {
   switch (sectionId) {
-    case 'overview':
-      return <HarnessOverviewContent toast={toast} />;
     case 'sharing':
       return <HarnessSharingContent />;
     case 'agents':

@@ -107,7 +107,7 @@ export function HarnessMemoriesContent() {
 
   return (
     <>
-      <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${syncVisual.color} 30%, var(--lk-border))` }}>
+      {(isDirty || isSyncing || phase === 'pushing' || phase === 'pulling') && <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${syncVisual.color} 30%, var(--lk-border))` }}>
         <div style={{ ...syncIconStyle, background: syncVisual.bgColor }}>
           <Icon name="Refresh" size="sm" style={{ color: syncVisual.color }} />
         </div>
@@ -120,9 +120,9 @@ export function HarnessMemoriesContent() {
             Sincronizar agora
           </Button>
         )}
-      </div>
+      </div>}
 
-      <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${contentVisual.color} 30%, var(--lk-border))` }}>
+      {!contentVisual.isEmpty && <div style={{ ...harnessSyncBarStyle, borderColor: `color-mix(in oklab, ${contentVisual.color} 30%, var(--lk-border))` }}>
         <div style={{ ...syncIconStyle, background: contentVisual.bgColor }}>
           <Icon name="DB" size="sm" style={{ color: contentVisual.color }} />
         </div>
@@ -130,13 +130,13 @@ export function HarnessMemoriesContent() {
           <span style={{ ...syncLabelStyle, color: contentVisual.color }}>{contentVisual.label}</span>
           <span style={syncDetailStyle}>{contentVisual.detail}</span>
         </div>
-      </div>
+      </div>}
 
       {contentVisual.isEmpty && projectId && (
         <EmptyState
           icon="DB"
-          title="MemPalace vazio neste projeto"
-          description="As memórias surgem após conversas com agentes. O Memory Manager extrai fatos e consolida a memória principal conforme o agendamento em Triggers."
+          title="Nenhuma memória neste projeto"
+          description="Converse com um agente para gerar contexto. A extração acontece em segundo plano conforme os Triggers configurados."
           density="inline"
           role="note"
           actions={[

@@ -63,10 +63,10 @@ export function projectHarnessPath(projectId: string, options?: { section?: stri
   const query = search.toString();
 
   // Map legacy section IDs to new paths
-  let sectionPath = 'overview';
+  let sectionPath = 'resources/sharing';
   if (options?.section) {
     const sectionMap: Record<string, string> = {
-      'harness-overview': 'overview',
+      'harness-overview': 'resources/sharing',
       'harness-sharing-boundary': 'resources/sharing',
       'harness-agents': 'resources/agents',
       'harness-agencies': 'resources/agencies',

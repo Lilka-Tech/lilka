@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ActionMenu } from '@/client/lilka/features/chat/components/ActionMenu';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { trpc } from '@/client/lilka/service';
@@ -86,10 +85,6 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
           )}
         />
       </div>
-
-      <InlineStatus compact role="note">
-        Neste projeto, cada conversa executa os agentes em um workspace Git isolado. O trabalho é integrado automaticamente após o período de inatividade.
-      </InlineStatus>
 
       <div style={harnessEntityGridStyle}>
         {linkedAgents.map((agent) => (
