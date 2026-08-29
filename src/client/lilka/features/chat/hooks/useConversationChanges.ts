@@ -1,16 +1,6 @@
 import { useState } from 'react';
 import { trpc } from '@/client/lilka/service';
 import type { FileChangeEntry } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
-import type { BundlePromotionStatus } from '../components/ChangesPanel/ChangesPanel';
-
-export interface ConversationChangesLineage {
-  id: string;
-  status: string;
-  pendingFeedback: boolean;
-  promotionEligibleAt?: Date | string | null;
-  promotionError?: string | null;
-  promotedRevisionId?: string | null;
-}
 
 export interface UseConversationChangesOptions {
   conversationId: string | null;
@@ -34,8 +24,6 @@ export interface UseConversationChangesResult {
     freshness: 'live' | 'reconciling' | 'stale' | 'failed';
     statusReason: string | null;
   }>;
-  lineage: ConversationChangesLineage | null;
-  promotion: BundlePromotionStatus | null;
   readOnly: boolean;
   isLoading: boolean;
   error: Error | null;
@@ -43,24 +31,16 @@ export interface UseConversationChangesResult {
 }
 
 export function selectConversationChangesSource(
-  hasScope: boolean,
   scopeData: { changes: FileChangeEntry[]; snapshotId: string | null } | null | undefined,
-  legacyData: { changes: FileChangeEntry[]; revisionId: string | null; diffVersion: string } | null | undefined,
 ) {
-  return hasScope
-    ? {
-        changes: scopeData?.changes ?? [],
-        revisionId: scopeData?.snapshotId ?? null,
-        diffVersion: scopeData?.snapshotId ?? null,
-      }
-    : {
-        changes: legacyData?.changes ?? [],
-        revisionId: legacyData?.revisionId ?? null,
-        diffVersion: legacyData?.diffVersion ?? null,
-      };
+  return {
+    changes: scopeData?.changes ?? [],
+    revisionId: scopeData?.snapshotId ?? null,
+    diffVersion: scopeData?.snapshotId ?? null,
+  };
 }
 
-/** Resolves task or direct-agent ownership while retaining legacy promotion metadata during migration. */
+/** Resolves the TIG Change Scope owned by a task or direct conversation. */
 export function useConversationChanges({ conversationId, projectId, taskId, enabled = true }: UseConversationChangesOptions): UseConversationChangesResult {
   const shouldFetch = enabled && Boolean(conversationId) && Boolean(projectId);
   const utils = trpc.useUtils();
@@ -93,7 +73,7 @@ export function useConversationChanges({ conversationId, projectId, taskId, enab
   );
   const useScope = Boolean(scope);
   const errorValue = ownerScope.error ?? scopeDiff.error;
-  const selectedSource = selectConversationChangesSource(useScope, scopeDiff.data, null);
+  const selectedSource = selectConversationChangesSource(scopeDiff.data);
 
   return {
     changes: selectedSource.changes,
@@ -105,8 +85,6 @@ export function useConversationChanges({ conversationId, projectId, taskId, enab
     changeVersion: scopeDiff.data?.changeVersion ?? scope?.changeVersion ?? null,
     freshness: scopeDiff.data?.freshness ?? scope?.freshness ?? null,
     repositories: scopeDiff.data?.repositories ?? [],
-    lineage: null,
-    promotion: null,
     readOnly: scopeDiff.data?.readOnly ?? scope?.readOnly ?? false,
     isLoading: shouldFetch && (ownerScope.isLoading || (useScope && scopeDiff.isLoading)),
     error: errorValue ? (errorValue instanceof Error ? errorValue : new Error(String(errorValue))) : null,

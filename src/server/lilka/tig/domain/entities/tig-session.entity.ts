@@ -19,6 +19,9 @@ export class TigSessionEntity {
   @Column('text')
   repositoryId!: string;
 
+  @Column('text', { default: 'git' })
+  driver!: 'git' | 'manifest';
+
   @Column('text')
   workspacePath!: string;
 

@@ -123,7 +123,6 @@ export function TaskExecutionHistory({
               (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
                 repository.freshness === 'stale' || repository.freshness === 'failed',
             )}
-            promotion={null}
           />
         </div>
       )}

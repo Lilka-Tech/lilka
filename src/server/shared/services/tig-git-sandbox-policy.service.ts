@@ -29,7 +29,7 @@ const MUTATING_GIT_SUBCOMMANDS = new Set([
   'worktree',
 ]);
 
-export class ManagedGitMutationError extends BadRequestException {
+export class TigGitMutationGrantError extends BadRequestException {
   constructor(subcommand: string) {
     super({
       code: 'TIG_GIT_GRANT_REQUIRED',
@@ -39,11 +39,11 @@ export class ManagedGitMutationError extends BadRequestException {
 }
 
 @Injectable()
-export class ManagedGitPolicyService {
+export class TigGitSandboxPolicyService {
   assertToolAllowed(toolName: string): void {
     if (!toolName.startsWith('git_')) return;
     const readOnly = new Set(['git_status', 'git_diff', 'git_log', 'git_show', 'git_blame', 'git_rev_parse', 'git_branch_list', 'git_stash_list']);
-    if (!readOnly.has(toolName)) throw new ManagedGitMutationError(toolName.slice(4).replaceAll('_', '-'));
+    if (!readOnly.has(toolName)) throw new TigGitMutationGrantError(toolName.slice(4).replaceAll('_', '-'));
   }
 
   assertShellCommandAllowed(command: string): void {
@@ -68,7 +68,7 @@ export class ManagedGitPolicyService {
   sandboxProcess(workspaceCwd: string, deniedReadPaths: string[] = []): { shell: string; args: string[]; env: Record<string, string> } {
     if (process.platform !== 'darwin') {
       throw new BadRequestException({
-        code: 'MANAGED_WORKSPACE_SANDBOX_UNAVAILABLE',
+        code: 'TIG_SANDBOX_UNAVAILABLE',
         message: `Mutable shell execution is blocked because Git metadata enforcement is unavailable on ${process.platform}.`,
       });
     }
@@ -91,7 +91,7 @@ export class ManagedGitPolicyService {
 
   private assertSubcommandAllowed(subcommand: string): void {
     const normalized = subcommand.toLowerCase();
-    if (MUTATING_GIT_SUBCOMMANDS.has(normalized)) throw new ManagedGitMutationError(normalized);
+    if (MUTATING_GIT_SUBCOMMANDS.has(normalized)) throw new TigGitMutationGrantError(normalized);
   }
 
   private gitMetadataPaths(workspaceRoot: string): string[] {

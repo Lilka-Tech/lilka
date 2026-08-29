@@ -42,8 +42,8 @@ export class TerminalRouter {
   }
 
   @Mutation({ input: CreateTerminalInput, output: TerminalSessionResponseSchema })
-  async createSession(@Input() data: { cols: number; rows: number; cwd?: string; projectId?: string; tigRootId?: string; initialRelativePath?: string }) {
-    this.logger.debug(`input=${JSON.stringify({ cols: data.cols, rows: data.rows, cwd: data.cwd })}`);
+  async createSession(@Input() data: { cols: number; rows: number; projectId: string; tigRootId?: string; initialRelativePath?: string }) {
+    this.logger.debug(`input=${JSON.stringify({ cols: data.cols, rows: data.rows, projectId: data.projectId })}`);
 
     const session = await this.createTerminalSessionUseCase.execute(data);
     this.logger.debug(`completed id=${session.id}`);

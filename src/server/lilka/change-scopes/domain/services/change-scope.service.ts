@@ -440,6 +440,7 @@ export class ChangeScopeService {
       baseSha: string;
       headSha?: string | null;
       workspacePath: string;
+      tigRootId: string;
       generationRunId?: string | null;
       workspaceDriver?: string;
     },
@@ -453,12 +454,13 @@ export class ChangeScopeService {
       baseSha: input.baseSha,
       headSha: input.headSha ?? scope.headSha,
       workspacePath: input.workspacePath,
+      tigRootId: input.tigRootId,
       workspaceDriver: input.workspaceDriver ?? scope.workspaceDriver,
       generationRunId: input.generationRunId ?? scope.generationRunId,
       status: ChangeScopeStatus.ACTIVE,
       freshness: ChangeScopeFreshness.RECONCILING,
       lastMeaningfulActivityAt: new Date(),
-      ...(baseShaChanged || workspacePathChanged ? { changeVersion: scope.changeVersion + 1 } : {}),
+      ...(baseShaChanged || workspacePathChanged ? { changeVersion: (scope.changeVersion ?? 0) + 1 } : {}),
     });
     if (!updated) throw new Error(`Change scope ${scope.id} disappeared while syncing workspace metadata.`);
     return updated;

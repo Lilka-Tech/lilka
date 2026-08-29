@@ -117,7 +117,7 @@ export class TaskRouter {
     @Input()
     data: {
       taskId: string;
-      lineageId?: string;
+      tigRootId?: string;
       types?: Array<'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary'>;
       stepId?: string;
       attempt?: number;

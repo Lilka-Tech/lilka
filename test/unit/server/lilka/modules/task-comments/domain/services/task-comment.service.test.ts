@@ -61,7 +61,7 @@ describe('TaskCommentService', () => {
     const task = {
       id: 'task-1',
       agencyId: 'agency-1',
-      workspaceLineageId: 'lineage-1',
+      tigRootId: 'lineage-1',
       stepExecutions: [{ stepId: 'step-1', agentId: 'agent-1', attempt: 3, status: 'running' }],
       context: { currentPath: '/workspace/project' },
     };
@@ -77,7 +77,7 @@ describe('TaskCommentService', () => {
     await expect(
       service.append({
         taskId: 'task-1',
-        lineageId: 'lineage-1',
+        tigRootId: 'lineage-1',
         stepId: 'step-1',
         attempt: 3,
         type: 'validation',
@@ -91,11 +91,11 @@ describe('TaskCommentService', () => {
     await expect(
       service.append({
         taskId: 'task-1',
-        lineageId: 'lineage-other',
+        tigRootId: 'lineage-other',
         type: 'finding',
         authorType: 'agent',
         body: 'wrong lineage',
       }),
-    ).rejects.toThrow('TASK_COMMENT_LINEAGE_MISMATCH');
+    ).rejects.toThrow('TASK_COMMENT_TIG_ROOT_MISMATCH');
   });
 });

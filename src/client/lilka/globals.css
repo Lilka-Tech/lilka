@@ -632,7 +632,7 @@ body[data-electron="true"] .lk-electron-bottombar__right {
   min-width: 0;
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-cluster {
+body[data-electron="true"] .lk-electron-bottombar__tig-cluster {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -640,14 +640,14 @@ body[data-electron="true"] .lk-electron-bottombar__git-cluster {
   min-width: 0;
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-bar {
+body[data-electron="true"] .lk-electron-bottombar__tig-bar {
   display: flex;
   align-items: center;
   width: 100%;
   min-width: 0;
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-shell {
+body[data-electron="true"] .lk-electron-bottombar__tig-shell {
   display: inline-flex;
   align-items: center;
   width: 100%;
@@ -660,16 +660,7 @@ body[data-electron="true"] .lk-electron-bottombar__git-shell {
   overflow: hidden;
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-root {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  flex: 1 1 auto;
-  height: 100%;
-  color: var(--lk-fg-3);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-root-icon {
+body[data-electron="true"] .lk-electron-bottombar__tig-root-icon {
   width: 13px;
   height: 13px;
   margin-left: 8px;
@@ -677,7 +668,7 @@ body[data-electron="true"] .lk-electron-bottombar__git-root-icon {
   color: var(--lk-fg-4);
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-empty {
+body[data-electron="true"] .lk-electron-bottombar__tig-empty {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -691,120 +682,23 @@ body[data-electron="true"] .lk-electron-bottombar__git-empty {
   white-space: nowrap;
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-empty-detail {
+body[data-electron="true"] .lk-electron-bottombar__tig-empty-detail {
   color: var(--lk-fg-4);
   font-weight: 500;
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-shell--error {
+body[data-electron="true"] .lk-electron-bottombar__tig-shell--error {
   border-color: color-mix(in oklab, var(--lk-err) 42%, var(--lk-border));
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-sep {
+body[data-electron="true"] .lk-electron-bottombar__tig-sep {
   width: 1px;
   align-self: stretch;
   background: color-mix(in oklab, var(--lk-border) 92%, transparent);
   flex-shrink: 0;
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-action {
-  height: 100%;
-  padding: 0 8px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: var(--lk-fg-3);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  font-family: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-action:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--lk-bg-2) 88%, transparent);
-  color: var(--lk-fg);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-action:disabled {
-  opacity: 0.42;
-  cursor: default;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-action--icon {
-  width: 28px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-action--icon .lk-i {
-  width: 14px;
-  height: 14px;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-sync {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 1px;
-  font-family: var(--lk-ff-mono, ui-monospace, monospace);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-sync-ahead {
-  color: var(--lk-accent);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-sync-behind {
-  color: var(--lk-run);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-branch-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 100%;
-  padding: 0 9px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: var(--lk-fg-2);
-  font-size: 11px;
-  font-weight: 600;
-  font-family: var(--lk-ff-mono, ui-monospace, monospace);
-  cursor: pointer;
-  max-width: min(240px, 38vw);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-branch-trigger:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--lk-bg-2) 88%, transparent);
-  color: var(--lk-fg);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-branch-trigger:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-branch-chevron {
-  color: var(--lk-fg-4);
-  font-size: 9px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__git-repo-select {
+body[data-electron="true"] .lk-electron-bottombar__tig-root-select {
   height: 100%;
   width: 150px;
   max-width: 150px;
@@ -821,12 +715,12 @@ body[data-electron="true"] .lk-electron-bottombar__git-repo-select {
   transition: background 120ms ease, color 120ms ease;
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-repo-select:hover {
+body[data-electron="true"] .lk-electron-bottombar__tig-root-select:hover {
   background: color-mix(in oklab, var(--lk-bg-2) 88%, transparent);
   color: var(--lk-fg);
 }
 
-body[data-electron="true"] .lk-electron-bottombar__git-root-select {
+body[data-electron="true"] .lk-electron-bottombar__tig-root-select {
   width: 100%;
   max-width: none;
   flex: 1 1 auto;
@@ -834,7 +728,7 @@ body[data-electron="true"] .lk-electron-bottombar__git-root-select {
 }
 
 @media (max-width: 760px) {
-  body[data-electron="true"] .lk-electron-bottombar__git-empty-detail {
+  body[data-electron="true"] .lk-electron-bottombar__tig-empty-detail {
     display: none;
   }
 
@@ -847,7 +741,7 @@ body[data-electron="true"] .lk-electron-bottombar__divider {
   flex-shrink: 0;
 }
 
-body[data-electron="true"] .lk-electron-bottombar__right:not(:has(.lk-electron-bottombar__git-bar)) .lk-electron-bottombar__divider {
+body[data-electron="true"] .lk-electron-bottombar__right:not(:has(.lk-electron-bottombar__tig-bar)) .lk-electron-bottombar__divider {
   display: none;
 }
 

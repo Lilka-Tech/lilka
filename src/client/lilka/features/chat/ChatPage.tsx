@@ -952,8 +952,6 @@ function ActiveChatPaneWithChanges({
     changeVersion,
     freshness,
     repositories,
-    lineage,
-    promotion,
     readOnly: changesReadOnly,
     isLoading: changesLoading,
     error: changesError,
@@ -962,8 +960,6 @@ function ActiveChatPaneWithChanges({
     conversationId: conversation.id,
     projectId,
     taskId: conversation.linkedTaskId ?? null,
-    // Lineage metadata drives the integration countdown even while the diff
-    // drawer is hidden. The default project resolves to lineage:null.
     enabled: Boolean(projectId),
   });
 
@@ -975,7 +971,7 @@ function ActiveChatPaneWithChanges({
 
   const setScopePendingFeedback = trpc.changeScopeRouter.setPendingFeedback.useMutation({ onSuccess: refetchChanges });
   const pendingFeedbackQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const displayChangesPanel = renderChangesPanel && (changesLoading || Boolean(scopeId) || Boolean(lineage) || Boolean(changesError));
+  const displayChangesPanel = renderChangesPanel && (changesLoading || Boolean(scopeId) || Boolean(changesError));
 
   useEffect(() => {
     const media = window.matchMedia(CHANGES_PANEL_COMPACT_QUERY);
@@ -1230,7 +1226,6 @@ function ActiveChatPaneWithChanges({
               (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
                 repository.freshness === 'stale' || repository.freshness === 'failed',
             )}
-            promotion={promotion}
             readOnly={changesReadOnly}
           />
         </aside>
@@ -1272,7 +1267,6 @@ function ActiveChatPaneWithChanges({
               (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
                 repository.freshness === 'stale' || repository.freshness === 'failed',
             )}
-            promotion={promotion}
             readOnly={changesReadOnly}
           />
         </div>

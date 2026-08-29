@@ -82,6 +82,20 @@ export class TigCheckpointService {
     return checkpoint;
   }
 
+  async createManifest(input: Omit<CaptureTigCheckpointInput, 'cwd'> & { manifestTreeHash: string }): Promise<TigCheckpointEntity> {
+    const parent = input.parentCheckpointId ? await this.checkpoints.findOneBy({ id: input.parentCheckpointId }) : null;
+    const marker = `manifest:${input.manifestTreeHash}`;
+    const checkpoint = await this.checkpoints.save(this.checkpoints.create({
+      ...input, driver: 'manifest', manifestTreeHash: input.manifestTreeHash,
+      gitHeadSha: marker, treeSha: input.manifestTreeHash, checkpointCommitSha: marker,
+      privateRef: marker, diffHash: createHash('sha256').update(`${parent?.manifestTreeHash ?? ''}\0${input.manifestTreeHash}`).digest('hex'),
+    }));
+    if (input.scopeId) await this.scopes.update(input.scopeId, {
+      tigRootId: input.rootId, tigSessionId: input.sessionId, currentCheckpointId: checkpoint.id, gitHeadSha: null,
+    });
+    return checkpoint;
+  }
+
   findById(id: string): Promise<TigCheckpointEntity | null> {
     return this.checkpoints.findOneBy({ id });
   }

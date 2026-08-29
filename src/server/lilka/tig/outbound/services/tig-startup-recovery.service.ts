@@ -10,6 +10,7 @@ import { TigSessionEntity } from '../../domain/entities/tig-session.entity';
 import { TigGitOperationStatus, TigMemberStatus, TigSessionStatus } from '../../domain/enums/tig.enum';
 import { TigPrivateRefRetentionService } from '../../domain/services/tig-private-ref-retention.service';
 import { TigSessionProvisioningService } from '../../domain/services/tig-session-provisioning.service';
+import { TigMigrationSeed } from '../seed/tig-migration.seed';
 
 @Injectable()
 export class TigStartupRecoveryService implements OnApplicationBootstrap {
@@ -20,10 +21,12 @@ export class TigStartupRecoveryService implements OnApplicationBootstrap {
     @InjectRepository(TigSessionEntity) private readonly sessions: Repository<TigSessionEntity>,
     private readonly retention: TigPrivateRefRetentionService,
     private readonly provisioning: TigSessionProvisioningService,
+    private readonly migration: TigMigrationSeed,
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    await this.migration.ensureApplied();
     await this.recoverMissingSessions();
     await this.operations.update({ status: TigGitOperationStatus.RUNNING }, {
       status: TigGitOperationStatus.FAILED,
@@ -39,13 +42,14 @@ export class TigStartupRecoveryService implements OnApplicationBootstrap {
         await this.members.update(member.id, { status: TigMemberStatus.FAILED, integrationError: 'TIG checkpoint or repository is unavailable during startup recovery.' });
         continue;
       }
+      if (member.driver === 'manifest') continue;
       const present = await ExecHelper.execFile('git', ['show-ref', '--verify', '--quiet', checkpoint.privateRef], { cwd: member.repositoryPath, timeout: 10_000 });
       if (present.exitCode !== 0) {
         const restored = await ExecHelper.execFile('git', ['update-ref', checkpoint.privateRef, checkpoint.checkpointCommitSha], { cwd: member.repositoryPath, timeout: 10_000 });
         if (restored.exitCode !== 0) await this.members.update(member.id, { status: TigMemberStatus.FAILED, integrationError: 'Unable to restore the private TIG ref.' });
       }
     }
-    for (const repositoryPath of new Set((await this.members.find()).map((member) => member.repositoryPath).filter((path) => existsSync(path)))) {
+    for (const repositoryPath of new Set((await this.members.find()).filter((member) => member.driver === 'git').map((member) => member.repositoryPath).filter((path) => existsSync(path)))) {
       await this.retention.pruneUnreferenced(repositoryPath);
     }
   }

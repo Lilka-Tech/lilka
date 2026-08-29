@@ -21,7 +21,7 @@ import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.m
 import { TigModule } from '@/server/lilka/tig/tig.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
-import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
+import { TigGitSandboxPolicyService } from '@/server/shared/services/tig-git-sandbox-policy.service';
 import { AcpStreamPort } from './domain/contracts/acp-stream.port';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
@@ -114,7 +114,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
     { provide: ConversationGenerationRunRepository, useClass: ConversationGenerationRunRepositoryAdapter },
     AcpProcessManager,
-    ManagedGitPolicyService,
+    TigGitSandboxPolicyService,
     AcpStreamAdapter,
     { provide: AcpStreamPort, useExisting: AcpStreamAdapter },
     GenerateConversationStreamUseCase,

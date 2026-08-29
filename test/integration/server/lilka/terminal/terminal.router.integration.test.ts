@@ -2,14 +2,24 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { TerminalRouter } from '@/server/lilka/terminal/inbound/routers/terminal.router';
 import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
 import { createTestApp } from '../setup';
+import { DataSource } from 'typeorm';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
+import { TigRootService } from '@/server/lilka/tig/domain/services/tig-root.service';
 
 let app: any;
 let terminalRouter: TerminalRouter;
+let projectId: string;
 
 beforeAll(async () => {
   const { app: createdApp } = await createTestApp([TerminalModule]);
   app = createdApp;
   terminalRouter = app.get(TerminalRouter);
+  const project = await app.get(DataSource).getRepository(ProjectEntity).save({ name: 'Terminal fixture', visibility: ProjectVisibility.PRIVATE, localFolderPath: process.cwd() });
+  projectId = project.id;
+  const roots = app.get(TigRootService);
+  const root = await roots.ensurePrincipal(project.id);
+  await roots.ensureProjectMembers(project.id, root.id);
 });
 
 afterAll(async () => {
@@ -25,7 +35,7 @@ describe('TerminalRouter integration', () => {
     const session = await terminalRouter.createSession({
       cols: 80,
       rows: 24,
-      cwd: process.cwd(),
+      projectId,
     });
     expect(session.id).toBeDefined();
     sessionId = session.id;
@@ -57,7 +67,7 @@ describe('TerminalRouter integration', () => {
     const session = await terminalRouter.createSession({
       cols: 80,
       rows: 24,
-      cwd: process.cwd(),
+      projectId,
     });
 
     const abortController = new AbortController();

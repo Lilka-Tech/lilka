@@ -33,24 +33,24 @@ const iconButtonStyle: CSSProperties = {
 export function CodeSidebarFooter() {
   const { preferences, updatePreferences } = useWorkspacePreferences();
   const { openFile, openTerminal } = useEditor();
-  const { projectRoot } = useProject();
+  const { projectRoot, projectId } = useProject();
   const showProtectedFiles = !preferences.codeHideConfiguredFiles;
   const terminalCounterRef = useRef(0);
 
   const handleNewTerminal = useCallback(async () => {
-    if (!projectRoot) return;
+    if (!projectRoot || !projectId) return;
     try {
       const session = await trpcClient.terminalRouter.createSession.mutate({
         cols: 80,
         rows: 24,
-        cwd: projectRoot,
+        projectId,
       });
       terminalCounterRef.current += 1;
       openTerminal(session.id, `Terminal ${terminalCounterRef.current}`);
     } catch (error) {
       console.warn('[code] failed to create terminal session:', error instanceof Error ? error.message : String(error));
     }
-  }, [openTerminal, projectRoot]);
+  }, [openTerminal, projectId, projectRoot]);
 
   return (
     <div role="toolbar" style={footerStyle} aria-label="Ferramentas do explorador">
@@ -71,7 +71,7 @@ export function CodeSidebarFooter() {
         type="button"
         aria-label="Novo terminal"
         title="Novo terminal"
-        disabled={!projectRoot}
+        disabled={!projectRoot || !projectId}
         onClick={() => void handleNewTerminal()}
         style={{
           ...iconButtonStyle,

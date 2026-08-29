@@ -14,7 +14,6 @@ import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool
 import { getAgencyRuntimeCapability } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
-import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
@@ -31,11 +30,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly workspaceDispatcher: WorkspaceToolDispatcher,
     private readonly discoveryService: ToolDiscoveryService,
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
+    private readonly gitGrants: GitMutationGrantService,
+    private readonly tigGitGateway: TigGitGatewayService,
+    private readonly tigGitCatalog: TigGitOperationCatalogService,
     @Optional() private readonly taskComments?: TaskCommentService,
-    @Optional() private readonly managedGitPolicy?: ManagedGitPolicyService,
-    @Optional() private readonly gitGrants?: GitMutationGrantService,
-    @Optional() private readonly tigGitGateway?: TigGitGatewayService,
-    @Optional() private readonly tigGitCatalog?: TigGitOperationCatalogService,
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -89,7 +87,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           if (!this.taskComments) return { success: false, code: 'TASK_COMMENTS_UNAVAILABLE', error: 'Task comments are unavailable.' };
           const comment = await this.taskComments.append({
             taskId: options.taskContext?.taskId ?? '',
-            lineageId: options.taskContext?.lineageId ?? null,
+            tigRootId: options.taskContext?.tigRootId ?? null,
             stepId: options.taskContext?.stepId ?? null,
             type,
             body,
@@ -115,7 +113,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           if (!this.taskComments) return { comments: [], nextCursor: null, error: 'Task comments are unavailable.' };
           const page = await this.taskComments.list({
             taskId: options.taskContext?.taskId,
-            lineageId: options.taskContext?.lineageId ?? undefined,
+            tigRootId: options.taskContext?.tigRootId ?? undefined,
             types,
             stepId,
             attempt,
@@ -404,17 +402,14 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   }
 
   private async executeWithTigGit<T>(name: string, args: Record<string, unknown>, options: ToolSetBuildOptions | undefined, execute: () => Promise<T>): Promise<T> {
-    const mapped = this.tigGitCatalog?.resolve(name, args) ?? null;
+    const mapped = this.tigGitCatalog.resolve(name, args);
     if (!mapped) return execute();
     const context = options?.tigGitContext;
-    if (!context || !this.gitGrants || !this.tigGitGateway) {
-      this.managedGitPolicy?.assertToolAllowed(name);
-      return execute();
-    }
+    if (!context) throw new Error(`A operação Git ${name} requer autorização TIG vinculada ao turno e ao scope.`);
     const cwd = typeof args.cwd === 'string' ? args.cwd : options?.workspaceCwd;
     if (!cwd) throw new Error('A operação Git requer a sessão TIG como cwd.');
     const grants = (mapped.operations ?? [mapped]).map((operation) =>
-      this.gitGrants!.require(context.turnId, context.scopeId, operation.operation, operation.argv),
+      this.gitGrants.require(context.turnId, context.scopeId, operation.operation, operation.argv),
     );
     const grant = grants[0];
     return this.tigGitGateway.execute({

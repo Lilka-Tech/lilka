@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
 import { HttpException, HttpStatus, Inject, Injectable, NotFoundException, Optional, PayloadTooLargeException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
+import { TigGitSandboxPolicyService } from '@/server/shared/services/tig-git-sandbox-policy.service';
 import { TerminalPtyContract, type TerminalPtyHandle } from '../contracts/terminal-pty.contract';
 import type { TerminalOutput, TerminalResize, TerminalSession } from '../entities/terminal-session.entity';
 import { mergeTerminalSessionPolicy } from '../policies/merge-terminal-session.policy';
@@ -42,7 +42,7 @@ export class TerminalSessionService {
     @Inject(TERMINAL_SESSION_POLICY)
     policy?: Partial<TerminalSessionPolicy>,
     @Optional()
-    private readonly managedGitPolicy?: ManagedGitPolicyService,
+    private readonly tigGitSandboxPolicy?: TigGitSandboxPolicyService,
   ) {
     this.sessionEmitter.setMaxListeners(100);
     this.outputEmitter.setMaxListeners(100);
@@ -56,7 +56,7 @@ export class TerminalSessionService {
 
     const id = options.id ?? randomUUID();
     const userShell = process.env.SHELL || '/bin/zsh';
-    const sandbox = this.managedGitPolicy?.sandboxProcess(options.sandboxRoot ?? options.cwd, options.deniedReadPaths);
+    const sandbox = this.tigGitSandboxPolicy?.sandboxProcess(options.sandboxRoot ?? options.cwd, options.deniedReadPaths);
 
     const pty = this.ptyContract.spawn({
       cols: options.cols,
@@ -169,7 +169,7 @@ export class TerminalSessionService {
   async runCommand(options: { cwd: string; command: string; timeoutMs?: number; abortSignal?: AbortSignal }): Promise<ShellCommandResult> {
     const timeoutMs = Math.min(options.timeoutMs ?? this.policy.maxShellCommandTimeoutMs, this.policy.maxShellCommandTimeoutMs);
     const userShell = process.env.SHELL || '/bin/zsh';
-    const sandbox = this.managedGitPolicy?.sandboxProcess(options.cwd);
+    const sandbox = this.tigGitSandboxPolicy?.sandboxProcess(options.cwd);
     let output = '';
     let exitCode: number | null = null;
     let signal: number | undefined;

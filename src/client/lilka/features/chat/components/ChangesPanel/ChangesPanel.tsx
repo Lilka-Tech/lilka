@@ -19,17 +19,6 @@ export type ReviewCommentContext = {
   hunk: string;
 };
 
-export type BundlePromotionStatus = {
-  status: 'pending' | 'running' | 'blocked' | 'partial' | 'failed' | 'conflicted' | 'complete';
-  error: string | null;
-  members: Array<{
-    repositoryId: string;
-    repositoryRelativePath: string;
-    status: 'pending' | 'running' | 'complete' | 'conflicted' | 'failed';
-    error: string | null;
-  }>;
-};
-
 export function makeCommentKey(context: ReviewCommentContext): CommentKey {
   return context.repositoryId
     ? JSON.stringify([context.repositoryId, context.filePath, context.side, context.line, context.hunk])
@@ -54,7 +43,6 @@ export interface ChangesPanelProps {
   emptyDescription?: string;
   freshness?: 'live' | 'reconciling' | 'stale' | 'failed' | null;
   repositoryIssues?: Array<{ repositoryRelativePath: string; freshness: 'stale' | 'failed'; statusReason?: string | null }>;
-  promotion?: BundlePromotionStatus | null;
   showRepositoryGroups?: boolean;
 }
 
@@ -628,7 +616,6 @@ export function ChangesPanel({
   emptyDescription = 'Quando o agente editar arquivos, o diff aparecerá aqui para você revisar.',
   freshness = null,
   repositoryIssues = [],
-  promotion = null,
   showRepositoryGroups: showRepositoryGroupsProp,
 }: ChangesPanelProps) {
   const [activeCommentKey, setActiveCommentKey] = useState<CommentKey | null>(null);
@@ -733,8 +720,6 @@ export function ChangesPanel({
         </div>
       )}
 
-      {promotion && <PromotionStatus promotion={promotion} />}
-
       {repositoryIssues.length > 0 && (
         <div role="alert" style={repositoryWarningStyle}>
           {repositoryIssues.map((repository) => (
@@ -796,48 +781,6 @@ export function ChangesPanel({
   );
 }
 
-function PromotionStatus({ promotion }: { promotion: BundlePromotionStatus }) {
-  const label = promotionLabel(promotion.status);
-  const tone = promotionTone(promotion.status);
-  return (
-    <details style={promotionRootStyle} open={promotion.status === 'blocked' || promotion.status === 'failed' || promotion.status === 'conflicted'}>
-      <summary style={promotionSummaryStyle}>
-        <span aria-hidden="true" style={{ ...promotionDotStyle, background: tone }} />
-        <span style={{ flex: 1 }}>Integração multi-repo</span>
-        <span style={{ ...promotionBadgeStyle, color: tone, background: `color-mix(in oklab, ${tone} 12%, transparent)` }}>{label}</span>
-      </summary>
-      <div style={promotionMembersStyle}>
-        {promotion.error && <p style={promotionErrorStyle}>{promotion.error}</p>}
-        {promotion.members.map((member) => (
-          <div key={member.repositoryId} style={promotionMemberStyle}>
-            <span title={member.repositoryRelativePath} style={promotionPathStyle}>
-              {member.repositoryRelativePath || '.'}
-            </span>
-            <span style={{ color: promotionTone(member.status), fontWeight: 600 }}>{promotionLabel(member.status)}</span>
-            {member.error && <span style={promotionMemberErrorStyle}>{member.error}</span>}
-          </div>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-function promotionLabel(status: BundlePromotionStatus['status'] | BundlePromotionStatus['members'][number]['status']) {
-  if (status === 'running') return 'Integrando';
-  if (status === 'blocked') return 'Bloqueada';
-  if (status === 'partial') return 'Parcial';
-  if (status === 'failed') return 'Falhou';
-  if (status === 'conflicted') return 'Conflito';
-  if (status === 'complete') return 'Concluída';
-  return 'Pendente';
-}
-
-function promotionTone(status: BundlePromotionStatus['status'] | BundlePromotionStatus['members'][number]['status']) {
-  if (status === 'complete') return 'var(--lk-ok)';
-  if (status === 'failed' || status === 'conflicted') return 'var(--lk-err)';
-  return 'var(--lk-run)';
-}
-
 const repositoryHeaderStyle: CSSProperties = {
   position: 'sticky',
   top: 0,
@@ -853,44 +796,6 @@ const repositoryHeaderStyle: CSSProperties = {
   fontSize: 11.5,
   fontWeight: 600,
 };
-const promotionRootStyle: CSSProperties = {
-  flexShrink: 0,
-  borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-panel)',
-};
-const promotionSummaryStyle: CSSProperties = {
-  minHeight: 36,
-  padding: '7px 14px',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  color: 'var(--lk-fg-2)',
-  fontSize: 11.5,
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-const promotionDotStyle: CSSProperties = { width: 7, height: 7, borderRadius: 999, flexShrink: 0 };
-const promotionBadgeStyle: CSSProperties = { padding: '2px 7px', borderRadius: 999, fontSize: 10.5, fontWeight: 650 };
-const promotionMembersStyle: CSSProperties = { padding: '0 14px 8px 29px', display: 'grid', gap: 5 };
-const promotionMemberStyle: CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 };
-const promotionPathStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  color: 'var(--lk-fg-2)',
-  fontFamily: 'var(--lk-ff-mono)',
-};
-const promotionErrorStyle: CSSProperties = { margin: 0, color: 'var(--lk-err)', fontSize: 10.5 };
-const promotionMemberErrorStyle: CSSProperties = {
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  maxWidth: '45%',
-  color: 'var(--lk-fg-3)',
-};
-
 const repositoryWarningStyle: CSSProperties = {
   flexShrink: 0,
   display: 'grid',

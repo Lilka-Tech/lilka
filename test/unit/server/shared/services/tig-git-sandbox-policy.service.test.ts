@@ -2,10 +2,10 @@ import { describe, expect, it } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ManagedGitMutationError, ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
+import { TigGitMutationGrantError, TigGitSandboxPolicyService } from '@/server/shared/services/tig-git-sandbox-policy.service';
 
-describe('ManagedGitPolicyService', () => {
-  const policy = new ManagedGitPolicyService();
+describe('TigGitSandboxPolicyService', () => {
+  const policy = new TigGitSandboxPolicyService();
 
   it.each([
     'git status',
@@ -23,10 +23,10 @@ describe('ManagedGitPolicyService', () => {
     'true; env GIT_DIR=.git git update-ref refs/heads/main HEAD',
     'git worktree add ../other branch',
     'git push origin main',
-  ])('blocks agent Git mutations: %s', (command) => expect(() => policy.assertShellCommandAllowed(command)).toThrow(ManagedGitMutationError));
+  ])('blocks agent Git mutations: %s', (command) => expect(() => policy.assertShellCommandAllowed(command)).toThrow(TigGitMutationGrantError));
 
   it('blocks an absolute Git executable received from ACP', () => {
-    expect(() => policy.assertExecutableAllowed('/usr/bin/git', ['checkout', 'main'])).toThrow(ManagedGitMutationError);
+    expect(() => policy.assertExecutableAllowed('/usr/bin/git', ['checkout', 'main'])).toThrow(TigGitMutationGrantError);
   });
 
   it('does not confuse ordinary commands containing the word git', () => {
@@ -42,7 +42,7 @@ describe('ManagedGitPolicyService', () => {
 
   it('allows normal workspace writes but blocks indirect script writes to Git metadata', async () => {
     if (process.platform !== 'darwin') return;
-    const workspace = await mkdtemp(join(tmpdir(), 'lilka-managed-git-policy-'));
+    const workspace = await mkdtemp(join(tmpdir(), 'lilka-tig-git-sandbox-policy-'));
     try {
       const init = Bun.spawnSync(['git', 'init', '-q'], { cwd: workspace });
       expect(init.exitCode).toBe(0);

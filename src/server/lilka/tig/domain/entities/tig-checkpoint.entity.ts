@@ -23,6 +23,12 @@ export class TigCheckpointEntity {
   @Column('text', { nullable: true })
   repositoryId?: string | null;
 
+  @Column('text', { default: 'git' })
+  driver!: 'git' | 'manifest';
+
+  @Column('text', { nullable: true })
+  manifestTreeHash?: string | null;
+
   @Column('text', { nullable: true })
   parentCheckpointId?: string | null;
 

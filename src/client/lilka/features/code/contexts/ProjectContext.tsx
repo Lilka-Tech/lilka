@@ -15,6 +15,7 @@ interface ProjectContextValue {
   projectRootStatus: ProjectRootStatus;
   projectRootError: string | null;
   isProjectScoped: boolean;
+  projectId?: string;
   setProjectRoot: (path: string) => void;
   projectName: string;
 }
@@ -129,10 +130,11 @@ export function ProjectProvider({
       projectRootStatus,
       projectRootError,
       isProjectScoped,
+      projectId: projectScopeId,
       setProjectRoot,
       projectName,
     }),
-    [configuredProjectRoot, isProjectScoped, projectName, projectRoot, projectRootError, projectRootStatus, setProjectRoot, workspaceBoundaryRoot],
+    [configuredProjectRoot, isProjectScoped, projectName, projectRoot, projectRootError, projectRootStatus, projectScopeId, setProjectRoot, workspaceBoundaryRoot],
   );
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;
