@@ -16,7 +16,7 @@ const publicProcedure = t.procedure;
 import { BrowseAgencyCatalogInputSchema, BrowseAgencyCatalogOutputSchema, PublishAgencyInputSchema, AgencyCatalogEntryOutputSchema, AgencyCatalogEntryIdInputSchema } from "../../../server/api/agency-catalog/inbound/routers/../dtos/agency-catalog.dto";
 import { AppearanceThemePayloadSchema, AppearanceThemeResponseSchema, AppearanceIconPayloadSchema, AppearanceIconResponseSchema, BrowseAppearanceInputSchema, AppearanceCatalogListingOutputSchema } from "../../../server/api/appearance/inbound/routers/../dtos/appearance.dto";
 import { SignInWithGoogleInputSchema, AuthSessionResponseSchema, RefreshAuthSessionInputSchema, SignOutInputSchema, SignOutResponseSchema } from "../../../server/api/auth/inbound/routers/../dtos/auth.dto";
-import { CheckoutInputSchema, UrlOutputSchema, PortalInputSchema, EntitlementOutputSchema, UsageInputSchema, UsageOutputSchema, StripeWebhookInputSchema, StripeWebhookOutputSchema, ReplayBillingEventInputSchema, SuccessOutputSchema } from "../../../server/api/billing/inbound/routers/../dtos/billing.dto";
+import { CheckoutInputSchema, UrlOutputSchema, PortalInputSchema, EntitlementOutputSchema, UsageInputSchema, UsageOutputSchema, QuotaStatusOutputSchema, StripeWebhookInputSchema, StripeWebhookOutputSchema, ReplayBillingEventInputSchema, SuccessOutputSchema } from "../../../server/api/billing/inbound/routers/../dtos/billing.dto";
 import { CreateProjectInputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, DeleteProjectInputSchema, MutationSuccessResponseSchema, JoinByInviteInputSchema, ProjectIdInputSchema, CreatedProjectInviteOutputSchema, ProjectInviteOutputSchema, RevokeProjectInviteInputSchema, RotateProjectInviteInputSchema, ProjectMemberOutputSchema, ManageProjectMemberInputSchema, RemoveProjectMemberInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
 import { SearchSkillsInputSchema, SkillCatalogListingOutputSchema, PublishSkillInputSchema, SkillCatalogEntryOutputSchema, DownloadSkillInputSchema } from "../../../server/api/skill-catalog/inbound/routers/../dtos/skill-catalog.dto";
 import { TenantOutputSchema, ChangeTenantMemberRoleSchema, SuccessSchema, RemoveTenantMemberSchema, TransferTenantOwnershipSchema, InviteTenantMemberSchema, InviteTenantMemberOutputSchema, AcceptTenantInviteSchema } from "../../../server/api/tenancy/inbound/routers/../dtos/tenant.dto";
@@ -114,6 +114,9 @@ const appRouter = t.router({
     usage: publicProcedure
       .input(UsageInputSchema)
       .output(UsageOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    currentQuotaStatus: publicProcedure
+      .output(QuotaStatusOutputSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     stripeWebhook: publicProcedure
       .input(StripeWebhookInputSchema)
