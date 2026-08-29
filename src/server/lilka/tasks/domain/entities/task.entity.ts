@@ -122,31 +122,15 @@ export class TaskEntity {
   @Column('text', { nullable: true })
   worktreeHeadSha?: string | null;
 
-  @Column('text', { nullable: true })
-  workspaceLineageId?: string | null;
-
-  /** Root selected by the user for a root task. Spawned tasks inherit lineage instead. */
-  @Column('text', { nullable: true })
-  workspaceRootId?: string | null;
-
-  /** TIG Root inherited by this task; workspaceRootId is retained for migration compatibility. */
+  /** TIG Root inherited by this task. */
   @Column('text', { nullable: true })
   tigRootId?: string | null;
-
-  @Column('text', { nullable: true })
-  workspaceReconciliationRequestId?: string | null;
-
-  @Column('text', { nullable: true })
-  workspaceBundleId?: string | null;
 
   @Column('text', { nullable: true })
   workspaceStrategy?: WorkspaceStrategy | null;
 
   @Column('text', { nullable: true })
   workspaceBaseSha?: string | null;
-
-  @Column('text', { nullable: true })
-  parentRevisionId?: string | null;
 
   @Column('text', { nullable: true })
   taskRevisionId?: string | null;

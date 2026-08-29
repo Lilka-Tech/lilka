@@ -35,7 +35,7 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
       await this.backfill(manager);
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
         MIGRATION_ID,
-        JSON.stringify({ compatibility: 'dual-read-write', legacyTablesRetained: true }),
+        JSON.stringify({ mode: 'tig-only' }),
       ]);
     });
     await this.migrateV2();
@@ -44,7 +44,7 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
     await this.migrateV5();
     await this.migrateV6();
     await this.migrateV7();
-    this.logger.info('TIG v1 schema and compatibility backfill applied');
+    this.logger.info('TIG v1 schema applied');
   }
 
   private async migrateV7(): Promise<void> {
@@ -64,10 +64,9 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
       const duplicates = (await manager.query(`SELECT rootId, repositoryPath FROM tig_root_member_entity
         GROUP BY rootId, repositoryPath HAVING count(*) > 1`)) as Array<{ rootId: string; repositoryPath: string }>;
       for (const duplicate of duplicates) {
-        const members = (await manager.query(`SELECT m.*, wr.repositoryId legacyRepositoryId FROM tig_root_member_entity m
-          LEFT JOIN workspace_root_entity wr ON wr.id=m.legacyWorkspaceRootId WHERE m.rootId=? AND m.repositoryPath=?`, [duplicate.rootId, duplicate.repositoryPath])) as Array<Record<string, string | null>>;
-        const canonical = members.find((member) => member.legacyRepositoryId && member.repositoryId === member.legacyRepositoryId)
-          ?? members.find((member) => member.currentCheckpointId) ?? members[0];
+        const members = (await manager.query(`SELECT * FROM tig_root_member_entity WHERE rootId=? AND repositoryPath=?`,
+          [duplicate.rootId, duplicate.repositoryPath])) as Array<Record<string, string | null>>;
+        const canonical = members.find((member) => member.currentCheckpointId) ?? members[0];
         const source = members.find((member) => member.currentCheckpointId) ?? canonical;
         await manager.query(`UPDATE tig_root_member_entity SET currentCheckpointId=?, materializedPath=?, status=?, integrationError=? WHERE id=?`,
           [source.currentCheckpointId, source.materializedPath, source.status, source.integrationError, canonical.id]);
@@ -141,7 +140,7 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
       const after = await this.audit(manager);
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
         MIGRATION_V2_ID,
-        JSON.stringify({ backupPath, before, after, compatibility: 'dual-read-write', legacyTablesRetained: true }),
+        JSON.stringify({ backupPath, before, after, mode: 'tig-only' }),
       ]);
       this.logger.info({ backupPath, before, after }, 'TIG v2 repair migration applied');
     });
@@ -196,7 +195,7 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
     await manager.query(`CREATE TABLE IF NOT EXISTS tig_root_member_entity (
       id varchar PRIMARY KEY NOT NULL, rootId text NOT NULL, repositoryId text NOT NULL, repositoryPath text NOT NULL,
       repositoryRelativePath text NOT NULL, materializedPath text NOT NULL, currentCheckpointId text,
-      legacyWorkspaceRootId text, status text NOT NULL DEFAULT 'active', integrationError text,
+      status text NOT NULL DEFAULT 'active', integrationError text,
       createdAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
     await manager.query('CREATE UNIQUE INDEX IF NOT EXISTS uq_tig_member_root_repository ON tig_root_member_entity(rootId, repositoryId)');
     await manager.query(`CREATE TABLE IF NOT EXISTS tig_session_entity (

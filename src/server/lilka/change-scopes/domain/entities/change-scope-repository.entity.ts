@@ -24,15 +24,6 @@ export class ChangeScopeRepositoryEntity {
   @Column('text', { nullable: true })
   workspacePath?: string | null;
 
-  @Column('text', { nullable: true })
-  workspaceBundleId?: string | null;
-
-  @Column('text', { nullable: true })
-  lineageId?: string | null;
-
-  @Column('text', { nullable: true })
-  workspaceSessionId?: string | null;
-
   @Column('text')
   destinationBranch!: string;
 

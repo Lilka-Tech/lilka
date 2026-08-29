@@ -41,12 +41,6 @@ export class ExecutionTraceEntity {
   @Column({ type: 'simple-json', nullable: true })
   metadata?: Record<string, unknown> | null;
 
-  @Column({ nullable: true })
-  workspaceLineageId?: string | null;
-
-  @Column({ nullable: true })
-  workspaceBundleId?: string | null;
-
   @Column('text', { default: 'running' })
   status!: 'running' | 'completed' | 'failed' | 'cancelled' | 'abandoned';
 

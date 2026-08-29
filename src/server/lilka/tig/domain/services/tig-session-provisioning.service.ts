@@ -40,14 +40,14 @@ export class TigSessionProvisioningService {
     return this.adopt({
       projectId: input.projectId, rootId: input.rootId, scopeId: input.scopeId, repositoryId: member.repositoryId,
       repositoryPath: member.repositoryPath, repositoryRelativePath: member.repositoryRelativePath,
-      workspacePath, materializedPath: member.materializedPath, legacyWorkspaceRootId: member.legacyWorkspaceRootId,
+      workspacePath, materializedPath: member.materializedPath,
       primary: input.primary,
     });
   }
 
   async adopt(input: {
     projectId: string; rootId: string; scopeId: string; repositoryId: string; repositoryPath: string; repositoryRelativePath?: string;
-    workspacePath: string; materializedPath: string; legacyWorkspaceRootId?: string | null; executionId?: string; primary?: boolean;
+    workspacePath: string; materializedPath: string; executionId?: string; primary?: boolean;
   }): Promise<TigSessionEntity> {
     const existing = await this.sessions.findOneBy({ scopeId: input.scopeId, repositoryId: input.repositoryId });
     if (existing) return existing;
@@ -57,7 +57,6 @@ export class TigSessionProvisioningService {
       member = await this.members.save(this.members.create({
         rootId: input.rootId, repositoryId: input.repositoryId, repositoryPath: input.repositoryPath,
         repositoryRelativePath: input.repositoryRelativePath ?? '.', materializedPath: input.materializedPath,
-        legacyWorkspaceRootId: input.legacyWorkspaceRootId ?? null,
       }));
     }
     let baseCheckpointId = member.currentCheckpointId ?? null;

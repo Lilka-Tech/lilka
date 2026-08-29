@@ -71,9 +71,6 @@ export class MessageEntity {
   conversation?: Relation<ConversationEntity> | null;
 
   @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
-  workspaceSegmentId?: UUID | null;
-
-  @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
   taskId?: UUID | null;
 
   @ManyToOne(() => TaskEntity, { nullable: true, onDelete: 'SET NULL' })

@@ -50,19 +50,7 @@ export class ConversationEntity {
   @Column({ type: 'text', nullable: true })
   baselineSha?: string | null;
 
-  /** Conversation-owned workspace. baselineSha remains readable for legacy rows. */
-  @Column({ type: 'varchar', nullable: true })
-  workspaceLineageId?: string | null;
-
-  /** Composite workspace aggregate. workspaceLineageId remains for legacy/single-repo rows. */
-  @Column({ type: 'varchar', nullable: true })
-  workspaceBundleId?: string | null;
-
-  /** Immutable root selection captured when the current conversation segment starts. */
-  @Column({ type: 'simple-json', nullable: true })
-  workspaceRootSelection?: Record<string, string> | null;
-
-  /** TIG Root inherited at creation time. Existing conversations keep their original value. */
+  /** TIG Root inherited at creation time. */
   @Column({ type: 'varchar', nullable: true })
   tigRootId?: string | null;
 

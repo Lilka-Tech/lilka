@@ -58,7 +58,7 @@ export interface TaskLike {
   agencyId?: string | null;
   projectId?: string | null;
   debugTraceId?: string | null;
-  workspaceLineageId?: string | null;
+  tigRootId?: string | null;
   stepId?: string | null;
   startStepId?: string | null;
   targetStepId?: string | null;

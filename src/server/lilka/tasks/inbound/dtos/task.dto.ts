@@ -93,7 +93,6 @@ export namespace TaskDto {
     worktreeCompletionAction: WorktreeCompletionActionEnum.optional(),
     prAgentId: z.uuid().nullable().optional(),
     workspaceStrategy: WorkspaceStrategyEnum.optional(),
-    workspaceRootId: z.uuid().nullable().optional(),
     tigRootId: z.string().min(1).nullable().optional(),
   });
   export const UpdateInput = z.object({
@@ -247,12 +246,9 @@ export namespace TaskDto {
       worktreeBranch: z.string().nullable().optional(),
       worktreePath: z.string().nullable().optional(),
       worktreeHeadSha: z.string().nullable().optional(),
-      workspaceLineageId: z.string().nullable().optional(),
-      workspaceRootId: z.string().nullable().optional(),
       tigRootId: z.string().nullable().optional(),
       workspaceStrategy: WorkspaceStrategyEnum.nullable().optional(),
       workspaceBaseSha: z.string().nullable().optional(),
-      parentRevisionId: z.string().nullable().optional(),
       taskRevisionId: z.string().nullable().optional(),
       agentFinalReport: z.string().nullable().optional(),
       terminalOutcome: z

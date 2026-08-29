@@ -142,7 +142,7 @@ export class ChangeScopeService {
     scopeId: string,
     input: Pick<ChangeScopeRepositoryEntity, 'repositoryId' | 'repositoryRelativePath' | 'repositoryPath' | 'workspacePath' | 'destinationBranch' | 'baseSha'> &
       Partial<
-        Pick<ChangeScopeRepositoryEntity, 'workspaceBundleId' | 'lineageId' | 'workspaceSessionId' | 'headSha' | 'status' | 'freshness' | 'statusReason'>
+        Pick<ChangeScopeRepositoryEntity, 'headSha' | 'status' | 'freshness' | 'statusReason'>
       >,
   ): Promise<ChangeScopeRepositoryEntity> {
     await this.requireScope(scopeId);
@@ -440,7 +440,6 @@ export class ChangeScopeService {
       baseSha: string;
       headSha?: string | null;
       workspacePath: string;
-      legacyLineageId?: string | null;
       generationRunId?: string | null;
       workspaceDriver?: string;
     },
@@ -454,7 +453,6 @@ export class ChangeScopeService {
       baseSha: input.baseSha,
       headSha: input.headSha ?? scope.headSha,
       workspacePath: input.workspacePath,
-      legacyLineageId: input.legacyLineageId ?? scope.legacyLineageId,
       workspaceDriver: input.workspaceDriver ?? scope.workspaceDriver,
       generationRunId: input.generationRunId ?? scope.generationRunId,
       status: ChangeScopeStatus.ACTIVE,
@@ -470,7 +468,7 @@ export class ChangeScopeService {
     existing: ChangeScopeRepositoryEntity,
     input: Pick<ChangeScopeRepositoryEntity, 'repositoryId' | 'repositoryRelativePath' | 'repositoryPath' | 'workspacePath' | 'destinationBranch' | 'baseSha'> &
       Partial<
-        Pick<ChangeScopeRepositoryEntity, 'workspaceBundleId' | 'lineageId' | 'workspaceSessionId' | 'headSha' | 'status' | 'freshness' | 'statusReason'>
+        Pick<ChangeScopeRepositoryEntity, 'headSha' | 'status' | 'freshness' | 'statusReason'>
       >,
   ): Partial<ChangeScopeRepositoryEntity> {
     return {
@@ -479,9 +477,6 @@ export class ChangeScopeService {
       destinationBranch: input.destinationBranch,
       baseSha: input.baseSha,
       headSha: input.headSha ?? input.baseSha,
-      workspaceBundleId: input.workspaceBundleId ?? existing.workspaceBundleId,
-      lineageId: input.lineageId ?? existing.lineageId,
-      workspaceSessionId: input.workspaceSessionId ?? existing.workspaceSessionId,
       status: input.status ?? ChangeScopeStatus.ACTIVE,
       freshness: input.freshness ?? ChangeScopeFreshness.RECONCILING,
       statusReason: input.statusReason ?? null,
