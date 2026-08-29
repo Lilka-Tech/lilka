@@ -45,6 +45,6 @@ jobs:
         continue-on-error: true
         run: bun audit --production
       - name: Generate SBOM
-        run: bunx @cyclonedx/cyclonedx-npm --output-file cloud-sbom.json --ignore-npm-errors
+        run: bun run test:bounded -- bunx --bun @cyclonedx/cdxgen -t bun -o cloud-sbom.json
       - uses: actions/upload-artifact@v4
         with: { name: cloud-sbom, path: cloud-sbom.json, if-no-files-found: error }
