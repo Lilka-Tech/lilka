@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -16,7 +16,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
-import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
+import { TigGitSandboxPolicyService } from '@/server/shared/services/tig-git-sandbox-policy.service';
 import { GitMutationGrantService } from '@/server/lilka/tig/domain/services/git-mutation-grant.service';
 import { TigGitGatewayService } from '@/server/lilka/tig/domain/services/tig-git-gateway.service';
 import { TigGitOperationCatalogService } from '@/server/lilka/tig/domain/services/tig-git-operation-catalog.service';
@@ -130,12 +130,12 @@ export class AcpStreamAdapter {
     private readonly processManager: AcpProcessManager,
     private readonly fileValidator: FileValidationService,
     private readonly workspaceDispatcher: WorkspaceToolDispatcher,
-    private readonly managedGitPolicy: ManagedGitPolicyService,
+    private readonly tigGitSandboxPolicy: TigGitSandboxPolicyService,
     @InjectPinoLogger(AcpStreamAdapter.name)
     private readonly logger: PinoLogger,
-    @Optional() private readonly gitGrants?: GitMutationGrantService,
-    @Optional() private readonly tigGitGateway?: TigGitGatewayService,
-    @Optional() private readonly tigGitCatalog?: TigGitOperationCatalogService,
+    private readonly gitGrants: GitMutationGrantService,
+    private readonly tigGitGateway: TigGitGatewayService,
+    private readonly tigGitCatalog: TigGitOperationCatalogService,
   ) {}
 
   async *generateStream(params: {
@@ -541,8 +541,8 @@ export class AcpStreamAdapter {
 
     const args = Array.isArray(params?.args) ? params.args.filter((arg): arg is string => typeof arg === 'string') : [];
     const shellCommand = `${command} ${args.join(' ')}`.trim();
-    const mapped = this.tigGitCatalog?.resolve('run_shell', { command: shellCommand }) ?? null;
-    if (!mapped) this.managedGitPolicy.assertExecutableAllowed(command, args);
+    const mapped = this.tigGitCatalog.resolve('run_shell', { command: shellCommand });
+    if (!mapped) this.tigGitSandboxPolicy.assertExecutableAllowed(command, args);
     const requestedCwd = typeof params?.cwd === 'string' ? params.cwd : context.workspaceCwd;
     if (!requestedCwd || !context.workspaceCwd) throw new Error('terminal/create requires a workspace cwd');
     const cwd = await this.fileValidator.validatePath(requestedCwd, context.workspaceCwd);
@@ -593,7 +593,7 @@ export class AcpStreamAdapter {
     context.terminals.set(terminalId, handle);
     if (mapped) {
       const tigContext = context.tigGitContext;
-      if (!tigContext || !this.gitGrants || !this.tigGitGateway) throw new Error('ACP Git mutation requires the current TIG turn context.');
+      if (!tigContext) throw new Error('ACP Git mutation requires the current TIG turn context.');
       const gitGrants = this.gitGrants;
       const tigGitGateway = this.tigGitGateway;
       const grants = (mapped.operations ?? [mapped]).map((operation) =>

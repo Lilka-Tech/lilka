@@ -110,26 +110,6 @@ const attachmentChipStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
-const segmentDividerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  color: 'var(--lk-fg-3)',
-  fontSize: 11,
-  fontFamily: 'var(--lk-ff-mono)',
-};
-
-function SegmentDivider({ branches }: { branches: Record<string, string> }) {
-  const branchNames = [...new Set(Object.values(branches))];
-  return (
-    <section style={segmentDividerStyle} aria-label={`Continuação na branch ${branchNames.join(', ')}`}>
-      <hr style={{ height: 1, flex: 1, margin: 0, border: 0, background: 'var(--lk-border)' }} />
-      <span>Continuação em {branchNames.join(' + ') || 'outro workspace'}</span>
-      <hr style={{ height: 1, flex: 1, margin: 0, border: 0, background: 'var(--lk-border)' }} />
-    </section>
-  );
-}
-
 type ReviewPart = Extract<ConversationMessageContentPart, { type: 'review-comment' }>;
 type IntegrationPart = Extract<ConversationMessageContentPart, { type: 'workspace-integration' }>;
 

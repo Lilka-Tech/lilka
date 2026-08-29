@@ -25,19 +25,19 @@ export function TigRootBar({ projectId }: { projectId: string }) {
     localStorage.setItem(preferenceKey(projectId), selected.id);
   }, [projectId, selected]);
 
-  if (roots.isLoading) return <div className="lk-electron-bottombar__git-bar" aria-label="TIG"><div className="lk-electron-bottombar__git-shell"><span className="lk-electron-bottombar__git-empty">TIG · preparando Root</span></div></div>;
+  if (roots.isLoading) return <div className="lk-electron-bottombar__tig-bar" aria-label="TIG"><div className="lk-electron-bottombar__tig-shell"><span className="lk-electron-bottombar__tig-empty">TIG · preparando Root</span></div></div>;
   if (!selected) return null;
   const state = status.data?.root.status ?? selected.status;
   const active = status.data?.activeScopes ?? 0;
 
   return (
-    <div className="lk-electron-bottombar__git-bar" role="toolbar" aria-label="TIG Root ativa" title={status.data?.root.integrationError ?? undefined}>
-      <div className={`lk-electron-bottombar__git-shell${state === 'failed' || state === 'conflicted' ? ' lk-electron-bottombar__git-shell--error' : ''}`}>
-        <span className="lk-electron-bottombar__git-root-icon" aria-hidden="true">TIG</span>
-        <span className="lk-electron-bottombar__git-sep" aria-hidden="true" />
-        <Icon name="Layers" size="sm" className="lk-electron-bottombar__git-root-icon" />
+    <div className="lk-electron-bottombar__tig-bar" role="toolbar" aria-label="TIG Root ativa" title={status.data?.root.integrationError ?? undefined}>
+      <div className={`lk-electron-bottombar__tig-shell${state === 'failed' || state === 'conflicted' ? ' lk-electron-bottombar__tig-shell--error' : ''}`}>
+        <span className="lk-electron-bottombar__tig-root-icon" aria-hidden="true">TIG</span>
+        <span className="lk-electron-bottombar__tig-sep" aria-hidden="true" />
+        <Icon name="Layers" size="sm" className="lk-electron-bottombar__tig-root-icon" />
         <select
-          className="lk-electron-bottombar__git-repo-select lk-electron-bottombar__git-root-select"
+          className="lk-electron-bottombar__tig-root-select"
           value={selected.id}
           onChange={(event) => {
             setSelectedId(event.target.value);
@@ -48,8 +48,8 @@ export function TigRootBar({ projectId }: { projectId: string }) {
         >
           {roots.data?.map((root) => <option key={root.id} value={root.id}>{root.name}</option>)}
         </select>
-        <span className="lk-electron-bottombar__git-sep" aria-hidden="true" />
-        <span className="lk-electron-bottombar__git-empty-detail" role="status">
+        <span className="lk-electron-bottombar__tig-sep" aria-hidden="true" />
+        <span className="lk-electron-bottombar__tig-empty-detail" role="status">
           {state === 'active' ? `${active} trabalho${active === 1 ? '' : 's'}` : state}
         </span>
       </div>

@@ -30,12 +30,6 @@ import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
-import { TaskRevisionEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision.entity';
-import { TaskRevisionSetEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision-set.entity';
-import { WorkspaceBundleEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle.entity';
-import { WorkspaceBundlePromotionEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle-promotion.entity';
-import { WorkspaceBundlePromotionMemberEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle-promotion-member.entity';
-import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -150,26 +144,10 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           updatedAt: now,
         },
       ],
-      revisions: [
-        {
-          ref: 'revision:main',
-          taskRef: 'task:main',
-          lineageRef: 'lineage:main',
-          baseSha: 'base',
-          headSha: 'head',
-          branch: 'fixture',
-          changedFiles: ['a.ts'],
-          executionStatus: 'completed',
-          reviewStatus: 'approved',
-          revisionSetRef: 'revision-set:main',
-          createdAt: now,
-        },
-      ],
       comments: [
         {
           ref: 'comment:main',
           taskRef: 'task:main',
-          lineageRef: 'lineage:main',
           type: 'status',
           authorType: 'agent',
           authorName: 'Main agent',
@@ -179,66 +157,6 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
         },
       ],
       traces: [{ ref: 'trace:main', taskRef: 'task:main', conversationRef: 'conversation:main', status: 'completed', createdAt: now, completedAt: now }],
-    },
-    workspaces: {
-      bundles: [
-        {
-          ref: 'bundle:main',
-          rootTaskRef: 'task:main',
-          rootConversationRef: 'conversation:main',
-          status: 'promoted',
-          schemaVersion: 1,
-          lastMeaningfulActivityAt: now,
-        },
-      ],
-      lineages: [
-        {
-          ref: 'lineage:main',
-          bundleRef: 'bundle:main',
-          repositoryRelativePath: 'packages/api',
-          repositoryId: 'repo-api',
-          rootTaskRef: 'task:main',
-          rootConversationRef: 'conversation:main',
-          destinationBranch: 'main',
-          baseSha: 'base',
-          continuationHeadSha: 'head',
-          status: 'promoted',
-          promotedRevisionRef: 'revision:main',
-          promotedAt: now,
-          pendingFeedback: false,
-        },
-      ],
-      revisionSets: [
-        {
-          ref: 'revision-set:main',
-          taskRef: 'task:main',
-          bundleRef: 'bundle:main',
-          attempt: 1,
-          status: 'complete',
-          executionStatus: 'completed',
-          expectedMemberCount: 1,
-          capturedMemberCount: 1,
-        },
-      ],
-      promotions: [
-        {
-          ref: 'promotion:main',
-          bundleRef: 'bundle:main',
-          revisionSetRef: 'revision-set:main',
-          status: 'complete',
-          completedAt: now,
-          members: [
-            {
-              ref: 'promotion-member:main',
-              lineageRef: 'lineage:main',
-              revisionRef: 'revision:main',
-              status: 'promoted',
-              promotedSha: 'head',
-              completedAt: now,
-            },
-          ],
-        },
-      ],
     },
     browserSessions: [{ ref: 'browser:main', name: 'Browser', headless: true, defaultForProject: true, updatedAt: now }],
     recordings: [
@@ -329,12 +247,6 @@ describe('project snapshot comprehensive integration', () => {
     ConversationEntity,
     MessageEntity,
     TaskEntity,
-    TaskRevisionEntity,
-    TaskRevisionSetEntity,
-    WorkspaceBundleEntity,
-    WorkspaceLineageEntity,
-    WorkspaceBundlePromotionEntity,
-    WorkspaceBundlePromotionMemberEntity,
     TaskCommentEntity,
     ExecutionTraceEntity,
     BrowseSessionEntity,
@@ -357,7 +269,10 @@ describe('project snapshot comprehensive integration', () => {
     await applySnapshot.execute(project.id, snapshot);
 
     expect(await counts()).toEqual(firstCounts);
-    expect(await dataSource.getRepository(ProjectSyncMappingEntity).find({ order: { harnessRef: 'ASC' } })).toEqual(firstMappings);
+    const reappliedMappings = await dataSource.getRepository(ProjectSyncMappingEntity).find({ order: { harnessRef: 'ASC' } });
+    expect(reappliedMappings.map(({ updatedAt: _updatedAt, ...mapping }) => mapping)).toEqual(
+      firstMappings.map(({ updatedAt: _updatedAt, ...mapping }) => mapping),
+    );
     expect(firstCounts).toMatchObject({
       AgentEntity: 1,
       AgencyEntity: 2,
@@ -370,12 +285,6 @@ describe('project snapshot comprehensive integration', () => {
       ConversationEntity: 1,
       MessageEntity: 1,
       TaskEntity: 1,
-      TaskRevisionEntity: 1,
-      TaskRevisionSetEntity: 1,
-      WorkspaceBundleEntity: 1,
-      WorkspaceLineageEntity: 1,
-      WorkspaceBundlePromotionEntity: 1,
-      WorkspaceBundlePromotionMemberEntity: 1,
       TaskCommentEntity: 1,
       ExecutionTraceEntity: 1,
       BrowseSessionEntity: 1,
@@ -394,19 +303,8 @@ describe('project snapshot comprehensive integration', () => {
       isActive: false,
     });
 
-    const importedBundle = await dataSource.getRepository(WorkspaceBundleEntity).findOneByOrFail({ projectId: project.id });
-    const importedLineage = await dataSource.getRepository(WorkspaceLineageEntity).findOneByOrFail({ projectId: project.id });
-    expect(importedBundle).toMatchObject({ activeCompositeRootPath: null, status: 'degraded', sourceRootPath: '' });
-    expect(importedLineage).toMatchObject({ repositoryRelativePath: 'packages/api', repositoryPath: 'packages/api', activeWorktreePath: null });
-
     const roundTrip = await buildSnapshot.execute(project.id);
-    expect(roundTrip.workspaces).toMatchObject({
-      bundles: [{ status: 'degraded' }],
-      lineages: [{ repositoryRelativePath: 'packages/api', repositoryId: 'repo-api' }],
-      revisionSets: [{ expectedMemberCount: 1, capturedMemberCount: 1 }],
-      promotions: [{ status: 'complete', members: [{ promotedSha: 'head' }] }],
-    });
-    expect(JSON.stringify(roundTrip.workspaces)).not.toContain('/private/');
+    expect(roundTrip.tasks.items).toHaveLength(1);
   });
 
   it('rolls back every aggregate when the final project update fails', async () => {

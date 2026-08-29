@@ -4,7 +4,7 @@ import { PathHelper } from '@server/shared/helpers/path.helper';
 import { ResultHelper } from '@server/shared/helpers/result.helper';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
-import { type GitCommandResult, type GitPushOptions, type GitRepositoryOverview, GitServiceContract } from '../../domain/contracts/git-service.contract';
+import { type GitRepositoryOverview, GitServiceContract } from '../../domain/contracts/git-service.contract';
 import type { GitStatusEntity } from '../../domain/entities/git-status.entity';
 import { GitStatusPorcelainParser } from '../helpers/git.helper';
 
@@ -85,44 +85,6 @@ export class GitServiceAdapter implements GitServiceContract {
     return result;
   }
 
-  async stageFile(cwd: string, filePath: string): Promise<{ success: boolean }> {
-    const [result, error] = await ResultHelper.execute(async () => {
-      const execResult = await ExecHelper.execFile('git', ['add', '--', filePath], { cwd, timeout: 8000 });
-
-      if (execResult.exitCode !== null && execResult.exitCode !== 0) {
-        throw new Error(`Git exited with code ${execResult.exitCode}: ${execResult.stderr || execResult.stdout}`);
-      }
-
-      return { success: true };
-    });
-
-    if (error) {
-      this.logger.error({ cwd, filePath, error }, 'Failed to stage file');
-      throw new InternalServerErrorException(`Git stage failed: ${error.message}`);
-    }
-
-    return result;
-  }
-
-  async unstageFile(cwd: string, filePath: string): Promise<{ success: boolean }> {
-    const [result, error] = await ResultHelper.execute(async () => {
-      const execResult = await ExecHelper.execFile('git', ['restore', '--staged', '--', filePath], { cwd, timeout: 8000 });
-
-      if (execResult.exitCode !== null && execResult.exitCode !== 0) {
-        throw new Error(`Git exited with code ${execResult.exitCode}: ${execResult.stderr || execResult.stdout}`);
-      }
-
-      return { success: true };
-    });
-
-    if (error) {
-      this.logger.error({ cwd, filePath, error }, 'Failed to unstage file');
-      throw new InternalServerErrorException(`Git unstage failed: ${error.message}`);
-    }
-
-    return result;
-  }
-
   async getRepositoryOverview(cwd: string): Promise<GitRepositoryOverview> {
     const status = await this.getGitStatus(cwd, { includeIgnoredPaths: false });
     const { branch, detached } = await this.getCurrentBranch(cwd);
@@ -166,52 +128,6 @@ export class GitServiceAdapter implements GitServiceContract {
     }
 
     return result;
-  }
-
-  async checkoutBranch(cwd: string, branch: string): Promise<GitCommandResult> {
-    return this.runGitCommand(cwd, ['checkout', branch], 'checkout');
-  }
-
-  async createBranch(cwd: string, name: string, startPoint?: string): Promise<GitCommandResult> {
-    const args = startPoint ? ['branch', name, startPoint] : ['branch', name];
-    return this.runGitCommand(cwd, args, 'create branch');
-  }
-
-  async pullRepository(cwd: string, remote?: string, branch?: string): Promise<GitCommandResult> {
-    const upstream = await this.readUpstream(cwd);
-    const resolvedRemote = remote ?? upstream?.remote;
-    const resolvedBranch = branch ?? upstream?.branch;
-    if (!resolvedRemote || !resolvedBranch) {
-      throw new InternalServerErrorException('Nenhum upstream configurado para pull.');
-    }
-    return this.runGitCommand(cwd, ['pull', '--ff-only', resolvedRemote, resolvedBranch], 'pull');
-  }
-
-  async pushRepository(cwd: string, remote?: string, branch?: string, options: GitPushOptions = {}): Promise<GitCommandResult> {
-    const { setUpstream = false, force = false, forceWithLease = false } = options;
-    if (force && forceWithLease) {
-      throw new InternalServerErrorException('Escolha apenas um tipo de push forçado.');
-    }
-    const current = await this.getCurrentBranch(cwd);
-    if (current.detached) {
-      throw new InternalServerErrorException('Não é possível fazer push em HEAD detached.');
-    }
-    const upstream = await this.readUpstream(cwd);
-    const resolvedRemote = remote ?? upstream?.remote ?? 'origin';
-    const resolvedBranch = branch ?? upstream?.branch ?? current.branch;
-    if (resolvedRemote === 'origin' && !(await this.readHasOrigin(cwd))) {
-      throw new InternalServerErrorException('Nenhum remote origin configurado.');
-    }
-    const args = ['push'];
-    if (setUpstream || !upstream) args.push('--set-upstream');
-    if (forceWithLease) args.push('--force-with-lease');
-    else if (force) args.push('--force');
-    args.push(resolvedRemote, resolvedBranch);
-    return this.runGitCommand(cwd, args, 'push');
-  }
-
-  async commitRepository(cwd: string, message: string): Promise<GitCommandResult> {
-    return this.runGitCommand(cwd, ['commit', '-m', message], 'commit');
   }
 
   private async readHasOrigin(cwd: string): Promise<boolean> {
@@ -258,20 +174,4 @@ export class GitServiceAdapter implements GitServiceContract {
     return result ?? null;
   }
 
-  private async runGitCommand(cwd: string, args: string[], label: string): Promise<GitCommandResult> {
-    const [result, error] = await ResultHelper.execute(async () => {
-      const execResult = await ExecHelper.execFile('git', args, { cwd, timeout: 120_000 });
-      if (execResult.exitCode !== null && execResult.exitCode !== 0) {
-        throw new Error(execResult.stderr || execResult.stdout || `Git ${label} failed`);
-      }
-      return { success: true, output: (execResult.stdout || execResult.stderr || '').trim() };
-    });
-
-    if (error) {
-      this.logger.error({ cwd, args, error }, `Failed to run git ${label}`);
-      throw new InternalServerErrorException(error.message);
-    }
-
-    return result;
-  }
 }

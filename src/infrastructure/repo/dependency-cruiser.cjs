@@ -42,7 +42,6 @@ module.exports = {
           '^src/server/lilka/recordings/domain/',
           '^src/server/lilka/change-scopes/domain/',
           '^src/server/lilka/conversation-changes/domain/',
-          '^src/server/lilka/workspace-lineages/domain/',
           '^src/server/lilka/triggers/domain/',
           '^src/server/lilka/task-comments/domain/',
           '^src/server/lilka/agents/domain/',

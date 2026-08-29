@@ -318,7 +318,7 @@ export class ApplyProjectSnapshotUseCase {
         this.comments.create({
           ...(existing ?? {}),
           taskId,
-          lineageId: null,
+          tigRootId: null,
           type: item.type as never,
           authorType: item.authorType as never,
           authorName: item.authorName ?? null,

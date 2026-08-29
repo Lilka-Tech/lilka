@@ -14,7 +14,7 @@ export function AppBottomBar({ projectId, activeTab, brokerView, supportsConvers
     <div role="contentinfo" className="lk-electron-bottombar" aria-label="Barra inferior do projeto">
       <BottomBarLeftToggles activeTab={activeTab} brokerView={brokerView} />
       <div className="lk-electron-bottombar__center">
-        <div className="lk-electron-bottombar__git-cluster">
+        <div className="lk-electron-bottombar__tig-cluster">
           <TigRootBar projectId={projectId} />
         </div>
       </div>

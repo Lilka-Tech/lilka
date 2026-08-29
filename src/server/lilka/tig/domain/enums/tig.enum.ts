@@ -26,6 +26,7 @@ export enum TigCheckpointSource {
   PRE_GIT = 'pre_git',
   POST_GIT = 'post_git',
   MIGRATION = 'migration',
+  INTEGRATION = 'integration',
 }
 
 export enum TigGitOperationStatus {

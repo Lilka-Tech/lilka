@@ -14,7 +14,7 @@ export type TaskCommentEvidence = {
 
 @Entity()
 @Index(['taskId', 'createdAt'])
-@Index(['lineageId', 'createdAt'])
+@Index(['tigRootId', 'createdAt'])
 @Index(['taskId', 'type', 'createdAt'])
 export class TaskCommentEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -24,7 +24,7 @@ export class TaskCommentEntity {
   taskId!: string;
 
   @Column('text', { nullable: true })
-  lineageId?: string | null;
+  tigRootId?: string | null;
 
   @Column('text', { nullable: true })
   stepId?: string | null;

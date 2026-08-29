@@ -16,6 +16,7 @@ import { TigCheckpointSource } from '../enums/tig.enum';
 import { TigCheckpointService } from './tig-checkpoint.service';
 import { TigWorkspaceLayoutService } from './tig-workspace-layout.service';
 import { TigIntegrationService } from './tig-integration.service';
+import { TigManifestDriverService } from './tig-manifest-driver.service';
 
 @Injectable()
 export class TigRootService {
@@ -29,6 +30,7 @@ export class TigRootService {
     private readonly checkpoints: TigCheckpointService,
     private readonly layout: TigWorkspaceLayoutService,
     private readonly integration: TigIntegrationService,
+    private readonly manifests: TigManifestDriverService,
   ) {}
 
   async list(projectId: string, includeArchived = false) {
@@ -90,12 +92,16 @@ export class TigRootService {
     const project = await this.projects.findOneBy({ id: projectId });
     if (!project?.localFolderPath) throw new NotFoundException(`Projeto ${projectId} não possui pasta local configurada.`);
     const inspection = await inspectGitWorkspace(project.localFolderPath, { fresh: true });
-    if (!inspection.repositories.length || inspection.kind === GitWorkspaceKind.Unconfigured || inspection.kind === GitWorkspaceKind.Home) return { root, members: [] };
+    if (!inspection.repositories.length || inspection.kind === GitWorkspaceKind.Unconfigured || inspection.kind === GitWorkspaceKind.Home) {
+      await this.createManifestMember(projectId, root, project.localFolderPath, []);
+      members = await this.members.find({ where: { rootId: root.id }, order: { repositoryRelativePath: 'ASC' } });
+      return { root, members };
+    }
     for (const repositoryPath of inspection.repositories) {
       const repositoryRelativePath = inspection.kind === GitWorkspaceKind.SingleRepository ? '.' : relative(inspection.root, repositoryPath).replaceAll('\\', '/') || '.';
       const repositoryId = createHash('sha256').update(repositoryPath).digest('hex').slice(0, 32);
       let member = await this.members.save(this.members.create({
-        rootId: root.id, repositoryId, repositoryPath, repositoryRelativePath, materializedPath: repositoryPath,
+        rootId: root.id, repositoryId, driver: 'git', repositoryPath, repositoryRelativePath, materializedPath: repositoryPath,
       }));
       const checkpoint = await this.checkpoints.capture({ cwd: repositoryPath, rootId: root.id, rootMemberId: member.id,
         repositoryId, source: TigCheckpointSource.ROOT });
@@ -103,8 +109,26 @@ export class TigRootService {
       member = await this.members.save(member);
       await this.layout.ensureRootMaterialized(projectId, member);
     }
+    if (inspection.kind === GitWorkspaceKind.RepositoryContainer) {
+      await this.createManifestMember(projectId, root, inspection.root,
+        inspection.repositories.map((repositoryPath) => relative(inspection.root, repositoryPath).replaceAll('\\', '/')));
+    }
     members = await this.members.find({ where: { rootId: root.id }, order: { repositoryRelativePath: 'ASC' } });
+    members.sort((a, b) => Number(a.driver === 'manifest') - Number(b.driver === 'manifest') || a.repositoryRelativePath.localeCompare(b.repositoryRelativePath));
     return { root, members };
+  }
+
+  private async createManifestMember(projectId: string, root: TigRootEntity, sourcePath: string, excludedPaths: string[]): Promise<void> {
+    const manifest = await this.manifests.capture(sourcePath, excludedPaths);
+    let member = await this.members.save(this.members.create({
+      rootId: root.id, repositoryId: '__workspace_files__', driver: 'manifest', repositoryPath: sourcePath,
+      repositoryRelativePath: '.', materializedPath: this.layout.rootCommonFilesPath(projectId, root.id),
+    }));
+    const checkpoint = await this.checkpoints.createManifest({ rootId: root.id, rootMemberId: member.id,
+      repositoryId: member.repositoryId, manifestTreeHash: manifest.treeHash, source: TigCheckpointSource.ROOT });
+    member.currentCheckpointId = checkpoint.id;
+    await this.members.save(member);
+    await this.manifests.materialize(manifest, member.materializedPath);
   }
 
   async getScope(id: string): Promise<ChangeScopeEntity> {

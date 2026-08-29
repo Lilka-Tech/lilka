@@ -1,71 +1,30 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { BadRequestException } from '@nestjs/common';
+import { describe, expect, it, mock } from 'bun:test';
 import { CreateTerminalSessionUseCase } from '@/server/lilka/terminal/domain/use-cases/create-terminal-session.use-case';
 
 describe('CreateTerminalSessionUseCase', () => {
-  let tempDir: string;
-
-  beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), 'lilka-terminal-cwd-'));
-  });
-
-  afterEach(async () => {
-    await rm(tempDir, { recursive: true, force: true });
-  });
-
-  it('delegates to terminalSessionService.create after validating cwd', async () => {
-    const session = {
-      id: 's-1',
-      pid: 123,
-      cols: 80,
-      rows: 24,
-      cwd: tempDir,
-      createdAt: new Date(),
+  it('creates a terminal only from a TIG-owned project workspace', async () => {
+    const prepared = {
+      terminalSessionId: 'terminal-1', projectId: 'project-1', tigRootId: 'root-1', scopeId: 'scope-1',
+      workspacePath: '/tig/bundle', initialCwd: '/tig/bundle/packages/api', deniedReadPaths: ['/original/packages'],
     };
-    const service = { create: mock().mockReturnValue(session) };
-    const fileValidationService = { validatePath: mock().mockResolvedValue(tempDir) };
-    const useCase = new CreateTerminalSessionUseCase(
-      service as any,
-      fileValidationService as any,
-      { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any,
-    );
+    const session = { id: 'terminal-1', pid: 123 };
+    const terminal = { create: mock().mockReturnValue(session) };
+    const workspace = { prepare: mock().mockResolvedValue(prepared), checkpointAndIntegrate: mock().mockResolvedValue(undefined) };
+    const broker = { authorize: mock().mockResolvedValue({ PATH: '/wrapper/bin' }), revoke: mock() };
+    const useCase = new CreateTerminalSessionUseCase(terminal as any, { info() {} } as any, workspace as any, broker as any);
 
-    const result = await useCase.execute({ cols: 80, rows: 24, cwd: '/tmp' });
+    const result = await useCase.execute({ projectId: 'project-1', cols: 80, rows: 24, initialRelativePath: 'packages/api' });
 
-    expect(fileValidationService.validatePath).toHaveBeenCalledWith('/tmp');
-    expect(service.create).toHaveBeenCalledWith({ cols: 80, rows: 24, cwd: tempDir });
+    expect(workspace.prepare).toHaveBeenCalledWith({ projectId: 'project-1', cols: 80, rows: 24, initialRelativePath: 'packages/api' });
+    expect(terminal.create).toHaveBeenCalledWith(expect.objectContaining({ id: 'terminal-1', cwd: prepared.initialCwd, sandboxRoot: prepared.workspacePath, scopeId: 'scope-1' }));
     expect(result).toBe(session);
   });
 
-  it('throws BadRequestException when cwd is empty', async () => {
-    const service = { create: mock() };
-    const fileValidationService = { validatePath: mock() };
-    const useCase = new CreateTerminalSessionUseCase(
-      service as any,
-      fileValidationService as any,
-      { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any,
-    );
-
-    await expect(useCase.execute({ cols: 80, rows: 24, cwd: '  ' })).rejects.toThrow(BadRequestException);
-    expect(fileValidationService.validatePath).not.toHaveBeenCalled();
-    expect(service.create).not.toHaveBeenCalled();
-  });
-
-  it('propagates validation errors from FileValidationService', async () => {
-    const service = { create: mock() };
-    const fileValidationService = {
-      validatePath: mock().mockRejectedValue(new BadRequestException('Invalid path')),
-    };
-    const useCase = new CreateTerminalSessionUseCase(
-      service as any,
-      fileValidationService as any,
-      { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any,
-    );
-
-    await expect(useCase.execute({ cols: 80, rows: 24, cwd: '/missing/path' })).rejects.toThrow(BadRequestException);
-    expect(service.create).not.toHaveBeenCalled();
+  it('does not fall back to an arbitrary cwd when TIG preparation fails', async () => {
+    const terminal = { create: mock() };
+    const workspace = { prepare: mock().mockRejectedValue(new Error('TIG_NOT_READY')) };
+    const useCase = new CreateTerminalSessionUseCase(terminal as any, { info() {} } as any, workspace as any, {} as any);
+    await expect(useCase.execute({ projectId: 'project-1', cols: 80, rows: 24 })).rejects.toThrow('TIG_NOT_READY');
+    expect(terminal.create).not.toHaveBeenCalled();
   });
 });

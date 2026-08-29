@@ -56,7 +56,6 @@ import { ChangeScopeMigrationSeed } from './outbound/seed/change-scope-migration
     ChangeScopeEventRepository,
     ChangeScopeEventService,
     ChangeScopeService,
-    ChangeScopeRepository,
     ChangeScopeLiveTrackingService,
     ChangeSnapshotService,
     TextDiffService,
@@ -69,6 +68,7 @@ import { ChangeScopeMigrationSeed } from './outbound/seed/change-scope-migration
   ],
   exports: [
     ChangeScopeService,
+    ChangeScopeRepository,
     ChangeScopeRepositoryRepository,
     ChangeScopeLiveTrackingService,
     ChangeSnapshotService,

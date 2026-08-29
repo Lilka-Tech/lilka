@@ -352,7 +352,7 @@ export class GenerateTaskStepMessageUseCase {
                     if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
                     const comment = await this.taskComments.append({
                       taskId: input.taskId,
-                      lineageId: input.tigRootId ?? null,
+                      tigRootId: input.tigRootId ?? null,
                       stepId: persistedStepId,
                       type: commentInput.type,
                       body: commentInput.body,
@@ -367,7 +367,7 @@ export class GenerateTaskStepMessageUseCase {
                     if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
                     const page = await this.taskComments.list({
                       taskId: input.taskId,
-                      lineageId: input.tigRootId ?? undefined,
+                      tigRootId: input.tigRootId ?? undefined,
                       ...commentInput,
                     });
                     return {
@@ -414,7 +414,7 @@ export class GenerateTaskStepMessageUseCase {
                   canExitSubagency: input.canExitSubagency ?? false,
                   finalStepId: step.finalStepId ?? null,
                   failStepId: step.failStepId ?? null,
-                  lineageId: input.tigRootId ?? null,
+                  tigRootId: input.tigRootId ?? null,
                   terminalStep: input.terminalStep ?? false,
                   resolveStepExecutions: input.resolveStepExecutions,
                   commitTerminalOutcome: input.commitTerminalOutcome,
@@ -517,7 +517,7 @@ export class GenerateTaskStepMessageUseCase {
                   if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
                   const comment = await this.taskComments.append({
                     taskId: input.taskId,
-                    lineageId: input.tigRootId ?? null,
+                    tigRootId: input.tigRootId ?? null,
                     stepId: persistedStepId,
                     type: commentInput.type,
                     body: commentInput.body,
@@ -532,7 +532,7 @@ export class GenerateTaskStepMessageUseCase {
                   if (!this.taskComments) throw new Error('TASK_COMMENTS_UNAVAILABLE');
                   const page = await this.taskComments.list({
                     taskId: input.taskId,
-                    lineageId: input.tigRootId ?? undefined,
+                    tigRootId: input.tigRootId ?? undefined,
                     ...commentInput,
                   });
                   return {
@@ -599,7 +599,7 @@ export class GenerateTaskStepMessageUseCase {
             canExitSubagency: input.canExitSubagency ?? false,
             finalStepId: step.finalStepId ?? null,
             failStepId: step.failStepId ?? null,
-            lineageId: input.tigRootId ?? null,
+            tigRootId: input.tigRootId ?? null,
             terminalStep: input.terminalStep ?? false,
             resolveStepExecutions: input.resolveStepExecutions,
             commitTerminalOutcome: input.commitTerminalOutcome,
@@ -947,10 +947,10 @@ export class GenerateTaskStepMessageUseCase {
     return Boolean(part.input && typeof part.input === 'object');
   }
 
-  private async resolveCollaborationComments(taskId: string, lineageId?: string | null) {
+  private async resolveCollaborationComments(taskId: string, tigRootId?: string | null) {
     try {
       if (!this.taskComments) return [];
-      return await this.taskComments.collaborationContext({ taskId, lineageId, limit: 12 });
+      return await this.taskComments.collaborationContext({ taskId, tigRootId, limit: 12 });
     } catch (error) {
       this.logger.warn(`Failed to load collaboration comments for task ${taskId}: ${this.errorMessage(error)}`);
       return [];

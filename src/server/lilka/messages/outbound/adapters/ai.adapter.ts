@@ -55,7 +55,7 @@ interface GenerateStreamParams {
     taskId: string;
     stepId: string | null;
     agencyId: string | null;
-    lineageId?: string | null;
+    tigRootId?: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
     finalStepId?: string | null;

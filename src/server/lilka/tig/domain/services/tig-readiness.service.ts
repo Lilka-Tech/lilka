@@ -14,6 +14,8 @@ const REQUIRED_MIGRATIONS = [
   '202608290005-tig-terminal-owner',
   '202608290006-tig-member-identity-repair',
   '202608290007-tig-git-authorization-source',
+  '202608290008-tig-only-cutover',
+  '202608290009-tig-legacy-table-cleanup',
 ];
 
 export type TigReadinessReport = {
@@ -51,14 +53,14 @@ export class TigReadinessService {
     if (tables.has('change_scope_entity') && tables.has('tig_session_entity')) {
       activeScopesWithoutSession = Number((await this.dataSource.query(`SELECT count(*) total FROM change_scope_entity s
         WHERE s.status IN ('preparing','active','quiescent','review_pending','integration_pending','integrating','conflicted')
-        AND s.workspaceDriver != 'hash_manifest' AND s.tigRootId IS NOT NULL
+        AND s.tigRootId IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM tig_session_entity ts WHERE ts.scopeId=s.id)`))[0]?.total ?? 0);
       if (activeScopesWithoutSession) failures.push({ code: 'TIG_SESSION_MISSING', message: 'Existem scopes ativos sem sessão TIG.', count: activeScopesWithoutSession });
     }
     if (tables.has('tig_checkpoint_entity')) {
       membersWithoutCheckpoint = Number((await this.dataSource.query("SELECT count(*) total FROM tig_root_member_entity WHERE status='active' AND currentCheckpointId IS NULL"))[0]?.total ?? 0);
       if (membersWithoutCheckpoint) failures.push({ code: 'TIG_MEMBER_CHECKPOINT_MISSING', message: 'Existem membros TIG ativos sem checkpoint.', count: membersWithoutCheckpoint });
-      const checkpoints = (await this.dataSource.query("SELECT repositoryPath, privateRef FROM tig_checkpoint_entity c JOIN tig_root_member_entity m ON m.id=c.rootMemberId WHERE c.privateRef IS NOT NULL AND c.privateRef != ''")) as Array<{ repositoryPath: string; privateRef: string }>;
+      const checkpoints = (await this.dataSource.query("SELECT repositoryPath, privateRef FROM tig_checkpoint_entity c JOIN tig_root_member_entity m ON m.id=c.rootMemberId WHERE c.driver='git' AND c.privateRef IS NOT NULL AND c.privateRef != ''")) as Array<{ repositoryPath: string; privateRef: string }>;
       for (const checkpoint of checkpoints) {
         const result = await ExecHelper.execFile('git', ['show-ref', '--verify', '--quiet', checkpoint.privateRef], { cwd: checkpoint.repositoryPath, timeout: 5_000 });
         if (result.exitCode !== 0) missingPrivateRefs += 1;

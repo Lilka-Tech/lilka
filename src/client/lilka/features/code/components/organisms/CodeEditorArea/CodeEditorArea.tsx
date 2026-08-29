@@ -92,7 +92,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     closeTerminal,
     setActiveTab,
   } = useEditorTabs();
-  const { projectRoot, workspaceBoundaryRoot, isProjectScoped } = useProject();
+  const { projectRoot, projectId, workspaceBoundaryRoot, isProjectScoped } = useProject();
   const cowork = useCoworkWorkspace();
   const overlayQuery = useProjectFileOverlay(cowork?.projectScope.projectId ?? null, projectRoot, Boolean(cowork));
   const changeReview = useCoworkChangeReview(overlayQuery.pendingScopes);
@@ -422,7 +422,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
 
   const handleOpenTerminalShortcut = useCallback(
     async (forceNew: boolean) => {
-      if (!projectRoot) return;
+      if (!projectRoot || !projectId) return;
       // If not forcing new and there's an existing terminal, focus it
       if (!forceNew && openTerminals.length > 0) {
         const lastTerminal = openTerminals[openTerminals.length - 1];
@@ -431,14 +431,14 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       }
       // Create new terminal
       try {
-        const session = await trpcClient.terminalRouter.createSession.mutate({ cols: 80, rows: 24, cwd: projectRoot });
+        const session = await trpcClient.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId });
         terminalShortcutCounterRef.current += 1;
         openTerminal(session.id, `Terminal ${terminalShortcutCounterRef.current}`);
       } catch {
         /* ignore */
       }
     },
-    [openTerminals, openTerminal, projectRoot, setActiveTab],
+    [openTerminals, openTerminal, projectId, projectRoot, setActiveTab],
   );
 
   useEffect(() => {

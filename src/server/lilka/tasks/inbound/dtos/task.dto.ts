@@ -138,7 +138,7 @@ export namespace TaskDto {
     .object({
       id: z.string(),
       taskId: z.string(),
-      lineageId: z.string().nullable().optional(),
+      tigRootId: z.string().nullable().optional(),
       stepId: z.string().nullable().optional(),
       attempt: z.number().int().positive().nullable().optional(),
       type: TaskCommentTypeEnum,
@@ -153,7 +153,7 @@ export namespace TaskDto {
   export const QueryTaskCommentsInput = z
     .object({
       taskId: z.uuid(),
-      lineageId: z.uuid().optional(),
+      tigRootId: z.uuid().optional(),
       types: z.array(TaskCommentTypeEnum).max(TASK_COMMENT_TYPES.length).optional(),
       stepId: z.uuid().optional(),
       attempt: z.number().int().positive().optional(),

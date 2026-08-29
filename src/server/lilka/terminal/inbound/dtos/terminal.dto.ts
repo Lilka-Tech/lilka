@@ -4,11 +4,10 @@ import { DEFAULT_TERMINAL_SESSION_POLICY } from '../../domain/policies/terminal-
 export const CreateTerminalInput = z.object({
   cols: z.number().int().min(1).default(80),
   rows: z.number().int().min(1).default(24),
-  cwd: z.string().trim().min(1).optional(),
-  projectId: z.string().uuid().optional(),
+  projectId: z.string().uuid(),
   tigRootId: z.string().min(1).optional(),
   initialRelativePath: z.string().trim().optional(),
-}).refine((input) => Boolean(input.projectId || input.cwd), { message: 'projectId or cwd is required' });
+});
 
 export const TerminalWriteInput = z.object({
   sessionId: z.uuid(),
