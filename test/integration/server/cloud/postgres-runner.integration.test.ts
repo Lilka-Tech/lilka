@@ -219,10 +219,7 @@ suite('PostgreSQL runner coordination', () => {
 
   it('blocks deletion while a legal hold is active', async () => {
     const holdId = randomUUID();
-    await dataSource.query(`INSERT INTO cloud_legal_hold (id,"tenantId",reason,"actorId") VALUES ($1,$2,'integration hold','test')`, [
-      holdId,
-      ids.tenant,
-    ]);
+    await dataSource.query(`INSERT INTO cloud_legal_hold (id,"tenantId",reason,"actorId") VALUES ($1,$2,'integration hold','test')`, [holdId, ids.tenant]);
     const lifecycle = new CloudDataLifecycleService(dataSource, {} as never);
     await expect(lifecycle.requestDeletion(ids.tenant, `user:${ids.user}`, ids.tenant)).rejects.toThrow('legal hold');
     await dataSource.query(`UPDATE cloud_legal_hold SET "liftedAt"=now() WHERE id=$1`, [holdId]);

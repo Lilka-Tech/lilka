@@ -633,30 +633,67 @@ body[data-electron="true"] .lk-electron-bottombar__right {
 }
 
 body[data-electron="true"] .lk-electron-bottombar__git-cluster {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
+  width: 100%;
   min-width: 0;
-  max-width: min(560px, calc(100vw - 220px));
 }
 
 body[data-electron="true"] .lk-electron-bottombar__git-bar {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  width: 100%;
   min-width: 0;
-  max-width: 100%;
 }
 
 body[data-electron="true"] .lk-electron-bottombar__git-shell {
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
+  width: 100%;
   min-width: 0;
-  max-width: 100%;
-  height: 26px;
+  height: 24px;
   border: 1px solid color-mix(in oklab, var(--lk-border) 88%, transparent);
   border-radius: 8px;
   background: color-mix(in oklab, var(--lk-panel) 72%, var(--lk-bg));
   box-shadow: inset 0 1px 0 color-mix(in oklab, #fff 4%, transparent);
   overflow: hidden;
+}
+
+body[data-electron="true"] .lk-electron-bottombar__git-root {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  height: 100%;
+  color: var(--lk-fg-3);
+}
+
+body[data-electron="true"] .lk-electron-bottombar__git-root-icon {
+  width: 13px;
+  height: 13px;
+  margin-left: 8px;
+  flex-shrink: 0;
+  color: var(--lk-fg-4);
+}
+
+body[data-electron="true"] .lk-electron-bottombar__git-empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  width: 100%;
+  justify-content: center;
+  padding: 0 9px 0 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+body[data-electron="true"] .lk-electron-bottombar__git-empty-detail {
+  color: var(--lk-fg-4);
+  font-weight: 500;
 }
 
 body[data-electron="true"] .lk-electron-bottombar__git-shell--error {
@@ -769,7 +806,9 @@ body[data-electron="true"] .lk-electron-bottombar__git-branch-chevron {
 
 body[data-electron="true"] .lk-electron-bottombar__git-repo-select {
   height: 100%;
-  max-width: 108px;
+  width: 150px;
+  max-width: 150px;
+  flex: 0 0 150px;
   padding: 0 8px;
   border: none;
   border-radius: 0;
@@ -785,6 +824,20 @@ body[data-electron="true"] .lk-electron-bottombar__git-repo-select {
 body[data-electron="true"] .lk-electron-bottombar__git-repo-select:hover {
   background: color-mix(in oklab, var(--lk-bg-2) 88%, transparent);
   color: var(--lk-fg);
+}
+
+body[data-electron="true"] .lk-electron-bottombar__git-root-select {
+  width: 100%;
+  max-width: none;
+  flex: 1 1 auto;
+  padding-left: 5px;
+}
+
+@media (max-width: 760px) {
+  body[data-electron="true"] .lk-electron-bottombar__git-empty-detail {
+    display: none;
+  }
+
 }
 
 body[data-electron="true"] .lk-electron-bottombar__divider {
@@ -817,8 +870,23 @@ body[data-electron="true"] .lk-electron-bottombar__side--right {
 }
 
 body[data-electron="true"] .lk-electron-bottombar__center {
-  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  width: min(520px, calc(100vw - 220px));
+  height: 34px;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
   min-width: 0;
+}
+
+@media (max-width: 760px) {
+  body[data-electron="true"] .lk-electron-bottombar__center {
+    width: min(520px, calc(100vw - 150px));
+  }
 }
 
 body[data-electron="true"] .lk-electron-bottombar__item {

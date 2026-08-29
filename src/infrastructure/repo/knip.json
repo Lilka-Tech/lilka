@@ -1,0 +1,40 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/server/api/main.ts",
+    "src/server/lilka/main.ts",
+    "src/server/runner/main.ts",
+    "src/infrastructure/tooling/*.ts",
+    "src/infrastructure/repo/playwright.config.ts",
+    "src/client/*/tailwind.config.ts",
+    "src/client/lilka/features/**/*Page.tsx",
+    "src/client/lilka/features/**/index.ts",
+    "src/server/lilka/messages/outbound/adapters/acp-*.ts",
+    "test/**/*.test.{ts,tsx}",
+    "test/e2e/**/playwright.config.ts",
+    "test/e2e/lilka/{agency,chat,code}/server.ts",
+    "test/e2e/lilka/chat/setup.ts",
+    "test/e2e/lilka/playwright-orphan-guard.ts"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"],
+  "ignoreFiles": [
+    "src/server/lilka/agents/domain/contracts/*.ts",
+    "src/server/lilka/mcps/outbound/mappers/mcp-tool.mapper.ts",
+    "src/server/lilka/scheduler/inbound/index.ts",
+    "src/server/lilka/tools/outbound/tools/system/lsp/index.ts",
+    "src/server/shared/enums/**/*.ts",
+    "test/e2e/**/fixtures/**"
+  ],
+  "ignoreMembers": ["VIDEO"],
+  "ignoreDependencies": ["autoprefixer", "postcss", "pino-pretty", "typescript-language-server"],
+  "ignoreBinaries": ["gh"],
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    "exports": "off",
+    "types": "off",
+    "nsExports": "off",
+    "nsTypes": "off",
+    "namespaceMembers": "off",
+    "duplicates": "off"
+  }
+}

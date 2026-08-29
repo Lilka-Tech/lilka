@@ -15,7 +15,7 @@ const EntrySchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   description: z.string().default(''),
-  repository: z.string().regex(/^Lilka-Tech\/marketplace$/),
+  repository: z.string().regex(/^Lilka-Tech\/lilka-marketplace$/),
   path: z.string().regex(/^packages\/free\/[A-Za-z0-9._/-]+$/),
   commit: z.string().regex(/^[a-f0-9]{40}$/),
   digest: z.string().regex(/^sha256:[a-f0-9]{64}$/),
@@ -28,7 +28,8 @@ type Entry = z.infer<typeof EntrySchema>;
 @Injectable()
 export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceContract {
   readonly source = 'lilka-marketplace' as const;
-  private readonly indexUrl = process.env.LILKA_MARKETPLACE_INDEX_URL ?? 'https://raw.githubusercontent.com/Lilka-Tech/marketplace/main/catalog/skills.json';
+  private readonly indexUrl =
+    process.env.LILKA_MARKETPLACE_INDEX_URL ?? 'https://raw.githubusercontent.com/Lilka-Tech/lilka-marketplace/main/catalog/skills.json';
   private readonly cachePath = path.join(os.homedir(), '.lilka', 'marketplace-cache', 'skills.json');
 
   constructor(

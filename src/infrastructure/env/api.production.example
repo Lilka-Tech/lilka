@@ -1,0 +1,12 @@
+NODE_ENV=PRD
+PORT=3001
+DATABASE_URL=postgresql://user:password@postgres:5432/lilka
+DATABASE_SSL=true
+DATABASE_MIGRATE_ON_START=true
+GOOGLE_CLIENT_ID=replace-with-google-client-id
+API_JWT_SECRET=replace-with-at-least-32-characters
+API_ACCESS_TOKEN_TTL=15m
+API_REFRESH_TOKEN_TTL_DAYS=7
+RUNNER_DATABASE_URL=postgresql://user:password@postgres:5432/lilka
+RUNNER_EXECUTION_MODE=disabled
+CLOUD_MULTI_TENANT_EXECUTION_ENABLED=false

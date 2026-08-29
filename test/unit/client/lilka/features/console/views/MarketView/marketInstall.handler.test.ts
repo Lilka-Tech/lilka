@@ -40,32 +40,37 @@ function createDispatch(overrides: Partial<MarketInstallDispatch> = {}) {
       calls.push('import');
       return { success: true };
     },
-    downloadSkill: async ({ ref }) => ({
-      name: `Downloaded ${ref}`,
-      description: 'Downloaded skill',
-      artifact: { files: [{ path: 'SKILL.md', content: '# Skill' }] },
-    }),
-    downloadTheme: async ({ marketplaceId }) => ({
-      marketplaceId,
-      name: 'Dracula',
-      description: 'Dark theme',
-      tokens: { foreground: '#fff' },
-      background: null,
-      ui: null,
-      editor: null,
-      preview: null,
-    }),
-    downloadIcon: async ({ marketplaceId }) => ({
-      marketplaceId,
-      name: 'Material Icons',
-      description: 'Icons',
-      definition: { fileIcons: { '.ts': '_file' } },
-      assets: { _file: 'data:image/svg+xml;base64,PHN2Zy8+' },
-      fallback: { file: '_file', folder: 'Folder', folderOpen: 'Folder' },
-    }),
-    downloadAgency: async () => ({
-      artifact: {
-        packageJson: {
+    installCatalogSkill: async ({ ref }) => {
+      calls.push(`install:${ref}`);
+      return { success: true, skillId: 'local-skill-1' };
+    },
+    downloadPackage: async ({ id }) => ({
+      packageJson:
+        id === 'skill-1'
+          ? { type: 'skill', version: '1.0.0', name: 'TDD', description: 'Test first', files: [{ path: 'SKILL.md', content: '# TDD' }] }
+          : id === 'theme-1'
+          ? {
+              type: 'theme',
+              version: '1.0.0',
+              name: 'Dracula',
+              description: 'Dark theme',
+              tokens: { foreground: '#fff' },
+              background: { type: 'color', value: '#121214' },
+              ui: null,
+              editor: null,
+              preview: null,
+            }
+          : id === 'icon-1'
+            ? {
+                type: 'iconTheme',
+                version: '1.0.0',
+                name: 'Material Icons',
+                description: 'Icons',
+                definition: { fileIcons: { '.ts': '_file' } },
+                assets: { _file: 'data:image/svg+xml;base64,PHN2Zy8+' },
+                fallback: { file: '_file', folder: 'Folder', folderOpen: 'Folder' },
+              }
+            : {
           manifestVersion: '1.0',
           semver: '1.0.0',
           type: 'agent',
@@ -87,8 +92,7 @@ function createDispatch(overrides: Partial<MarketInstallDispatch> = {}) {
           agents: [],
           skills: [],
           commands: [],
-        },
-      },
+              },
     }),
     ...overrides,
   };
@@ -96,59 +100,57 @@ function createDispatch(overrides: Partial<MarketInstallDispatch> = {}) {
 }
 
 describe('marketInstall.handler', () => {
-  it('downloads appearance catalog items from API and saves them locally', async () => {
+  it('downloads signed Git appearance packages and preserves their backgrounds', async () => {
     const { calls, dispatch } = createDispatch();
 
-    await dispatchMarketInstall(marketItem({ type: 'theme', appearanceMarketplaceId: 'openvsx:dracula-theme.dracula' }), dispatch);
-    await dispatchMarketInstall(marketItem({ type: 'iconTheme', appearanceMarketplaceId: 'openvsx:PKief.material-icon-theme' }), dispatch);
-    await dispatchMarketInstall(marketItem({ type: 'theme', appearanceMarketplaceId: 'openvsx:dracula-theme.dracula', active: true }), dispatch);
+    await dispatchMarketInstall(marketItem({ type: 'theme', marketplaceCatalogId: 'theme-1', marketplaceCatalogVersion: '1.0.0' }), dispatch);
+    await dispatchMarketInstall(marketItem({ type: 'iconTheme', marketplaceCatalogId: 'icon-1', marketplaceCatalogVersion: '1.0.0' }), dispatch);
+    await dispatchMarketInstall(marketItem({ type: 'theme', marketplaceCatalogId: 'theme-1', marketplaceCatalogVersion: '1.0.0', active: true }), dispatch);
 
-    expect(calls).toEqual(['theme:openvsx:dracula-theme.dracula:activate', 'icon:openvsx:PKief.material-icon-theme:activate']);
+    expect(calls).toEqual(['theme:theme-1:activate', 'icon:icon-1:activate']);
   });
 
-  it('downloads API skill files and saves them locally', async () => {
+  it('installs Git catalog skills through the local server', async () => {
     const { calls, dispatch } = createDispatch();
 
     await dispatchMarketInstall(marketItem({ skillCatalogRef: 'skills-sh:owner/skill' }), dispatch);
 
-    expect(calls).toEqual(['save:Downloaded skills-sh:owner/skill:1']);
+    expect(calls).toEqual(['install:skills-sh:owner/skill']);
   });
 
-  it('throws when API skill download has no files', async () => {
+  it('downloads official marketplace skills by pinned digest before saving them', async () => {
+    const { calls, dispatch } = createDispatch();
+    await dispatchMarketInstall(
+      marketItem({ type: 'skill', marketplaceCatalogId: 'skill-1', marketplaceCatalogVersion: '1.0.0', skillCatalogRef: 'marketplace:skill-1@1.0.0' }),
+      dispatch,
+    );
+    expect(calls).toEqual(['save:TDD:1']);
+  });
+
+  it('throws when the local catalog cannot install a skill', async () => {
     const { dispatch } = createDispatch({
-      downloadSkill: async () => ({
-        name: 'Empty',
-        description: 'Empty skill',
-        artifact: { files: null },
-      }),
+      installCatalogSkill: async () => ({ success: false, skillId: null }),
     });
 
-    await expect(dispatchMarketInstall(marketItem({ skillCatalogRef: 'skills-sh:empty' }), dispatch)).rejects.toThrow('Skill download returned no files.');
+    await expect(dispatchMarketInstall(marketItem({ skillCatalogRef: 'skills-sh:empty' }), dispatch)).rejects.toThrow(
+      'Skill download returned no installable package.',
+    );
   });
 
   it('imports agency catalog packages locally', async () => {
     const { calls, dispatch } = createDispatch();
 
-    await dispatchMarketInstall(marketItem({ type: 'agent', agencyCatalogId: 'agent-1' }), dispatch);
+    await dispatchMarketInstall(marketItem({ type: 'agent', marketplaceCatalogId: 'agent-1', marketplaceCatalogVersion: '1.0.0' }), dispatch);
 
     expect(calls).toEqual(['import']);
   });
 
   it('rejects themes that were not fully resolved from the catalog', async () => {
     const { dispatch } = createDispatch({
-      downloadTheme: async ({ marketplaceId }) => ({
-        marketplaceId,
-        name: 'Pending Theme',
-        description: 'Pending',
-        tokens: { '--lk-catalog-pending': '1' },
-        background: null,
-        ui: null,
-        editor: null,
-        preview: null,
-      }),
+      downloadPackage: async () => ({ packageJson: { name: 'Pending Theme', tokens: { '--lk-catalog-pending': '1' } } }),
     });
 
-    await expect(dispatchMarketInstall(marketItem({ type: 'theme', appearanceMarketplaceId: 'openvsx:acme.pending' }), dispatch)).rejects.toThrow(
+    await expect(dispatchMarketInstall(marketItem({ type: 'theme', marketplaceCatalogId: 'pending', marketplaceCatalogVersion: '1.0.0' }), dispatch)).rejects.toThrow(
       'Não foi possível baixar o tema',
     );
   });

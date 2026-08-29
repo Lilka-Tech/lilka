@@ -23,12 +23,6 @@ import { StepsModule } from '../steps/steps.module';
 import { TaskCommentEntity } from '../task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
-import { TaskRevisionEntity } from '../workspace-lineages/domain/entities/task-revision.entity';
-import { TaskRevisionSetEntity } from '../workspace-lineages/domain/entities/task-revision-set.entity';
-import { WorkspaceBundleEntity } from '../workspace-lineages/domain/entities/workspace-bundle.entity';
-import { WorkspaceBundlePromotionEntity } from '../workspace-lineages/domain/entities/workspace-bundle-promotion.entity';
-import { WorkspaceBundlePromotionMemberEntity } from '../workspace-lineages/domain/entities/workspace-bundle-promotion-member.entity';
-import { WorkspaceLineageEntity } from '../workspace-lineages/domain/entities/workspace-lineage.entity';
 import { AgencyLookupContract } from './domain/contracts/agency-lookup.contract';
 import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
 import { ConversationProjectContract } from './domain/contracts/conversation-project.contract';
@@ -81,12 +75,6 @@ import { ProjectIntegrationPolicySeed } from './outbound/seed/project-integratio
       MessageEntity,
       TaskEntity,
       TaskCommentEntity,
-      TaskRevisionEntity,
-      TaskRevisionSetEntity,
-      WorkspaceBundleEntity,
-      WorkspaceLineageEntity,
-      WorkspaceBundlePromotionEntity,
-      WorkspaceBundlePromotionMemberEntity,
       ExecutionTraceEntity,
       BrowseSessionEntity,
       RecordingEntity,

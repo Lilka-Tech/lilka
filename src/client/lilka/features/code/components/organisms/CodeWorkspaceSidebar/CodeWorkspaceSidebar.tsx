@@ -3,7 +3,6 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { CodeSidebarFooter } from '@/client/lilka/features/code/components/molecules/CodeSidebarFooter';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from '@/client/lilka/features/code/components/organisms/CodeExplorerPanel';
-import { CoworkChangesPanel } from '@/client/lilka/features/code/components/organisms/CoworkChangesPanel/CoworkChangesPanel';
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
 import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
@@ -39,61 +38,6 @@ const sidebarShellStyle: CSSProperties = {
   position: 'relative',
 };
 
-const tabBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  padding: '0 8px',
-  borderBottom: '1px solid var(--lk-border)',
-  flexShrink: 0,
-  minHeight: 34,
-  height: 34,
-  boxSizing: 'border-box',
-  background: 'var(--lk-bg-2)',
-};
-
-const tabButtonStyle: CSSProperties = {
-  flex: 1,
-  height: 26,
-  minHeight: 26,
-  padding: '0 8px',
-  border: 'none',
-  borderRadius: 5,
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  fontSize: 11,
-  fontWeight: 600,
-  cursor: 'pointer',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 5,
-  boxSizing: 'border-box',
-  boxShadow: 'none',
-  appearance: 'none',
-  WebkitAppearance: 'none',
-};
-
-const activeTabButtonStyle: CSSProperties = {
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-  boxShadow: 'none',
-};
-
-const countBadgeStyle: CSSProperties = {
-  minWidth: 14,
-  height: 14,
-  padding: '0 3px',
-  borderRadius: 999,
-  background: 'color-mix(in oklab, var(--lk-info) 18%, var(--lk-panel))',
-  color: 'var(--lk-info)',
-  fontSize: 10,
-  fontWeight: 700,
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-};
-
 export interface CodeWorkspaceSidebarProps {
   projectScope: ProjectScope;
   filesPlacement: 'left' | 'right';
@@ -103,7 +47,7 @@ export interface CodeWorkspaceSidebarProps {
 }
 
 export function CodeWorkspaceSidebar({ projectScope, filesPlacement, refreshToken, workspaceVersion, changedPaths }: CodeWorkspaceSidebarProps) {
-  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarTab } = useWorkspaceChrome();
+  const { codeSidebarHidden } = useWorkspaceChrome();
   const cowork = useCoworkWorkspace();
   const { openFile } = useEditor();
   const { projectRoot } = useProject();
@@ -112,22 +56,13 @@ export function CodeWorkspaceSidebar({ projectScope, filesPlacement, refreshToke
   const [resizing, setResizing] = useState(false);
   const dragStartRef = useRef<{ x: number; width: number } | null>(null);
 
-  const { overlayEntries, conflicts, pendingScopes, isLoading, uniqueChangePathCount } = useProjectFileOverlay(
+  const { overlayEntries, conflicts } = useProjectFileOverlay(
     projectScope.projectId,
     projectRoot,
     supportsConversationChanges && Boolean(projectScope.projectId),
   );
 
   const conflictPaths = useMemo(() => new Set(conflicts.map((conflict) => conflict.normalizedPath)), [conflicts]);
-  const changesCount = uniqueChangePathCount;
-  const showChangesBadge = changesCount > 0 || (isLoading && pendingScopes.length > 0);
-
-  useEffect(() => {
-    if (!supportsConversationChanges && codeSidebarTab === 'changes') {
-      setCodeSidebarTab('files');
-    }
-  }, [codeSidebarTab, setCodeSidebarTab, supportsConversationChanges]);
-
   useEffect(() => {
     if (resizing) return;
     try {
@@ -204,64 +139,36 @@ export function CodeWorkspaceSidebar({ projectScope, filesPlacement, refreshToke
         transition: resizing ? 'none' : 'width 0.2s ease',
       }}
     >
-      {supportsConversationChanges ? (
-        <div role="tablist" aria-label="Painel do workspace" style={tabBarStyle}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={codeSidebarTab === 'files'}
-            style={{ ...tabButtonStyle, ...(codeSidebarTab === 'files' ? activeTabButtonStyle : {}) }}
-            onClick={() => setCodeSidebarTab('files')}
-          >
-            Arquivos
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={codeSidebarTab === 'changes'}
-            style={{ ...tabButtonStyle, ...(codeSidebarTab === 'changes' ? activeTabButtonStyle : {}) }}
-            onClick={() => setCodeSidebarTab('changes')}
-          >
-            Alterações
-            {showChangesBadge ? <span style={countBadgeStyle}>{isLoading && changesCount === 0 ? '…' : changesCount}</span> : null}
-          </button>
+      <CodeExplorerPanel ariaLabel="Arquivos do projeto" embedded>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <CodeExplorer
+            refreshToken={refreshToken}
+            workspaceVersion={workspaceVersion}
+            changedPaths={changedPaths}
+            overlayEntries={overlayEntries}
+            conflictPaths={conflictPaths}
+            activeScopeId={cowork?.activeScopeId ?? null}
+            onRegisterFileBinding={(target) => {
+              if (!target) return;
+              cowork?.registerFileBinding(target);
+              cowork?.focusChangeFile(target.normalizedPath);
+            }}
+            onFocusChangeFile={(path) => {
+              cowork?.focusChangeFile(path);
+            }}
+            onAgentChangeSelect={({ path, scopeId }) => {
+              if (scopeId) cowork?.setActiveScopeId(scopeId);
+              cowork?.focusChangeFile(path);
+              const matches = overlayEntriesForNormalizedPath(overlayEntries, path);
+              const entry = (scopeId ? matches.find((item) => item.scopeId === scopeId) : null) ?? matches[0];
+              if (!entry) return;
+              cowork?.registerFileBinding(overlayEntryToOpenTarget(entry));
+              openFile(entry.displayAbsolutePath);
+            }}
+          />
+          <CodeSidebarFooter />
         </div>
-      ) : null}
-
-      {!supportsConversationChanges || codeSidebarTab === 'files' ? (
-        <CodeExplorerPanel ariaLabel="Arquivos do projeto" embedded>
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            <CodeExplorer
-              refreshToken={refreshToken}
-              workspaceVersion={workspaceVersion}
-              changedPaths={changedPaths}
-              overlayEntries={overlayEntries}
-              conflictPaths={conflictPaths}
-              activeScopeId={cowork?.activeScopeId ?? null}
-              onRegisterFileBinding={(target) => {
-                if (!target) return;
-                cowork?.registerFileBinding(target);
-                cowork?.focusChangeFile(target.normalizedPath);
-              }}
-              onFocusChangeFile={(path) => {
-                cowork?.focusChangeFile(path);
-              }}
-              onAgentChangeSelect={({ path, scopeId }) => {
-                if (scopeId) cowork?.setActiveScopeId(scopeId);
-                cowork?.focusChangeFile(path);
-                const matches = overlayEntriesForNormalizedPath(overlayEntries, path);
-                const entry = (scopeId ? matches.find((item) => item.scopeId === scopeId) : null) ?? matches[0];
-                if (!entry) return;
-                cowork?.registerFileBinding(overlayEntryToOpenTarget(entry));
-                openFile(entry.displayAbsolutePath);
-              }}
-            />
-            <CodeSidebarFooter />
-          </div>
-        </CodeExplorerPanel>
-      ) : (
-        <CoworkChangesPanel projectId={projectScope.projectId} pendingScopes={pendingScopes} conflicts={conflicts} overlayEntries={overlayEntries} />
-      )}
+      </CodeExplorerPanel>
 
       {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
       <div

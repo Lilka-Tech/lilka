@@ -6,8 +6,8 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import JSZip from 'jszip';
 import { DataSource } from 'typeorm';
 import * as Xlsx from 'xlsx';
-import { ConnectorService } from '@/server/lilka/connectors/domain/services/connector.service';
 import { KnowledgeSourceType } from '@/server/shared/enums/knowledge-labs/knowledge-source-type.enum';
+import { KnowledgeConnectorReader } from '../contracts/knowledge-connector-reader.contract';
 import type { KnowledgeSourceEntity } from '../entities/knowledge-source.entity';
 
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -43,7 +43,7 @@ export interface ExtractedKnowledgeSource {
 export class KnowledgeSourceExtractorService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    private readonly connectors: ConnectorService,
+    private readonly connectors: KnowledgeConnectorReader,
   ) {}
 
   async extract(source: KnowledgeSourceEntity): Promise<ExtractedKnowledgeSource> {
@@ -62,7 +62,7 @@ export class KnowledgeSourceExtractorService {
     const toolName = String(source.metadata?.toolName ?? '');
     const args = { ...((source.metadata?.arguments ?? {}) as Record<string, unknown>) };
     if (!connectorId || !toolName) throw new BadRequestException('Connector sources require connectorId and toolName metadata');
-    const tools = await this.connectors.getToolDefinitionsForConnector(connectorId);
+    const tools = await this.connectors.tools(connectorId);
     const tool = tools.find((candidate) => candidate.name === toolName);
     if (!tool?.execute) throw new BadRequestException('Configured connector read tool is unavailable');
     const pagination = source.metadata?.pagination as { cursorArgument?: string; cursorPath?: string; maxPages?: number } | undefined;

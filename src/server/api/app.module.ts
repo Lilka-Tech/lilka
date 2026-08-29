@@ -6,18 +6,18 @@ import { TRPCModule } from 'nestjs-trpc';
 import { AgencyCatalogModule } from './agency-catalog/agency-catalog.module';
 import { AppearanceModule } from './appearance/appearance.module';
 import { AuthModule } from './auth/auth.module';
+import { BillingModule } from './billing/billing.module';
 import { CatalogPublishingModule } from './catalog-publishing/catalog-publishing.module';
 import { CloudModule } from './cloud/cloud.module';
+import { MarketplaceModule } from './marketplace/marketplace.module';
 import { ProjectsModule } from './projects/projects.module';
 import { createApiDatabaseOptions, requireApiAuthSecrets } from './shared/api-database.config';
+import { ApiHealthController } from './shared/api-health.controller';
+import { PublicApiExceptionFilter } from './shared/public-api-exception.filter';
 import { SkillCatalogModule } from './skill-catalog/skill-catalog.module';
 import { TenancyModule } from './tenancy/tenancy.module';
-import { BillingModule } from './billing/billing.module';
-import { MarketplaceModule } from './marketplace/marketplace.module';
 import { MarketplaceTrpcContext } from './users/inbound/middlewares/marketplace-trpc.context';
 import { UsersModule } from './users/users.module';
-import { PublicApiExceptionFilter } from './shared/public-api-exception.filter';
-import { ApiHealthController } from './shared/api-health.controller';
 
 requireApiAuthSecrets();
 

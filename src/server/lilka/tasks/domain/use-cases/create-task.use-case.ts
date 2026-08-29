@@ -1,12 +1,11 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
-import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
-import { TaskCompositeWorkspaceService } from '@/server/lilka/workspace-lineages/domain/services/task-composite-workspace.service';
-import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
+import { TigRootService } from '@/server/lilka/tig/domain/services/tig-root.service';
+import { TigReadinessService } from '@/server/lilka/tig/domain/services/tig-readiness.service';
+import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { type GitWorkspaceInspection, GitWorkspaceKind, inspectGitWorkspace, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { AgencyContract } from '../contracts/agency.contract';
@@ -35,13 +34,13 @@ export class CreateTaskUseCase {
     private readonly stepPrep: StepPreparationService,
     @InjectPinoLogger(CreateTaskUseCase.name)
     private readonly logger: PinoLogger,
-    @Optional() private readonly workspaceLineages?: WorkspaceLineageService,
-    @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
-    @Optional() private readonly conversationWorkspaces?: ConversationWorkspaceResolverService,
-    @Optional() private readonly taskCompositeWorkspaces?: TaskCompositeWorkspaceService,
+    @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+    private readonly tigRoots: TigRootService,
+    private readonly tigReadiness: TigReadinessService,
   ) {}
 
   async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
+    if (data.projectId) await this.tigReadiness.assertReady();
     this.logger.debug(`input=${JSON.stringify({ type: data.type })}`);
     try {
       if (data.type === TaskType.AGENCY && data.agencyId) {
@@ -61,26 +60,6 @@ export class CreateTaskUseCase {
         this.logger.debug(`completed`);
         return task;
       }
-      if (task.useWorktree && this.workspaceLineages && !task.workspaceBundleId) {
-        const configuredRoot = task.context?.currentPath;
-        const inspection = configuredRoot ? await inspectGitWorkspace(configuredRoot, { fresh: true }).catch(() => null) : null;
-        if (inspection?.kind === GitWorkspaceKind.RepositoryContainer) {
-          if (!this.taskCompositeWorkspaces) throw new Error('Composite task workspace service is unavailable.');
-          const prepared = await this.taskCompositeWorkspaces.prepare(task, inspection.root, inspection.repositories);
-          await this.taskRepository.update({
-            id: task.id,
-            workspaceBundleId: prepared.bundle.id,
-            workspaceLineageId: prepared.primary.id,
-            workspaceBaseSha: prepared.primary.baseSha,
-            worktreePath: prepared.root,
-            worktreeBranch: prepared.primary.activeBranch,
-          });
-          task = (await this.taskRepository.findById(task.id)) ?? task;
-        } else if (!task.workspaceBundleId) {
-          task = await this.workspaceLineages.initializeTask(task, payload.workspaceStrategy);
-        }
-      }
-
       if (!task.dependsOnTaskId && data.autoStart !== false) {
         this.executeTaskUseCase.execute(task.id).catch((err) => {
           const stack = err instanceof Error ? err.stack || err.message : String(err);
@@ -112,18 +91,9 @@ export class CreateTaskUseCase {
     const parentTaskId = data.spawnedByTaskId ?? data.dependsOnTaskId;
     const parentTask = parentTaskId ? await this.taskRepository.findById(parentTaskId) : null;
     if (!next.projectId && parentTask?.projectId) next.projectId = parentTask.projectId;
-    if (data.conversationId && next.projectId && this.conversationWorkspaces) {
-      const workspace = await this.conversationWorkspaces.resolve(data.conversationId as never, next.projectId as never);
-      if (workspace) {
-        next.useWorktree = true;
-        next.workspaceStrategy = WorkspaceStrategy.INHERIT;
-        next.workspaceLineageId = workspace.lineage.id;
-        next.workspaceBundleId = workspace.bundle?.id ?? workspace.lineage.workspaceBundleId ?? null;
-        next.workspaceBaseSha = workspace.lineage.continuationHeadSha;
-        next.context = { ...(next.context ?? {}), currentPath: workspace.worktreePath };
-      }
-    }
-    const project = next.projectId && this.projects ? await this.projects.findOne({ where: { id: next.projectId } }) : null;
+    if (!next.tigRootId && parentTask?.tigRootId) next.tigRootId = parentTask.tigRootId;
+    if (!next.tigRootId && next.projectId) next.tigRootId = (await this.tigRoots.getActiveRoot(next.projectId)).id;
+    const project = next.projectId ? await this.projects.findOne({ where: { id: next.projectId } }) : null;
     const projectIsHome = isHomeProjectPath(project?.localFolderPath);
     const projectHasLocalWorkspace = Boolean(project?.localFolderPath && !projectIsHome);
     let projectWorkspace: GitWorkspaceInspection | null = null;
@@ -149,12 +119,7 @@ export class CreateTaskUseCase {
       next.useWorktree = true;
       next.workspaceStrategy = next.workspaceStrategy ?? data.workspaceStrategy ?? (parentTask ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);
       if (parentTask) {
-        if (parentTask.workspaceBundleId) next.workspaceBundleId = parentTask.workspaceBundleId;
-        if (parentTask.workspaceLineageId) {
-          next.workspaceLineageId = parentTask.workspaceLineageId;
-          next.workspaceBaseSha = parentTask.worktreeHeadSha ?? parentTask.workspaceBaseSha ?? undefined;
-          next.workspaceStrategy = WorkspaceStrategy.INHERIT;
-        }
+        next.workspaceStrategy = WorkspaceStrategy.INHERIT;
         next.worktreeBaseBranch = next.worktreeBaseBranch ?? parentTask.worktreeBaseBranch ?? undefined;
         next.worktreeCompletionAction = next.worktreeCompletionAction ?? parentTask.worktreeCompletionAction ?? 'none';
         if (!next.context?.currentPath && parentTask.context?.currentPath) {

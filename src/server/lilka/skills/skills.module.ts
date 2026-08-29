@@ -107,11 +107,8 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
       useFactory: (
         installed: InstalledSkillCatalogSourceAdapter,
         marketplace: LilkaMarketplaceCatalogSourceAdapter,
-        registry: SkillRegistryCatalogSourceAdapter,
-        skillsSh: SkillsShCatalogSourceAdapter,
-        hf: HuggingFaceSkillCatalogSourceAdapter,
-      ) => [installed, marketplace, registry, skillsSh, hf],
-      inject: [InstalledSkillCatalogSourceAdapter, LilkaMarketplaceCatalogSourceAdapter, SkillRegistryCatalogSourceAdapter, SkillsShCatalogSourceAdapter, HuggingFaceSkillCatalogSourceAdapter],
+      ) => [installed, marketplace],
+      inject: [InstalledSkillCatalogSourceAdapter, LilkaMarketplaceCatalogSourceAdapter],
     },
     {
       provide: SkillExecutionContract,
@@ -137,6 +134,7 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
     SkillRepository,
     SkillFileRepository,
     SkillFileSyncService,
+    LilkaMarketplaceMetadataVerifier,
   ],
 })
 export class SkillsModule {}

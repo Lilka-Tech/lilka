@@ -4,7 +4,11 @@ import { UsageMeterExportService } from '@/server/api/billing/domain/services/us
 
 describe('quota status and usage meter export', () => {
   test('emits warning at 80% and critical at the hard cap without blocking', async () => {
-    const entitlements = { effective: mock(async () => ({ limits: { webhookEndpoints: 20, monthlyTriggers: 100, concurrentRuns: 5, monthlyComputeMs: 1000, monthlyBudgetCents: 100 } })) };
+    const entitlements = {
+      effective: mock(async () => ({
+        limits: { webhookEndpoints: 20, monthlyTriggers: 100, concurrentRuns: 5, monthlyComputeMs: 1000, monthlyBudgetCents: 100 },
+      })),
+    };
     const billing = { aggregateUsage: mock(async () => ({ compute_ms: 800, cost_cents: 100 })) };
     const status = await new QuotaStatusService(entitlements as never, billing as never).current('tenant-a', new Date('2026-08-27T00:00:00Z'));
     expect(status.warnings).toEqual([
@@ -16,11 +20,21 @@ describe('quota status and usage meter export', () => {
 
   test('exports positive billable events once with stable identifiers', async () => {
     const event = { id: 'usage-1', tenantId: 'tenant-a', metric: 'compute_ms', quantity: 42, occurredAt: new Date('2026-08-27T00:00:00Z') };
-    const billing = { listUnexportedUsage: mock(async () => [event]), findCustomer: mock(async () => ({ providerCustomerId: 'cus_1' })), markUsageExported: mock(async () => {}) };
+    const billing = {
+      listUnexportedUsage: mock(async () => [event]),
+      findCustomer: mock(async () => ({ providerCustomerId: 'cus_1' })),
+      markUsageExported: mock(async () => {}),
+    };
     const provider = { reportMeterEvent: mock(async () => 'lilka_usage_usage-1') };
     const result = await new UsageMeterExportService(billing as never, provider as never).exportPending();
     expect(result).toEqual({ scanned: 1, exported: 1, skipped: 0 });
-    expect(provider.reportMeterEvent).toHaveBeenCalledWith({ identifier: 'lilka_usage_usage-1', eventName: 'lilka_compute_ms', customerId: 'cus_1', value: 42, occurredAt: event.occurredAt });
+    expect(provider.reportMeterEvent).toHaveBeenCalledWith({
+      identifier: 'lilka_usage_usage-1',
+      eventName: 'lilka_compute_ms',
+      customerId: 'cus_1',
+      value: 42,
+      occurredAt: event.occurredAt,
+    });
     expect(billing.markUsageExported).toHaveBeenCalledWith('usage-1', 'lilka_usage_usage-1');
   });
 

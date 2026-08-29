@@ -13,9 +13,9 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
+import { TigModule } from '@/server/lilka/tig/tig.module';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
-import { WorkspaceLineagesModule } from '@/server/lilka/workspace-lineages/workspace-lineages.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 
@@ -28,7 +28,6 @@ import { UserProfileQueryContract } from './domain/contracts/user-profile-query.
 
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
-import { GitWorktreeService } from './domain/services/git-worktree.service';
 import { QualityGateEvaluator } from './domain/services/quality-gate-evaluator.service';
 import { StepPreparationService } from './domain/services/step-preparation.service';
 import { StepStateManager } from './domain/services/step-state-manager.service';
@@ -66,7 +65,6 @@ import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
 import { TaskRepositoryAdapter } from './outbound/adapters/task.repository.adapter';
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
-import { WorkspaceReconciliationTaskDispatcher } from './outbound/services/workspace-reconciliation-task-dispatcher.service';
 
 @Module({
   imports: [
@@ -80,9 +78,9 @@ import { WorkspaceReconciliationTaskDispatcher } from './outbound/services/works
     UserSettingsModule,
     StepsModule,
     ExecutionTracesModule,
-    WorkspaceLineagesModule,
     TaskCommentsModule,
     ChangeScopesModule,
+    TigModule,
   ],
 
   providers: [
@@ -93,7 +91,6 @@ import { WorkspaceReconciliationTaskDispatcher } from './outbound/services/works
     TaskAbortRegistryService,
     TaskDependencyService,
     ExecuteTaskUseCase,
-    WorkspaceReconciliationTaskDispatcher,
     { provide: TaskRepository, useClass: TaskRepositoryAdapter },
     TaskLiveEventService,
     TaskTerminalService,
@@ -114,7 +111,6 @@ import { WorkspaceReconciliationTaskDispatcher } from './outbound/services/works
     TaskBootstrapService,
     TaskExecutionRecoveryService,
     TaskExecutionSubscribeGuardService,
-    GitWorktreeService,
     TaskFinalReportService,
 
     AgencyVersionQueryAdapter,

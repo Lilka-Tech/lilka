@@ -3,7 +3,12 @@ import { ForbiddenException } from '@nestjs/common';
 import { StripeEventService } from '@/server/api/billing/domain/services/stripe-event.service';
 
 function stripeEvent(id = 'evt_1', tenantId: string | null = 'tenant-a') {
-  return { id, type: 'customer.subscription.updated', created: 1_700_000_000, data: { object: { id: 'sub_1', status: 'active', current_period_end: 1_700_100_000, metadata: tenantId ? { tenant_id: tenantId } : {} } } };
+  return {
+    id,
+    type: 'customer.subscription.updated',
+    created: 1_700_000_000,
+    data: { object: { id: 'sub_1', status: 'active', current_period_end: 1_700_100_000, metadata: tenantId ? { tenant_id: tenantId } : {} } },
+  };
 }
 
 function stored(payload: Record<string, unknown>, status: 'pending' | 'failed' | 'processed' = 'pending', attempts = 0) {
@@ -14,7 +19,12 @@ describe('StripeEventService', () => {
   test('persists before applying and treats a processed duplicate as no-op', async () => {
     const payload = stripeEvent();
     const payments = { verifyWebhook: mock(async () => payload) };
-    const billing = { recordProviderEvent: mock(async () => 'created'), findProviderEvent: mock(async () => stored(payload)), upsertProviderSubscription: mock(async () => {}), markProviderEvent: mock(async () => {}) };
+    const billing = {
+      recordProviderEvent: mock(async () => 'created'),
+      findProviderEvent: mock(async () => stored(payload)),
+      upsertProviderSubscription: mock(async () => {}),
+      markProviderEvent: mock(async () => {}),
+    };
     const service = new StripeEventService(payments as never, billing as never);
     expect(await service.receive('{}', 'signature')).toEqual({ duplicate: false });
     expect(billing.upsertProviderSubscription).toHaveBeenCalledTimes(1);
@@ -26,7 +36,12 @@ describe('StripeEventService', () => {
 
   test('retries failed duplicate events instead of dropping them', async () => {
     const payload = stripeEvent();
-    const billing = { recordProviderEvent: mock(async () => 'duplicate'), findProviderEvent: mock(async () => stored(payload, 'failed', 1)), upsertProviderSubscription: mock(async () => {}), markProviderEvent: mock(async () => {}) };
+    const billing = {
+      recordProviderEvent: mock(async () => 'duplicate'),
+      findProviderEvent: mock(async () => stored(payload, 'failed', 1)),
+      upsertProviderSubscription: mock(async () => {}),
+      markProviderEvent: mock(async () => {}),
+    };
     const service = new StripeEventService({ verifyWebhook: mock(async () => payload) } as never, billing as never);
     expect(await service.receive('{}', 'signature')).toEqual({ duplicate: true });
     expect(billing.upsertProviderSubscription).toHaveBeenCalledTimes(1);

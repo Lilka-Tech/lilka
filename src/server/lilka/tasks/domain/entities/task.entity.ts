@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
 import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType, WorktreeCompletionAction } from '../types/task.types';
@@ -128,6 +128,10 @@ export class TaskEntity {
   /** Root selected by the user for a root task. Spawned tasks inherit lineage instead. */
   @Column('text', { nullable: true })
   workspaceRootId?: string | null;
+
+  /** TIG Root inherited by this task; workspaceRootId is retained for migration compatibility. */
+  @Column('text', { nullable: true })
+  tigRootId?: string | null;
 
   @Column('text', { nullable: true })
   workspaceReconciliationRequestId?: string | null;

@@ -38,6 +38,13 @@ function makeService(sources: SkillCatalogSourceContract[] = [makeSource()], ski
 }
 
 describe('SkillCatalogService', () => {
+  it('keeps official marketplace refs on the Git-backed source', () => {
+    const ref = SkillCatalogRefService.build('lilka-marketplace', 'browser@1.0.0');
+
+    expect(SkillCatalogRefService.parse(ref)).toEqual({ source: 'lilka-marketplace', id: 'browser@1.0.0' });
+    expect(SkillCatalogRefService.parse('marketplace:browser%401.0.0')).toEqual({ source: 'lilka-marketplace', id: 'browser@1.0.0' });
+  });
+
   it('dedupes catalog results by normalized skill name and prefers earlier sources', async () => {
     const installed = makeSource({
       source: 'installed',

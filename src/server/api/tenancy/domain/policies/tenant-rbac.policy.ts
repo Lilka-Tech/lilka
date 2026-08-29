@@ -1,8 +1,14 @@
 import type { TenantRole } from '../entities/tenant-member.entity';
 
 export type TenantPermission =
-  | 'tenant:read' | 'tenant:manage' | 'members:manage' | 'billing:manage'
-  | 'resources:read' | 'resources:write' | 'secrets:read' | 'secrets:write';
+  | 'tenant:read'
+  | 'tenant:manage'
+  | 'members:manage'
+  | 'billing:manage'
+  | 'resources:read'
+  | 'resources:write'
+  | 'secrets:read'
+  | 'secrets:write';
 
 const PERMISSIONS: Record<TenantRole, ReadonlySet<TenantPermission>> = {
   owner: new Set(['tenant:read', 'tenant:manage', 'members:manage', 'billing:manage', 'resources:read', 'resources:write', 'secrets:read', 'secrets:write']),
@@ -13,5 +19,7 @@ const PERMISSIONS: Record<TenantRole, ReadonlySet<TenantPermission>> = {
 };
 
 export class TenantRbacPolicy {
-  static allows(role: TenantRole, permission: TenantPermission): boolean { return PERMISSIONS[role].has(permission); }
+  static allows(role: TenantRole, permission: TenantPermission): boolean {
+    return PERMISSIONS[role].has(permission);
+  }
 }

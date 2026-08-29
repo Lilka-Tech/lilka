@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { TigModule } from '@/server/lilka/tig/tig.module';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
 import { TerminalPathValidatorContract } from './domain/contracts/terminal-path-validator.contract';
@@ -18,12 +21,18 @@ import { TerminalRouter } from './inbound/routers/terminal.router';
 import { BunPtyAdapter } from './outbound/adapters/bun-pty.adapter';
 import { FilesystemTerminalPathValidatorAdapter } from './outbound/adapters/filesystem-terminal-path-validator.adapter';
 import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle.adapter';
+import { TigTerminalWorkspaceService } from './domain/services/tig-terminal-workspace.service';
+import { TigTerminalGitBrokerService } from './domain/services/tig-terminal-git-broker.service';
+import { TigSessionEntity } from '@/server/lilka/tig/domain/entities/tig-session.entity';
 
 @Module({
+  imports: [TypeOrmModule.forFeature([ProjectEntity, TigSessionEntity]), TigModule],
   providers: [
     TerminalRouter,
     TerminalSessionService,
     TerminalLifecycleAdapter,
+    TigTerminalWorkspaceService,
+    TigTerminalGitBrokerService,
     ManagedGitPolicyService,
     FileValidationService,
     FilesystemTerminalPathValidatorAdapter,

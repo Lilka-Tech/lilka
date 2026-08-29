@@ -54,28 +54,6 @@ const appRouter = t.router({
       .input(z.string())
       .output(AppearanceIconResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    browseThemes: publicProcedure
-      .input(BrowseAppearanceInputSchema)
-      .output(z.object({
-  ref: z.string(),
-  name: z.string(),
-  description: z.string(),
-  tokens: z.record(z.string(), z.string()),
-  editor: z.record(z.string(), z.unknown()).nullable(),
-  preview: z.record(z.string(), z.unknown()).nullable(),
-}).array())
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    browseIcons: publicProcedure
-      .input(BrowseAppearanceInputSchema)
-      .output(z.object({
-  ref: z.string(),
-  name: z.string(),
-  description: z.string(),
-  definition: z.record(z.string(), z.unknown()),
-  assets: z.record(z.string(), z.string()),
-  fallback: z.record(z.string(), z.unknown()).nullable(),
-}).array())
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     browseCatalogThemes: publicProcedure
       .input(BrowseAppearanceInputSchema)
       .output(AppearanceCatalogListingOutputSchema.array())

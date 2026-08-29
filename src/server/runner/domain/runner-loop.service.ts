@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
-import { RunnerExecutionPort } from './runner-execution.port';
 import { RunnerArtifactPublisher } from './runner-artifact.publisher';
+import { RunnerExecutionPort } from './runner-execution.port';
 import { RunnerJobRepository } from './runner-job.repository';
 
 @Injectable()

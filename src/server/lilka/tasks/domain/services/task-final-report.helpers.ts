@@ -35,7 +35,7 @@ export function buildTaskFinalReportFallback(input: GenerateFinalReportInput): s
     '## Resumo',
     `- Task \`${task.id}\` finalizou com status **${terminalStatus}**.`,
     `- Branch de trabalho: \`${worktreeInfo.branch}\` (base: \`${worktreeInfo.baseBranch}\`).`,
-    `- HEAD persistido: \`${gitState.headSha}\`${gitState.committed ? ' (commit criado para mudanças pendentes)' : ' (sem mudanças pendentes)'}.`,
+    `- Checkpoint TIG: \`${gitState.headSha}\`${gitState.committed ? ' (conteúdo alterado)' : ' (sem mudanças pendentes)'}.`,
     `- Ação pós-execução configurada: \`${completionAction}\`.`,
     '',
     '## Alterações no repositório',

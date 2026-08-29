@@ -68,6 +68,10 @@ interface EditorContextValue {
 const EditorContext = createContext<EditorContextValue | null>(null);
 const CODE_EDITOR_STATE_KEY = 'lilka:code:editor';
 
+export function getEditorStateStorageKey(projectId?: string): string {
+  return projectId ? `${CODE_EDITOR_STATE_KEY}:project:${projectId}` : CODE_EDITOR_STATE_KEY;
+}
+
 export interface StoredEditorState {
   openFiles: OpenFileTab[];
   activeFilePath: string | null;
@@ -113,11 +117,11 @@ export function parseStoredEditorState(raw: string | null): StoredEditorState {
   }
 }
 
-function readStoredEditorState(): StoredEditorState {
-  return parseStoredEditorState(localStorage.getItem(CODE_EDITOR_STATE_KEY));
+function readStoredEditorState(storageKey: string): StoredEditorState {
+  return parseStoredEditorState(localStorage.getItem(storageKey));
 }
 
-function writeStoredEditorState(tabs: OpenTab[], activeKey: string | null): void {
+function writeStoredEditorState(storageKey: string, tabs: OpenTab[], activeKey: string | null): void {
   try {
     // Only persist file tabs; terminals are ephemeral.
     const openFiles = tabs
@@ -125,7 +129,7 @@ function writeStoredEditorState(tabs: OpenTab[], activeKey: string | null): void
       .filter((file) => !isScratchDocumentPath(file.path))
       .map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false }));
     const activeFilePath = activeKey && !activeKey.startsWith('__terminal__/') && !isScratchDocumentPath(activeKey) ? activeKey : null;
-    localStorage.setItem(CODE_EDITOR_STATE_KEY, JSON.stringify({ openFiles, activeFilePath }));
+    localStorage.setItem(storageKey, JSON.stringify({ openFiles, activeFilePath }));
   } catch {
     /* ignore storage failures */
   }
@@ -138,8 +142,9 @@ function nextTerminalId(): string {
   return `term-${terminalIdCounter}`;
 }
 
-export function EditorProvider({ children }: { children: ReactNode }) {
-  const [initialEditorState] = useState(readStoredEditorState);
+export function EditorProvider({ children, projectId }: { children: ReactNode; projectId?: string }) {
+  const storageKey = getEditorStateStorageKey(projectId);
+  const [initialEditorState] = useState(() => readStoredEditorState(storageKey));
   const [openTabs, setOpenTabs] = useState<OpenTab[]>(initialEditorState.openFiles);
   const [activeTabKey, setActiveTabKey] = useState<string | null>(initialEditorState.activeFilePath);
   const openTabsRef = useRef(openTabs);
@@ -151,10 +156,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   // Persist (debounced)
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      writeStoredEditorState(openTabs, activeTabKey);
+      writeStoredEditorState(storageKey, openTabs, activeTabKey);
     }, 250);
     return () => window.clearTimeout(timeoutId);
-  }, [activeTabKey, openTabs]);
+  }, [activeTabKey, openTabs, storageKey]);
 
   // --- Derived state ---
   const openFiles = openTabs.filter(isFileTab);

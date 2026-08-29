@@ -12,7 +12,10 @@ import { UserEntity } from '@/server/api/users/domain/entities/user.entity';
 import { createTestApp } from './setup';
 
 let app: INestApplication | undefined;
-afterEach(async () => { await app?.close(); app = undefined; });
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
 
 async function fixture() {
   const testApp = await createTestApp([TenancyModule, ProjectsModule, BillingModule]);
@@ -32,7 +35,10 @@ describe('tenancy and billing persistence', () => {
     const { moduleRef, tenants, tenantA, tenantB, userA } = await fixture();
     expect((await tenants.ensurePersonal(userA.id, 'Changed name')).id).toBe(tenantA.id);
     const projects = moduleRef.get(ProjectRepository);
-    const project = await projects.createWithOwnerMember({ tenantId: tenantA.id, name: 'Private A', visibility: 'private', ownerId: userA.id, snapshot: {}, version: 1 }, userA.id);
+    const project = await projects.createWithOwnerMember(
+      { tenantId: tenantA.id, name: 'Private A', visibility: 'private', ownerId: userA.id, snapshot: {}, version: 1 },
+      userA.id,
+    );
     expect((await projects.findById(project.id, tenantA.id))?.id).toBe(project.id);
     expect(await projects.findById(project.id, tenantB.id)).toBeNull();
     expect(await projects.findByMemberId(userA.id, tenantB.id)).toEqual([]);
@@ -43,11 +49,29 @@ describe('tenancy and billing persistence', () => {
     const billing = moduleRef.get(BillingRepository);
     const policy = moduleRef.get(EntitlementPolicy);
     expect((await policy.effective(tenantA.id)).capabilities).toEqual([]);
-    await billing.upsertProviderSubscription({ tenantId: tenantA.id, providerSubscriptionId: 'sub_a', planCode: 'pro', status: 'active', providerCreatedAt: new Date('2026-08-27T00:00:00Z') });
+    await billing.upsertProviderSubscription({
+      tenantId: tenantA.id,
+      providerSubscriptionId: 'sub_a',
+      planCode: 'pro',
+      status: 'active',
+      providerCreatedAt: new Date('2026-08-27T00:00:00Z'),
+    });
     expect((await policy.effective(tenantA.id)).capabilities).toEqual(['cloud_runs', 'webhooks']);
-    await billing.upsertProviderSubscription({ tenantId: tenantA.id, providerSubscriptionId: 'sub_a', planCode: 'pro', status: 'canceled', providerCreatedAt: new Date('2026-08-28T00:00:00Z') });
+    await billing.upsertProviderSubscription({
+      tenantId: tenantA.id,
+      providerSubscriptionId: 'sub_a',
+      planCode: 'pro',
+      status: 'canceled',
+      providerCreatedAt: new Date('2026-08-28T00:00:00Z'),
+    });
     expect((await policy.effective(tenantA.id)).capabilities).toEqual([]);
-    await billing.upsertProviderSubscription({ tenantId: tenantA.id, providerSubscriptionId: 'sub_a', planCode: 'pro', status: 'active', providerCreatedAt: new Date('2026-08-26T00:00:00Z') });
+    await billing.upsertProviderSubscription({
+      tenantId: tenantA.id,
+      providerSubscriptionId: 'sub_a',
+      planCode: 'pro',
+      status: 'active',
+      providerCreatedAt: new Date('2026-08-26T00:00:00Z'),
+    });
     expect((await policy.effective(tenantA.id)).capabilities).toEqual([]);
   });
 

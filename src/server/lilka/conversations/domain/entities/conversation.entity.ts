@@ -62,6 +62,10 @@ export class ConversationEntity {
   @Column({ type: 'simple-json', nullable: true })
   workspaceRootSelection?: Record<string, string> | null;
 
+  /** TIG Root inherited at creation time. Existing conversations keep their original value. */
+  @Column({ type: 'varchar', nullable: true })
+  tigRootId?: string | null;
+
   @Column({ type: 'datetime', nullable: true })
   lastMemoryExtractionAt?: Date | null;
 

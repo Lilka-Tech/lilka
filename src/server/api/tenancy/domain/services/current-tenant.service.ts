@@ -1,6 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { CurrentApiUserContract } from '../../../users/domain/contracts/current-api-user.contract';
-import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
+import { type ApiRequestContext, CurrentApiUserContract } from '../../../shared/contracts/api-request-context.contract';
 import { type CurrentTenant, CurrentTenantContract } from '../contracts/current-tenant.contract';
 import type { TenantPermission } from '../policies/tenant-rbac.policy';
 import { TenantRbacPolicy } from '../policies/tenant-rbac.policy';
@@ -14,7 +13,7 @@ export class CurrentTenantService extends CurrentTenantContract {
   ) {
     super();
   }
-  async require(ctx: MarketplaceContextData, permission: TenantPermission = 'tenant:read'): Promise<CurrentTenant> {
+  async require(ctx: ApiRequestContext, permission: TenantPermission = 'tenant:read'): Promise<CurrentTenant> {
     const userId = await this.currentUser.requireUserId(ctx);
     const personalTenant = await this.tenants.ensurePersonal(userId, ctx.displayName);
     // Existing desktop clients do not yet persist an active tenant selection.

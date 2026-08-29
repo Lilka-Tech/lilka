@@ -18,7 +18,8 @@ const STATUS_PRECEDENCE: Record<string, number> = {
 
 function scopeOwnerKey(scope: ProjectScopeSummary): string {
   if (scope.owner.kind === 'agency_task') return `task:${scope.owner.taskId}`;
-  return `conversation:${scope.owner.conversationId}`;
+  if (scope.owner.kind === 'agent_run') return `conversation:${scope.owner.conversationId}`;
+  return `terminal:${scope.owner.terminalSessionId}`;
 }
 
 function scopeActivityAt(scope: ProjectScopeSummary): number {
@@ -70,7 +71,10 @@ export function formatScopeOriginLabel(scope: ProjectScopeSummary): string {
   if (scope.owner.kind === 'agency_task') {
     return `Task · ${scope.owner.taskId.slice(0, 8)}`;
   }
-  return `Chat · ${scope.owner.conversationId.slice(0, 8)}`;
+  if (scope.owner.kind === 'agent_run') {
+    return `Chat · ${scope.owner.conversationId.slice(0, 8)}`;
+  }
+  return `Terminal · ${scope.owner.terminalSessionId.slice(0, 8)}`;
 }
 
 export function formatScopePanelTitle(scope: ProjectScopeSummary): string {

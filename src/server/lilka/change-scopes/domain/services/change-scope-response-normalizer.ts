@@ -60,6 +60,10 @@ export function buildChangeScopeOwner(scope: ChangeScopeEntity) {
       generationRunId,
     };
   }
+  if (scope.ownerKind === ChangeScopeOwnerKind.USER_TERMINAL) {
+    const terminalSessionId = scope.terminalSessionId?.trim();
+    return terminalSessionId ? { kind: ChangeScopeOwnerKind.USER_TERMINAL as const, terminalSessionId } : null;
+  }
   return null;
 }
 
@@ -83,6 +87,7 @@ export function normalizeActiveAgents(leases: WorkspaceLeaseEntity[]) {
 
 export function changeScopeOwnerKey(owner: ChangeScopeOwner): string {
   if (owner.kind === ChangeScopeOwnerKind.AGENCY_TASK) return `task:${owner.taskId}`;
+  if (owner.kind === ChangeScopeOwnerKind.USER_TERMINAL) return `terminal:${owner.terminalSessionId}`;
   return `conversation:${owner.conversationId}`;
 }
 

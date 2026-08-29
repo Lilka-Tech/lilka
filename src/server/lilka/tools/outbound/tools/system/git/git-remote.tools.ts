@@ -23,10 +23,11 @@ export class GitRemoteToolsProvider {
           type: 'object',
           properties: { remote: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' } },
         },
-        async execute({ remote = 'origin', branch = 'main', cwd }: { remote?: string; branch?: string; cwd?: string }, abortSignal?: AbortSignal) {
+        async execute({ remote = 'origin', branch, cwd }: { remote?: string; branch?: string; cwd?: string }, abortSignal?: AbortSignal) {
+          if (!branch) throw new Error('git_push requires an explicit branch or refspec; detached HEAD must use HEAD:<destination>.');
           return bashAdapter.runBashWithArgs(
             'git',
-            ['push', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeBranchName(branch)],
+            ['push', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeRefspec(branch)],
             undefined,
             abortSignal,
             cwd,
@@ -41,10 +42,10 @@ export class GitRemoteToolsProvider {
           type: 'object',
           properties: { remote: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' } },
         },
-        async execute({ remote = 'origin', branch = 'main', cwd }: { remote?: string; branch?: string; cwd?: string }, abortSignal?: AbortSignal) {
+        async execute({ remote = 'origin', branch, cwd }: { remote?: string; branch?: string; cwd?: string }, abortSignal?: AbortSignal) {
           return bashAdapter.runBashWithArgs(
             'git',
-            ['pull', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeBranchName(branch)],
+            branch ? ['pull', gitValidator.sanitizeRemoteName(remote), gitValidator.sanitizeBranchName(branch)] : ['pull', gitValidator.sanitizeRemoteName(remote)],
             undefined,
             abortSignal,
             cwd,

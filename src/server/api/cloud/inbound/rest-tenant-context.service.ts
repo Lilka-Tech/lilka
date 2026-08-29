@@ -1,8 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ApiAccessTokenService } from '@/server/api/auth/domain/services/api-access-token.service';
+import { type ApiKeyScope, ApiKeyService } from '@/server/api/marketplace/domain/services/api-key.service';
 import { type CurrentTenant, CurrentTenantContract } from '@/server/api/tenancy/domain/contracts/current-tenant.contract';
 import type { TenantPermission } from '@/server/api/tenancy/domain/policies/tenant-rbac.policy';
-import { ApiKeyService, type ApiKeyScope } from '@/server/api/marketplace/domain/services/api-key.service';
 
 @Injectable()
 export class RestTenantContextService {
@@ -12,7 +12,12 @@ export class RestTenantContextService {
     private readonly apiKeys: ApiKeyService,
   ) {}
 
-  async require(authorization: string | undefined, tenantId: string | undefined, permission: TenantPermission, apiScope: ApiKeyScope | null = null): Promise<CurrentTenant> {
+  async require(
+    authorization: string | undefined,
+    tenantId: string | undefined,
+    permission: TenantPermission,
+    apiScope: ApiKeyScope | null = null,
+  ): Promise<CurrentTenant> {
     if (!authorization?.startsWith('Bearer ')) throw new UnauthorizedException('Bearer access token is required');
     const token = authorization.slice(7);
     if (token.startsWith('lk_live_')) {
@@ -34,5 +39,4 @@ export class RestTenantContextService {
       permission,
     );
   }
-
 }

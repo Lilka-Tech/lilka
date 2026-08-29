@@ -1,18 +1,21 @@
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
-import {
-  harnessMetricGridStyle,
-  harnessMetricIconColors,
-  harnessMetricIconStyle,
-  harnessMetricStyle,
-  harnessMetricValueStyle,
-  harnessScopeChipStyle,
-  harnessScopeChipsStyle,
-} from '../../harnessUiShared';
+import { harnessMetricIconColors, harnessMetricIconStyle, harnessMetricValueStyle } from '../../harnessUiShared';
+import styles from '../HarnessEditorial.module.css';
 
-const HARNESS_SCOPE_SURFACES = ['Broker', 'Cowork', 'Tasks', 'Memórias', 'Browser', 'Gravações', 'Triggers'] as const;
+const HARNESS_SCOPE_SURFACES: Array<{ label: string; icon: IconName }> = [
+  { label: 'Broker', icon: 'Chat' },
+  { label: 'Cowork', icon: 'Code' },
+  { label: 'Tasks', icon: 'Check' },
+  { label: 'Memórias', icon: 'Brain' },
+  { label: 'Browser', icon: 'Web' },
+  { label: 'Gravações', icon: 'PlayO' },
+  { label: 'Triggers', icon: 'Zap' },
+];
 
 interface HarnessOverviewContentProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
@@ -32,26 +35,38 @@ export function HarnessOverviewContent({ toast }: HarnessOverviewContentProps) {
 
   return (
     <>
-      {project?.description ? (
-        <div style={{ maxWidth: 780, color: 'var(--lk-fg-2)', fontSize: 13, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{project.description}</div>
-      ) : (
-        <InlineStatus compact role="note">
-          Adicione uma descrição na seção de Configuração para deixar claro o objetivo deste projeto.
+      <section className={styles.projectHero} aria-label="Identidade do projeto">
+        <div style={{ minWidth: 0 }}>
+          <div className={styles.projectName}>{project?.name ?? 'Projeto atual'}</div>
+          {project?.localFolderPath ? (
+            <div className={styles.projectPath} title={project.localFolderPath}>
+              {project.localFolderPath}
+            </div>
+          ) : null}
+          {project?.description ? (
+            <div className={styles.projectDescription}>{project.description}</div>
+          ) : (
+            <div className={styles.projectDescription}>Adicione uma descrição na Configuração para deixar claro o objetivo deste projeto.</div>
+          )}
+        </div>
+        <InlineStatus tone="info" compact role="status">
+          {project?.remoteId ? 'Sincronizado' : 'Projeto local'}
         </InlineStatus>
-      )}
+      </section>
 
-      <div>
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginBottom: 6 }}>Afeta neste projeto</div>
-        <div style={harnessScopeChipsStyle}>
+      <section className={styles.scopeSection} aria-label="Escopo do Harness">
+        <div className={styles.eyebrow}>Afeta neste projeto</div>
+        <div className={styles.scopeStrip}>
           {HARNESS_SCOPE_SURFACES.map((surface) => (
-            <span key={surface} style={harnessScopeChipStyle}>
-              {surface}
+            <span key={surface.label} className={styles.scopeItem}>
+              <Icon name={surface.icon} size="sm" />
+              {surface.label}
             </span>
           ))}
         </div>
-      </div>
+      </section>
 
-      <div style={harnessMetricGridStyle}>
+      <div className={styles.metrics}>
         <MetricCard icon="conversations" label="Conversas" value={conversations.length} />
         <MetricCard icon="agents" label="Agentes vinculados" value={linkedAgents.length} />
         <MetricCard icon="agencies" label="Agências vinculadas" value={linkedAgencies.length} />
@@ -66,7 +81,7 @@ export function HarnessOverviewContent({ toast }: HarnessOverviewContentProps) {
 function MetricCard({ icon, label, value }: { icon: keyof typeof harnessMetricIconColors; label: string; value: number | string }) {
   const color = harnessMetricIconColors[icon];
   return (
-    <div style={harnessMetricStyle}>
+    <div className={styles.metric}>
       <div style={harnessMetricIconStyle}>
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <circle cx="7" cy="7" r="5" stroke={color} strokeWidth="1.3" fill="none" />

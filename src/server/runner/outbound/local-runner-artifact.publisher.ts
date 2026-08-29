@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { LocalCloudArtifactStore } from '@/server/api/cloud/outbound/local-cloud-artifact.store';
 import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
-import { RunnerArtifactPublisher, type PublishedRunnerArtifact } from '../domain/runner-artifact.publisher';
+import { type PublishedRunnerArtifact, RunnerArtifactPublisher } from '../domain/runner-artifact.publisher';
 import type { RunnerExecutionResult } from '../domain/runner-execution.port';
 
 export class LocalRunnerArtifactPublisher extends RunnerArtifactPublisher {

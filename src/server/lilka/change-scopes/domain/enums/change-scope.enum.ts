@@ -1,6 +1,7 @@
 export enum ChangeScopeOwnerKind {
   AGENCY_TASK = 'agency_task',
   AGENT_RUN = 'agent_run',
+  USER_TERMINAL = 'user_terminal',
 }
 
 export enum ChangeScopeStatus {

@@ -7,7 +7,10 @@ export class BillingReconciliationWorkerService implements OnApplicationBootstra
   private readonly logger = new Logger(BillingReconciliationWorkerService.name);
   private timer?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly events: StripeEventService, private readonly usageMeter: UsageMeterExportService) {}
+  constructor(
+    private readonly events: StripeEventService,
+    private readonly usageMeter: UsageMeterExportService,
+  ) {}
 
   onApplicationBootstrap(): void {
     if (process.env.CLOUD_BACKGROUND_JOBS_ENABLED === 'false') return;

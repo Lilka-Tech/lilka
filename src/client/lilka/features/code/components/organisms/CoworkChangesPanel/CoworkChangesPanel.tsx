@@ -6,7 +6,6 @@ import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useCoworkChangeReview } from '@/client/lilka/features/code/hooks/useCoworkChangeReview';
 import type { ProjectFileConflict, ProjectFileOverlayEntry, ProjectScopeSummary } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
 import { formatScopePanelTitle } from '@/client/lilka/features/code/utils/coworkPendingScopes';
-import { useWorkspaceRootEvents } from '@/client/lilka/features/projects/hooks/useWorkspaceRootEvents';
 import { trpc } from '@/client/lilka/service';
 import type { FileChangeStatus } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
 
@@ -118,17 +117,14 @@ export interface CoworkChangesPanelProps {
 }
 
 export function CoworkChangesPanel({ projectId, pendingScopes, conflicts, overlayEntries }: CoworkChangesPanelProps) {
-  useWorkspaceRootEvents(projectId);
   const cowork = useCoworkWorkspace();
   const { openFile } = useEditor();
   const [expandedScopeIds, setExpandedScopeIds] = useState<Set<string>>(() => new Set());
-  const roots = trpc.workspaceLineageRouter.queryWorkspaceRoots.useQuery({ projectId }, { refetchInterval: 10_000 }).data ?? [];
-  const reconciliationsQuery = trpc.workspaceLineageRouter.queryWorkspaceReconciliations.useQuery({ projectId }, { refetchInterval: 2_000 });
-  const reconciliations = reconciliationsQuery.data ?? [];
-  const retryConflict = trpc.workspaceLineageRouter.retryWorkspaceConflict.useMutation({ onSuccess: () => reconciliationsQuery.refetch() });
+  const roots = trpc.tigRouter.listRoots.useQuery({ projectId }, { refetchInterval: 10_000 }).data ?? [];
+  const retryConflict = trpc.tigRouter.retryIntegration.useMutation();
   const [selectedRootId, setSelectedRootId] = useState<string>('all');
   const visibleScopes = useMemo(
-    () => (selectedRootId === 'all' ? pendingScopes : pendingScopes.filter((scope) => scope.workspaceRootId === selectedRootId)),
+    () => (selectedRootId === 'all' ? pendingScopes : pendingScopes.filter((scope) => scope.tigRootId === selectedRootId)),
     [pendingScopes, selectedRootId],
   );
   const visibleScopeIds = useMemo(() => new Set(visibleScopes.map((scope) => scope.id)), [visibleScopes]);
@@ -204,48 +200,34 @@ export function CoworkChangesPanel({ projectId, pendingScopes, conflicts, overla
         </div>
       ) : null}
 
-      {reconciliations
-        .filter((item) => item.status !== 'completed')
-        .map((item) => (
-          <div key={item.id} style={conflictBoxStyle}>
+      {pendingScopes
+        .filter((scope) => scope.status === 'conflicted' && scope.tigRootId)
+        .map((scope) => (
+          <div key={scope.id} style={conflictBoxStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <strong style={{ fontSize: 11.5 }}>
-                {item.status === 'running'
-                  ? 'Autorresolução em execução'
-                  : item.status === 'pending'
-                    ? 'Autorresolução enfileirada'
-                    : 'Reconciliação bloqueada'}
-              </strong>
-              <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--lk-fg-3)' }}>tentativa {item.attempt}/2</span>
+              <strong style={{ fontSize: 11.5 }}>Integração TIG em conflito</strong>
             </div>
-            {item.error ? <div style={{ marginTop: 5, fontSize: 10.5, color: 'var(--lk-err)' }}>{item.error}</div> : null}
-            {item.status === 'failed' && item.attempt >= 2 ? (
-              <button
-                type="button"
-                className="lk-btn lk-ghost lk-sm"
-                style={{ marginTop: 8 }}
-                onClick={() => retryConflict.mutate({ lineageId: item.lineageId })}
-              >
-                Tentar novamente após resolução manual
-              </button>
-            ) : null}
+            {scope.statusReason ? <div style={{ marginTop: 5, fontSize: 10.5, color: 'var(--lk-err)' }}>{scope.statusReason}</div> : null}
+            <button type="button" className="lk-btn lk-ghost lk-sm" style={{ marginTop: 8 }} onClick={() => retryConflict.mutate({ id: scope.tigRootId! })}>
+              Tentar integração TIG novamente
+            </button>
           </div>
         ))}
 
       {/* Alterações por chat/task — top */}
       <div style={sectionHeaderStyle}>
-        <Icon name="Branch" size="sm" />
+        <Icon name="Layers" size="sm" />
         <strong style={{ fontSize: 12 }}>Alterações por chat/task</strong>
         <select
           value={selectedRootId}
           onChange={(event) => setSelectedRootId(event.target.value)}
-          aria-label="Filtrar por branch"
+          aria-label="Filtrar por TIG Root"
           style={{ marginLeft: 'auto', maxWidth: 150, border: '1px solid var(--lk-border)', background: 'var(--lk-bg)', color: 'var(--lk-fg)', fontSize: 10.5 }}
         >
-          <option value="all">Todas as branches</option>
+          <option value="all">Todas as Roots</option>
           {roots.map((root) => (
             <option key={root.id} value={root.id}>
-              {root.branch}
+              {root.name}
             </option>
           ))}
         </select>

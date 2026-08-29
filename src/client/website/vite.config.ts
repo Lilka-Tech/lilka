@@ -33,6 +33,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '../../../src'),
+        '@brand': path.resolve(__dirname, '../../../src/assets/brand'),
       },
     },
     build: {

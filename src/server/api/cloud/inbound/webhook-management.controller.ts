@@ -59,7 +59,10 @@ export class WebhookManagementController {
   }
 
   @Get(':id/deliveries')
-  async history(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) { const tenant = await this.context.require(auth, tenantId, 'resources:read', 'endpoints:read'); return this.webhooks.history(tenant.tenantId, id); }
+  async history(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) {
+    const tenant = await this.context.require(auth, tenantId, 'resources:read', 'endpoints:read');
+    return this.webhooks.history(tenant.tenantId, id);
+  }
 
   @Post(':id/disable')
   async disable(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) {

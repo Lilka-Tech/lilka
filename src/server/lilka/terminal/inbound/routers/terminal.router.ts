@@ -42,7 +42,7 @@ export class TerminalRouter {
   }
 
   @Mutation({ input: CreateTerminalInput, output: TerminalSessionResponseSchema })
-  async createSession(@Input() data: { cols: number; rows: number; cwd: string }) {
+  async createSession(@Input() data: { cols: number; rows: number; cwd?: string; projectId?: string; tigRootId?: string; initialRelativePath?: string }) {
     this.logger.debug(`input=${JSON.stringify({ cols: data.cols, rows: data.rows, cwd: data.cwd })}`);
 
     const session = await this.createTerminalSessionUseCase.execute(data);

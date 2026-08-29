@@ -5,6 +5,10 @@ import { z } from 'zod';
 const PINNED_ROOT_JWK = { crv: 'Ed25519', x: 'pIFYBe2Bx4LdmmKwCfBBEQjIxiH92EFiVcEENNBwQFw', kty: 'OKP' } as const;
 const EnvelopeSchema = z.object({ signed: z.record(z.string(), z.unknown()), signatures: z.array(z.object({ keyid: z.string(), algorithm: z.literal('EdDSA'), signature: z.string() })).min(1) });
 
+export function digestMarketplaceCatalog(body: string): string {
+  return createHash('sha256').update(JSON.stringify(JSON.parse(body))).digest('hex');
+}
+
 @Injectable()
 export class LilkaMarketplaceMetadataVerifier {
   async verifyCatalog(indexUrl: string, catalogBody: string, previousVersion: number): Promise<number> {
@@ -24,7 +28,9 @@ export class LilkaMarketplaceMetadataVerifier {
     if (timestampSigned.snapshotVersion !== version) throw new Error('Marketplace timestamp does not reference the current snapshot');
     const name = indexUrl.endsWith('/skills.json') ? 'skills' : 'index';
     const expected = snapshotSigned.catalogs?.[name]?.sha256;
-    const actual = createHash('sha256').update(catalogBody).digest('hex');
+    // Publisher digests the deterministic JSON representation, not transport
+    // whitespace (GitHub raw responses may add a trailing newline).
+    const actual = digestMarketplaceCatalog(catalogBody);
     if (!expected || expected !== actual) throw new Error(`Marketplace ${name} digest mismatch`);
     return version;
   }

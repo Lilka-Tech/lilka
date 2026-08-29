@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException, OnModuleDestroy } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
+import { ChangeScopeRepository } from '@/server/lilka/change-scopes/domain/repositories/change-scope.repository';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AcpDiscoveryResult, AcpLiveConnectionHandle, AcpPermittedMcp } from '../contracts/acp-stream.port';
@@ -51,7 +51,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     private readonly acpStream: AcpStreamPort,
     private readonly agentService: AgentContract,
     private readonly capabilityResolver: AgentCapabilityResolverService,
-    private readonly workspaceResolver: ConversationWorkspaceResolverService,
+    private readonly scopes: ChangeScopeRepository,
     @InjectPinoLogger(AcpWarmSessionService.name)
     private readonly logger: PinoLogger,
   ) {
@@ -159,9 +159,9 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
   private async warmSession(entry: WarmSessionEntry, agent: AgentEntity, input: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionSnapshot> {
     try {
-      const [{ skills }, workspace] = await Promise.all([
+      const [{ skills }, scope] = await Promise.all([
         this.capabilityResolver.resolve(input.agentId, input.projectId),
-        this.workspaceResolver.resolve(input.conversationId, input.projectId),
+        this.scopes.findActiveByConversationId(input.conversationId),
       ]);
       const provider = this.resolvePrimaryProvider(agent);
       if (!provider) {
@@ -175,7 +175,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         // The server-owned conversation worktree is authoritative. The client still
         // sends workspaceCwd for backwards compatibility, but that path is the Cowork
         // project root and must never replace the isolated chat workspace.
-        workspaceCwd: workspace?.worktreePath ?? input.workspaceCwd,
+        workspaceCwd: scope?.workspacePath ?? input.workspaceCwd,
         skills,
         permittedMcps: this.resolvePermittedMcps(agent),
         acpCommand: provider.command,

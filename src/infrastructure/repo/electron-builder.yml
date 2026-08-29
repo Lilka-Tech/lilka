@@ -1,0 +1,44 @@
+appId: com.lilka.app
+productName: Lilka
+directories:
+  buildResources: src/assets/packaging
+  output: dist-electron-out
+publish:
+  provider: github
+  owner: Lilka-Tech
+  repo: lilka-releases
+  releaseType: release
+files:
+  - dist/**/*
+  - src/client/lilka/dist-electron/**/*
+  - package.json
+  - "!src/client/lilka/electron/**/*"
+  - "!src/server/**/*"
+  - "!test/**/*"
+  - "!docs/**/*"
+  - "!.claude/**/*"
+  - "!.kiro/**/*"
+mac:
+  icon: src/assets/packaging/icon.icns
+  category: public.app-category.developer-tools
+  hardenedRuntime: true
+  notarize: true
+  extendInfo:
+    NSAudioCaptureUsageDescription: Lilka precisa capturar o áudio do sistema para incluir som nas gravações de tela.
+    NSMicrophoneUsageDescription: Lilka precisa acessar o microfone para incluir sua voz nas gravações.
+  target:
+    - dmg
+    - zip
+win:
+  icon: src/assets/packaging/icon.ico
+  target:
+    - nsis
+linux:
+  icon: src/assets/packaging/icons
+  target:
+    - AppImage
+    - deb
+  category: Development
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

@@ -2,9 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
 import { assertCatalogDownloadAllowed } from '@/server/shared/marketplace/policies/catalog-download-access.policy';
+import { AgencyMarketplaceAccessContract } from '../contracts/agency-marketplace-access.contract';
 import type { AgencyCatalogEntryEntity } from '../entities/agency-catalog-entry.entity';
 import { AgencyCatalogRepository } from '../repositories/agency-catalog.repository';
-import { MarketplaceService } from '../../../marketplace/domain/services/marketplace.service';
 
 @Injectable()
 export class DownloadAgencyUseCase {
@@ -13,7 +13,7 @@ export class DownloadAgencyUseCase {
     private readonly logger: PinoLogger,
     private readonly repository: AgencyCatalogRepository,
     private readonly catalogPublishing: CatalogArtifactStore,
-    private readonly marketplace: MarketplaceService,
+    private readonly marketplace: AgencyMarketplaceAccessContract,
   ) {}
 
   async execute(id: string, userId: string | null, tenantId: string | null = null): Promise<AgencyCatalogEntryEntity> {
@@ -21,7 +21,7 @@ export class DownloadAgencyUseCase {
     const entry = await this.repository.findById(id);
     if (!entry) throw new NotFoundException('Entry not found');
     const marketplaceEntitlement = tenantId ? await this.marketplace.requireArtifactAccess(tenantId, { ref: entry.ref, version: entry.version }) : false;
-    const hasEntitlement = marketplaceEntitlement || await this.catalogPublishing.hasEntitlement(entry.ref, userId);
+    const hasEntitlement = marketplaceEntitlement || (await this.catalogPublishing.hasEntitlement(entry.ref, userId));
     assertCatalogDownloadAllowed({ publisherId: entry.publisherId, status: entry.status, price: entry.price, userId, hasEntitlement });
     const artifact = entry.artifactId
       ? await this.catalogPublishing.findArtifactById(entry.artifactId)

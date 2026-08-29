@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { LoggerModule } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
+import { ApiAccessTokenService } from '@/server/api/auth/domain/services/api-access-token.service';
 import { BillingCustomerEntity } from '@/server/api/billing/domain/entities/billing-customer.entity';
 import { BillingEventEntity } from '@/server/api/billing/domain/entities/billing-event.entity';
 import { BillingPlanEntity } from '@/server/api/billing/domain/entities/billing-plan.entity';
@@ -12,6 +13,7 @@ import { BillingSubscriptionEntity } from '@/server/api/billing/domain/entities/
 import { QuotaReservationEntity } from '@/server/api/billing/domain/entities/quota-reservation.entity';
 import { UsageEventEntity } from '@/server/api/billing/domain/entities/usage-event.entity';
 import { UsageMeterExportEntity } from '@/server/api/billing/domain/entities/usage-meter-export.entity';
+import { TypeOrmBillingRepository } from '@/server/api/billing/outbound/adapters/typeorm-billing.repository';
 import { InitialApiSchema1730000000000 } from '@/server/api/database/migrations/1730000000000-InitialApiSchema';
 import { CloudAutomationSchema1730000001000 } from '@/server/api/database/migrations/1730000001000-CloudAutomationSchema';
 import { CloudExecutionSchema1730000001100 } from '@/server/api/database/migrations/1730000001100-CloudExecutionSchema';
@@ -19,19 +21,36 @@ import { CloudTenancyBilling1730000001200 } from '@/server/api/database/migratio
 import { PaidMarketplaceSchema1730000001300 } from '@/server/api/database/migrations/1730000001300-PaidMarketplaceSchema';
 import { CloudIntegrityAndCallbacks1730000001400 } from '@/server/api/database/migrations/1730000001400-CloudIntegrityAndCallbacks';
 import { BillingUsageMeterExport1730000001500 } from '@/server/api/database/migrations/1730000001500-BillingUsageMeterExport';
-import { TenantAuditEventEntity } from '@/server/api/tenancy/domain/entities/tenant-audit-event.entity';
+import { MarketplaceModule } from '@/server/api/marketplace/marketplace.module';
 import { TenantEntity } from '@/server/api/tenancy/domain/entities/tenant.entity';
+import { TenantAuditEventEntity } from '@/server/api/tenancy/domain/entities/tenant-audit-event.entity';
 import { TenantInviteEntity } from '@/server/api/tenancy/domain/entities/tenant-invite.entity';
 import { TenantMemberEntity } from '@/server/api/tenancy/domain/entities/tenant-member.entity';
-import { TypeOrmBillingRepository } from '@/server/api/billing/outbound/adapters/typeorm-billing.repository';
 import { TypeOrmTenantRepository } from '@/server/api/tenancy/outbound/adapters/typeorm-tenant.repository';
-import { MarketplaceModule } from '@/server/api/marketplace/marketplace.module';
-import { ApiAccessTokenService } from '@/server/api/auth/domain/services/api-access-token.service';
 
 const adminUrl = process.env.DATABASE_URL;
 const suite = adminUrl ? describe : describe.skip;
-const migrationsBeforeMeter = [InitialApiSchema1730000000000, CloudAutomationSchema1730000001000, CloudExecutionSchema1730000001100, CloudTenancyBilling1730000001200, PaidMarketplaceSchema1730000001300, CloudIntegrityAndCallbacks1730000001400];
-const entities = [BillingCustomerEntity, BillingEventEntity, BillingPlanEntity, BillingSubscriptionEntity, QuotaReservationEntity, UsageEventEntity, UsageMeterExportEntity, TenantEntity, TenantMemberEntity, TenantInviteEntity, TenantAuditEventEntity];
+const migrationsBeforeMeter = [
+  InitialApiSchema1730000000000,
+  CloudAutomationSchema1730000001000,
+  CloudExecutionSchema1730000001100,
+  CloudTenancyBilling1730000001200,
+  PaidMarketplaceSchema1730000001300,
+  CloudIntegrityAndCallbacks1730000001400,
+];
+const entities = [
+  BillingCustomerEntity,
+  BillingEventEntity,
+  BillingPlanEntity,
+  BillingSubscriptionEntity,
+  QuotaReservationEntity,
+  UsageEventEntity,
+  UsageMeterExportEntity,
+  TenantEntity,
+  TenantMemberEntity,
+  TenantInviteEntity,
+  TenantAuditEventEntity,
+];
 
 suite('PostgreSQL tenancy and billing contracts', () => {
   const databaseName = `lilka_e01e02_${randomUUID().replaceAll('-', '')}`;
@@ -66,7 +85,13 @@ suite('PostgreSQL tenancy and billing contracts', () => {
     expect((await db.runMigrations()).map((migration) => migration.name)).toEqual(migrationsBeforeMeter.map((migration) => migration.name));
     expect((await db.query(`SELECT to_regclass('public.billing_usage_meter_export') AS name`))[0].name).toBeNull();
     await db.destroy();
-    db = new DataSource({ type: 'postgres', url: testDatabaseUrl, ssl: false, entities, migrations: [...migrationsBeforeMeter, BillingUsageMeterExport1730000001500] });
+    db = new DataSource({
+      type: 'postgres',
+      url: testDatabaseUrl,
+      ssl: false,
+      entities,
+      migrations: [...migrationsBeforeMeter, BillingUsageMeterExport1730000001500],
+    });
     await db.initialize();
     expect((await db.runMigrations()).map((migration) => migration.name)).toEqual(['BillingUsageMeterExport1730000001500']);
     expect((await db.query(`SELECT to_regclass('public.billing_usage_meter_export') AS name`))[0].name).toBe('billing_usage_meter_export');
@@ -77,11 +102,22 @@ suite('PostgreSQL tenancy and billing contracts', () => {
   });
 
   test('serializes concurrent quota reservations per tenant', async () => {
-    const userId = randomUUID(); const tenantId = randomUUID();
-    await db.query(`INSERT INTO marketplace_user_entity (id,"auth0Id","displayName",email) VALUES ($1,$2,'Quota','quota@test.invalid')`, [userId, `quota-${userId}`]);
-    await db.query(`INSERT INTO api_tenant (id,slug,name,type,"personalOwnerId") VALUES ($1,$2,'Quota','personal',$3)`, [tenantId, `quota-${tenantId}`, userId]);
+    const userId = randomUUID();
+    const tenantId = randomUUID();
+    await db.query(`INSERT INTO marketplace_user_entity (id,"auth0Id","displayName",email) VALUES ($1,$2,'Quota','quota@test.invalid')`, [
+      userId,
+      `quota-${userId}`,
+    ]);
+    await db.query(`INSERT INTO api_tenant (id,slug,name,type,"personalOwnerId") VALUES ($1,$2,'Quota','personal',$3)`, [
+      tenantId,
+      `quota-${tenantId}`,
+      userId,
+    ]);
     const repository = new TypeOrmBillingRepository(db.getRepository(BillingCustomerEntity), db.getRepository(BillingPlanEntity), db);
-    const results = await Promise.allSettled([repository.reserveRun(tenantId, `run-${randomUUID()}`, 1, 60_000), repository.reserveRun(tenantId, `run-${randomUUID()}`, 1, 60_000)]);
+    const results = await Promise.allSettled([
+      repository.reserveRun(tenantId, `run-${randomUUID()}`, 1, 60_000),
+      repository.reserveRun(tenantId, `run-${randomUUID()}`, 1, 60_000),
+    ]);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
     const triggerResults = await Promise.allSettled([
@@ -93,9 +129,23 @@ suite('PostgreSQL tenancy and billing contracts', () => {
   });
 
   test('concurrent owner demotions cannot leave a tenant without an owner', async () => {
-    const userA = randomUUID(); const userB = randomUUID(); const tenantId = randomUUID();
-    for (const [id, suffix] of [[userA, 'a'], [userB, 'b']] as const) await db.query(`INSERT INTO marketplace_user_entity (id,"auth0Id","displayName",email) VALUES ($1,$2,'Owner',$3)`, [id, `owner-${id}`, `${suffix}@test.invalid`]);
-    await db.query(`INSERT INTO api_tenant (id,slug,name,type,"personalOwnerId") VALUES ($1,$2,'Owners','personal',$3)`, [tenantId, `owners-${tenantId}`, userA]);
+    const userA = randomUUID();
+    const userB = randomUUID();
+    const tenantId = randomUUID();
+    for (const [id, suffix] of [
+      [userA, 'a'],
+      [userB, 'b'],
+    ] as const)
+      await db.query(`INSERT INTO marketplace_user_entity (id,"auth0Id","displayName",email) VALUES ($1,$2,'Owner',$3)`, [
+        id,
+        `owner-${id}`,
+        `${suffix}@test.invalid`,
+      ]);
+    await db.query(`INSERT INTO api_tenant (id,slug,name,type,"personalOwnerId") VALUES ($1,$2,'Owners','personal',$3)`, [
+      tenantId,
+      `owners-${tenantId}`,
+      userA,
+    ]);
     await db.query(`INSERT INTO api_tenant_member ("tenantId","userId",role) VALUES ($1,$2,'owner'),($1,$3,'owner')`, [tenantId, userA, userB]);
     const repository = new TypeOrmTenantRepository(db.getRepository(TenantEntity), db.getRepository(TenantMemberEntity), db);
     const results = await Promise.allSettled([repository.setRole(tenantId, userA, userA, 'admin'), repository.setRole(tenantId, userB, userB, 'admin')]);
@@ -109,15 +159,33 @@ suite('PostgreSQL tenancy and billing contracts', () => {
     process.env.API_JWT_SECRET = 'postgres-http-test-secret-at-least-32-characters';
     process.env.CLOUD_BACKGROUND_JOBS_ENABLED = 'false';
     const moduleRef = await Test.createTestingModule({
-      imports: [TypeOrmModule.forRoot({ type: 'postgres', url: testDatabaseUrl, ssl: false, autoLoadEntities: true, synchronize: false }), LoggerModule.forRoot({ pinoHttp: { redact: { paths: ['req.headers.authorization'], censor: '[REDACTED]' } } }), MarketplaceModule],
+      imports: [
+        TypeOrmModule.forRoot({ type: 'postgres', url: testDatabaseUrl, ssl: false, autoLoadEntities: true, synchronize: false }),
+        LoggerModule.forRoot({ pinoHttp: { redact: { paths: ['req.headers.authorization'], censor: '[REDACTED]' } } }),
+        MarketplaceModule,
+      ],
     }).compile();
     const httpApp = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     await httpApp.listen(0, '127.0.0.1');
     try {
-      const userA = randomUUID(); const userB = randomUUID(); const tenantA = randomUUID(); const tenantB = randomUUID();
-      for (const [userId, tenantId, suffix] of [[userA, tenantA, 'a'], [userB, tenantB, 'b']] as const) {
-        await db.query(`INSERT INTO marketplace_user_entity (id,"auth0Id","displayName",email) VALUES ($1,$2,'HTTP',$3)`, [userId, `http-${suffix}`, `http-${suffix}@test.invalid`]);
-        await db.query(`INSERT INTO api_tenant (id,slug,name,type,"personalOwnerId") VALUES ($1,$2,'HTTP','personal',$3)`, [tenantId, `http-${tenantId}`, userId]);
+      const userA = randomUUID();
+      const userB = randomUUID();
+      const tenantA = randomUUID();
+      const tenantB = randomUUID();
+      for (const [userId, tenantId, suffix] of [
+        [userA, tenantA, 'a'],
+        [userB, tenantB, 'b'],
+      ] as const) {
+        await db.query(`INSERT INTO marketplace_user_entity (id,"auth0Id","displayName",email) VALUES ($1,$2,'HTTP',$3)`, [
+          userId,
+          `http-${suffix}`,
+          `http-${suffix}@test.invalid`,
+        ]);
+        await db.query(`INSERT INTO api_tenant (id,slug,name,type,"personalOwnerId") VALUES ($1,$2,'HTTP','personal',$3)`, [
+          tenantId,
+          `http-${tenantId}`,
+          userId,
+        ]);
         await db.query(`INSERT INTO api_tenant_member ("tenantId","userId",role) VALUES ($1,$2,'owner')`, [tenantId, userId]);
       }
       const token = await moduleRef.get(ApiAccessTokenService).signAccessToken({ sub: 'http-a', name: 'HTTP', email: 'http-a@test.invalid' });
@@ -126,7 +194,7 @@ suite('PostgreSQL tenancy and billing contracts', () => {
       expect((await fetch(url)).status).toBe(401);
       const own = await fetch(url, { headers: { Authorization: `Bearer ${token}`, 'X-Lilka-Tenant-Id': tenantA } });
       expect(own.status).toBe(200);
-      expect((await own.json() as { entitlement: { plan: string } }).entitlement.plan).toBe('free');
+      expect(((await own.json()) as { entitlement: { plan: string } }).entitlement.plan).toBe('free');
       expect((await fetch(url, { headers: { Authorization: `Bearer ${token}`, 'X-Lilka-Tenant-Id': tenantB } })).status).toBe(403);
       expect((await fetch(url, { headers: { Authorization: `Bearer ${token}`, 'X-Lilka-Tenant-Id': randomUUID() } })).status).toBe(404);
 
@@ -139,10 +207,18 @@ suite('PostgreSQL tenancy and billing contracts', () => {
       const listingResponse = await fetch(`http://127.0.0.1:${address.port}/v1/marketplace/listings`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'X-Lilka-Tenant-Id': tenantA, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ artifactRef: `payload-override-${randomUUID()}`, version: '1.0.0', digest: 'a'.repeat(64), priceMinor: 0, currency: 'USD', licenseCode: 'MIT', sellerTenantId: tenantB }),
+        body: JSON.stringify({
+          artifactRef: `payload-override-${randomUUID()}`,
+          version: '1.0.0',
+          digest: 'a'.repeat(64),
+          priceMinor: 0,
+          currency: 'USD',
+          licenseCode: 'MIT',
+          sellerTenantId: tenantB,
+        }),
       });
       expect(listingResponse.status).toBe(201);
-      const listing = await listingResponse.json() as { id: string; sellerTenantId: string };
+      const listing = (await listingResponse.json()) as { id: string; sellerTenantId: string };
       expect(listing.sellerTenantId).toBe(tenantA);
       expect((await db.query(`SELECT "sellerTenantId" FROM marketplace_listing_version WHERE id=$1`, [listing.id]))[0].sellerTenantId).toBe(tenantA);
 
@@ -150,8 +226,10 @@ suite('PostgreSQL tenancy and billing contracts', () => {
       await expect(db.query(`DELETE FROM marketplace_user_entity WHERE id=$1`, [userA])).rejects.toThrow();
     } finally {
       await httpApp.close();
-      if (previousSecret === undefined) delete process.env.API_JWT_SECRET; else process.env.API_JWT_SECRET = previousSecret;
-      if (previousJobs === undefined) delete process.env.CLOUD_BACKGROUND_JOBS_ENABLED; else process.env.CLOUD_BACKGROUND_JOBS_ENABLED = previousJobs;
+      if (previousSecret === undefined) delete process.env.API_JWT_SECRET;
+      else process.env.API_JWT_SECRET = previousSecret;
+      if (previousJobs === undefined) delete process.env.CLOUD_BACKGROUND_JOBS_ENABLED;
+      else process.env.CLOUD_BACKGROUND_JOBS_ENABLED = previousJobs;
     }
   });
 });

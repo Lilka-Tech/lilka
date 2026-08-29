@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
@@ -22,41 +22,30 @@ function readPackageJson(): Record<string, unknown> {
 }
 
 function readElectronBuilderYml(): string {
-  return readFileSync(resolve(projectRoot, 'electron-builder.yml'), 'utf-8');
+  return readFileSync(resolve(projectRoot, 'src/infrastructure/repo/electron-builder.yml'), 'utf-8');
 }
 
 describe('package.json Electron scripts', () => {
   const pkg = readPackageJson();
   const scripts = pkg.scripts as Record<string, string>;
 
-  it('contains a start:electron:dev script with ELECTRON=true and wait-for-dev-server', () => {
-    expect(scripts['start:electron:dev']).toBeDefined();
-    expect(scripts['start:electron:dev']).toContain('ELECTRON=true');
-    expect(scripts['start:electron:dev']).toContain('wait-for-dev-server');
+  it('start:dev launches Electron after waiting for the local server', () => {
+    expect(scripts['start:dev']).toContain('ELECTRON=true');
+    expect(scripts['start:dev']).toContain('wait-for-dev-server');
   });
 
-  it('start:dev uses the Electron dev path', () => {
-    expect(scripts['start:dev']).toContain('start:electron:dev');
-    expect(scripts['start:dev']).not.toContain('start:client:dev');
+  it('uses an explicit production profile for the remote API', () => {
+    expect(scripts['start:prd']).toContain('--mode production');
+    expect(scripts['start:stg']).toBeUndefined();
   });
 
-  it('electron:dev is an alias for start:electron:dev', () => {
-    expect(scripts['electron:dev']).toBeDefined();
-    expect(scripts['electron:dev']).toBe('bun run start:electron:dev');
-  });
-
-  it('contains an electron:build script', () => {
-    expect(scripts['electron:build']).toBeDefined();
-    expect(typeof scripts['electron:build']).toBe('string');
-  });
-
-  it('contains an electron:pack script', () => {
-    expect(scripts['electron:pack']).toBeDefined();
-    expect(typeof scripts['electron:pack']).toBe('string');
+  it('contains a build:electron script', () => {
+    expect(scripts['build:electron']).toBeDefined();
+    expect(typeof scripts['build:electron']).toBe('string');
   });
 
   it('no Electron script references npm, yarn, or pnpm', () => {
-    const electronScriptKeys = Object.keys(scripts).filter((key) => key.startsWith('electron:'));
+    const electronScriptKeys = ['start:dev', 'start:prd', 'build:electron'];
 
     expect(electronScriptKeys.length).toBeGreaterThan(0);
 
@@ -69,7 +58,7 @@ describe('package.json Electron scripts', () => {
   });
 });
 
-describe('electron-builder.yml configuration', () => {
+describe('Electron builder configuration', () => {
   const yml = readElectronBuilderYml();
 
   it('contains the correct appId', () => {
@@ -83,5 +72,26 @@ describe('electron-builder.yml configuration', () => {
   it('contains macOS audio capture usage descriptions', () => {
     expect(yml).toMatch(/NSAudioCaptureUsageDescription:/);
     expect(yml).toMatch(/NSMicrophoneUsageDescription:/);
+  });
+
+  it('uses committed Lilka icons for every desktop platform', () => {
+    expect(yml).toMatch(/^mac:\n\s+icon:\s*src\/assets\/packaging\/icon\.icns$/m);
+    expect(yml).toMatch(/^win:\n\s+icon:\s*src\/assets\/packaging\/icon\.ico$/m);
+    expect(yml).toMatch(/^linux:\n\s+icon:\s*src\/assets\/packaging\/icons$/m);
+    expect(existsSync(resolve(projectRoot, 'src/assets/packaging/icon.png'))).toBe(true);
+    expect(existsSync(resolve(projectRoot, 'src/assets/packaging/icon.icns'))).toBe(true);
+    expect(existsSync(resolve(projectRoot, 'src/assets/packaging/icon.ico'))).toBe(true);
+  });
+
+  it('requires hardened runtime and notarization for macOS releases', () => {
+    expect(yml).toMatch(/^\s+hardenedRuntime:\s*true$/m);
+    expect(yml).toMatch(/^\s+notarize:\s*true$/m);
+  });
+
+  it('publishes update metadata to the public Lilka release repository', () => {
+    expect(yml).toMatch(/^publish:$/m);
+    expect(yml).toMatch(/^\s+provider:\s*github$/m);
+    expect(yml).toMatch(/^\s+owner:\s*Lilka-Tech$/m);
+    expect(yml).toMatch(/^\s+repo:\s*lilka-releases$/m);
   });
 });

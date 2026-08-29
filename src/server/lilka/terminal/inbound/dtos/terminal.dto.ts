@@ -4,8 +4,11 @@ import { DEFAULT_TERMINAL_SESSION_POLICY } from '../../domain/policies/terminal-
 export const CreateTerminalInput = z.object({
   cols: z.number().int().min(1).default(80),
   rows: z.number().int().min(1).default(24),
-  cwd: z.string().trim().min(1),
-});
+  cwd: z.string().trim().min(1).optional(),
+  projectId: z.string().uuid().optional(),
+  tigRootId: z.string().min(1).optional(),
+  initialRelativePath: z.string().trim().optional(),
+}).refine((input) => Boolean(input.projectId || input.cwd), { message: 'projectId or cwd is required' });
 
 export const TerminalWriteInput = z.object({
   sessionId: z.uuid(),
@@ -30,6 +33,11 @@ export const TerminalSessionResponseSchema = z.object({
   rows: z.number(),
   cwd: z.string(),
   createdAt: z.date(),
+  projectId: z.string().nullable().optional(),
+  tigRootId: z.string().nullable().optional(),
+  scopeId: z.string().nullable().optional(),
+  workspacePath: z.string().nullable().optional(),
+  integrationStatus: z.enum(['active', 'integrated', 'conflicted', 'failed']).optional(),
 });
 
 export const TerminalSessionListResponseSchema = TerminalSessionResponseSchema.array();

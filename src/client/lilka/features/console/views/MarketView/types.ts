@@ -26,6 +26,8 @@ export type MarketItem = ListingSummary & {
   appearanceIconThemeId?: string;
   appearanceMarketplaceId?: string;
   agencyCatalogId?: string;
+  marketplaceCatalogId?: string;
+  marketplaceCatalogVersion?: string;
   skillCatalogRef?: string;
   sourceLabel?: string;
   installed?: boolean;

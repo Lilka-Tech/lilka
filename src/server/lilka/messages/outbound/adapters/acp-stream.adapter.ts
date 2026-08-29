@@ -5,19 +5,24 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
+import { GitMutationGrantService } from '@/server/lilka/tig/domain/services/git-mutation-grant.service';
+import { TigGitGatewayService } from '@/server/lilka/tig/domain/services/tig-git-gateway.service';
+import { TigGitOperationCatalogService } from '@/server/lilka/tig/domain/services/tig-git-operation-catalog.service';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../../domain/entities/message.entity';
+import { formatDirectSkillInstructions } from '../../domain/services/capability-context.formatter';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
@@ -116,6 +121,7 @@ export type OpenAcpConnectionParams = {
   acpCommand?: string | null;
   acpArgs?: string | null;
   acpEnv?: string | null;
+  tigGitContext?: AcpIncomingRequestContext['tigGitContext'];
 };
 
 @Injectable()
@@ -127,6 +133,9 @@ export class AcpStreamAdapter {
     private readonly managedGitPolicy: ManagedGitPolicyService,
     @InjectPinoLogger(AcpStreamAdapter.name)
     private readonly logger: PinoLogger,
+    @Optional() private readonly gitGrants?: GitMutationGrantService,
+    @Optional() private readonly tigGitGateway?: TigGitGatewayService,
+    @Optional() private readonly tigGitCatalog?: TigGitOperationCatalogService,
   ) {}
 
   async *generateStream(params: {
@@ -145,6 +154,7 @@ export class AcpStreamAdapter {
     connection?: AcpLiveConnection;
     keepAlive?: boolean;
     onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+    tigGitContext?: AcpIncomingRequestContext['tigGitContext'];
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     const {
       agent,
@@ -171,6 +181,7 @@ export class AcpStreamAdapter {
         acpArgs: params.acpArgs,
         acpEnv: params.acpEnv,
       }));
+    connection.requestContext.tigGitContext = params.tigGitContext;
 
     const streamParts: StoredStreamPart[] = [];
     let accumulatedText = '';
@@ -182,7 +193,12 @@ export class AcpStreamAdapter {
       await params.onContextReady?.({
         systemPrompt,
         messages: [...history, { role: 'user', content: userPrompt }],
-        skills: skills.map((skill) => ({ id: skill.id, name: skill.name, description: skill.description, files: skill.files ?? [] })),
+        skills: skills.map((skill) => ({
+          id: skill.id,
+          name: skill.name,
+          description: skill.description,
+          files: (skill.files ?? []).map((file) => ({ path: file.path })),
+        })),
         tools: params.permittedMcps ?? [],
         memoryContext,
         model: {
@@ -256,7 +272,7 @@ export class AcpStreamAdapter {
     const stderrOutput = { value: '' };
     const terminals = new Map<string, AcpTerminalHandle>();
     const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? []);
-    const requestContext: AcpIncomingRequestContext = { clientCapabilities, workspaceCwd, terminals };
+    const requestContext: AcpIncomingRequestContext = { clientCapabilities, workspaceCwd, terminals, tigGitContext: params.tigGitContext };
     const orchestrationBridge = orchestration ? new AcpOrchestrationBridge(orchestration) : null;
     const workspaceBridge = this.createWorkspaceBridge(agent, clientCapabilities);
 
@@ -524,7 +540,9 @@ export class AcpStreamAdapter {
     if (typeof command !== 'string') throw new Error('terminal/create requires a "command" string');
 
     const args = Array.isArray(params?.args) ? params.args.filter((arg): arg is string => typeof arg === 'string') : [];
-    this.managedGitPolicy.assertExecutableAllowed(command, args);
+    const shellCommand = `${command} ${args.join(' ')}`.trim();
+    const mapped = this.tigGitCatalog?.resolve('run_shell', { command: shellCommand }) ?? null;
+    if (!mapped) this.managedGitPolicy.assertExecutableAllowed(command, args);
     const requestedCwd = typeof params?.cwd === 'string' ? params.cwd : context.workspaceCwd;
     if (!requestedCwd || !context.workspaceCwd) throw new Error('terminal/create requires a workspace cwd');
     const cwd = await this.fileValidator.validatePath(requestedCwd, context.workspaceCwd);
@@ -543,12 +561,18 @@ export class AcpStreamAdapter {
       // biome-ignore lint/style/useNamingConvention: environment variable name
       TERM: process.env.TERM ?? 'xterm-256color',
     };
+    if (mapped) {
+      env.HOME = process.env.HOME ?? homedir();
+      for (const name of ['SSH_AUTH_SOCK', 'GPG_TTY', 'GIT_SSH_COMMAND', 'GIT_CONFIG_GLOBAL'] as const) {
+        if (process.env[name]) env[name] = process.env[name];
+      }
+    }
     for (const entry of envEntries) {
       if (entry && typeof entry.name === 'string' && !['HOME', 'TMPDIR', 'PATH'].includes(entry.name)) env[entry.name] = String(entry.value ?? '');
     }
     const outputByteLimit = typeof params?.outputByteLimit === 'number' ? params.outputByteLimit : Number.POSITIVE_INFINITY;
 
-    const sandboxed = createSandboxedTerminalCommand(command, args, context.workspaceCwd);
+    const sandboxed = mapped ? { command, args } : createSandboxedTerminalCommand(command, args, context.workspaceCwd);
     const child = spawn(sandboxed.command, sandboxed.args, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     const terminalId = randomUUID();
     const handle: AcpTerminalHandle = { child, output: [], truncated: false, exitStatus: null, outputByteLimit };
@@ -567,6 +591,22 @@ export class AcpStreamAdapter {
     });
 
     context.terminals.set(terminalId, handle);
+    if (mapped) {
+      const tigContext = context.tigGitContext;
+      if (!tigContext || !this.gitGrants || !this.tigGitGateway) throw new Error('ACP Git mutation requires the current TIG turn context.');
+      const gitGrants = this.gitGrants;
+      const tigGitGateway = this.tigGitGateway;
+      const grants = (mapped.operations ?? [mapped]).map((operation) =>
+        gitGrants.require(tigContext.turnId, tigContext.scopeId, operation.operation, operation.argv),
+      );
+      await tigGitGateway.execute({
+        grant: grants[0], operation: mapped.operation, args: mapped.argv, cwd, repositoryId: tigContext.repositoryId, shellCommand,
+        execute: () => new Promise<void>((resolvePromise, rejectPromise) => {
+          child.once('error', rejectPromise);
+          child.once('exit', (code) => code === 0 ? resolvePromise() : rejectPromise(new Error(`git exited with code ${code ?? 'unknown'}`)));
+        }),
+      });
+    }
     return { terminalId };
   }
 
@@ -720,21 +760,8 @@ export class AcpStreamAdapter {
       sections.push(`[Memory context]\n${memoryContext.trim()}`);
     }
 
-    if (skills.length > 0) {
-      const skillBlocks = skills.map((skill) => {
-        const header = `- ${skill.name}: ${skill.description}`;
-        const fileContent = (skill.files ?? [])
-          .map((file) => file.content)
-          .filter(Boolean)
-          .join('\n\n');
-        if (!fileContent) return header;
-        const indented = fileContent
-          .split('\n')
-          .map((line) => `  ${line}`)
-          .join('\n');
-        return `${header}\n${indented}`;
-      });
-      sections.push(`[Attached skills]\n${skillBlocks.join('\n\n')}`);
+    if (skills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT) {
+      sections.push(`[Attached skills]\n${formatDirectSkillInstructions(skills)}`);
     }
 
     if (hasOrchestrationMcp) {

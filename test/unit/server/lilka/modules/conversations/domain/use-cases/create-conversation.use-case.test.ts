@@ -15,13 +15,14 @@ describe('CreateConversationUseCase', () => {
         kind: data.kind,
         surface: data.surface,
         projectId: data.projectId,
+        tigRootId: data.tigRootId,
         messages: [],
         pinned: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       }),
     };
-    const useCase = new CreateConversationUseCase(makeLogger(), repository as any);
+    const useCase = new CreateConversationUseCase(makeLogger(), repository as any, { ensurePrincipal: async () => ({ id: 'tig-principal' }) } as any);
 
     const conversation = await useCase.execute({
       title: 'Projeto',
@@ -31,5 +32,6 @@ describe('CreateConversationUseCase', () => {
     });
 
     expect(conversation.projectId).toBe(projectId);
+    expect((conversation as any).tigRootId).toBe('tig-principal');
   });
 });

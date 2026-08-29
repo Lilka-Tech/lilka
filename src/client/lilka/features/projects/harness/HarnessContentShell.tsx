@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import styles from './HarnessEditorial.module.css';
 import { HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 
 const shellStyle: CSSProperties = {
@@ -13,7 +14,7 @@ const shellStyle: CSSProperties = {
   background: 'var(--lk-bg-2)',
 };
 
-const breadcrumbStyle: CSSProperties = {
+const _breadcrumbStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 4,
@@ -108,30 +109,57 @@ export interface HarnessContentShellProps {
   headerActions?: ReactNode;
   flush?: boolean;
   children: ReactNode;
+  sectionOptions?: HarnessSectionDef[];
+  onSectionSelect?: (section: HarnessSectionDef) => void;
 }
 
-export function HarnessContentShell({ section, category, description, headerActions, flush, children }: HarnessContentShellProps) {
+export function HarnessContentShell({
+  section,
+  category,
+  description,
+  headerActions,
+  flush,
+  children,
+  sectionOptions = [],
+  onSectionSelect,
+}: HarnessContentShellProps) {
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === category);
 
   return (
-    <div style={shellStyle}>
-      {/* Breadcrumb */}
-      <nav style={breadcrumbStyle} aria-label="Breadcrumb">
-        <span>Harness</span>
-        <span style={breadcrumbSepStyle}>›</span>
-        <span>{categoryConfig?.label ?? category}</span>
-        <span style={breadcrumbSepStyle}>›</span>
-        <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{section.label}</span>
-      </nav>
-
-      {/* Header */}
-      <header style={headerStyle}>
+    <div style={shellStyle} className={styles.shell}>
+      <header style={{ ...headerStyle, padding: undefined, background: undefined }} className={styles.header}>
         <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+          <nav className={styles.context} aria-label="Breadcrumb">
+            <span>Harness</span>
+            <span style={breadcrumbSepStyle}>›</span>
+            <span>{categoryConfig?.label ?? category}</span>
+            <span style={breadcrumbSepStyle}>›</span>
+            <span>{section.label}</span>
+          </nav>
           <div style={headerLeftStyle}>
             <Icon name={section.icon as IconName} size="md" style={{ flexShrink: 0, color: 'var(--lk-fg-2)' }} />
-            <h1 style={headerNameStyle}>{section.label}</h1>
+            <h1 style={{ ...headerNameStyle, fontSize: undefined }} className={styles.title}>
+              {section.label}
+            </h1>
           </div>
           {description && <p style={headerDescStyle}>{description}</p>}
+          {sectionOptions.length > 1 && onSectionSelect ? (
+            <select
+              className={styles.mobileSectionSelect}
+              value={section.id}
+              onChange={(event) => {
+                const target = sectionOptions.find((option) => option.id === event.target.value);
+                if (target) onSectionSelect(target);
+              }}
+              aria-label={`Selecionar seção de ${categoryConfig?.label ?? category}`}
+            >
+              {sectionOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
         </div>
         {headerActions && <div style={headerRightStyle}>{headerActions}</div>}
       </header>
@@ -142,8 +170,10 @@ export function HarnessContentShell({ section, category, description, headerActi
           {children}
         </main>
       ) : (
-        <main style={contentStyle} aria-label={`Conteúdo: ${section.label}`}>
-          <div style={contentInnerStyle}>{children}</div>
+        <main style={{ ...contentStyle, padding: undefined }} className={styles.content} aria-label={`Conteúdo: ${section.label}`}>
+          <div style={{ ...contentInnerStyle, maxWidth: undefined }} className={styles.contentInner}>
+            {children}
+          </div>
         </main>
       )}
     </div>

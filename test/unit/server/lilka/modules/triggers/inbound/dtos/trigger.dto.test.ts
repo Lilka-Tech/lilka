@@ -22,6 +22,15 @@ describe('Trigger DTOs', () => {
     expect(result.success).toBe(true);
   });
 
+  it('validates an agent-response-complete event trigger', () => {
+    const result = CreateTriggerSchema.safeParse({
+      projectId: '550e8400-e29b-41d4-a716-446655440001',
+      type: 'agent-response-complete',
+      agencyId: '550e8400-e29b-41d4-a716-446655440000',
+    });
+    expect(result.success).toBe(true);
+  });
+
   it('validates UpdateTriggerSchema', () => {
     const result = UpdateTriggerSchema.safeParse({
       projectId: '550e8400-e29b-41d4-a716-446655440001',

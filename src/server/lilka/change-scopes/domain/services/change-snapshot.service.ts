@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { DiffParserService } from '@/server/lilka/conversation-changes/domain/services/diff-parser.service';
-import { WorkspaceGitService } from '@/server/lilka/workspace-lineages/domain/services/workspace-git.service';
+import { TigWorkspaceGitReaderService } from '@/server/lilka/tig/domain/services/tig-workspace-git-reader.service';
 import { ChangeScopeEntity } from '../entities/change-scope.entity';
 import type { ChangeScopeRepositoryEntity } from '../entities/change-scope-repository.entity';
 import { ChangeSnapshotEntity } from '../entities/change-snapshot.entity';
@@ -23,7 +23,7 @@ export class ChangeSnapshotService {
     private readonly scopes: ChangeScopeRepository,
     private readonly scopeRepositories: ChangeScopeRepositoryRepository,
     private readonly snapshots: ChangeSnapshotRepository,
-    private readonly git: WorkspaceGitService,
+    private readonly git: TigWorkspaceGitReaderService,
     private readonly diffParser: DiffParserService,
     private readonly events: ChangeScopeEventService,
     @Optional() private readonly hashManifest?: HashManifestService,

@@ -2,6 +2,9 @@ import { Injectable, Optional } from '@nestjs/common';
 import { jsonSchema, tool } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
+import { GitMutationGrantService } from '@/server/lilka/tig/domain/services/git-mutation-grant.service';
+import { TigGitGatewayService } from '@/server/lilka/tig/domain/services/tig-git-gateway.service';
+import { TigGitOperationCatalogService } from '@/server/lilka/tig/domain/services/tig-git-operation-catalog.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
@@ -30,6 +33,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly managedGitPolicy?: ManagedGitPolicyService,
+    @Optional() private readonly gitGrants?: GitMutationGrantService,
+    @Optional() private readonly tigGitGateway?: TigGitGatewayService,
+    @Optional() private readonly tigGitCatalog?: TigGitOperationCatalogService,
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -286,8 +292,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           : isWorkspaceTool
             ? async (input: unknown, signal?: AbortSignal) => {
                 const args = this.toToolInput(input);
-                this.managedGitPolicy?.assertToolAllowed(definition.name);
-
                 if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
                   return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
                 }
@@ -319,13 +323,13 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   args.conversationId = options.conversationId;
                 }
 
-                return this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal);
+                return this.executeWithTigGit(definition.name, args, options, () =>
+                  this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal),
+                );
               }
             : definition.execute
               ? async (input: unknown, signal?: AbortSignal) => {
                   const args = this.toToolInput(input);
-                  this.managedGitPolicy?.assertToolAllowed(definition.name);
-
                   if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
                     return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
                   }
@@ -357,7 +361,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     args.conversationId = options.conversationId;
                   }
                   try {
-                    return await definition.execute?.(args, signal ?? abortSignal);
+                    return await this.executeWithTigGit(definition.name, args, options, () => definition.execute!(args, signal ?? abortSignal));
                   } catch (error) {
                     return this.toToolFailure(definition.name, error);
                   }
@@ -397,6 +401,31 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       groupId: null,
       groupName: null,
     }));
+  }
+
+  private async executeWithTigGit<T>(name: string, args: Record<string, unknown>, options: ToolSetBuildOptions | undefined, execute: () => Promise<T>): Promise<T> {
+    const mapped = this.tigGitCatalog?.resolve(name, args) ?? null;
+    if (!mapped) return execute();
+    const context = options?.tigGitContext;
+    if (!context || !this.gitGrants || !this.tigGitGateway) {
+      this.managedGitPolicy?.assertToolAllowed(name);
+      return execute();
+    }
+    const cwd = typeof args.cwd === 'string' ? args.cwd : options?.workspaceCwd;
+    if (!cwd) throw new Error('A operação Git requer a sessão TIG como cwd.');
+    const grants = (mapped.operations ?? [mapped]).map((operation) =>
+      this.gitGrants!.require(context.turnId, context.scopeId, operation.operation, operation.argv),
+    );
+    const grant = grants[0];
+    return this.tigGitGateway.execute({
+      grant,
+      operation: mapped.operation,
+      args: mapped.argv,
+      cwd,
+      repositoryId: context.repositoryId,
+      shellCommand: mapped.shellCommand,
+      execute,
+    });
   }
 
   private requiresSkillRef(name: string): boolean {

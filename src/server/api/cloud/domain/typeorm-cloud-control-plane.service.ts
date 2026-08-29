@@ -2,9 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { QuotaService } from '@/server/api/billing/domain/services/quota.service';
-import { MarketplaceService } from '@/server/api/marketplace/domain/services/marketplace.service';
 import { CLOUD_JOB_SCHEMA_VERSION } from '@/server/shared/cloud/cloud-job.contract';
+import { CloudMarketplaceAccessContract, CloudQuotaReservationContract } from './contracts/cloud-commerce.contract';
 import {
   CloudArtifactEntity,
   CloudDeploymentEntity,
@@ -21,8 +20,8 @@ import { CloudKillSwitchService } from './services/cloud-kill-switch.service';
 export class TypeOrmCloudControlPlaneService {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly quota: QuotaService,
-    private readonly marketplace: MarketplaceService,
+    private readonly quota: CloudQuotaReservationContract,
+    private readonly marketplace: CloudMarketplaceAccessContract,
     @InjectRepository(CloudArtifactEntity) private readonly artifacts: Repository<CloudArtifactEntity>,
     @InjectRepository(CloudDeploymentEntity) private readonly deployments: Repository<CloudDeploymentEntity>,
     @InjectRepository(CloudDeploymentRevisionEntity) private readonly revisions: Repository<CloudDeploymentRevisionEntity>,

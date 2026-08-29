@@ -3,7 +3,6 @@ import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { CurrentApiUserContract } from '@/server/api/users/domain/contracts/current-api-user.contract';
 import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
-import { AppearanceSourceContract } from '../../domain/contracts/appearance-source.contract';
 import { BrowseAppearanceCatalogUseCase } from '../../domain/use-cases/browse-appearance-catalog.use-case';
 import { GetAppearanceIconUseCase } from '../../domain/use-cases/get-appearance-icon.use-case';
 import { GetAppearanceThemeUseCase } from '../../domain/use-cases/get-appearance-theme.use-case';
@@ -21,24 +20,6 @@ import {
   BrowseAppearanceInputSchema,
 } from '../dtos/appearance.dto';
 
-const BrowseThemeResultSchema = z.object({
-  ref: z.string(),
-  name: z.string(),
-  description: z.string(),
-  tokens: z.record(z.string(), z.string()),
-  editor: z.record(z.string(), z.unknown()).nullable(),
-  preview: z.record(z.string(), z.unknown()).nullable(),
-});
-
-const BrowseIconResultSchema = z.object({
-  ref: z.string(),
-  name: z.string(),
-  description: z.string(),
-  definition: z.record(z.string(), z.unknown()),
-  assets: z.record(z.string(), z.string()),
-  fallback: z.record(z.string(), z.unknown()).nullable(),
-});
-
 @Router()
 export class AppearanceRouter {
   constructor(
@@ -49,7 +30,6 @@ export class AppearanceRouter {
     private readonly getThemeUseCase: GetAppearanceThemeUseCase,
     private readonly publishIconUseCase: PublishAppearanceIconUseCase,
     private readonly getIconUseCase: GetAppearanceIconUseCase,
-    private readonly appearanceSource: AppearanceSourceContract,
     private readonly browseCatalogUseCase: BrowseAppearanceCatalogUseCase,
   ) {}
 
@@ -77,18 +57,6 @@ export class AppearanceRouter {
   async getIcon(@Input() marketplaceId: string) {
     this.logger.info(`Getting icon marketplaceId=${marketplaceId}`);
     return this.getIconUseCase.execute(marketplaceId);
-  }
-
-  @Query({ input: BrowseAppearanceInputSchema, output: BrowseThemeResultSchema.array() })
-  async browseThemes(@Input() input: BrowseAppearanceInput) {
-    this.logger.info(`Browsing themes query="${input.query}"`);
-    return this.appearanceSource.listThemes(input.query, input.limit);
-  }
-
-  @Query({ input: BrowseAppearanceInputSchema, output: BrowseIconResultSchema.array() })
-  async browseIcons(@Input() input: BrowseAppearanceInput) {
-    this.logger.info(`Browsing icons query="${input.query}"`);
-    return this.appearanceSource.listIcons(input.query, input.limit);
   }
 
   @Query({ input: BrowseAppearanceInputSchema, output: AppearanceCatalogListingOutputSchema.array() })

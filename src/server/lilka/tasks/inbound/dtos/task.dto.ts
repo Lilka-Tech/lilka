@@ -1,11 +1,6 @@
 import { z } from 'zod';
 import { TASK_COMMENT_AUTHOR_TYPES, TASK_COMMENT_TYPES } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
-import {
-  TaskRevisionExecutionStatus,
-  TaskRevisionReviewStatus,
-  WorkspaceLineageStatus,
-  WorkspaceStrategy,
-} from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import { WorkspaceStrategy } from '../../domain/enums/workspace-strategy.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../domain/dtos/task-execution.dto';
@@ -99,6 +94,7 @@ export namespace TaskDto {
     prAgentId: z.uuid().nullable().optional(),
     workspaceStrategy: WorkspaceStrategyEnum.optional(),
     workspaceRootId: z.uuid().nullable().optional(),
+    tigRootId: z.string().min(1).nullable().optional(),
   });
   export const UpdateInput = z.object({
     id: z.uuid(),
@@ -253,6 +249,7 @@ export namespace TaskDto {
       worktreeHeadSha: z.string().nullable().optional(),
       workspaceLineageId: z.string().nullable().optional(),
       workspaceRootId: z.string().nullable().optional(),
+      tigRootId: z.string().nullable().optional(),
       workspaceStrategy: WorkspaceStrategyEnum.nullable().optional(),
       workspaceBaseSha: z.string().nullable().optional(),
       parentRevisionId: z.string().nullable().optional(),
@@ -283,9 +280,6 @@ export namespace TaskDto {
       updatedAt: z.coerce.date().optional(),
     })
     .strict();
-  export const WorkspaceLineageStatusEnum = z.enum(WorkspaceLineageStatus);
-  export const TaskRevisionReviewStatusEnum = z.enum(TaskRevisionReviewStatus);
-  export const TaskRevisionExecutionStatusEnum = z.enum(TaskRevisionExecutionStatus);
   export const TaskExecutionTimeline = z
     .object({
       task: TaskResponse,

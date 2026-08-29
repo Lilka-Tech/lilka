@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { parseStoredEditorState } from '@/client/lilka/features/code/contexts/EditorContext';
+import { getEditorStateStorageKey, parseStoredEditorState } from '@/client/lilka/features/code/contexts/EditorContext';
 
 const openFiles = [
   { type: 'file' as const, path: '/project/first.ts', language: 'typescript', isDirty: true },
@@ -7,6 +7,13 @@ const openFiles = [
 ];
 
 describe('EditorContext persistence', () => {
+  it('isolates persisted tabs by project while keeping the global editor separate', () => {
+    expect(getEditorStateStorageKey()).toBe('lilka:code:editor');
+    expect(getEditorStateStorageKey('project-a')).toBe('lilka:code:editor:project:project-a');
+    expect(getEditorStateStorageKey('project-b')).toBe('lilka:code:editor:project:project-b');
+    expect(getEditorStateStorageKey('project-a')).not.toBe(getEditorStateStorageKey('project-b'));
+  });
+
   it('restores the active file when it still belongs to the open tabs', () => {
     const state = parseStoredEditorState(JSON.stringify({ openFiles, activeFilePath: '/project/second.ts' }));
 

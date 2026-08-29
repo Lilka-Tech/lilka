@@ -22,6 +22,7 @@ import {
   SUBAGENT_TOOL_NAMES,
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
+  type ToolSetBuildOptions,
   type WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import { AiContract } from '../../domain/contracts/ai.contract';
@@ -31,7 +32,7 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import { MessageEntity } from '../../domain/entities/message.entity';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
-import { formatDirectSkillMetadata } from '../../domain/services/capability-context.formatter';
+import { formatDirectSkillInstructions } from '../../domain/services/capability-context.formatter';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { formatAssistantHistoryContent } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
@@ -78,6 +79,7 @@ interface GenerateStreamParams {
   agentId?: string;
   abortSignal?: AbortSignal;
   modelCallId?: string;
+  tigGitContext?: ToolSetBuildOptions['tigGitContext'];
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   onStreamPart?: (
     part: MessageStreamChunk,
@@ -130,7 +132,6 @@ export class AiAdapter implements AiContract {
         .join(', ')}]`,
     );
     const { agent, userSettings, parsedPrompt, history } = params;
-
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const [systemPrompt, preBuiltTools] = await Promise.all([
       this.buildSystemPrompt(agent, resolvedCapabilities, params.context, params.memoryContext, params.conversationContext),
@@ -149,6 +150,7 @@ export class AiAdapter implements AiContract {
         conversationId: params.conversationId,
         agentId: params.agentId,
         projectId: params.projectId,
+        tigGitContext: params.tigGitContext,
       }) as Promise<ToolSet>,
     ]);
     let lastError: unknown;
@@ -426,8 +428,10 @@ export class AiAdapter implements AiContract {
     conversationContext?: string,
   ): Promise<string> {
     const toolInstructions = agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
-    const skillInstructions = agent.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
-    const skillMetadata = agent.skillUseMode === AgentCapabilityMode.DIRECT ? formatDirectSkillMetadata(resolvedCapabilities.skills) : '';
+    const discoverySkillInstructions =
+      agent.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
+    const skillInstructions =
+      agent.skillUseMode === AgentCapabilityMode.DIRECT ? formatDirectSkillInstructions(resolvedCapabilities.skills) : discoverySkillInstructions;
 
     const mcpInstructions = agent.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
 
@@ -435,7 +439,6 @@ export class AiAdapter implements AiContract {
       agent.systemPrompt || '',
       agent.toolExecutionMode === ToolExecutionMode.ASYNC ? BACKGROUND_PROCESS_SECTION : '',
       toolInstructions,
-      skillMetadata,
       skillInstructions,
       mcpInstructions,
       this.formatMemoryContext(memoryContext),

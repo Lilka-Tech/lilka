@@ -78,6 +78,9 @@ export class KnowledgeUploadController implements OnModuleInit {
 
   onModuleInit(): void {
     const fastify = this.httpAdapterHost.httpAdapter.getInstance<FastifyInstance>();
+    // Some module-level tests boot Nest without the production Fastify adapter.
+    // The upload route is a Fastify-native boundary and is registered by the real app.
+    if (typeof fastify.hasContentTypeParser !== 'function' || typeof fastify.addContentTypeParser !== 'function') return;
     if (!fastify.hasContentTypeParser('application/octet-stream')) {
       fastify.addContentTypeParser('application/octet-stream', (_request, payload, done) => done(null, payload));
     }

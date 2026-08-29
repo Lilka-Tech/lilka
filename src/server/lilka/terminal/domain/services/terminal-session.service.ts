@@ -15,6 +15,8 @@ type ManagedSession = {
   outputBuffer: string[];
   outputBufferSize: number;
   ttlTimer: ReturnType<typeof setTimeout>;
+  idleTimer?: ReturnType<typeof setTimeout>;
+  onCheckpoint?: (close: boolean) => Promise<void>;
 };
 
 const MAX_OUTPUT_BUFFER_SIZE = 200_000;
@@ -49,12 +51,12 @@ export class TerminalSessionService {
 
   private readonly policy: TerminalSessionPolicy;
 
-  create(options: { cols: number; rows: number; cwd: string }): TerminalSession {
+  create(options: { id?: string; cols: number; rows: number; cwd: string; sandboxRoot?: string; deniedReadPaths?: string[]; projectId?: string; tigRootId?: string; scopeId?: string; env?: Record<string, string>; onCheckpoint?: (close: boolean) => Promise<void> }): TerminalSession {
     this.enforceSessionQuota();
 
-    const id = randomUUID();
+    const id = options.id ?? randomUUID();
     const userShell = process.env.SHELL || '/bin/zsh';
-    const sandbox = this.managedGitPolicy?.sandboxProcess(options.cwd);
+    const sandbox = this.managedGitPolicy?.sandboxProcess(options.sandboxRoot ?? options.cwd, options.deniedReadPaths);
 
     const pty = this.ptyContract.spawn({
       cols: options.cols,
@@ -62,7 +64,7 @@ export class TerminalSessionService {
       cwd: options.cwd,
       shell: sandbox?.shell ?? userShell,
       args: sandbox ? [...sandbox.args, userShell] : undefined,
-      env: { ...this.sanitizeEnv(), ...sandbox?.env },
+      env: { ...this.sanitizeEnv(), ...sandbox?.env, ...options.env },
     });
 
     const managed: ManagedSession = {
@@ -73,12 +75,18 @@ export class TerminalSessionService {
         rows: options.rows,
         cwd: options.cwd,
         createdAt: new Date(),
+        projectId: options.projectId ?? null,
+        tigRootId: options.tigRootId ?? null,
+        scopeId: options.scopeId ?? null,
+        workspacePath: options.scopeId ? options.sandboxRoot ?? options.cwd : null,
+        integrationStatus: options.scopeId ? 'active' : undefined,
       },
       pty,
       disposables: [],
       outputBuffer: [],
       outputBufferSize: 0,
       ttlTimer: setTimeout(() => this.expireSession(id), this.policy.sessionTtlMs),
+      onCheckpoint: options.onCheckpoint,
     };
     managed.ttlTimer.unref?.();
 
@@ -109,6 +117,11 @@ export class TerminalSessionService {
     }
     this.enforceInputLimit(data);
     session.pty.write(data);
+    if (session.onCheckpoint) {
+      if (session.idleTimer) clearTimeout(session.idleTimer);
+      session.idleTimer = setTimeout(() => void this.checkpoint(session, false), 5_000);
+      session.idleTimer.unref?.();
+    }
   }
 
   resize(sessionId: string, size: TerminalResize): void {
@@ -294,10 +307,12 @@ export class TerminalSessionService {
     if (!this.sessions.has(sessionId)) return;
 
     clearTimeout(session.ttlTimer);
+    if (session.idleTimer) clearTimeout(session.idleTimer);
     for (const d of session.disposables) {
       d.dispose();
     }
     this.sessions.delete(sessionId);
+    void this.checkpoint(session, true);
     this.outputEmitter.emit(`terminal.output.${sessionId}.done`);
     this.publishSessions();
   }
@@ -309,6 +324,16 @@ export class TerminalSessionService {
     while (session.outputBufferSize > MAX_OUTPUT_BUFFER_SIZE && session.outputBuffer.length > 0) {
       const removed = session.outputBuffer.shift();
       session.outputBufferSize -= removed?.length ?? 0;
+    }
+  }
+
+  private async checkpoint(session: ManagedSession, close: boolean): Promise<void> {
+    if (!session.onCheckpoint) return;
+    try {
+      await session.onCheckpoint(close);
+      session.meta.integrationStatus = close ? 'integrated' : 'active';
+    } catch {
+      session.meta.integrationStatus = 'failed';
     }
   }
 

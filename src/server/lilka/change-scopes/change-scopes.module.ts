@@ -5,8 +5,7 @@ import { DiffParserService } from '@/server/lilka/conversation-changes/domain/se
 import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
-import { WorkspaceLineagesModule } from '@/server/lilka/workspace-lineages/workspace-lineages.module';
+import { TigModule } from '@/server/lilka/tig/tig.module';
 import { ChangeBaselineManifestEntity } from './domain/entities/change-baseline-manifest.entity';
 import { ChangeScopeEntity } from './domain/entities/change-scope.entity';
 import { ChangeScopeEventEntity } from './domain/entities/change-scope-event.entity';
@@ -21,7 +20,6 @@ import { ChangeSnapshotRepository } from './domain/repositories/change-snapshot.
 import { WorkspaceLeaseRepository } from './domain/repositories/workspace-lease.repository';
 import { ChangeScopeService } from './domain/services/change-scope.service';
 import { ChangeScopeEventService } from './domain/services/change-scope-event.service';
-import { ChangeScopeIntegrationWorkspaceService } from './domain/services/change-scope-integration-workspace.service';
 import { ChangeScopeLiveTrackingService } from './domain/services/change-scope-live-tracking.service';
 import { ChangeSnapshotService } from './domain/services/change-snapshot.service';
 import { HashManifestService } from './domain/services/hash-manifest.service';
@@ -31,7 +29,6 @@ import { ProjectPathDiffService } from './domain/services/project-path-diff.serv
 import { TextDiffService } from './domain/services/text-diff.service';
 import { ChangeScopeRouter } from './inbound/routers/change-scope.router';
 import { ChangeScopeMigrationSeed } from './outbound/seed/change-scope-migration.seed';
-import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reconciliation.seed';
 
 @Module({
   imports: [
@@ -44,11 +41,10 @@ import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reco
       ChangeBaselineManifestEntity,
       TaskEntity,
       AgentEntity,
-      WorkspaceLineageEntity,
       ProjectEntity,
     ]),
-    WorkspaceLineagesModule,
     FilesystemWatcherModule,
+    TigModule,
   ],
   providers: [
     ChangeScopeRouter,
@@ -60,7 +56,7 @@ import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reco
     ChangeScopeEventRepository,
     ChangeScopeEventService,
     ChangeScopeService,
-    ChangeScopeIntegrationWorkspaceService,
+    ChangeScopeRepository,
     ChangeScopeLiveTrackingService,
     ChangeSnapshotService,
     TextDiffService,
@@ -70,7 +66,6 @@ import { ChangeScopeReconciliationSeed } from './outbound/seed/change-scope-reco
     ProjectAutoIntegrationService,
     DiffParserService,
     ChangeScopeMigrationSeed,
-    ChangeScopeReconciliationSeed,
   ],
   exports: [
     ChangeScopeService,

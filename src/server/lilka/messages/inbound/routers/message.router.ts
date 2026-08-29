@@ -3,7 +3,6 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
 import { ProjectChangeIndexService } from '@/server/lilka/change-scopes/domain/services/project-change-index.service';
-import { GetConversationChangesUseCase } from '@/server/lilka/conversation-changes/domain/use-cases/get-conversation-changes.use-case';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
@@ -55,7 +54,6 @@ function toUploadedAttachmentPart(attachment: ConversationStreamAttachmentInput)
 
 async function assertReviewCommentsAreCurrent(
   data: ConversationStreamInput,
-  conversationChanges: GetConversationChangesUseCase,
   conversations: ConversationRepository,
   scopeIndex: ProjectChangeIndexService,
   scopes: ChangeScopeService,
@@ -79,11 +77,8 @@ async function assertReviewCommentsAreCurrent(
     if (staleScope.some(Boolean))
       throw new ConflictException('As alterações mudaram desde que o comentário foi criado. Atualize o diff e revise o comentário antes de enviar.');
   }
-  const legacyComments = comments.filter((comment) => !comment.scopeId);
-  if (!legacyComments.length) return;
-  const current = await conversationChanges.execute(data.conversationId, projectId);
-  const stale = legacyComments.some((comment) => comment.revisionId !== current.revisionId || comment.diffVersion !== current.diffVersion);
-  if (stale) throw new ConflictException('As alterações mudaram desde que o comentário foi criado. Atualize o diff e revise o comentário antes de enviar.');
+  if (comments.some((comment) => !comment.scopeId))
+    throw new ConflictException('O comentário de revisão não possui um Change Scope TIG. Atualize o diff antes de enviar.');
 }
 
 @Router()
@@ -96,7 +91,6 @@ export class MessageRouter {
     private readonly updateMessageUseCase: UpdateMessageUseCase,
     private readonly messageStream: MessageStreamService,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
-    private readonly conversationChanges: GetConversationChangesUseCase,
     private readonly conversations: ConversationRepository,
     private readonly scopeIndex: ProjectChangeIndexService,
     private readonly scopes: ChangeScopeService,
@@ -111,7 +105,7 @@ export class MessageRouter {
     if (!data.agentId) {
       throw new BadRequestException('agentId is required to start an assistant reply');
     }
-    await assertReviewCommentsAreCurrent(data, this.conversationChanges, this.conversations, this.scopeIndex, this.scopes);
+    await assertReviewCommentsAreCurrent(data, this.conversations, this.scopeIndex, this.scopes);
     const attachments = (data.attachments ?? []).flatMap((attachment) => {
       if (attachment.kind === 'review-comment' || !attachment.path) return [];
       return [{ path: attachment.path }];

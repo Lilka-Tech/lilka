@@ -1,6 +1,7 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { isTigShellCommandAuthorized } from '@/server/lilka/tig/domain/services/tig-git-execution-context';
 
 const MUTATING_GIT_SUBCOMMANDS = new Set([
   'add',
@@ -31,14 +32,8 @@ const MUTATING_GIT_SUBCOMMANDS = new Set([
 export class ManagedGitMutationError extends BadRequestException {
   constructor(subcommand: string) {
     super({
-      code: 'MANAGED_GIT_MUTATION_BLOCKED',
-      message: `Git mutation "${subcommand}" is managed by Lilka. Use the workspace root actions in the UI or the managed Git intents.`,
-      intent:
-        subcommand === 'push'
-          ? 'publish_workspace_root'
-          : subcommand === 'branch' || subcommand === 'switch' || subcommand === 'checkout'
-            ? 'create_or_select_workspace_root'
-            : 'manage_workspace_root',
+      code: 'TIG_GIT_GRANT_REQUIRED',
+      message: `A operação Git “${subcommand}” precisa passar pelo gateway TIG com autorização explícita do turno atual.`,
     });
   }
 }
@@ -52,6 +47,7 @@ export class ManagedGitPolicyService {
   }
 
   assertShellCommandAllowed(command: string): void {
+    if (isTigShellCommandAuthorized(command)) return;
     // Covers direct Git invocations, absolute binaries and commands following
     // shell separators. Filesystem sandboxing is the second line of defense for
     // indirect child_process/script invocations.
@@ -69,7 +65,7 @@ export class ManagedGitPolicyService {
     return `${sandbox.shell} ${sandbox.args.map((arg) => this.shellQuote(arg)).join(' ')} /bin/zsh -lc ${this.shellQuote(`GIT_OPTIONAL_LOCKS=0 ${command}`)}`;
   }
 
-  sandboxProcess(workspaceCwd: string): { shell: string; args: string[]; env: Record<string, string> } {
+  sandboxProcess(workspaceCwd: string, deniedReadPaths: string[] = []): { shell: string; args: string[]; env: Record<string, string> } {
     if (process.platform !== 'darwin') {
       throw new BadRequestException({
         code: 'MANAGED_WORKSPACE_SANDBOX_UNAVAILABLE',
@@ -78,7 +74,12 @@ export class ManagedGitPolicyService {
     }
     const root = realpathSync(resolve(workspaceCwd));
     const deniedGitPaths = this.gitMetadataPaths(root).map((path) => `(deny file-write* (subpath "${this.sandboxLiteral(path)}"))`);
-    const profile = ['(version 1)', '(allow default)', `(deny file-write* (require-not (subpath "${this.sandboxLiteral(root)}")))`, ...deniedGitPaths].join(
+    const rootArtifacts = basename(dirname(root)) === 'terminals' ? dirname(dirname(root)) : null;
+    const deniedRootReads = rootArtifacts
+      ? [`(deny file-read* (require-all (subpath "${this.sandboxLiteral(rootArtifacts)}") (require-not (subpath "${this.sandboxLiteral(root)}"))))`]
+      : [];
+    const deniedReads = deniedReadPaths.map((path) => `(deny file-read* (subpath "${this.sandboxLiteral(resolve(path))}"))`);
+    const profile = ['(version 1)', '(allow default)', `(deny file-write* (require-not (subpath "${this.sandboxLiteral(root)}")))`, ...deniedGitPaths, ...deniedRootReads, ...deniedReads].join(
       ' ',
     );
     return { shell: '/usr/bin/sandbox-exec', args: ['-p', profile], env: { GIT_OPTIONAL_LOCKS: '0' } };

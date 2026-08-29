@@ -86,6 +86,7 @@ function HarnessShell({ toast }: HarnessShellProps) {
 
   // Derive category and section from URL
   const { activeCategory, activeSection } = resolveFromUrl(params, window.location.pathname);
+  const activeSections = getSectionsForCategory(activeCategory);
 
   const handleCategoryChange = (category: HarnessCategory) => {
     if (category === 'workshop') {
@@ -105,8 +106,10 @@ function HarnessShell({ toast }: HarnessShellProps) {
   return (
     <>
       <HarnessCategoryNav activeCategory={activeCategory} onCategoryChange={handleCategoryChange} />
-      <HarnessSectionExplorer activeCategory={activeCategory} activeSectionId={activeSection?.id ?? null} onSelectSection={handleSectionSelect} />
-      <HarnessContentArea section={activeSection} category={activeCategory} toast={toast} />
+      {activeSections.length > 1 ? (
+        <HarnessSectionExplorer activeCategory={activeCategory} activeSectionId={activeSection?.id ?? null} onSelectSection={handleSectionSelect} />
+      ) : null}
+      <HarnessContentArea section={activeSection} category={activeCategory} sections={activeSections} onSectionSelect={handleSectionSelect} toast={toast} />
     </>
   );
 }
@@ -119,7 +122,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   const params = useParams<{ resourceType?: string; resourceId?: string; section?: string }>();
   const navigate = useNavigate();
   const { projectId } = useActiveProject();
-  const { harnessNavigationHidden, workshopExplorerHidden, toggleWorkshopExplorerHidden } = useWorkspaceChrome();
+  const { workshopExplorerHidden, toggleWorkshopExplorerHidden } = useWorkspaceChrome();
 
   const resourceType = (params.resourceType ?? 'agents') as WorkshopResourceType;
   const resourceId = params.resourceId ?? null;
@@ -127,9 +130,6 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
 
   const validTypes: WorkshopResourceType[] = ['agents', 'agencies', 'commands'];
   const activeType = validTypes.includes(resourceType) ? resourceType : 'agents';
-
-  // Map resource type to the corresponding workshop section id
-  const activeSectionId = `workshop-${activeType}`;
 
   const handleCategoryChange = (category: HarnessCategory) => {
     if (category === 'workshop') {
@@ -140,10 +140,6 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
     if (firstSection) {
       navigate(`/projects/${projectId}/harness/${firstSection.path}`, { replace: true });
     }
-  };
-
-  const handleSectionSelect = (sectionDef: HarnessSectionDef) => {
-    navigate(`/projects/${projectId}/harness/${sectionDef.path}`);
   };
 
   const handleResourceSelect = (id: string) => {
@@ -157,18 +153,20 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
     }
   };
 
+  const handleResourceTypeChange = (nextType: WorkshopResourceType) => {
+    navigate(`/projects/${projectId}/harness/workshop/${nextType}`);
+  };
+
   return (
     <>
       <HarnessCategoryNav activeCategory="workshop" onCategoryChange={handleCategoryChange} />
-      {!harnessNavigationHidden ? (
-        <HarnessSectionExplorer activeCategory="workshop" activeSectionId={activeSectionId} onSelectSection={handleSectionSelect} />
-      ) : null}
       {!workshopExplorerHidden ? (
         <WorkshopExplorer
           resourceType={activeType}
           projectId={projectId}
           activeResourceId={resourceId}
           onSelectResource={handleResourceSelect}
+          onResourceTypeChange={handleResourceTypeChange}
           toast={toast}
           onCollapse={toggleWorkshopExplorerHidden}
         />
@@ -264,6 +262,8 @@ function resolveFromUrl(params: { sectionId?: string }, pathname: string): { act
 interface ContentAreaProps {
   section: HarnessSectionDef | null;
   category: HarnessCategory;
+  sections: HarnessSectionDef[];
+  onSectionSelect: (section: HarnessSectionDef) => void;
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
 }
 
@@ -284,7 +284,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   team: 'Convites, sincronização e prévia do snapshot remoto.',
 };
 
-function HarnessContentArea({ section, category, toast }: ContentAreaProps) {
+function HarnessContentArea({ section, category, sections, onSectionSelect, toast }: ContentAreaProps) {
   const [triggerHeaderActionsTarget, setTriggerHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
 
   if (!section) {
@@ -305,6 +305,8 @@ function HarnessContentArea({ section, category, toast }: ContentAreaProps) {
         section={section}
         category={category}
         description={description}
+        sectionOptions={sections}
+        onSectionSelect={onSectionSelect}
         headerActions={<div ref={setTriggerHeaderActionsTarget} style={{ display: 'contents' }} />}
         flush
       >
@@ -314,7 +316,7 @@ function HarnessContentArea({ section, category, toast }: ContentAreaProps) {
   }
 
   return (
-    <HarnessContentShell section={section} category={category} description={description}>
+    <HarnessContentShell section={section} category={category} description={description} sectionOptions={sections} onSectionSelect={onSectionSelect}>
       {renderSectionContent(section.id, toast)}
     </HarnessContentShell>
   );

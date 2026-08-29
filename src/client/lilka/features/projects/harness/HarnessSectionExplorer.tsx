@@ -5,6 +5,7 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
+import styles from './HarnessEditorial.module.css';
 import { getSectionsForCategory, HARNESS_CATEGORIES, type HarnessCategory, type HarnessSectionDef } from './harness.types';
 
 const explorerStyle: CSSProperties = {
@@ -89,13 +90,13 @@ const itemStyle: CSSProperties = {
   transition: 'background 0.1s, border-color 0.1s',
 };
 
-const itemActiveStyle: CSSProperties = {
+const _itemActiveStyle: CSSProperties = {
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-accent)',
   boxShadow: 'var(--lk-sh-1)',
 };
 
-const itemHoverStyle: CSSProperties = {
+const _itemHoverStyle: CSSProperties = {
   background: 'var(--lk-bg-2)',
 };
 
@@ -173,8 +174,13 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   ]);
 
   return (
-    <aside style={explorerStyle} aria-label={`Seções de ${categoryConfig.label}`} data-harness-explorer>
-      <div style={headerStyle}>
+    <aside
+      style={{ ...explorerStyle, display: undefined, width: undefined, minWidth: undefined, background: undefined }}
+      className={styles.explorer}
+      aria-label={`Seções de ${categoryConfig.label}`}
+      data-harness-explorer
+    >
+      <div style={{ ...headerStyle, padding: undefined }} className={styles.explorerHeader}>
         <span style={headerTitleStyle}>
           <Icon name={categoryConfig.icon as IconName} size="sm" />
           {categoryConfig.label}
@@ -191,7 +197,8 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
             placeholder="Buscar seção..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={searchInputStyle}
+            style={{ ...searchInputStyle, height: undefined, background: undefined }}
+            className={styles.explorerSearch}
             aria-label="Buscar seção"
           />
         </div>
@@ -214,7 +221,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
 }
 
 function SectionListItem({ section, isActive, count, onSelect }: { section: HarnessSectionDef; isActive: boolean; count?: number; onSelect: () => void }) {
-  const [hovered, setHovered] = useState(false);
+  const [_hovered, setHovered] = useState(false);
 
   return (
     <button
@@ -224,10 +231,8 @@ function SectionListItem({ section, isActive, count, onSelect }: { section: Harn
       onClick={onSelect}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{
-        ...itemStyle,
-        ...(isActive ? itemActiveStyle : hovered ? itemHoverStyle : {}),
-      }}
+      style={{ ...itemStyle, padding: undefined, border: undefined, background: undefined, boxShadow: undefined }}
+      className={`${styles.sectionItem} ${isActive ? styles.sectionItemActive : ''}`}
     >
       <Icon name={section.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
       <span style={itemNameStyle}>{section.label}</span>
