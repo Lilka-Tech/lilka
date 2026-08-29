@@ -41,6 +41,7 @@ import { SkillGroupRouter } from './inbound/routers/skill-group.router';
 import { HuggingFaceSkillCatalogSourceAdapter } from './outbound/adapters/catalog/hugging-face-skill-catalog-source.adapter';
 import { InstalledSkillCatalogSourceAdapter } from './outbound/adapters/catalog/installed-skill-catalog-source.adapter';
 import { LilkaMarketplaceCatalogSourceAdapter } from './outbound/adapters/catalog/lilka-marketplace-catalog-source.adapter';
+import { LilkaMarketplaceMetadataVerifier } from './outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
 import { SkillRegistryCatalogSourceAdapter } from './outbound/adapters/catalog/skill-registry-catalog-source.adapter';
 import { SkillsShCatalogSourceAdapter } from './outbound/adapters/catalog/skills-sh-catalog-source.adapter';
 
@@ -96,6 +97,7 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
     ExecuteSkillScriptUseCase,
     InstalledSkillCatalogSourceAdapter,
     LilkaMarketplaceCatalogSourceAdapter,
+    LilkaMarketplaceMetadataVerifier,
     SkillRegistryCatalogSourceAdapter,
     SkillsShCatalogSourceAdapter,
     HuggingFaceSkillCatalogSourceAdapter,

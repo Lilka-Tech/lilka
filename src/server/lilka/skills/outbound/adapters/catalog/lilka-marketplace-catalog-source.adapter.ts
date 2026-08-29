@@ -9,6 +9,7 @@ import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../.
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
 import type { SkillCatalogResult } from '../../../domain/types/skill-catalog.types';
+import { LilkaMarketplaceMetadataVerifier } from './lilka-marketplace-metadata.verifier';
 
 const EntrySchema = z.object({
   id: z.string().min(1),
@@ -33,6 +34,7 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
   constructor(
     @InjectPinoLogger(LilkaMarketplaceCatalogSourceAdapter.name) private readonly logger: PinoLogger,
     private readonly importer: RemoteSkillImportService,
+    private readonly metadata: LilkaMarketplaceMetadataVerifier,
   ) {}
 
   async search(options: SkillCatalogSearchOptions): Promise<SkillCatalogResult[]> {
@@ -77,7 +79,8 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
       const body = await response.text();
       if (body.length > 2 * 1024 * 1024) throw new Error('catalog exceeds 2 MiB');
       const index = IndexSchema.parse(JSON.parse(body));
-      const envelope = { etag: response.headers.get('etag') ?? undefined, sha256: createHash('sha256').update(body).digest('hex'), commit: index.commit, entries: index.entries };
+      const metadataVersion = await this.metadata.verifyCatalog(this.indexUrl, body, cached?.metadataVersion ?? 0);
+      const envelope = { etag: response.headers.get('etag') ?? undefined, sha256: createHash('sha256').update(body).digest('hex'), commit: index.commit, metadataVersion, entries: index.entries };
       if (cached && cached.commit === index.commit && cached.sha256 !== envelope.sha256) throw new Error('catalog content changed without a new commit');
       const temporary = `${this.cachePath}.${process.pid}.tmp`;
       await fs.promises.writeFile(temporary, JSON.stringify(envelope), { mode: 0o600 });
@@ -93,10 +96,10 @@ export class LilkaMarketplaceCatalogSourceAdapter implements SkillCatalogSourceC
     }
   }
 
-  private async readCache(): Promise<{ etag?: string; sha256: string; commit: string; entries: Entry[] } | null> {
+  private async readCache(): Promise<{ etag?: string; sha256: string; commit: string; metadataVersion: number; entries: Entry[] } | null> {
     try {
       const value = JSON.parse(await fs.promises.readFile(this.cachePath, 'utf8'));
-      return z.object({ etag: z.string().optional(), sha256: z.string().length(64), commit: z.string().length(40), entries: z.array(EntrySchema) }).parse(value);
+      return z.object({ etag: z.string().optional(), sha256: z.string().length(64), commit: z.string().length(40), metadataVersion: z.number().int().nonnegative().default(0), entries: z.array(EntrySchema) }).parse(value);
     } catch {
       return null;
     }
