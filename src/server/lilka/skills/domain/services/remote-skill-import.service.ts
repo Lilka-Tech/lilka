@@ -33,6 +33,10 @@ const TEXT_EXTENSIONS = new Set([
 
 export type RemoteSkillImportInput = {
   repo: string;
+  /** Immutable Git commit selected by a signed/cataloged marketplace entry. */
+  commit?: string;
+  /** Repository-relative directory containing SKILL.md. */
+  directory?: string;
   skillName?: string;
   displayName?: string;
   description?: string;
@@ -56,7 +60,16 @@ export class RemoteSkillImportService {
     try {
       const repoUrl = RemoteSkillImportService.toGitHubUrl(input.repo);
       await ExecHelper.execFile('git', ['clone', '--depth=1', repoUrl, workspace], { timeout: 60_000 });
-      const skillDir = await this.resolveSkillDirectory(workspace, input.skillName);
+      if (input.commit) {
+        if (!/^[a-f0-9]{40}$/i.test(input.commit)) throw new Error('Remote skill commit must be a full Git SHA');
+        await ExecHelper.execFile('git', ['fetch', '--depth=1', 'origin', input.commit], { cwd: workspace, timeout: 60_000 });
+        await ExecHelper.execFile('git', ['checkout', '--detach', input.commit], { cwd: workspace, timeout: 60_000 });
+      }
+      const requestedDirectory = input.directory ? path.resolve(workspace, input.directory) : null;
+      if (requestedDirectory && !requestedDirectory.startsWith(`${workspace}${path.sep}`)) throw new Error('Remote skill directory escapes repository');
+      const skillDir = requestedDirectory ?? (await this.resolveSkillDirectory(workspace, input.skillName));
+      if (requestedDirectory && !(await fs.promises.stat(path.join(requestedDirectory, 'SKILL.md')).catch(() => null))?.isFile())
+        throw new Error(`No SKILL.md found at catalog path "${input.directory}"`);
       const files = await this.readSkillFiles(skillDir);
       this.validateImportedFiles(files);
       const skillMd = files.find((file) => file.path === 'SKILL.md');
