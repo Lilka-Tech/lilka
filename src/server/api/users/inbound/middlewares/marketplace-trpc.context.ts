@@ -45,9 +45,9 @@ export class MarketplaceTrpcContext implements TRPCContext {
     }
 
     if (!this.jwtConfigured && this.devAuthEnabled) {
-      this.logger.warn('API_JWT_SECRET not set - API_DEV_AUTH enabled with DEV_USER fallback.');
+      this.logger.info('API_DEV_AUTH enabled with DEV_USER fallback.');
     } else if (!this.jwtConfigured) {
-      this.logger.warn('API_JWT_SECRET not set - unauthenticated requests will not receive a marketplace user.');
+      this.logger.info('API_JWT_SECRET not set - marketplace requests are anonymous in local development.');
     }
   }
 

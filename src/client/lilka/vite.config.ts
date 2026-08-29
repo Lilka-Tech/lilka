@@ -11,6 +11,9 @@ const config = defineConfig({
       electron({
         main: {
           entry: path.resolve(__dirname, 'electron/main.ts'),
+          onstart({ startup }) {
+            void startup([path.resolve(__dirname, 'dist-electron/main.js'), '--no-sandbox']);
+          },
         },
         preload: {
           input: path.resolve(__dirname, 'electron/preload.ts'),

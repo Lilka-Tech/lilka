@@ -28,6 +28,9 @@ export class TigRootMemberEntity {
   @Column('text', { nullable: true })
   currentCheckpointId?: string | null;
 
+  @Column('text', { nullable: true })
+  baseBranch?: string | null;
+
   @Column('text', { default: TigMemberStatus.ACTIVE })
   status!: TigMemberStatus;
 

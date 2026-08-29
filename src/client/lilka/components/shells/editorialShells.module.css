@@ -3,7 +3,7 @@
   min-width: 72px;
   padding: 12px 8px;
   gap: 5px;
-  background: color-mix(in oklab, var(--lk-bg) 96%, var(--lk-accent) 4%);
+  background: var(--lk-bg);
 }
 
 .contextItem {
@@ -23,7 +23,7 @@
 }
 
 .contextItemActive {
-  background: color-mix(in oklab, var(--lk-accent-soft) 72%, transparent);
+  background: var(--lk-accent-soft);
   box-shadow: none;
 }
 
@@ -35,7 +35,7 @@
   min-width: 17px;
   padding: 1px 5px;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--lk-bg-3) 82%, transparent);
+  background: var(--lk-bg-3);
   color: var(--lk-fg-3);
   opacity: 1;
 }
@@ -44,7 +44,7 @@
   width: 292px;
   min-width: 252px;
   max-width: 332px;
-  background: color-mix(in oklab, var(--lk-bg) 98%, var(--lk-accent) 2%);
+  background: var(--lk-bg);
 }
 
 .explorerHeader {
@@ -77,18 +77,18 @@
 
 .searchInput {
   height: 32px;
-  border-color: color-mix(in oklab, var(--lk-border-strong) 72%, transparent);
+  border-color: var(--lk-border-strong);
   border-radius: var(--lk-r-md);
-  background: color-mix(in oklab, var(--lk-bg-2) 84%, transparent);
+  background: var(--lk-bg-2);
   transition:
     border-color 0.12s,
     box-shadow 0.12s,
     background 0.12s;
 }
 
-.searchInput:focus {
+.searchInput:focus-visible {
   outline: none;
-  border-color: color-mix(in oklab, var(--lk-accent) 58%, var(--lk-border));
+  border-color: var(--lk-accent);
   box-shadow: 0 0 0 3px var(--lk-accent-ring);
   background: var(--lk-bg);
 }
@@ -123,8 +123,8 @@
 }
 
 .resourceItemActive {
-  background: color-mix(in oklab, var(--lk-accent-soft) 60%, var(--lk-panel));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 18%, var(--lk-border));
+  background: var(--lk-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--lk-border);
 }
 
 .resourceItemActive::before {
@@ -146,13 +146,13 @@
   place-items: center;
   border-radius: 9px;
   color: var(--lk-fg-2);
-  background: color-mix(in oklab, var(--lk-bg-3) 84%, var(--lk-accent) 16%);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-border-strong) 60%, transparent);
+  background: var(--lk-bg-3);
+  box-shadow: inset 0 0 0 1px var(--lk-border);
 }
 
 .resourceItemActive .resourceGlyph {
   color: var(--lk-accent);
-  background: color-mix(in oklab, var(--lk-accent-soft) 82%, var(--lk-panel));
+  background: var(--lk-accent-soft);
 }
 
 .resourceCopy {
@@ -192,7 +192,7 @@
 .contentHeader {
   padding: 14px 20px 15px;
   border-bottom: 1px solid var(--lk-border);
-  background: color-mix(in oklab, var(--lk-bg) 97%, var(--lk-accent) 3%);
+  background: var(--lk-bg);
 }
 
 .contentContext {

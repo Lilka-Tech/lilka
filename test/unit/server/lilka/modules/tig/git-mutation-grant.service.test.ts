@@ -43,4 +43,12 @@ describe('GitMutationGrantService', () => {
     service.revoke('turn-7', 'scope-1');
     expect(() => service.require('turn-7', 'scope-1', 'commit')).toThrow(/turno/i);
   });
+
+  it('issues an auditable UI grant limited to the selected operation', () => {
+    const grant = service.issueUi({ operationId: 'operation-1', scopeId: 'scope-1', operation: 'checkout' });
+    expect(grant.source).toBe('USER_UI');
+    expect(grant.turnId).toBe('ui:operation-1');
+    expect(() => service.assert(grant, 'checkout')).not.toThrow();
+    expect(() => service.assert(grant, 'reset')).toThrow();
+  });
 });

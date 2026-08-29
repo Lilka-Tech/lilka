@@ -17,6 +17,7 @@ export function AppBottomBarContainer() {
       activeTab={activeTab}
       brokerView={brokerView}
       supportsConversationChanges={project?.supportsConversationChanges ?? true}
+      hasGitRepositories={(project?.gitRepositories.length ?? 0) > 0}
     />
   );
 }

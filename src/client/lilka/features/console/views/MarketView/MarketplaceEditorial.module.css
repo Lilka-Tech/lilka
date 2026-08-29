@@ -17,9 +17,9 @@
   cursor: pointer;
 }
 
-.sortSelect:focus {
+.sortSelect:focus-visible {
   outline: none;
-  border-color: color-mix(in oklab, var(--lk-accent) 56%, var(--lk-border));
+  border-color: var(--lk-accent);
   box-shadow: 0 0 0 3px var(--lk-accent-ring);
 }
 
@@ -40,9 +40,9 @@
   gap: 14px;
   align-items: start;
   padding: 18px;
-  border: 1px solid color-mix(in oklab, var(--lk-border-strong) 62%, transparent);
+  border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-lg);
-  background: color-mix(in oklab, var(--lk-panel) 92%, var(--lk-accent) 8%);
+  background: var(--lk-panel);
   box-shadow: var(--lk-sh-1);
 }
 
@@ -53,8 +53,8 @@
   place-items: center;
   border-radius: 14px;
   color: var(--lk-accent);
-  background: color-mix(in oklab, var(--lk-accent-soft) 82%, var(--lk-panel));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 20%, var(--lk-border));
+  background: var(--lk-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--lk-border);
 }
 
 .heroCopy {
@@ -102,7 +102,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-lg);
-  background: var(--lk-bg);
+  background: var(--lk-panel);
   overflow: hidden;
 }
 
@@ -136,9 +136,9 @@
   align-items: flex-start;
   gap: 9px;
   padding: 11px 13px;
-  border: 1px solid color-mix(in oklab, var(--lk-info) 24%, var(--lk-border));
+  border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-md);
-  background: color-mix(in oklab, var(--lk-info-soft) 34%, var(--lk-bg));
+  background: var(--lk-info-soft);
   color: var(--lk-fg-3);
   font-size: 11.5px;
   line-height: 1.5;
@@ -148,7 +148,7 @@
   padding: 14px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-md);
-  background: color-mix(in oklab, var(--lk-bg) 92%, var(--lk-bg-3));
+  background: var(--lk-bg-2);
   color: var(--lk-fg-3);
   font-size: 12px;
 }

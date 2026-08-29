@@ -18,6 +18,8 @@ describe('Marketplace and Harness editorial UI contract', () => {
   it('uses the editorial marketplace while keeping one install action in the header', () => {
     const layout = read('src/client/lilka/features/console/views/MarketView/MarketplaceLayout.tsx');
     const detail = read('src/client/lilka/features/console/views/MarketView/MarketplaceDetailPanel.tsx');
+    const shellStyles = read('src/client/lilka/components/shells/editorialShells.module.css');
+    const marketplaceStyles = read('src/client/lilka/features/console/views/MarketView/MarketplaceEditorial.module.css');
 
     expect(layout).toContain('variant="editorial"');
     expect(layout).toContain('badge={item.active');
@@ -25,6 +27,12 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(detail).toContain('onPreview: (item: MarketItem) => void');
     expect(detail).not.toContain('onInstall: (item: MarketItem) => void');
     expect(detail).not.toContain('onClick={() => onInstall(item)}');
+    expect(shellStyles).not.toContain('color-mix');
+    expect(shellStyles).toContain('background: var(--lk-bg);');
+    expect(shellStyles).toContain('.searchInput:focus-visible');
+    expect(marketplaceStyles).not.toContain('color-mix');
+    expect(marketplaceStyles).toContain('background: var(--lk-panel);');
+    expect(marketplaceStyles).toContain('.sortSelect:focus-visible');
   });
 
   it('keeps Harness routes while making navigation adaptive and Workshop types integrated', () => {

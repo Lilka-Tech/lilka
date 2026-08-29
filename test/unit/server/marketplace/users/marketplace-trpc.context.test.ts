@@ -42,6 +42,7 @@ function restoreEnv() {
 function buildContext() {
   const logger = {
     error: () => undefined,
+    info: () => undefined,
     warn: () => undefined,
   };
 

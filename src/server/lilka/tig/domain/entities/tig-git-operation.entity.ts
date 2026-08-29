@@ -14,7 +14,7 @@ export class TigGitOperationEntity {
   turnId!: string;
 
   @Column('text', { default: 'USER_MESSAGE' })
-  authorizationSource!: 'USER_MESSAGE' | 'USER_TERMINAL';
+  authorizationSource!: 'USER_MESSAGE' | 'USER_TERMINAL' | 'USER_UI';
 
   @Column('text')
   repositoryId!: string;

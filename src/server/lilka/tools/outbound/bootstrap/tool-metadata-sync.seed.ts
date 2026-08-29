@@ -89,6 +89,7 @@ export class ToolMetadataSyncSeed {
 
   private validateRegistry(): void {
     for (const tool of this.toolRegistry.values()) {
+      if (tool.persist === false) continue;
       if (!tool.group) {
         this.logger.warn(`Tool "${tool.name}" has no group`);
       }

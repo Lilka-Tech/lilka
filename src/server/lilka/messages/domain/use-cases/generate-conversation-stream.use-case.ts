@@ -8,21 +8,20 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import type { ChangeScopeEntity } from '@/server/lilka/change-scopes/domain/entities/change-scope.entity';
 import { ChangeBaselineManifestRepository } from '@/server/lilka/change-scopes/domain/repositories/change-baseline-manifest.repository';
 import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
-import { ChangeScopeRepository } from '@/server/lilka/change-scopes/domain/repositories/change-scope.repository';
 import { ChangeScopeLiveTrackingService } from '@/server/lilka/change-scopes/domain/services/change-scope-live-tracking.service';
 import { HashManifestService } from '@/server/lilka/change-scopes/domain/services/hash-manifest.service';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
-import { HarnessCheckpointService } from '@/server/lilka/harness/domain/services/harness-checkpoint.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
+import { HarnessCheckpointService } from '@/server/lilka/harness/domain/services/harness-checkpoint.service';
 import { ProjectMemoryExtractionCoordinatorService } from '@/server/lilka/memories/domain/services/project-memory-extraction-coordinator.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { TigRootService } from '@/server/lilka/tig/domain/services/tig-root.service';
-import { TigSessionProvisioningService } from '@/server/lilka/tig/domain/services/tig-session-provisioning.service';
-import { TigScopeWorkspaceService, type TigPreparedScopeWorkspace } from '@/server/lilka/tig/domain/services/tig-scope-workspace.service';
 import { GitMutationGrantService } from '@/server/lilka/tig/domain/services/git-mutation-grant.service';
+import { TigRootService } from '@/server/lilka/tig/domain/services/tig-root.service';
+import { type TigPreparedScopeWorkspace, TigScopeWorkspaceService } from '@/server/lilka/tig/domain/services/tig-scope-workspace.service';
+import { TigSessionProvisioningService } from '@/server/lilka/tig/domain/services/tig-session-provisioning.service';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -136,9 +135,10 @@ export class GenerateConversationStreamUseCase {
     const conversation = await this.conversationService.touch(conversationId);
     const projectId = conversation.projectId ?? input.projectId;
     const generationRunId = randomUUID();
-    const tigWorkspace = projectId && conversation.kind !== ConversationKind.AGENCY
-      ? await this.prepareTigConversationWorkspace({ projectId: projectId as UUID, conversationId, agentId: input.agentId, generationRunId })
-      : null;
+    const tigWorkspace =
+      projectId && conversation.kind !== ConversationKind.AGENCY
+        ? await this.prepareTigConversationWorkspace({ projectId: projectId as UUID, conversationId, agentId: input.agentId, generationRunId })
+        : null;
     const effectiveContext = tigWorkspace ? { ...input.context, currentPath: tigWorkspace.workspace.path } : input.context;
 
     // Reset idle timers on every chat message (not agency/task executions)
@@ -221,12 +221,14 @@ export class GenerateConversationStreamUseCase {
 
     const userMessage = await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt);
     const directChangeScope = tigWorkspace?.scope ?? null;
-    const tigGitContext = directChangeScope ? {
-      turnId: generationRunId,
-      scopeId: directChangeScope.id,
-      repositoryId: tigWorkspace?.workspace.members[0]?.repositoryId ?? directChangeScope.repositoryPath,
-      userInstruction: input.userPrompt,
-    } : undefined;
+    const tigGitContext = directChangeScope
+      ? {
+          turnId: generationRunId,
+          scopeId: directChangeScope.id,
+          repositoryId: tigWorkspace?.workspace.members[0]?.repositoryId ?? directChangeScope.repositoryPath,
+          userInstruction: input.userPrompt,
+        }
+      : undefined;
     if (tigGitContext) this.moduleRef.get(GitMutationGrantService, { strict: false }).issue(tigGitContext);
     // For non-git projects: create a hash_manifest scope directly
     let hashManifestScope: ChangeScopeEntity | null = null;
@@ -552,13 +554,14 @@ export class GenerateConversationStreamUseCase {
 
       await this.conversationService.touch(conversationId);
       const checkpointProjectId = conversation.projectId ?? input.projectId;
-      if (checkpointProjectId) void this.moduleRef.get(HarnessCheckpointService, { strict: false }).conversationCompleted({
-        projectId: checkpointProjectId,
-        conversationId,
-        messageId: assistantMessage.id,
-        textLength: generation.text.length,
-        occurredAt: assistantMessage.persistedAt ?? new Date(),
-      });
+      if (checkpointProjectId)
+        void this.moduleRef.get(HarnessCheckpointService, { strict: false }).conversationCompleted({
+          projectId: checkpointProjectId,
+          conversationId,
+          messageId: assistantMessage.id,
+          textLength: generation.text.length,
+          occurredAt: assistantMessage.persistedAt ?? new Date(),
+        });
 
       // Title generation starts AFTER the main stream completes.
       // This avoids contention with local models that serialize inference requests.
@@ -757,9 +760,13 @@ export class GenerateConversationStreamUseCase {
   }
 
   private async prepareTigConversationWorkspace(input: {
-    projectId: UUID; conversationId: UUID; agentId: UUID; generationRunId: string;
+    projectId: UUID;
+    conversationId: UUID;
+    agentId: UUID;
+    generationRunId: string;
   }): Promise<{ scope: ChangeScopeEntity; workspace: TigPreparedScopeWorkspace } | null> {
     const roots = this.moduleRef.get(TigRootService, { strict: false });
+    if (!(await roots.supportsGit(input.projectId))) return null;
     const root = await roots.getActiveRoot(input.projectId);
     const provisioned = await roots.ensureProjectMembers(input.projectId, root.id);
     const primaryMember = provisioned.members[0];
@@ -769,30 +776,48 @@ export class GenerateConversationStreamUseCase {
     if (!checkpoint) throw new Error(`Checkpoint TIG ${primaryMember.currentCheckpointId} não encontrado.`);
     const scopes = this.moduleRef.get(ChangeScopeService, { strict: false });
     let scope = await scopes.ensureAgentRunScope({
-      projectId: input.projectId, agentId: input.agentId, conversationId: input.conversationId,
-      generationRunId: input.generationRunId, repositoryPath: primaryMember.repositoryPath,
-      destinationBranch: 'HEAD', baseSha: checkpoint.checkpointCommitSha,
-      headSha: checkpoint.checkpointCommitSha, workspacePath: primaryMember.materializedPath,
-      tigRootId: root.id, workspaceDriver: 'tig_bundle',
+      projectId: input.projectId,
+      agentId: input.agentId,
+      conversationId: input.conversationId,
+      generationRunId: input.generationRunId,
+      repositoryPath: primaryMember.repositoryPath,
+      destinationBranch: 'HEAD',
+      baseSha: checkpoint.checkpointCommitSha,
+      headSha: checkpoint.checkpointCommitSha,
+      workspacePath: primaryMember.materializedPath,
+      tigRootId: root.id,
+      workspaceDriver: 'tig_bundle',
     });
     const workspace = await this.moduleRef.get(TigScopeWorkspaceService, { strict: false }).prepare({
-      projectId: input.projectId, rootId: root.id, scopeId: scope.id,
+      projectId: input.projectId,
+      rootId: root.id,
+      scopeId: scope.id,
     });
     if (!workspace?.members.length) return null;
     scope = await scopes.ensureAgentRunScope({
-      projectId: input.projectId, agentId: input.agentId, conversationId: input.conversationId,
-      generationRunId: input.generationRunId, repositoryPath: workspace.members[0].repositoryPath,
-      destinationBranch: 'HEAD', baseSha: workspace.members[0].checkpointCommitSha,
-      headSha: workspace.members[0].checkpointCommitSha, workspacePath: workspace.path,
-      tigRootId: root.id, workspaceDriver: 'tig_bundle',
+      projectId: input.projectId,
+      agentId: input.agentId,
+      conversationId: input.conversationId,
+      generationRunId: input.generationRunId,
+      repositoryPath: workspace.members[0].repositoryPath,
+      destinationBranch: 'HEAD',
+      baseSha: workspace.members[0].checkpointCommitSha,
+      headSha: workspace.members[0].checkpointCommitSha,
+      workspacePath: workspace.path,
+      tigRootId: root.id,
+      workspaceDriver: 'tig_bundle',
     });
-    for (const member of workspace.members) await scopes.attachRepositoryWorkspace(scope.id, {
-      repositoryId: member.repositoryId, repositoryRelativePath: member.repositoryRelativePath,
-      repositoryPath: member.repositoryPath, workspacePath: member.workspacePath,
-      destinationBranch: 'HEAD', baseSha: member.checkpointCommitSha, headSha: member.checkpointCommitSha,
-    });
-    await scopes.openLease({ scopeId: scope.id, executionId: input.generationRunId,
-      agentId: input.agentId, attemptId: input.generationRunId });
+    for (const member of workspace.members)
+      await scopes.attachRepositoryWorkspace(scope.id, {
+        repositoryId: member.repositoryId,
+        repositoryRelativePath: member.repositoryRelativePath,
+        repositoryPath: member.repositoryPath,
+        workspacePath: member.workspacePath,
+        destinationBranch: 'HEAD',
+        baseSha: member.checkpointCommitSha,
+        headSha: member.checkpointCommitSha,
+      });
+    await scopes.openLease({ scopeId: scope.id, executionId: input.generationRunId, agentId: input.agentId, attemptId: input.generationRunId });
     this.moduleRef.get(ChangeScopeLiveTrackingService, { strict: false }).start(scope.id, workspace.path, input.generationRunId);
     return { scope, workspace };
   }
@@ -802,9 +827,12 @@ export class GenerateConversationStreamUseCase {
     generationRunId: string,
   ): Promise<void> {
     const sessions = this.moduleRef.get(TigSessionProvisioningService, { strict: false });
-    for (const member of input.workspace.members) await sessions.captureAndIntegrate({
-      scopeId: input.scope.id, repositoryId: member.repositoryId, executionId: generationRunId,
-    });
+    for (const member of input.workspace.members)
+      await sessions.captureAndIntegrate({
+        scopeId: input.scope.id,
+        repositoryId: member.repositoryId,
+        executionId: generationRunId,
+      });
   }
 
   private async finalizeDirectChangeScope(scope: ChangeScopeEntity, generationRunId: string, capture: boolean): Promise<void> {

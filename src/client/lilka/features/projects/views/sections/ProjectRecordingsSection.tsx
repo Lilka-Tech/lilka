@@ -106,7 +106,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
     <>
       {setupModalOpen ? <RecordingSetupModal projectId={projectId} onClose={() => setSetupModalOpen(false)} /> : null}
 
-      {embedded ? (
+      {embedded && (recordings.length > 0 || sessions.length > 0) ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button variant="outline" size="sm" onClick={addSession}>
             <Icon name="Plus" size="sm" /> Nova gravação

@@ -3,7 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
-import { projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { useImprovementAutomationInfo } from '../hooks/useImprovementAutomationInfo';
 import {
   IMPROVEMENT_MANAGER_AGENT_NAME,
@@ -83,9 +83,9 @@ export function ImprovementTriggerInfoCard() {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
             <Button size="sm" variant="primary" onClick={openTriggers}>
               <Icon name="Bolt" size="sm" />
-              Gerenciar no Harness
+              Abrir Triggers
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => navigate('/agencies')}>
+            <Button size="sm" variant="ghost" onClick={() => navigate(activeProject?.projectId ? projectAgenciesPath(activeProject.projectId) : '/projects')}>
               <Icon name="Agency" size="sm" />
               Ver agências
             </Button>

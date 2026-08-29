@@ -3,7 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
-import { projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
 import { useMemoryAutomationInfo } from '../hooks/useMemoryAutomationInfo';
 import { MEMORY_EXTRACTION_AGENCY_NAME, MEMORY_MANAGER_AGENT_NAME, memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
@@ -107,9 +107,9 @@ export function MemoryTriggerInfoCard() {
             ) : null}
             <Button size="sm" variant="primary" onClick={openTriggers}>
               <Icon name="Bolt" size="sm" />
-              Gerenciar no Harness
+              Abrir Triggers
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => navigate('/agencies')}>
+            <Button size="sm" variant="ghost" onClick={() => navigate(activeProject?.projectId ? projectAgenciesPath(activeProject.projectId) : '/projects')}>
               <Icon name="Agency" size="sm" />
               Ver agências
             </Button>

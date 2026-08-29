@@ -31,6 +31,9 @@ export class TigSessionEntity {
   @Column('text', { nullable: true })
   currentCheckpointId?: string | null;
 
+  @Column('text', { nullable: true })
+  baseBranch?: string | null;
+
   @Column('text', { default: TigSessionStatus.ACTIVE })
   status!: TigSessionStatus;
 
