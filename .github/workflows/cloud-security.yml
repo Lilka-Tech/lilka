@@ -19,19 +19,28 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres -d lilka_cloud_test"
           --health-interval 2s --health-timeout 2s --health-retries 20
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/lilka_cloud_test
-      DATABASE_SSL: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: '1.3.6' }
       - run: bun install --frozen-lockfile
       - run: bun run test:bounded -- bunx tsc --noEmit --pretty false
-      - run: bun run test:bounded -- bun run db:migrate
+      - name: Run database migrations
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/lilka_cloud_test
+          DATABASE_SSL: 'false'
+        run: bun run test:bounded -- bun run db:migrate
       - run: bun run test:bounded -- bun build --target=bun --outdir=./dist-runner --external sqlite3 --external @nestjs/websockets --external @nestjs/microservices --external @fastify/view ./src/server/runner/main.ts
-      - run: bun run test:bounded -- bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=2 test/unit/server/marketplace test/unit/server/api/cloud
-      - run: bun run test:bounded -- bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=1 test/integration/server/cloud
+      - name: Run SQLite-backed marketplace unit tests
+        env:
+          DATABASE_URL: ''
+          DATABASE_SSL: ''
+        run: bun run test:bounded -- bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=2 test/unit/server/marketplace test/unit/server/api/cloud
+      - name: Run PostgreSQL cloud integration tests
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/lilka_cloud_test
+          DATABASE_SSL: 'false'
+        run: bun run test:bounded -- bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=1 test/integration/server/cloud
       - run: bun audit --production
       - name: Generate SBOM
         run: bunx @cyclonedx/cyclonedx-npm --output-file cloud-sbom.json --ignore-npm-errors
