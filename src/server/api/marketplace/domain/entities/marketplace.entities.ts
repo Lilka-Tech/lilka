@@ -8,6 +8,44 @@ const TIMESTAMP_COLUMN: ColumnOptions = { type: API_USES_POSTGRES ? 'timestamptz
 
 export type MarketplaceListingStatus = 'draft' | 'published' | 'suspended';
 export type MarketplaceOrderStatus = 'pending' | 'paid' | 'refunded' | 'disputed' | 'expired';
+export type MarketplaceSubmissionStatus = 'created' | 'uploaded' | 'validating' | 'rejected' | 'awaiting_moderation' | 'publishing' | 'published' | 'publication_failed';
+
+@Entity('marketplace_package_submission')
+@Index(['sellerTenantId', 'idempotencyKey'], { unique: true })
+export class MarketplacePackageSubmissionEntity {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column('uuid') sellerTenantId!: string;
+  @Column() idempotencyKey!: string;
+  @Column() artifactRef!: string;
+  @Column() version!: string;
+  @Column() declaredDigest!: string;
+  @Column(jsonColumn({})) commercial!: { priceMinor?: number; currency?: string; licenseCode?: string; permissions?: Record<string, unknown>; support?: Record<string, unknown> };
+  @Column() temporaryObjectKey!: string;
+  @Column({ nullable: true }) immutableObjectKey!: string | null;
+  @Column({ nullable: true }) etag!: string | null;
+  @Column({ type: 'integer', nullable: true }) size!: number | null;
+  @Column({ type: 'varchar', default: 'created' }) status!: MarketplaceSubmissionStatus;
+  @Column({ type: 'text', nullable: true }) error!: string | null;
+  @Column({ nullable: true }) listingVersionId!: string | null;
+  @Column({ nullable: true }) publicationRef!: string | null;
+  @CreateDateColumn() createdAt!: Date;
+  @UpdateDateColumn() updatedAt!: Date;
+}
+
+@Entity('marketplace_download_ticket')
+@Index(['tokenHash'], { unique: true })
+export class MarketplaceDownloadTicketEntity {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column('uuid') tenantId!: string;
+  @Column('uuid') listingVersionId!: string;
+  @Column() digest!: string;
+  @Column() objectKey!: string;
+  @Column({ length: 64 }) tokenHash!: string;
+  @Column(TIMESTAMP_COLUMN) expiresAt!: Date;
+  @Column(NULLABLE_TIMESTAMP_COLUMN) consumedAt!: Date | null;
+  @Column(NULLABLE_TIMESTAMP_COLUMN) completedAt!: Date | null;
+  @CreateDateColumn() createdAt!: Date;
+}
 
 @Entity('marketplace_listing_version')
 @Index(['artifactRef', 'version'], { unique: true })
@@ -17,6 +55,7 @@ export class MarketplaceListingVersionEntity {
   @Column() version!: string;
   @Column('uuid') sellerTenantId!: string;
   @Column() digest!: string;
+  @Column({ nullable: true }) objectKey!: string | null;
   @Column({ type: 'integer' }) priceMinor!: number;
   @Column({ length: 3 }) currency!: string;
   @Column() licenseCode!: string;

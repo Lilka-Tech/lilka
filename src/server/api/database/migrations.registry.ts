@@ -6,6 +6,7 @@ import { PaidMarketplaceSchema1730000001300 } from './migrations/1730000001300-P
 import { CloudIntegrityAndCallbacks1730000001400 } from './migrations/1730000001400-CloudIntegrityAndCallbacks';
 import { BillingUsageMeterExport1730000001500 } from './migrations/1730000001500-BillingUsageMeterExport';
 import { CloudDataLifecycle1730000001600 } from './migrations/1730000001600-CloudDataLifecycle';
+import { GitMarketplaceDelivery1730000001700 } from './migrations/1730000001700-GitMarketplaceDelivery';
 
 export const API_MIGRATIONS = [
   InitialApiSchema1730000000000,
@@ -16,4 +17,5 @@ export const API_MIGRATIONS = [
   CloudIntegrityAndCallbacks1730000001400,
   BillingUsageMeterExport1730000001500,
   CloudDataLifecycle1730000001600,
+  GitMarketplaceDelivery1730000001700,
 ];
