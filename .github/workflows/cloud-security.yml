@@ -30,7 +30,7 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/lilka_cloud_test
           DATABASE_SSL: 'false'
         run: bun run test:bounded -- bun run db:migrate
-      - run: bun run test:bounded -- bun build --target=bun --outdir=./dist-runner --external sqlite3 --external @nestjs/websockets --external @nestjs/microservices --external @fastify/view ./src/server/runner/main.ts
+      - run: bun run test:bounded -- bun build --target=bun --outdir=./dist-runner --external sqlite3 --external @nestjs/websockets --external @nestjs/microservices --external @fastify/view --external @nestjs/platform-express --external class-transformer --external class-validator ./src/server/runner/main.ts
       - name: Run SQLite-backed marketplace unit tests
         env:
           DATABASE_URL: ''
