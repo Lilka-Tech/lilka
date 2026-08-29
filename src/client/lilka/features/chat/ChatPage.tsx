@@ -1,6 +1,6 @@
+import lilkaLogo from '@brand/logo-mark.jpeg';
 import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import lilkaLogo from '@/client/lilka/assets/lilka-logo.png';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { findDefaultChatAgent, isBuiltInChatAgent } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
@@ -10,7 +10,6 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
-import { readActiveWorkspaceRoot } from '@/client/lilka/features/projects/components/GitBranchBar/workspaceRootStorage';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
@@ -354,15 +353,6 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         targetName: selectedAgent.name,
         title: titleFromPrompt(text, attachments),
         ...(projectScope ? { projectId: projectScope.projectId } : {}),
-        ...(projectScope
-          ? {
-              workspaceRootSelection: Object.fromEntries(
-                (projectScope.project.gitRepositories ?? [])
-                  .map((repositoryPath) => [repositoryPath, readActiveWorkspaceRoot(projectScope.projectId, repositoryPath)] as const)
-                  .filter((entry): entry is readonly [string, string] => Boolean(entry[1])),
-              ),
-            }
-          : {}),
       });
 
       setPendingInitialSend({ conversationId: next.id, text, attachments: uploaded.length > 0 ? uploaded : undefined });
@@ -983,7 +973,6 @@ function ActiveChatPaneWithChanges({
     [draftAttachments],
   );
 
-  const setPendingFeedback = trpc.workspaceLineageRouter.setWorkspacePendingFeedback.useMutation({ onSuccess: refetchChanges });
   const setScopePendingFeedback = trpc.changeScopeRouter.setPendingFeedback.useMutation({ onSuccess: refetchChanges });
   const pendingFeedbackQueue = useRef<Promise<unknown>>(Promise.resolve());
   const displayChangesPanel = renderChangesPanel && (changesLoading || Boolean(scopeId) || Boolean(lineage) || Boolean(changesError));
@@ -1007,15 +996,13 @@ function ActiveChatPaneWithChanges({
 
   const updatePendingFeedback = useCallback(
     (pending: boolean) => {
-      if (!scopeId && !lineage) return Promise.resolve();
+      if (!scopeId) return Promise.resolve();
       pendingFeedbackQueue.current = pendingFeedbackQueue.current
         .catch(() => undefined)
-        .then(() =>
-          scopeId ? setScopePendingFeedback.mutateAsync({ scopeId, pending }) : setPendingFeedback.mutateAsync({ lineageId: lineage?.id as string, pending }),
-        );
+        .then(() => setScopePendingFeedback.mutateAsync({ scopeId, pending }));
       return pendingFeedbackQueue.current;
     },
-    [lineage, scopeId, setPendingFeedback, setScopePendingFeedback],
+    [scopeId, setScopePendingFeedback],
   );
 
   const handleAddComment = useCallback(

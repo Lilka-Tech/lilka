@@ -2,7 +2,17 @@ node_modules
 dist
 node_modules/
 .*
-!test/config/.dependency-cruiser.cjs
+!.github/
+!.github/**
+!src/infrastructure/env/.env.example
+!src/client/lilka/.env.example
+!src/client/lilka/.env.production
+/graphify-out/
+/output/
+/scratch/
+/test-results/
+/.playwright-cli/
+/.DS_Store
 docs/superpowers/
 .superpowers/
 qa/
@@ -12,5 +22,3 @@ dist-electron-out/
 src/client/lilka/dist-electron/
 test/e2e/lilka/chat/.server-url
 test/e2e/lilka/agency/.server-url
-test-results/
-.fallow/

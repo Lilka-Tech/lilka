@@ -34,11 +34,15 @@ for (const [index, file] of files.entries()) {
   process.stdout.write(`\r[full-suite] ${index + 1}/${files.length} ${file}`.padEnd(140));
   let result;
   for (let attempt = 1; attempt <= 2; attempt++) {
-    result = spawnSync('node', ['test/scripts/run-bounded-command.mjs', 'bun', '--config=test/config/bunfig.toml', 'test', '--concurrency=1', file], {
-      cwd: process.cwd(),
-      env: process.env,
-      encoding: 'utf8',
-    });
+    result = spawnSync(
+      'node',
+      ['test/scripts/run-bounded-command.mjs', 'bun', '--config=src/infrastructure/repo/bunfig.toml', 'test', '--concurrency=1', file],
+      {
+        cwd: process.cwd(),
+        env: process.env,
+        encoding: 'utf8',
+      },
+    );
     const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
     const bunRuntimeCrash = output.includes('Bun has crashed') || output.includes('panic(main thread)');
     if (result.status === 0 || !bunRuntimeCrash || attempt === 2) break;

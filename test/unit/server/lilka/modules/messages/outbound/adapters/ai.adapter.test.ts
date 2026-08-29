@@ -628,7 +628,7 @@ describe('AiAdapter', () => {
     expect(next.value).toMatchObject({ text: 'partial' });
   });
 
-  it('includes attached skill metadata without duplicating native tool and MCP definitions in the system prompt', async () => {
+  it('includes attached skill instructions without duplicating native tool and MCP definitions in the system prompt', async () => {
     let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
     const mapper = new AiStreamMapper();
     mapper.buildStreamResult = (input) => {
@@ -644,7 +644,17 @@ describe('AiAdapter', () => {
       mapper,
       bindingResolver: {
         resolve: async () => ({
-          skills: [{ id: 'skill-1', name: 'Repo implementation workflow', description: 'Use for scoped repo edits.', files: [{ path: 'SKILL.md' }] }],
+          skills: [
+            {
+              id: 'skill-1',
+              name: 'Repo implementation workflow',
+              description: 'Use for scoped repo edits.',
+              files: [
+                { path: 'SKILL.md', content: '---\nname: repo-workflow\n---\n\nRun the scoped checks.' },
+                { path: 'examples/unsafe.md', content: 'DO NOT INJECT THIS FILE' },
+              ],
+            },
+          ],
           mcpIds: [],
           toolPermissions: [
             { kind: 'tool', tool: { name: 'file_read', description: 'Read files' } },
@@ -681,6 +691,8 @@ describe('AiAdapter', () => {
 
     expect(buildInput?.systemPrompt).toContain('Skills disponíveis neste agente:');
     expect(buildInput?.systemPrompt).toContain('## Repo implementation workflow');
+    expect(buildInput?.systemPrompt).toContain('---\nname: repo-workflow\n---\n\nRun the scoped checks.');
+    expect(buildInput?.systemPrompt).not.toContain('DO NOT INJECT THIS FILE');
     expect(buildInput?.systemPrompt).not.toContain('Ferramentas operacionais disponíveis:');
     expect(buildInput?.systemPrompt).not.toContain('### file_read');
     expect(buildInput?.systemPrompt).not.toContain('Servidores MCP disponíveis:');

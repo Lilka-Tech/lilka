@@ -1,0 +1,32 @@
+name: Conduct report
+description: Publicly report behavior that violates the Code of Conduct.
+title: "conduct: "
+labels: [conduct]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public and is not confidential.** Do not include private information, security-sensitive evidence, or personal data you are not authorized to publish. For GitHub platform abuse, you may also use GitHub's own reporting tools.
+  - type: input
+    id: location
+    attributes:
+      label: Public location
+      description: Link to the public issue, discussion, pull request, or comment.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Describe the conduct using only information safe and authorized for public disclosure.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I understand this issue and its contents will be public.
+          required: true
+        - label: I have not included private, security-sensitive, or unauthorized personal information.
+          required: true

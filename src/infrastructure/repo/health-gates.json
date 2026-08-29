@@ -1,0 +1,13 @@
+{
+  "reactDoctor": {
+    "minimumScore": 45,
+    "maximumErrors": 1
+  },
+  "nestjsDoctor": {
+    "minimumScore": 90,
+    "maximumErrors": 10
+  },
+  "fallow": {
+    "minimumScore": 50
+  }
+}

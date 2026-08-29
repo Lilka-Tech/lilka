@@ -5,13 +5,13 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import styles from './MarketplaceEditorial.module.css';
 import type { ListingSummary, MarketItem } from './types';
 
 export interface MarketplaceDetailPanelProps {
   item: MarketItem;
   isInstalling: boolean;
   installError: string | null;
-  onInstall: (item: MarketItem) => void;
   onPreview: (item: MarketItem) => void;
 }
 
@@ -21,34 +21,6 @@ const labelStyle: CSSProperties = {
   textTransform: 'uppercase',
   letterSpacing: 0.6,
   fontWeight: 600,
-  overflowWrap: 'anywhere',
-};
-
-const metricGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 148px), 1fr))',
-  gap: 10,
-};
-
-const metricStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: '10px 12px',
-  background: 'var(--lk-bg)',
-};
-
-const protectedStyle: CSSProperties = {
-  border: '1px dashed var(--lk-border-strong)',
-  borderRadius: 8,
-  padding: 12,
-  background: 'var(--lk-bg)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
-  lineHeight: 1.45,
-  minWidth: 0,
   overflowWrap: 'anywhere',
 };
 
@@ -68,27 +40,17 @@ function kindIcon(kind: ListingSummary['type']): IconName {
   return 'File';
 }
 
-export function MarketplaceDetailPanel({ item, isInstalling, installError, onInstall, onPreview }: MarketplaceDetailPanelProps) {
-  const isAppearanceSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
-  const appearanceItem = item.type === 'theme' || item.type === 'iconTheme';
-  const installDisabled =
-    isInstalling || item.active === true || (!isAppearanceSelection && item.installed === true && !appearanceItem) || item.installable === false;
-  const installLabel = item.active
-    ? 'Ativo'
-    : isAppearanceSelection || (appearanceItem && item.installed)
-      ? 'Aplicar'
-      : item.installed
-        ? 'Instalado'
-        : 'Instalar';
-
+export function MarketplaceDetailPanel({ item, isInstalling, installError, onPreview }: MarketplaceDetailPanelProps) {
   const seller = item.sellerName?.trim() || 'Marketplace';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Header info */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+    <div className={styles.detail}>
+      <section className={styles.hero} aria-label={`Detalhes de ${item.title}`}>
+        <div className={styles.heroGlyph}>
+          <Icon name={kindIcon(item.type)} size="md" />
+        </div>
+        <div className={styles.heroCopy}>
+          <div className={styles.heroEyebrow}>
             <Chip
               tone={item.type === 'agency' ? 'accent' : 'default'}
               leftIcon={<Icon name={kindIcon(item.type)} size="sm" />}
@@ -108,26 +70,17 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onIns
               </Chip>
             )}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
-            por <b style={{ color: 'var(--lk-fg-2)', fontWeight: 500 }}>{seller}</b>
+          <p className={styles.heroDescription}>{item.description}</p>
+          <div className={styles.heroAuthor}>
+            por <b style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{seller}</b>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+        <div>
           <Button size="sm" leftIcon={<Icon name="Eye" size="sm" />} onClick={() => onPreview(item)}>
             Preview
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Icon name="Download" size="sm" />}
-            onClick={() => onInstall(item)}
-            disabled={installDisabled}
-            title={item.installUnavailableReason}
-          >
-            {isInstalling ? 'Instalando…' : installLabel}
-          </Button>
         </div>
-      </div>
+      </section>
 
       {/* Status messages */}
       {isInstalling && (
@@ -141,10 +94,8 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onIns
         </InlineStatus>
       )}
 
-      {/* Description */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={labelStyle}>Descrição</div>
-        <div style={{ fontSize: 13, color: 'var(--lk-fg-2)', lineHeight: 1.55, overflowWrap: 'anywhere' }}>{item.description}</div>
+      <section className={styles.section}>
+        <div className={styles.sectionLabel}>Detalhes do pacote</div>
         {item.tags.length > 0 && (
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4, minWidth: 0 }}>
             {item.tags.map((tag) => (
@@ -185,33 +136,22 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onIns
       )}
 
       {/* Metrics */}
-      <div style={metricGridStyle}>
+      <div className={styles.metricStrip}>
         <Metric label="Instalações" value={item.downloadCount} detail="total" />
         <Metric label="Comentários" value={0} detail="nenhum publicado" />
         <Metric label="Fonte" value={item.sourceLabel ?? kindLabel(item.type)} detail={kindLabel(item.type)} />
       </div>
 
       {/* Protected note */}
-      <div style={protectedStyle}>
+      <div className={styles.protectedNote}>
         <Icon name="Lock" size="sm" />
         <span>O preview público não expõe prompts, steps, comandos, skills internas nem o pacote exportado.</span>
       </div>
 
       {/* Comments */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={labelStyle}>Comentários públicos</div>
-        <div
-          style={{
-            border: '1px solid var(--lk-border)',
-            borderRadius: 8,
-            padding: 12,
-            color: 'var(--lk-fg-3)',
-            fontSize: 12,
-            background: 'var(--lk-bg)',
-          }}
-        >
-          Nenhum comentário público registrado para este listing.
-        </div>
+      <section className={styles.section}>
+        <div className={styles.sectionLabel}>Comentários públicos</div>
+        <div className={styles.emptyComment}>Nenhum comentário público registrado para este listing.</div>
       </section>
     </div>
   );
@@ -219,15 +159,12 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onIns
 
 function Metric({ label, value, detail }: { label: string; value: ReactNode; detail: string }) {
   return (
-    <div style={metricStyle}>
-      <div style={labelStyle}>{label}</div>
-      <div
-        style={{ fontSize: 16, fontWeight: 650, marginTop: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
-        title={String(value)}
-      >
+    <div className={styles.metric}>
+      <div className={styles.sectionLabel}>{label}</div>
+      <div className={styles.metricValue} title={String(value)}>
         {value}
       </div>
-      <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1, overflowWrap: 'anywhere' }}>{detail}</div>
+      <div className={styles.metricDetail}>{detail}</div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { LocalCloudArtifactStore } from '../../outbound/local-cloud-artifact.store';
+import { CloudArtifactDeletionContract } from '../contracts/cloud-artifact-deletion.contract';
 import { SecretVaultPort } from './secret-vault.service';
 
 export type TenantCloudExport = Record<string, unknown[]>;
@@ -11,6 +11,7 @@ export class CloudDataLifecycleService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly vault: SecretVaultPort,
+    private readonly artifacts: CloudArtifactDeletionContract,
   ) {}
 
   async exportTenant(tenantId: string): Promise<TenantCloudExport> {
@@ -108,11 +109,7 @@ export class CloudDataLifecycleService {
         await this.dataSource.query(`SELECT "vaultRef" FROM cloud_secret_metadata WHERE "tenantId"=$1`, [request.tenantId]),
       );
       if (artifacts.length) {
-        const root = process.env.CLOUD_ARTIFACT_PATH;
-        const encodedKey = process.env.CLOUD_ARTIFACT_SIGNING_KEY;
-        if (!root || !encodedKey) throw Object.assign(new Error('Artifact store is not configured for deletion'), { code: 'ARTIFACT_STORE_UNCONFIGURED' });
-        const store = new LocalCloudArtifactStore(root, Buffer.from(encodedKey, 'base64'));
-        for (const artifact of artifacts) await store.delete(artifact.objectKey, request.tenantId);
+        for (const artifact of artifacts) await this.artifacts.delete(artifact.objectKey, request.tenantId);
       }
       for (const secret of secretRefs) await this.vault.delete(secret.vaultRef);
       const report = await this.dataSource.transaction(async (manager) => {

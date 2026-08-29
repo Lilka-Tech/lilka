@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { AcpStreamAdapter, createSandboxedTerminalCommand } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -69,6 +70,7 @@ function createAgent(overrides: Record<string, any> = {}) {
     acpCommand: 'fake-acp-agent',
     acpArgs: null,
     acpEnv: null,
+    skillUseMode: AgentCapabilityMode.DIRECT,
     toolCallPermissions: [],
     ...overrides,
   } as any;
@@ -207,7 +209,10 @@ describe('AcpStreamAdapter', () => {
         id: 'skill-1',
         name: 'Deploy',
         description: 'Deploy the app',
-        files: [{ id: 'file-1', path: 'SKILL.md', content: 'Step 1.\nStep 2.' }],
+        files: [
+          { id: 'file-1', path: 'SKILL.md', content: '---\nname: deploy\n---\n\nStep 1.\nStep 2.' },
+          { id: 'file-2', path: 'references/rollback.md', content: 'DO NOT INJECT ACP SUPPORT FILE' },
+        ],
       },
     ];
 
@@ -229,8 +234,9 @@ describe('AcpStreamAdapter', () => {
     const text = promptRequest.params.prompt[0].text as string;
 
     expect(text).toContain('[System instructions]\nBe extremely concise.');
-    expect(text).toContain('[Attached skills]\n- Deploy: Deploy the app');
-    expect(text).toContain('  Step 1.\n  Step 2.');
+    expect(text).toContain('[Attached skills]\nSkills disponíveis neste agente:');
+    expect(text).toContain('## Deploy\n\nDeploy the app\n\n### SKILL.md\n---\nname: deploy\n---\n\nStep 1.\nStep 2.');
+    expect(text).not.toContain('DO NOT INJECT ACP SUPPORT FILE');
     expect(text).toContain('user: go');
     expect(text.indexOf('[System instructions]')).toBeLessThan(text.indexOf('[Attached skills]'));
     expect(text.indexOf('[Attached skills]')).toBeLessThan(text.indexOf('user: go'));
@@ -238,7 +244,35 @@ describe('AcpStreamAdapter', () => {
     expect(contextSnapshot?.systemPrompt).toContain('[Memory context]\nRemember the project conventions.');
     expect(contextSnapshot?.messages).toEqual([{ role: 'user', content: 'go' }]);
     expect(contextSnapshot?.skills).toMatchObject([{ id: 'skill-1', name: 'Deploy' }]);
+    expect(contextSnapshot?.skills[0].files).toEqual([{ path: 'SKILL.md' }, { path: 'references/rollback.md' }]);
     expect(contextSnapshot?.providerEnvelope.prompt[0].text).toBe(text);
+  });
+
+  it('does not inject attached skill content when the ACP agent uses discovery mode', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+    const agent = createAgent({ skillUseMode: AgentCapabilityMode.DISCOVERY });
+    const skills = [
+      {
+        id: 'skill-1',
+        name: 'Discoverable',
+        description: 'Read only when needed',
+        files: [{ id: 'file-1', path: 'SKILL.md', content: 'DO NOT INJECT DISCOVERY SKILL' }],
+      },
+    ];
+
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'go', skills: skills as any }));
+
+    const promptRequest = received.find((message) => message.method === 'session/prompt');
+    const text = promptRequest.params.prompt[0].text as string;
+    expect(text).not.toContain('[Attached skills]');
+    expect(text).not.toContain('DO NOT INJECT DISCOVERY SKILL');
   });
 
   it('builds mcpServers for stdio and http transports on session/new', async () => {

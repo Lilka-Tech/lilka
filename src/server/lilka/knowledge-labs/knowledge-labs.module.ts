@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConnectorsModule } from '@/server/lilka/connectors/connectors.module';
+import { KnowledgeConnectorReader } from './domain/contracts/knowledge-connector-reader.contract';
 import { AgentKnowledgeLabBindingEntity } from './domain/entities/agent-knowledge-lab-binding.entity';
 import { KnowledgeArtifactEntity } from './domain/entities/knowledge-artifact.entity';
 import { KnowledgeChunkEntity } from './domain/entities/knowledge-chunk.entity';
@@ -37,6 +38,7 @@ import { KnowledgeUploadController } from './inbound/controllers/knowledge-uploa
 import { KnowledgeLabsRouter } from './inbound/routers/knowledge-labs.router';
 import { KnowledgeArtifactRepositoryAdapter } from './outbound/adapters/knowledge-artifact.repository.adapter';
 import { KnowledgeChunkRepositoryAdapter } from './outbound/adapters/knowledge-chunk.repository.adapter';
+import { KnowledgeConnectorReaderAdapter } from './outbound/adapters/knowledge-connector-reader.adapter';
 import { KnowledgeLabRepositoryAdapter } from './outbound/adapters/knowledge-lab.repository.adapter';
 import { KnowledgeNoteRepositoryAdapter } from './outbound/adapters/knowledge-note.repository.adapter';
 import { KnowledgeSourceRepositoryAdapter } from './outbound/adapters/knowledge-source.repository.adapter';
@@ -64,6 +66,7 @@ import { KnowledgeV2MigrationSeed } from './outbound/seed/knowledge-v2-migration
     { provide: KnowledgeChunkRepository, useClass: KnowledgeChunkRepositoryAdapter },
     { provide: KnowledgeNoteRepository, useClass: KnowledgeNoteRepositoryAdapter },
     { provide: KnowledgeArtifactRepository, useClass: KnowledgeArtifactRepositoryAdapter },
+    { provide: KnowledgeConnectorReader, useClass: KnowledgeConnectorReaderAdapter },
     QueryKnowledgeLabsUseCase,
     QueryKnowledgeLabByIdUseCase,
     CreateKnowledgeLabUseCase,

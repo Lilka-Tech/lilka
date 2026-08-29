@@ -1,0 +1,178 @@
+.explorerControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  width: 100%;
+}
+
+.sortSelect {
+  min-width: 0;
+  height: 30px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  padding: 0 8px;
+  font: 500 11px var(--lk-ff);
+  cursor: pointer;
+}
+
+.sortSelect:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--lk-accent) 56%, var(--lk-border));
+  box-shadow: 0 0 0 3px var(--lk-accent-ring);
+}
+
+.publishButton {
+  height: 30px;
+  min-height: 30px;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid color-mix(in oklab, var(--lk-border-strong) 62%, transparent);
+  border-radius: var(--lk-r-lg);
+  background: color-mix(in oklab, var(--lk-panel) 92%, var(--lk-accent) 8%);
+  box-shadow: var(--lk-sh-1);
+}
+
+.heroGlyph {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: var(--lk-accent);
+  background: color-mix(in oklab, var(--lk-accent-soft) 82%, var(--lk-panel));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 20%, var(--lk-border));
+}
+
+.heroCopy {
+  min-width: 0;
+}
+
+.heroEyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.heroDescription {
+  margin: 0;
+  color: var(--lk-fg-2);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.heroAuthor {
+  margin-top: 8px;
+  color: var(--lk-fg-3);
+  font-size: 11.5px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.sectionLabel {
+  color: var(--lk-fg-4);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.metricStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-lg);
+  background: var(--lk-bg);
+  overflow: hidden;
+}
+
+.metric {
+  min-width: 0;
+  padding: 13px 15px;
+}
+
+.metric + .metric {
+  border-left: 1px solid var(--lk-border);
+}
+
+.metricValue {
+  margin-top: 4px;
+  color: var(--lk-fg);
+  font-size: 17px;
+  font-weight: 680;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metricDetail {
+  margin-top: 1px;
+  color: var(--lk-fg-3);
+  font-size: 10.5px;
+}
+
+.protectedNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in oklab, var(--lk-info) 24%, var(--lk-border));
+  border-radius: var(--lk-r-md);
+  background: color-mix(in oklab, var(--lk-info-soft) 34%, var(--lk-bg));
+  color: var(--lk-fg-3);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.emptyComment {
+  padding: 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: color-mix(in oklab, var(--lk-bg) 92%, var(--lk-bg-3));
+  color: var(--lk-fg-3);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .heroGlyph {
+    width: 44px;
+    height: 44px;
+  }
+
+  .hero > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .metricStrip {
+    grid-template-columns: 1fr;
+  }
+
+  .metric + .metric {
+    border-left: 0;
+    border-top: 1px solid var(--lk-border);
+  }
+}

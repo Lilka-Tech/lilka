@@ -3,7 +3,7 @@ import { dirname, join, relative } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { DiffParserService } from '@/server/lilka/conversation-changes/domain/services/diff-parser.service';
 import type { FileChangeEntry } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
-import { WorkspaceGitService } from '@/server/lilka/workspace-lineages/domain/services/workspace-git.service';
+import { TigWorkspaceGitReaderService } from '@/server/lilka/tig/domain/services/tig-workspace-git-reader.service';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 import { TextDiffService } from './text-diff.service';
 
@@ -12,7 +12,7 @@ const GIT_TIMEOUT_MS = 8_000;
 @Injectable()
 export class ProjectPathDiffService {
   constructor(
-    private readonly git: WorkspaceGitService,
+    private readonly git: TigWorkspaceGitReaderService,
     private readonly diffParser: DiffParserService,
     private readonly textDiff: TextDiffService,
   ) {}

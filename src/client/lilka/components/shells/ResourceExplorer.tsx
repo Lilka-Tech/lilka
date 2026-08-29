@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import styles from './editorialShells.module.css';
 
 // --- Styles ---
 
@@ -95,6 +96,9 @@ export interface ResourceExplorerProps {
   ariaLabel?: string;
   /** Custom header actions to render beside the title. */
   headerActions?: ReactNode;
+  controls?: ReactNode;
+  showSearch?: boolean;
+  variant?: 'default' | 'editorial';
   children: ReactNode;
 }
 
@@ -111,19 +115,32 @@ export function ResourceExplorer({
   createLabel = 'Criar',
   ariaLabel,
   headerActions,
+  controls,
+  showSearch = true,
+  variant = 'default',
   children,
 }: ResourceExplorerProps) {
+  const editorial = variant === 'editorial';
   const [internalSearch, setInternalSearch] = useState('');
   const search = controlledSearch ?? internalSearch;
   const handleSearchChange = onSearchChange ?? setInternalSearch;
 
   return (
-    <aside style={explorerStyle} aria-label={ariaLabel ?? `Explorer: ${title}`} data-resource-explorer>
-      <div style={headerStyle}>
-        <span style={headerTitleStyle}>
+    <aside
+      style={editorial ? { ...explorerStyle, width: undefined, minWidth: undefined, maxWidth: undefined, background: undefined } : explorerStyle}
+      className={editorial ? styles.explorer : undefined}
+      aria-label={ariaLabel ?? `Explorer: ${title}`}
+      data-resource-explorer
+    >
+      <div style={editorial ? { ...headerStyle, padding: undefined } : headerStyle} className={editorial ? styles.explorerHeader : undefined}>
+        <span style={headerTitleStyle} className={editorial ? styles.explorerTitle : undefined}>
           {icon && <Icon name={icon as IconName} size="sm" />}
           {title}
-          {count !== undefined && <span style={countBadgeStyle}>{count}</span>}
+          {count !== undefined && (
+            <span style={countBadgeStyle} className={editorial ? styles.explorerCount : undefined}>
+              {count}
+            </span>
+          )}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           {headerActions}
@@ -135,23 +152,33 @@ export function ResourceExplorer({
         </div>
       </div>
 
-      <div style={searchWrapStyle}>
-        <div style={{ position: 'relative' }}>
-          <span style={searchIconStyle}>
-            <Icon name="Search" size="sm" />
-          </span>
-          <input
-            type="text"
-            placeholder={searchPlaceholder}
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            style={searchInputStyle}
-            aria-label={searchPlaceholder}
-          />
-        </div>
-      </div>
+      {controls && <div className={editorial ? styles.explorerControls : undefined}>{controls}</div>}
 
-      <div style={listStyle} role="listbox" aria-label={`Lista: ${title}`}>
+      {showSearch && (
+        <div style={editorial ? { ...searchWrapStyle, padding: undefined } : searchWrapStyle} className={editorial ? styles.searchWrap : undefined}>
+          <div style={{ position: 'relative' }}>
+            <span style={searchIconStyle}>
+              <Icon name="Search" size="sm" />
+            </span>
+            <input
+              type="text"
+              placeholder={searchPlaceholder}
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              style={editorial ? { ...searchInputStyle, height: undefined, background: undefined } : searchInputStyle}
+              className={editorial ? styles.searchInput : undefined}
+              aria-label={searchPlaceholder}
+            />
+          </div>
+        </div>
+      )}
+
+      <div
+        style={editorial ? { ...listStyle, padding: undefined } : listStyle}
+        className={editorial ? styles.explorerList : undefined}
+        role="listbox"
+        aria-label={`Lista: ${title}`}
+      >
         {children}
       </div>
     </aside>
@@ -232,10 +259,26 @@ export interface ResourceListItemProps {
   icon?: string;
   /** Additional inline content after badges. */
   trailing?: ReactNode;
+  badge?: string;
+  variant?: 'default' | 'editorial';
 }
 
-export function ResourceListItem({ id, name, description, isActive, onSelect, badges, emoji, icon, trailing }: ResourceListItemProps) {
+export function ResourceListItem({
+  id,
+  name,
+  description,
+  isActive,
+  onSelect,
+  badges,
+  emoji,
+  icon,
+  trailing,
+  badge,
+  variant = 'default',
+}: ResourceListItemProps) {
   const [hovered, setHovered] = useState(false);
+  const editorial = variant === 'editorial';
+  const priorityBadge = badge ?? badges?.[0];
 
   return (
     <button
@@ -245,18 +288,51 @@ export function ResourceListItem({ id, name, description, isActive, onSelect, ba
       onClick={() => onSelect(id)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{
-        ...itemStyle,
-        ...(isActive ? itemActiveStyle : hovered ? itemHoverStyle : {}),
-      }}
+      style={
+        editorial
+          ? { ...itemStyle, padding: undefined, border: undefined, background: undefined, boxShadow: undefined }
+          : {
+              ...itemStyle,
+              ...(isActive ? itemActiveStyle : hovered ? itemHoverStyle : {}),
+            }
+      }
+      className={editorial ? `${styles.resourceItem} ${isActive ? styles.resourceItemActive : ''}` : undefined}
     >
-      <span style={{ ...itemNameStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
-        {icon && <Icon name={icon as IconName} size="sm" style={{ flexShrink: 0, color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />}
-        {emoji ? `${emoji} ` : ''}
-        {name || 'Sem nome'}
-      </span>
-      {description && <span style={itemMetaStyle}>{description}</span>}
-      {(badges?.length || trailing) && (
+      {editorial ? (
+        <span className={styles.resourceRow}>
+          <span className={styles.resourceGlyph}>
+            {emoji ? <span aria-hidden="true">{emoji}</span> : icon ? <Icon name={icon as IconName} size="sm" /> : <Icon name="File" size="sm" />}
+          </span>
+          <span className={styles.resourceCopy}>
+            <span style={itemNameStyle} title={name || 'Sem nome'}>
+              {name || 'Sem nome'}
+            </span>
+            <span className={styles.resourceMetaRow}>
+              {description && (
+                <span style={itemMetaStyle} className={styles.resourceMeta} title={description}>
+                  {description}
+                </span>
+              )}
+              {priorityBadge && (
+                <span style={badgeStyle} className={styles.resourceBadge} title={priorityBadge}>
+                  {priorityBadge}
+                </span>
+              )}
+              {trailing}
+            </span>
+          </span>
+        </span>
+      ) : (
+        <>
+          <span style={{ ...itemNameStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
+            {icon && <Icon name={icon as IconName} size="sm" style={{ flexShrink: 0, color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />}
+            {emoji ? `${emoji} ` : ''}
+            {name || 'Sem nome'}
+          </span>
+          {description && <span style={itemMetaStyle}>{description}</span>}
+        </>
+      )}
+      {!editorial && (badges?.length || trailing) && (
         <span style={itemBadgeRowStyle}>
           {badges?.map((badge) => (
             <span key={badge} style={badgeStyle}>

@@ -11,8 +11,14 @@ import { TypeOrmCloudControlPlaneService } from '@/server/api/cloud/domain/typeo
 import { createTestApp } from './setup';
 
 let app: INestApplication | undefined;
-beforeEach(() => { process.env.CLOUD_BACKGROUND_JOBS_ENABLED = 'false'; });
-afterEach(async () => { await app?.close(); app = undefined; delete process.env.CLOUD_BACKGROUND_JOBS_ENABLED; });
+beforeEach(() => {
+  process.env.CLOUD_BACKGROUND_JOBS_ENABLED = 'false';
+});
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+  delete process.env.CLOUD_BACKGROUND_JOBS_ENABLED;
+});
 
 describe('multi-resource tenant isolation harness', () => {
   test('known foreign IDs do not expose deployments, runs, streams, artifacts, secrets or webhooks', async () => {
@@ -22,11 +28,47 @@ describe('multi-resource tenant isolation harness', () => {
     const tenantA = crypto.randomUUID();
     const tenantB = crypto.randomUUID();
     const deployment = await db.getRepository(CloudDeploymentEntity).save({ tenantId: tenantA, name: 'A', status: 'active', activeRevisionId: null });
-    const run = await db.getRepository(CloudRunEntity).save({ tenantId: tenantA, deploymentId: deployment.id, deploymentRevisionId: crypto.randomUUID(), artifactDigest: 'a'.repeat(64), idempotencyKey: 'a', trigger: {}, inputRef: 'inline:a', status: 'succeeded', outcome: null, cancelRequestedAt: null, terminalAt: new Date() });
+    const run = await db.getRepository(CloudRunEntity).save({
+      tenantId: tenantA,
+      deploymentId: deployment.id,
+      deploymentRevisionId: crypto.randomUUID(),
+      artifactDigest: 'a'.repeat(64),
+      idempotencyKey: 'a',
+      trigger: {},
+      inputRef: 'inline:a',
+      status: 'succeeded',
+      outcome: null,
+      cancelRequestedAt: null,
+      terminalAt: new Date(),
+    });
     await db.getRepository(CloudRunEventEntity).save({ runId: run.id, sequence: 1, type: 'output', payload: { secret: 'foreign' } });
-    await db.getRepository(CloudRunArtifactEntity).save({ runId: run.id, tenantId: tenantA, name: 'result', objectKey: 'tenant-a/result', checksum: 'b'.repeat(64), size: 1, mimeType: 'text/plain', status: 'available', expiresAt: null });
+    await db.getRepository(CloudRunArtifactEntity).save({
+      runId: run.id,
+      tenantId: tenantA,
+      name: 'result',
+      objectKey: 'tenant-a/result',
+      checksum: 'b'.repeat(64),
+      size: 1,
+      mimeType: 'text/plain',
+      status: 'available',
+      expiresAt: null,
+    });
     const secret = await db.getRepository(SecretMetadataEntity).save({ tenantId: tenantA, name: 'TOKEN', vaultRef: 'vault://a', version: 1, status: 'active' });
-    await db.getRepository(WebhookEndpointEntity).save({ tenantId: tenantA, publicId: 'endpoint-a', deploymentRevisionId: crypto.randomUUID(), provider: 'generic', status: 'active', secretHash: 'hash', previousSecretHash: null, previousSecretExpiresAt: null, mapping: {}, schema: null, callback: null, retentionDays: 30, deletedAt: null });
+    await db.getRepository(WebhookEndpointEntity).save({
+      tenantId: tenantA,
+      publicId: 'endpoint-a',
+      deploymentRevisionId: crypto.randomUUID(),
+      provider: 'generic',
+      status: 'active',
+      secretHash: 'hash',
+      previousSecretHash: null,
+      previousSecretExpiresAt: null,
+      mapping: {},
+      schema: null,
+      callback: null,
+      retentionDays: 30,
+      deletedAt: null,
+    });
 
     const cloud = testApp.moduleRef.get(TypeOrmCloudControlPlaneService);
     expect(await cloud.listDeployments(tenantB)).toEqual([]);

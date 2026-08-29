@@ -223,7 +223,13 @@ function AppShellRoutes() {
             />
             <Route
               path="/cloud"
-              element={<FeatureErrorBoundary feature="Lilka Cloud"><Suspense fallback={<RouteFallback title="Abrindo Lilka Cloud" />}><CloudPage /></Suspense></FeatureErrorBoundary>}
+              element={
+                <FeatureErrorBoundary feature="Lilka Cloud">
+                  <Suspense fallback={<RouteFallback title="Abrindo Lilka Cloud" />}>
+                    <CloudPage />
+                  </Suspense>
+                </FeatureErrorBoundary>
+              }
             />
             <Route
               path="/login"

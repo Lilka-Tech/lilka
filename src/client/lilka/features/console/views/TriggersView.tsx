@@ -578,6 +578,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
                           <option value={TriggerType.IDLE}>Inatividade</option>
                           <option value={TriggerType.AGENCY_TASK_COMPLETE}>Task de agência</option>
                           <option value={TriggerType.RECORDING_COMPLETE}>Gravação finalizada</option>
+                          <option value={TriggerType.AGENT_RESPONSE_COMPLETE}>Resposta do agente</option>
                         </select>
                       ) : (
                         <div style={{ ...triggerInputStyle, display: 'flex', alignItems: 'center', gap: 8 }}>

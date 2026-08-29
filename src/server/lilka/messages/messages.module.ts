@@ -8,8 +8,8 @@ import { ConversationChangesModule } from '@/server/lilka/conversation-changes/c
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
-import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
+import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
@@ -18,7 +18,7 @@ import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
-import { WorkspaceLineagesModule } from '@/server/lilka/workspace-lineages/workspace-lineages.module';
+import { TigModule } from '@/server/lilka/tig/tig.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { ManagedGitPolicyService } from '@/server/shared/services/managed-git-policy.service';
@@ -28,8 +28,8 @@ import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
 import { ConversationContract } from './domain/contracts/conversation.contract';
 import { FileContentContract } from './domain/contracts/file-content.contract';
-import { MemoryContextContract } from './domain/contracts/memory-context.contract';
 import { KnowledgeContextContract } from './domain/contracts/knowledge-context.contract';
+import { MemoryContextContract } from './domain/contracts/memory-context.contract';
 import { ProgressiveInstructionContract } from './domain/contracts/progressive-instruction.contract';
 import { SkillContract } from './domain/contracts/skill.contract';
 import { StepContextContract } from './domain/contracts/step-context.contract';
@@ -72,8 +72,8 @@ import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
 import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
-import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
 import { KnowledgeContextAdapter } from './outbound/adapters/knowledge-context.adapter';
+import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
 import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
 import { ProgressiveInstructionAdapter } from './outbound/adapters/progressive-instruction.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
@@ -96,7 +96,6 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     FilesystemModule,
     ConversationsModule,
     ConversationChangesModule,
-    WorkspaceLineagesModule,
     StepsModule,
     MemoriesModule,
     KnowledgeLabsModule,
@@ -105,6 +104,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     ExecutionTracesModule,
     TaskCommentsModule,
     ChangeScopesModule,
+    TigModule,
   ],
   providers: [
     AiPort,

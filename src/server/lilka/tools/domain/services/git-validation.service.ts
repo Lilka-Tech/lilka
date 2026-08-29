@@ -35,6 +35,15 @@ export class GitValidationService {
     return name;
   }
 
+  sanitizeRefspec(refspec: string): string {
+    this.logger.debug({ length: refspec.length }, 'Sanitizing refspec');
+    if (refspec.startsWith('+') || refspec.includes('refs/tig/') || !/^(?:HEAD|[a-zA-Z0-9._\-/]+)(?::[a-zA-Z0-9._\-/]+)?$/.test(refspec)) {
+      throw new Error(`Invalid or protected Git refspec: ${refspec}`);
+    }
+    if (refspec.length > 220) throw new Error('Git refspec too long');
+    return refspec;
+  }
+
   sanitizeCommitMessage(message: string): string {
     this.logger.debug({ length: message.length }, 'Sanitizing commit message');
     if (message.length > SAFE_COMMIT_MSG_MAX_LENGTH) {

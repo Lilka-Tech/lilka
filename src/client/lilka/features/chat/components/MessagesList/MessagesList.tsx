@@ -1,5 +1,5 @@
+import lilkaLogo from '@brand/logo-mark.jpeg';
 import { type CSSProperties, useMemo } from 'react';
-import lilkaLogo from '@/client/lilka/assets/lilka-logo.png';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg, type AgentMsgPart, type AgentMsgProps, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
@@ -199,11 +199,6 @@ function IntegrationEvent({ event }: { event: IntegrationPart }) {
  * minimum until that metadata lands.
  */
 export function MessagesList({ conversation, streaming, agencySteps }: MessagesListProps) {
-  const segmentsQuery = trpc.workspaceLineageRouter.queryConversationWorkspaceSegments.useQuery(
-    { conversationId: conversation.id },
-    { enabled: Boolean(conversation.id), staleTime: 5_000 },
-  );
-  const segmentsById = useMemo(() => new Map((segmentsQuery.data ?? []).map((segment) => [segment.id, segment])), [segmentsQuery.data]);
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
   const { containerRef } = useAutoScroll([
@@ -259,16 +254,12 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
         )}
 
         {conversation.messages.map((msg, i) => {
-          const priorSegmentId = i > 0 ? conversation.messages[i - 1]?.workspaceSegmentId : null;
-          const segment = msg.workspaceSegmentId ? segmentsById.get(msg.workspaceSegmentId) : undefined;
-          const showSegmentDivider = Boolean(segment && segment.ordinal > 1 && msg.workspaceSegmentId !== priorSegmentId);
           if (msg.role === 'user') {
             const semantic = semanticMessageParts(msg.content);
             const hasVisibleBody = typeof semantic.visibleContent === 'string' ? semantic.visibleContent.trim().length > 0 : semantic.visibleContent.length > 0;
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
               <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {showSegmentDivider && <SegmentDivider branches={segment?.branches ?? {}} />}
                 {hasVisibleBody && <UserMsg text={semantic.visibleContent} />}
                 {semantic.reviews.length > 0 && (
                   <fieldset style={{ ...attachmentListStyle, justifyContent: 'flex-end', marginBlock: 0, padding: 0, border: 0 }}>
@@ -298,7 +289,6 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
           if (integrations.length > 0) {
             return (
               <div key={`integration-${msg.id}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {showSegmentDivider && <SegmentDivider branches={segment?.branches ?? {}} />}
                 {integrations.map((event) => (
                   <IntegrationEvent key={event.revisionId} event={event} />
                 ))}
@@ -317,7 +307,6 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
               <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {showSegmentDivider && <SegmentDivider branches={segment?.branches ?? {}} />}
                 {persistedFallbacks && persistedFallbacks.length > 0 && (
                   <div style={fallbackBadgesContainerStyle}>
                     {persistedFallbacks.map((event, fi) => (

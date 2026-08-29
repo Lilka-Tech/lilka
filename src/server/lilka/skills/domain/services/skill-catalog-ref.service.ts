@@ -18,11 +18,9 @@ export class SkillCatalogRefService {
     let source = ref.slice(0, separator) as SkillCatalogSource;
     const id = decodeURIComponent(ref.slice(separator + 1));
 
-    if ((source as string) === 'marketplace' || source === 'lilka-marketplace') {
-      source = 'skillregistry';
-    }
+    if ((source as string) === 'marketplace') source = 'lilka-marketplace';
 
-    if (!['installed', 'skills-sh', 'huggingface', 'skillregistry'].includes(source)) {
+    if (!['installed', 'lilka-marketplace', 'skills-sh', 'huggingface', 'skillregistry'].includes(source)) {
       throw new Error(`Unsupported skill source: ${source}`);
     }
     if (!id) {

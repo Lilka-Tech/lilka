@@ -1,11 +1,57 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  CONTENT_PIPELINE_PACKAGE,
-  GENERAL_ASSISTANT_PACKAGE,
-  TASK_DEVELOPMENT_PACKAGE,
-} from '@/server/api/agency-catalog/outbound/seed/data/marketplace-seed-packages';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
 import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
+
+const testAgent = (name: string) => ({
+  name,
+  description: 'Test agent',
+  systemPrompt: 'Help users.',
+  temperature: 0.7,
+  topP: 0.95,
+  presencePenalty: null,
+  frequencyPenalty: 0,
+  modelRef: null,
+  toolRefs: [],
+  skillRefs: [],
+});
+const packageBase = { manifestVersion: '1.0', semver: '1.0.0', exportedAt: '2026-08-29T00:00:00.000Z', skills: [], commands: [] };
+const GENERAL_ASSISTANT_PACKAGE = {
+  ...packageBase,
+  type: 'agent',
+  entrypoint: { kind: 'agent', name: 'General Assistant' },
+  agent: testAgent('General Assistant'),
+  agents: [],
+};
+const CONTENT_PIPELINE_PACKAGE = {
+  ...packageBase,
+  type: 'agency',
+  entrypoint: { kind: 'agency', name: 'Content Pipeline' },
+  agency: {
+    name: 'Content Pipeline',
+    outputFormat: 'md',
+    steps: ['Research Topic', 'Deliver Content'].map((name, order) => ({ name, order, agentRef: 'General Assistant' })),
+  },
+  agents: [testAgent('General Assistant')],
+};
+const taskStepNames = ['Gather Context', 'Plan Implementation', 'Implement Plan', 'Review Delivery'];
+const TASK_DEVELOPMENT_PACKAGE = {
+  ...packageBase,
+  type: 'agency',
+  entrypoint: { kind: 'agency', name: 'Task Development' },
+  agency: {
+    name: 'Task Development',
+    outputFormat: 'md',
+    steps: taskStepNames.map((name, order) => ({
+      name,
+      order,
+      agentRef: 'Task Development Agent',
+      nextStepRefs: order < taskStepNames.length - 1 ? [taskStepNames[order + 1]] : undefined,
+      returnToStepRef: name === 'Review Delivery' ? 'Plan Implementation' : null,
+      stepKind: name === 'Review Delivery' ? 'quality_gate' : undefined,
+    })),
+  },
+  agents: [testAgent('Task Development Agent')],
+};
 
 const terminalService = {
   ensureTerminalSteps: async () => ({ finalStep: { id: 'final-step' }, failStep: { id: 'fail-step' } }),

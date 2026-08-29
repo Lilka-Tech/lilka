@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useMemo, useState } from 'react';
+import { type KeyboardEvent, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
@@ -8,10 +8,8 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
-import { readActiveWorkspaceRoot, writeActiveWorkspaceRoot } from '@/client/lilka/features/projects/components/GitBranchBar/workspaceRootStorage';
 import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
-import { trpc } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 
 export interface FileComposerAttachment {
@@ -47,85 +45,6 @@ export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttac
 
 export function isReviewCommentAttachment(attachment: ChatComposerAttachment): attachment is ReviewCommentAttachment {
   return attachment.kind === 'review-comment';
-}
-
-function WorkspaceRootSelector({ projectId, conversationId, disabled }: { projectId: string; conversationId?: string | null; disabled?: boolean }) {
-  const project = trpc.projectRouter.queryProjectById.useQuery({ id: projectId }, { staleTime: 30_000 }).data;
-  const rootsQuery = trpc.workspaceLineageRouter.queryWorkspaceRoots.useQuery({ projectId }, { staleTime: 5_000 });
-  const roots = rootsQuery.data ?? [];
-  const available = useMemo(() => roots.filter((root) => project?.gitRepositories?.includes(root.repositoryPath)), [project?.gitRepositories, roots]);
-  const [selected, setSelected] = useState('');
-  const [switchError, setSwitchError] = useState<string | null>(null);
-  const switchRoot = trpc.workspaceLineageRouter.continueConversationInWorkspaceRoot.useMutation();
-  const createRoot = trpc.workspaceLineageRouter.createFeatureWorkspaceRoot.useMutation();
-  useEffect(() => {
-    if (!available.length) return;
-    const primaryPath = project?.gitRepositories?.[0] ?? available[0].repositoryPath;
-    const stored = readActiveWorkspaceRoot(projectId, primaryPath);
-    const next = available.find((root) => root.id === stored)?.id ?? available[0].id;
-    setSelected(next);
-    writeActiveWorkspaceRoot(projectId, available.find((root) => root.id === next)?.repositoryPath ?? primaryPath, next);
-  }, [available, project?.gitRepositories, projectId]);
-  if (!project?.gitRepositories?.length) return null;
-  const multipleRepositories = project.gitRepositories.length > 1;
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, fontSize: 11, color: switchError ? 'var(--lk-error)' : 'var(--lk-fg-3)' }}>
-      <span>{multipleRepositories ? 'Repo / branch:' : 'Branch:'}</span>
-      {available.length ? (
-        <select
-          value={selected}
-          onChange={async (event) => {
-            let next = event.target.value;
-            const previous = selected;
-            let root = available.find((candidate) => candidate.id === next);
-            if (next === '__new__') {
-              const source = available.find((candidate) => candidate.id === previous) ?? available[0];
-              const branch = window.prompt('Nome da nova branch de feature', 'feature/');
-              if (!branch?.trim() || !source) {
-                setSelected(previous);
-                return;
-              }
-              try {
-                root = await createRoot.mutateAsync({ projectId, repositoryId: source.repositoryId, sourceRootId: source.id, branch: branch.trim() });
-                next = root.id;
-                await rootsQuery.refetch();
-              } catch (error) {
-                setSwitchError(error instanceof Error ? error.message : 'Não foi possível criar a branch.');
-                setSelected(previous);
-                return;
-              }
-            }
-            if (!root) return;
-            setSelected(next);
-            setSwitchError(null);
-            try {
-              if (conversationId) await switchRoot.mutateAsync({ conversationId, rootId: next, repositoryId: root.repositoryId ?? undefined });
-              writeActiveWorkspaceRoot(projectId, root.repositoryPath, next);
-            } catch (error) {
-              setSelected(previous);
-              setSwitchError(error instanceof Error ? error.message : 'Não foi possível trocar de branch.');
-            }
-          }}
-          disabled={disabled || switchRoot.isPending || createRoot.isPending}
-          aria-label="Branch da conversa"
-          style={{ border: 0, background: 'transparent', color: 'var(--lk-fg)', fontSize: 11 }}
-        >
-          {available.map((root) => (
-            <option key={root.id} value={root.id}>
-              {multipleRepositories ? `${root.repositoryId ?? root.repositoryPath.split('/').pop()} · ` : ''}
-              {root.branch}
-            </option>
-          ))}
-          <option value="__new__">＋ Nova feature…</option>
-        </select>
-      ) : (
-        <span>branch atual</span>
-      )}
-      <span title={switchError ?? 'Cada atuação será integrada automaticamente e continuará atribuída a esta conversa.'}>
-        · {switchError ? 'troca bloqueada' : 'integração automática'}
-      </span>
-    </div>
-  );
 }
 
 export interface ChatComposerProps {
@@ -281,7 +200,6 @@ export function ChatComposer({
             opacity: disabled ? 0.6 : 1,
           }}
         >
-          {projectId ? <WorkspaceRootSelector projectId={projectId} conversationId={conversationId} disabled={disabled} /> : null}
           {attachments.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               {attachments.map((a) =>

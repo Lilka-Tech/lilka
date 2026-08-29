@@ -1,0 +1,21 @@
+services:
+  lilka-api:
+    image: ghcr.io/caleul/lilka-api:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    environment:
+      NODE_ENV: PRD
+      PORT: 3001
+      DATABASE_URL: ${DATABASE_URL}
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?required}
+      API_JWT_SECRET: ${API_JWT_SECRET:?required}
+      API_REFRESH_TOKEN_TTL_DAYS: ${API_REFRESH_TOKEN_TTL_DAYS:-7}
+      API_ACCESS_TOKEN_TTL: ${API_ACCESS_TOKEN_TTL:-15m}
+      DATABASE_MIGRATE_ON_START: ${DATABASE_MIGRATE_ON_START:-true}
+
+networks:
+  default:
+    external: true
+    name: ${LILKA_DOCKER_NETWORK:-cartorio_default}

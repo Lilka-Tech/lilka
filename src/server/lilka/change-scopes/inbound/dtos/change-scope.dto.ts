@@ -1,7 +1,15 @@
 import { z } from 'zod';
-import { FileChangeEntrySchema } from '@/server/lilka/conversation-changes/inbound/dtos/conversation-changes.dto';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { ChangeScopeFreshness, ChangeScopeOwnerKind, ChangeScopeStatus } from '../../domain/enums/change-scope.enum';
+
+const FileChangeEntrySchema = z.object({
+  repositoryId: z.string().min(1).optional(), repositoryRelativePath: z.string().optional(),
+  workspaceRelativePath: z.string().optional(), path: z.string(),
+  status: z.enum(['added', 'modified', 'deleted', 'renamed']),
+  hunks: z.array(z.object({ oldStart: z.number(), oldCount: z.number(), newStart: z.number(), newCount: z.number(),
+    lines: z.array(z.object({ type: z.enum(['+', '-', ' ']), content: z.string(), oldLineNumber: z.number().optional(), newLineNumber: z.number().optional() })) })),
+  oldPath: z.string().optional(),
+});
 
 const AgencyTaskOwnerSchema = z.object({ kind: z.literal(ChangeScopeOwnerKind.AGENCY_TASK), taskId: z.string().min(1) });
 const AgentRunOwnerSchema = z.object({
@@ -10,12 +18,13 @@ const AgentRunOwnerSchema = z.object({
   conversationId: z.string().min(1),
   generationRunId: z.string().min(1),
 });
+const UserTerminalOwnerSchema = z.object({ kind: z.literal(ChangeScopeOwnerKind.USER_TERMINAL), terminalSessionId: z.string().min(1) });
 
-export const ChangeScopeOwnerSchema = z.discriminatedUnion('kind', [AgencyTaskOwnerSchema, AgentRunOwnerSchema]);
+export const ChangeScopeOwnerSchema = z.discriminatedUnion('kind', [AgencyTaskOwnerSchema, AgentRunOwnerSchema, UserTerminalOwnerSchema]);
 
 export const ChangeScopeSummarySchema = z.object({
   id: z.string().min(1),
-  workspaceRootId: z.string().nullable(),
+  tigRootId: z.string().nullable(),
   owner: ChangeScopeOwnerSchema,
   label: z.string(),
   status: z.enum(ChangeScopeStatus),

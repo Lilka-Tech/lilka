@@ -7,7 +7,7 @@ import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.re
 import type { TaskType } from '@/server/lilka/tasks/domain/types/task.types';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
-import type { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import type { WorkspaceStrategy } from '@/server/lilka/tasks/domain/enums/workspace-strategy.enum';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';

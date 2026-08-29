@@ -1,8 +1,7 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, In, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
-import { ConversationWorkspaceSegmentRepository } from '@/server/lilka/workspace-lineages/domain/repositories/conversation-workspace-segment.repository';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { AssistantGenerationResult, ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -16,7 +15,6 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     private readonly messageRepo: Repository<MessageEntity>,
     @InjectPinoLogger(MessagesRepository.name)
     private readonly logger: PinoLogger,
-    @Optional() private readonly segments?: ConversationWorkspaceSegmentRepository,
   ) {}
 
   async findById(id: UUID): Promise<MessageEntity> {
@@ -74,14 +72,12 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     this.logger.info(`Creating user conversation message: ${JSON.stringify({ conversationId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
-    const workspaceSegmentId = (await this.segments?.active(conversationId))?.id ?? null;
     const result = await this.messageRepo.save({
       role: MessageRole.USER,
       content: prompt,
       input: this.stringifyPrompt(prompt),
       conversationId: conversationId,
       conversation: { id: conversationId },
-      workspaceSegmentId,
       acceptedAt,
       lifecycleStatus: 'completed',
     });
@@ -101,7 +97,6 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const firstPartAt = this.streamBoundary(result.streamParts, 'first');
     const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
-    const workspaceSegmentId = (await this.segments?.active(conversationId))?.id ?? null;
     const message = await this.messageRepo.save({
       role: MessageRole.ASSISTANT,
       content: normalizedText,
@@ -112,7 +107,6 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       providerMetadata: result.providerMetadata,
       conversationId: conversationId,
       conversation: { id: conversationId },
-      workspaceSegmentId,
       generationStartedAt: firstPartAt,
       firstPartAt,
       completedAt,

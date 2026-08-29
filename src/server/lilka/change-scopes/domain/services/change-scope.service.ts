@@ -1,14 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { isCompositeWorkspaceBundle } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle.entity';
-import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
-import { WorkspaceBundleRepository } from '@/server/lilka/workspace-lineages/domain/repositories/workspace-bundle.repository';
-import { CompositeWorkspaceFilesService } from '@/server/lilka/workspace-lineages/domain/services/composite-workspace-files.service';
-import { isGitMergeConflictFailure } from '@/server/lilka/workspace-lineages/domain/services/promotion-failure.classifier';
-import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import { ChangeScopeEntity } from '../entities/change-scope.entity';
 import { ChangeScopeRepositoryEntity } from '../entities/change-scope-repository.entity';
 import { WorkspaceLeaseEntity } from '../entities/workspace-lease.entity';
@@ -18,8 +12,9 @@ import { ChangeScopeRepositoryRepository } from '../repositories/change-scope-re
 import { WorkspaceLeaseRepository } from '../repositories/workspace-lease.repository';
 import { ChangeScopeEventService } from './change-scope-event.service';
 import { isScopeIntegrated } from './change-scope-integration';
-import { ChangeScopeIntegrationWorkspaceService } from './change-scope-integration-workspace.service';
 import { resolveScopeWorkspaceFilePath } from './change-scope-workspace-path';
+import { TigReadinessService } from '@/server/lilka/tig/domain/services/tig-readiness.service';
+import { TigSessionProvisioningService } from '@/server/lilka/tig/domain/services/tig-session-provisioning.service';
 
 export type EffectiveChangeScopeWorkspace = {
   scope: ChangeScopeEntity;
@@ -35,12 +30,9 @@ export class ChangeScopeService {
     private readonly scopes: ChangeScopeRepository,
     private readonly scopeRepositories: ChangeScopeRepositoryRepository,
     private readonly leases: WorkspaceLeaseRepository,
-    @InjectRepository(WorkspaceLineageEntity) private readonly lineages: Repository<WorkspaceLineageEntity>,
-    private readonly workspaceLineages: WorkspaceLineageService,
     private readonly events: ChangeScopeEventService,
-    private readonly integrationWorkspace: ChangeScopeIntegrationWorkspaceService,
-    @Optional() private readonly workspaceBundles?: WorkspaceBundleRepository,
-    @Optional() private readonly workspaceFiles?: CompositeWorkspaceFilesService,
+    private readonly tigReadiness: TigReadinessService,
+    private readonly tigSessions: TigSessionProvisioningService,
   ) {}
 
   async ensureAgencyTaskScope(taskId: string): Promise<ChangeScopeEntity> {
@@ -49,10 +41,9 @@ export class ChangeScopeService {
     const task = await this.tasks.findOne({ where: { id: taskId } });
     if (!task?.agencyId) throw new Error(`Task ${taskId} is not owned by an agency.`);
     if (!task.projectId) throw new Error(`Task ${taskId} has no project.`);
-    const lineage = task.workspaceLineageId ? await this.lineages.findOne({ where: { id: task.workspaceLineageId } }) : null;
-    const workspacePath = lineage?.activeWorktreePath ?? task.worktreePath ?? task.context?.currentPath ?? null;
-    const repositoryPath = lineage?.repositoryPath ?? task.context?.currentPath ?? task.worktreePath ?? null;
-    const baseSha = lineage?.baseSha ?? task.workspaceBaseSha ?? task.worktreeHeadSha ?? null;
+    const workspacePath = task.worktreePath ?? task.context?.currentPath ?? null;
+    const repositoryPath = task.context?.currentPath ?? task.worktreePath ?? null;
+    const baseSha = task.workspaceBaseSha ?? task.worktreeHeadSha ?? null;
     if (!workspacePath || !repositoryPath || !baseSha)
       throw new Error(`Task ${taskId} does not have a prepared workspace yet; create its scope after workspace preparation.`);
     return this.createScope({
@@ -60,11 +51,11 @@ export class ChangeScopeService {
       ownerKind: ChangeScopeOwnerKind.AGENCY_TASK,
       taskId: task.id,
       repositoryPath,
-      destinationBranch: lineage?.destinationBranch ?? task.worktreeBaseBranch ?? 'HEAD',
+      destinationBranch: task.worktreeBaseBranch ?? 'HEAD',
       baseSha,
-      headSha: lineage?.continuationHeadSha ?? task.worktreeHeadSha ?? baseSha,
+      headSha: task.worktreeHeadSha ?? baseSha,
       workspacePath,
-      legacyLineageId: lineage?.id ?? null,
+      tigRootId: task.tigRootId,
     });
   }
 
@@ -78,7 +69,7 @@ export class ChangeScopeService {
     baseSha: string;
     headSha?: string | null;
     workspacePath: string;
-    legacyLineageId?: string | null;
+    tigRootId: string;
     workspaceDriver?: string;
   }): Promise<ChangeScopeEntity> {
     // Reuse existing scope for this conversation (accumulate changes across messages)
@@ -95,6 +86,25 @@ export class ChangeScopeService {
     return this.createScope({ ...input, ownerKind: ChangeScopeOwnerKind.AGENT_RUN });
   }
 
+  async createUserTerminalScope(input: {
+    terminalSessionId: string; projectId: string; tigRootId: string; repositoryPath: string;
+    workspacePath: string; baseSha: string; gitHeadSha?: string | null;
+  }): Promise<ChangeScopeEntity> {
+    return this.createScope({
+      projectId: input.projectId,
+      ownerKind: ChangeScopeOwnerKind.USER_TERMINAL,
+      terminalSessionId: input.terminalSessionId,
+      repositoryPath: input.repositoryPath,
+      destinationBranch: 'HEAD',
+      baseSha: input.baseSha,
+      headSha: input.gitHeadSha ?? input.baseSha,
+      gitHeadSha: input.gitHeadSha ?? null,
+      workspacePath: input.workspacePath,
+      tigRootId: input.tigRootId,
+      workspaceDriver: 'tig_terminal_bundle',
+    });
+  }
+
   async attachTaskWorkspace(input: {
     taskId: string;
     projectId: string;
@@ -103,7 +113,7 @@ export class ChangeScopeService {
     baseSha: string;
     headSha?: string | null;
     workspacePath: string;
-    legacyLineageId?: string | null;
+    tigRootId: string;
   }): Promise<ChangeScopeEntity> {
     const existing = await this.scopes.findByTaskId(input.taskId);
     if (!existing)
@@ -118,7 +128,7 @@ export class ChangeScopeService {
       baseSha: input.baseSha,
       headSha: input.headSha ?? existing.headSha,
       workspacePath: input.workspacePath,
-      legacyLineageId: input.legacyLineageId ?? existing.legacyLineageId,
+      tigRootId: input.tigRootId,
       status: ChangeScopeStatus.ACTIVE,
       freshness: ChangeScopeFreshness.RECONCILING,
       lastMeaningfulActivityAt: new Date(),
@@ -284,7 +294,6 @@ export class ChangeScopeService {
 
   async setPendingFeedback(scopeId: string, pending: boolean): Promise<ChangeScopeEntity> {
     const scope = await this.requireScope(scopeId);
-    if (scope.legacyLineageId) await this.workspaceLineages.setPendingFeedback(scope.legacyLineageId, pending);
     const now = new Date();
     const updated = await this.scopes.update(scopeId, {
       pendingFeedback: pending,
@@ -308,7 +317,6 @@ export class ChangeScopeService {
   async deferIntegration(scopeId: string): Promise<ChangeScopeEntity> {
     const scope = await this.requireScope(scopeId);
     const now = new Date();
-    if (scope.legacyLineageId) await this.workspaceLineages.deferPromotion(scope.legacyLineageId, now);
     const updated = await this.scopes.update(scopeId, {
       status: ChangeScopeStatus.INTEGRATION_PENDING,
       integrationEligibleAt: null,
@@ -328,7 +336,7 @@ export class ChangeScopeService {
 
   async integrateNow(scopeId: string) {
     const scope = await this.requireScope(scopeId);
-    if (!scope.legacyLineageId) throw new Error(`Change scope ${scopeId} has no integration lineage.`);
+    if (!scope.tigRootId || !scope.tigSessionId) throw new Error(`Change scope ${scopeId} não possui sessão TIG.`);
     if (scope.pendingFeedback) throw new Error(`Change scope ${scopeId} has pending review feedback.`);
     const now = new Date();
     await this.scopes.update(scopeId, { status: ChangeScopeStatus.INTEGRATING, statusReason: null });
@@ -340,56 +348,20 @@ export class ChangeScopeService {
       occurredAt: now,
     });
     try {
-      await this.integrationWorkspace.commitPendingWorkspaceChanges(scope);
       const repositoryScopes = await this.scopeRepositories.findByScopeId(scopeId);
-      const lineageIds = [...new Set(repositoryScopes.map((repository) => repository.lineageId).filter((value): value is string => Boolean(value)))];
-      if (!lineageIds.includes(scope.legacyLineageId)) lineageIds.unshift(scope.legacyLineageId);
-      const results: Awaited<ReturnType<WorkspaceLineageService['integrateNow']>>[] = [];
-      // A composite manual integration is one recoverable operation. Keep every
-      // worktree until all repository refs and workspace files have succeeded;
-      // a retry can then reconcile already-promoted revisions idempotently.
-      for (const lineageId of lineageIds) results.push(await this.workspaceLineages.integrateNow(lineageId, { cleanup: false, preferRevision: true }));
-      const failed = results.find((result) => !result.promoted);
-      const result = failed ?? results[0];
-      if (!result) throw new Error(`Change scope ${scopeId} has no repository revisions to integrate.`);
-      if (!failed) await this.integrationWorkspace.materializeSnapshotPaths(scope);
-      const missingPaths = !failed ? await this.integrationWorkspace.findMissingIntegratedPaths(scope) : [];
-      const integrationIncomplete = missingPaths.length > 0;
-      if (!failed) {
-        const workspaceBundleId = repositoryScopes.find((repository) => repository.workspaceBundleId)?.workspaceBundleId;
-        const synthetic = repositoryScopes.find((repository) => repository.repositoryId === '__workspace_files__');
-        if (workspaceBundleId && synthetic && this.workspaceBundles && this.workspaceFiles) {
-          const bundle = await this.workspaceBundles.findById(workspaceBundleId);
-          if (!bundle?.activeCompositeRootPath) throw new Error(`Workspace bundle ${workspaceBundleId} has no active composite root.`);
-          if (isCompositeWorkspaceBundle(bundle)) {
-            await this.workspaceFiles.promote({ projectRoot: bundle.sourceRootPath, workspaceRoot: bundle.activeCompositeRootPath });
-          }
-        }
-        for (const lineageId of lineageIds) {
-          const pendingScopes = await this.scopes.findPendingReferencingLineage(lineageId, scopeId);
-          if (pendingScopes.length) continue;
-          await this.workspaceLineages.cleanupLineage(lineageId);
-        }
-      }
-      const status = failed
-        ? isGitMergeConflictFailure(failed.error ?? '')
-          ? ChangeScopeStatus.CONFLICTED
-          : ChangeScopeStatus.FAILED
-        : integrationIncomplete
-          ? ChangeScopeStatus.FAILED
-          : ChangeScopeStatus.INTEGRATED;
-      const incompleteReason = integrationIncomplete
-        ? `Integração incompleta: ${missingPaths.join(', ')} não chegou(ram) ao repositório original (${scope.destinationBranch}).`
-        : null;
+      const results = await this.tigSessions.captureScopeAndIntegrate(scopeId, `manual-integration:${scopeId}`);
+      if (!results.length) throw new Error(`Change scope ${scopeId} não possui membros TIG para integrar.`);
+      const conflicted = results.some(({ result }) => result.conflicted);
+      const status = conflicted ? ChangeScopeStatus.CONFLICTED : ChangeScopeStatus.INTEGRATED;
       await this.scopes.update(scopeId, {
         status,
-        statusReason: failed?.error ?? incompleteReason,
-        integratedSnapshotId: !failed && !integrationIncomplete ? scope.latestSnapshotId : null,
-        integratedAt: !failed && !integrationIncomplete ? new Date() : null,
+        statusReason: conflicted ? 'Conflito ao integrar checkpoint TIG.' : null,
+        integratedSnapshotId: !conflicted ? scope.latestSnapshotId : null,
+        integratedAt: !conflicted ? new Date() : null,
         integrationEligibleAt: null,
-        workspacePath: failed || integrationIncomplete ? scope.workspacePath : null,
+        workspacePath: conflicted ? scope.workspacePath : null,
       });
-      if (!failed && !integrationIncomplete) {
+      if (!conflicted) {
         await Promise.all(
           repositoryScopes.map((repositoryScope) =>
             this.scopeRepositories.update(repositoryScope.id, {
@@ -404,22 +376,12 @@ export class ChangeScopeService {
       await this.events.publish({
         projectId: scope.projectId,
         scopeId,
-        type: failed || integrationIncomplete ? ChangeScopeEventType.INTEGRATION_CONFLICTED : ChangeScopeEventType.INTEGRATION_COMPLETED,
-        idempotencyKey: `integration-result:${scopeId}:${result.revision.id}`,
-        payload: {
-          promoted: !failed && !integrationIncomplete,
-          revisionId: result.revision.id,
-          error: failed?.error ?? incompleteReason,
-          missingPaths,
-          memberCount: results.length,
-        },
+        type: conflicted ? ChangeScopeEventType.INTEGRATION_CONFLICTED : ChangeScopeEventType.INTEGRATION_COMPLETED,
+        idempotencyKey: `tig-integration-result:${scopeId}:${now.getTime()}`,
+        payload: { integrated: !conflicted, memberCount: results.length },
       });
-      if (failed) {
-        const message = failed.error ?? 'Não foi possível integrar as alterações.';
-        throw new Error(isGitMergeConflictFailure(message) ? `Conflito ao integrar no repositório original: ${message}` : message);
-      }
-      if (integrationIncomplete) throw new Error(incompleteReason ?? 'Integração incompleta.');
-      return result;
+      if (conflicted) throw new Error('Conflito ao integrar checkpoint TIG.');
+      return results;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await this.scopes.update(scopeId, { status: ChangeScopeStatus.FAILED, statusReason: message, integrationEligibleAt: null });
@@ -544,6 +506,7 @@ export class ChangeScopeService {
   private async createScope(
     input: Partial<ChangeScopeEntity> & Pick<ChangeScopeEntity, 'projectId' | 'ownerKind' | 'repositoryPath' | 'destinationBranch' | 'baseSha'>,
   ) {
+    await this.tigReadiness.assertReady();
     const now = new Date();
     const scope = await this.scopes.create({
       ...input,

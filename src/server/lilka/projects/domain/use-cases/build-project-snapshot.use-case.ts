@@ -17,12 +17,6 @@ import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
-import { TaskRevisionEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision.entity';
-import { TaskRevisionSetEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision-set.entity';
-import { WorkspaceBundleEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle.entity';
-import { WorkspaceBundlePromotionEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle-promotion.entity';
-import { WorkspaceBundlePromotionMemberEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle-promotion-member.entity';
-import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -58,22 +52,12 @@ export class BuildProjectSnapshotUseCase {
     private readonly harnessRefs: HarnessRefResolverService,
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
-    @InjectRepository(TaskRevisionEntity) private readonly revisions: Repository<TaskRevisionEntity>,
     @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
     @InjectRepository(BrowseSessionEntity) private readonly browserSessions: Repository<BrowseSessionEntity>,
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
     @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
     @Optional() private readonly agencyVersionRepository?: AgencyVersionRepository,
-    @Optional() @InjectRepository(WorkspaceBundleEntity) private readonly workspaceBundles?: Repository<WorkspaceBundleEntity>,
-    @Optional() @InjectRepository(WorkspaceLineageEntity) private readonly workspaceLineages?: Repository<WorkspaceLineageEntity>,
-    @Optional() @InjectRepository(TaskRevisionSetEntity) private readonly revisionSets?: Repository<TaskRevisionSetEntity>,
-    @Optional()
-    @InjectRepository(WorkspaceBundlePromotionEntity)
-    private readonly workspacePromotions?: Repository<WorkspaceBundlePromotionEntity>,
-    @Optional()
-    @InjectRepository(WorkspaceBundlePromotionMemberEntity)
-    private readonly workspacePromotionMembers?: Repository<WorkspaceBundlePromotionMemberEntity>,
     @Optional() private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
   ) {}
 
@@ -233,29 +217,6 @@ export class BuildProjectSnapshotUseCase {
     const traceRefs = new Map(traces.map((t) => [t.id, buildHarnessRef('tool', t.id)]));
     const taskIds = tasks.map((t) => t.id);
     const comments = taskIds.length ? await this.comments.createQueryBuilder('comment').where('comment.taskId IN (:...taskIds)', { taskIds }).getMany() : [];
-    const revisions = taskIds.length
-      ? await this.revisions.createQueryBuilder('revision').where('revision.taskId IN (:...taskIds)', { taskIds }).getMany()
-      : [];
-    const bundles = (await this.workspaceBundles?.find({ where: { projectId } })) ?? [];
-    const bundleIds = bundles.map((bundle) => bundle.id);
-    const lineages = bundleIds.length
-      ? ((await this.workspaceLineages?.createQueryBuilder('lineage').where('lineage.workspaceBundleId IN (:...bundleIds)', { bundleIds }).getMany()) ?? [])
-      : [];
-    const revisionSets = taskIds.length
-      ? ((await this.revisionSets?.createQueryBuilder('revisionSet').where('revisionSet.taskId IN (:...taskIds)', { taskIds }).getMany()) ?? [])
-      : [];
-    const revisionSetIds = revisionSets.map((revisionSet) => revisionSet.id);
-    const promotions = revisionSetIds.length
-      ? ((await this.workspacePromotions
-          ?.createQueryBuilder('promotion')
-          .where('promotion.revisionSetId IN (:...revisionSetIds)', { revisionSetIds })
-          .getMany()) ?? [])
-      : [];
-    const promotionIds = promotions.map((promotion) => promotion.id);
-    const promotionMembers = promotionIds.length
-      ? ((await this.workspacePromotionMembers?.createQueryBuilder('member').where('member.promotionId IN (:...promotionIds)', { promotionIds }).getMany()) ??
-        [])
-      : [];
     const snapshot: ProjectSnapshot = {
       schemaVersion: PROJECT_SNAPSHOT_VERSION,
       meta: {
@@ -295,39 +256,12 @@ export class BuildProjectSnapshotUseCase {
           output: t.output ?? null,
           agencyRef: t.agencyId ? (agencyRefs.get(t.agencyId) ?? null) : null,
           traceRef: t.debugTraceId ? (traceRefs.get(t.debugTraceId) ?? null) : null,
-          lineageRef: t.workspaceLineageId ? buildHarnessRef('tool', t.workspaceLineageId) : null,
-          revisionRef: t.taskRevisionId ? buildHarnessRef('tool', t.taskRevisionId) : null,
           createdAt: t.createdAt.toISOString(),
           updatedAt: t.updatedAt.toISOString(),
-        })),
-        revisions: revisions.map((r) => ({
-          ref: buildHarnessRef('tool', r.id),
-          taskRef: taskRefs.get(r.taskId) ?? buildHarnessRef('tool', r.taskId),
-          lineageRef: buildHarnessRef('tool', r.lineageId),
-          attempt: r.attempt,
-          executionAttemptRef: r.executionAttemptId ? buildHarnessRef('tool', r.executionAttemptId) : null,
-          baseSha: r.baseSha,
-          headSha: r.headSha,
-          branch: r.branch,
-          changedFiles: r.changedFiles ?? [],
-          executionStatus: r.executionStatus,
-          reviewStatus: r.reviewStatus,
-          revisionSetRef: r.revisionSetId ? buildHarnessRef('tool', r.revisionSetId) : null,
-          parentRevisionRef: r.parentRevisionId ? buildHarnessRef('tool', r.parentRevisionId) : null,
-          observedStartSha: r.observedStartSha ?? null,
-          validationSummary: r.validationSummary ?? null,
-          traceRef: r.traceId ? (traceRefs.get(r.traceId) ?? null) : null,
-          reviewedBy: r.reviewedBy ?? null,
-          reviewNote: r.reviewNote ?? null,
-          reviewedAt: r.reviewedAt?.toISOString() ?? null,
-          promotedAt: r.promotedAt?.toISOString() ?? null,
-          promotionError: r.promotionError ?? null,
-          createdAt: r.createdAt.toISOString(),
         })),
         comments: comments.map((c) => ({
           ref: buildHarnessRef('tool', c.id),
           taskRef: taskRefs.get(c.taskId) ?? buildHarnessRef('tool', c.taskId),
-          lineageRef: c.lineageId ? buildHarnessRef('tool', c.lineageId) : null,
           type: c.type,
           authorType: c.authorType,
           authorName: c.authorName ?? null,
@@ -342,69 +276,6 @@ export class BuildProjectSnapshotUseCase {
           status: t.status,
           createdAt: t.createdAt.toISOString(),
           completedAt: t.completedAt?.toISOString() ?? null,
-        })),
-      },
-      workspaces: {
-        bundles: bundles.map((bundle) => ({
-          ref: buildHarnessRef('tool', bundle.id),
-          rootTaskRef: bundle.rootTaskId ? (taskRefs.get(bundle.rootTaskId) ?? null) : null,
-          rootConversationRef: bundle.rootConversationId ? buildHarnessRef('conversation', bundle.rootConversationId) : null,
-          status: bundle.status,
-          schemaVersion: bundle.schemaVersion,
-          retentionUntil: bundle.retentionUntil?.toISOString() ?? null,
-          lastMeaningfulActivityAt: bundle.lastMeaningfulActivityAt?.toISOString() ?? null,
-        })),
-        lineages: lineages.map((lineage) => ({
-          ref: buildHarnessRef('tool', lineage.id),
-          bundleRef: buildHarnessRef('tool', lineage.workspaceBundleId as string),
-          repositoryRelativePath: lineage.repositoryRelativePath ?? '.',
-          repositoryId: lineage.repositoryId ?? null,
-          rootTaskRef: lineage.rootTaskId ? (taskRefs.get(lineage.rootTaskId) ?? null) : null,
-          rootConversationRef: lineage.rootConversationId ? buildHarnessRef('conversation', lineage.rootConversationId) : null,
-          parentLineageRef: lineage.parentLineageId ? buildHarnessRef('tool', lineage.parentLineageId) : null,
-          forkedFromRevisionRef: lineage.forkedFromRevisionId ? buildHarnessRef('tool', lineage.forkedFromRevisionId) : null,
-          destinationBranch: lineage.destinationBranch,
-          baseSha: lineage.baseSha,
-          continuationHeadSha: lineage.continuationHeadSha,
-          status: lineage.status,
-          promotedRevisionRef: lineage.promotedRevisionId ? buildHarnessRef('tool', lineage.promotedRevisionId) : null,
-          retentionUntil: lineage.retentionUntil?.toISOString() ?? null,
-          promotedAt: lineage.promotedAt?.toISOString() ?? null,
-          abandonedAt: lineage.abandonedAt?.toISOString() ?? null,
-          lastMeaningfulActivityAt: lineage.lastMeaningfulActivityAt?.toISOString() ?? null,
-          promotionEligibleAt: lineage.promotionEligibleAt?.toISOString() ?? null,
-          pendingFeedback: lineage.pendingFeedback,
-          promotionError: lineage.promotionError ?? null,
-        })),
-        revisionSets: revisionSets.map((revisionSet) => ({
-          ref: buildHarnessRef('tool', revisionSet.id),
-          taskRef: taskRefs.get(revisionSet.taskId) ?? buildHarnessRef('tool', revisionSet.taskId),
-          bundleRef: buildHarnessRef('tool', revisionSet.workspaceBundleId),
-          attempt: revisionSet.attempt,
-          executionAttemptRef: revisionSet.executionAttemptId ? buildHarnessRef('tool', revisionSet.executionAttemptId) : null,
-          status: revisionSet.status,
-          executionStatus: revisionSet.executionStatus ?? null,
-          expectedMemberCount: revisionSet.expectedMemberCount,
-          capturedMemberCount: revisionSet.capturedMemberCount,
-        })),
-        promotions: promotions.map((promotion) => ({
-          ref: buildHarnessRef('tool', promotion.id),
-          bundleRef: buildHarnessRef('tool', promotion.workspaceBundleId),
-          revisionSetRef: buildHarnessRef('tool', promotion.revisionSetId),
-          status: promotion.status,
-          error: promotion.error ?? null,
-          completedAt: promotion.completedAt?.toISOString() ?? null,
-          members: promotionMembers
-            .filter((member) => member.promotionId === promotion.id)
-            .map((member) => ({
-              ref: buildHarnessRef('tool', member.id),
-              lineageRef: buildHarnessRef('tool', member.lineageId),
-              revisionRef: buildHarnessRef('tool', member.revisionId),
-              status: member.status,
-              promotedSha: member.promotedSha ?? null,
-              error: member.error ?? null,
-              completedAt: member.completedAt?.toISOString() ?? null,
-            })),
         })),
       },
       browserSessions: (await this.browserSessions.find({ where: { projectId } })).map((s) => ({

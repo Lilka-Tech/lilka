@@ -43,6 +43,56 @@ type LocalInstallState = {
   activeIconMarketplaceId: string | null;
 };
 
+export type GitMarketplaceCatalogEntry = {
+  id: string;
+  name: string;
+  description: string;
+  type: 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme';
+  version: string;
+  downloads: number;
+  tags: string[];
+  publishedAt: string;
+};
+
+export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], local: LocalInstallState): MarketItem[] {
+  return entries.map((entry) => ({
+    id: `git-marketplace:${entry.id}@${entry.version}`,
+    sellerId: 'lilka',
+    sellerName: 'Lilka',
+    sellerAvatarUrl: null,
+    type: entry.type,
+    title: entry.name,
+    description: entry.description,
+    tags: entry.tags.slice(0, 10),
+    price: 0,
+    currency: 'usd',
+    status: 'published',
+    downloadCount: entry.downloads,
+    createdAt: entry.publishedAt,
+    publishedAt: entry.publishedAt,
+    marketplaceCatalogId: entry.id,
+    marketplaceCatalogVersion: entry.version,
+    appearanceMarketplaceId: entry.type === 'theme' || entry.type === 'iconTheme' ? entry.id : undefined,
+    skillCatalogRef: entry.type === 'skill' ? `marketplace:${entry.id}@${entry.version}` : undefined,
+    sourceLabel: 'Lilka Marketplace',
+    installed:
+      entry.type === 'theme'
+        ? local.installedThemeMarketplaceIds.has(entry.id)
+        : entry.type === 'iconTheme'
+          ? local.installedIconMarketplaceIds.has(entry.id)
+          : entry.type === 'skill'
+            ? local.installedSkillRefs.has(`marketplace:${entry.id}@${entry.version}`)
+            : false,
+    active:
+      entry.type === 'theme'
+        ? local.activeThemeMarketplaceId === entry.id
+        : entry.type === 'iconTheme'
+          ? local.activeIconMarketplaceId === entry.id
+          : false,
+    installable: true,
+  }));
+}
+
 export type BuildMarketItemsInput = {
   agencyEntries: AgencyCatalogEntry[];
   skills: SkillCatalogEntry[];

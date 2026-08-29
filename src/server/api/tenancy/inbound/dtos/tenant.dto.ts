@@ -1,7 +1,14 @@
 import { z } from 'zod';
 
 export const TenantRoleSchema = z.enum(['owner', 'admin', 'member', 'billing', 'viewer']);
-export const TenantOutputSchema = z.object({ id: z.string().uuid(), slug: z.string(), name: z.string(), type: z.enum(['personal', 'organization']), status: z.enum(['active', 'suspended', 'closed']), role: TenantRoleSchema });
+export const TenantOutputSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  name: z.string(),
+  type: z.enum(['personal', 'organization']),
+  status: z.enum(['active', 'suspended', 'closed']),
+  role: TenantRoleSchema,
+});
 export const ChangeTenantMemberRoleSchema = z.object({ userId: z.string().uuid(), role: TenantRoleSchema });
 export const RemoveTenantMemberSchema = z.object({ userId: z.string().uuid() });
 export const TransferTenantOwnershipSchema = z.object({ nextOwnerId: z.string().uuid() });

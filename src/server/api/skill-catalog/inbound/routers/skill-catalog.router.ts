@@ -1,6 +1,7 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CurrentApiUserContract } from '@/server/api/users/domain/contracts/current-api-user.contract';
+import { CurrentTenantContract } from '../../../tenancy/domain/contracts/current-tenant.contract';
 import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
 import { DownloadSkillUseCase } from '../../domain/use-cases/download-skill.use-case';
 import { PublishSkillUseCase } from '../../domain/use-cases/publish-skill.use-case';
@@ -17,7 +18,6 @@ import {
 } from '../dtos/skill-catalog.dto';
 import { toSkillCatalogDownloadOutput, toSkillCatalogListingOutput } from '../formatters/skill-catalog-response.formatter';
 import { toPublishSkillCommand } from '../mappers/skill-catalog-command.mapper';
-import { CurrentTenantContract } from '../../../tenancy/domain/contracts/current-tenant.contract';
 
 @Router()
 export class SkillCatalogRouter {

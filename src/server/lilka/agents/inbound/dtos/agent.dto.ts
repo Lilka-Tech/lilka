@@ -231,11 +231,14 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     frequencyPenalty: entity.frequencyPenalty ?? null,
     reasoningEffort: entity.reasoningEffort ?? null,
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
-    knowledgeLabs: entity.knowledgeLabBindings?.filter((binding) => binding.lab).map((binding) => ({
-      id: binding.lab.id,
-      name: binding.lab.name,
-      projectId: binding.lab.projectId,
-    })) ?? [],
+    knowledgeLabs:
+      entity.knowledgeLabBindings
+        ?.filter((binding) => binding.lab)
+        .map((binding) => ({
+          id: binding.lab.id,
+          name: binding.lab.name,
+          projectId: binding.lab.projectId,
+        })) ?? [],
     toolCallPermissions: entity.toolCallPermissions?.map((permission) => ({
       id: permission.id,
       agentId: permission.agentId,

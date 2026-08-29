@@ -68,6 +68,7 @@ export type AcpGenerateStreamParams = {
   history: MessageEntity[];
   userPrompt: string;
   workspaceCwd?: string;
+  tigGitContext?: { turnId: string; scopeId: string; repositoryId: string; userInstruction: string };
   abortSignal?: AbortSignal;
   skills?: SkillWithFiles[];
   permissions?: ToolCallPermissionEntity[];

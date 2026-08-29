@@ -6,7 +6,11 @@ const ctx = { externalIdentity: 'auth|1', displayName: 'User', email: 'u@example
 
 describe('CurrentTenantService', () => {
   test('provisions personal tenant and resolves explicit membership', async () => {
-    const tenants = { ensurePersonal: mock(async () => ({})), findTenant: mock(async () => ({ status: 'active' })), findMembership: mock(async () => ({ role: 'admin' })) };
+    const tenants = {
+      ensurePersonal: mock(async () => ({})),
+      findTenant: mock(async () => ({ status: 'active' })),
+      findMembership: mock(async () => ({ role: 'admin' })),
+    };
     const service = new CurrentTenantService({ requireUserId: mock(async () => 'user-a') } as never, tenants as never);
     expect(await service.require(ctx, 'resources:write')).toEqual({ tenantId: 'tenant-a', userId: 'user-a', role: 'admin' });
     expect(tenants.ensurePersonal).toHaveBeenCalledTimes(1);
@@ -33,7 +37,11 @@ describe('CurrentTenantService', () => {
   });
 
   test('billing role cannot access secrets', async () => {
-    const tenants = { ensurePersonal: mock(async () => ({})), findTenant: mock(async () => ({ status: 'active' })), findMembership: mock(async () => ({ role: 'billing' })) };
+    const tenants = {
+      ensurePersonal: mock(async () => ({})),
+      findTenant: mock(async () => ({ status: 'active' })),
+      findMembership: mock(async () => ({ role: 'billing' })),
+    };
     const service = new CurrentTenantService({ requireUserId: mock(async () => 'user-a') } as never, tenants as never);
     await expect(service.require(ctx, 'secrets:read')).rejects.toBeInstanceOf(ForbiddenException);
   });

@@ -2,14 +2,6 @@ import type { SaveRemoteSkillInput } from '@/server/lilka/skills/domain/types/sk
 import { isAppearanceCatalogPlaceholder } from '@/server/shared/marketplace/appearance-catalog.constants';
 import type { MarketItem } from './types';
 
-type DownloadedSkill = {
-  name: string;
-  description: string;
-  artifact: {
-    files: SaveRemoteSkillInput['files'] | null;
-  };
-};
-
 type DownloadedTheme = {
   marketplaceId: string;
   name: string;
@@ -30,11 +22,7 @@ type DownloadedIcon = {
   fallback: Record<string, unknown> | null;
 };
 
-type DownloadedAgency = {
-  artifact: {
-    packageJson: Record<string, unknown>;
-  };
-};
+type DownloadedPackage = { packageJson: Record<string, unknown> };
 
 export type MarketInstallDispatch = {
   saveAppearanceTheme: (input: {
@@ -59,63 +47,72 @@ export type MarketInstallDispatch = {
   }) => Promise<{ id: string }>;
   saveRemoteSkill: (input: SaveRemoteSkillInput) => Promise<unknown>;
   importPackage: (input: Record<string, unknown>) => Promise<unknown>;
-  downloadSkill: (input: { ref: string }) => Promise<DownloadedSkill>;
-  downloadTheme: (input: { marketplaceId: string }) => Promise<DownloadedTheme>;
-  downloadIcon: (input: { marketplaceId: string }) => Promise<DownloadedIcon>;
-  downloadAgency: (input: { id: string }) => Promise<DownloadedAgency>;
+  installCatalogSkill: (input: { ref: string }) => Promise<{ success: boolean; skillId: string | null }>;
+  downloadPackage: (input: { id: string; version: string }) => Promise<DownloadedPackage>;
 };
 
 export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketInstallDispatch): Promise<void> {
   if (item.skillCatalogRef && item.installed) return;
 
-  if (item.appearanceMarketplaceId && item.type === 'theme') {
+  if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'theme') {
     if (item.active) return;
-    const theme = await dispatch.downloadTheme({ marketplaceId: item.appearanceMarketplaceId });
-    if (isAppearanceCatalogPlaceholder(theme.tokens)) {
+    const { packageJson: theme } = await dispatch.downloadPackage({ id: item.marketplaceCatalogId, version: item.marketplaceCatalogVersion });
+    if (isAppearanceCatalogPlaceholder(theme.tokens as Record<string, string>)) {
       throw new Error('Não foi possível baixar o tema. Tente outro item ou busque novamente.');
     }
     await dispatch.saveAppearanceTheme({
-      marketplaceId: theme.marketplaceId,
-      name: theme.name,
-      description: theme.description,
-      tokens: theme.tokens,
-      background: theme.background,
-      ui: theme.ui,
-      editor: theme.editor,
-      preview: theme.preview,
+      marketplaceId: item.marketplaceCatalogId,
+      name: String(theme.name),
+      description: typeof theme.description === 'string' ? theme.description : null,
+      tokens: theme.tokens as Record<string, string>,
+      background: (theme.background as Record<string, unknown> | null) ?? null,
+      ui: (theme.ui as Record<string, unknown> | null) ?? null,
+      editor: (theme.editor as Record<string, unknown> | null) ?? null,
+      preview: (theme.preview as Record<string, unknown> | null) ?? null,
       activate: true,
     });
     return;
   }
 
-  if (item.appearanceMarketplaceId && item.type === 'iconTheme') {
+  if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'iconTheme') {
     if (item.active) return;
-    const icon = await dispatch.downloadIcon({ marketplaceId: item.appearanceMarketplaceId });
-    if (isAppearanceCatalogPlaceholder(icon.definition as Record<string, string>) || Object.keys(icon.assets).length === 0) {
+    const { packageJson: icon } = await dispatch.downloadPackage({ id: item.marketplaceCatalogId, version: item.marketplaceCatalogVersion });
+    if (isAppearanceCatalogPlaceholder(icon.definition as Record<string, string>)) {
       throw new Error('Não foi possível baixar o pacote de ícones. Tente outro item ou busque novamente.');
     }
     await dispatch.saveAppearanceIcon({
-      marketplaceId: icon.marketplaceId,
-      name: icon.name,
-      description: icon.description,
-      definition: icon.definition,
-      assets: icon.assets,
-      fallback: icon.fallback,
+      marketplaceId: item.marketplaceCatalogId,
+      name: String(icon.name),
+      description: typeof icon.description === 'string' ? icon.description : null,
+      definition: icon.definition as Record<string, unknown>,
+      assets: icon.assets as Record<string, string>,
+      fallback: (icon.fallback as Record<string, unknown> | null) ?? null,
       activate: true,
+    });
+    return;
+  }
+
+  if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'skill' && !item.installed) {
+    const { packageJson } = await dispatch.downloadPackage({ id: item.marketplaceCatalogId, version: item.marketplaceCatalogVersion });
+    const files = packageJson.files;
+    if (!Array.isArray(files) || files.length === 0) throw new Error('Skill package contains no installable files.');
+    await dispatch.saveRemoteSkill({
+      name: String(packageJson.name),
+      description: typeof packageJson.description === 'string' ? packageJson.description : '',
+      files: files as SaveRemoteSkillInput['files'],
     });
     return;
   }
 
   if (item.skillCatalogRef && !item.installed) {
-    const skill = await dispatch.downloadSkill({ ref: item.skillCatalogRef });
-    if (!skill.artifact.files?.length) throw new Error('Skill download returned no files.');
-    await dispatch.saveRemoteSkill({ name: skill.name, description: skill.description, files: skill.artifact.files });
+    const installed = await dispatch.installCatalogSkill({ ref: item.skillCatalogRef });
+    if (!installed.success || !installed.skillId) throw new Error('Skill download returned no installable package.');
     return;
   }
 
-  if (item.agencyCatalogId && (item.type === 'agent' || item.type === 'agency')) {
-    const entry = await dispatch.downloadAgency({ id: item.agencyCatalogId });
-    await dispatch.importPackage(entry.artifact.packageJson);
+  if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && (item.type === 'agent' || item.type === 'agency')) {
+    const entry = await dispatch.downloadPackage({ id: item.marketplaceCatalogId, version: item.marketplaceCatalogVersion });
+    await dispatch.importPackage(entry.packageJson);
     return;
   }
 

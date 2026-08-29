@@ -125,6 +125,7 @@ export const CreateConversationSchema = z.object({
     .optional(),
   workspaceLineageId: z.string().uuid().nullable().optional(),
   workspaceRootSelection: z.record(z.string(), z.string().uuid()).nullable().optional(),
+  tigRootId: z.string().min(1).nullable().optional(),
 });
 
 export const UpdateConversationSchema = z.object({
@@ -141,6 +142,7 @@ export const UpdateConversationSchema = z.object({
     .optional(),
   workspaceLineageId: z.string().uuid().nullable().optional(),
   workspaceRootSelection: z.record(z.string(), z.string().uuid()).nullable().optional(),
+  tigRootId: z.string().min(1).nullable().optional(),
   archived: z.boolean().optional(),
 });
 
@@ -170,6 +172,7 @@ export const ConversationListItemResponseSchema = z.object({
   baselineSha: z.string().nullable().optional(),
   workspaceLineageId: z.string().nullable().optional(),
   workspaceRootSelection: z.record(z.string(), z.string()).nullable().optional(),
+  tigRootId: z.string().nullable().optional(),
   lastMemoryExtractionAt: z.coerce.date().nullable().optional(),
   memoryExtractionStatus: z.enum(MemoryExtractionStatus).optional(),
   memoryExtractionAttemptedAt: z.coerce.date().nullable().optional(),

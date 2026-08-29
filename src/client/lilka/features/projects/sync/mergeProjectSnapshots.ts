@@ -185,15 +185,8 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
     conversations: mergeConversations(local, remote),
     tasks: {
       items: mergeByRef(local.tasks.items, remote.tasks.items),
-      revisions: mergeByRef(local.tasks.revisions, remote.tasks.revisions),
       comments: mergeByRef(local.tasks.comments, remote.tasks.comments),
       traces: mergeByRef(local.tasks.traces, remote.tasks.traces),
-    },
-    workspaces: {
-      bundles: mergeByRef(local.workspaces.bundles, remote.workspaces.bundles),
-      lineages: mergeByRef(local.workspaces.lineages, remote.workspaces.lineages),
-      revisionSets: mergeByRef(local.workspaces.revisionSets, remote.workspaces.revisionSets),
-      promotions: mergeByRef(local.workspaces.promotions, remote.workspaces.promotions),
     },
     browserSessions: mergeByRef(local.browserSessions, remote.browserSessions),
     recordings: mergeByRef(local.recordings, remote.recordings),

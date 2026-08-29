@@ -4,13 +4,15 @@ import type { FileChangeStatus } from '@/server/lilka/conversation-changes/domai
 
 export type ProjectScopeSummary = {
   id: string;
-  workspaceRootId?: string | null;
+  tigRootId?: string | null;
   label: string;
   status: string;
+  statusReason?: string | null;
   readOnly: boolean;
   pendingFeedback: boolean;
   workspacePath: string | null;
-  owner: { kind: 'agency_task'; taskId: string } | { kind: 'agent_run'; agentId: string; conversationId: string; generationRunId: string };
+  owner: { kind: 'agency_task'; taskId: string } | { kind: 'agent_run'; agentId: string; conversationId: string; generationRunId: string }
+    | { kind: 'user_terminal'; terminalSessionId: string };
   repositories: Array<{
     repositoryId: string;
     repositoryRelativePath: string;
@@ -27,7 +29,7 @@ export type ProjectScopeSummary = {
 export interface ProjectFileOverlayEntry {
   scopeId: string;
   scopeLabel: string;
-  ownerKind: 'agency_task' | 'agent_run';
+  ownerKind: 'agency_task' | 'agent_run' | 'user_terminal';
   normalizedPath: string;
   displayAbsolutePath: string;
   worktreeAbsolutePath: string;
@@ -40,7 +42,7 @@ export interface ProjectFileOpenTarget {
   worktreeAbsolutePath: string;
   scopeId: string;
   scopeLabel: string;
-  ownerKind: 'agency_task' | 'agent_run';
+  ownerKind: 'agency_task' | 'agent_run' | 'user_terminal';
   normalizedPath: string;
 }
 

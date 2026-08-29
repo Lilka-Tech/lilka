@@ -1,4 +1,11 @@
-export interface CheckoutRequest { tenantId: string; customerId?: string; customerEmail?: string; priceId: string; successUrl: string; cancelUrl: string }
+export interface CheckoutRequest {
+  tenantId: string;
+  customerId?: string;
+  customerEmail?: string;
+  priceId: string;
+  successUrl: string;
+  cancelUrl: string;
+}
 export abstract class PaymentProviderContract {
   abstract createCustomer(tenantId: string, email?: string): Promise<string>;
   abstract createCheckout(input: CheckoutRequest): Promise<{ id: string; url: string }>;

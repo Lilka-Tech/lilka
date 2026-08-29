@@ -45,6 +45,7 @@ const validationSchema = Joi.object({
 
 export const EnvModule = ConfigModule.forRoot({
   isGlobal,
+  envFilePath: 'src/infrastructure/env/.env',
   validationSchema,
   validationOptions: {
     abortEarly: true,

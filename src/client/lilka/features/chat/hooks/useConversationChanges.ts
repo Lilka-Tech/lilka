@@ -91,17 +91,9 @@ export function useConversationChanges({ conversationId, projectId, taskId, enab
     { scopeId: scope?.id ?? '' },
     { enabled: shouldFetch && Boolean(scope?.id), staleTime: 1_000 },
   );
-  const legacy = trpc.conversationChangesRouter.queryConversationChanges.useQuery(
-    { conversationId: conversationId ?? '', projectId: projectId ?? '' },
-    { enabled: shouldFetch && !ownerScope.isLoading && !scope, staleTime: 5_000, refetchInterval: false },
-  );
-  const promotion = trpc.workspaceLineageRouter.queryTaskBundlePromotion.useQuery(
-    { taskId: taskId ?? '' },
-    { enabled: shouldFetch && Boolean(taskId), staleTime: 1_000, refetchInterval: taskId ? 5_000 : false },
-  );
   const useScope = Boolean(scope);
-  const errorValue = ownerScope.error ?? (useScope ? scopeDiff.error : legacy.error);
-  const selectedSource = selectConversationChangesSource(useScope, scopeDiff.data, legacy.data);
+  const errorValue = ownerScope.error ?? scopeDiff.error;
+  const selectedSource = selectConversationChangesSource(useScope, scopeDiff.data, null);
 
   return {
     changes: selectedSource.changes,
@@ -113,16 +105,14 @@ export function useConversationChanges({ conversationId, projectId, taskId, enab
     changeVersion: scopeDiff.data?.changeVersion ?? scope?.changeVersion ?? null,
     freshness: scopeDiff.data?.freshness ?? scope?.freshness ?? null,
     repositories: scopeDiff.data?.repositories ?? [],
-    lineage: useScope ? null : (legacy.data?.lineage ?? null),
-    promotion: promotion.data ?? null,
+    lineage: null,
+    promotion: null,
     readOnly: scopeDiff.data?.readOnly ?? scope?.readOnly ?? false,
-    isLoading: shouldFetch && (ownerScope.isLoading || (useScope ? scopeDiff.isLoading : legacy.isLoading)),
+    isLoading: shouldFetch && (ownerScope.isLoading || (useScope && scopeDiff.isLoading)),
     error: errorValue ? (errorValue instanceof Error ? errorValue : new Error(String(errorValue))) : null,
     refetch: () => {
       void ownerScope.refetch();
       void scopeDiff.refetch();
-      void legacy.refetch();
-      void promotion.refetch();
     },
   };
 }

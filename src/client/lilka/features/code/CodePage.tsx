@@ -214,7 +214,7 @@ export function CodePageProviders({ projectScope = null, children }: Pick<CodePa
   const workspaceBoundaryRoot = projectScope && configuredRoot ? configuredRoot : undefined;
   return (
     <ProjectProvider overrideProjectRoot={configuredRoot} workspaceBoundaryRoot={workspaceBoundaryRoot} projectScopeId={projectScope?.projectId}>
-      <EditorProvider>
+      <EditorProvider key={projectScope?.projectId ?? 'global-code-editor'} projectId={projectScope?.projectId}>
         <CoworkScratchListener projectId={projectScope?.projectId} />
         <EditorTerminalSessionLifetimeOwner />
         {children}

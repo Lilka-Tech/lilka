@@ -4,15 +4,9 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ContextOptions, TRPCContext } from 'nestjs-trpc';
 import { ApiAccessTokenService } from '@/server/api/auth/domain/services/api-access-token.service';
 import { isApiLocalOrTestEnv } from '@/server/api/shared/api-database.config';
+import type { ApiRequestContext } from '@/server/api/shared/contracts/api-request-context.contract';
 
-export interface MarketplaceContextData {
-  userId: string | null;
-  externalIdentity: string | null;
-  displayName: string;
-  email: string;
-  avatarUrl: string | null;
-  tenantId: string | null;
-}
+export type MarketplaceContextData = ApiRequestContext;
 
 const DEV_USER = {
   externalIdentity: 'dev|local-dev-user',

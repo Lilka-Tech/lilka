@@ -33,6 +33,7 @@ import { ImprovementsModule } from './improvements/improvements.module';
 import { KnowledgeLabsModule } from './knowledge-labs/knowledge-labs.module';
 import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
+import { MarketplaceCatalogModule } from './marketplace-catalog/marketplace-catalog.module';
 import { MemoriesModule } from './memories/memories.module';
 import type { PromptDirectiveFileMentionErrorCause } from './messages/domain/services/prompt-directive-resolver.service';
 import { MessagesModule } from './messages/messages.module';
@@ -54,7 +55,6 @@ import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
-import { WorkspaceLineagesModule } from './workspace-lineages/workspace-lineages.module';
 
 const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(os.homedir(), '.lilka', 'lilka.db');
 
@@ -97,6 +97,7 @@ const DomainModules = [
   FilesystemWatcherModule,
   GitStatusModule,
   HarnessModule,
+  MarketplaceCatalogModule,
   ImprovementsModule,
   KnowledgeLabsModule,
   LspModule,
@@ -125,7 +126,6 @@ const DomainModules = [
   ConnectorsModule,
   ConversationChangesModule,
   AppleIntelligenceModule,
-  WorkspaceLineagesModule,
   ChangeScopesModule,
   TigModule,
 ];

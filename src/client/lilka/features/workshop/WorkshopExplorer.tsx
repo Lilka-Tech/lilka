@@ -7,6 +7,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
+import harnessStyles from '@/client/lilka/features/projects/harness/HarnessEditorial.module.css';
 import { trpc } from '@/client/lilka/service';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
@@ -99,16 +100,6 @@ const itemStyle: CSSProperties = {
   color: 'var(--lk-fg)',
   background: 'transparent',
   transition: 'background 0.1s, border-color 0.1s',
-};
-
-const itemActiveStyle: CSSProperties = {
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-accent)',
-  boxShadow: 'var(--lk-sh-1)',
-};
-
-const itemHoverStyle: CSSProperties = {
-  background: 'var(--lk-bg-2)',
 };
 
 const itemNameStyle: CSSProperties = {
@@ -257,11 +248,20 @@ interface WorkshopExplorerProps {
   projectId: string;
   activeResourceId: string | null;
   onSelectResource: (id: string) => void;
+  onResourceTypeChange?: (type: WorkshopResourceType) => void;
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void };
   onCollapse?: () => void;
 }
 
-export function WorkshopExplorer({ resourceType, projectId, activeResourceId, onSelectResource, toast, onCollapse }: WorkshopExplorerProps) {
+export function WorkshopExplorer({
+  resourceType,
+  projectId,
+  activeResourceId,
+  onSelectResource,
+  onResourceTypeChange,
+  toast,
+  onCollapse,
+}: WorkshopExplorerProps) {
   const [search, setSearch] = useState('');
   const [filteredCount, setFilteredCount] = useState<number | null>(null);
   const [showNewAgentDialog, setShowNewAgentDialog] = useState(false);
@@ -353,8 +353,13 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
   const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
 
   return (
-    <aside style={explorerStyle} aria-label={`Explorer de ${typeConfig.label}`} data-workshop-explorer>
-      <div style={headerStyle}>
+    <aside
+      style={{ ...explorerStyle, display: undefined, width: undefined, minWidth: undefined, maxWidth: undefined, background: undefined }}
+      className={harnessStyles.workshopExplorer}
+      aria-label={`Explorer de ${typeConfig.label}`}
+      data-workshop-explorer
+    >
+      <div style={{ ...headerStyle, padding: undefined }} className={harnessStyles.workshopHeader}>
         <span style={headerTitleStyle}>
           <Icon name={typeConfig.icon as IconName} size="sm" />
           {typeConfig.label}
@@ -378,6 +383,27 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
         ) : null}
       </div>
 
+      {onResourceTypeChange ? (
+        <nav className={harnessStyles.workshopTypes} aria-label="Tipos de recurso do Workshop">
+          {WORKSHOP_RESOURCE_TYPES.map((type) => {
+            const active = type.id === resourceType;
+            return (
+              <button
+                key={type.id}
+                type="button"
+                className={`${harnessStyles.workshopType} ${active ? harnessStyles.workshopTypeActive : ''}`}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => onResourceTypeChange(type.id)}
+                title={type.label}
+              >
+                <Icon name={type.icon as IconName} size="sm" />
+                <span>{type.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
+
       <div style={searchWrapStyle}>
         <div style={{ position: 'relative' }}>
           <span style={searchIconStyle}>
@@ -388,7 +414,8 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
             placeholder={`Buscar ${typeConfig.label.toLowerCase()}...`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={searchInputStyle}
+            style={{ ...searchInputStyle, height: undefined, background: undefined }}
+            className={harnessStyles.workshopSearch}
             aria-label={`Buscar ${typeConfig.label.toLowerCase()}`}
           />
         </div>
@@ -539,7 +566,7 @@ function AgentExplorerList({
   }
 
   return (
-    <div style={listStyle} role="listbox" aria-label="Lista de agentes">
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de agentes">
       {agents.map((agent) => {
         const isProtected = agent.type === 'system' || PROTECTED_AGENT_NAMES.includes(agent.name);
         return (
@@ -626,7 +653,7 @@ function AgencyExplorerList({
   }
 
   return (
-    <div style={listStyle} role="listbox" aria-label="Lista de agências">
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de agências">
       {agencies.map((agency) => (
         <ResourceListItem
           key={agency.id}
@@ -705,7 +732,7 @@ function CommandExplorerList({
   }
 
   return (
-    <div style={listStyle} role="listbox" aria-label="Lista de comandos">
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Lista de comandos">
       {commands.map((cmd) => (
         <ResourceListItem
           key={cmd.id}
@@ -734,8 +761,6 @@ interface ResourceListItemProps {
 }
 
 function ResourceListItem({ id, name, description, isActive, onSelect, badges, emoji, onContextMenu }: ResourceListItemProps) {
-  const [hovered, setHovered] = useState(false);
-
   return (
     <button
       type="button"
@@ -743,12 +768,8 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, e
       aria-selected={isActive}
       onClick={() => onSelect(id)}
       onContextMenu={onContextMenu}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        ...itemStyle,
-        ...(isActive ? itemActiveStyle : hovered ? itemHoverStyle : {}),
-      }}
+      style={{ ...itemStyle, padding: undefined, border: undefined, background: undefined, boxShadow: undefined }}
+      className={`${harnessStyles.workshopItem} ${isActive ? harnessStyles.workshopItemActive : ''}`}
     >
       <span style={itemNameStyle}>
         {emoji ? `${emoji} ` : ''}

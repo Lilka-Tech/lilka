@@ -60,10 +60,17 @@ describe('triggerPresentation', () => {
     const groups = groupTriggersByType([
       trigger({ type: TriggerType.CRON, cronExpression: '0 9 * * *' }),
       trigger({ type: TriggerType.FILE_WATCH }),
+      trigger({ type: TriggerType.AGENT_RESPONSE_COMPLETE, agencyId: 'agency-1', folderPath: null }),
       trigger({ type: TriggerType.CONVERSATION_END, agencyId: 'agency-1', folderPath: null }),
     ]);
 
-    expect(groups.map((group) => group.type)).toEqual([TriggerType.FILE_WATCH, TriggerType.CRON, TriggerType.CONVERSATION_END]);
+    expect(groups.map((group) => group.type)).toEqual([
+      TriggerType.FILE_WATCH,
+      TriggerType.CRON,
+      TriggerType.AGENT_RESPONSE_COMPLETE,
+      TriggerType.CONVERSATION_END,
+    ]);
+    expect(triggerTypeLabel(TriggerType.AGENT_RESPONSE_COMPLETE)).toBe('Resposta do agente');
     expect(triggerTypeLabel(TriggerType.ERROR_DETECTED)).toBe('Erro detectado');
   });
 

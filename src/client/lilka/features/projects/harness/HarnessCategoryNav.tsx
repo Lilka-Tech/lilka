@@ -5,6 +5,7 @@ import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
+import styles from './HarnessEditorial.module.css';
 import { HARNESS_CATEGORIES, type HarnessCategory } from './harness.types';
 
 const navStyle: CSSProperties = {
@@ -37,7 +38,7 @@ const itemStyle: CSSProperties = {
   transition: 'background 0.1s, border-color 0.1s',
 };
 
-const itemActiveStyle: CSSProperties = {
+const _itemActiveStyle: CSSProperties = {
   background: 'var(--lk-accent-soft)',
   borderColor: 'color-mix(in oklab, var(--lk-accent) 42%, transparent)',
 };
@@ -100,7 +101,7 @@ export function HarnessCategoryNav({ activeCategory, onCategoryChange }: Harness
   ]);
 
   return (
-    <nav style={navStyle} aria-label="Categorias do Harness" data-harness-category-nav>
+    <nav style={{ ...navStyle, background: undefined }} className={styles.categoryNav} aria-label="Categorias do Harness" data-harness-category-nav>
       {HARNESS_CATEGORIES.map((category) => {
         const isActive = activeCategory === category.id;
         const count = counts[category.id];
@@ -110,7 +111,8 @@ export function HarnessCategoryNav({ activeCategory, onCategoryChange }: Harness
             key={category.id}
             type="button"
             onClick={() => onCategoryChange(category.id)}
-            style={{ ...itemStyle, ...(isActive ? itemActiveStyle : {}) }}
+            style={{ ...itemStyle, background: undefined, border: undefined, boxShadow: undefined }}
+            className={`${styles.categoryItem} ${isActive ? styles.categoryItemActive : ''}`}
             aria-current={isActive ? 'page' : undefined}
             title={category.label}
           >
@@ -119,7 +121,7 @@ export function HarnessCategoryNav({ activeCategory, onCategoryChange }: Harness
               {category.label}
             </span>
             {count !== undefined && count > 0 && (
-              <span style={countStyle} data-count>
+              <span style={countStyle} className={styles.categoryCount} data-count>
                 {count}
               </span>
             )}

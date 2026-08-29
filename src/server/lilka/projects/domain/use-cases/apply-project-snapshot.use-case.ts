@@ -1,4 +1,3 @@
-import * as path from 'node:path';
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -25,13 +24,6 @@ import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/age
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
-import { TaskRevisionEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision.entity';
-import { TaskRevisionSetEntity } from '@/server/lilka/workspace-lineages/domain/entities/task-revision-set.entity';
-import { WorkspaceBundleEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle.entity';
-import { WorkspaceBundlePromotionEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle-promotion.entity';
-import { WorkspaceBundlePromotionMemberEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-bundle-promotion-member.entity';
-import { WorkspaceLineageEntity } from '@/server/lilka/workspace-lineages/domain/entities/workspace-lineage.entity';
-import { WorkspaceBundleStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
@@ -71,22 +63,12 @@ export class ApplyProjectSnapshotUseCase {
     @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
     @InjectRepository(TaskEntity) private readonly tasks: Repository<TaskEntity>,
     @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
-    @InjectRepository(TaskRevisionEntity) private readonly revisions: Repository<TaskRevisionEntity>,
     @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
     private readonly agencyFinalStepService: AgencyFinalStepService,
     private readonly agencyStepOrderService: AgencyStepOrderService,
     @Optional() private readonly createAgencyVersion?: CreateVersionUseCase,
     @Optional() private readonly unitOfWork?: ProjectSnapshotUnitOfWorkContract,
     @Optional() private readonly agencyVersions?: AgencyVersionRepository,
-    @Optional() @InjectRepository(WorkspaceBundleEntity) private readonly workspaceBundles?: Repository<WorkspaceBundleEntity>,
-    @Optional() @InjectRepository(WorkspaceLineageEntity) private readonly workspaceLineages?: Repository<WorkspaceLineageEntity>,
-    @Optional() @InjectRepository(TaskRevisionSetEntity) private readonly revisionSets?: Repository<TaskRevisionSetEntity>,
-    @Optional()
-    @InjectRepository(WorkspaceBundlePromotionEntity)
-    private readonly workspacePromotions?: Repository<WorkspaceBundlePromotionEntity>,
-    @Optional()
-    @InjectRepository(WorkspaceBundlePromotionMemberEntity)
-    private readonly workspacePromotionMembers?: Repository<WorkspaceBundlePromotionMemberEntity>,
   ) {}
 
   async execute(projectId: string, input: ProjectSnapshot): Promise<ProjectEntity> {
@@ -327,188 +309,6 @@ export class ApplyProjectSnapshotUseCase {
       ids.set(item.ref, created.id);
       await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
     }
-    if (snapshot.workspaces.bundles.length && !this.workspaceBundles) throw new NotFoundException('Workspace bundle repository is unavailable');
-    if (snapshot.workspaces.lineages.length && !this.workspaceLineages) throw new NotFoundException('Workspace lineage repository is unavailable');
-    if (snapshot.workspaces.revisionSets.length && !this.revisionSets) throw new NotFoundException('Task revision set repository is unavailable');
-    if (snapshot.workspaces.promotions.length && (!this.workspacePromotions || !this.workspacePromotionMembers)) {
-      throw new NotFoundException('Workspace promotion repositories are unavailable');
-    }
-    for (const item of snapshot.workspaces.bundles) {
-      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await this.workspaceBundles?.findOne({ where: { id: existingId, projectId } }) : null;
-      const saved = await this.workspaceBundles?.save(
-        this.workspaceBundles.create({
-          ...(existing ?? {}),
-          projectId,
-          rootTaskId: item.rootTaskRef ? this.requiredMapping(ids, item.rootTaskRef, 'workspace bundle task') : null,
-          rootConversationId: item.rootConversationRef ? this.requiredMapping(ids, item.rootConversationRef, 'workspace bundle conversation') : null,
-          // Runtime paths are machine-owned. An imported bundle is deliberately
-          // left without a managed root so the local provisioner can rebuild it.
-          sourceRootPath: project.localFolderPath ?? '',
-          activeCompositeRootPath: null,
-          status: WorkspaceBundleStatus.DEGRADED,
-          schemaVersion: item.schemaVersion,
-          preparationError: 'Imported workspace history requires local reprovisioning',
-          retentionUntil: item.retentionUntil ? new Date(item.retentionUntil) : null,
-          lastMeaningfulActivityAt: item.lastMeaningfulActivityAt ? new Date(item.lastMeaningfulActivityAt) : null,
-        }),
-      );
-      if (!saved) throw new NotFoundException(`Imported workspace bundle could not be reconciled: ${item.ref}`);
-      ids.set(item.ref, saved.id);
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
-    }
-    for (const item of snapshot.workspaces.lineages) {
-      const bundleId = this.requiredMapping(ids, item.bundleRef, 'workspace lineage bundle');
-      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await this.workspaceLineages?.findOne({ where: { id: existingId, projectId } }) : null;
-      const repositoryPath = project.localFolderPath ? path.resolve(project.localFolderPath, item.repositoryRelativePath) : item.repositoryRelativePath;
-      const saved = await this.workspaceLineages?.save(
-        this.workspaceLineages.create({
-          ...(existing ?? {}),
-          projectId,
-          workspaceBundleId: bundleId,
-          repositoryRelativePath: item.repositoryRelativePath,
-          repositoryId: item.repositoryId ?? null,
-          repositoryPath,
-          rootTaskId: item.rootTaskRef ? this.requiredMapping(ids, item.rootTaskRef, 'workspace lineage task') : null,
-          rootConversationId: item.rootConversationRef ? this.requiredMapping(ids, item.rootConversationRef, 'workspace lineage conversation') : null,
-          parentLineageId: null,
-          forkedFromRevisionId: null,
-          destinationBranch: item.destinationBranch,
-          baseSha: item.baseSha,
-          continuationHeadSha: item.continuationHeadSha,
-          activeWorktreePath: null,
-          activeBranch: null,
-          activeTaskId: null,
-          activeSessionId: null,
-          status: item.status as never,
-          promotedRevisionId: null,
-          retentionUntil: item.retentionUntil ? new Date(item.retentionUntil) : null,
-          promotedAt: item.promotedAt ? new Date(item.promotedAt) : null,
-          abandonedAt: item.abandonedAt ? new Date(item.abandonedAt) : null,
-          lastMeaningfulActivityAt: item.lastMeaningfulActivityAt ? new Date(item.lastMeaningfulActivityAt) : null,
-          promotionEligibleAt: null,
-          pendingFeedback: item.pendingFeedback,
-          promotionError: item.promotionError ?? null,
-        }),
-      );
-      if (!saved) throw new NotFoundException(`Imported workspace lineage could not be reconciled: ${item.ref}`);
-      ids.set(item.ref, saved.id);
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
-    }
-    for (const item of snapshot.workspaces.revisionSets) {
-      const taskId = this.requiredMapping(ids, item.taskRef, 'revision set task');
-      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await this.revisionSets?.findOne({ where: { id: existingId, taskId } }) : null;
-      const saved = await this.revisionSets?.save(
-        this.revisionSets.create({
-          ...(existing ?? {}),
-          taskId,
-          attempt: item.attempt,
-          executionAttemptId: item.executionAttemptRef ?? null,
-          workspaceBundleId: this.requiredMapping(ids, item.bundleRef, 'revision set bundle'),
-          status: item.status as never,
-          executionStatus: (item.executionStatus as never) ?? null,
-          expectedMemberCount: item.expectedMemberCount,
-          capturedMemberCount: item.capturedMemberCount,
-        }),
-      );
-      if (!saved) throw new NotFoundException(`Imported task revision set could not be reconciled: ${item.ref}`);
-      ids.set(item.ref, saved.id);
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
-    }
-    for (const item of snapshot.tasks.revisions) {
-      const taskId = ids.get(item.taskRef);
-      if (!taskId) continue;
-      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await this.revisions.findOne({ where: { id: existingId, taskId } }) : null;
-      const created = await this.revisions.save(
-        this.revisions.create({
-          ...(existing ?? {}),
-          taskId,
-          attempt: item.attempt,
-          executionAttemptId: item.executionAttemptRef ?? null,
-          revisionSetId: item.revisionSetRef ? this.requiredMapping(ids, item.revisionSetRef, 'revision set') : null,
-          lineageId: ids.get(item.lineageRef) ?? item.lineageRef,
-          parentRevisionId: null,
-          observedStartSha: item.observedStartSha ?? null,
-          baseSha: item.baseSha,
-          headSha: item.headSha,
-          branch: item.branch,
-          worktreePath: null,
-          changedFiles: item.changedFiles,
-          validationSummary: item.validationSummary ?? null,
-          executionStatus: item.executionStatus as never,
-          traceId: item.traceRef ? this.requiredMapping(ids, item.traceRef, 'revision trace') : null,
-          reviewStatus: item.reviewStatus as never,
-          reviewedBy: item.reviewedBy ?? null,
-          reviewNote: item.reviewNote ?? null,
-          reviewedAt: item.reviewedAt ? new Date(item.reviewedAt) : null,
-          promotedAt: item.promotedAt ? new Date(item.promotedAt) : null,
-          promotionError: item.promotionError ?? null,
-        }),
-      );
-      ids.set(item.ref, created.id);
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
-    }
-    for (const item of snapshot.tasks.revisions) {
-      if (!item.parentRevisionRef) continue;
-      const revisionId = this.requiredMapping(ids, item.ref, 'revision');
-      await this.revisions.update(revisionId, { parentRevisionId: this.requiredMapping(ids, item.parentRevisionRef, 'parent revision') });
-    }
-    for (const item of snapshot.workspaces.lineages) {
-      const lineageId = this.requiredMapping(ids, item.ref, 'workspace lineage');
-      await this.workspaceLineages?.update(lineageId, {
-        parentLineageId: item.parentLineageRef ? this.requiredMapping(ids, item.parentLineageRef, 'parent lineage') : null,
-        forkedFromRevisionId: item.forkedFromRevisionRef ? this.requiredMapping(ids, item.forkedFromRevisionRef, 'fork revision') : null,
-        promotedRevisionId: item.promotedRevisionRef ? this.requiredMapping(ids, item.promotedRevisionRef, 'promoted revision') : null,
-      });
-    }
-    for (const item of snapshot.workspaces.promotions) {
-      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await this.workspacePromotions?.findOne({ where: { id: existingId } }) : null;
-      const saved = await this.workspacePromotions?.save(
-        this.workspacePromotions.create({
-          ...(existing ?? {}),
-          workspaceBundleId: this.requiredMapping(ids, item.bundleRef, 'promotion bundle'),
-          revisionSetId: this.requiredMapping(ids, item.revisionSetRef, 'promotion revision set'),
-          status: item.status as never,
-          error: item.error ?? null,
-          completedAt: item.completedAt ? new Date(item.completedAt) : null,
-        }),
-      );
-      if (!saved) throw new NotFoundException(`Imported workspace promotion could not be reconciled: ${item.ref}`);
-      ids.set(item.ref, saved.id);
-      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
-      for (const member of item.members) {
-        const existingMemberId = await this.refs.resolveMappedLocalId(projectId, member.ref);
-        const existingMember = existingMemberId ? await this.workspacePromotionMembers?.findOne({ where: { id: existingMemberId } }) : null;
-        const savedMember = await this.workspacePromotionMembers?.save(
-          this.workspacePromotionMembers.create({
-            ...(existingMember ?? {}),
-            promotionId: saved.id,
-            lineageId: this.requiredMapping(ids, member.lineageRef, 'promotion member lineage'),
-            revisionId: this.requiredMapping(ids, member.revisionRef, 'promotion member revision'),
-            status: member.status as never,
-            promotedSha: member.promotedSha ?? null,
-            error: member.error ?? null,
-            completedAt: member.completedAt ? new Date(member.completedAt) : null,
-          }),
-        );
-        if (!savedMember) throw new NotFoundException(`Imported workspace promotion member could not be reconciled: ${member.ref}`);
-        ids.set(member.ref, savedMember.id);
-        await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: member.ref, localId: savedMember.id, remoteRef: member.ref });
-      }
-    }
-    for (const item of snapshot.tasks.items) {
-      const taskId = this.requiredMapping(ids, item.ref, 'task');
-      await this.tasks.update(taskId, {
-        // Older V3 packages could expose a lineage ref without exporting the
-        // lineage aggregate. Do not turn that portable ref into a local FK.
-        workspaceLineageId: item.lineageRef ? (ids.get(item.lineageRef) ?? null) : null,
-        taskRevisionId: item.revisionRef ? this.requiredMapping(ids, item.revisionRef, 'task revision') : null,
-      });
-    }
     for (const item of snapshot.tasks.comments) {
       const taskId = ids.get(item.taskRef);
       if (!taskId) throw new NotFoundException(`Imported comment task mapping is missing: ${item.taskRef}`);
@@ -518,7 +318,7 @@ export class ApplyProjectSnapshotUseCase {
         this.comments.create({
           ...(existing ?? {}),
           taskId,
-          lineageId: item.lineageRef ? (ids.get(item.lineageRef) ?? item.lineageRef) : null,
+          lineageId: null,
           type: item.type as never,
           authorType: item.authorType as never,
           authorName: item.authorName ?? null,
@@ -715,10 +515,6 @@ export class ApplyProjectSnapshotUseCase {
     const skills = new Set(snapshot.harness.skills.map((item) => item.ref));
     const conversations = new Set(snapshot.conversations.items.map((item) => item.ref));
     const tasks = new Set(snapshot.tasks.items.map((item) => item.ref));
-    const bundles = new Set(snapshot.workspaces.bundles.map((item) => item.ref));
-    const lineages = new Set(snapshot.workspaces.lineages.map((item) => item.ref));
-    const revisionSets = new Set(snapshot.workspaces.revisionSets.map((item) => item.ref));
-    const revisions = new Set(snapshot.tasks.revisions.map((item) => item.ref));
     for (const ref of snapshot.meta.linkedAgentRefs) {
       if (!agents.has(ref)) throw new NotFoundException(`Snapshot linked agent ref is missing: ${ref}`);
     }
@@ -755,15 +551,6 @@ export class ApplyProjectSnapshotUseCase {
       if (trace.conversationRef && !conversations.has(trace.conversationRef))
         throw new NotFoundException(`Snapshot trace conversation ref is missing: ${trace.conversationRef}`);
     }
-    for (const revision of snapshot.tasks.revisions) {
-      if (!tasks.has(revision.taskRef)) throw new NotFoundException(`Snapshot revision task ref is missing: ${revision.taskRef}`);
-      if (revision.revisionSetRef && !revisionSets.has(revision.revisionSetRef)) {
-        throw new NotFoundException(`Snapshot revision set ref is missing: ${revision.revisionSetRef}`);
-      }
-      if (revision.parentRevisionRef && !revisions.has(revision.parentRevisionRef)) {
-        throw new NotFoundException(`Snapshot parent revision ref is missing: ${revision.parentRevisionRef}`);
-      }
-    }
     for (const comment of snapshot.tasks.comments) {
       if (!tasks.has(comment.taskRef)) throw new NotFoundException(`Snapshot comment task ref is missing: ${comment.taskRef}`);
     }
@@ -778,42 +565,6 @@ export class ApplyProjectSnapshotUseCase {
     for (const improvement of snapshot.improvements) {
       if (improvement.targetRef && !agents.has(improvement.targetRef) && !agencies.has(improvement.targetRef)) {
         throw new NotFoundException(`Snapshot improvement target ref is missing: ${improvement.targetRef}`);
-      }
-    }
-    for (const bundle of snapshot.workspaces.bundles) {
-      if (bundle.rootTaskRef && !tasks.has(bundle.rootTaskRef)) throw new NotFoundException(`Snapshot workspace task ref is missing: ${bundle.rootTaskRef}`);
-      if (bundle.rootConversationRef && !conversations.has(bundle.rootConversationRef)) {
-        throw new NotFoundException(`Snapshot workspace conversation ref is missing: ${bundle.rootConversationRef}`);
-      }
-    }
-    for (const lineage of snapshot.workspaces.lineages) {
-      if (!bundles.has(lineage.bundleRef)) throw new NotFoundException(`Snapshot workspace bundle ref is missing: ${lineage.bundleRef}`);
-      if (lineage.rootTaskRef && !tasks.has(lineage.rootTaskRef)) throw new NotFoundException(`Snapshot lineage task ref is missing: ${lineage.rootTaskRef}`);
-      if (lineage.rootConversationRef && !conversations.has(lineage.rootConversationRef)) {
-        throw new NotFoundException(`Snapshot lineage conversation ref is missing: ${lineage.rootConversationRef}`);
-      }
-      if (lineage.parentLineageRef && !lineages.has(lineage.parentLineageRef)) {
-        throw new NotFoundException(`Snapshot parent lineage ref is missing: ${lineage.parentLineageRef}`);
-      }
-      if (lineage.forkedFromRevisionRef && !revisions.has(lineage.forkedFromRevisionRef)) {
-        throw new NotFoundException(`Snapshot lineage fork revision ref is missing: ${lineage.forkedFromRevisionRef}`);
-      }
-      if (lineage.promotedRevisionRef && !revisions.has(lineage.promotedRevisionRef)) {
-        throw new NotFoundException(`Snapshot lineage promoted revision ref is missing: ${lineage.promotedRevisionRef}`);
-      }
-    }
-    for (const revisionSet of snapshot.workspaces.revisionSets) {
-      if (!tasks.has(revisionSet.taskRef)) throw new NotFoundException(`Snapshot revision set task ref is missing: ${revisionSet.taskRef}`);
-      if (!bundles.has(revisionSet.bundleRef)) throw new NotFoundException(`Snapshot revision set bundle ref is missing: ${revisionSet.bundleRef}`);
-    }
-    for (const promotion of snapshot.workspaces.promotions) {
-      if (!bundles.has(promotion.bundleRef)) throw new NotFoundException(`Snapshot promotion bundle ref is missing: ${promotion.bundleRef}`);
-      if (!revisionSets.has(promotion.revisionSetRef)) {
-        throw new NotFoundException(`Snapshot promotion revision set ref is missing: ${promotion.revisionSetRef}`);
-      }
-      for (const member of promotion.members) {
-        if (!lineages.has(member.lineageRef)) throw new NotFoundException(`Snapshot promotion lineage ref is missing: ${member.lineageRef}`);
-        if (!revisions.has(member.revisionRef)) throw new NotFoundException(`Snapshot promotion revision ref is missing: ${member.revisionRef}`);
       }
     }
   }

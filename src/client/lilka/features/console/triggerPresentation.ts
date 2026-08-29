@@ -10,6 +10,7 @@ const TYPE_ORDER: TriggerPresentationType[] = [
   TriggerType.IDLE,
   TriggerType.AGENCY_TASK_COMPLETE,
   TriggerType.RECORDING_COMPLETE,
+  TriggerType.AGENT_RESPONSE_COMPLETE,
   TriggerType.CONVERSATION_END,
   TriggerType.TASK_COMPLETE,
   TriggerType.ERROR_DETECTED,
@@ -17,6 +18,7 @@ const TYPE_ORDER: TriggerPresentationType[] = [
 
 const EVENT_TYPES = new Set<TriggerPresentationType>([
   TriggerType.CONVERSATION_END,
+  TriggerType.AGENT_RESPONSE_COMPLETE,
   TriggerType.TASK_COMPLETE,
   TriggerType.ERROR_DETECTED,
   TriggerType.RECORDING_COMPLETE,
@@ -46,6 +48,7 @@ export function isEditableTriggerType(type: string): boolean {
   return (
     type === TriggerType.FILE_WATCH ||
     type === TriggerType.CRON ||
+    type === TriggerType.AGENT_RESPONSE_COMPLETE ||
     type === TriggerType.RECORDING_COMPLETE ||
     type === TriggerType.IDLE ||
     type === TriggerType.AGENCY_TASK_COMPLETE
@@ -62,6 +65,8 @@ export function triggerTypeLabel(type: string): string {
       return 'Task de agência';
     case TriggerType.RECORDING_COMPLETE:
       return 'Gravação finalizada';
+    case TriggerType.AGENT_RESPONSE_COMPLETE:
+      return 'Resposta do agente';
     case TriggerType.CONVERSATION_END:
       return 'Fim de conversa';
     case TriggerType.TASK_COMPLETE:
@@ -87,6 +92,8 @@ export function triggerTypeIcon(type: string): IconName {
       return 'Layers';
     case TriggerType.RECORDING_COMPLETE:
       return 'Film';
+    case TriggerType.AGENT_RESPONSE_COMPLETE:
+      return 'Chat';
     case TriggerType.CONVERSATION_END:
       return 'Chat';
     case TriggerType.TASK_COMPLETE:
@@ -261,6 +268,7 @@ export function triggerDescription(
   if (trigger.type === TriggerType.IDLE) return `Sem mensagens por ${(trigger as TriggerResponse).idleDuration ?? 'tempo não definido'}`;
   if (trigger.type === TriggerType.AGENCY_TASK_COMPLETE) return 'Quando task da agência monitorada finalizar';
   if (trigger.type === TriggerType.RECORDING_COMPLETE) return 'Ao finalizar e salvar uma gravação';
+  if (trigger.type === TriggerType.AGENT_RESPONSE_COMPLETE) return 'Imediatamente após o agente terminar de responder';
   if (trigger.type === TriggerType.CONVERSATION_END) return 'Quando uma conversa termina';
   if (trigger.type === TriggerType.TASK_COMPLETE) return 'Quando uma tarefa é concluída';
   if (trigger.type === TriggerType.ERROR_DETECTED) return 'Quando um erro é detectado';

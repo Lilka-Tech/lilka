@@ -1,3 +1,4 @@
+import lilkaLogo from '@brand/logo-mark.jpeg';
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -9,7 +10,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import lilkaLogo from '@/client/lilka/assets/lilka-logo.png';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';

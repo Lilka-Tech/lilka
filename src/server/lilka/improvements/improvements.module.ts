@@ -17,6 +17,7 @@ import { QueryImprovementProposalByIdUseCase } from './domain/use-cases/query-im
 import { QueryImprovementProposalsUseCase } from './domain/use-cases/query-improvement-proposals.use-case';
 import { RejectImprovementProposalUseCase } from './domain/use-cases/reject-improvement-proposal.use-case';
 import { ImprovementRouter } from './inbound/routers/improvement.router';
+import { ImprovementProposalSourceMigrationSeed } from './outbound/seed/improvement-proposal-source-migration.seed';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { ImprovementRouter } from './inbound/routers/improvement.router';
   ],
   providers: [
     ImprovementRouter,
+    ImprovementProposalSourceMigrationSeed,
     ImprovementProposalRepository,
     ImprovementApprovalPolicyService,
     ImprovementProposalApplierService,

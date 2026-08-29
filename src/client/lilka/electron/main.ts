@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { WebContents } from 'electron';
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
 import type { BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
+import { startAutoUpdates } from './auto-update';
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
 // an immediately-ended "System audio" track and silent WebM output. Force the legacy
@@ -78,11 +79,11 @@ function configureWebviewContents(contents: WebContents): void {
   });
 }
 
-// Packaged builds get their icon from `build/icon.png` via electron-builder
-// (`buildResources: build` in electron-builder.yml). Setting it here too covers
+// Packaged builds get their icon from `src/assets/packaging/icon.png` via electron-builder.
+// Setting it here too covers
 // the dev/unpackaged window icon on Windows/Linux (macOS ignores `icon` on
 // BrowserWindow; the Dock icon comes from the app bundle).
-const APP_ICON_PATH = path.join(__dirname, '../../../../build/icon.png');
+const APP_ICON_PATH = path.join(__dirname, '../../../../src/assets/packaging/icon.png');
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -125,6 +126,7 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
+  const stopAutoUpdates = startAutoUpdates(app.isPackaged);
   ipcMain.handle('get-app-version', () => app.getVersion());
   ipcMain.handle('open-path', async (_event, targetPath: string) => {
     const expandedPath = targetPath.startsWith('~') ? targetPath.replace(/^~(?=$|\/)/, homedir()) : targetPath;
@@ -202,6 +204,7 @@ app.whenReady().then(() => {
   createWindow();
 
   app.on('before-quit', () => {
+    stopAutoUpdates();
     ipcMain.removeHandler('get-app-version');
     ipcMain.removeHandler('open-path');
     ipcMain.removeHandler('select-files');

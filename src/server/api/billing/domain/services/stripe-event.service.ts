@@ -8,12 +8,21 @@ const MAX_EVENT_ATTEMPTS = 5;
 
 @Injectable()
 export class StripeEventService {
-  constructor(private payments: PaymentProviderContract, private billing: BillingRepository) {}
+  constructor(
+    private payments: PaymentProviderContract,
+    private billing: BillingRepository,
+  ) {}
 
   async receive(rawBody: string, signature: string) {
     const payload = await this.payments.verifyWebhook(rawBody, signature);
     const parsed = this.parse(payload);
-    const result = await this.billing.recordProviderEvent({ id: parsed.id, type: parsed.type, tenantId: parsed.tenantId, createdAt: parsed.createdAt, payload });
+    const result = await this.billing.recordProviderEvent({
+      id: parsed.id,
+      type: parsed.type,
+      tenantId: parsed.tenantId,
+      createdAt: parsed.createdAt,
+      payload,
+    });
     if (result === 'duplicate') {
       const existing = await this.billing.findProviderEvent(parsed.id);
       if (!existing || existing.status === 'processed') return { duplicate: true };
@@ -44,7 +53,12 @@ export class StripeEventService {
         deadLettered += 1;
         continue;
       }
-      try { await this.process(event); processed += 1; } catch { /* failure is persisted by process */ }
+      try {
+        await this.process(event);
+        processed += 1;
+      } catch {
+        /* failure is persisted by process */
+      }
     }
     return { scanned: events.length, processed, deadLettered };
   }
@@ -60,7 +74,14 @@ export class StripeEventService {
           await this.billing.markProviderEvent(event.providerEventId, 'processed');
           return;
         }
-        await this.billing.upsertProviderSubscription({ tenantId: parsed.tenantId, providerSubscriptionId: String(parsed.object.id), planCode: 'pro', status: this.mapStatus(String(parsed.object.status)), providerCreatedAt: parsed.createdAt, periodEnd: parsed.object.current_period_end ? new Date(Number(parsed.object.current_period_end) * 1000) : null });
+        await this.billing.upsertProviderSubscription({
+          tenantId: parsed.tenantId,
+          providerSubscriptionId: String(parsed.object.id),
+          planCode: 'pro',
+          status: this.mapStatus(String(parsed.object.status)),
+          providerCreatedAt: parsed.createdAt,
+          periodEnd: parsed.object.current_period_end ? new Date(Number(parsed.object.current_period_end) * 1000) : null,
+        });
       }
       await this.billing.markProviderEvent(event.providerEventId, 'processed');
     } catch (error) {
@@ -72,7 +93,13 @@ export class StripeEventService {
   private parse(event: Record<string, unknown>) {
     const object = ((event.data as Record<string, unknown>)?.object ?? {}) as Record<string, unknown>;
     const metadata = (object.metadata ?? {}) as Record<string, unknown>;
-    return { id: String(event.id), type: String(event.type), createdAt: new Date(Number(event.created) * 1000), object, tenantId: typeof metadata.tenant_id === 'string' ? metadata.tenant_id : null };
+    return {
+      id: String(event.id),
+      type: String(event.type),
+      createdAt: new Date(Number(event.created) * 1000),
+      object,
+      tenantId: typeof metadata.tenant_id === 'string' ? metadata.tenant_id : null,
+    };
   }
 
   private mapStatus(value: string): SubscriptionStatus {

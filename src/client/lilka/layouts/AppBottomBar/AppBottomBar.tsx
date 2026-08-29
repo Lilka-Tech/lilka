@@ -1,4 +1,4 @@
-import { GitBranchBar } from '@/client/lilka/features/projects/components/GitBranchBar/GitBranchBar';
+import { TigRootBar } from '@/client/lilka/features/projects/components/TigRootBar';
 import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
 import { BottomBarLeftToggles, BottomBarRightToggles } from '@/client/lilka/layouts/AppBottomBar/bottomBarToggles';
 
@@ -13,11 +13,12 @@ export function AppBottomBar({ projectId, activeTab, brokerView, supportsConvers
   return (
     <div role="contentinfo" className="lk-electron-bottombar" aria-label="Barra inferior do projeto">
       <BottomBarLeftToggles activeTab={activeTab} brokerView={brokerView} />
-      <div className="lk-electron-bottombar__center" aria-hidden="true" />
-      <div className="lk-electron-bottombar__right">
+      <div className="lk-electron-bottombar__center">
         <div className="lk-electron-bottombar__git-cluster">
-          <GitBranchBar projectId={projectId} />
+          <TigRootBar projectId={projectId} />
         </div>
+      </div>
+      <div className="lk-electron-bottombar__right">
         <BottomBarRightToggles activeTab={activeTab} brokerView={brokerView} supportsConversationChanges={supportsConversationChanges} />
       </div>
     </div>

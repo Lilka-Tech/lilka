@@ -28,6 +28,9 @@ export class ChangeScopeEntity {
   @Column('text', { nullable: true })
   generationRunId?: string | null;
 
+  @Column('text', { nullable: true })
+  terminalSessionId?: string | null;
+
   @Column('text')
   repositoryPath!: string;
 
@@ -48,6 +51,21 @@ export class ChangeScopeEntity {
 
   @Column('text', { nullable: true })
   legacyLineageId?: string | null;
+
+  @Column('text', { nullable: true })
+  tigRootId?: string | null;
+
+  @Column('text', { nullable: true })
+  tigSessionId?: string | null;
+
+  @Column('text', { nullable: true })
+  rootCheckpointId?: string | null;
+
+  @Column('text', { nullable: true })
+  currentCheckpointId?: string | null;
+
+  @Column('text', { nullable: true })
+  gitHeadSha?: string | null;
 
   @Column('integer', { default: 0 })
   changeVersion!: number;

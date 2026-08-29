@@ -124,6 +124,12 @@ export type ToolSetBuildOptions = {
   conversationId?: string;
   agentId?: string;
   projectId?: string;
+  tigGitContext?: {
+    turnId: string;
+    scopeId: string;
+    repositoryId: string;
+    userInstruction: string;
+  };
 };
 
 export type SubagentStreamEvent =

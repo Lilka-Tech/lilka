@@ -14,6 +14,17 @@ export function isApiLocalOrTestEnv(nodeEnv = process.env.NODE_ENV): boolean {
   return !nodeEnv || nodeEnv === AppEnv.DEV || nodeEnv === AppEnv.TEST;
 }
 
+export function shouldRunApiMigrationsOnStart(nodeEnv = process.env.NODE_ENV): boolean {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl?.startsWith('postgres://') && !databaseUrl?.startsWith('postgresql://')) {
+    return false;
+  }
+  if (process.env.DATABASE_MIGRATE_ON_START === 'false') {
+    return false;
+  }
+  return process.env.DATABASE_MIGRATE_ON_START === 'true' || isApiProductionEnv(nodeEnv) || nodeEnv === AppEnv.STG;
+}
+
 export function createApiDatabaseOptions(nodeEnv = process.env.NODE_ENV): TypeOrmModuleOptions {
   const isProduction = isApiProductionEnv(nodeEnv);
   const databaseUrl = process.env.DATABASE_URL;
@@ -25,7 +36,7 @@ export function createApiDatabaseOptions(nodeEnv = process.env.NODE_ENV): TypeOr
       autoLoadEntities: true,
       synchronize: false,
       migrations: API_MIGRATIONS,
-      migrationsRun: process.env.DATABASE_MIGRATE_ON_START === 'true',
+      migrationsRun: shouldRunApiMigrationsOnStart(nodeEnv),
       ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
     };
   }

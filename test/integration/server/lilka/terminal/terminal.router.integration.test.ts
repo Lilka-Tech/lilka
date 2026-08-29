@@ -1,24 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { LoggerModule } from 'nestjs-pino';
 import { TerminalRouter } from '@/server/lilka/terminal/inbound/routers/terminal.router';
 import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
+import { createTestApp } from '../setup';
 
 let app: any;
 let terminalRouter: TerminalRouter;
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({
-    imports: [
-      LoggerModule.forRoot({
-        pinoHttp: { level: 'silent' },
-      }),
-      TerminalModule,
-    ],
-  }).compile();
-
-  app = moduleRef.createNestApplication();
-  await app.init();
+  const { app: createdApp } = await createTestApp([TerminalModule]);
+  app = createdApp;
   terminalRouter = app.get(TerminalRouter);
 });
 

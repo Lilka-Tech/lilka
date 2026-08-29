@@ -1,6 +1,7 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CurrentApiUserContract } from '@/server/api/users/domain/contracts/current-api-user.contract';
+import { CurrentTenantContract } from '../../../tenancy/domain/contracts/current-tenant.contract';
 import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
 import { BrowseAgencyCatalogUseCase } from '../../domain/use-cases/browse-agency-catalog.use-case';
 import { DownloadAgencyUseCase } from '../../domain/use-cases/download-agency.use-case';
@@ -17,7 +18,6 @@ import {
 } from '../dtos/agency-catalog.dto';
 import { toAgencyCatalogDownloadOutput, toBrowseAgencyCatalogOutput } from '../formatters/agency-catalog-response.formatter';
 import { toPublishAgencyCommand } from '../mappers/agency-catalog-command.mapper';
-import { CurrentTenantContract } from '../../../tenancy/domain/contracts/current-tenant.contract';
 
 @Router()
 export class AgencyCatalogRouter {

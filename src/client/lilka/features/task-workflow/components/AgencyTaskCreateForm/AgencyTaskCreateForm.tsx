@@ -7,7 +7,6 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip } from '@/client/lilka/components/molecules/StatusChip';
 import { type TaskLike, taskLabel, toShortId, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { readActiveWorkspaceRoot, writeActiveWorkspaceRoot } from '@/client/lilka/features/projects/components/GitBranchBar/workspaceRootStorage';
 import { useOptionalAgencyKanban } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
@@ -124,26 +123,20 @@ function AgencyTaskCreateFormContent({
   const [configurationOpen, setConfigurationOpen] = useState(false);
   const [configurationStyle, setConfigurationStyle] = useState<CSSProperties | null>(null);
   const project = trpc.projectRouter.queryProjectById.useQuery({ id: projectId ?? '' }, { enabled: Boolean(projectId), staleTime: 30_000 }).data;
-  const workspaceRoots = trpc.workspaceLineageRouter.queryWorkspaceRoots.useQuery(
+  const tigRoots = trpc.tigRouter.listRoots.useQuery(
     { projectId: projectId ?? '00000000-0000-0000-0000-000000000000' },
     { enabled: Boolean(projectId), staleTime: 5_000 },
   ).data;
-  const selectedRepositoryPath = repositoryPath ?? project?.gitRepositories?.[0] ?? null;
-  const availableRoots = useMemo(
-    () => workspaceRoots?.filter((root) => root.repositoryPath === selectedRepositoryPath) ?? [],
-    [selectedRepositoryPath, workspaceRoots],
-  );
-  const [workspaceRootId, setWorkspaceRootId] = useState('');
+  const availableRoots = tigRoots ?? [];
+  const [tigRootId, setTigRootId] = useState('');
   const composerRef = useRef<HTMLDivElement | null>(null);
   const configurationTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (!projectId || !selectedRepositoryPath || !availableRoots.length) return;
-    const stored = readActiveWorkspaceRoot(projectId, selectedRepositoryPath);
-    const next = availableRoots.find((root) => root.id === stored)?.id ?? availableRoots[0].id;
-    setWorkspaceRootId(next);
-    writeActiveWorkspaceRoot(projectId, selectedRepositoryPath, next);
-  }, [availableRoots, projectId, selectedRepositoryPath]);
+    if (!projectId || !availableRoots.length) return;
+    const stored = localStorage.getItem(`lilka:tig:active-root:${projectId}`);
+    setTigRootId(availableRoots.find((root) => root.id === stored)?.id ?? availableRoots[0].id);
+  }, [availableRoots, projectId]);
 
   const updateConfigurationPosition = useCallback(() => {
     const composer = composerRef.current;
@@ -228,7 +221,7 @@ function AgencyTaskCreateFormContent({
       dependsOnTaskId: startMode === 'dependency' ? dependsOnTaskId : undefined,
       targetStepId: startMode === 'dependency' && targetStepId ? targetStepId : undefined,
       startStepId: startStepId || undefined,
-      workspaceRootId: workspaceRootId || undefined,
+      tigRootId: tigRootId || undefined,
       ...options,
     } as Parameters<typeof createTask.mutate>[0] & { stayOnForm?: boolean; openNewConversation?: boolean });
   };
@@ -284,24 +277,24 @@ function AgencyTaskCreateFormContent({
 
       {availableRoots.length > 0 ? (
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--lk-fg-3)' }}>
-          <span>Branch:</span>
+          <span>TIG Root:</span>
           <select
-            value={workspaceRootId}
+            value={tigRootId}
             disabled={controlsDisabled}
             onChange={(event) => {
-              setWorkspaceRootId(event.target.value);
-              if (projectId && selectedRepositoryPath) writeActiveWorkspaceRoot(projectId, selectedRepositoryPath, event.target.value);
+              setTigRootId(event.target.value);
+              if (projectId) localStorage.setItem(`lilka:tig:active-root:${projectId}`, event.target.value);
             }}
-            aria-label="Branch da task"
+            aria-label="TIG Root da task"
             style={{ border: 0, background: 'transparent', color: 'var(--lk-fg)', fontSize: 11 }}
           >
             {availableRoots.map((root) => (
               <option key={root.id} value={root.id}>
-                {root.branch}
+                {root.name}
               </option>
             ))}
           </select>
-          <span title="Cada atuação será integrada automaticamente nesta branch e continuará atribuída à task.">· integração automática</span>
+          <span title="Cada atuação permanece isolada e atribuída à task nesta Root.">· workspace isolado</span>
         </label>
       ) : null}
 

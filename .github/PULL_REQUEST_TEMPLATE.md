@@ -1,0 +1,37 @@
+## What
+
+<!-- Describe the user-visible or technical change. -->
+
+## Why
+
+<!-- Link the issue or approved Discussion and explain the problem being solved. -->
+
+Closes #
+
+## How
+
+<!-- Summarize the implementation and important trade-offs. -->
+
+## Validation
+
+<!-- List exact commands and manual scenarios. Do not claim checks you did not run. -->
+
+- [ ] Relevant automated tests pass.
+- [ ] `bun run typecheck` passes.
+- [ ] `bun run lint` passes.
+- [ ] User-facing behavior was exercised at the real system boundary when applicable.
+
+## AI assistance
+
+- [ ] I did not use AI assistance for this contribution.
+- [ ] I used AI assistance and described the tools and extent of use below.
+
+<!-- Delete the option that does not apply and disclose AI assistance here. -->
+
+## Contributor requirements
+
+- [ ] The PR title follows Conventional Commits.
+- [ ] This is my original work or all third-party material is identified and licensed.
+- [ ] I have permission from any employer or client that may hold rights in this work.
+- [ ] I have read `CONTRIBUTING.md` and will accept the Lilka CLA.
+- [ ] I updated tests and documentation where behavior changed.

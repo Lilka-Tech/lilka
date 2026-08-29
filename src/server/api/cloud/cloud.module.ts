@@ -5,6 +5,8 @@ import { BillingModule } from '../billing/billing.module';
 import { MarketplaceModule } from '../marketplace/marketplace.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { CloudRunDispatcher, DeploymentRevisionReader, TenantLimitReader } from './domain/cloud-ports';
+import { CloudArtifactDeletionContract } from './domain/contracts/cloud-artifact-deletion.contract';
+import { CloudMarketplaceAccessContract, CloudQuotaReservationContract } from './domain/contracts/cloud-commerce.contract';
 import {
   CloudArtifactEntity,
   CloudDeploymentEntity,
@@ -41,6 +43,8 @@ import { PublicRunsController } from './inbound/public-runs.controller';
 import { RestTenantContextService } from './inbound/rest-tenant-context.service';
 import { WebhookIngressController } from './inbound/webhook-ingress.controller';
 import { WebhookManagementController } from './inbound/webhook-management.controller';
+import { CloudMarketplaceAccessAdapter, CloudQuotaReservationAdapter } from './outbound/cloud-commerce.adapter';
+import { ConfiguredCloudArtifactDeletionAdapter } from './outbound/configured-cloud-artifact-deletion.adapter';
 import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentRevisionReader } from './outbound/typeorm-cloud-control-plane.adapter';
 
 @Module({
@@ -87,6 +91,9 @@ import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentR
     ByokModelService,
     RestTenantContextService,
     TypeOrmCloudControlPlaneService,
+    { provide: CloudArtifactDeletionContract, useClass: ConfiguredCloudArtifactDeletionAdapter },
+    { provide: CloudMarketplaceAccessContract, useClass: CloudMarketplaceAccessAdapter },
+    { provide: CloudQuotaReservationContract, useClass: CloudQuotaReservationAdapter },
     { provide: SecretVaultPort, useFactory: createConfiguredSecretVault },
     { provide: CloudRunDispatcher, useClass: TypeOrmCloudRunDispatcher },
     { provide: DeploymentRevisionReader, useClass: TypeOrmDeploymentRevisionReader },

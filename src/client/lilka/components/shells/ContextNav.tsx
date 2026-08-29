@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import styles from './editorialShells.module.css';
 
 // --- Styles ---
 
@@ -76,11 +77,13 @@ export interface ContextNavProps {
   ariaLabel?: string;
   /** Optional content to render below the nav items (e.g. quick actions). */
   footer?: ReactNode;
+  variant?: 'default' | 'editorial';
 }
 
 // --- Component ---
 
-export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLabel = 'Navegação contextual', footer }: ContextNavProps) {
+export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLabel = 'Navegação contextual', footer, variant = 'default' }: ContextNavProps) {
+  const editorial = variant === 'editorial';
   const renderItem = (item: ContextNavItem) => {
     const isActive = activeId === item.id;
     return (
@@ -88,7 +91,10 @@ export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLa
         key={item.id}
         type="button"
         onClick={() => onSelect(item.id)}
-        style={{ ...itemStyle, ...(isActive ? itemActiveStyle : {}) }}
+        style={
+          editorial ? { ...itemStyle, background: undefined, border: undefined, boxShadow: undefined } : { ...itemStyle, ...(isActive ? itemActiveStyle : {}) }
+        }
+        className={editorial ? `${styles.contextItem} ${isActive ? styles.contextItemActive : ''}` : undefined}
         aria-current={isActive ? 'page' : undefined}
         title={item.label}
       >
@@ -97,7 +103,7 @@ export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLa
           {item.label}
         </span>
         {item.count !== undefined && item.count > 0 && (
-          <span style={countStyle} data-count>
+          <span style={countStyle} className={editorial ? styles.contextCount : undefined} data-count>
             {item.count}
           </span>
         )}
@@ -119,7 +125,12 @@ export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLa
   };
 
   return (
-    <nav style={navStyle} aria-label={ariaLabel} data-context-nav>
+    <nav
+      style={editorial ? { ...navStyle, width: undefined, minWidth: undefined, padding: undefined, background: undefined } : navStyle}
+      className={editorial ? styles.contextNav : undefined}
+      aria-label={ariaLabel}
+      data-context-nav
+    >
       {items.map(renderItem)}
       {footerItems.length > 0 && <div style={{ marginTop: 'auto', width: '100%' }}>{footerItems.map(renderItem)}</div>}
       {footer && <div style={{ marginTop: 'auto', width: '100%' }}>{footer}</div>}

@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { TenantRepository } from '../../../tenancy/domain/repositories/tenant.repository';
 import { GetOrCreateUserUseCase } from '../../../users/domain/use-cases/get-or-create-user.use-case';
 import type { AuthSessionResult } from '../dtos/auth-session.result';
 import { AuthSessionRepository } from '../repositories/auth-session.repository';
@@ -11,7 +12,6 @@ import {
   getRefreshTokenTtlMs,
   hashAuthToken,
 } from '../services/google-id-token-verifier.service';
-import { TenantRepository } from '../../../tenancy/domain/repositories/tenant.repository';
 
 @Injectable()
 export class SignInWithGoogleUseCase {

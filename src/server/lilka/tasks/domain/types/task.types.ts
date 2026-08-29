@@ -1,4 +1,4 @@
-import type { WorkspaceStrategy } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
+import type { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { TaskStatus as TaskStatusValue } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskType as TaskTypeValue } from '@/server/shared/enums/workflows/task-type.enum';
@@ -71,6 +71,7 @@ export type CreateTaskInput = {
   prAgentId?: string | null;
   workspaceStrategy?: WorkspaceStrategy;
   workspaceLineageId?: string | null;
+  tigRootId?: string | null;
   workspaceBundleId?: string | null;
   workspaceBaseSha?: string | null;
   workspaceReconciliationRequestId?: string | null;
@@ -129,6 +130,7 @@ export type TaskUpdatePayload = {
   agentFinalReport?: string | null;
   worktreePersistedAt?: Date | null;
   workspaceLineageId?: string | null;
+  tigRootId?: string | null;
   workspaceBundleId?: string | null;
   workspaceStrategy?: WorkspaceStrategy | null;
   workspaceBaseSha?: string | null;

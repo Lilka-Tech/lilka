@@ -59,10 +59,6 @@ export function TaskExecutionHistory({
     { scopeId: taskScope?.id ?? '' },
     { enabled: Boolean(taskScope?.id), staleTime: 1_000 },
   );
-  const promotionQuery = trpc.workspaceLineageRouter.queryTaskBundlePromotion.useQuery(
-    { taskId: task?.id ?? '' },
-    { enabled: Boolean(task?.id), staleTime: 1_000, refetchInterval: task?.id ? 5_000 : false },
-  );
   const tabs = useMemo<ActivityTab[]>(() => {
     const next: ActivityTab[] = ['comments', 'live', 'actions'];
     if (supportsConversationChanges) next.push('changes');
@@ -127,7 +123,7 @@ export function TaskExecutionHistory({
               (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
                 repository.freshness === 'stale' || repository.freshness === 'failed',
             )}
-            promotion={promotionQuery.data ?? null}
+            promotion={null}
           />
         </div>
       )}

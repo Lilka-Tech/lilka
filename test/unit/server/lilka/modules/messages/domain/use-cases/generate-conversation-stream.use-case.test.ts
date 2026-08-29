@@ -3,6 +3,7 @@ import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domai
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 function createLogger() {
   return { setContext: () => {}, info: () => {}, warn: () => {}, error: () => {}, debug: () => {}, trace: () => {} } as any;
@@ -17,6 +18,27 @@ function createAcpWarmSession() {
 }
 
 describe('GenerateConversationStreamUseCase', () => {
+  it('fires the immediate agent-response event while preserving conversation-end compatibility', () => {
+    const events: Array<{ type: TriggerType; projectId: string; context?: string }> = [];
+    const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
+    useCase.moduleRef = {
+      get: () => ({
+        execute: async (event: { type: TriggerType; projectId: string; context?: string }) => {
+          events.push(event);
+        },
+      }),
+    };
+    useCase.logger = createLogger();
+
+    useCase.fireAgentResponseCompleteTriggers('conversation-1', 'project-1');
+
+    expect(events.map((event) => event.type)).toEqual([TriggerType.AGENT_RESPONSE_COMPLETE, TriggerType.CONVERSATION_END]);
+    expect(events[0]).toMatchObject({
+      projectId: 'project-1',
+      context: 'Agent response completed for conversation conversation-1.',
+    });
+  });
+
   it('recomposes model context after an ACP backend fails before producing output', async () => {
     const conversationId = '00000000-0000-0000-0000-000000000040';
     const agentId = '00000000-0000-0000-0000-000000000041';
