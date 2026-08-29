@@ -42,8 +42,7 @@ jobs:
           DATABASE_SSL: 'false'
         run: bun run test:bounded -- bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=1 test/integration/server/cloud
       - name: Audit production dependencies
-        continue-on-error: true
-        run: bun audit --production
+        run: bun audit --production --audit-level=high
       - name: Generate SBOM
         run: bun run test:bounded -- bunx --bun @cyclonedx/cdxgen -t bun -o cloud-sbom.json
       - uses: actions/upload-artifact@v4
