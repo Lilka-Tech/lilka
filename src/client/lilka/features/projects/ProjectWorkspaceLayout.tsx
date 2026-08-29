@@ -4,6 +4,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { AppBottomBarContainer } from '@/client/lilka/layouts/AppBottomBar/AppBottomBarContainer';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
+import { ActiveProjectWorkProvider } from './contexts/ActiveProjectWorkContext';
 import { WorkspaceSurfaceActivityProvider } from './contexts/WorkspaceSurfaceActivityContext';
 import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
@@ -195,19 +196,21 @@ function ProjectWorkspaceShell() {
   }
 
   return (
-    <div style={shellStyle}>
-      <div style={bodyStyle}>
-        {/* Persistent surfaces for Broker/Cowork */}
-        <PersistentProjectSurfaces activeTab={activeTab} />
-        {/* Transient routes for other tabs (only render when a non-persistent tab is active) */}
-        {!isPersistentTab && (
-          <div key={activeTab} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            <TransientRoutes />
-          </div>
-        )}
+    <ActiveProjectWorkProvider activeSurface={activeTab === 'broker' ? 'broker' : activeTab === 'code' ? 'code' : null}>
+      <div style={shellStyle}>
+        <div style={bodyStyle}>
+          {/* Persistent surfaces for Broker/Cowork */}
+          <PersistentProjectSurfaces activeTab={activeTab} />
+          {/* Transient routes (only rendered for a non-persistent tab). */}
+          {!isPersistentTab && (
+            <div key={activeTab} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              <TransientRoutes />
+            </div>
+          )}
+        </div>
+        <ProjectWorkspaceChrome />
       </div>
-      <ProjectWorkspaceChrome />
-    </div>
+    </ActiveProjectWorkProvider>
   );
 }
 

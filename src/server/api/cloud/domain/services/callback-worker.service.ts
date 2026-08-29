@@ -35,6 +35,10 @@ export class CallbackWorkerService implements OnApplicationBootstrap, OnApplicat
 
   onApplicationBootstrap(): void {
     if (process.env.CLOUD_BACKGROUND_JOBS_ENABLED === 'false') return;
+    // The callback queue uses PostgreSQL locking, JSON and interval syntax. The
+    // local SQLite database exists for desktop development, where cloud workers
+    // have no remote runs to consume.
+    if (this.dataSource.options.type !== 'postgres') return;
     this.schedule(0);
   }
 

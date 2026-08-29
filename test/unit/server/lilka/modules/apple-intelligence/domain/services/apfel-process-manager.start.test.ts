@@ -34,6 +34,20 @@ describe('ApfelProcessManager - start flow', () => {
     expect(mockPortFinder.findAvailablePort).not.toHaveBeenCalled();
   });
 
+  it('reuses a healthy apfel server instead of spawning another process', async () => {
+    const mockPortFinder = {
+      findRunningPort: mock(() => Promise.resolve(8087)),
+      findAvailablePort: mock(() => Promise.resolve(8088)),
+    } as any;
+    const manager = new ApfelProcessManager(mockLogger, mockPortFinder);
+
+    const result = await manager.start();
+
+    expect(result).toBe(true);
+    expect(manager.getBaseUrl()).toBe('http://localhost:8087/v1');
+    expect(mockPortFinder.findAvailablePort).not.toHaveBeenCalled();
+  });
+
   it('constructs correct baseUrl format from port', () => {
     const mockPortFinder = { findAvailablePort: mock(() => Promise.resolve(8083)) } as any;
     const manager = new ApfelProcessManager(mockLogger, mockPortFinder);

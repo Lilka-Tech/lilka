@@ -10,6 +10,7 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { isAcpAgent } from '@/client/lilka/features/agents/agentPresentation';
 import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
+import { useActiveProjectWork } from '@/client/lilka/features/projects/contexts/ActiveProjectWorkContext';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
@@ -163,6 +164,12 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     setDraft,
     clearDraft,
   } = useChatShellState();
+  const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
+  const { publish: publishActiveWork } = useActiveProjectWork();
+  useEffect(() => {
+    if (!isWorkspaceSurfaceActive) return;
+    publishActiveWork('broker', projectScope && !isDraftOpen && activeConversationId ? { conversationId: activeConversationId } : null);
+  }, [activeConversationId, isDraftOpen, isWorkspaceSurfaceActive, projectScope, publishActiveWork]);
   const { conversations: globalConversations, create, update, remove, isFetching: isFetchingGlobal } = useConversations({ surface: 'chat' });
   const { conversations: projectScopedConversations, isFetching: isFetchingProject } = useProjectConversations(projectScope?.projectId);
   const isFetchingConversations = projectScope ? isFetchingProject : isFetchingGlobal;
@@ -993,9 +1000,7 @@ function ActiveChatPaneWithChanges({
   const updatePendingFeedback = useCallback(
     (pending: boolean) => {
       if (!scopeId) return Promise.resolve();
-      pendingFeedbackQueue.current = pendingFeedbackQueue.current
-        .catch(() => undefined)
-        .then(() => setScopePendingFeedback.mutateAsync({ scopeId, pending }));
+      pendingFeedbackQueue.current = pendingFeedbackQueue.current.catch(() => undefined).then(() => setScopePendingFeedback.mutateAsync({ scopeId, pending }));
       return pendingFeedbackQueue.current;
     },
     [scopeId, setScopePendingFeedback],

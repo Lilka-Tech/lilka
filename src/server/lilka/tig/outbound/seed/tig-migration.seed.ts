@@ -15,6 +15,7 @@ const MIGRATION_V6_ID = '202608290006-tig-member-identity-repair';
 const MIGRATION_V7_ID = '202608290007-tig-git-authorization-source';
 const MIGRATION_V8_ID = '202608290008-tig-only-cutover';
 const MIGRATION_V9_ID = '202608290009-tig-legacy-table-cleanup';
+const MIGRATION_V10_ID = '202608290010-tig-git-base-branch';
 
 @Injectable()
 export class TigMigrationSeed implements OnApplicationBootstrap {
@@ -32,7 +33,9 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async migrate(): Promise<void> {
-    await this.dataSource.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
+    await this.dataSource.query(
+      'CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)',
+    );
     await this.dataSource.transaction(async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])) as unknown[];
       if (applied.length) return;
@@ -52,7 +55,21 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
     await this.migrateV7();
     await this.migrateV8();
     await this.migrateV9();
+    await this.migrateV10();
     this.logger.info('TIG v1 schema applied');
+  }
+
+  private async migrateV10(): Promise<void> {
+    const applied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_V10_ID])) as unknown[];
+    if (applied.length) return;
+    await this.dataSource.transaction(async (manager) => {
+      await this.addColumnIfMissing(manager, 'tig_root_member_entity', 'baseBranch', 'text');
+      await this.addColumnIfMissing(manager, 'tig_session_entity', 'baseBranch', 'text');
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        MIGRATION_V10_ID,
+        JSON.stringify({ reason: 'logical Git base per TIG Root member and session' }),
+      ]);
+    });
   }
 
   private async migrateV9(): Promise<void> {
@@ -63,7 +80,8 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
         await manager.query(`DROP TABLE IF EXISTS ${table}`);
       }
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
-        MIGRATION_V9_ID, JSON.stringify({ mode: 'tig-only', remainingLegacyTablesRemoved: true }),
+        MIGRATION_V9_ID,
+        JSON.stringify({ mode: 'tig-only', remainingLegacyTablesRemoved: true }),
       ]);
     });
   }
@@ -79,11 +97,18 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
       await this.addColumnIfMissing(manager, 'tig_checkpoint_entity', 'manifestTreeHash', 'text');
       await this.addColumnIfMissing(manager, 'task_comment_entity', 'tigRootId', 'text');
       for (const table of [
-        'workspace_lineage_entity', 'workspace_root_entity', 'workspace_session_entity',
-        'workspace_bundle_entity', 'workspace_bundle_promotion_entity', 'workspace_bundle_promotion_member_entity',
-        'workspace_reconciliation_request_entity', 'task_revision_entity', 'task_revision_set_entity',
+        'workspace_lineage_entity',
+        'workspace_root_entity',
+        'workspace_session_entity',
+        'workspace_bundle_entity',
+        'workspace_bundle_promotion_entity',
+        'workspace_bundle_promotion_member_entity',
+        'workspace_reconciliation_request_entity',
+        'task_revision_entity',
+        'task_revision_set_entity',
         'conversation_workspace_segment_entity',
-      ]) await manager.query(`DROP TABLE IF EXISTS ${table}`);
+      ])
+        await manager.query(`DROP TABLE IF EXISTS ${table}`);
       const obsoleteColumns: Record<string, string[]> = {
         task_entity: ['workspaceLineageId', 'workspaceRootId', 'workspaceBundleId', 'workspaceReconciliationRequestId', 'parentRevisionId'],
         conversation_entity: ['workspaceLineageId', 'workspaceBundleId', 'workspaceRootSelection'],
@@ -100,9 +125,12 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
         const current = (await manager.query(`PRAGMA table_info(${table})`)) as Array<{ name: string }>;
         for (const column of columns) {
           if (!current.some((item) => item.name === column)) continue;
-          const indexes = (await manager.query("SELECT name, sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", [table])) as Array<{ name: string; sql: string }>;
+          const indexes = (await manager.query("SELECT name, sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", [table])) as Array<{
+            name: string;
+            sql: string;
+          }>;
           for (const index of indexes) {
-            if (new RegExp(`(?:\\b|[\"\\[]])${column}(?:\\b|[\"\\]])`, 'i').test(index.sql)) {
+            if (new RegExp(`(?:\\b|["\\[]])${column}(?:\\b|["\\]])`, 'i').test(index.sql)) {
               await manager.query(`DROP INDEX IF EXISTS "${index.name.replaceAll('"', '""')}"`);
             }
           }
@@ -110,7 +138,8 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
         }
       }
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
-        MIGRATION_V8_ID, JSON.stringify({ mode: 'tig-only', legacyTablesRemoved: true, backupPath }),
+        MIGRATION_V8_ID,
+        JSON.stringify({ mode: 'tig-only', legacyTablesRemoved: true, backupPath }),
       ]);
     });
   }
@@ -121,7 +150,10 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
     await this.dataSource.transaction(async (manager) => {
       await this.addColumnIfMissing(manager, 'tig_git_operation_entity', 'authorizationSource', "text NOT NULL DEFAULT 'USER_MESSAGE'");
       await manager.query("UPDATE tig_git_operation_entity SET authorizationSource='USER_TERMINAL' WHERE turnId LIKE 'terminal:%'");
-      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [MIGRATION_V7_ID, JSON.stringify({ reason: 'explicit USER_MESSAGE versus USER_TERMINAL provenance' })]);
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        MIGRATION_V7_ID,
+        JSON.stringify({ reason: 'explicit USER_MESSAGE versus USER_TERMINAL provenance' }),
+      ]);
     });
   }
 
@@ -132,22 +164,40 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
       const duplicates = (await manager.query(`SELECT rootId, repositoryPath FROM tig_root_member_entity
         GROUP BY rootId, repositoryPath HAVING count(*) > 1`)) as Array<{ rootId: string; repositoryPath: string }>;
       for (const duplicate of duplicates) {
-        const members = (await manager.query(`SELECT * FROM tig_root_member_entity WHERE rootId=? AND repositoryPath=?`,
-          [duplicate.rootId, duplicate.repositoryPath])) as Array<Record<string, string | null>>;
+        const members = (await manager.query(`SELECT * FROM tig_root_member_entity WHERE rootId=? AND repositoryPath=?`, [
+          duplicate.rootId,
+          duplicate.repositoryPath,
+        ])) as Array<Record<string, string | null>>;
         const canonical = members.find((member) => member.currentCheckpointId) ?? members[0];
         const source = members.find((member) => member.currentCheckpointId) ?? canonical;
-        await manager.query(`UPDATE tig_root_member_entity SET currentCheckpointId=?, materializedPath=?, status=?, integrationError=? WHERE id=?`,
-          [source.currentCheckpointId, source.materializedPath, source.status, source.integrationError, canonical.id]);
+        await manager.query(`UPDATE tig_root_member_entity SET currentCheckpointId=?, materializedPath=?, status=?, integrationError=? WHERE id=?`, [
+          source.currentCheckpointId,
+          source.materializedPath,
+          source.status,
+          source.integrationError,
+          canonical.id,
+        ]);
         for (const member of members) {
           if (member.id === canonical.id) continue;
-          await manager.query('UPDATE tig_checkpoint_entity SET rootMemberId=?, repositoryId=? WHERE rootMemberId=?', [canonical.id, canonical.repositoryId, member.id]);
-          await manager.query('UPDATE OR IGNORE tig_session_entity SET rootMemberId=?, repositoryId=? WHERE rootMemberId=?', [canonical.id, canonical.repositoryId, member.id]);
+          await manager.query('UPDATE tig_checkpoint_entity SET rootMemberId=?, repositoryId=? WHERE rootMemberId=?', [
+            canonical.id,
+            canonical.repositoryId,
+            member.id,
+          ]);
+          await manager.query('UPDATE OR IGNORE tig_session_entity SET rootMemberId=?, repositoryId=? WHERE rootMemberId=?', [
+            canonical.id,
+            canonical.repositoryId,
+            member.id,
+          ]);
           await manager.query('DELETE FROM tig_session_entity WHERE rootMemberId=?', [member.id]);
           await manager.query('DELETE FROM tig_root_member_entity WHERE id=?', [member.id]);
         }
       }
       await manager.query('CREATE UNIQUE INDEX IF NOT EXISTS uq_tig_member_root_path ON tig_root_member_entity(rootId, repositoryPath)');
-      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [MIGRATION_V6_ID, JSON.stringify({ repairedDuplicateGroups: duplicates.length })]);
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        MIGRATION_V6_ID,
+        JSON.stringify({ repairedDuplicateGroups: duplicates.length }),
+      ]);
     });
   }
 
@@ -157,7 +207,10 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
     await this.dataSource.transaction(async (manager) => {
       await this.addColumnIfMissing(manager, 'change_scope_entity', 'terminalSessionId', 'text');
       await manager.query('CREATE INDEX IF NOT EXISTS idx_change_scope_terminal_session ON change_scope_entity(terminalSessionId)');
-      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [MIGRATION_V5_ID, JSON.stringify({ reason: 'TIG-owned human terminal scopes' })]);
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        MIGRATION_V5_ID,
+        JSON.stringify({ reason: 'TIG-owned human terminal scopes' }),
+      ]);
     });
   }
 
@@ -182,7 +235,10 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
     await this.dataSource.transaction(async (manager) => {
       await this.addColumnIfMissing(manager, 'tig_git_operation_entity', 'beforeState', 'text');
       await this.addColumnIfMissing(manager, 'tig_git_operation_entity', 'afterState', 'text');
-      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [MIGRATION_V4_ID, JSON.stringify({ reason: 'complete Git state reconciliation journal' })]);
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        MIGRATION_V4_ID,
+        JSON.stringify({ reason: 'complete Git state reconciliation journal' }),
+      ]);
     });
   }
 
@@ -262,13 +318,13 @@ export class TigMigrationSeed implements OnApplicationBootstrap {
     await manager.query('CREATE INDEX IF NOT EXISTS idx_tig_root_project_status ON tig_root_entity(projectId, status)');
     await manager.query(`CREATE TABLE IF NOT EXISTS tig_root_member_entity (
       id varchar PRIMARY KEY NOT NULL, rootId text NOT NULL, repositoryId text NOT NULL, repositoryPath text NOT NULL,
-      repositoryRelativePath text NOT NULL, materializedPath text NOT NULL, currentCheckpointId text,
+      repositoryRelativePath text NOT NULL, materializedPath text NOT NULL, currentCheckpointId text, baseBranch text,
       driver text NOT NULL DEFAULT 'git', status text NOT NULL DEFAULT 'active', integrationError text,
       createdAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
     await manager.query('CREATE UNIQUE INDEX IF NOT EXISTS uq_tig_member_root_repository ON tig_root_member_entity(rootId, repositoryId)');
     await manager.query(`CREATE TABLE IF NOT EXISTS tig_session_entity (
       id varchar PRIMARY KEY NOT NULL, rootId text NOT NULL, rootMemberId text NOT NULL, scopeId text NOT NULL,
-      repositoryId text NOT NULL, workspacePath text NOT NULL, baseCheckpointId text NOT NULL, currentCheckpointId text,
+      repositoryId text NOT NULL, workspacePath text NOT NULL, baseCheckpointId text NOT NULL, currentCheckpointId text, baseBranch text,
       driver text NOT NULL DEFAULT 'git', status text NOT NULL DEFAULT 'active', createdAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
     await manager.query('CREATE UNIQUE INDEX IF NOT EXISTS uq_tig_session_scope_repository ON tig_session_entity(scopeId, repositoryId)');
     await manager.query(`CREATE TABLE IF NOT EXISTS tig_checkpoint_entity (

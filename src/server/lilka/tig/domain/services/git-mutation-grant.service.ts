@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import type { TigGitMutation } from '../enums/tig.enum';
 
 export interface GitMutationGrant {
-  source: 'USER_MESSAGE' | 'USER_TERMINAL';
+  source: 'USER_MESSAGE' | 'USER_TERMINAL' | 'USER_UI';
   turnId: string;
   scopeId: string;
   operations: ReadonlySet<TigGitMutation>;
@@ -52,12 +52,45 @@ export class GitMutationGrantService {
       turnId: `terminal:${input.terminalSessionId}`,
       scopeId: input.scopeId,
       operations: new Set<TigGitMutation>([
-        'stage', 'commit', 'branch', 'checkout', 'merge', 'rebase', 'fetch', 'pull', 'push', 'stash', 'tag', 'reset', 'clean', 'clone',
-        'apply', 'cherry_pick', 'revert', 'restore', 'move', 'remove', 'worktree',
-        'remote', 'config',
+        'stage',
+        'commit',
+        'branch',
+        'checkout',
+        'merge',
+        'rebase',
+        'fetch',
+        'pull',
+        'push',
+        'stash',
+        'tag',
+        'reset',
+        'clean',
+        'clone',
+        'apply',
+        'cherry_pick',
+        'revert',
+        'restore',
+        'move',
+        'remove',
+        'worktree',
+        'remote',
+        'config',
       ]),
       destructive: new Set(['force_push', 'reset_hard', 'clean', 'delete_ref', 'destructive_rebase']),
       expiresAt: Number.MAX_SAFE_INTEGER,
+    };
+    this.active.set(this.key(grant.turnId, grant.scopeId), grant);
+    return grant;
+  }
+
+  issueUi(input: { operationId: string; scopeId: string; operation: TigGitMutation }): GitMutationGrant {
+    const grant: GitMutationGrant = {
+      source: 'USER_UI',
+      turnId: `ui:${input.operationId}`,
+      scopeId: input.scopeId,
+      operations: new Set([input.operation]),
+      destructive: new Set(),
+      expiresAt: Date.now() + 60_000,
     };
     this.active.set(this.key(grant.turnId, grant.scopeId), grant);
     return grant;
@@ -78,7 +111,10 @@ export class GitMutationGrantService {
     const operations = new Set<TigGitMutation>();
     for (const [operation, pattern] of OP_PATTERNS) if (pattern.test(text)) operations.add(operation);
     if (/\b(?:open|create|abra|crie) (?:(?:a|um|uma) )?(?:pull request|pr)\b/i.test(text)) {
-      operations.add('stage'); operations.add('commit'); operations.add('branch'); operations.add('push');
+      operations.add('stage');
+      operations.add('commit');
+      operations.add('branch');
+      operations.add('push');
     }
     if (operations.has('commit')) operations.add('stage');
     const destructive = new Set<GitMutationGrant['destructive'] extends ReadonlySet<infer T> ? T : never>();
@@ -92,7 +128,10 @@ export class GitMutationGrantService {
 
   assert(grant: GitMutationGrant | undefined, operation: TigGitMutation, args: string[] = []): void {
     if (!grant || grant.expiresAt <= Date.now() || !grant.operations.has(operation)) {
-      throw new BadRequestException({ code: 'TIG_GIT_GRANT_REQUIRED', message: `A operação Git “${operation}” precisa ser solicitada explicitamente pelo usuário neste turno.` });
+      throw new BadRequestException({
+        code: 'TIG_GIT_GRANT_REQUIRED',
+        message: `A operação Git “${operation}” precisa ser solicitada explicitamente pelo usuário neste turno.`,
+      });
     }
     const joined = args.join(' ');
     if (/--force(?:-with-lease)?\b/.test(joined) && !grant.destructive.has('force_push')) this.denyDestructive('force push');
@@ -102,8 +141,13 @@ export class GitMutationGrantService {
   }
 
   private denyDestructive(operation: string): never {
-    throw new BadRequestException({ code: 'TIG_DESTRUCTIVE_GIT_GRANT_REQUIRED', message: `${operation} exige uma solicitação explícita correspondente neste turno.` });
+    throw new BadRequestException({
+      code: 'TIG_DESTRUCTIVE_GIT_GRANT_REQUIRED',
+      message: `${operation} exige uma solicitação explícita correspondente neste turno.`,
+    });
   }
 
-  private key(turnId: string, scopeId: string): string { return `${turnId}:${scopeId}`; }
+  private key(turnId: string, scopeId: string): string {
+    return `${turnId}:${scopeId}`;
+  }
 }

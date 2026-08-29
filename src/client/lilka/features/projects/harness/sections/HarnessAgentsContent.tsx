@@ -102,12 +102,12 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
             </div>
             <div style={harnessLinkedEntityActionsStyle}>
               <Button
-                variant="default"
+                variant="ghost"
                 size="sm"
                 onClick={() =>
                   mutateProjectRelation(unlinkAgent, { projectId, agentId: agent.id }, 'Agente desvinculado do projeto', 'Erro ao desvincular agente')
                 }
-                style={{ color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}
+                style={{ color: 'var(--lk-err)' }}
               >
                 <Icon name="X" size="sm" /> Desvincular
               </Button>

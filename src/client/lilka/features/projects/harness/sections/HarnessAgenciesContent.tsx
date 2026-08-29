@@ -104,12 +104,12 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
                 <Icon name="Grid" size="sm" /> Ver kanban
               </Button>
               <Button
-                variant="default"
+                variant="ghost"
                 size="sm"
                 onClick={() =>
                   mutateProjectRelation(unlinkAgency, { projectId, agencyId: agency.id }, 'Agência desvinculada do projeto', 'Erro ao desvincular agência')
                 }
-                style={{ color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}
+                style={{ color: 'var(--lk-err)' }}
               >
                 <Icon name="X" size="sm" /> Desvincular
               </Button>

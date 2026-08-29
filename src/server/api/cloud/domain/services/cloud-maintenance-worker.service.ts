@@ -1,4 +1,5 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { CloudDataLifecycleService } from './cloud-data-lifecycle.service';
 import { CloudOperationsService } from './cloud-operations.service';
 
@@ -8,12 +9,14 @@ export class CloudMaintenanceWorkerService implements OnApplicationBootstrap, On
   private timer?: ReturnType<typeof setInterval>;
 
   constructor(
+    private readonly dataSource: DataSource,
     private readonly operations: CloudOperationsService,
     private readonly lifecycle: CloudDataLifecycleService,
   ) {}
 
   onApplicationBootstrap(): void {
     if (process.env.CLOUD_BACKGROUND_JOBS_ENABLED === 'false') return;
+    if (this.dataSource.options.type !== 'postgres') return;
     const interval = Number(process.env.CLOUD_MAINTENANCE_INTERVAL_MS ?? 60_000);
     this.timer = setInterval(() => void this.run(), interval);
     this.timer.unref?.();

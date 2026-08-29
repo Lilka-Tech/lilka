@@ -17,6 +17,7 @@ import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/comp
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
+import { useActiveProjectWork } from '../contexts/ActiveProjectWorkContext';
 import { useWorkspaceSurfaceActive } from '../contexts/WorkspaceSurfaceActivityContext';
 import type { ProjectScope } from '../types';
 
@@ -46,6 +47,7 @@ function ProjectCodePageContent() {
   const [chatIsRunning, setChatIsRunning] = useState(false);
   const [unreadCompletedTaskIds, setUnreadCompletedTaskIds] = useState<Set<string>>(() => new Set());
   const previousTaskStatus = useRef(new Map<string, string>());
+  const { publish: publishActiveWork } = useActiveProjectWork();
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery(
     { projectId: scope?.projectId ?? '00000000-0000-0000-0000-000000000000' },
     { enabled: Boolean(scope) && isWorkspaceSurfaceActive },
@@ -65,6 +67,14 @@ function ProjectCodePageContent() {
     setSelectedConversationId(deepLink.selectedConversationId);
     setSelectedTaskId(deepLink.selectedTaskId);
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!isWorkspaceSurfaceActive) return;
+    publishActiveWork(
+      'code',
+      category === 'chat' ? (selectedConversationId ? { conversationId: selectedConversationId } : null) : selectedTaskId ? { taskId: selectedTaskId } : null,
+    );
+  }, [category, isWorkspaceSurfaceActive, publishActiveWork, selectedConversationId, selectedTaskId]);
 
   useEffect(() => {
     const nextStatuses = new Map(tasks.map((task) => [task.id, task.status]));

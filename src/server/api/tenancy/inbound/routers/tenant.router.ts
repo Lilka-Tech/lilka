@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { CurrentApiUserContract } from '../../../users/domain/contracts/current-api-user.contract';
+import { CurrentApiUserContract } from '../../../shared/contracts/api-request-context.contract';
 import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
 import { CurrentTenantContract } from '../../domain/contracts/current-tenant.contract';
 import { TenantRepository } from '../../domain/repositories/tenant.repository';
@@ -82,6 +82,7 @@ export class TenantRouter {
       now: new Date(),
     });
     const membership = await this.tenants.findMembership(tenant.id, userId);
-    return { id: tenant.id, slug: tenant.slug, name: tenant.name, type: tenant.type, status: tenant.status, role: membership!.role };
+    if (!membership) throw new Error(`Membership was not created for accepted tenant invite ${tenant.id}`);
+    return { id: tenant.id, slug: tenant.slug, name: tenant.name, type: tenant.type, status: tenant.status, role: membership.role };
   }
 }

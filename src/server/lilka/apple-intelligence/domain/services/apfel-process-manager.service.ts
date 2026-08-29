@@ -26,6 +26,14 @@ export class ApfelProcessManager implements OnModuleDestroy {
     if (this.running) return true;
 
     try {
+      const runningPort = await this.portFinder.findRunningPort?.();
+      if (runningPort !== null && runningPort !== undefined) {
+        this.port = runningPort;
+        this.running = true;
+        this.logger.info(`Reusing apfel server on port ${runningPort}`);
+        return true;
+      }
+
       this.port = await this.portFinder.findAvailablePort();
       this.logger.info(`Starting apfel server on port ${this.port}...`);
 

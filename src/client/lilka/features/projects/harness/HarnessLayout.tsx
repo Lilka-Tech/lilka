@@ -81,11 +81,11 @@ interface HarnessShellProps {
 function HarnessShell({ toast }: HarnessShellProps) {
   const params = useParams<{ sectionId?: string; '*'?: string }>();
   const navigate = useNavigate();
-  const { projectId } = useActiveProject();
+  const { projectId, project } = useActiveProject();
 
   // Derive category and section from URL
   const { activeCategory, activeSection } = resolveFromUrl(params, window.location.pathname);
-  const activeSections = getSectionsForCategory(activeCategory);
+  const activeSections = getSectionsForCategory(activeCategory).filter((section) => section.id !== 'workspaces' || (project?.gitRepositories.length ?? 0) > 0);
 
   const handleCategoryChange = (category: HarnessCategory) => {
     if (category === 'workshop') {
