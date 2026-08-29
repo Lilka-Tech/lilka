@@ -103,32 +103,30 @@ const dangerRowStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const toggleCopyStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-};
-
-const toggleTitleStyle: CSSProperties = {
-  fontSize: 12.5,
-  fontWeight: 650,
-  color: 'var(--lk-fg)',
-};
-
-const integrationCardStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  paddingTop: 4,
-};
-
 const dangerSeparatorStyle: CSSProperties = {
   borderTop: '1px solid var(--lk-border)',
   marginTop: 12,
   paddingTop: 20,
 };
+
+const harnessGitCardStyle: CSSProperties = {
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  background: 'var(--lk-panel)',
+  padding: 16,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+};
+
+const harnessStateCopy = {
+  unconfigured: { label: 'Não configurado', tone: 'info' as const },
+  valid: { label: 'Sincronizado com o Git', tone: 'success' as const },
+  dirty: { label: 'Alterações aguardando revisão no Git', tone: 'warning' as const },
+  conflicted: { label: 'Conflito Git no harness', tone: 'error' as const },
+  incompatible: { label: 'Harness incompatível', tone: 'error' as const },
+  'pending-review': { label: 'Mudanças executáveis aguardando confiança', tone: 'warning' as const },
+} as const;
 
 /**
  * Inner content for the General harness section.
@@ -172,6 +170,18 @@ export function HarnessGeneralContent() {
 
   const deleteMutation = trpc.projectRouter.deleteProject.useMutation({
     onSuccess: () => navigate('/projects'),
+  });
+
+  const harnessStatus = trpc.harnessRouter.status.useQuery({ id: projectId }, { enabled: Boolean(projectId && project?.localFolderPath) });
+  const initializeHarness = trpc.harnessRouter.initialize.useMutation({
+    onSuccess: async () => {
+      await harnessStatus.refetch();
+    },
+  });
+  const reconcileHarness = trpc.harnessRouter.reconcile.useMutation({
+    onSuccess: async () => {
+      await harnessStatus.refetch();
+    },
   });
 
   const saveStatus: FormSaveStatus = updateMutation.isPending
@@ -311,22 +321,6 @@ export function HarnessGeneralContent() {
         <p style={helperStyle}>Opcional. Até 500 caracteres.</p>
       </div>
 
-      <div style={fieldGroupStyle}>
-        <span style={labelStyle}>Workspaces gerenciados</span>
-        <p style={helperStyle}>
-          A integração automática está sempre ativa neste projeto. Cada conversa ou task raiz usa uma worktree de trabalho própria; o Lilka integra cada atuação
-          na worktree original e sincroniza as demais sem perder a autoria das revisões.
-        </p>
-        <div style={integrationCardStyle}>
-          <span style={toggleCopyStyle}>
-            <span style={toggleTitleStyle}>Política automática ativa</span>
-            <span style={helperStyle}>
-              Branches de produto são worktrees originais; branches técnicas <code>lilka/*</code> são controladas exclusivamente pelo Lilka.
-            </span>
-          </span>
-        </div>
-      </div>
-
       <div style={footerStyle}>
         <div style={footerHintStyle}>
           {saveStatus === 'dirty' ? (
@@ -357,6 +351,61 @@ export function HarnessGeneralContent() {
         >
           {saveLabel}
         </Button>
+      </div>
+
+      <div style={harnessGitCardStyle}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>Harness Git-native</div>
+            <p style={{ ...helperStyle, marginTop: 4 }}>
+              Agentes, agências, skills e o histórico colaborativo ficam em <code>.lilka/</code>. Credenciais, providers e arquivos privados continuam apenas nesta máquina.
+            </p>
+          </div>
+          {harnessStatus.data ? (
+            <InlineStatus tone={harnessStateCopy[harnessStatus.data.state].tone} compact>
+              {harnessStateCopy[harnessStatus.data.state].label}
+            </InlineStatus>
+          ) : null}
+        </div>
+
+        {harnessStatus.data?.repositoryPath ? (
+          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
+            {harnessStatus.data.repositoryMode === 'dedicated' ? 'Repositório de controle' : 'Repositório do projeto'}: {harnessStatus.data.repositoryPath}
+          </div>
+        ) : null}
+
+        {(harnessStatus.data?.changedPaths.length ?? 0) > 0 ? (
+          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)' }}>{harnessStatus.data?.changedPaths.length} arquivo(s) alterado(s), sem commit ou push automático.</div>
+        ) : null}
+
+        {(harnessStatus.data?.reconciliation?.pendingReview.length ?? 0) > 0 ? (
+          <InlineStatus tone="warning" compact>
+            {harnessStatus.data?.reconciliation?.pendingReview.length} recurso(s) executável(is) precisam de revisão antes de serem confiados.
+          </InlineStatus>
+        ) : null}
+
+        {harnessStatus.data?.error || initializeHarness.error || reconcileHarness.error ? (
+          <InlineStatus tone="error" compact role="alert">
+            {harnessStatus.data?.error ?? initializeHarness.error?.message ?? reconcileHarness.error?.message}
+          </InlineStatus>
+        ) : null}
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {!harnessStatus.data?.configured ? (
+            <Button
+              variant="accent"
+              size="sm"
+              disabled={!project.localFolderPath || initializeHarness.isPending}
+              onClick={() => initializeHarness.mutate({ projectId })}
+            >
+              {initializeHarness.isPending ? 'Preparando .lilka…' : 'Ativar harness no Git'}
+            </Button>
+          ) : (
+            <Button variant="default" size="sm" disabled={reconcileHarness.isPending} onClick={() => reconcileHarness.mutate({ projectId })}>
+              {reconcileHarness.isPending ? 'Validando…' : 'Validar e reconciliar'}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Danger zone */}

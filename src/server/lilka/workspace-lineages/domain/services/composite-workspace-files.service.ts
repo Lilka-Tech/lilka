@@ -10,7 +10,7 @@ const execFileAsync = promisify(execFile);
 export const COMPOSITE_WORKSPACE_FILES_REPOSITORY_ID = '__workspace_files__';
 export const COMPOSITE_WORKSPACE_FILES_BRANCH = 'lilka/workspace-files';
 const WORKSPACE_FILES_METADATA = '.lilka-workspace-files.json';
-const RESERVED_NAMES = new Set(['.git', '.lilka-workspace.json', WORKSPACE_FILES_METADATA]);
+const RESERVED_NAMES = new Set(['.git', '.lilka', '.lilka-workspace.json', WORKSPACE_FILES_METADATA]);
 
 export type CompositeWorkspaceFilesState = {
   repositoryId: typeof COMPOSITE_WORKSPACE_FILES_REPOSITORY_ID;

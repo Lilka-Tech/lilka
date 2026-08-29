@@ -3,6 +3,7 @@ import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-st
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
 import { ProjectGitOriginSchema, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { HarnessEventV1Schema, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
 
 export const CreateProjectSchema = z.object({
   name: z.string().min(1).max(100),
@@ -155,6 +156,30 @@ export const CloneProjectGitOriginsResultSchema = z.object({
   localFolderPath: z.string().nullable(),
 });
 export const ProjectGitOriginsResponseSchema = z.array(ProjectGitOriginSchema);
+
+export const HarnessGitStateSchema = z.enum(['unconfigured', 'valid', 'dirty', 'conflicted', 'incompatible', 'pending-review']);
+export const HarnessStatusResponseSchema = z.object({
+  state: HarnessGitStateSchema,
+  configured: z.boolean(),
+  repositoryMode: z.enum(['project', 'dedicated', 'none']),
+  repositoryPath: z.string().nullable(),
+  changedPaths: z.array(z.string()),
+  error: z.string().nullable(),
+  reconciliation: HarnessReconciliationResultSchema.nullable(),
+});
+export const InitializeHarnessInputSchema = z.object({ projectId: z.uuid() });
+export const InitializeHarnessResponseSchema = z.object({ projectId: z.uuid(), projectRef: z.string(), events: z.number().int().nonnegative(), status: HarnessStatusResponseSchema });
+export const MigrateHarnessInputSchema = z.object({ projectId: z.uuid(), snapshot: ProjectSnapshotSchema });
+export const AppendHarnessEventInputSchema = z.object({ projectId: z.uuid(), event: HarnessEventV1Schema.omit({ projectRef: true }) });
+export const AppendHarnessEventResponseSchema = z.object({ path: z.string(), event: HarnessEventV1Schema });
+export const DecideHarnessTrustInputSchema = z.object({
+  projectId: z.uuid(),
+  path: z.string().min(1),
+  digest: z.string().regex(/^[a-f0-9]{64}$/i),
+  decision: z.enum(['trusted', 'rejected']),
+  reason: z.string().max(1000).optional(),
+  userId: z.string().max(200).optional(),
+});
 
 export type CreateProjectInput = z.infer<typeof CreateProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof UpdateProjectSchema>;

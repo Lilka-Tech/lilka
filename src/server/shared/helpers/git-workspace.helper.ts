@@ -7,7 +7,7 @@ import { PathHelper } from './path.helper';
 
 const execFileAsync = promisify(execFile);
 export const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', 'build', 'coverage', '.next', '.nuxt', 'vendor', '.turbo', '.cache']);
-const MAX_REPOS = 24;
+const MAX_REPOS = 65;
 const MAX_DEPTH = 6;
 const DISCOVERY_CACHE_TTL_MS = 15_000;
 
@@ -22,6 +22,8 @@ export interface GitWorkspaceInspection {
   root: string;
   kind: GitWorkspaceKind;
   repositories: string[];
+  /** Dedicated Git repository containing the shared harness in a composite workspace. */
+  workspaceControlRepository?: string | null;
 }
 
 interface DiscoveryCacheEntry {
@@ -105,8 +107,11 @@ export async function inspectGitWorkspace(workspaceRoot: string, options?: { fre
     const repositoryRoot = await realpath(stdout.trim());
     return { root, kind: GitWorkspaceKind.SingleRepository, repositories: [repositoryRoot] };
   } catch {
-    const repositories = await discoverGitRepositories(root, options);
-    return { root, kind: GitWorkspaceKind.RepositoryContainer, repositories };
+    const discovered = await discoverGitRepositories(root, options);
+    const expectedControlRoot = path.join(root, '.lilka');
+    const workspaceControlRepository = discovered.find((repository) => repository === expectedControlRoot) ?? null;
+    const repositories = discovered.filter((repository) => repository !== workspaceControlRepository);
+    return { root, kind: GitWorkspaceKind.RepositoryContainer, repositories, workspaceControlRepository };
   }
 }
 

@@ -6,6 +6,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
 import { ProjectAutoIntegrationService } from '@/server/lilka/change-scopes/domain/services/project-auto-integration.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { HarnessCheckpointService } from '@/server/lilka/harness/domain/services/harness-checkpoint.service';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskEntity } from '../entities/task.entity';
 import type { TaskTerminalOutcome } from '../types/task.types';
@@ -109,6 +110,9 @@ export class TaskTerminalService {
             this.logger.warn(`taskId="${task.id}" auto-integration failed: ${error instanceof Error ? error.message : String(error)}`);
           });
       }
+      void this.moduleRef
+        ?.get(HarnessCheckpointService, { strict: false })
+        ?.taskCompleted(task);
     }
     const acceptedOutcome = task?.terminalOutcome ?? terminalOutcome;
     const acceptedAttemptId = acceptedOutcome.executionAttemptId ?? input.executionAttemptId ?? 'unscoped';
