@@ -70,11 +70,8 @@ export type CreateTaskInput = {
   worktreeCompletionAction?: WorktreeCompletionAction;
   prAgentId?: string | null;
   workspaceStrategy?: WorkspaceStrategy;
-  workspaceLineageId?: string | null;
   tigRootId?: string | null;
-  workspaceBundleId?: string | null;
   workspaceBaseSha?: string | null;
-  workspaceReconciliationRequestId?: string | null;
 };
 
 export type UpdateTaskInput = {
@@ -129,12 +126,9 @@ export type TaskUpdatePayload = {
   worktreeHeadSha?: string | null;
   agentFinalReport?: string | null;
   worktreePersistedAt?: Date | null;
-  workspaceLineageId?: string | null;
   tigRootId?: string | null;
-  workspaceBundleId?: string | null;
   workspaceStrategy?: WorkspaceStrategy | null;
   workspaceBaseSha?: string | null;
-  parentRevisionId?: string | null;
   taskRevisionId?: string | null;
   terminalOutcome?: TaskTerminalOutcome | null;
 };
@@ -171,7 +165,6 @@ export type TaskStepMessageInput = {
   context?: WorkspaceContext;
   abortSignal?: AbortSignal;
   canExitSubagency?: boolean;
-  workspaceLineageId?: string | null;
   terminalStep?: boolean;
   forceSendTaskHandoff?: boolean;
   forceTerminalFinish?: boolean;

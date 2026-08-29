@@ -99,8 +99,6 @@ export class TaskRepositoryAdapter implements TaskRepository {
       worktreeCompletionAction: data.worktreeCompletionAction ?? 'none',
       prAgentId: data.prAgentId ?? null,
       workspaceStrategy: data.workspaceStrategy ?? null,
-      workspaceLineageId: data.workspaceLineageId ?? null,
-      workspaceBundleId: data.workspaceBundleId ?? null,
       workspaceBaseSha: data.workspaceBaseSha ?? null,
     });
     const saved = await this.repo.save(task);
@@ -136,8 +134,6 @@ export class TaskRepositoryAdapter implements TaskRepository {
         worktreeCompletionAction: input.worktreeCompletionAction ?? 'none',
         prAgentId: input.prAgentId ?? null,
         workspaceStrategy: input.workspaceStrategy ?? null,
-        workspaceLineageId: input.workspaceLineageId ?? null,
-        workspaceBundleId: input.workspaceBundleId ?? null,
         workspaceBaseSha: input.workspaceBaseSha ?? null,
       }),
     );

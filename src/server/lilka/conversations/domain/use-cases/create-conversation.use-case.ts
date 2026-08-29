@@ -35,8 +35,6 @@ export class CreateConversationUseCase {
       projectId: data.projectId ?? null,
       linkedTaskId: data.linkedTaskId ?? null,
       baselineSha,
-      workspaceLineageId: data.workspaceLineageId ?? null,
-      workspaceRootSelection: data.workspaceRootSelection ?? null,
       tigRootId,
     });
 

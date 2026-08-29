@@ -56,7 +56,6 @@ const ExecutionTraceSchema = z.object({
   taskId: z.string().nullable().optional(),
   taskStepId: z.string().nullable().optional(),
   attempt: z.number().nullable().optional(),
-  workspaceLineageId: z.string().nullable().optional(),
   status: z.enum(['running', 'completed', 'failed', 'cancelled', 'abandoned']),
   schemaVersion: z.number(),
   completedAt: z.coerce.date().nullable().optional(),

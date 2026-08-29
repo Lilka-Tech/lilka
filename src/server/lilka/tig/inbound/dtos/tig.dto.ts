@@ -6,7 +6,7 @@ export const TigRootSchema = z.object({
 });
 export const TigRootMemberSchema = z.object({
   id: z.string(), rootId: z.string(), repositoryId: z.string(), repositoryPath: z.string(), repositoryRelativePath: z.string(),
-  materializedPath: z.string(), currentCheckpointId: z.string().nullable().optional(), legacyWorkspaceRootId: z.string().nullable().optional(),
+  materializedPath: z.string(), currentCheckpointId: z.string().nullable().optional(),
   status: z.string(), integrationError: z.string().nullable().optional(), createdAt: z.coerce.date(), updatedAt: z.coerce.date(),
 });
 export const TigScopeSchema = z.object({

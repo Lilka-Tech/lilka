@@ -86,7 +86,6 @@ const ConversationToolCallSchema = z.object({
 
 export const ConversationMessageSchema = z.object({
   id: UuidSchema,
-  workspaceSegmentId: UuidSchema.nullable().optional(),
   role: z.enum(MessageRole).optional(),
   content: z.union([z.string(), z.array(ConversationMessageContentPartSchema)]),
   attachments: z.array(z.object({ id: z.string(), name: z.string(), mimeType: z.string(), size: z.number() }).passthrough()).optional(),
@@ -123,8 +122,6 @@ export const CreateConversationSchema = z.object({
     .regex(/^[0-9a-f]{7,64}$/i, 'Must be a valid git SHA')
     .nullable()
     .optional(),
-  workspaceLineageId: z.string().uuid().nullable().optional(),
-  workspaceRootSelection: z.record(z.string(), z.string().uuid()).nullable().optional(),
   tigRootId: z.string().min(1).nullable().optional(),
 });
 
@@ -140,8 +137,6 @@ export const UpdateConversationSchema = z.object({
     .regex(/^[0-9a-f]{7,64}$/i, 'Must be a valid git SHA')
     .nullable()
     .optional(),
-  workspaceLineageId: z.string().uuid().nullable().optional(),
-  workspaceRootSelection: z.record(z.string(), z.string().uuid()).nullable().optional(),
   tigRootId: z.string().min(1).nullable().optional(),
   archived: z.boolean().optional(),
 });
@@ -170,8 +165,6 @@ export const ConversationListItemResponseSchema = z.object({
   projectId: z.string().nullable().optional(),
   linkedTaskId: z.string().nullable().optional(),
   baselineSha: z.string().nullable().optional(),
-  workspaceLineageId: z.string().nullable().optional(),
-  workspaceRootSelection: z.record(z.string(), z.string()).nullable().optional(),
   tigRootId: z.string().nullable().optional(),
   lastMemoryExtractionAt: z.coerce.date().nullable().optional(),
   memoryExtractionStatus: z.enum(MemoryExtractionStatus).optional(),

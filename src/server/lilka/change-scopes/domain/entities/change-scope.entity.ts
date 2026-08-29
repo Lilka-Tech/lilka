@@ -50,9 +50,6 @@ export class ChangeScopeEntity {
   workspaceDriver!: string;
 
   @Column('text', { nullable: true })
-  legacyLineageId?: string | null;
-
-  @Column('text', { nullable: true })
   tigRootId?: string | null;
 
   @Column('text', { nullable: true })

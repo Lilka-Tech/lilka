@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { ChangeScopeEntity } from '../entities/change-scope.entity';
-import { ChangeScopeRepositoryEntity } from '../entities/change-scope-repository.entity';
 import { ChangeScopeStatus } from '../enums/change-scope.enum';
-
-const TERMINAL_STATUSES = [ChangeScopeStatus.INTEGRATED, ChangeScopeStatus.ABANDONED];
 
 const VISIBLE_STATUSES = [
   ChangeScopeStatus.PREPARING,
@@ -50,30 +47,6 @@ export class ChangeScopeRepository {
     });
   }
 
-  findByLegacyLineageId(legacyLineageId: string): Promise<ChangeScopeEntity | null> {
-    return this.repository.findOne({ where: { legacyLineageId } });
-  }
-
-  async findPendingReferencingLineage(lineageId: string, excludeScopeId: string): Promise<ChangeScopeEntity[]> {
-    const byLegacy = await this.repository.find({
-      where: {
-        legacyLineageId: lineageId,
-        id: Not(excludeScopeId),
-        status: Not(In(TERMINAL_STATUSES)),
-      },
-    });
-    const byRepository = await this.repository
-      .createQueryBuilder('scope')
-      .innerJoin(ChangeScopeRepositoryEntity, 'repository', 'repository.scopeId = scope.id')
-      .where('repository.lineageId = :lineageId', { lineageId })
-      .andWhere('scope.id != :excludeScopeId', { excludeScopeId })
-      .andWhere('scope.status NOT IN (:...terminalStatuses)', { terminalStatuses: TERMINAL_STATUSES })
-      .getMany();
-    const pending = new Map<string, ChangeScopeEntity>();
-    for (const scope of [...byLegacy, ...byRepository]) pending.set(scope.id, scope);
-    return [...pending.values()];
-  }
-
   findVisibleByProjectId(projectId: string): Promise<ChangeScopeEntity[]> {
     return this.repository.find({
       where: { projectId, status: In(VISIBLE_STATUSES), workspacePath: Not(IsNull()) },
@@ -116,9 +89,6 @@ export class ChangeScopeRepository {
     return Promise.resolve([]);
   }
 
-  findWithLegacyLineage(): Promise<ChangeScopeEntity[]> {
-    return this.repository.find({ where: { legacyLineageId: Not(IsNull()) } });
-  }
 
   create(input: Partial<ChangeScopeEntity>): Promise<ChangeScopeEntity> {
     return this.repository.save(this.repository.create(input));
