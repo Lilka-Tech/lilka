@@ -8,23 +8,25 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import type { ChangeScopeEntity } from '@/server/lilka/change-scopes/domain/entities/change-scope.entity';
 import { ChangeBaselineManifestRepository } from '@/server/lilka/change-scopes/domain/repositories/change-baseline-manifest.repository';
 import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
+import { ChangeScopeRepository } from '@/server/lilka/change-scopes/domain/repositories/change-scope.repository';
 import { ChangeScopeLiveTrackingService } from '@/server/lilka/change-scopes/domain/services/change-scope-live-tracking.service';
 import { HashManifestService } from '@/server/lilka/change-scopes/domain/services/hash-manifest.service';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
+import { HarnessCheckpointService } from '@/server/lilka/harness/domain/services/harness-checkpoint.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/domain/services/journal-part-buffer';
 import { ProjectMemoryExtractionCoordinatorService } from '@/server/lilka/memories/domain/services/project-memory-extraction-coordinator.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { GitWorktreeService } from '@/server/lilka/tasks/domain/services/git-worktree.service';
+import { TigRootService } from '@/server/lilka/tig/domain/services/tig-root.service';
+import { TigSessionProvisioningService } from '@/server/lilka/tig/domain/services/tig-session-provisioning.service';
+import { GitMutationGrantService } from '@/server/lilka/tig/domain/services/git-mutation-grant.service';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
-import { TaskRevisionExecutionStatus } from '@/server/lilka/workspace-lineages/domain/enums/workspace-lineage.enum';
 import { ConversationWorkspaceResolverService } from '@/server/lilka/workspace-lineages/domain/services/conversation-workspace-resolver.service';
 import { WorkspaceLineageService } from '@/server/lilka/workspace-lineages/domain/services/workspace-lineage.service';
 import { WorkspaceRootIntegrationCoordinatorService } from '@/server/lilka/workspace-lineages/domain/services/workspace-root-integration-coordinator.service';
-import { WorkspaceSessionGitQueueService } from '@/server/lilka/workspace-lineages/domain/services/workspace-session-git-queue.service';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
@@ -229,6 +231,13 @@ export class GenerateConversationStreamUseCase {
             workspace: effectiveWorkspace,
           })
         : null;
+    const tigGitContext = directChangeScope ? {
+      turnId: generationRunId,
+      scopeId: directChangeScope.id,
+      repositoryId: effectiveWorkspace?.lineage.repositoryId ?? effectiveWorkspace?.lineage.id ?? directChangeScope.repositoryPath,
+      userInstruction: input.userPrompt,
+    } : undefined;
+    if (tigGitContext) this.moduleRef.get(GitMutationGrantService, { strict: false }).issue(tigGitContext);
     // For non-git projects: create a hash_manifest scope directly
     let hashManifestScope: ChangeScopeEntity | null = null;
     if (!directChangeScope && !effectiveWorkspace && projectId && conversation.kind !== ConversationKind.AGENCY) {
@@ -310,6 +319,7 @@ export class GenerateConversationStreamUseCase {
             acpCommand: acpProviders[0].command,
             acpArgs: acpProviders[0].args?.length ? JSON.stringify(acpProviders[0].args) : null,
             acpEnv: acpProviders[0].envData ? JSON.stringify(acpProviders[0].envData) : null,
+            tigGitContext,
             onContextReady: (contextSnapshot) =>
               this.captureConversationTraceContext(
                 conversationTrace?.id,
@@ -337,6 +347,7 @@ export class GenerateConversationStreamUseCase {
             modelCallId: journalState.call?.id,
             conversationId,
             agentId: input.agentId,
+            tigGitContext,
             onContextReady: (contextSnapshot) =>
               this.captureConversationTraceContext(
                 conversationTrace?.id,
@@ -398,6 +409,7 @@ export class GenerateConversationStreamUseCase {
                   acpEnv: entry.entity.envData ? JSON.stringify(entry.entity.envData) : null,
                   connection: index === 0 ? warmConnection : undefined,
                   keepAlive: index === 0 && Boolean(warmConnection),
+                  tigGitContext,
                   onContextReady: (contextSnapshot) =>
                     this.captureConversationTraceContext(
                       conversationTrace?.id,
@@ -433,6 +445,7 @@ export class GenerateConversationStreamUseCase {
                   modelCallId: journalState.call?.id,
                   conversationId,
                   agentId: input.agentId,
+                  tigGitContext,
                   onContextReady: (contextSnapshot) =>
                     this.captureConversationTraceContext(
                       conversationTrace?.id,
@@ -540,6 +553,7 @@ export class GenerateConversationStreamUseCase {
           projectId: conversation.projectId ?? input.projectId ?? null,
           generationRunId,
           workspace: effectiveWorkspace,
+          scope: directChangeScope,
         });
       }
       if (directChangeScope) {
@@ -549,12 +563,20 @@ export class GenerateConversationStreamUseCase {
         await this.finalizeDirectChangeScope(hashManifestScope, generationRunId, true);
       }
 
-      this.fireConversationEndTrigger(conversationId, conversation.projectId ?? input.projectId);
+      this.fireAgentResponseCompleteTriggers(conversationId, conversation.projectId ?? input.projectId);
       if (conversation.kind !== ConversationKind.AGENCY) {
         this.resetIdleTimers();
       }
 
       await this.conversationService.touch(conversationId);
+      const checkpointProjectId = conversation.projectId ?? input.projectId;
+      if (checkpointProjectId) void this.moduleRef.get(HarnessCheckpointService, { strict: false }).conversationCompleted({
+        projectId: checkpointProjectId,
+        conversationId,
+        messageId: assistantMessage.id,
+        textLength: generation.text.length,
+        occurredAt: assistantMessage.persistedAt ?? new Date(),
+      });
       if (effectiveWorkspace) await this.completeWorkspaceActivity(effectiveWorkspace.lineage.id);
 
       // Title generation starts AFTER the main stream completes.
@@ -612,6 +634,13 @@ export class GenerateConversationStreamUseCase {
 
       throw error;
     } finally {
+      if (directChangeScope) {
+        try {
+          this.moduleRef.get(GitMutationGrantService, { strict: false }).revoke(generationRunId, directChangeScope.id);
+        } catch {
+          // Feature-gated rollback may run without TIG providers.
+        }
+      }
       if (resultStream?.return) {
         await resultStream.return(undefined as never);
       }
@@ -694,13 +723,16 @@ export class GenerateConversationStreamUseCase {
     return entry.entity.name ?? 'Model';
   }
 
-  private fireConversationEndTrigger(conversationId: UUID, projectId?: UUID | null): void {
+  private fireAgentResponseCompleteTriggers(conversationId: UUID, projectId?: UUID | null): void {
     if (!projectId) return;
     try {
       const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, { strict: false });
-      fireEventTrigger.execute({ type: TriggerType.CONVERSATION_END, projectId, context: `Conversation ${conversationId} completed.` }).catch(() => {});
+      const context = `Agent response completed for conversation ${conversationId}.`;
+      fireEventTrigger.execute({ type: TriggerType.AGENT_RESPONSE_COMPLETE, projectId, context }).catch(() => {});
+      // Preserve the existing system event for persisted triggers and internal workflows.
+      fireEventTrigger.execute({ type: TriggerType.CONVERSATION_END, projectId, context }).catch(() => {});
     } catch (error) {
-      this.logger.warn(`Conversation end trigger unavailable: ${this.errorMessage(error)}`);
+      this.logger.warn(`Agent response complete trigger unavailable: ${this.errorMessage(error)}`);
     }
   }
 
@@ -767,47 +799,18 @@ export class GenerateConversationStreamUseCase {
     projectId: UUID | null;
     generationRunId: string;
     workspace: Awaited<ReturnType<ConversationWorkspaceResolverService['resolve']>> & {};
+    scope: ChangeScopeEntity | null;
   }): Promise<void> {
-    const git = this.moduleRef.get(GitWorktreeService, { strict: false });
-    const lineages = this.moduleRef.get(WorkspaceLineageService, { strict: false });
-    const coordinator = this.moduleRef.get(WorkspaceRootIntegrationCoordinatorService, { strict: false });
-    let queue: WorkspaceSessionGitQueueService | null = null;
-    try {
-      queue = this.moduleRef.get(WorkspaceSessionGitQueueService, { strict: false });
-    } catch {
-      queue = null;
+    if (!input.scope) return;
+    const sessions = this.moduleRef.get(TigSessionProvisioningService, { strict: false });
+    for (const lineage of input.workspace.lineages) {
+      if (!lineage.activeWorktreePath) throw new Error(`Workspace lineage ${lineage.id} has no active worktree.`);
+      await sessions.captureAndIntegrate({
+        scopeId: input.scope.id,
+        repositoryId: lineage.repositoryId ?? lineage.id,
+        executionId: input.generationRunId,
+      });
     }
-    const persist = async () => {
-      const commitMessage = `Lilka conversation ${input.conversationId.slice(0, 8)}: persist agent changes`;
-      if (input.workspace.workspaceFiles) await git.persistBranchChanges(input.workspace.workspaceFiles.workspacePath, commitMessage);
-      for (const lineage of input.workspace.lineages) {
-        if (!lineage.activeWorktreePath) throw new Error(`Workspace lineage ${lineage.id} has no active worktree.`);
-        const gitState = await git.persistBranchChanges(lineage.activeWorktreePath, commitMessage);
-        const revision = await lineages.recordRevision({
-          task: {
-            id: `conversation:${input.conversationId}`,
-            projectId: input.projectId,
-            context: { currentPath: input.workspace.worktreePath },
-          } as never,
-          executionAttemptId: input.generationRunId,
-          lineageId: lineage.id,
-          baseSha: gitState.previousHeadSha,
-          observedStartSha: lineage.continuationHeadSha,
-          headSha: gitState.headSha,
-          branch: lineage.activeBranch ?? lineage.destinationBranch,
-          worktreePath: lineage.activeWorktreePath,
-          executionStatus: TaskRevisionExecutionStatus.COMPLETED,
-          validationSummary: `Conversation generation ${input.generationRunId} completed.`,
-        });
-        await coordinator.integrateRevision(revision.id);
-      }
-    };
-    if (queue)
-      await queue.runExclusiveMany(
-        input.workspace.lineages.map((lineage) => lineage.activeSessionId ?? lineage.id),
-        persist,
-      );
-    else await persist();
   }
 
   private async prepareDirectChangeScope(input: {
@@ -831,6 +834,27 @@ export class GenerateConversationStreamUseCase {
         workspacePath: input.workspace.worktreePath,
         legacyLineageId: input.workspace.lineage.id,
       });
+      if (!scope.tigRootId) {
+        const root = await this.moduleRef.get(TigRootService, { strict: false }).ensurePrincipal(input.projectId);
+        scope.tigRootId = root.id;
+        await this.moduleRef.get(ChangeScopeRepository, { strict: false }).update(scope.id, { tigRootId: root.id });
+      }
+      const session = await this.moduleRef.get(TigSessionProvisioningService, { strict: false }).adopt({
+        projectId: input.projectId,
+        rootId: scope.tigRootId,
+        scopeId: scope.id,
+        repositoryId: input.workspace.lineage.repositoryId ?? input.workspace.lineage.id,
+        repositoryPath: input.workspace.repositoryPath,
+        repositoryRelativePath: input.workspace.lineage.repositoryRelativePath ?? '.',
+        workspacePath: input.workspace.worktreePath,
+        materializedPath: input.workspace.repositoryPath,
+        legacyWorkspaceRootId: input.workspace.lineage.workspaceRootId,
+        executionId: input.generationRunId,
+        primary: true,
+      });
+      scope.tigSessionId = session.id;
+      scope.rootCheckpointId = session.baseCheckpointId;
+      scope.currentCheckpointId = session.currentCheckpointId;
       if (input.workspace.lineages.length > 1 || input.workspace.bundle) {
         for (const lineage of input.workspace.lineages) {
           if (!lineage.activeWorktreePath) throw new Error(`Workspace lineage ${lineage.id} has no active worktree.`);
@@ -846,6 +870,21 @@ export class GenerateConversationStreamUseCase {
             baseSha: lineage.continuationHeadSha || lineage.baseSha,
             headSha: lineage.continuationHeadSha || lineage.baseSha,
           });
+          if (lineage.id !== input.workspace.lineage.id) {
+            await this.moduleRef.get(TigSessionProvisioningService, { strict: false }).adopt({
+              projectId: input.projectId,
+              rootId: scope.tigRootId,
+              scopeId: scope.id,
+              repositoryId: lineage.repositoryId ?? lineage.id,
+              repositoryPath: lineage.repositoryPath,
+              repositoryRelativePath: lineage.repositoryRelativePath ?? '.',
+              workspacePath: lineage.activeWorktreePath,
+              materializedPath: lineage.repositoryPath,
+              legacyWorkspaceRootId: lineage.workspaceRootId,
+              executionId: input.generationRunId,
+              primary: false,
+            });
+          }
         }
         if (input.workspace.workspaceFiles) {
           await scopes.attachRepositoryWorkspace(scope.id, {
