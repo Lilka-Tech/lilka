@@ -124,6 +124,7 @@ export type ToolSetBuildOptions = {
   conversationId?: string;
   agentId?: string;
   projectId?: string;
+  useRtk?: boolean;
   tigGitContext?: {
     turnId: string;
     scopeId: string;

@@ -66,6 +66,7 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
 import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
 import { ProjectIntegrationPolicySeed } from './outbound/seed/project-integration-policy.seed';
+import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference.seed';
 
 @Module({
   imports: [
@@ -131,6 +132,7 @@ import { ProjectIntegrationPolicySeed } from './outbound/seed/project-integratio
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
     AssignOrphansToDefaultProjectSeed,
     ProjectIntegrationPolicySeed,
+    ProjectRtkPreferenceSeed,
     ProjectGitOriginsMigrationSeed,
   ],
   exports: [

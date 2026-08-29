@@ -53,6 +53,8 @@ export type OpenAcpConnectionParams = {
   acpArgs?: string | null;
   acpEnv?: string | null;
   workspaceCwd?: string;
+  projectId?: string;
+  useRtk?: boolean;
   sessionId?: string;
   autoApprove?: boolean;
   modeId?: string | null;
@@ -68,6 +70,7 @@ export type AcpGenerateStreamParams = {
   history: MessageEntity[];
   userPrompt: string;
   workspaceCwd?: string;
+  projectId?: string;
   tigGitContext?: { turnId: string; scopeId: string; repositoryId: string; userInstruction: string };
   abortSignal?: AbortSignal;
   skills?: SkillWithFiles[];

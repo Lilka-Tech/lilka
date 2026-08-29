@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
@@ -121,6 +123,7 @@ export class AiAdapter implements AiContract {
     private readonly logRedactor: AiStreamLogRedactorService,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly midGenerationCompaction: MidGenerationCompactionService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async *generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -133,6 +136,7 @@ export class AiAdapter implements AiContract {
     );
     const { agent, userSettings, parsedPrompt, history } = params;
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
+    const useRtk = await this.resolveProjectRtkPreference(params.projectId);
     const [systemPrompt, preBuiltTools] = await Promise.all([
       this.buildSystemPrompt(agent, resolvedCapabilities, params.context, params.memoryContext, params.conversationContext),
       this.toolSetBuilderContract.buildToolSet(resolvedCapabilities.toolPermissions, {
@@ -150,6 +154,7 @@ export class AiAdapter implements AiContract {
         conversationId: params.conversationId,
         agentId: params.agentId,
         projectId: params.projectId,
+        useRtk,
         tigGitContext: params.tigGitContext,
       }) as Promise<ToolSet>,
     ]);
@@ -690,6 +695,16 @@ export class AiAdapter implements AiContract {
         throw new AiModelFallbackError(err);
       }
       this.logger.warn('AI fallback text retrieval failed', err);
+    }
+  }
+
+  private async resolveProjectRtkPreference(projectId?: string): Promise<boolean> {
+    if (!projectId || !this.moduleRef) return false;
+    try {
+      const projects = this.moduleRef.get(ProjectRepository, { strict: false });
+      return (await projects.findById(projectId))?.useRtk ?? false;
+    } catch {
+      return false;
     }
   }
 

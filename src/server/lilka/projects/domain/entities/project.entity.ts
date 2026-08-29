@@ -67,6 +67,10 @@ export class ProjectEntity {
   @Column({ type: 'int', nullable: true })
   recordingsTtlDays?: number | null;
 
+  /** Filtra a saída de comandos shell com RTK antes de devolvê-la ao modelo. */
+  @Column({ default: false })
+  useRtk!: boolean;
+
   /** Integra automaticamente tasks de agência quando a cadeia spawned termina. */
   @Column({ default: false })
   autoIntegrateAgencyTasks!: boolean;

@@ -43,6 +43,7 @@ export class AcpWorkspaceBridge {
     private readonly permittedToolNames: string[],
     private readonly dispatcher: WorkspaceToolDispatcher,
     private readonly capabilities: AcpClientCapabilities,
+    private readonly useRtk = false,
   ) {
     this.filteredTools = this.resolveFilteredTools();
   }
@@ -117,6 +118,7 @@ export class AcpWorkspaceBridge {
         return;
       }
 
+      if (toolName === 'run_shell' && this.useRtk) args.useRtk = true;
       const result = await this.dispatcher.execute(toolName, args);
       this.respond(response, 200, { result });
     } catch (error) {

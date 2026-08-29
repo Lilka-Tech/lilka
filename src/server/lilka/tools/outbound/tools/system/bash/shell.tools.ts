@@ -22,9 +22,9 @@ export class ShellToolsProvider {
           },
           required: ['command'],
         },
-        execute: async (args: { command: string; cwd?: string; timeoutMs?: number }, abortSignal?: AbortSignal) => {
+        execute: async (args: { command: string; cwd?: string; timeoutMs?: number; useRtk?: boolean }, abortSignal?: AbortSignal) => {
           const result = await this.runShellCommandUseCase.execute({
-            command: args.command,
+            command: args.useRtk ? `rtk ${args.command}` : args.command,
             cwd: args.cwd,
             timeoutMs: args.timeoutMs,
             abortSignal,

@@ -48,7 +48,7 @@ describe('ToolSetBuilderAdapter', () => {
         if (name === 'run_shell') {
           return {
             ...definition(name),
-            execute: async (args: { command?: string }) => `shell:${args.command ?? ''}`,
+            execute: async (args: { command?: string; useRtk?: boolean }) => `shell:${args.useRtk ? 'rtk ' : ''}${args.command ?? ''}`,
           };
         }
         if (name === 'search_skills') return definition(name);
@@ -69,6 +69,9 @@ describe('ToolSetBuilderAdapter', () => {
       workspaceDispatcher,
       discoveryService,
       backgroundProcessRegistry,
+      { require: () => ({}) } as any,
+      { execute: async ({ execute }: { execute: () => Promise<unknown> }) => execute() } as any,
+      { resolve: () => null } as any,
     );
   };
 
@@ -316,6 +319,15 @@ describe('ToolSetBuilderAdapter', () => {
       expect(result).toBe('shell:echo hi');
     });
 
+    it('marks run_shell for RTK filtering only when the project preference is enabled', async () => {
+      const adapter = createAdapter();
+      const tools = (await adapter.buildToolSet([{ tool: { name: 'run_shell' } }] as any, { useRtk: true })) as Record<string, any>;
+
+      const result = await tools.run_shell.execute({ command: 'git status' });
+
+      expect(result).toBe('shell:rtk git status');
+    });
+
     it('keeps explicitly background direct tools independent from the parent abort signal', async () => {
       const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
       const parentController = new AbortController();
@@ -358,6 +370,9 @@ describe('ToolSetBuilderAdapter', () => {
         { getSchema: () => undefined, has: () => false, execute: async () => ({}) } as any,
         discoveryService,
         backgroundProcessRegistry as any,
+        { require: () => ({}) } as any,
+        { execute: async ({ execute }: { execute: () => Promise<unknown> }) => execute() } as any,
+        { resolve: () => null } as any,
       );
       const tools = (await adapter.buildToolSet([{ tool: { name: 'run_shell' } }] as any, {
         abortSignal: parentController.signal,
