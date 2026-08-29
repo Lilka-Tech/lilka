@@ -1,0 +1,125 @@
+import { z } from 'zod';
+
+export const HARNESS_MANIFEST_VERSION = 1 as const;
+export const HARNESS_DIRECTORY_NAME = '.lilka' as const;
+
+export const WorkspaceRepositoryRoleSchema = z.enum(['code', 'workspace-control', 'workspace-files']);
+export type WorkspaceRepositoryRole = z.infer<typeof WorkspaceRepositoryRoleSchema>;
+
+const PortableIdSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^[a-z0-9][a-z0-9._-]*$/, 'Use a stable lowercase id containing only letters, numbers, dots, underscores and dashes');
+
+const PortableRelativePathSchema = z
+  .string()
+  .min(1)
+  .max(2048)
+  .refine((value) => !value.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(value) && !value.split(/[\\/]/).includes('..'), {
+    message: 'Path must be relative and cannot escape the project root',
+  });
+
+const GitRemoteSchema = z.object({
+  name: PortableIdSchema.default('origin'),
+  url: z.string().min(1).max(2048),
+});
+
+export const WorkspaceManifestV1Schema = z
+  .object({
+    schemaVersion: z.literal(HARNESS_MANIFEST_VERSION),
+    repositories: z
+      .array(
+        z.object({
+          id: PortableIdSchema,
+          role: WorkspaceRepositoryRoleSchema.default('code'),
+          path: PortableRelativePathSchema,
+          remotes: z.array(GitRemoteSchema).max(8).default([]),
+          defaultBranch: z.string().min(1).max(256).nullable().optional(),
+        }),
+      )
+      .max(64)
+      .default([]),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    const ids = new Set<string>();
+    const paths = new Set<string>();
+    for (const repository of value.repositories) {
+      if (ids.has(repository.id)) context.addIssue({ code: 'custom', message: `Duplicate repository id: ${repository.id}` });
+      if (paths.has(repository.path)) context.addIssue({ code: 'custom', message: `Duplicate repository path: ${repository.path}` });
+      ids.add(repository.id);
+      paths.add(repository.path);
+    }
+  });
+
+export const HarnessTrustDecisionSchema = z.enum(['trusted', 'review-required', 'rejected']);
+export type HarnessTrustDecision = z.infer<typeof HarnessTrustDecisionSchema>;
+
+export const HarnessResourceTypeSchema = z.enum(['agent', 'agency', 'skill', 'command', 'mcp', 'trigger', 'memory', 'recording', 'browser-session']);
+export type HarnessResourceType = z.infer<typeof HarnessResourceTypeSchema>;
+
+export const HarnessResourceReferenceSchema = z.object({
+  id: PortableIdSchema,
+  path: PortableRelativePathSchema,
+  digest: z.string().regex(/^[a-f0-9]{64}$/i).nullable().optional(),
+});
+
+export const HarnessManifestV1Schema = z
+  .object({
+    schemaVersion: z.literal(HARNESS_MANIFEST_VERSION),
+    project: z.object({
+      id: PortableIdSchema,
+      name: z.string().min(1).max(100),
+      description: z.string().max(500).nullable().optional(),
+    }),
+    resources: z.partialRecord(HarnessResourceTypeSchema, z.array(HarnessResourceReferenceSchema).max(10_000)).default({}),
+    trust: z
+      .object({
+        executableChanges: z.literal('review-required').default('review-required'),
+        externalLinks: z.literal('review-required').default('review-required'),
+      })
+      .default({ executableChanges: 'review-required', externalLinks: 'review-required' }),
+  })
+  .strict();
+
+export const HarnessEventTypeSchema = z.enum(['conversation', 'task', 'trace', 'improvement']);
+export type HarnessEventType = z.infer<typeof HarnessEventTypeSchema>;
+
+export const HarnessEventV1Schema = z
+  .object({
+    schemaVersion: z.literal(HARNESS_MANIFEST_VERSION),
+    id: z.uuid(),
+    type: HarnessEventTypeSchema,
+    projectRef: PortableIdSchema,
+    entityRef: z.string().min(1).max(512),
+    occurredAt: z.iso.datetime(),
+    checkpoint: z.enum(['completed', 'failed', 'cancelled', 'manual']),
+    payload: z.record(z.string().max(256), z.unknown()),
+  })
+  .strict();
+
+export const HarnessLockV1Schema = z
+  .object({
+    schemaVersion: z.literal(HARNESS_MANIFEST_VERSION),
+    generatedAt: z.iso.datetime(),
+    lilkaVersion: z.string().min(1).max(100),
+    repositories: z.record(PortableIdSchema, z.object({ revision: z.string().max(512), branch: z.string().max(256).nullable().optional() })).default({}),
+    packages: z.record(PortableIdSchema, z.object({ version: z.string().max(100), digest: z.string().regex(/^[a-f0-9]{64}$/i) })).default({}),
+  })
+  .strict();
+
+export const HarnessReconciliationResultSchema = z.object({
+  created: z.array(z.string()),
+  updated: z.array(z.string()),
+  archived: z.array(z.string()),
+  conflicts: z.array(z.object({ path: z.string(), message: z.string() })),
+  pendingReview: z.array(z.object({ path: z.string(), reason: z.string() })),
+  rejected: z.array(z.object({ path: z.string(), reason: z.string() })),
+});
+export type HarnessReconciliationResult = z.infer<typeof HarnessReconciliationResultSchema>;
+
+export type WorkspaceManifestV1 = z.infer<typeof WorkspaceManifestV1Schema>;
+export type HarnessManifestV1 = z.infer<typeof HarnessManifestV1Schema>;
+export type HarnessEventV1 = z.infer<typeof HarnessEventV1Schema>;
+export type HarnessLockV1 = z.infer<typeof HarnessLockV1Schema>;

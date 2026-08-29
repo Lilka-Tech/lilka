@@ -15,6 +15,7 @@ import { AgentsModule } from './agents/agents.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
 import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
+import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
 import { BrowseSessionsModule } from './browse-sessions/browse-sessions.module';
 import { ChangeScopesModule } from './change-scopes/change-scopes.module';
 import { CommandsModule } from './commands/commands.module';
@@ -27,6 +28,7 @@ import { ExecutionTracesModule } from './execution-traces/execution-traces.modul
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
+import { HarnessModule } from './harness/harness.module';
 import { ImprovementsModule } from './improvements/improvements.module';
 import { KnowledgeLabsModule } from './knowledge-labs/knowledge-labs.module';
 import { LspModule } from './lsp/lsp.module';
@@ -46,15 +48,15 @@ import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { TasksModule } from './tasks/tasks.module';
 import { TerminalModule } from './terminal/terminal.module';
+import { TigModule } from './tig/tig.module';
 import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-permissions.module';
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
-import { TriggerBootstrapOrchestrator } from './trigger-bootstrap-orchestrator.service';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
 import { WorkspaceLineagesModule } from './workspace-lineages/workspace-lineages.module';
 
-const databasePath = path.join(os.homedir(), '.lilka', 'lilka.db');
+const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(os.homedir(), '.lilka', 'lilka.db');
 
 const OrmModule = TypeOrmModule.forRootAsync({
   useFactory: async () => ({
@@ -94,6 +96,7 @@ const DomainModules = [
   FilesystemModule,
   FilesystemWatcherModule,
   GitStatusModule,
+  HarnessModule,
   ImprovementsModule,
   KnowledgeLabsModule,
   LspModule,
@@ -124,6 +127,7 @@ const DomainModules = [
   AppleIntelligenceModule,
   WorkspaceLineagesModule,
   ChangeScopesModule,
+  TigModule,
 ];
 
 function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {
@@ -157,6 +161,6 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     OrmModule,
     ...DomainModules,
   ],
-  providers: [TriggerBootstrapOrchestrator],
+  providers: [LilkaBootstrapOrchestrator],
 })
 export class AppModule {}
