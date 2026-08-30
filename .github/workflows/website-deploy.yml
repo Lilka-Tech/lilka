@@ -1,0 +1,76 @@
+name: website-deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: website-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.6'
+      - run: bun install --frozen-lockfile
+      - name: Build website
+        run: bunx vite build --config src/client/website/vite.config.ts
+      - name: Validate website bundle
+        shell: bash
+        run: |
+          test -f dist/website/index.html
+          test -d dist/website/assets
+          test -d dist/website/images
+      - name: Configure production SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.LILKA_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.LILKA_VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          test -n "$VPS_SSH_KEY"
+          test -n "$VPS_KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/lilka_vps
+          chmod 600 ~/.ssh/lilka_vps
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+      - name: Upload website bundle
+        env:
+          DEPLOY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        shell: bash
+        run: |
+          tar -C dist/website -czf "lilka-website-${DEPLOY_ID}.tar.gz" .
+          scp -i ~/.ssh/lilka_vps "lilka-website-${DEPLOY_ID}.tar.gz" root@179.197.66.64:"/tmp/lilka-website-${DEPLOY_ID}.tar.gz"
+      - name: Promote website atomically
+        env:
+          DEPLOY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        shell: bash
+        run: |
+          ssh -i ~/.ssh/lilka_vps root@179.197.66.64 \
+            "DEPLOY_ID='$DEPLOY_ID' bash -s" <<'REMOTE'
+          set -euo pipefail
+          archive="/tmp/lilka-website-${DEPLOY_ID}.tar.gz"
+          staging="/var/www/lilka.tech.staging-${DEPLOY_ID}"
+          backup="/var/www/lilka.tech.backup-$(date -u +%Y%m%dT%H%M%SZ)"
+          install -d "$staging"
+          tar -xzf "$archive" -C "$staging"
+          test -f "$staging/index.html"
+          test -d "$staging/assets"
+          test -d "$staging/images"
+          nginx -t
+          mv /var/www/lilka.tech "$backup"
+          mv "$staging" /var/www/lilka.tech
+          REMOTE
+      - name: Verify production website
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/ > /dev/null
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/privacy > /dev/null
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/terms > /dev/null
