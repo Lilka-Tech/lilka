@@ -293,7 +293,7 @@ export function RunColumn({ data, variant = 'full', columnRef, onOpenExecution, 
   );
 }
 
-interface ExecutionCardProps {
+export interface ExecutionCardProps {
   data: StepExecutionCardData;
   variant?: 'full' | 'monitor';
   onOpen?: () => void;
@@ -371,7 +371,7 @@ function GroupMembersSection({
   );
 }
 
-function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, onRetry, onCancel, isActionPending }: ExecutionCardProps) {
+export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, onRetry, onCancel, isActionPending }: ExecutionCardProps) {
   const isMonitor = variant === 'monitor';
   const canCancel = !isMonitor && (data.status === 'running' || data.status === 'queued');
   const canRetry = !isMonitor && (data.status === 'error' || data.status === 'skipped');
