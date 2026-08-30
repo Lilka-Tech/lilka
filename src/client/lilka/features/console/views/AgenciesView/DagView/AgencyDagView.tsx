@@ -6,17 +6,21 @@ import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
+import { ExecutionCard, type RunColumnData, type StepExecutionCardData } from '../RunColumn';
 
 export interface AgencyDagViewProps {
   steps: StepResponse[];
   agents: AgentResponse[];
   agencies: AgencyResponse[];
+  mode?: 'edit' | 'monitor';
+  columns?: RunColumnData[];
+  onOpenExecution?: (execution: StepExecutionCardData) => void;
   activeStepId?: string | null;
-  onStepClick: (stepId: string | null) => void;
-  onAddStep: () => void;
-  onConnect: (sourceId: string, targetId: string) => void;
-  onDisconnect: (sourceId: string, targetId: string) => void;
-  onUpdateStep: (
+  onStepClick?: (stepId: string | null) => void;
+  onAddStep?: () => void;
+  onConnect?: (sourceId: string, targetId: string) => void;
+  onDisconnect?: (sourceId: string, targetId: string) => void;
+  onUpdateStep?: (
     id: string,
     data: {
       name: string;
@@ -27,16 +31,18 @@ export interface AgencyDagViewProps {
       maxRetries: number;
     },
   ) => void;
-  onDeleteStep: (id: string) => void;
+  onDeleteStep?: (id: string) => void;
   isSaving?: boolean;
 }
 
-interface FlowNode {
+export interface FlowNode {
   step: StepResponse;
   layer: number;
   x: number;
   y: number;
   expanded: boolean;
+  width: number;
+  height: number;
 }
 interface FlowEdge {
   source: FlowNode;
@@ -50,6 +56,7 @@ interface FlowEdge {
 type ParallelTaskDraft = { id?: string; name: string; description: string; agentId: string; maxRetries: number };
 const COMPACT_WIDTH = 224;
 const COMPACT_HEIGHT = 92;
+const MONITOR_WIDTH = 280;
 const EXPANDED_WIDTH = 520;
 // Reserve the full form height in the graph layout so the expanded card never
 // overlaps another step or gets clipped by the canvas bounds.
@@ -70,8 +77,7 @@ function clampZoom(value: number): number {
 }
 
 function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
-  const sourceWidth = edge.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
-  const x1 = edge.source.x + sourceWidth;
+  const x1 = edge.source.x + edge.source.width;
   // Connectors are semantic endpoints, so every edge must begin and finish
   // at their visual center. Fan-out/fan-in separation belongs to the route,
   // never to a shifted connector position.
@@ -102,7 +108,7 @@ function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
       Math.max(
         ...nodes
           .filter((node) => node.layer >= Math.min(edge.source.layer, edge.target.layer) && node.layer <= Math.max(edge.source.layer, edge.target.layer))
-          .map((node) => node.y + (node.expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT)),
+          .map((node) => node.y + node.height),
       ) +
       16 +
       edge.lane * 24;
@@ -115,8 +121,7 @@ function edgePath(edge: FlowEdge, nodes: FlowNode[]): string {
 }
 
 function edgeControlPosition(edge: FlowEdge, nodes: FlowNode[]): { x: number; y: number } {
-  const sourceWidth = edge.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
-  const x1 = edge.source.x + sourceWidth;
+  const x1 = edge.source.x + edge.source.width;
   const y1 = edge.source.y + CONNECTOR_Y;
   const x2 = edge.target.x;
   const y2 = edge.target.y + CONNECTOR_Y;
@@ -127,19 +132,33 @@ function edgeControlPosition(edge: FlowEdge, nodes: FlowNode[]): { x: number; y:
     Math.max(
       ...nodes
         .filter((node) => node.layer >= Math.min(edge.source.layer, edge.target.layer) && node.layer <= Math.max(edge.source.layer, edge.target.layer))
-        .map((node) => node.y + (node.expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT)),
+        .map((node) => node.y + node.height),
     ) +
     16 +
     edge.lane * 24;
   return { x: (x1 + x2) / 2, y: routeY };
 }
 
-function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes: FlowNode[]; edges: FlowEdge[]; width: number; height: number } {
+function monitorExecutionHeight(execution: StepExecutionCardData): number {
+  return 52 + (execution.groupMembers?.length ?? 0) * 42;
+}
+
+function monitorNodeHeight(column: RunColumnData | undefined): number {
+  const executionsHeight = (column?.executions ?? []).reduce((total, execution) => total + monitorExecutionHeight(execution) + 8, 0);
+  return Math.max(COMPACT_HEIGHT, 92 + executionsHeight);
+}
+
+export function buildAgencyFlowLayout(
+  steps: StepResponse[],
+  activeStepId?: string | null,
+  mode: 'edit' | 'monitor' = 'edit',
+  columns: RunColumnData[] = [],
+): { nodes: FlowNode[]; edges: FlowEdge[]; width: number; height: number } {
   const byAnyId = new Map(steps.map((step) => [step.id, step]));
   // Parallel-agent children live inside a container that has no executor of
   // its own. Keep legacy child steps visible until their parent is migrated.
   const visibleSteps = steps.filter((step) => {
-    if (step.stepKind === 'fail' || !step.parentId) return step.stepKind !== 'fail';
+    if (!step.parentId) return true;
     const parent = byAnyId.get(step.parentId);
     return Boolean(parent?.agentId || parent?.subAgencyId);
   });
@@ -228,6 +247,9 @@ function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes
       layers.set(memberId, baseLayer + index);
     });
   }
+  const executableLayers = visibleSteps.filter((step) => !isTerminal(step)).map((step) => layers.get(step.id) ?? 0);
+  const terminalLayer = (executableLayers.length > 0 ? Math.max(...executableLayers) : -1) + 1;
+  for (const step of visibleSteps) if (isTerminal(step)) layers.set(step.id, terminalLayer);
   const byLayer = new Map<number, StepResponse[]>();
   for (const step of visibleSteps) {
     const layer = layers.get(step.id) ?? 0;
@@ -249,7 +271,11 @@ function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes
       ranks.set(step.id, index);
     });
   }
-  const stepWidth = (step: StepResponse) => (step.id === activeStepId && !isTerminal(step) ? EXPANDED_WIDTH : COMPACT_WIDTH);
+  const columnByStepId = new Map(columns.map((column) => [column.stepId, column]));
+  const stepWidth = (step: StepResponse) =>
+    mode === 'monitor' ? MONITOR_WIDTH : step.id === activeStepId && !isTerminal(step) ? EXPANDED_WIDTH : COMPACT_WIDTH;
+  const stepHeight = (step: StepResponse) =>
+    mode === 'monitor' ? monitorNodeHeight(columnByStepId.get(step.id)) : step.id === activeStepId && !isTerminal(step) ? EXPANDED_HEIGHT : COMPACT_HEIGHT;
   const parallelGroups = new Map<number, StepResponse[][]>();
   for (const [layer, layerSteps] of layerEntries) {
     const groups: StepResponse[][] = [];
@@ -287,9 +313,10 @@ function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes
       let x = layerX.get(layer) ?? LEFT;
       let groupHeight = 0;
       for (const step of group) {
-        const expanded = step.id === activeStepId && !isTerminal(step);
-        const height = expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT;
-        nodes.push({ step, layer, x, y, expanded });
+        const expanded = mode === 'edit' && step.id === activeStepId && !isTerminal(step);
+        const width = stepWidth(step);
+        const height = stepHeight(step);
+        nodes.push({ step, layer, x, y, expanded, width, height });
         x += stepWidth(step) + ROW_GAP;
         groupHeight = Math.max(groupHeight, height);
       }
@@ -316,12 +343,11 @@ function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes
     const targetEdges = incoming.get(edge.target.step.id) ?? [];
     const sourceIndex = sourceEdges.indexOf(edge);
     const targetIndex = targetEdges.indexOf(edge);
-    const longRoute = edge.target.layer > edge.source.layer + 1 || edge.target.x <= edge.source.x + (edge.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH);
+    const longRoute = edge.target.layer > edge.source.layer + 1 || edge.target.x <= edge.source.x + edge.source.width;
     const lanePeers = rawEdges
       .filter(
         (candidate) =>
-          (candidate.target.layer > candidate.source.layer + 1 ||
-            candidate.target.x <= candidate.source.x + (candidate.source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH)) === longRoute &&
+          (candidate.target.layer > candidate.source.layer + 1 || candidate.target.x <= candidate.source.x + candidate.source.width) === longRoute &&
           Math.abs(candidate.source.y - edge.source.y) < COMPACT_HEIGHT &&
           Math.abs(candidate.target.y - edge.target.y) < COMPACT_HEIGHT,
       )
@@ -336,8 +362,8 @@ function buildFlow(steps: StepResponse[], activeStepId?: string | null): { nodes
       lane: Math.max(0, lanePeers.indexOf(edge)),
     };
   });
-  const width = Math.max(700, ...nodes.map((node) => node.x + (node.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH) + LEFT));
-  const height = Math.max(420, ...nodes.map((node) => node.y + (node.expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT) + TOP));
+  const width = Math.max(700, ...nodes.map((node) => node.x + node.width + LEFT));
+  const height = Math.max(420, ...nodes.map((node) => node.y + node.height + TOP));
   return { nodes, edges, width, height };
 }
 
@@ -387,7 +413,7 @@ function StepCard({
   onConnectEnd: () => void;
   onConnectDrop: (event: DragEvent<HTMLElement>, id: string) => void;
   parallelSteps: StepResponse[];
-  onUpdateStep: AgencyDagViewProps['onUpdateStep'];
+  onUpdateStep: NonNullable<AgencyDagViewProps['onUpdateStep']>;
   onDeleteStep: (id: string) => void;
   isSaving?: boolean;
 }) {
@@ -414,7 +440,7 @@ function StepCard({
     setParallelTasks(storedParallelTasks);
     setMaxRetries(node.step.maxRetries ?? 3);
   }, [node.step.name, node.step.description, node.step.agentId, node.step.subAgencyId, node.step.maxRetries, storedKind, storedParallelTasks]);
-  const width = node.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
+  const width = node.width;
   const resources = kind === 'agent' ? agents : agencies;
   const invalidParallelTasks = kind === 'parallel' && (parallelTasks.length < 2 || parallelTasks.some((task) => !task.name.trim() || !task.agentId));
   const save = () =>
@@ -731,17 +757,115 @@ function StepCard({
   );
 }
 
+function MonitorStepNode({ node, column }: { node: FlowNode; column?: RunColumnData }) {
+  const terminal = isTerminal(node.step);
+  const failure = node.step.stepKind === 'fail';
+  const count = column?.executions.length ?? 0;
+  return (
+    <article
+      style={{
+        position: 'absolute',
+        left: node.x,
+        top: node.y,
+        width: node.width,
+        height: node.height,
+        boxSizing: 'border-box',
+        zIndex: 1,
+        background: 'var(--lk-panel)',
+        border: `1px solid ${failure ? 'color-mix(in srgb, var(--lk-err) 55%, var(--lk-border))' : terminal ? 'color-mix(in srgb, var(--lk-ok) 45%, var(--lk-border))' : 'var(--lk-border-strong)'}`,
+        borderRadius: 10,
+        boxShadow: 'var(--lk-sh-1)',
+      }}
+      aria-label={`${node.step.name}, ${count === 1 ? '1 task' : `${count} tasks`}`}
+    >
+      <div style={{ height: 80, padding: '13px 14px', boxSizing: 'border-box', borderBottom: count > 0 ? '1px solid var(--lk-border)' : undefined }}>
+        <span
+          style={{
+            display: 'block',
+            color: failure ? 'var(--lk-err)' : terminal ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
+            fontSize: 10,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: 0.4,
+          }}
+        >
+          {failure ? 'Falha' : terminal ? 'Conclusão' : node.step.subAgencyId ? 'Subagência' : 'Agente'}
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 5 }}>
+          <strong style={{ flex: 1, minWidth: 0, color: 'var(--lk-fg)', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {node.step.name}
+          </strong>
+          <span className="lk-mono" style={{ color: 'var(--lk-fg-4)', fontSize: 10 }}>
+            {count}
+          </span>
+        </div>
+        <span
+          style={{ display: 'block', marginTop: 3, color: 'var(--lk-fg-3)', fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+        >
+          {node.step.description || 'Sem instruções'}
+        </span>
+      </div>
+    </article>
+  );
+}
+
+function MonitorExecutionCards({
+  nodes,
+  columnByStepId,
+  onOpenExecution,
+}: {
+  nodes: FlowNode[];
+  columnByStepId: Map<string, RunColumnData>;
+  onOpenExecution?: (execution: StepExecutionCardData) => void;
+}) {
+  const positioned = nodes.flatMap((node) => {
+    let offset = 0;
+    return (columnByStepId.get(node.step.id)?.executions ?? []).map((execution) => {
+      const top = node.y + 88 + offset;
+      offset += monitorExecutionHeight(execution) + 8;
+      return { execution, left: node.x + 10, top, width: node.width - 20 };
+    });
+  });
+  return (
+    <>
+      {positioned.map(({ execution, left, top, width }) => (
+        <div
+          key={execution.taskId}
+          style={{
+            position: 'absolute',
+            left,
+            top,
+            width,
+            zIndex: 2,
+            transition: 'left 260ms ease, top 260ms ease',
+          }}
+        >
+          <ExecutionCard
+            data={execution}
+            variant="monitor"
+            onOpen={onOpenExecution ? () => onOpenExecution(execution) : undefined}
+            onOpenMember={onOpenExecution}
+          />
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function AgencyDagView({
   steps,
   agents,
   agencies,
+  mode = 'edit',
+  columns = [],
+  onOpenExecution,
   activeStepId,
   onStepClick,
   onAddStep,
   onConnect,
   onDisconnect,
-  onUpdateStep,
-  onDeleteStep,
+  onUpdateStep = () => undefined,
+  onDeleteStep = () => undefined,
   isSaving,
 }: AgencyDagViewProps) {
   const [zoom, setZoom] = useState(0.85);
@@ -753,7 +877,8 @@ export function AgencyDagView({
   const canvasRef = useRef<HTMLDivElement>(null);
   const hasFramedFlow = useRef(false);
   const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
-  const flow = useMemo(() => buildFlow(steps, activeStepId), [steps, activeStepId]);
+  const flow = useMemo(() => buildAgencyFlowLayout(steps, activeStepId, mode, columns), [steps, activeStepId, mode, columns]);
+  const columnByStepId = useMemo(() => new Map(columns.map((column) => [column.stepId, column])), [columns]);
   const frameFlow = useCallback(() => {
     if (!viewport.width || !viewport.height) return;
     const nextZoom = clampZoom(Math.min(1, (viewport.width - 96) / flow.width, (viewport.height - 96) / flow.height));
@@ -810,7 +935,7 @@ export function AgencyDagView({
   const dropConnection = (event: DragEvent<HTMLElement>, targetId: string) => {
     event.preventDefault();
     const sourceId = event.dataTransfer.getData('application/x-lilka-step');
-    if (sourceId && sourceId !== targetId) onConnect(sourceId, targetId);
+    if (sourceId && sourceId !== targetId) onConnect?.(sourceId, targetId);
     setDragPreview(null);
   };
   const selectedFlowEdge = selectedEdge
@@ -819,47 +944,49 @@ export function AgencyDagView({
   const selectedEdgePosition = selectedFlowEdge ? edgeControlPosition(selectedFlowEdge, flow.nodes) : null;
   return (
     <div style={{ flex: 1, height: '100%', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <div
-        style={{
-          height: 48,
-          minWidth: 0,
-          padding: '0 14px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          borderBottom: '1px solid var(--lk-border)',
-          background: 'var(--lk-bg)',
-          flexShrink: 0,
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>Fluxo</strong>
-          <span style={{ marginLeft: 8, color: 'var(--lk-fg-3)', fontSize: 11 }}>Arraste o conector de qualquer step para criar uma seta.</span>
+      {mode === 'edit' ? (
+        <div
+          style={{
+            height: 48,
+            minWidth: 0,
+            padding: '0 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            borderBottom: '1px solid var(--lk-border)',
+            background: 'var(--lk-bg)',
+            flexShrink: 0,
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>Fluxo</strong>
+            <span style={{ marginLeft: 8, color: 'var(--lk-fg-3)', fontSize: 11 }}>Arraste o conector de qualquer step para criar uma seta.</span>
+          </div>
+          <div style={{ flexShrink: 0, display: 'flex', gap: 4, alignItems: 'center' }}>
+            <Button variant="ghost" size="sm" iconOnly aria-label="Diminuir zoom" onClick={() => setZoom((current) => clampZoom(current - 0.1))}>
+              <Icon name="Minus" size="sm" />
+            </Button>
+            <button
+              type="button"
+              onClick={frameFlow}
+              style={{ border: 0, background: 'transparent', color: 'var(--lk-fg-3)', fontSize: 11, cursor: 'pointer', padding: '4px 6px' }}
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <Button variant="ghost" size="sm" iconOnly aria-label="Aumentar zoom" onClick={() => setZoom((current) => clampZoom(current + 0.1))}>
+              <Icon name="Plus" size="sm" />
+            </Button>
+            <Button variant="default" size="sm" onClick={onAddStep}>
+              <Icon name="Plus" size="sm" /> Adicionar passo
+            </Button>
+          </div>
         </div>
-        <div style={{ flexShrink: 0, display: 'flex', gap: 4, alignItems: 'center' }}>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Diminuir zoom" onClick={() => setZoom((current) => clampZoom(current - 0.1))}>
-            <Icon name="Minus" size="sm" />
-          </Button>
-          <button
-            type="button"
-            onClick={frameFlow}
-            style={{ border: 0, background: 'transparent', color: 'var(--lk-fg-3)', fontSize: 11, cursor: 'pointer', padding: '4px 6px' }}
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Aumentar zoom" onClick={() => setZoom((current) => clampZoom(current + 0.1))}>
-            <Icon name="Plus" size="sm" />
-          </Button>
-          <Button variant="default" size="sm" onClick={onAddStep}>
-            <Icon name="Plus" size="sm" /> Adicionar passo
-          </Button>
-        </div>
-      </div>
+      ) : null}
       <div
         ref={canvasRef}
         role="application"
-        aria-label="Editor visual do fluxo"
+        aria-label={mode === 'edit' ? 'Editor visual do fluxo' : 'Monitor visual do fluxo'}
         onPointerDown={startPan}
         onPointerMove={movePan}
         onPointerUp={stopPan}
@@ -906,35 +1033,37 @@ export function AgencyDagView({
               return (
                 <g key={`${edge.source.step.id}-${edge.target.step.id}`}>
                   <path d={path} fill="none" stroke="var(--lk-accent)" strokeWidth={isSelected ? '3' : '2'} markerEnd="url(#agency-flow-arrow)" />
-                  {/* biome-ignore lint/a11y/useSemanticElements: an SVG path provides the precise clickable area for an edge. */}
-                  <path
-                    d={path}
-                    fill="none"
-                    stroke="transparent"
-                    strokeWidth="14"
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Remover ligação de ${edge.source.step.name} para ${edge.target.step.name}`}
-                    style={{ cursor: 'pointer', pointerEvents: 'stroke' }}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setSelectedEdge({ sourceId: edge.source.step.id, targetId: edge.target.step.id });
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') setSelectedEdge({ sourceId: edge.source.step.id, targetId: edge.target.step.id });
-                    }}
-                  >
-                    <title>Remover ligação</title>
-                  </path>
+                  {mode === 'edit' ? (
+                    // biome-ignore lint/a11y/useSemanticElements: an SVG path provides the precise clickable area for an edge.
+                    <path
+                      d={path}
+                      fill="none"
+                      stroke="transparent"
+                      strokeWidth="14"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Remover ligação de ${edge.source.step.name} para ${edge.target.step.name}`}
+                      style={{ cursor: 'pointer', pointerEvents: 'stroke' }}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setSelectedEdge({ sourceId: edge.source.step.id, targetId: edge.target.step.id });
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') setSelectedEdge({ sourceId: edge.source.step.id, targetId: edge.target.step.id });
+                      }}
+                    >
+                      <title>Remover ligação</title>
+                    </path>
+                  ) : null}
                 </g>
               );
             })}
-            {dragPreview
+            {mode === 'edit' && dragPreview
               ? (() => {
                   const source = flow.nodes.find((node) => node.step.id === dragPreview.sourceId);
                   if (!source) return null;
-                  const x1 = source.x + (source.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH);
+                  const x1 = source.x + source.width;
                   const y1 = source.y + CONNECTOR_Y;
                   const bend = Math.max(52, Math.abs(dragPreview.x - x1) * 0.45);
                   return (
@@ -950,37 +1079,39 @@ export function AgencyDagView({
                 })()
               : null}
           </svg>
-          {flow.nodes.map((node) => (
-            <StepCard
-              key={node.step.id}
-              node={node}
-              agents={agents}
-              agencies={agencies.filter((agency) => agency.id !== node.step.agencyId)}
-              onSelect={() => onStepClick(node.expanded ? null : node.step.id)}
-              onConnectStart={(event, id) => {
-                event.dataTransfer.effectAllowed = 'link';
-                event.dataTransfer.setData('application/x-lilka-step', id);
-                const sourceWidth = node.expanded ? EXPANDED_WIDTH : COMPACT_WIDTH;
-                setDragPreview({ sourceId: id, x: node.x + sourceWidth, y: node.y + CONNECTOR_Y });
-              }}
-              onConnectDrag={(event, id) => previewAt(event.clientX, event.clientY, id)}
-              onConnectEnd={() => setDragPreview(null)}
-              onConnectDrop={dropConnection}
-              parallelSteps={steps.filter((step) => step.parentId === node.step.id)}
-              onUpdateStep={onUpdateStep}
-              onDeleteStep={onDeleteStep}
-              isSaving={isSaving}
-            />
-          ))}
+          {mode === 'edit'
+            ? flow.nodes.map((node) => (
+                <StepCard
+                  key={node.step.id}
+                  node={node}
+                  agents={agents}
+                  agencies={agencies.filter((agency) => agency.id !== node.step.agencyId)}
+                  onSelect={() => onStepClick?.(node.expanded ? null : node.step.id)}
+                  onConnectStart={(event, id) => {
+                    event.dataTransfer.effectAllowed = 'link';
+                    event.dataTransfer.setData('application/x-lilka-step', id);
+                    setDragPreview({ sourceId: id, x: node.x + node.width, y: node.y + CONNECTOR_Y });
+                  }}
+                  onConnectDrag={(event, id) => previewAt(event.clientX, event.clientY, id)}
+                  onConnectEnd={() => setDragPreview(null)}
+                  onConnectDrop={dropConnection}
+                  parallelSteps={steps.filter((step) => step.parentId === node.step.id)}
+                  onUpdateStep={onUpdateStep}
+                  onDeleteStep={onDeleteStep}
+                  isSaving={isSaving}
+                />
+              ))
+            : flow.nodes.map((node) => <MonitorStepNode key={node.step.id} node={node} column={columnByStepId.get(node.step.id)} />)}
+          {mode === 'monitor' ? <MonitorExecutionCards nodes={flow.nodes} columnByStepId={columnByStepId} onOpenExecution={onOpenExecution} /> : null}
         </div>
-        {selectedFlowEdge && selectedEdgePosition ? (
+        {mode === 'edit' && selectedFlowEdge && selectedEdgePosition ? (
           <button
             type="button"
             aria-label={`Remover ligação de ${selectedFlowEdge.source.step.name} para ${selectedFlowEdge.target.step.name}`}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
-              onDisconnect(selectedFlowEdge.source.step.id, selectedFlowEdge.target.step.id);
+              onDisconnect?.(selectedFlowEdge.source.step.id, selectedFlowEdge.target.step.id);
               setSelectedEdge(null);
             }}
             style={{

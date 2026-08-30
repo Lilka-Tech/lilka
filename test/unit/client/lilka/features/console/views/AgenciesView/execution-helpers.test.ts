@@ -27,9 +27,10 @@ function makeTask(overrides: Partial<TaskLike> = {}): TaskLike {
 }
 
 describe('execution-helpers kanban placement', () => {
-  it('keeps cancelled tasks out of workflow columns', () => {
-    const columns = buildColumns([makeTask({ status: 'cancelled', stepId: 'step-1' })], [...steps], new Map(), 'Agency');
-    expect(columns.every((column) => column.executions.length === 0)).toBe(true);
+  it('places cancelled tasks in the system failure step', () => {
+    const terminalSteps = [...steps, { id: 'step-fail', name: 'Falha', order: 999, agentId: null, stepKind: 'fail' }] as const;
+    const columns = buildColumns([makeTask({ status: 'cancelled', stepId: 'step-1' })], [...terminalSteps], new Map(), 'Agency');
+    expect(columns.find((column) => column.stepId === 'step-fail')?.executions.map((card) => card.taskId)).toEqual(['task-1']);
   });
 
   it('places running tasks on the next pending step after completed executions', () => {

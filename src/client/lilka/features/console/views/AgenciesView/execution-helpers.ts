@@ -499,9 +499,10 @@ export function buildColumns(
   agencyName: string,
   taskIntegrationById: Map<string, TaskIntegrationInfo> = new Map(),
 ): RunColumnData[] {
-  // A cancelled run is no longer part of the workflow. Keeping it in the
-  // fallback first column makes it look as if the planner is still working.
-  const sortedTasks = tasks.filter((task) => task.status !== 'cancelled').sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  // Cancelled runs are terminal outcomes and belong in the system-managed
+  // failure step alongside failed runs. Hiding them makes the operational
+  // graph lose the task's final position.
+  const sortedTasks = [...tasks].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const spawnedGroups = buildSpawnedTaskGroups(sortedTasks);
   const groupedChildTaskIds = new Set<string>([...spawnedGroups.values()].flatMap((members) => members.map((member) => member.id)));
 

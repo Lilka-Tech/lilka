@@ -195,7 +195,7 @@ describe('Property 9: Task is placed in the correct column based on execution st
     );
   });
 
-  it('places every non-cancelled task in exactly one workflow column', () => {
+  it('places every task, including cancelled terminal tasks, in exactly one workflow column', () => {
     fc.assert(
       fc.property(stepsArb, fc.array(bareTaskArb(), { minLength: 0, maxLength: 8 }), (steps, baseTasks) => {
         // Assign each task a random stepId from the available steps
@@ -207,17 +207,15 @@ describe('Property 9: Task is placed in the correct column based on execution st
         const agentMap = new Map<string, AgentResponse>();
         const columns = buildColumns(tasks, steps, agentMap, 'Test Agency');
 
-        const visibleTasks = tasks.filter((task) => task.status !== 'cancelled');
-
-        // Cancelled tasks deliberately leave the active workflow so they do
-        // not look like they are still queued in the first column.
+        // When a dedicated failure terminal exists, cancelled tasks resolve
+        // there. Generic generated flows still retain their explicit step.
         const totalExecutions = columns.reduce((sum, col) => sum + col.executions.length, 0);
-        expect(totalExecutions).toBe(visibleTasks.length);
+        expect(totalExecutions).toBe(tasks.length);
 
         // Each task ID should appear exactly once across all columns
         const allTaskIds = columns.flatMap((col) => col.executions.map((e) => e.taskId));
         const uniqueTaskIds = new Set(allTaskIds);
-        expect(uniqueTaskIds.size).toBe(visibleTasks.length);
+        expect(uniqueTaskIds.size).toBe(tasks.length);
       }),
       { numRuns: 100 },
     );

@@ -1,7 +1,8 @@
 import { type CSSProperties, useCallback, useRef, useState } from 'react';
+import { AgencyDagView } from '@/client/lilka/features/console/views/AgenciesView/DagView';
 import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
-import { RunColumn, TaskLaunchFlyAnimation } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
+import { TaskLaunchFlyAnimation } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { AgencyKanbanProvider } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
@@ -24,12 +25,10 @@ const taskFormBarStyle: CSSProperties = {
   overflowY: 'auto',
 };
 
-const kanbanStyle: CSSProperties = {
+const graphStyle: CSSProperties = {
   flex: 1,
   display: 'flex',
-  gap: 12,
-  padding: 'clamp(12px, 4vw, 20px)',
-  overflowX: 'auto',
+  overflow: 'hidden',
   minHeight: 0,
   background: 'color-mix(in srgb, var(--lk-bg-2) 72%, var(--lk-bg))',
 };
@@ -55,7 +54,7 @@ export function AgencyKanbanMonitorPane({
   const { columns, steps, isLoading, refetch, agencyName } = kanban;
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const firstColumnRef = useRef<HTMLElement>(null);
+  const graphTargetRef = useRef<HTMLElement>(null);
   const [flyAnimation, setFlyAnimation] = useState<{ text: string; from: DOMRect; to: DOMRect } | null>(null);
 
   const handleSelectTask = useCallback(
@@ -70,34 +69,28 @@ export function AgencyKanbanMonitorPane({
     if (!trimmed) return;
 
     const textarea = textareaRef.current;
-    const column = firstColumnRef.current;
-    if (!textarea || !column) return;
+    const graph = graphTargetRef.current;
+    if (!textarea || !graph) return;
 
     setFlyAnimation({
       text: trimmed,
       from: textarea.getBoundingClientRect(),
-      to: column.getBoundingClientRect(),
+      to: graph.getBoundingClientRect(),
     });
   }, []);
 
   return (
-    <section style={rootStyle} aria-live="polite" aria-label={`Kanban da agência ${agencyName || 'Agência'}`}>
-      <div style={kanbanStyle}>
+    <section ref={graphTargetRef} style={rootStyle} aria-live="polite" aria-label={`Fluxo operacional da agência ${agencyName || 'Agência'}`}>
+      <div style={graphStyle}>
         {isLoading && steps.length === 0 && <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Carregando…</div>}
         {!isLoading && steps.length === 0 && (
           <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5, textAlign: 'center', maxWidth: 360, lineHeight: 1.45 }}>
             Nenhum passo definido para esta agência.
           </div>
         )}
-        {columns.map((column, index) => (
-          <RunColumn
-            key={column.stepId}
-            variant="monitor"
-            data={column}
-            columnRef={index === 0 ? firstColumnRef : undefined}
-            onOpenExecution={handleSelectTask}
-          />
-        ))}
+        {steps.length > 0 ? (
+          <AgencyDagView mode="monitor" steps={steps} columns={columns} agents={[]} agencies={[]} onOpenExecution={handleSelectTask} />
+        ) : null}
       </div>
 
       {!archived && showTaskForm && (
