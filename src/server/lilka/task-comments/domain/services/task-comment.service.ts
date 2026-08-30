@@ -9,7 +9,6 @@ import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/se
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { TigCheckpointEntity } from '@/server/lilka/tig/domain/entities/tig-checkpoint.entity';
 import {
   type TaskCommentAuthorType,
   type TaskCommentEntity,
@@ -20,7 +19,6 @@ import {
 
 export type AppendTaskCommentInput = {
   taskId: string;
-  tigRootId?: string | null;
   stepId?: string | null;
   attempt?: number | null;
   type: TaskCommentType;
@@ -33,7 +31,6 @@ export type AppendTaskCommentInput = {
 
 export type ListTaskCommentsInput = {
   taskId?: string;
-  tigRootId?: string;
   types?: TaskCommentType[];
   stepId?: string;
   attempt?: number;
@@ -58,7 +55,6 @@ export class TaskCommentService {
     @Optional() @InjectRepository(MessageEntity) private readonly messages?: Repository<MessageEntity>,
     @Optional() @InjectRepository(TraceEventEntity) private readonly traceEvents?: Repository<TraceEventEntity>,
     @Optional() @InjectRepository(ExecutionTraceEntity) private readonly traceRecords?: Repository<ExecutionTraceEntity>,
-    @Optional() @InjectRepository(TigCheckpointEntity) private readonly checkpoints?: Repository<TigCheckpointEntity>,
   ) {}
 
   async append(input: AppendTaskCommentInput): Promise<TaskCommentEntity> {
@@ -73,7 +69,6 @@ export class TaskCommentService {
       this.comments.create({
         ...input,
         body,
-        tigRootId: scope.task.tigRootId ?? null,
         stepId: scope.stepId,
         attempt: scope.attempt,
         authorId: input.authorId ?? null,
@@ -104,12 +99,10 @@ export class TaskCommentService {
 
   async list(input: ListTaskCommentsInput): Promise<{ comments: TaskCommentEntity[]; nextCursor: string | null }> {
     if (!input.taskId) throw new Error('TASK_COMMENT_TASK_SCOPE_REQUIRED');
-    const task = await this.loadTask(input.taskId);
-    if (input.tigRootId && input.tigRootId !== task.tigRootId) throw new Error('TASK_COMMENT_TIG_ROOT_MISMATCH');
+    await this.loadTask(input.taskId);
     const limit = Math.min(Math.max(input.limit ?? 30, 1), TaskCommentService.MAX_PAGE_SIZE);
     const query = this.comments.createQueryBuilder('comment');
-    if (input.tigRootId) query.where('comment.tigRootId = :tigRootId', { tigRootId: input.tigRootId });
-    else query.where('comment.taskId = :taskId', { taskId: input.taskId });
+    query.where('comment.taskId = :taskId', { taskId: input.taskId });
     if (input.stepId) query.andWhere('comment.stepId = :stepId', { stepId: input.stepId });
     if (input.attempt !== undefined) query.andWhere('comment.attempt = :attempt', { attempt: input.attempt });
     if (input.types?.length) query.andWhere({ type: In(input.types) });
@@ -131,10 +124,9 @@ export class TaskCommentService {
     return { comments: page, nextCursor: hasMore && last ? this.encodeCursor(last) : null };
   }
 
-  async collaborationContext(input: { taskId: string; tigRootId?: string | null; limit?: number }): Promise<TaskCommentEntity[]> {
+  async collaborationContext(input: { taskId: string; limit?: number }): Promise<TaskCommentEntity[]> {
     const result = await this.list({
       taskId: input.taskId,
-      ...(input.tigRootId ? { tigRootId: input.tigRootId } : {}),
       types: ['handoff', 'decision'],
       limit: Math.min(input.limit ?? 12, 20),
     });
@@ -147,7 +139,6 @@ export class TaskCommentService {
     // always injects them through TaskCommentsModule and takes the validated
     // branch below.
     if (!this.tasks) return { task, stepId: input.stepId ?? null, attempt: input.attempt ?? null };
-    if (input.tigRootId && input.tigRootId !== task.tigRootId) throw new Error('TASK_COMMENT_TIG_ROOT_MISMATCH');
     const executions = task.stepExecutions ?? [];
     const latest = input.stepId
       ? [...executions].reverse().find((record) => record.stepId === input.stepId && (input.attempt == null || record.attempt === input.attempt))
@@ -190,16 +181,10 @@ export class TaskCommentService {
         if (item.kind === 'tool_event' && !event.type.includes('tool')) throw new Error('TASK_COMMENT_EVIDENCE_KIND_MISMATCH');
         continue;
       }
-      if (item.kind === 'revision' && this.checkpoints) {
-        const checkpoint = await this.checkpoints.findOne({ where: { id: item.ref } });
-        if (!checkpoint || task.taskRevisionId !== checkpoint.id) {
-          throw new Error('TASK_COMMENT_EVIDENCE_SCOPE_MISMATCH');
-        }
-        continue;
-      }
+      if (item.kind === 'revision' && task.taskRevisionId !== item.ref) throw new Error('TASK_COMMENT_EVIDENCE_SCOPE_MISMATCH');
       if (item.kind === 'comment') {
         const comment = await this.comments.findOne({ where: { id: item.ref } });
-        if (!comment || (comment.taskId !== task.id && (!task.tigRootId || comment.tigRootId !== task.tigRootId))) {
+        if (!comment || comment.taskId !== task.id) {
           throw new Error('TASK_COMMENT_EVIDENCE_SCOPE_MISMATCH');
         }
       }

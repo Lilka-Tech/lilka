@@ -55,27 +55,7 @@ const FileConversationStreamAttachmentSchema = z.object({
   size: z.number().optional(),
 });
 
-export const ReviewCommentStreamAttachmentSchema = z
-  .object({
-    kind: z.literal('review-comment'),
-    id: z.string().min(1),
-    filePath: z.string().min(1).max(4096),
-    line: z.number().int().positive(),
-    side: z.enum(['added', 'removed', 'context']),
-    comment: z.string().trim().min(1).max(8_000),
-    hunk: z.string().max(20_000),
-    revisionId: z.string().min(1),
-    diffVersion: z.string().min(1),
-    scopeId: z.string().min(1).optional(),
-    snapshotId: z.string().min(1).optional(),
-    changeVersion: z.number().int().nonnegative().optional(),
-    repositoryId: z.string().min(1).optional(),
-    repositoryRelativePath: z.string().optional(),
-    workspaceRelativePath: z.string().optional(),
-  })
-  .strict();
-
-export const ConversationStreamAttachmentSchema = z.union([FileConversationStreamAttachmentSchema, ReviewCommentStreamAttachmentSchema]);
+export const ConversationStreamAttachmentSchema = FileConversationStreamAttachmentSchema;
 
 export const ConversationStreamInputSchema = z
   .object({

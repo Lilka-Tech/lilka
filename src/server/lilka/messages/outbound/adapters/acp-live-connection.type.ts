@@ -35,7 +35,6 @@ export type AcpIncomingRequestContext = {
   workspaceCwd?: string;
   sessionId?: string;
   terminals: Map<string, AcpTerminalHandle>;
-  tigGitContext?: { turnId: string; scopeId: string; repositoryId: string; userInstruction: string };
   useRtk?: boolean;
 };
 

@@ -15,6 +15,7 @@ const ROOT_PROMPT_FILE_CANDIDATES_RECOVERY_LABEL = 'Tente recarregar os arquivos
 
 export interface RootPromptFileCandidatesOptions {
   includeGitIgnoredFilter?: boolean;
+  promptValue?: string;
   projectRoot?: string;
   projectRootRequired?: boolean;
 }
@@ -48,13 +49,26 @@ function isValidPromptFileCandidateName(name: string): boolean {
 
 export function isPromptFileCandidateVisible(entry: PromptDirectoryEntry, isGitIgnoredPath: (path: string) => boolean): boolean {
   const name = normalizePromptFileCandidateName(entry.name);
-  return !entry.isDirectory && isValidPromptFileCandidateName(name) && !isHiddenPromptFileCandidateName(name) && !isGitIgnoredPath(name);
+  return isValidPromptFileCandidateName(name) && !isHiddenPromptFileCandidateName(name) && !isGitIgnoredPath(name);
 }
 
-export function createPromptFileCandidate(entry: PromptDirectoryEntry, icon: IconName, resolvedIcon: ResolvedIcon | undefined): PromptFileCandidate {
+export function getPromptMentionDirectory(promptValue: string | undefined): string {
+  const match = /(^|\s)@([^\s]*)$/.exec(promptValue ?? '');
+  const rawPath = match?.[2] ?? '';
+  const slashIndex = rawPath.lastIndexOf('/');
+  return slashIndex < 0 ? '' : rawPath.slice(0, slashIndex).replace(/^\/+|\/+$/g, '');
+}
+
+export function createPromptFileCandidate(
+  entry: PromptDirectoryEntry,
+  icon: IconName,
+  resolvedIcon: ResolvedIcon | undefined,
+  parentPath = '',
+): PromptFileCandidate {
   const name = normalizePromptFileCandidateName(entry.name);
+  const path = parentPath ? `${parentPath}/${name}` : name;
   return {
-    path: name,
+    path,
     name,
     isDirectory: entry.isDirectory,
     icon,
@@ -73,8 +87,10 @@ export function useRootPromptFileCandidatesState(
   const includeGitIgnoredFilter = options.includeGitIgnoredFilter ?? true;
   const projectRootRequired = options.projectRootRequired ?? false;
   const projectRoot = options.projectRoot;
+  const promptDirectory = getPromptMentionDirectory(options.promptValue);
+  const directoryPath = promptDirectory ? `${projectRoot || '.'}/${promptDirectory}` : projectRoot || '.';
   const rootFilesQuery = trpc.filesystemRouter.listDirectory.useQuery(
-    { path: projectRoot || '.', projectRoot: projectRoot || undefined },
+    { path: directoryPath, projectRoot: projectRoot || undefined },
     { staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS, enabled: !projectRootRequired || !!projectRoot },
   );
   const gitStatusQuery = trpc.gitStatusRouter.queryGitStatus.useQuery(
@@ -117,9 +133,9 @@ export function useRootPromptFileCandidatesState(
     () =>
       visibleEntries.map((entry) => {
         const name = normalizePromptFileCandidateName(entry.name);
-        return createPromptFileCandidate(entry, fileIconFor(name, entry.isDirectory), resolvedIcons.get(name));
+        return createPromptFileCandidate(entry, fileIconFor(name, entry.isDirectory), resolvedIcons.get(name), promptDirectory);
       }),
-    [fileIconFor, resolvedIcons, visibleEntries],
+    [fileIconFor, promptDirectory, resolvedIcons, visibleEntries],
   );
 
   const isLoading = rootFilesQuery.isLoading || (includeGitIgnoredFilter && gitStatusQuery.isLoading);

@@ -16,6 +16,7 @@ export {
 } from './hooks/useGitStatusDecorations';
 export {
   createPromptFileCandidate,
+  getPromptMentionDirectory,
   isHiddenPromptFileCandidateName,
   isPromptFileCandidateVisible,
   type PromptDirectoryEntry,

@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { type ChatComposerAttachment, isReviewCommentAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
+import type { ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
 import { useChatShellState } from '@/client/lilka/features/chat/hooks/useChatShellState';
 import { getRecordingFramesUrl } from '../recordingUrls';
 
@@ -82,17 +82,9 @@ export function useSendRecordingToChat() {
         : null;
 
       const current = getDraft('new');
-      const existingPaths = new Set(
-        current.attachments
-          .filter((item) => !isReviewCommentAttachment(item))
-          .map((item) => item.path)
-          .filter(Boolean),
-      );
+      const existingPaths = new Set(current.attachments.map((item) => item.path).filter(Boolean));
       const extractedAttachments = audioAttachment ? [...frameAttachments, audioAttachment] : frameAttachments;
-      const nextAttachments = [
-        ...current.attachments,
-        ...extractedAttachments.filter((item) => !isReviewCommentAttachment(item) && !existingPaths.has(item.path)),
-      ];
+      const nextAttachments = [...current.attachments, ...extractedAttachments.filter((item) => !existingPaths.has(item.path))];
       const transcriptLines =
         context.audio?.transcriptStatus === 'completed' && context.audio.transcript
           ? ['Transcrição do áudio:', context.audio.transcript]

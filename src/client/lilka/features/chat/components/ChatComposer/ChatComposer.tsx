@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
@@ -26,25 +26,42 @@ export interface FileComposerAttachment {
 export interface ReviewCommentAttachment {
   kind: 'review-comment';
   id: string;
+  name?: string;
+  path?: string;
   filePath: string;
   line: number;
-  side: 'added' | 'removed' | 'context';
+  selectedText: string;
   comment: string;
-  hunk: string;
-  revisionId: string;
-  diffVersion: string;
-  scopeId?: string;
-  snapshotId?: string;
-  changeVersion?: number;
-  repositoryId?: string;
-  repositoryRelativePath?: string;
-  workspaceRelativePath?: string;
 }
 
 export type ChatComposerAttachment = FileComposerAttachment | ReviewCommentAttachment;
 
 export function isReviewCommentAttachment(attachment: ChatComposerAttachment): attachment is ReviewCommentAttachment {
   return attachment.kind === 'review-comment';
+}
+
+export function buildComposerSubmission(text: string, attachments: ChatComposerAttachment[]) {
+  const reviewContext = attachments
+    .filter(isReviewCommentAttachment)
+    .map((attachment) => [`Comentário em ${attachment.filePath}:${attachment.line}`, `> ${attachment.selectedText}`, '', attachment.comment].join('\n'))
+    .join('\n\n');
+  return {
+    text: [text.trim(), reviewContext].filter(Boolean).join('\n\n'),
+    attachments: attachments.filter((attachment): attachment is FileComposerAttachment => !isReviewCommentAttachment(attachment)),
+  };
+}
+
+export function ReviewCommentAttachmentCard({ attachment, onRemove }: { attachment: ReviewCommentAttachment; onRemove: () => void }) {
+  return (
+    <ComposerAttachmentChip
+      icon="Code"
+      title={`${attachment.filePath}:${attachment.line}`}
+      subtitle={`${attachment.selectedText} — ${attachment.comment}`}
+      monoTitle
+      onRemove={onRemove}
+      removeAriaLabel={`Remover comentário em ${attachment.filePath}, linha ${attachment.line}`}
+    />
+  );
 }
 
 export interface ChatComposerProps {
@@ -59,7 +76,6 @@ export interface ChatComposerProps {
   onValueChange?: (value: string) => void;
   attachments?: ChatComposerAttachment[];
   onAttachmentsChange?: (attachments: ChatComposerAttachment[]) => void;
-  onAttachmentOpen?: (attachment: ChatComposerAttachment) => void;
   acpProvider?: { id: string; name: string; command: string } | null;
   acpAgentId?: string | null;
   acpDiscovery?: AcpDiscoveryResultResponse | null;
@@ -67,7 +83,7 @@ export interface ChatComposerProps {
   onAcpRefresh?: () => void;
   /** Active project ID — forwarded to AttachmentPicker for recordings/harness items. */
   projectId?: string | null;
-  conversationId?: string | null;
+  workspaceControl?: ReactNode;
 }
 
 function _extractExtension(name: string): string {
@@ -88,14 +104,13 @@ export function ChatComposer({
   onValueChange,
   attachments: controlledAttachments,
   onAttachmentsChange,
-  onAttachmentOpen,
   acpProvider = null,
   acpAgentId = null,
   acpDiscovery = null,
   acpWarmStatus = 'idle',
   onAcpRefresh,
   projectId = null,
-  conversationId = null,
+  workspaceControl,
 }: ChatComposerProps) {
   const [internalText, setInternalText] = useState('');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
@@ -129,7 +144,8 @@ export function ChatComposer({
     handleTextChange('');
     handleAttachmentsChange([]);
     try {
-      await onSend(trimmed, submittedAttachments);
+      const submission = buildComposerSubmission(trimmed, submittedAttachments);
+      await onSend(submission.text, submission.attachments);
     } catch (error) {
       console.error('Failed to send message:', error);
       handleTextChange(submittedText);
@@ -202,21 +218,16 @@ export function ChatComposer({
         >
           {attachments.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-              {attachments.map((a) =>
-                isReviewCommentAttachment(a) ? (
-                  <ComposerAttachmentChip
-                    key={a.id}
-                    icon="Code"
-                    title={`${a.filePath}:${a.line}`}
-                    subtitle={a.comment}
-                    monoTitle
-                    onOpen={() => onAttachmentOpen?.(a)}
-                    openAriaLabel={`Ir para comentário em ${a.filePath}, linha ${a.line}`}
-                    onRemove={() => removeAttachment(a.id)}
-                    removeAriaLabel={`Remover comentário em ${a.filePath}, linha ${a.line}`}
-                  />
+              {attachments.map((attachment) =>
+                isReviewCommentAttachment(attachment) ? (
+                  <ReviewCommentAttachmentCard key={attachment.id} attachment={attachment} onRemove={() => removeAttachment(attachment.id)} />
                 ) : (
-                  <FileAttachmentChip key={a.id} name={a.name} extension={a.extension} onRemove={() => removeAttachment(a.id)} />
+                  <FileAttachmentChip
+                    key={attachment.id}
+                    name={attachment.name}
+                    extension={attachment.extension}
+                    onRemove={() => removeAttachment(attachment.id)}
+                  />
                 ),
               )}
             </div>
@@ -260,6 +271,7 @@ export function ChatComposer({
             }}
             aria-label="Mensagem"
           />
+          {workspaceControl && <div style={{ marginTop: 4, marginBottom: 6 }}>{workspaceControl}</div>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, position: 'relative', flexWrap: 'wrap' }}>
             <AttachmentPicker disabled={disabled} onAttachmentsSelected={handleAttachmentsSelected} projectId={projectId} />
             <div style={{ flex: 1 }} />

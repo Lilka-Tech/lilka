@@ -1,15 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { TigRootService } from '@/server/lilka/tig/domain/services/tig-root.service';
-import { TigReadinessService } from '@/server/lilka/tig/domain/services/tig-readiness.service';
-import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
+import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { type GitWorkspaceInspection, GitWorkspaceKind, inspectGitWorkspace, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
+import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import { StepPreparationService } from '../services/step-preparation.service';
 import type { CreateTaskInput } from '../types/task.types';
@@ -35,12 +35,10 @@ export class CreateTaskUseCase {
     @InjectPinoLogger(CreateTaskUseCase.name)
     private readonly logger: PinoLogger,
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
-    private readonly tigRoots: TigRootService,
-    private readonly tigReadiness: TigReadinessService,
+    private readonly worktrees: WorktreeService,
   ) {}
 
   async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
-    if (data.projectId) await this.tigReadiness.assertReady();
     this.logger.debug(`input=${JSON.stringify({ type: data.type })}`);
     try {
       if (data.type === TaskType.AGENCY && data.agencyId) {
@@ -49,13 +47,33 @@ export class CreateTaskUseCase {
 
       const enriched = await this.enrichCreatePayload(data);
 
+      let provisionedSelection = enriched.workspaceSelection ?? null;
+      const taskId = enriched.newWorktreeBaseBranches ? randomUUID() : undefined;
+      if (enriched.newWorktreeBaseBranches && enriched.projectId && taskId) {
+        provisionedSelection = await this.worktrees.createManagedSelection({
+          projectId: enriched.projectId,
+          ownerKind: 'task',
+          ownerId: taskId,
+          baseBranches: enriched.newWorktreeBaseBranches,
+          fallback: enriched.workspaceSelection,
+        });
+      }
       const payload: CreateTaskInput = {
         ...enriched,
+        ...(taskId ? { id: taskId } : {}),
+        workspaceSelection: provisionedSelection,
         startStepId: enriched.startStepId ?? enriched.stepId,
       };
 
-      let task = await this.taskRepository.create(payload);
+      let task: TaskEntity | null;
+      try {
+        task = await this.taskRepository.create(payload);
+      } catch (error) {
+        if (taskId && provisionedSelection) await this.worktrees.removeManagedSelection(provisionedSelection);
+        throw error;
+      }
       if (!task) {
+        if (taskId && provisionedSelection) await this.worktrees.removeManagedSelection(provisionedSelection);
         this.logger.warn(`error=Failed to create task`);
         this.logger.debug(`completed`);
         return task;
@@ -91,8 +109,9 @@ export class CreateTaskUseCase {
     const parentTaskId = data.spawnedByTaskId ?? data.dependsOnTaskId;
     const parentTask = parentTaskId ? await this.taskRepository.findById(parentTaskId) : null;
     if (!next.projectId && parentTask?.projectId) next.projectId = parentTask.projectId;
-    if (!next.tigRootId && parentTask?.tigRootId) next.tigRootId = parentTask.tigRootId;
-    if (!next.tigRootId && next.projectId) next.tigRootId = (await this.tigRoots.getActiveRoot(next.projectId)).id;
+    if (!next.workspaceSelection && parentTask?.workspaceSelection) next.workspaceSelection = parentTask.workspaceSelection;
+    if (!next.workspaceSelection && next.projectId && !next.newWorktreeBaseBranches)
+      next.workspaceSelection = await this.worktrees.defaultSelection(next.projectId);
     const project = next.projectId ? await this.projects.findOne({ where: { id: next.projectId } }) : null;
     const projectIsHome = isHomeProjectPath(project?.localFolderPath);
     const projectHasLocalWorkspace = Boolean(project?.localFolderPath && !projectIsHome);
@@ -121,7 +140,6 @@ export class CreateTaskUseCase {
       if (parentTask) {
         next.workspaceStrategy = WorkspaceStrategy.INHERIT;
         next.worktreeBaseBranch = next.worktreeBaseBranch ?? parentTask.worktreeBaseBranch ?? undefined;
-        next.worktreeCompletionAction = next.worktreeCompletionAction ?? parentTask.worktreeCompletionAction ?? 'none';
         if (!next.context?.currentPath && parentTask.context?.currentPath) {
           next.context = { ...(next.context ?? {}), currentPath: parentTask.context.currentPath };
         }
@@ -139,7 +157,6 @@ export class CreateTaskUseCase {
 
     if (worktreeTemplate) {
       next.worktreeBaseBranch = next.worktreeBaseBranch ?? worktreeTemplate.worktreeBaseBranch ?? undefined;
-      next.worktreeCompletionAction = next.worktreeCompletionAction ?? worktreeTemplate.worktreeCompletionAction ?? 'none';
       if (!next.context?.currentPath && worktreeTemplate.context?.currentPath) {
         next.context = { ...(next.context ?? {}), currentPath: worktreeTemplate.context.currentPath };
       }

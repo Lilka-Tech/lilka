@@ -14,8 +14,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { makeCommentKey } from '@/client/lilka/features/chat/components/ChangesPanel';
-import { ChatComposer, type ChatComposerAttachment, isReviewCommentAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
+import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
 import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
 import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
@@ -139,14 +138,15 @@ export function CodeChatPanel({
     },
   );
   const allowedAgentIds = useMemo(() => (projectScope?.linkedAgents.length ? projectScope.linkedAgents.map((agent) => agent.id) : undefined), [projectScope]);
+  const { panelSizes, setPanelSize } = useWorkspaceChrome();
+  const cowork = useCoworkWorkspace();
+  const [input, setInput] = useState('');
   const promptFileCandidates = useRootPromptFileCandidates('code', {
     includeGitIgnoredFilter: false,
+    promptValue: input,
     projectRoot: projectRoot || undefined,
     projectRootRequired: !!projectScope,
   });
-  const { panelSizes, setPanelSize, showCoworkChangesTab } = useWorkspaceChrome();
-  const cowork = useCoworkWorkspace();
-  const [input, setInput] = useState('');
   const [localAttachments, setLocalAttachments] = useState<ChatComposerAttachment[]>([]);
   const composerAttachments = cowork?.draftAttachments ?? localAttachments;
   const setComposerAttachments = cowork?.setDraftAttachments ?? setLocalAttachments;
@@ -188,18 +188,6 @@ export function CodeChatPanel({
   useEffect(() => {
     cowork?.setResolvedConversationId(activeConversationId);
   }, [activeConversationId, cowork]);
-
-  const handleAttachmentOpen = useCallback(
-    (attachment: ChatComposerAttachment) => {
-      if (!isReviewCommentAttachment(attachment)) return;
-      if (!projectScope?.project.supportsConversationChanges) return;
-      if (attachment.scopeId) cowork?.setActiveScopeId(attachment.scopeId);
-      cowork?.setFocusedCommentKey(makeCommentKey(attachment));
-      cowork?.focusChangeFile(attachment.filePath);
-      showCoworkChangesTab();
-    },
-    [cowork, projectScope?.project.supportsConversationChanges, showCoworkChangesTab],
-  );
 
   // Load agents for the picker
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
@@ -257,9 +245,7 @@ export function CodeChatPanel({
     if (composeRequest.attachmentPath) {
       const path = composeRequest.attachmentPath;
       const name = path.split('/').pop() ?? 'arquivo';
-      updateComposerAttachments((prev) =>
-        prev.some((attachment) => !isReviewCommentAttachment(attachment) && attachment.path === path) ? prev : [...prev, toComposerAttachment(name, path)],
-      );
+      updateComposerAttachments((prev) => (prev.some((attachment) => attachment.path === path) ? prev : [...prev, toComposerAttachment(name, path)]));
     }
     const prompt = composeRequest.prompt;
     if (prompt) {
@@ -360,7 +346,7 @@ export function CodeChatPanel({
       const dropped = getFileContextDropResult(event.dataTransfer).attachments;
       if (dropped.length === 0) return;
       updateComposerAttachments((prev) => {
-        const paths = new Set(prev.filter((attachment) => !isReviewCommentAttachment(attachment)).map((attachment) => attachment.path));
+        const paths = new Set(prev.map((attachment) => attachment.path));
         const next = dropped.filter((attachment) => !paths.has(attachment.path)).map((attachment) => toComposerAttachment(attachment.name, attachment.path));
         return next.length > 0 ? [...prev, ...next] : prev;
       });
@@ -472,7 +458,6 @@ export function CodeChatPanel({
           onValueChange={setInput}
           attachments={composerAttachments}
           onAttachmentsChange={setComposerAttachments}
-          onAttachmentOpen={handleAttachmentOpen}
           onStreamingChange={handleStreamingChange}
           agents={agents}
           selectedAgentId={selectedAgentId}
@@ -523,7 +508,6 @@ interface ActiveAgentChatProps {
   onValueChange: (value: string) => void;
   attachments: ChatComposerAttachment[];
   onAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
-  onAttachmentOpen?: (attachment: ChatComposerAttachment) => void;
   onStreamingChange: (isStreaming: boolean) => void;
   agents: Array<{ id: string; name: string; description?: string | null; emoji?: string | null }>;
   selectedAgentId: string | null;
@@ -548,7 +532,6 @@ function ActiveAgentChat({
   onValueChange,
   attachments,
   onAttachmentsChange,
-  onAttachmentOpen,
   onStreamingChange,
   agents,
   selectedAgentId,
@@ -636,7 +619,6 @@ function ActiveAgentChat({
         onValueChange={onValueChange}
         attachments={attachments}
         onAttachmentsChange={onAttachmentsChange}
-        onAttachmentOpen={onAttachmentOpen}
         onSend={handleSend}
         disabled={isLoading || streaming !== null}
         placeholder="Descreva a tarefa. Enter envia."

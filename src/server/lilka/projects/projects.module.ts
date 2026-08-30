@@ -65,7 +65,6 @@ import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from './outbound/adapters/typ
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
 import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
-import { ProjectIntegrationPolicySeed } from './outbound/seed/project-integration-policy.seed';
 import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference.seed';
 
 @Module({
@@ -131,7 +130,6 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
     { provide: ProjectLinkContract, useClass: AgentProjectLinkAdapter },
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
     AssignOrphansToDefaultProjectSeed,
-    ProjectIntegrationPolicySeed,
     ProjectRtkPreferenceSeed,
     ProjectGitOriginsMigrationSeed,
   ],

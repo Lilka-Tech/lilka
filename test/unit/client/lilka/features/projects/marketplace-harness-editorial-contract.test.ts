@@ -41,7 +41,6 @@ describe('Marketplace and Harness editorial UI contract', () => {
     const styles = read('src/client/lilka/features/projects/harness/HarnessEditorial.module.css');
     const agents = read('src/client/lilka/features/projects/harness/sections/HarnessAgentsContent.tsx');
     const memories = read('src/client/lilka/features/projects/harness/sections/HarnessMemoriesContent.tsx');
-    const workspaces = read('src/client/lilka/features/projects/harness/sections/HarnessWorkspacesContent.tsx');
     const shell = read('src/client/lilka/features/projects/harness/HarnessContentShell.tsx');
     const workshop = read('src/client/lilka/features/workshop/WorkshopExplorer.tsx');
 
@@ -52,14 +51,12 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(layout).toContain('<Route path="overview" element={<Navigate to="../resources/sharing" replace />} />');
     expect(types).not.toContain("label: 'Visão geral'");
     expect(types).not.toContain("category: 'overview'");
-    expect(types).toContain("label: 'TIG Roots'");
+    expect(types).not.toContain("label: 'TIG Roots'");
     expect(styles).toContain('background: var(--lk-bg);');
     expect(styles).not.toContain('var(--lk-bg) 96%, var(--lk-accent)');
     expect(styles).toContain('.sectionItem:focus-visible');
     expect(agents).not.toContain('integrado automaticamente após o período de inatividade');
-    expect(memories).toContain("title=\"Nenhuma memória neste projeto\"");
-    expect(workspaces).toContain("statusLabels[root.status]");
-    expect(workspaces).toContain("new Intl.DateTimeFormat('pt-BR'");
+    expect(memories).toContain('title="Nenhuma memória neste projeto"');
     expect(layout).toContain('onResourceTypeChange={handleResourceTypeChange}');
     expect(shell).toContain('mobileSectionSelect');
     expect(shell).toContain('sectionOptions.find');

@@ -1,6 +1,5 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
-import { type AgentChangeDecoration, useAgentChangeDecorations } from '@client/lilka/features/code/hooks/useAgentChangeDecorations';
 import {
   DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS,
   type FileNode,
@@ -19,15 +18,6 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
-import { AgentChangeStatusBadge } from '@/client/lilka/features/code/components/molecules/AgentChangeStatusBadge/AgentChangeStatusBadge';
-import type { ProjectFileOverlayEntry } from '@/client/lilka/features/code/utils/projectFileOverlay';
-import {
-  mergeOverlayIntoFileTree,
-  normalizedPathFromAbsolute,
-  overlayEntriesForNormalizedPath,
-  overlayEntryToOpenTarget,
-  resolveOpenTarget,
-} from '@/client/lilka/features/code/utils/projectFileOverlay';
 import {
   joinWorkspacePath,
   useWorkspaceFileActions,
@@ -38,7 +28,6 @@ import {
 } from '@/client/lilka/features/workspace-files';
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { trpcClient } from '@/client/lilka/service';
-import type { FileChangeEntry } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 const asideStyle: CSSProperties = {
@@ -65,22 +54,10 @@ const TREE_ROW_MAX_INDENT_DEPTH = 14;
 const TREE_FILE_ICON_OFFSET = 14;
 const TREE_ROW_MIN_HEIGHT = 22;
 
-export type AgentChangeSelectPayload = {
-  path: string;
-  scopeId?: string;
-};
-
 interface CodeExplorerProps {
   refreshToken?: number;
   workspaceVersion?: number;
   changedPaths?: string[];
-  agentChanges?: FileChangeEntry[];
-  overlayEntries?: ProjectFileOverlayEntry[];
-  conflictPaths?: Set<string>;
-  activeScopeId?: string | null;
-  onRegisterFileBinding?: (target: ReturnType<typeof resolveOpenTarget>) => void;
-  onFocusChangeFile?: (normalizedPath: string) => void;
-  onAgentChangeSelect?: (payload: AgentChangeSelectPayload) => void;
 }
 
 interface CodeGitStatusSnapshot {
@@ -140,49 +117,6 @@ function collectKnownAbsolutePaths(nodes: FileNode[]): Set<string> {
   return paths;
 }
 
-function AgentChangeTrailing({ decoration, onSelect }: { decoration: AgentChangeDecoration | null; onSelect?: (payload: AgentChangeSelectPayload) => void }) {
-  if (!decoration) return null;
-  const title = decoration.conflict
-    ? 'Conflito: múltiplos chats alteraram este arquivo'
-    : decoration.worktreeOnly
-      ? 'Alteração pendente no workspace do agente'
-      : 'Ver alteração do agente';
-  return (
-    <span
-      role="button"
-      tabIndex={0}
-      title={title}
-      aria-label={title}
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onSelect?.({ path: decoration.changePath, scopeId: decoration.scopeId });
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        event.stopPropagation();
-        onSelect?.({ path: decoration.changePath, scopeId: decoration.scopeId });
-      }}
-      style={{
-        marginLeft: 'auto',
-        paddingLeft: 6,
-        paddingRight: 2,
-        flexShrink: 0,
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 3,
-        border: 'none',
-        background: 'transparent',
-        cursor: 'pointer',
-      }}
-    >
-      {decoration.conflict ? <Icon name="Zap" size="sm" style={{ width: 10, height: 10, color: 'var(--lk-warning)', flexShrink: 0 }} /> : null}
-      <AgentChangeStatusBadge status={decoration.status} compact />
-    </span>
-  );
-}
-
 function startFileDrag(event: DragEvent<HTMLElement>, node: FileNode): void {
   event.dataTransfer.effectAllowed = 'copy';
   event.dataTransfer.setData(LILKA_FILE_CONTEXT_MIME, JSON.stringify({ path: node.path, name: node.name }));
@@ -200,29 +134,14 @@ interface FileRowProps {
   fileIconFor: (name: string, isDirectory: boolean, isExpanded?: boolean) => IconName;
   resolvedIconForPath: (path: string) => ResolvedIcon | undefined;
   statusForPath: (path: string, isDirectory: boolean) => GitTreeStatus | null;
-  agentDecorationForPath: (path: string) => AgentChangeDecoration | null;
-  onAgentChangeSelect?: (payload: AgentChangeSelectPayload) => void;
   onOpen: (path: string) => void;
   onToggle: (path: string) => void;
   onContextMenu: (node: FileNode, event: MouseEvent<HTMLElement>) => void;
 }
 
-function FileRow({
-  node,
-  depth,
-  activePath,
-  fileIconFor,
-  resolvedIconForPath,
-  statusForPath,
-  agentDecorationForPath,
-  onAgentChangeSelect,
-  onOpen,
-  onToggle,
-  onContextMenu,
-}: FileRowProps) {
+function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, statusForPath, onOpen, onToggle, onContextMenu }: FileRowProps) {
   const pad = treeRowPaddingLeft(depth);
   const gitStatus = statusForPath(node.path, node.isDirectory);
-  const agentDecoration = agentDecorationForPath(node.path);
 
   if (node.isDirectory) {
     const accent = isSpecsNode(node);
@@ -290,7 +209,6 @@ function FileRow({
             {node.name}
           </span>
           <GitStatusTrailing status={gitStatus} />
-          <AgentChangeTrailing decoration={agentDecoration} onSelect={onAgentChangeSelect} />
         </button>
         {children.map((child) => (
           <FileRow
@@ -301,8 +219,6 @@ function FileRow({
             fileIconFor={fileIconFor}
             resolvedIconForPath={resolvedIconForPath}
             statusForPath={statusForPath}
-            agentDecorationForPath={agentDecorationForPath}
-            onAgentChangeSelect={onAgentChangeSelect}
             onOpen={onOpen}
             onToggle={onToggle}
             onContextMenu={onContextMenu}
@@ -314,7 +230,6 @@ function FileRow({
 
   const active = activePath === node.path;
   const ai = isAiSpecFile(node);
-  const hasConflict = Boolean(agentDecoration?.conflict);
   const rowColor = gitStatus?.kind === 'deleted' || gitStatus?.kind === 'ignored' ? 'var(--lk-fg-4)' : active ? 'var(--lk-fg)' : 'var(--lk-fg-2)';
   return (
     <button
@@ -331,8 +246,7 @@ function FileRow({
         padding: `1px 4px 1px ${treeRowPaddingLeft(depth, TREE_FILE_ICON_OFFSET)}px`,
         boxSizing: 'border-box',
         border: 0,
-        background: active ? 'var(--lk-panel)' : hasConflict ? 'color-mix(in oklab, var(--lk-warning) 10%, transparent)' : 'transparent',
-        boxShadow: hasConflict ? 'inset 2px 0 0 var(--lk-warning)' : undefined,
+        background: active ? 'var(--lk-panel)' : 'transparent',
         borderRadius: 4,
         cursor: 'pointer',
         color: rowColor,
@@ -366,7 +280,6 @@ function FileRow({
       </span>
       {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 9, height: 9, flexShrink: 0 }} />}
       <GitStatusTrailing status={gitStatus} />
-      <AgentChangeTrailing decoration={agentDecoration} onSelect={onAgentChangeSelect} />
     </button>
   );
 }
@@ -392,18 +305,7 @@ function collectVisibleIconTargets(nodes: FileNode[], gitRoot: string): FileSyst
 
 const CODE_GIT_REFRESH_EVENT = 'lilka:code:refresh-git';
 
-export function CodeExplorer({
-  refreshToken = 0,
-  workspaceVersion = 0,
-  changedPaths,
-  agentChanges = [],
-  overlayEntries = [],
-  conflictPaths = new Set<string>(),
-  activeScopeId = null,
-  onRegisterFileBinding,
-  onFocusChangeFile,
-  onAgentChangeSelect,
-}: CodeExplorerProps) {
+export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths }: CodeExplorerProps) {
   const { projectRoot, configuredProjectRoot, workspaceBoundaryRoot, projectRootStatus } = useProject();
   const { openFile, closeFile, openFiles, activeFilePath } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
@@ -484,8 +386,7 @@ export function CodeExplorer({
   );
   const { isGitIgnoredPath, statusForPath: rawStatusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, gitVisibilityOptions);
 
-  const mergedTree = useMemo(() => (projectRoot ? mergeOverlayIntoFileTree(tree, overlayEntries, projectRoot) : tree), [overlayEntries, projectRoot, tree]);
-  const visibleRootNodesRaw = useMemo(() => sortCodeExplorerNodes(mergedTree), [mergedTree]);
+  const visibleRootNodesRaw = useMemo(() => sortCodeExplorerNodes(tree), [tree]);
   const visibleRootNodes = useMemo(
     () => filterCodeExplorerProtectedNodes(visibleRootNodesRaw, visibilityOptions, isGitIgnoredPath),
     [isGitIgnoredPath, visibilityOptions, visibleRootNodesRaw],
@@ -501,36 +402,11 @@ export function CodeExplorer({
     },
     [knownAbsolutePaths, rawStatusForPath],
   );
-  const { decorationForAbsolutePath } = useAgentChangeDecorations(agentChanges, projectRoot, knownAbsolutePaths, overlayEntries, conflictPaths);
   const iconTargets = useMemo(() => collectVisibleIconTargets(visibleRootNodes, gitRoot), [gitRoot, visibleRootNodes]);
   const resolvedIcons = useResolvedFileSystemIcons('code', iconTargets);
   const resolvedIconForPath = useCallback((path: string) => resolvedIcons.get(path), [resolvedIcons]);
 
-  const handleOpenFile = useCallback(
-    (path: string) => {
-      const normalizedPath = projectRoot ? normalizedPathFromAbsolute(path, projectRoot) : path;
-      const pathEntries = overlayEntriesForNormalizedPath(overlayEntries, normalizedPath);
-      const isConflict = conflictPaths?.has(normalizedPath) ?? false;
-
-      if (isConflict && projectRoot) {
-        const entry = pathEntries[0];
-        if (entry) onRegisterFileBinding?.(overlayEntryToOpenTarget(entry));
-        onFocusChangeFile?.(normalizedPath);
-        openFile(entry?.displayAbsolutePath ?? path);
-        return;
-      }
-
-      const target = projectRoot ? resolveOpenTarget(path, projectRoot, overlayEntries, activeScopeId) : null;
-      if (target) {
-        onRegisterFileBinding?.(target);
-        onFocusChangeFile?.(target.normalizedPath);
-        openFile(target.displayAbsolutePath);
-        return;
-      }
-      openFile(path);
-    },
-    [activeScopeId, conflictPaths, onFocusChangeFile, onRegisterFileBinding, openFile, overlayEntries, projectRoot],
-  );
+  const handleOpenFile = useCallback((path: string) => openFile(path), [openFile]);
 
   const fileActions = useWorkspaceFileActions({
     projectRoot: workspaceBoundaryRoot,
@@ -710,8 +586,6 @@ export function CodeExplorer({
               fileIconFor={fileIconFor}
               resolvedIconForPath={resolvedIconForPath}
               statusForPath={statusForPath}
-              agentDecorationForPath={decorationForAbsolutePath}
-              onAgentChangeSelect={onAgentChangeSelect}
               onOpen={handleOpenFile}
               onToggle={handleToggle}
               onContextMenu={openNodeContextMenu}

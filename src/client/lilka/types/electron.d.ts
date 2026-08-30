@@ -21,6 +21,15 @@ export interface BrowserCookieImportRequest {
   partition?: string;
 }
 
+export type AutoUpdateStatus = 'unavailable' | 'idle' | 'checking' | 'downloading' | 'ready' | 'error';
+
+export interface AutoUpdateState {
+  status: AutoUpdateStatus;
+  version?: string;
+  percent?: number;
+  message?: string;
+}
+
 export interface ElectronAPI {
   platform: NodeJS.Platform;
   appVersion: string;
@@ -33,6 +42,9 @@ export interface ElectronAPI {
   setPendingDesktopCaptureSource?: (sourceId: string | null) => Promise<void>;
   injectCookies?: (input: BrowserCookieImportRequest) => Promise<{ success: boolean }>;
   captureWebview?: (webContentsId: number) => Promise<string>;
+  getAutoUpdateState?: () => Promise<AutoUpdateState>;
+  onAutoUpdateState?: (listener: (state: AutoUpdateState) => void) => () => void;
+  restartToUpdate?: () => Promise<boolean>;
 }
 
 declare global {

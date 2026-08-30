@@ -32,17 +32,20 @@ export class PrepareConversationContextUseCase {
     conversationId: UUID;
     strategy: AgentContextStrategy;
     history: MessageEntity[];
+    durableHistory?: MessageEntity[];
     currentPrompt: ParsedUserPrompt[];
-    model: ModelEntity;
+    backend?: 'model' | 'acp';
+    model?: ModelEntity;
     contextOverhead?: string[];
-  }): Promise<{ history: MessageEntity[]; conversationContext?: string }> {
-    this.logger.info(`Preparing conversation context: ${JSON.stringify({ conversationId: input.conversationId, strategy: input.strategy })}`);
+  }): Promise<{ history: MessageEntity[]; conversationContext?: string; checkpoint?: ContextCheckpointEntity; checkpointCreated?: boolean }> {
+    const backend = input.backend ?? 'model';
+    this.logger.info(`Preparing conversation context: ${JSON.stringify({ conversationId: input.conversationId, strategy: input.strategy, backend })}`);
 
     if (input.strategy === AgentContextStrategy.COMPACTION) {
       return this.prepareCompactionContext(input);
     }
 
-    const window = this.historyWindow.boundWithExclusions(input);
+    const window = backend === 'acp' ? this.historyWindow.boundByCount(input.history) : this.historyWindow.boundWithExclusions(this.requireModel(input));
     await this.messagesRepository.markMessagesExcludedFromContext(
       window.excluded.map((message) => message.id),
       AgentContextStrategy.SLIDING_WINDOW,
@@ -57,16 +60,35 @@ export class PrepareConversationContextUseCase {
   private async prepareCompactionContext(input: {
     conversationId: UUID;
     history: MessageEntity[];
+    durableHistory?: MessageEntity[];
     currentPrompt: ParsedUserPrompt[];
-    model: ModelEntity;
+    backend?: 'model' | 'acp';
+    model?: ModelEntity;
     contextOverhead?: string[];
-  }): Promise<{ history: MessageEntity[]; conversationContext?: string }> {
-    const activeCheckpoint = await this.checkpoints.findActive('conversation', input.conversationId);
-    const window = this.historyWindow.boundWithExclusions({
-      ...input,
-      contextOverhead: [...(input.contextOverhead ?? []), activeCheckpoint?.summary ?? '', this.summaryReserve()],
-    });
-    const checkpoint = await this.updateCompaction(input.conversationId, activeCheckpoint, window.excluded, input.model);
+  }): Promise<{ history: MessageEntity[]; conversationContext?: string; checkpoint?: ContextCheckpointEntity; checkpointCreated?: boolean }> {
+    const storedActiveCheckpoint = await this.checkpoints.findActive('conversation', input.conversationId);
+    const supersededIds = new Set(
+      (input.durableHistory ?? [])
+        .filter((message) => Boolean(message.supersededAt) || message.contextExclusionReason === 'superseded_by_revision')
+        .map((message) => message.id),
+    );
+    const activeCheckpoint = storedActiveCheckpoint?.sourceReferences?.some(
+      (reference) => reference.startsWith('message:') && supersededIds.has(reference.slice('message:'.length) as UUID),
+    )
+      ? null
+      : storedActiveCheckpoint;
+    const backend = input.backend ?? 'model';
+    const canonicalHistory = activeCheckpoint
+      ? input.history
+      : (input.durableHistory ?? input.history).filter((message) => !message.supersededAt && message.contextExclusionReason !== 'superseded_by_revision');
+    const window =
+      backend === 'acp'
+        ? this.historyWindow.boundByCount(canonicalHistory)
+        : this.historyWindow.boundWithExclusions({
+            ...this.requireModel({ ...input, history: canonicalHistory }),
+            contextOverhead: [...(input.contextOverhead ?? []), activeCheckpoint?.summary ?? '', this.summaryReserve()],
+          });
+    const checkpoint = await this.updateCompaction(input.conversationId, activeCheckpoint, window.excluded, backend, input.model);
 
     await this.messagesRepository.markMessagesExcludedFromContext(
       window.excluded.map((message) => message.id),
@@ -85,6 +107,8 @@ export class PrepareConversationContextUseCase {
     return {
       history: window.history,
       conversationContext: checkpoint?.summary ? this.formatConversationContext(checkpoint.summary) : undefined,
+      checkpoint: checkpoint ?? undefined,
+      checkpointCreated: Boolean(checkpoint && checkpoint.id !== activeCheckpoint?.id),
     };
   }
 
@@ -92,15 +116,18 @@ export class PrepareConversationContextUseCase {
     conversationId: UUID,
     activeCheckpoint: ContextCheckpointEntity | null,
     excluded: MessageEntity[],
-    model: ModelEntity,
+    backend: 'model' | 'acp',
+    model?: ModelEntity,
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
 
     let agentModel: LanguageModel | null = null;
-    try {
-      agentModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
-    } catch (error) {
-      this.logger.warn(`Failed to resolve agent model for compaction, falling back to Memory Manager: ${error}`);
+    if (backend === 'model' && model) {
+      try {
+        agentModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+      } catch (error) {
+        this.logger.warn(`Failed to resolve agent model for compaction, falling back to Memory Manager: ${error}`);
+      }
     }
 
     return this.compactionService.compact({
@@ -109,10 +136,11 @@ export class PrepareConversationContextUseCase {
       messages: excluded,
       agentModel,
       modelMetadata: {
-        modelId: model.id,
-        modelName: model.name,
-        provider: model.provider?.name ?? null,
-        contextWindow: model.contextWindow ?? null,
+        backend,
+        modelId: model?.id ?? null,
+        modelName: model?.name ?? null,
+        provider: model?.provider?.name ?? 'ACP',
+        contextWindow: model?.contextWindow ?? null,
       },
     });
   }
@@ -139,5 +167,10 @@ export class PrepareConversationContextUseCase {
 
   private summaryReserve(): string {
     return 'x'.repeat(COMPACTION_SUMMARY_RESERVE_TOKENS * 4);
+  }
+
+  private requireModel<T extends { model?: ModelEntity }>(input: T): Omit<T, 'model'> & { model: ModelEntity } {
+    if (!input.model) throw new Error('MODEL_CONTEXT_WINDOW_REQUIRED');
+    return input as Omit<T, 'model'> & { model: ModelEntity };
   }
 }

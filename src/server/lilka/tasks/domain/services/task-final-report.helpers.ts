@@ -23,7 +23,6 @@ export type GenerateFinalReportInput = {
 
 export function buildTaskFinalReportFallback(input: GenerateFinalReportInput): string {
   const { task, worktreeInfo, terminalStatus, gitState, executionOutput } = input;
-  const completionAction = task.worktreeCompletionAction ?? 'none';
   const steps = (task.stepExecutions ?? [])
     .filter((record) => record.status === 'completed' || record.status === 'failed')
     .map((record) => `- **${record.stepName}** (${record.status})`)
@@ -35,8 +34,7 @@ export function buildTaskFinalReportFallback(input: GenerateFinalReportInput): s
     '## Resumo',
     `- Task \`${task.id}\` finalizou com status **${terminalStatus}**.`,
     `- Branch de trabalho: \`${worktreeInfo.branch}\` (base: \`${worktreeInfo.baseBranch}\`).`,
-    `- Checkpoint TIG: \`${gitState.headSha}\`${gitState.committed ? ' (conteúdo alterado)' : ' (sem mudanças pendentes)'}.`,
-    `- Ação pós-execução configurada: \`${completionAction}\`.`,
+    `- Estado Git: \`${gitState.headSha}\`${gitState.committed ? ' (conteúdo alterado)' : ' (sem mudanças pendentes)'}.`,
     '',
     '## Alterações no repositório',
     `- Repositório: \`${worktreeInfo.repoPath}\``,
@@ -49,10 +47,6 @@ export function buildTaskFinalReportFallback(input: GenerateFinalReportInput): s
     steps || '(nenhum passo registrado)',
     '',
     '## Próximos passos',
-    completionAction === 'merge_local'
-      ? 'As alterações foram mescladas localmente na branch base.'
-      : completionAction === 'open_pr'
-        ? 'Abra ou revise o Pull Request a partir da branch de trabalho, se ainda não foi criado automaticamente.'
-        : `As alterações permanecem na branch \`${worktreeInfo.branch}\`; o worktree local foi removido ao final da execução.`,
+    `As alterações permanecem no checkout/worktree \`${worktreeInfo.path}\`. Concluir a task não integra, remove ou modifica esse workspace.`,
   ].join('\n');
 }

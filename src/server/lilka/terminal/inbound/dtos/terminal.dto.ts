@@ -5,7 +5,6 @@ export const CreateTerminalInput = z.object({
   cols: z.number().int().min(1).default(80),
   rows: z.number().int().min(1).default(24),
   projectId: z.string().uuid(),
-  tigRootId: z.string().min(1).optional(),
   initialRelativePath: z.string().trim().optional(),
 });
 
@@ -33,7 +32,6 @@ export const TerminalSessionResponseSchema = z.object({
   cwd: z.string(),
   createdAt: z.date(),
   projectId: z.string().nullable().optional(),
-  tigRootId: z.string().nullable().optional(),
   scopeId: z.string().nullable().optional(),
   workspacePath: z.string().nullable().optional(),
   integrationStatus: z.enum(['active', 'integrated', 'conflicted', 'failed']).optional(),

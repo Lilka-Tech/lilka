@@ -7,6 +7,7 @@ import { PassThrough } from 'node:stream';
 import { AcpStreamAdapter, createSandboxedTerminalCommand } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
@@ -201,9 +202,6 @@ describe('AcpStreamAdapter', () => {
       workspaceDispatcher,
       { assertExecutableAllowed: () => undefined } as any,
       createPinoLoggerMock() as any,
-      {} as any,
-      {} as any,
-      { resolve: () => null } as any,
       { get: () => ({ findById: async () => ({ useRtk: true }) }) } as any,
     );
     const agent = createAgent({
@@ -587,6 +585,33 @@ describe('AcpStreamAdapter', () => {
     expect(text).toContain('[Memory context]\nUser prefers metric units.');
     expect(text.indexOf('[System instructions]')).toBeLessThan(text.indexOf('[Memory context]'));
     expect(text.indexOf('[Memory context]')).toBeLessThan(text.indexOf('user: go'));
+  });
+
+  it('sends the conversation checkpoint to ACP before the retained history', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const adapter = new AcpStreamAdapter(
+      createProcessManager(process),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      { assertExecutableAllowed: () => undefined } as any,
+      createPinoLoggerMock() as any,
+    );
+    const agent = createAgent({ systemPrompt: 'Continue the task.' });
+
+    await drain(
+      adapter.generateStream({
+        agent,
+        history: [{ role: MessageRole.ASSISTANT, content: 'retained answer' } as any],
+        userPrompt: 'go',
+        conversationContext: '# Resumo compactado da conversa\n\nimportant handoff',
+      }),
+    );
+
+    const promptRequest = received.find((message) => message.method === 'session/prompt');
+    const text = promptRequest.params.prompt[0].text as string;
+    expect(text).toContain('[Conversation checkpoint]\n# Resumo compactado da conversa');
+    expect(text.indexOf('[Conversation checkpoint]')).toBeLessThan(text.indexOf('assistant: retained answer'));
+    expect(text.indexOf('assistant: retained answer')).toBeLessThan(text.indexOf('user: go'));
   });
 
   it('maps agent_thought and agent_message session updates to separate stream chunk types', async () => {

@@ -29,7 +29,7 @@ describe('Messages DTOs', () => {
     expect(result.success).toBe(true);
   });
 
-  it('accepts a structured review comment without duplicating it into prompt text', () => {
+  it('rejects legacy structured review comments', () => {
     const result = ConversationStreamInputSchema.safeParse({
       conversationId: '550e8400-e29b-41d4-a716-446655440000',
       agentId: '550e8400-e29b-41d4-a716-446655440001',
@@ -49,6 +49,6 @@ describe('Messages DTOs', () => {
       ],
     });
 
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
   });
 });

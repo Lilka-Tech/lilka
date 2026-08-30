@@ -1,7 +1,7 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import type { AssistantGenerationResult, MessageStreamChunk, ParsedUserPrompt, ToolSetBuildOptions, WorkspaceContext } from '@/server/shared/types/message-generation.type';
+import type { AssistantGenerationResult, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
 
 export abstract class AiContract {
@@ -20,7 +20,6 @@ export abstract class AiContract {
       taskId: string;
       stepId: string | null;
       agencyId: string | null;
-      tigRootId?: string | null;
       terminalStep?: boolean;
       canExitSubagency?: boolean;
       finalStepId?: string | null;
@@ -54,7 +53,6 @@ export abstract class AiContract {
     abortSignal?: AbortSignal;
     /** Stable journal identity allocated by the caller for this backend attempt. */
     modelCallId?: string;
-    tigGitContext?: ToolSetBuildOptions['tigGitContext'];
     /** Includes the stable modelCallId used by request, streamed parts, fallback and response lifecycle. */
     onContextReady?: (context: Record<string, unknown> & { modelCallId?: string }) => Promise<void> | void;
     onStreamPart?: (

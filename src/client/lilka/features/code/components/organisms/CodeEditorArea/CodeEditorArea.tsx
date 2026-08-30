@@ -4,14 +4,8 @@ import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboar
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
-import { CoworkChangeDiffViewer } from '@/client/lilka/features/code/components/organisms/CoworkChangeDiffViewer';
-import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
 import { isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
-import { useCoworkChangeReview } from '@/client/lilka/features/code/hooks/useCoworkChangeReview';
-import { useEditorScopeBinding } from '@/client/lilka/features/code/hooks/useEditorScopeBinding';
-import { useProjectFileOverlay } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
-import { normalizedPathFromAbsolute, resolveOpenTarget } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { filesystemContent } from '../../../documents/filesystemContent';
@@ -93,49 +87,8 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     setActiveTab,
   } = useEditorTabs();
   const { projectRoot, projectId, workspaceBoundaryRoot, isProjectScoped } = useProject();
-  const cowork = useCoworkWorkspace();
-  const overlayQuery = useProjectFileOverlay(cowork?.projectScope.projectId ?? null, projectRoot, Boolean(cowork));
-  const changeReview = useCoworkChangeReview(overlayQuery.pendingScopes);
-  const { ioPath } = useEditorScopeBinding(activeFilePath, projectRoot, overlayQuery.overlayEntries);
-
-  const activeNormalizedPath = useMemo(() => {
-    if (!activeFilePath || !projectRoot) return null;
-    return normalizedPathFromAbsolute(activeFilePath, projectRoot);
-  }, [activeFilePath, projectRoot]);
-
-  const activeChangeConflict = useMemo(() => {
-    if (!activeNormalizedPath) return null;
-    return overlayQuery.conflicts.find((conflict) => conflict.normalizedPath === activeNormalizedPath) ?? null;
-  }, [activeNormalizedPath, overlayQuery.conflicts]);
-
-  const activeOverlayEntries = useMemo(() => {
-    if (!activeNormalizedPath && !activeFilePath) return [];
-    return overlayQuery.overlayEntries.filter(
-      (entry) => (activeNormalizedPath && entry.normalizedPath === activeNormalizedPath) || (activeFilePath && entry.displayAbsolutePath === activeFilePath),
-    );
-  }, [activeFilePath, activeNormalizedPath, overlayQuery.overlayEntries]);
-
-  const showChangeDiff = Boolean(cowork && activeNormalizedPath && (activeOverlayEntries.length > 0 || activeChangeConflict));
-
-  useEffect(() => {
-    if (!cowork || !activeNormalizedPath || activeOverlayEntries.length === 0) return;
-    if (cowork.focusedFilePath !== activeNormalizedPath) {
-      cowork.focusChangeFile(activeNormalizedPath);
-    }
-  }, [activeNormalizedPath, activeOverlayEntries.length, cowork]);
-  const resolveFilesystemPath = useCallback(
-    (displayPath: string): string => {
-      if (displayPath === activeFilePath && ioPath) return ioPath;
-      const fromBinding = cowork?.fileBindings.get(displayPath);
-      if (fromBinding) return fromBinding.worktreeAbsolutePath;
-      if (projectRoot) {
-        const target = resolveOpenTarget(displayPath, projectRoot, overlayQuery.overlayEntries, cowork?.activeScopeId ?? undefined);
-        if (target) return target.worktreeAbsolutePath;
-      }
-      return displayPath;
-    },
-    [activeFilePath, cowork?.activeScopeId, cowork?.fileBindings, ioPath, overlayQuery.overlayEntries, projectRoot],
-  );
+  const showChangeDiff = false;
+  const resolveFilesystemPath = useCallback((displayPath: string): string => displayPath, []);
   const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
   const [htmlBrowserPaths, setHtmlBrowserPaths] = useState<Set<string>>(() => new Set());
   const [largeTextFile, setLargeTextFile] = useState<LargeTextFile | null>(null);
@@ -709,24 +662,6 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
         <div style={{ flex: 1 }} />
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
-        {showChangeDiff && activeNormalizedPath && cowork ? (
-          <CoworkChangeDiffViewer
-            normalizedPath={activeNormalizedPath}
-            projectRoot={projectRoot}
-            workspaceBoundaryRoot={workspaceBoundaryRoot ?? projectRoot}
-            conflict={activeChangeConflict}
-            pathEntries={activeOverlayEntries}
-            pendingScopes={overlayQuery.pendingScopes}
-            activeScopeId={cowork.activeScopeId}
-            focusedCommentKey={cowork.focusedCommentKey}
-            comments={changeReview.comments}
-            commentsEnabledForScope={changeReview.commentsEnabledForScope}
-            onAddComment={changeReview.handleAddComment}
-            onRemoveComment={changeReview.handleRemoveComment}
-            onAdoptWorkspaceFile={changeReview.handleAdoptWorkspaceFile}
-            isAdoptingWorkspaceFile={changeReview.isAdoptingWorkspaceFile}
-          />
-        ) : null}
         <div
           ref={containerRef}
           style={{

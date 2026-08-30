@@ -1,5 +1,5 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
-import { type CSSProperties, useMemo } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useMemo } from 'react';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg, type AgentMsgPart, type AgentMsgProps, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
@@ -7,9 +7,9 @@ import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
-import { trpc } from '@/client/lilka/service';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
-import type { ConversationMessageContentPart, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 
 export interface MessagesListProps {
   conversation: ConversationResponse;
@@ -110,60 +110,8 @@ const attachmentChipStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
-type ReviewPart = Extract<ConversationMessageContentPart, { type: 'review-comment' }>;
-type IntegrationPart = Extract<ConversationMessageContentPart, { type: 'workspace-integration' }>;
-
-export function semanticMessageParts(content: ConversationResponse['messages'][number]['content']): {
-  visibleContent: ConversationResponse['messages'][number]['content'];
-  reviews: ReviewPart[];
-  integrations: IntegrationPart[];
-} {
-  if (typeof content === 'string') return { visibleContent: content, reviews: [], integrations: [] };
-  return {
-    visibleContent: content.filter((part) => part.type === 'text' || part.type === 'file' || part.type === 'image'),
-    reviews: content.filter((part): part is ReviewPart => part.type === 'review-comment'),
-    integrations: content.filter((part): part is IntegrationPart => part.type === 'workspace-integration'),
-  };
-}
-
-function ReviewCommentChip({ review }: { review: ReviewPart }) {
-  return (
-    <details style={{ ...attachmentChipStyle, display: 'block', borderRadius: 8, whiteSpace: 'normal' }}>
-      <summary style={{ cursor: 'pointer', listStyle: 'none' }}>
-        💬 {review.repositoryRelativePath ? `${review.repositoryRelativePath}/` : ''}
-        {review.filePath}:{review.line} · {review.comment}
-      </summary>
-      <pre style={{ margin: '8px 0 0', maxWidth: 520, overflowX: 'auto', whiteSpace: 'pre-wrap', fontSize: 10 }}>{review.hunk}</pre>
-    </details>
-  );
-}
-
-function IntegrationEvent({ event }: { event: IntegrationPart }) {
-  return (
-    <details
-      style={{
-        alignSelf: 'center',
-        width: 'min(100%, 620px)',
-        padding: '8px 10px',
-        border: '1px solid var(--lk-border)',
-        borderRadius: 8,
-        background: 'var(--lk-bg-2)',
-        color: 'var(--lk-fg-2)',
-        fontSize: 11,
-      }}
-    >
-      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-        ✓ {event.title} · {event.commitSha.slice(0, 8)} · {event.changedFiles.length} arquivo(s)
-      </summary>
-      <div style={{ marginTop: 8, display: 'grid', gap: 4, fontFamily: 'var(--lk-ff-mono)', fontSize: 10 }}>
-        <span>Checkpoint: {event.checkpointSha.slice(0, 12)}</span>
-        <span>Revisão: {event.revisionId}</span>
-        {event.changedFiles.map((file) => (
-          <span key={file}>• {file}</span>
-        ))}
-      </div>
-    </details>
-  );
+export function semanticMessageContent(content: ConversationResponse['messages'][number]['content']) {
+  return content;
 }
 
 /**
@@ -221,6 +169,41 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
 
   const hasVisibleMessages = conversation.messages.some((message) => message.role === 'user' || message.role === 'assistant');
   const lastAssistantIndex = conversation.messages.findLastIndex((message) => message.role === 'assistant');
+  const contextCheckpoints = useMemo(() => {
+    const merged = new Map<string, ConversationContextCheckpoint>();
+    for (const checkpoint of conversation.contextCheckpoints ?? []) {
+      merged.set(checkpoint.id, { ...checkpoint, createdAt: new Date(checkpoint.createdAt).toISOString() });
+    }
+    for (const checkpoint of streaming?.contextCheckpoints ?? []) merged.set(checkpoint.id, checkpoint);
+    return [...merged.values()].sort((left, right) => left.version - right.version);
+  }, [conversation.contextCheckpoints, streaming?.contextCheckpoints]);
+  const checkpointsByAnchor = useMemo(() => {
+    const result = new Map<string, ConversationContextCheckpoint[]>();
+    for (const checkpoint of contextCheckpoints) {
+      if (!checkpoint.coveredUntilMessageId) continue;
+      const existing = result.get(checkpoint.coveredUntilMessageId) ?? [];
+      existing.push(checkpoint);
+      result.set(checkpoint.coveredUntilMessageId, existing);
+    }
+    return result;
+  }, [contextCheckpoints]);
+  const unanchoredCheckpoints = contextCheckpoints.filter(
+    (checkpoint) => !checkpoint.coveredUntilMessageId || !conversation.messages.some((message) => message.id === checkpoint.coveredUntilMessageId),
+  );
+  const degradedBeforeMessage = useMemo(() => {
+    const result = new Map<string, ConversationContextCheckpoint[]>();
+    for (const checkpoint of unanchoredCheckpoints) {
+      const nextMessage = conversation.messages.find((message) => new Date(message.createdAt).getTime() > new Date(checkpoint.createdAt).getTime());
+      if (!nextMessage) continue;
+      const existing = result.get(nextMessage.id) ?? [];
+      existing.push(checkpoint);
+      result.set(nextMessage.id, existing);
+    }
+    return result;
+  }, [conversation.messages, unanchoredCheckpoints]);
+  const trailingDegradedCheckpoints = unanchoredCheckpoints.filter(
+    (checkpoint) => !conversation.messages.some((message) => new Date(message.createdAt).getTime() > new Date(checkpoint.createdAt).getTime()),
+  );
 
   return (
     <section ref={containerRef} style={scrollerStyle} aria-label="Mensagens da conversa">
@@ -234,23 +217,16 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
         )}
 
         {conversation.messages.map((msg, i) => {
+          const checkpointEvents = checkpointsByAnchor.get(msg.id) ?? [];
+          const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
+          let messageNode: ReactNode = null;
           if (msg.role === 'user') {
-            const semantic = semanticMessageParts(msg.content);
-            const hasVisibleBody = typeof semantic.visibleContent === 'string' ? semantic.visibleContent.trim().length > 0 : semantic.visibleContent.length > 0;
-            return (
+            const visibleContent = semanticMessageContent(msg.content);
+            const hasVisibleBody = typeof visibleContent === 'string' ? visibleContent.trim().length > 0 : visibleContent.length > 0;
+            messageNode = (
               // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
               <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {hasVisibleBody && <UserMsg text={semantic.visibleContent} />}
-                {semantic.reviews.length > 0 && (
-                  <fieldset style={{ ...attachmentListStyle, justifyContent: 'flex-end', marginBlock: 0, padding: 0, border: 0 }}>
-                    <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
-                      Comentários de revisão anexados
-                    </legend>
-                    {semantic.reviews.map((review) => (
-                      <ReviewCommentChip key={review.id} review={review} />
-                    ))}
-                  </fieldset>
-                )}
+                {hasVisibleBody && <UserMsg text={visibleContent} />}
                 {msg.attachments && msg.attachments.length > 0 && (
                   <fieldset style={{ ...attachmentListStyle, marginBlock: 0, padding: 0, border: 0 }}>
                     <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Anexos da mensagem</legend>
@@ -265,55 +241,61 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
               </div>
             );
           }
-          const integrations = semanticMessageParts(msg.content).integrations;
-          if (integrations.length > 0) {
-            return (
-              <div key={`integration-${msg.id}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {integrations.map((event) => (
-                  <IntegrationEvent key={event.revisionId} event={event} />
-                ))}
-              </div>
-            );
-          }
           if (msg.role === 'assistant') {
             // The persisted assistant row can arrive a render before the stream
             // settles. Avoid showing the completed response twice in that small
             // overlap, while keeping partial streaming and prior history visible.
-            if (streaming && i === lastAssistantIndex && msg.content === streaming.text) return null;
-            const cached = resolvedPartsCache.get(i);
-            const parts = cached?.parts;
-            const tools = cached?.tools ?? [];
-            const persistedFallbacks = msg.providerMetadata?.fallbackEvents as Array<{ from: string; to: string; providerType: 'model' | 'acp' }> | undefined;
-            return (
-              // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-              <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {persistedFallbacks && persistedFallbacks.length > 0 && (
-                  <div style={fallbackBadgesContainerStyle}>
-                    {persistedFallbacks.map((event, fi) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
-                      <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} />
-                    ))}
-                  </div>
-                )}
-                <AgentMsg
-                  agentName={assistantEntry.name}
-                  agentColor={assistantEntry.color}
-                  agentAvatar={assistantEntry.avatar}
-                  body={msg.content}
-                  tools={tools}
-                  parts={parts}
-                  handoff={msg.handoff}
-                  usage={msg.usage as AgentMsgProps['usage']}
-                  duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
-                  groupByAgent={conversation.kind === 'agency'}
-                  hideIdentity={conversation.kind !== 'agency'}
-                />
-              </div>
-            );
+            const hideDuplicate = Boolean(streaming && i === lastAssistantIndex && msg.content === streaming.text);
+            if (!hideDuplicate) {
+              const cached = resolvedPartsCache.get(i);
+              const parts = cached?.parts;
+              const tools = cached?.tools ?? [];
+              const persistedFallbacks = msg.providerMetadata?.fallbackEvents as Array<{ from: string; to: string; providerType: 'model' | 'acp' }> | undefined;
+              messageNode = (
+                // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
+                <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {persistedFallbacks && persistedFallbacks.length > 0 && (
+                    <div style={fallbackBadgesContainerStyle}>
+                      {persistedFallbacks.map((event, fi) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
+                        <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} />
+                      ))}
+                    </div>
+                  )}
+                  <AgentMsg
+                    agentName={assistantEntry.name}
+                    agentColor={assistantEntry.color}
+                    agentAvatar={assistantEntry.avatar}
+                    body={msg.content}
+                    tools={tools}
+                    parts={parts}
+                    handoff={msg.handoff}
+                    usage={msg.usage as AgentMsgProps['usage']}
+                    duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
+                    groupByAgent={conversation.kind === 'agency'}
+                    hideIdentity={conversation.kind !== 'agency'}
+                  />
+                </div>
+              );
+            }
           }
-          // system / tool roles aren't rendered as bubbles; surface only if non-empty.
-          return null;
+          if (!messageNode && checkpointEvents.length === 0 && degradedEvents.length === 0) return null;
+          return (
+            <Fragment key={msg.id}>
+              {degradedEvents.map((checkpoint) => (
+                <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} degraded />
+              ))}
+              {messageNode}
+              {checkpointEvents.map((checkpoint) => (
+                <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} />
+              ))}
+            </Fragment>
+          );
         })}
+
+        {trailingDegradedCheckpoints.map((checkpoint) => (
+          <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} degraded />
+        ))}
 
         {!hasVisibleMessages && !streaming && (
           <div style={emptyMessageStyle} role="status">
@@ -349,6 +331,60 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
     </section>
   );
 }
+
+function ContextCheckpointDivider({ checkpoint, degraded = false }: { checkpoint: ConversationContextCheckpoint; degraded?: boolean }) {
+  const reduction = checkpoint.tokensBefore > 0 ? Math.max(0, checkpoint.tokensBefore - checkpoint.tokensAfter) : null;
+  return (
+    <section role="status" aria-label={`Contexto resumido, versão ${checkpoint.version}`} style={checkpointStyle}>
+      <div aria-hidden="true" style={checkpointRuleStyle} />
+      <details open style={{ width: '100%' }}>
+        <summary style={checkpointSummaryStyle}>
+          <span>Contexto resumido</span>
+          <span style={checkpointMetaStyle}>
+            {checkpoint.sourceMessageCount} mensagem(ns)
+            {reduction !== null ? ` · ~${reduction.toLocaleString('pt-BR')} tokens liberados` : ''}
+          </span>
+        </summary>
+        <div style={checkpointBodyStyle}>
+          <pre style={checkpointTextStyle}>{checkpoint.summary}</pre>
+          {checkpoint.fallbackUsed && <p style={checkpointWarningStyle}>O resumo automático falhou; este é o fallback que foi usado.</p>}
+          {checkpoint.continuity === 'not_retransmitted' && (
+            <p style={checkpointWarningStyle}>
+              As mensagens anteriores não foram reenviadas pela Lilka. A sessão ACP permaneceu ativa e ainda pode conservá-las internamente.
+            </p>
+          )}
+          {degraded && <p style={checkpointWarningStyle}>A mensagem de referência não está disponível; a posição deste evento é aproximada.</p>}
+        </div>
+      </details>
+    </section>
+  );
+}
+
+const checkpointStyle: CSSProperties = {
+  width: `min(100%, ${CHAT_CONTENT_MAX_WIDTH}px)`,
+  margin: '8px auto',
+  color: 'var(--lk-fg-2)',
+  fontSize: 12,
+};
+
+const checkpointRuleStyle: CSSProperties = { height: 1, background: 'var(--lk-border)', marginBottom: 8 };
+const checkpointSummaryStyle: CSSProperties = { cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 650 };
+const checkpointMetaStyle: CSSProperties = { fontWeight: 400, color: 'var(--lk-fg-3)', textAlign: 'right' };
+const checkpointBodyStyle: CSSProperties = {
+  marginTop: 8,
+  padding: '10px 12px',
+  borderLeft: '2px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border))',
+  background: 'color-mix(in oklab, var(--lk-bg-2) 82%, transparent)',
+};
+const checkpointTextStyle: CSSProperties = {
+  margin: 0,
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+  font: 'inherit',
+  lineHeight: 1.5,
+  color: 'var(--lk-fg)',
+};
+const checkpointWarningStyle: CSSProperties = { margin: '8px 0 0', color: 'var(--lk-warning)', lineHeight: 1.4 };
 
 export function resolveAgentMsgParts(msg: ConversationResponse['messages'][number]): AgentMsgPart[] | undefined {
   if (msg.parts?.length) return msg.parts.map(toAgentMsgPart);

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
 import { HttpException, HttpStatus, Inject, Injectable, NotFoundException, Optional, PayloadTooLargeException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { TigGitSandboxPolicyService } from '@/server/shared/services/tig-git-sandbox-policy.service';
+import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { TerminalPtyContract, type TerminalPtyHandle } from '../contracts/terminal-pty.contract';
 import type { TerminalOutput, TerminalResize, TerminalSession } from '../entities/terminal-session.entity';
 import { mergeTerminalSessionPolicy } from '../policies/merge-terminal-session.policy';
@@ -15,8 +15,6 @@ type ManagedSession = {
   outputBuffer: string[];
   outputBufferSize: number;
   ttlTimer: ReturnType<typeof setTimeout>;
-  idleTimer?: ReturnType<typeof setTimeout>;
-  onCheckpoint?: (close: boolean) => Promise<void>;
 };
 
 const MAX_OUTPUT_BUFFER_SIZE = 200_000;
@@ -42,7 +40,7 @@ export class TerminalSessionService {
     @Inject(TERMINAL_SESSION_POLICY)
     policy?: Partial<TerminalSessionPolicy>,
     @Optional()
-    private readonly tigGitSandboxPolicy?: TigGitSandboxPolicyService,
+    private readonly workspaceCommandSafety?: WorkspaceCommandSafetyService,
   ) {
     this.sessionEmitter.setMaxListeners(100);
     this.outputEmitter.setMaxListeners(100);
@@ -51,12 +49,21 @@ export class TerminalSessionService {
 
   private readonly policy: TerminalSessionPolicy;
 
-  create(options: { id?: string; cols: number; rows: number; cwd: string; sandboxRoot?: string; deniedReadPaths?: string[]; projectId?: string; tigRootId?: string; scopeId?: string; env?: Record<string, string>; onCheckpoint?: (close: boolean) => Promise<void> }): TerminalSession {
+  create(options: {
+    id?: string;
+    cols: number;
+    rows: number;
+    cwd: string;
+    sandboxRoot?: string;
+    deniedReadPaths?: string[];
+    projectId?: string;
+    env?: Record<string, string>;
+  }): TerminalSession {
     this.enforceSessionQuota();
 
     const id = options.id ?? randomUUID();
     const userShell = process.env.SHELL || '/bin/zsh';
-    const sandbox = this.tigGitSandboxPolicy?.sandboxProcess(options.sandboxRoot ?? options.cwd, options.deniedReadPaths);
+    const sandbox = this.workspaceCommandSafety?.sandboxProcess(options.sandboxRoot ?? options.cwd, options.deniedReadPaths);
 
     const pty = this.ptyContract.spawn({
       cols: options.cols,
@@ -76,17 +83,12 @@ export class TerminalSessionService {
         cwd: options.cwd,
         createdAt: new Date(),
         projectId: options.projectId ?? null,
-        tigRootId: options.tigRootId ?? null,
-        scopeId: options.scopeId ?? null,
-        workspacePath: options.scopeId ? options.sandboxRoot ?? options.cwd : null,
-        integrationStatus: options.scopeId ? 'active' : undefined,
       },
       pty,
       disposables: [],
       outputBuffer: [],
       outputBufferSize: 0,
       ttlTimer: setTimeout(() => this.expireSession(id), this.policy.sessionTtlMs),
-      onCheckpoint: options.onCheckpoint,
     };
     managed.ttlTimer.unref?.();
 
@@ -117,11 +119,6 @@ export class TerminalSessionService {
     }
     this.enforceInputLimit(data);
     session.pty.write(data);
-    if (session.onCheckpoint) {
-      if (session.idleTimer) clearTimeout(session.idleTimer);
-      session.idleTimer = setTimeout(() => void this.checkpoint(session, false), 5_000);
-      session.idleTimer.unref?.();
-    }
   }
 
   resize(sessionId: string, size: TerminalResize): void {
@@ -169,7 +166,7 @@ export class TerminalSessionService {
   async runCommand(options: { cwd: string; command: string; timeoutMs?: number; abortSignal?: AbortSignal }): Promise<ShellCommandResult> {
     const timeoutMs = Math.min(options.timeoutMs ?? this.policy.maxShellCommandTimeoutMs, this.policy.maxShellCommandTimeoutMs);
     const userShell = process.env.SHELL || '/bin/zsh';
-    const sandbox = this.tigGitSandboxPolicy?.sandboxProcess(options.cwd);
+    const sandbox = this.workspaceCommandSafety?.sandboxProcess(options.cwd);
     let output = '';
     let exitCode: number | null = null;
     let signal: number | undefined;
@@ -307,12 +304,10 @@ export class TerminalSessionService {
     if (!this.sessions.has(sessionId)) return;
 
     clearTimeout(session.ttlTimer);
-    if (session.idleTimer) clearTimeout(session.idleTimer);
     for (const d of session.disposables) {
       d.dispose();
     }
     this.sessions.delete(sessionId);
-    void this.checkpoint(session, true);
     this.outputEmitter.emit(`terminal.output.${sessionId}.done`);
     this.publishSessions();
   }
@@ -324,16 +319,6 @@ export class TerminalSessionService {
     while (session.outputBufferSize > MAX_OUTPUT_BUFFER_SIZE && session.outputBuffer.length > 0) {
       const removed = session.outputBuffer.shift();
       session.outputBufferSize -= removed?.length ?? 0;
-    }
-  }
-
-  private async checkpoint(session: ManagedSession, close: boolean): Promise<void> {
-    if (!session.onCheckpoint) return;
-    try {
-      await session.onCheckpoint(close);
-      session.meta.integrationStatus = close ? 'integrated' : 'active';
-    } catch {
-      session.meta.integrationStatus = 'failed';
     }
   }
 

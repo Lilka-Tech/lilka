@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+
+type Handler = (...args: any[]) => void;
+const handlers = new Map<string, Handler>();
+const updater = {
+  autoDownload: false,
+  autoInstallOnAppQuit: false,
+  allowPrerelease: true,
+  on: mock((event: string, handler: Handler) => {
+    handlers.set(event, handler);
+  }),
+  checkForUpdates: mock(async () => null),
+  quitAndInstall: mock((_silent: boolean, _forceRunAfter: boolean) => {}),
+};
+
+mock.module('electron-updater', () => ({ default: { autoUpdater: updater }, autoUpdater: updater }));
+
+const { startAutoUpdates } = await import('@/client/lilka/electron/auto-update.js');
+
+describe('desktop auto-update controller', () => {
+  beforeEach(() => {
+    handlers.clear();
+    updater.on.mockClear();
+    updater.checkForUpdates.mockClear();
+    updater.quitAndInstall.mockClear();
+    delete process.env.LILKA_DISABLE_AUTO_UPDATE;
+  });
+
+  it('does not touch the updater outside packaged builds', () => {
+    const controller = startAutoUpdates(false);
+    expect(controller.getState()).toEqual({ status: 'unavailable' });
+    expect(updater.checkForUpdates).not.toHaveBeenCalled();
+    expect(controller.restartToUpdate()).toBe(false);
+  });
+
+  it('publishes checking, download progress, and ready states', () => {
+    const states: unknown[] = [];
+    const controller = startAutoUpdates(true, (state) => states.push(state));
+
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    expect(states[0]).toEqual({ status: 'checking' });
+    handlers.get('update-available')?.({ version: '1.2.0' });
+    handlers.get('download-progress')?.({ percent: 42.4 });
+    handlers.get('update-downloaded')?.({ version: '1.2.0' });
+
+    expect(states.slice(-3)).toEqual([
+      { status: 'downloading', version: '1.2.0', percent: 0 },
+      { status: 'downloading', percent: 42 },
+      { status: 'ready', version: '1.2.0', percent: 100 },
+    ]);
+    controller.stop();
+  });
+
+  it('only restarts after an update is fully downloaded', () => {
+    const controller = startAutoUpdates(true);
+    expect(controller.restartToUpdate()).toBe(false);
+    handlers.get('update-downloaded')?.({ version: '1.2.0' });
+    expect(controller.restartToUpdate()).toBe(true);
+    expect(updater.quitAndInstall).toHaveBeenCalledWith(false, true);
+    controller.stop();
+  });
+});

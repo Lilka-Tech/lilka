@@ -13,6 +13,8 @@ const mockContextBridge = {
 
 const mockIpcRenderer = {
   invoke: mock(async (_channel: string) => '1.0.0'),
+  on: mock((_channel: string, _handler: (...args: unknown[]) => void) => {}),
+  removeListener: mock((_channel: string, _handler: (...args: unknown[]) => void) => {}),
 };
 
 // Provide stubs for main-process exports so the global mock is complete
@@ -174,12 +176,15 @@ describe('Electron Preload Script', () => {
       expect(keys).toEqual([
         'appVersion',
         'captureWebview',
+        'getAutoUpdateState',
         'getDesktopSources',
         'getScreenAccess',
         'injectCookies',
         'isElectron',
+        'onAutoUpdateState',
         'openPath',
         'platform',
+        'restartToUpdate',
         'selectFiles',
         'setPendingDesktopCaptureSource',
       ]);

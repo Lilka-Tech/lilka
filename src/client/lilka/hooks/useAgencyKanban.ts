@@ -1,6 +1,4 @@
 import { useMemo } from 'react';
-import { useProjectChanges } from '@/client/lilka/features/change-scopes/hooks/useProjectChanges';
-import type { ProjectScopeSummary } from '@/client/lilka/features/code/utils/projectFileOverlay';
 import {
   AGENCY_KANBAN_TASK_LIMIT,
   buildColumns,
@@ -10,7 +8,6 @@ import {
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
-import { buildTaskIntegrationIndex } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -95,13 +92,6 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     return all.filter((task) => isTaskArchived(task) === Boolean(options.archived));
   }, [options.archived, tasksQuery.data]);
 
-  const resolvedProjectId = options.projectId ?? tasks.find((task) => task.projectId)?.projectId ?? null;
-  const projectChanges = useProjectChanges(resolvedProjectId, Boolean(resolvedProjectId));
-  const taskIntegrationById = useMemo(
-    () => buildTaskIntegrationIndex((projectChanges.data?.scopes ?? []) as ProjectScopeSummary[]),
-    [projectChanges.data?.scopes],
-  );
-
   useAgencyTaskLiveSync(agencyId, options.subscribeToVisibleTasks ?? false);
 
   // --- Derived data ---
@@ -124,10 +114,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
   const currentVersionLabel = currentVersion?.versionLabel ?? 'draft';
 
-  const columns = useMemo(
-    () => buildColumns(tasks, steps, agentMap, agencyName, taskIntegrationById),
-    [agencyName, agentMap, steps, taskIntegrationById, tasks],
-  );
+  const columns = useMemo(() => buildColumns(tasks, steps, agentMap, agencyName), [agencyName, agentMap, steps, tasks]);
 
   const { running, done, errored } = useMemo(() => computeMetrics(tasks), [tasks]);
 

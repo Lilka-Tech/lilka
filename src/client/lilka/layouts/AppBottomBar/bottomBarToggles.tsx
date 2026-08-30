@@ -110,24 +110,31 @@ export function BottomBarLeftToggles({ activeTab, brokerView }: { activeTab: Pro
 
 export function BottomBarRightToggles({
   activeTab,
-  brokerView,
-  supportsConversationChanges = true,
+  hasGitRepositories = false,
 }: {
   activeTab: ProjectWorkspaceTab;
   brokerView?: string | null;
-  supportsConversationChanges?: boolean;
+  hasGitRepositories?: boolean;
 }) {
-  const { codeSidebarHidden, toggleCodeSidebarHidden, chatChangesPanelHidden, toggleChatChangesPanelHidden } = useWorkspaceChrome();
+  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab, toggleCodeSidebarHidden } = useWorkspaceChrome();
 
-  if (activeTab === 'broker' && brokerView !== 'agencies') {
-    if (!supportsConversationChanges) return null;
+  if (activeTab === 'broker') {
+    if (!hasGitRepositories) return null;
+    const changesOpen = !codeSidebarHidden && codeSidebarTab === 'changes';
     return (
       <BottomBarSideGroup side="right">
         <BottomBarToggle
-          label={chatChangesPanelHidden ? 'Mostrar painel de alterações' : 'Ocultar painel de alterações'}
-          pressed={!chatChangesPanelHidden}
-          icon={chatChangesPanelHidden ? 'PanelRightOpen' : 'PanelRightClose'}
-          onToggle={toggleChatChangesPanelHidden}
+          label={changesOpen ? 'Ocultar alterações' : 'Mostrar alterações'}
+          pressed={changesOpen}
+          icon={changesOpen ? 'PanelRightClose' : 'PanelRightOpen'}
+          onToggle={() => {
+            if (changesOpen) {
+              setCodeSidebarHidden(true);
+              return;
+            }
+            setCodeSidebarTab('changes');
+            setCodeSidebarHidden(false);
+          }}
         />
       </BottomBarSideGroup>
     );

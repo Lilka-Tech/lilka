@@ -53,6 +53,16 @@ describe('ConversationHistoryWindowService', () => {
     expect(bounded.map((item) => String(item.id))).toEqual(['m-2', 'm-3', 'm-4']);
   });
 
+  it('bounds ACP history only by the configured message count', () => {
+    const service = createService(2, 10_000);
+    const history = [message('m-1', 'oldest'), message('m-2', 'recent'), message('m-3', 'newest')];
+
+    const bounded = service.boundByCount(history);
+
+    expect(bounded.history.map((item) => item.id)).toEqual(['m-2', 'm-3']);
+    expect(bounded.excluded.map((item) => item.id)).toEqual(['m-1']);
+  });
+
   it('applies model context limits after the configured message limit', () => {
     const service = createService(10);
     const history = [

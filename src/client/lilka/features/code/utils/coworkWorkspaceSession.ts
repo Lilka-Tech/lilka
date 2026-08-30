@@ -1,4 +1,4 @@
-export type CoworkCategory = 'chat' | 'tasks';
+export type CoworkCategory = 'chat' | 'tasks' | 'changes';
 
 export function buildCoworkWorkspaceSessionKey(input: { category: CoworkCategory; taskId: string | null; conversationId: string | null }): string {
   return `${input.category}:${input.taskId ?? ''}:${input.conversationId ?? ''}`;

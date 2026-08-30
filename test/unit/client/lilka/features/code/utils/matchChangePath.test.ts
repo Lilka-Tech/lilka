@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { changeMatchesPath } from '@/client/lilka/features/code/utils/matchChangePath';
-import type { FileChangeEntry } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
+import type { FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
 
 function makeChange(partial: Partial<FileChangeEntry> & Pick<FileChangeEntry, 'path'>): FileChangeEntry {
   return {

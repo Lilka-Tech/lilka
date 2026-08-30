@@ -1,7 +1,5 @@
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { useProjectChanges } from '@/client/lilka/features/change-scopes/hooks/useProjectChanges';
-import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AgentFinalReportPanel } from '@/client/lilka/features/task-workflow/components/AgentFinalReportPanel';
 import { TaskRelationChain } from '@/client/lilka/features/task-workflow/components/TaskRelationChain';
@@ -21,15 +19,13 @@ export interface TaskExecutionHistoryProps {
   historyError?: string | null;
   liveExecution?: ReactNode;
   /** When omitted, resolved from the task project via queryProjectById. */
-  supportsConversationChanges?: boolean;
 }
 
-type ActivityTab = 'live' | 'comments' | 'actions' | 'changes';
+type ActivityTab = 'live' | 'comments' | 'actions';
 const tabLabels: Record<ActivityTab, string> = {
   live: 'Execução em tempo real',
   comments: 'Comentários',
   actions: 'Ações dos agentes',
-  changes: 'Alterações',
 };
 
 export function TaskExecutionHistory({
@@ -44,32 +40,10 @@ export function TaskExecutionHistory({
   onSelectTask,
   historyError,
   liveExecution,
-  supportsConversationChanges: supportsConversationChangesProp,
 }: TaskExecutionHistoryProps) {
   const [activityTab, setActivityTab] = useState<ActivityTab>('comments');
-  const projectQuery = trpc.projectRouter.queryProjectById.useQuery(
-    { id: task?.projectId ?? '00000000-0000-0000-0000-000000000000' },
-    { enabled: Boolean(task?.projectId) && supportsConversationChangesProp === undefined, staleTime: 30_000 },
-  );
-  const supportsConversationChanges = supportsConversationChangesProp ?? projectQuery.data?.supportsConversationChanges ?? false;
   const commentsQuery = trpc.taskRouter.queryTaskComments.useQuery({ taskId: task?.id ?? '', limit: 50 }, { enabled: Boolean(task?.id), staleTime: 5_000 });
-  const projectChanges = useProjectChanges(task?.projectId ?? null, Boolean(task?.id && task?.projectId && supportsConversationChanges));
-  const taskScope = projectChanges.data?.scopes.find((scope) => scope.owner.kind === 'agency_task' && scope.owner.taskId === task?.id) ?? null;
-  const changesQuery = trpc.changeScopeRouter.queryChangeScopeDiff.useQuery(
-    { scopeId: taskScope?.id ?? '' },
-    { enabled: Boolean(taskScope?.id), staleTime: 1_000 },
-  );
-  const tabs = useMemo<ActivityTab[]>(() => {
-    const next: ActivityTab[] = ['comments', 'live', 'actions'];
-    if (supportsConversationChanges) next.push('changes');
-    return next;
-  }, [supportsConversationChanges]);
-
-  useEffect(() => {
-    if (!supportsConversationChanges && activityTab === 'changes') {
-      setActivityTab('comments');
-    }
-  }, [activityTab, supportsConversationChanges]);
+  const tabs: ActivityTab[] = ['comments', 'live', 'actions'];
 
   return (
     <div style={historyRootStyle}>
@@ -92,39 +66,6 @@ export function TaskExecutionHistory({
 
       {activityTab === 'live' && (
         <div style={fullTabStyle}>{liveExecution ?? <div style={emptyStateStyle}>Nenhum registro disponível para esta execução.</div>}</div>
-      )}
-      {task && activityTab === 'changes' && (
-        <div style={fullPanelStyle}>
-          <ChangesPanel
-            changes={changesQuery.data?.changes ?? []}
-            isLoading={projectChanges.isLoading || changesQuery.isLoading}
-            error={
-              projectChanges.error instanceof Error
-                ? projectChanges.error
-                : changesQuery.error instanceof Error
-                  ? changesQuery.error
-                  : changesQuery.error
-                    ? new Error(String(changesQuery.error))
-                    : null
-            }
-            comments={new Map()}
-            onAddComment={() => undefined}
-            onRemoveComment={() => undefined}
-            commentsEnabled={false}
-            showHeader={false}
-            emptyTitle="Nenhuma alteração nesta task"
-            emptyDescription={
-              taskScope?.freshness === 'reconciling'
-                ? 'As mudanças da task estão sendo reconciliadas.'
-                : 'Esta task não produziu mudanças em arquivos do projeto.'
-            }
-            freshness={changesQuery.data?.freshness ?? taskScope?.freshness ?? null}
-            repositoryIssues={(changesQuery.data?.repositories ?? []).filter(
-              (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
-                repository.freshness === 'stale' || repository.freshness === 'failed',
-            )}
-          />
-        </div>
       )}
       {task && activityTab === 'comments' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -218,14 +159,6 @@ const activeTabStyle: CSSProperties = {
 };
 const historyRootStyle: CSSProperties = { display: 'flex', flex: 1, minHeight: 0, height: '100%', flexDirection: 'column', gap: 14 };
 const fullTabStyle: CSSProperties = { display: 'flex', flex: 1, minHeight: 420, overflow: 'hidden' };
-const fullPanelStyle: CSSProperties = {
-  display: 'flex',
-  flex: 1,
-  minHeight: 420,
-  overflow: 'hidden',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 9,
-};
 const mutedTextStyle: CSSProperties = { color: 'var(--lk-fg-2)', fontSize: 13 };
 const emptyStateStyle: CSSProperties = { padding: 16, border: '1px solid var(--lk-border-strong)', borderRadius: 8, color: 'var(--lk-fg-2)', fontSize: 13 };
 const commentStyle: CSSProperties = { padding: 12, border: '1px solid var(--lk-border-strong)', borderRadius: 8, background: 'var(--lk-panel)' };

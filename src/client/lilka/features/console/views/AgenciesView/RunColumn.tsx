@@ -26,12 +26,6 @@ export interface StepExecutionCardData {
   agencyVersionLabel: string | null;
   agentVersionLabel: string | null;
   validationStatus: 'pending' | 'approved' | 'changes_requested';
-  integration?: {
-    scopeId: string;
-    integrated: boolean;
-    pendingFeedback: boolean;
-    canIntegrate: boolean;
-  } | null;
   groupMembers?: Array<{
     key: string;
     taskId: string;
@@ -40,7 +34,6 @@ export interface StepExecutionCardData {
     shortId: string;
     status: StatusKind;
     stepName: string;
-    integration?: StepExecutionCardData['integration'];
   }>;
 }
 
@@ -352,7 +345,6 @@ function GroupMembersSection({
               shortId: member.shortId,
               status: member.status,
               stepName: member.stepName,
-              integration: member.integration ?? null,
               groupMembers: undefined,
             });
           }}

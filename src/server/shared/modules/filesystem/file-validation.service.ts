@@ -5,6 +5,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { readWorkspaceBundleRoots } from '@/server/shared/helpers/workspace-bundle.helper';
 
 export interface FormattableDirEntry {
   name: string;
@@ -45,7 +46,7 @@ export class FileValidationService {
     }
 
     if (projectRoot) {
-      await this.assertWithinWorkspace(resolved, projectRoot);
+      await this.assertWithinWorkspace(resolved, projectRoot, absolutePath);
     }
 
     return resolved;
@@ -77,7 +78,7 @@ export class FileValidationService {
     }
 
     if (projectRoot) {
-      await this.assertWithinWorkspace(resolved, projectRoot);
+      await this.assertWithinWorkspace(resolved, projectRoot, absolutePath);
     }
 
     return resolved;
@@ -100,14 +101,20 @@ export class FileValidationService {
    * realpath is cached (see class docs); the candidate path is never re-resolved here since it is
    * always passed in already canonical, which is what actually defeats symlink-escape attempts.
    */
-  async assertWithinWorkspace(resolvedPath: string, workspaceRoot: string | undefined): Promise<void> {
+  async assertWithinWorkspace(resolvedPath: string, workspaceRoot: string | undefined, requestedPath?: string): Promise<void> {
     if (!workspaceRoot?.trim()) return;
 
     const resolvedRoot = await this.getCachedWorkspaceRootRealpath(workspaceRoot);
 
-    if (resolvedPath !== resolvedRoot && !resolvedPath.startsWith(`${resolvedRoot}/`)) {
-      throw new BadRequestException(`Path "${resolvedPath}" is outside the workspace boundary "${resolvedRoot}"`);
+    if (resolvedPath === resolvedRoot || resolvedPath.startsWith(`${resolvedRoot}/`)) return;
+
+    const requested = requestedPath ? resolve(requestedPath) : null;
+    const requestedInsideBundle = requested && (requested === resolve(workspaceRoot) || requested.startsWith(`${resolve(workspaceRoot)}/`));
+    if (requestedInsideBundle) {
+      const memberRoots = await readWorkspaceBundleRoots(workspaceRoot);
+      if (memberRoots.some((root) => resolvedPath === root || resolvedPath.startsWith(`${root}/`))) return;
     }
+    throw new BadRequestException(`Path "${resolvedPath}" is outside the workspace boundary "${resolvedRoot}"`);
   }
 
   private getCachedWorkspaceRootRealpath(workspaceRoot: string): Promise<string> {

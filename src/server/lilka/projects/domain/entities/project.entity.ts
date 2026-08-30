@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.schema';
@@ -71,17 +72,13 @@ export class ProjectEntity {
   @Column({ default: false })
   useRtk!: boolean;
 
-  /** Integra automaticamente tasks de agência quando a cadeia spawned termina. */
-  @Column({ default: false })
-  autoIntegrateAgencyTasks!: boolean;
-
-  /** Sincroniza cada alteração de conversa para o repositório original mantendo o workspace aberto. */
-  @Column({ default: false })
-  autoIntegrateConversations!: boolean;
-
   /** Remotes Git atrelados ao projeto (auto-detectados ou manuais), sincronizados via snapshot. */
   @Column({ type: 'simple-json', nullable: true })
   gitOrigins?: ProjectGitOrigin[] | null;
+
+  /** Checkout/worktrees currently displayed by Code and Changes. */
+  @Column({ type: 'simple-json', nullable: true })
+  workspaceSelection?: WorkspaceSelection | null;
 
   @CreateDateColumn()
   createdAt!: Date;

@@ -24,7 +24,6 @@ import {
   SUBAGENT_TOOL_NAMES,
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
-  type ToolSetBuildOptions,
   type WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import { AiContract } from '../../domain/contracts/ai.contract';
@@ -57,7 +56,6 @@ interface GenerateStreamParams {
     taskId: string;
     stepId: string | null;
     agencyId: string | null;
-    tigRootId?: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
     finalStepId?: string | null;
@@ -81,7 +79,6 @@ interface GenerateStreamParams {
   agentId?: string;
   abortSignal?: AbortSignal;
   modelCallId?: string;
-  tigGitContext?: ToolSetBuildOptions['tigGitContext'];
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   onStreamPart?: (
     part: MessageStreamChunk,
@@ -155,7 +152,6 @@ export class AiAdapter implements AiContract {
         agentId: params.agentId,
         projectId: params.projectId,
         useRtk,
-        tigGitContext: params.tigGitContext,
       }) as Promise<ToolSet>,
     ]);
     let lastError: unknown;
@@ -611,10 +607,6 @@ export class AiAdapter implements AiContract {
               return { type: 'text', text: this.formatFileAsText(part as ParsedFilePrompt, true) };
             }
             if (part.type === 'text' && typeof part.text === 'string') return { type: 'text', text: part.text };
-            if (part.type === 'review-comment')
-              return { type: 'text', text: this.formatReviewComment(part as Extract<ParsedUserPrompt, { type: 'review-comment' }>) };
-            if (part.type === 'workspace-integration')
-              return { type: 'text', text: this.formatWorkspaceIntegration(part as { commitSha: string; changedFiles: string[] }) };
             return part;
           })
         : msg.content;
@@ -632,7 +624,6 @@ export class AiAdapter implements AiContract {
       role: 'user',
       content: currentPrompt.map((part) => {
         if (part.type === 'text') return { type: 'text', text: part.text };
-        if (part.type === 'review-comment') return { type: 'text', text: this.formatReviewComment(part) };
         if (part.delivery === 'native' && part.dataUrl) {
           if (part.mediaType.startsWith('image/')) return { type: 'image', image: part.dataUrl, mediaType: part.mediaType };
           return { type: 'file', data: part.dataUrl, mediaType: part.mediaType, filename: part.name };
@@ -659,22 +650,6 @@ export class AiAdapter implements AiContract {
         ? `\n${part.url}`
         : '';
     return `${label}${path}\nMIME: ${part.mediaType}${size}${preview}`;
-  }
-
-  private formatReviewComment(part: Extract<ParsedUserPrompt, { type: 'review-comment' }>): string {
-    return [
-      'Comentário de revisão anexado:',
-      ...(part.repositoryId ? [`Repositório: ${part.repositoryRelativePath || part.repositoryId} (${part.repositoryId})`] : []),
-      `Arquivo: ${part.filePath}`,
-      `Linha: ${part.line} (${part.side})`,
-      `Revisão: ${part.revisionId}`,
-      `Comentário: ${part.comment}`,
-      `Trecho:\n${part.hunk}`,
-    ].join('\n');
-  }
-
-  private formatWorkspaceIntegration(part: { commitSha: string; changedFiles: string[] }): string {
-    return `Trabalho integrado no commit ${part.commitSha}. Arquivos: ${part.changedFiles.join(', ') || 'nenhum'}.`;
   }
 
   private isReasoningModel(modelName: string): boolean {

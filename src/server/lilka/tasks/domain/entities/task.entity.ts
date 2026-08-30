@@ -2,10 +2,11 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
+import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
-import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType, WorktreeCompletionAction } from '../types/task.types';
+import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
+import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../types/task.types';
 
 @Entity()
 export class TaskEntity {
@@ -110,9 +111,6 @@ export class TaskEntity {
   @Column('text', { nullable: true })
   worktreeBaseBranch?: string | null;
 
-  @Column('text', { default: 'none' })
-  worktreeCompletionAction!: WorktreeCompletionAction;
-
   @Column('text', { nullable: true })
   worktreeBranch?: string | null;
 
@@ -122,9 +120,8 @@ export class TaskEntity {
   @Column('text', { nullable: true })
   worktreeHeadSha?: string | null;
 
-  /** TIG Root inherited by this task. */
-  @Column('text', { nullable: true })
-  tigRootId?: string | null;
+  @Column('simple-json', { nullable: true })
+  workspaceSelection?: WorkspaceSelection | null;
 
   @Column('text', { nullable: true })
   workspaceStrategy?: WorkspaceStrategy | null;

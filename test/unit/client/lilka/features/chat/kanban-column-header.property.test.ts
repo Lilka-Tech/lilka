@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import fc from 'fast-check';
 import { buildColumns, pickTaskColumnStepId, type TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { INTEGRATED_KANBAN_COLUMN_STEP_ID } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
@@ -115,10 +114,6 @@ describe('Property 4: Column header displays complete step information', () => {
         const columns = buildColumns(allTasks, sorted, agentMap, 'Test Agency');
 
         for (const col of columns) {
-          if (col.stepId === INTEGRATED_KANBAN_COLUMN_STEP_ID) {
-            expect(col.stepName).toBe('Integrado');
-            continue;
-          }
           const matchingStep = steps.find((s) => s.id === col.stepId);
           expect(matchingStep).toBeDefined();
           expect(col.stepName).toBe(matchingStep!.name);
@@ -144,10 +139,6 @@ describe('Property 4: Column header displays complete step information', () => {
         const columns = buildColumns(allTasks, sorted, agentMap, 'Test Agency');
 
         for (const col of columns) {
-          if (col.stepId === INTEGRATED_KANBAN_COLUMN_STEP_ID) {
-            expect(col.agentName).toBeNull();
-            continue;
-          }
           const matchingStep = steps.find((s) => s.id === col.stepId)!;
           if (matchingStep.agentId) {
             const agent = agentMap.get(matchingStep.agentId);
@@ -178,10 +169,6 @@ describe('Property 4: Column header displays complete step information', () => {
 
         // Count tasks per column using the same logic as buildColumns
         for (const col of columns) {
-          if (col.stepId === INTEGRATED_KANBAN_COLUMN_STEP_ID) {
-            expect(col.executions.length).toBe(0);
-            continue;
-          }
           const expectedCount = allTasks.filter((task) => pickTaskColumnStepId(task, sorted) === col.stepId).length;
           expect(col.executions.length).toBe(expectedCount);
         }

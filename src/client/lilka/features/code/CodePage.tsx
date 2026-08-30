@@ -207,14 +207,21 @@ export interface CodePageProps extends ProjectScopedPageProps {
   coworkPanel?: ReactNode;
   /** Keeps the project file boundary but places the tree after the editor. */
   filesPlacement?: 'left' | 'right';
+  /** Replaces the project explorer while an auxiliary right-side panel is active. */
+  workspaceSidebarContent?: ReactNode;
 }
 
 export function CodePageProviders({ projectScope = null, children }: Pick<CodePageProps, 'projectScope'> & { children: ReactNode }) {
-  const configuredRoot = projectScope ? projectScope.project.localFolderPath || '' : undefined;
+  const workspace = trpc.worktreeRouter.listProjectWorktrees.useQuery(
+    { projectId: projectScope?.projectId ?? '00000000-0000-0000-0000-000000000000' },
+    { enabled: Boolean(projectScope?.projectId), staleTime: 1_000 },
+  );
+  const configuredRoot = projectScope ? workspace.data?.workspacePath || projectScope.project.localFolderPath || '' : undefined;
   const workspaceBoundaryRoot = projectScope && configuredRoot ? configuredRoot : undefined;
+  const editorWorkspaceId = projectScope ? `${projectScope.projectId}:${configuredRoot}` : undefined;
   return (
     <ProjectProvider overrideProjectRoot={configuredRoot} workspaceBoundaryRoot={workspaceBoundaryRoot} projectScopeId={projectScope?.projectId}>
-      <EditorProvider key={projectScope?.projectId ?? 'global-code-editor'} projectId={projectScope?.projectId}>
+      <EditorProvider key={editorWorkspaceId ?? 'global-code-editor'} projectId={editorWorkspaceId}>
         <CoworkScratchListener projectId={projectScope?.projectId} />
         <EditorTerminalSessionLifetimeOwner />
         {children}
@@ -223,11 +230,13 @@ export function CodePageProviders({ projectScope = null, children }: Pick<CodePa
   );
 }
 
-export function CodePageContent({ projectScope = null, coworkPanel, filesPlacement = 'left' }: CodePageProps) {
-  return <CodePageInner projectScope={projectScope} coworkPanel={coworkPanel} filesPlacement={filesPlacement} />;
+export function CodePageContent({ projectScope = null, coworkPanel, filesPlacement = 'left', workspaceSidebarContent }: CodePageProps) {
+  return (
+    <CodePageInner projectScope={projectScope} coworkPanel={coworkPanel} filesPlacement={filesPlacement} workspaceSidebarContent={workspaceSidebarContent} />
+  );
 }
 
-function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'left' }: CodePageProps) {
+function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'left', workspaceSidebarContent }: CodePageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [harnessConversationId, setHarnessConversationId] = useState<string | null>(null);
   const utils = trpc.useUtils();
@@ -235,7 +244,7 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
   // Inside a project, only allow browsing the filesystem to bind the project
   // folder for the first time. Once bound, the workspace stays confined to it.
   const canBrowseFolder = !projectScope || !configuredProjectRoot;
-  const { codeSidebarHidden, setCodeSidebarHidden, coworkChatHidden, setCoworkChatHidden } = useWorkspaceChrome();
+  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden, setCodeSidebarTab, coworkChatHidden, setCoworkChatHidden } = useWorkspaceChrome();
   const { preferences } = useWorkspacePreferences();
   const [aiComposeRequest, setAiComposeRequest] = useState<{ prompt?: string; attachmentPath?: string; nonce: number } | null>(null);
   const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
@@ -299,7 +308,7 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
     () => ({ path: projectRoot, recursive: false, projectRoot: workspaceBoundaryRoot }),
     [projectRoot, workspaceBoundaryRoot],
   );
-  const workspaceWatcherEnabled = !!projectRoot && pageVisible && !codeSidebarHidden && projectRootStatus === 'ready';
+  const workspaceWatcherEnabled = !!projectRoot && pageVisible && !codeSidebarHidden && codeSidebarTab === 'files' && projectRootStatus === 'ready';
 
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(workspaceWatcherInput, {
     enabled: workspaceWatcherEnabled,
@@ -380,11 +389,12 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
 
   const fileExplorer = projectScope ? (
     <CodeWorkspaceSidebar
-      projectScope={projectScope}
       filesPlacement={filesPlacement}
       refreshToken={explorerRefreshToken}
       workspaceVersion={workspaceChange?.version ?? 0}
       changedPaths={workspaceChange?.changedPaths}
+      content={workspaceSidebarContent}
+      ariaLabel={workspaceSidebarContent ? 'Alterações do projeto' : 'Arquivos do projeto'}
     />
   ) : (
     <div
@@ -438,7 +448,10 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
             aria-label={codeSidebarHidden ? 'Mostrar arquivos' : 'Ocultar arquivos'}
             title={codeSidebarHidden ? 'Mostrar arquivos' : 'Ocultar arquivos'}
             aria-pressed={!codeSidebarHidden}
-            onClick={() => setCodeSidebarHidden(!codeSidebarHidden)}
+            onClick={() => {
+              if (codeSidebarHidden) setCodeSidebarTab('files');
+              setCodeSidebarHidden(!codeSidebarHidden);
+            }}
             style={{
               ...mobileToolbarButtonStyle,
               background: !codeSidebarHidden ? 'var(--lk-bg-2)' : mobileToolbarButtonStyle.background,
@@ -481,10 +494,15 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
   );
 }
 
-export function CodePage({ projectScope = null, coworkPanel, filesPlacement = 'left' }: CodePageProps) {
+export function CodePage({ projectScope = null, coworkPanel, filesPlacement = 'left', workspaceSidebarContent }: CodePageProps) {
   return (
     <CodePageProviders projectScope={projectScope}>
-      <CodePageContent projectScope={projectScope} coworkPanel={coworkPanel} filesPlacement={filesPlacement} />
+      <CodePageContent
+        projectScope={projectScope}
+        coworkPanel={coworkPanel}
+        filesPlacement={filesPlacement}
+        workspaceSidebarContent={workspaceSidebarContent}
+      />
     </CodePageProviders>
   );
 }

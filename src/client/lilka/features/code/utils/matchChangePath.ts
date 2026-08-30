@@ -1,4 +1,4 @@
-import type { FileChangeEntry } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
+import type { FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
 
 function normalizeRelativePath(path: string): string {
   return path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');

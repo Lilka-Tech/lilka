@@ -6,13 +6,12 @@ import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { TigCheckpointEntity } from '@/server/lilka/tig/domain/entities/tig-checkpoint.entity';
 import { TaskCommentEntity } from './domain/entities/task-comment.entity';
 import { TaskCommentService } from './domain/services/task-comment.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TaskCommentEntity, TaskEntity, StepEntity, MessageEntity, TraceEventEntity, ExecutionTraceEntity, TigCheckpointEntity]),
+    TypeOrmModule.forFeature([TaskCommentEntity, TaskEntity, StepEntity, MessageEntity, TraceEventEntity, ExecutionTraceEntity]),
     ExecutionTracesModule,
   ],
   providers: [TaskCommentService],

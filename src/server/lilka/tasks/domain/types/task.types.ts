@@ -1,8 +1,9 @@
-import type { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
+import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { TaskStatus as TaskStatusValue } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskType as TaskTypeValue } from '@/server/shared/enums/workflows/task-type.enum';
 import type { DomainLanguageModelUsage, MessageStreamChunk, WorkspaceContext } from '@/server/shared/types/message-generation.type';
+import type { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
 
 export type TaskStatus = TaskStatusValue;
 export type TaskType = TaskTypeValue;
@@ -46,9 +47,9 @@ export type AgencyVersionRecord = {
   isCurrent: boolean;
 };
 
-export type WorktreeCompletionAction = 'none' | 'merge_local' | 'open_pr';
-
 export type CreateTaskInput = {
+  /** Server-generated identity used to provision a workspace before persistence. */
+  id?: string;
   type: TaskType;
   input?: string;
   agencyId?: string;
@@ -67,10 +68,10 @@ export type CreateTaskInput = {
   autoStart?: boolean;
   useWorktree?: boolean;
   worktreeBaseBranch?: string | null;
-  worktreeCompletionAction?: WorktreeCompletionAction;
   prAgentId?: string | null;
   workspaceStrategy?: WorkspaceStrategy;
-  tigRootId?: string | null;
+  workspaceSelection?: WorkspaceSelection | null;
+  newWorktreeBaseBranches?: Record<string, string>;
   workspaceBaseSha?: string | null;
 };
 
@@ -126,7 +127,6 @@ export type TaskUpdatePayload = {
   worktreeHeadSha?: string | null;
   agentFinalReport?: string | null;
   worktreePersistedAt?: Date | null;
-  tigRootId?: string | null;
   workspaceStrategy?: WorkspaceStrategy | null;
   workspaceBaseSha?: string | null;
   taskRevisionId?: string | null;
@@ -163,7 +163,6 @@ export type TaskStepMessageInput = {
   content?: TaskStepMessageContentPart[];
   attachments?: Array<{ path: string; mimeType?: string }>;
   context?: WorkspaceContext;
-  tigRootId?: string | null;
   abortSignal?: AbortSignal;
   canExitSubagency?: boolean;
   terminalStep?: boolean;

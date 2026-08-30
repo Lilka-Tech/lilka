@@ -58,13 +58,10 @@ export const ProjectListItemResponseSchema = z.object({
   emoji: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   localFolderPath: z.string().nullable().optional(),
-  supportsConversationChanges: z.boolean(),
   workspaceKind: z.enum(GitWorkspaceKind),
   gitRepositories: z.string().array(),
   recordingsTtlDays: z.number().int().nullable().optional(),
   useRtk: z.boolean(),
-  autoIntegrateAgencyTasks: z.boolean(),
-  autoIntegrateConversations: z.boolean(),
   /** Null for local-only projects. Remote projects retain their authoritative owner. */
   ownerId: z.string().nullable(),
   remoteId: z.string().nullable(),

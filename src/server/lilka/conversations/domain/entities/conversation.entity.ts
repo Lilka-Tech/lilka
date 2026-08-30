@@ -1,5 +1,6 @@
 import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
@@ -50,9 +51,8 @@ export class ConversationEntity {
   @Column({ type: 'text', nullable: true })
   baselineSha?: string | null;
 
-  /** TIG Root inherited at creation time. */
-  @Column({ type: 'varchar', nullable: true })
-  tigRootId?: string | null;
+  @Column({ type: 'simple-json', nullable: true })
+  workspaceSelection?: WorkspaceSelection | null;
 
   @Column({ type: 'datetime', nullable: true })
   lastMemoryExtractionAt?: Date | null;

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
@@ -12,6 +13,7 @@ export class QueryConversationByIdUseCase {
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
     private readonly conversationLinkedTaskService: ConversationLinkedTaskService,
+    private readonly contextCheckpoints: ContextCheckpointService,
   ) {}
 
   async execute(id: UUID): Promise<ConversationEntity> {
@@ -19,9 +21,34 @@ export class QueryConversationByIdUseCase {
 
     const conversation = await this.conversationRepository.findConversationById(id);
     const resolved = await this.conversationLinkedTaskService.ensureLinkedTask(conversation);
+    const contextCheckpoints = (await this.contextCheckpoints.findByOwner('conversation', id))
+      .filter((checkpoint) => checkpoint.status === 'completed' && Boolean(checkpoint.summary?.trim()))
+      .map((checkpoint) => {
+        const metadata = checkpoint.modelMetadata ?? {};
+        const backend = metadata.backend === 'acp' ? ('acp' as const) : ('model' as const);
+        const sourceMessageIds = checkpoint.sourceReferences.flatMap((reference) =>
+          reference.startsWith('message:') ? [reference.slice('message:'.length)] : [],
+        );
+        return {
+          id: checkpoint.id,
+          version: checkpoint.version,
+          summary: checkpoint.summary as string,
+          createdAt: checkpoint.createdAt,
+          sourceMessageIds,
+          sourceMessageCount: sourceMessageIds.length,
+          coveredUntilMessageId: sourceMessageIds.at(-1) ?? null,
+          tokensBefore: checkpoint.tokensBefore,
+          summaryTokens: checkpoint.summaryTokens,
+          retainedTokens: checkpoint.retainedTokens,
+          tokensAfter: checkpoint.tokensAfter,
+          fallbackUsed: checkpoint.reason.includes('fallback'),
+          backend,
+          continuity: backend === 'acp' ? ('not_retransmitted' as const) : ('replaced' as const),
+        };
+      });
 
     this.logger.info(`Conversation with id ${id} found`);
 
-    return resolved;
+    return Object.assign(resolved, { contextCheckpoints });
   }
 }

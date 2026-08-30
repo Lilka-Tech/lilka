@@ -167,7 +167,7 @@ describe('TaskStepTraversalService', () => {
       terminalOutcome: { status: 'completed', summary: 'implementation validated' },
     });
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ terminalStep: true, tigRootId: null });
+    expect(calls[0]).toMatchObject({ terminalStep: true });
   });
 
   it('reconciles the running step before a terminal tool commit even if the stream fails afterwards', async () => {

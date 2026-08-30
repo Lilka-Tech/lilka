@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import type { WebContents } from 'electron';
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
-import type { BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
+import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 import { startAutoUpdates } from './auto-update';
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
@@ -126,8 +126,13 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
-  const stopAutoUpdates = startAutoUpdates(app.isPackaged);
+  const broadcastAutoUpdateState = (state: AutoUpdateState) => {
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('auto-update-state', state);
+  };
+  const autoUpdates = startAutoUpdates(app.isPackaged, broadcastAutoUpdateState);
   ipcMain.handle('get-app-version', () => app.getVersion());
+  ipcMain.handle('get-auto-update-state', () => autoUpdates.getState());
+  ipcMain.handle('restart-to-update', () => autoUpdates.restartToUpdate());
   ipcMain.handle('open-path', async (_event, targetPath: string) => {
     const expandedPath = targetPath.startsWith('~') ? targetPath.replace(/^~(?=$|\/)/, homedir()) : targetPath;
     const error = await shell.openPath(expandedPath);
@@ -204,8 +209,10 @@ app.whenReady().then(() => {
   createWindow();
 
   app.on('before-quit', () => {
-    stopAutoUpdates();
+    autoUpdates.stop();
     ipcMain.removeHandler('get-app-version');
+    ipcMain.removeHandler('get-auto-update-state');
+    ipcMain.removeHandler('restart-to-update');
     ipcMain.removeHandler('open-path');
     ipcMain.removeHandler('select-files');
     ipcMain.removeHandler('get-desktop-sources');

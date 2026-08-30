@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { TASK_COMMENT_AUTHOR_TYPES, TASK_COMMENT_TYPES } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
-import { WorkspaceStrategy } from '../../domain/enums/workspace-strategy.enum';
+import { WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../domain/dtos/task-execution.dto';
+import { WorkspaceStrategy } from '../../domain/enums/workspace-strategy.enum';
 
 export namespace TaskDto {
   export const TaskTypeEnum = z.enum(TaskType);
@@ -64,7 +65,6 @@ export namespace TaskDto {
         .optional(),
     })
     .strict();
-  export const WorktreeCompletionActionEnum = z.enum(['none', 'merge_local', 'open_pr']);
   export const WorkspaceStrategyEnum = z.enum(WorkspaceStrategy);
   export const CreateInput = z.object({
     type: TaskTypeEnum,
@@ -90,10 +90,10 @@ export namespace TaskDto {
     autoStart: z.boolean().optional(),
     useWorktree: z.boolean().optional(),
     worktreeBaseBranch: z.string().nullable().optional(),
-    worktreeCompletionAction: WorktreeCompletionActionEnum.optional(),
     prAgentId: z.uuid().nullable().optional(),
     workspaceStrategy: WorkspaceStrategyEnum.optional(),
-    tigRootId: z.string().min(1).nullable().optional(),
+    workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
+    newWorktreeBaseBranches: z.record(z.string(), z.string()).optional(),
   });
   export const UpdateInput = z.object({
     id: z.uuid(),
@@ -138,7 +138,7 @@ export namespace TaskDto {
     .object({
       id: z.string(),
       taskId: z.string(),
-      tigRootId: z.string().nullable().optional(),
+      workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
       stepId: z.string().nullable().optional(),
       attempt: z.number().int().positive().nullable().optional(),
       type: TaskCommentTypeEnum,
@@ -153,7 +153,6 @@ export namespace TaskDto {
   export const QueryTaskCommentsInput = z
     .object({
       taskId: z.uuid(),
-      tigRootId: z.uuid().optional(),
       types: z.array(TaskCommentTypeEnum).max(TASK_COMMENT_TYPES.length).optional(),
       stepId: z.uuid().optional(),
       attempt: z.number().int().positive().optional(),
@@ -242,11 +241,9 @@ export namespace TaskDto {
       context: WorkspaceContext.nullish(),
       useWorktree: z.boolean().optional(),
       worktreeBaseBranch: z.string().nullable().optional(),
-      worktreeCompletionAction: WorktreeCompletionActionEnum.optional(),
       worktreeBranch: z.string().nullable().optional(),
       worktreePath: z.string().nullable().optional(),
       worktreeHeadSha: z.string().nullable().optional(),
-      tigRootId: z.string().nullable().optional(),
       workspaceStrategy: WorkspaceStrategyEnum.nullable().optional(),
       workspaceBaseSha: z.string().nullable().optional(),
       taskRevisionId: z.string().nullable().optional(),
@@ -294,7 +291,6 @@ export const CreateTaskSchema = TaskDto.CreateInput;
 export const UpdateTaskSchema = TaskDto.UpdateInput;
 export const TaskTypeEnum = TaskDto.TaskTypeEnum;
 export const TaskStatusEnum = TaskDto.TaskStatusEnum;
-export const WorktreeCompletionActionEnum = TaskDto.WorktreeCompletionActionEnum;
 export const MutationCreateTaskInput = TaskDto.MutationCreateTaskInput;
 export const MutationCreateTasksInput = TaskDto.MutationCreateTasksInput;
 export const MutationUpdateTaskInput = TaskDto.MutationUpdateTaskInput;

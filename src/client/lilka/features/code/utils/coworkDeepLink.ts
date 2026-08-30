@@ -4,7 +4,6 @@ export type CoworkDeepLinkState = {
   category: CoworkCategory;
   selectedConversationId: string | null;
   selectedTaskId: string | null;
-  scopeId: string | null;
 };
 
 type SearchParamsLike = { get: (key: string) => string | null };
@@ -12,12 +11,12 @@ type SearchParamsLike = { get: (key: string) => string | null };
 export function readCoworkDeepLink(searchParams: SearchParamsLike): CoworkDeepLinkState {
   const taskId = searchParams.get('taskId');
   const conversationId = searchParams.get('conversationId');
-  const scopeId = searchParams.get('scopeId');
+  if (searchParams.get('view') === 'changes') return { category: 'changes', selectedConversationId: null, selectedTaskId: null };
   if (taskId) {
-    return { category: 'tasks', selectedConversationId: null, selectedTaskId: taskId, scopeId };
+    return { category: 'tasks', selectedConversationId: null, selectedTaskId: taskId };
   }
   if (conversationId) {
-    return { category: 'chat', selectedConversationId: conversationId, selectedTaskId: null, scopeId };
+    return { category: 'chat', selectedConversationId: conversationId, selectedTaskId: null };
   }
-  return { category: 'chat', selectedConversationId: null, selectedTaskId: null, scopeId };
+  return { category: 'chat', selectedConversationId: null, selectedTaskId: null };
 }

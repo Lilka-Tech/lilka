@@ -1,4 +1,4 @@
-/** How a task selects its TIG Root. Sessions are always isolated per scope. */
+/** How a task selects its checkout or worktree. */
 export enum WorkspaceStrategy {
   NEW = 'new',
   INHERIT = 'inherit',

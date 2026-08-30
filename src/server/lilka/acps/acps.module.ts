@@ -5,8 +5,7 @@ import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { AcpProcessManager } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
-import { TigModule } from '@/server/lilka/tig/tig.module';
-import { TigGitSandboxPolicyService } from '@/server/shared/services/tig-git-sandbox-policy.service';
+import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { AcpProviderEntity } from './domain/entities/acp-provider.entity';
 import { AcpProviderRepository } from './domain/repositories/acp-provider.repository';
 import { AcpInstallService } from './domain/services/acp-install.service';
@@ -24,8 +23,9 @@ import { AcpRouter } from './inbound/routers/acp.router';
 import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.repository.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AcpProviderEntity]), ToolsModule, TigModule, forwardRef(() => MessagesModule)],
+  imports: [TypeOrmModule.forFeature([AcpProviderEntity]), ToolsModule, forwardRef(() => MessagesModule)],
   providers: [
+    WorkspaceCommandSafetyService,
     AcpRouter,
     { provide: AcpProviderRepository, useClass: AcpProviderRepositoryAdapter },
     AcpRegistryService,
@@ -41,7 +41,6 @@ import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.r
     TestAcpProviderUseCase,
     AcpProcessManager,
     AcpStreamAdapter,
-    TigGitSandboxPolicyService,
     { provide: AcpStreamPort, useExisting: AcpStreamAdapter },
   ],
   exports: [

@@ -56,7 +56,10 @@ describe('AcpWarmSessionService', () => {
       { openConnection, closeConnection, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } as never,
       { queryAgentById: mock(async () => agent) } as never,
       { resolve: mock(async () => ({ skills: [] })) } as never,
-      { resolve: mock(async () => ({ worktreePath: '/conversation-worktree' })) } as never,
+      {
+        getOwnerSelection: mock(async () => ({ version: 1, members: [] })),
+        resolveExecutionPath: mock(async () => '/conversation-worktree'),
+      } as never,
       createPinoLoggerMock() as never,
     );
 
