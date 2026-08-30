@@ -1,5 +1,6 @@
 appId: com.lilka.app
 productName: Lilka
+artifactName: "${productName}-${os}-${arch}.${ext}"
 directories:
   buildResources: src/assets/packaging
   output: dist-electron-out

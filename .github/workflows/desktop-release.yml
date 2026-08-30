@@ -1,30 +1,32 @@
 name: desktop-release
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Existing tag in Lilka-Tech/lilka-releases (must match package.json)
-        required: true
-        default: v0.0.1
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
 
 jobs:
-  validate-version:
+  prepare-version:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - id: version
         shell: bash
         run: |
-          version="$(node -p "require('./package.json').version")"
-          tag_prefix="v"
-          test "${tag_prefix}${version}" = "${{ inputs.release_tag }}"
+          release_date="$(date -u +%Y%m%d)"
+          version="0.${release_date}.${GITHUB_RUN_NUMBER}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: validate-version
+    needs: prepare-version
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +49,11 @@ jobs:
         with:
           bun-version: '1.3.6'
       - run: bun install --frozen-lockfile
+      - name: Apply automatic release version
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.prepare-version.outputs.version }}
+        run: node -e "const fs=require('fs');const p=require('./package.json');p.version=process.env.RELEASE_VERSION;fs.writeFileSync('package.json', JSON.stringify(p, null, 2)+'\n')"
       - name: Require macOS signing and notarization credentials
         if: runner.os == 'macOS'
         env:
@@ -97,14 +104,21 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [validate-version, build]
+    needs: [prepare-version, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
-      - name: Publish installers, blockmaps, and update manifests
+      - name: Create public release and publish update assets
         env:
           GH_TOKEN: ${{ secrets.LILKA_RELEASES_TOKEN }}
-        run: gh release upload '${{ inputs.release_tag }}' release-assets/* --repo Lilka-Tech/lilka-releases --clobber
+          RELEASE_TAG: ${{ needs.prepare-version.outputs.tag }}
+          SOURCE_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          gh release create "$RELEASE_TAG" release-assets/* \
+            --repo Lilka-Tech/lilka-releases \
+            --title "Lilka $RELEASE_TAG" \
+            --notes "Automatic desktop release from Lilka-Tech/lilka commit $SOURCE_SHA."
