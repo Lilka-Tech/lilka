@@ -1,13 +1,29 @@
 import officialLogo from '@brand/logo-mark.jpeg';
 import officialWordmark from '@brand/logo-wordmark.jpeg';
-import { ArrowRight, Bot, Check, Cloud, Download, GitBranch, Layers3, LockKeyhole, RefreshCw, ScanSearch, ShieldCheck, Workflow, Wrench } from 'lucide-react';
+import {
+  ArrowRight,
+  Bot,
+  Check,
+  Cloud,
+  Download,
+  GitBranch,
+  Layers3,
+  LockKeyhole,
+  Mail,
+  RefreshCw,
+  ScanSearch,
+  ShieldCheck,
+  Workflow,
+  Wrench,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { getWebsiteConfig } from './config';
 
 const legalVersion = '27 de agosto de 2026';
+const githubRepositoryUrl = 'https://github.com/Lilka-Tech/lilka';
 
 export function App() {
-  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  const path = (typeof window === 'undefined' ? '/' : window.location.pathname).replace(/\/$/, '') || '/';
   const { lilkaDownloadUrl, lilkaWindowsDownloadUrl } = getWebsiteConfig();
   const downloads = { mac: lilkaDownloadUrl, windows: lilkaWindowsDownloadUrl };
   if (path === '/privacy') return <LegalPage kind="privacy" />;
@@ -47,6 +63,9 @@ function Header() {
           <a href="#agencies">Agencies</a>
           <a href="#marketplace">Marketplace</a>
           <a href="#pricing">Pricing</a>
+          <a href={githubRepositoryUrl} target="_blank" rel="noreferrer">
+            GitHub
+          </a>
         </div>
         <a className="button button-small" href="#download">
           <Download size={16} /> Download Lilka
@@ -81,6 +100,9 @@ function Hero({ downloads }: { downloads: DownloadLinks }) {
           </a>
           <a className="text-link" href="#product">
             See how it works <ArrowRight size={16} />
+          </a>
+          <a className="text-link" href={githubRepositoryUrl} target="_blank" rel="noreferrer">
+            <GitBranch size={16} /> View on GitHub
           </a>
         </div>
         <p className="download-note">Free beta · macOS Apple Silicon · Windows 10/11</p>
@@ -447,15 +469,34 @@ function Footer() {
   return (
     <footer className="footer">
       <div className="page-width footer-inner">
-        <div className="brand">
-          <img className="brand-wordmark" src={officialWordmark} alt="Lilka" />
+        <div className="footer-brand">
+          <div className="brand">
+            <img className="brand-wordmark" src={officialWordmark} alt="Lilka" />
+          </div>
+          <p>The open workspace for agentic teams.</p>
         </div>
-        <div className="footer-links">
+        <div className="footer-group">
+          <strong>Open source</strong>
+          <a href={githubRepositoryUrl} target="_blank" rel="noreferrer">
+            <GitBranch size={14} /> GitHub repository
+          </a>
           <a href="/privacy">Privacy</a>
           <a href="/retention">Retention</a>
           <a href="/terms">Terms</a>
         </div>
-        <span>© 2026 Lilka</span>
+        <div className="footer-group footer-contact">
+          <strong>Contact</strong>
+          <a href="mailto:contact@lilka.tech">
+            <Mail size={14} /> contact@lilka.tech
+          </a>
+          <a href="mailto:support@lilka.tech">
+            <Mail size={14} /> support@lilka.tech
+          </a>
+          <a href="mailto:team@lilka.tech">
+            <Mail size={14} /> team@lilka.tech
+          </a>
+        </div>
+        <span className="footer-copyright">© 2026 Lilka</span>
       </div>
     </footer>
   );
