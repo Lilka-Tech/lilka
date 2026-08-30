@@ -89,6 +89,7 @@ jobs:
           if test "$RUNNER_OS" = "macOS" && \
              { test -z "$CSC_LINK" || test -z "$APPLE_ID" || test -z "$APPLE_APP_SPECIFIC_PASSWORD" || test -z "$APPLE_TEAM_ID"; }; then
             export CSC_IDENTITY_AUTO_DISCOVERY=false
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             extra_args+=(--config.mac.notarize=false)
           fi
           bunx electron-builder --config src/infrastructure/repo/electron-builder.yml ${{ matrix.args }} "${extra_args[@]}" --publish never
