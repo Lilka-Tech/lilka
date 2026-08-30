@@ -11,13 +11,5 @@ export function AppBottomBarContainer() {
 
   if (!projectId) return null;
 
-  return (
-    <AppBottomBar
-      projectId={projectId}
-      activeTab={activeTab}
-      brokerView={brokerView}
-      supportsConversationChanges={project?.supportsConversationChanges ?? true}
-      hasGitRepositories={(project?.gitRepositories.length ?? 0) > 0}
-    />
-  );
+  return <AppBottomBar projectId={projectId} activeTab={activeTab} brokerView={brokerView} hasGitRepositories={(project?.gitRepositories.length ?? 0) > 0} />;
 }

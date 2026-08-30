@@ -25,6 +25,15 @@ export class ConversationHistoryWindowService {
     return this.boundWithExclusions(input).history;
   }
 
+  boundByCount(history: MessageEntity[]): { history: MessageEntity[]; excluded: MessageEntity[] } {
+    const maxMessages = this.env.lilkaAiHistoryMaxMessages;
+    if (maxMessages <= 0) return { history: [], excluded: history };
+    return {
+      history: history.slice(-maxMessages),
+      excluded: history.slice(0, Math.max(0, history.length - maxMessages)),
+    };
+  }
+
   boundWithExclusions(input: BoundHistoryInput): { history: MessageEntity[]; excluded: MessageEntity[] } {
     const maxMessages = this.env.lilkaAiHistoryMaxMessages;
     const countWindow = maxMessages <= 0 ? [] : input.history.slice(-maxMessages);
@@ -74,8 +83,6 @@ export class ConversationHistoryWindowService {
       prompt
         .map((part) => {
           if (part.type === 'text') return part.text;
-          if (part.type === 'review-comment')
-            return [part.repositoryId, part.repositoryRelativePath, part.filePath, String(part.line), part.comment, part.hunk].filter(Boolean).join('\n');
           return [part.name, part.url, part.path, part.mediaType, part.textPreview].filter(Boolean).join('\n');
         })
         .join('\n'),

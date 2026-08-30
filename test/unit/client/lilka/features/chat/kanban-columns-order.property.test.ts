@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import fc from 'fast-check';
 import { buildColumns, type TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { INTEGRATED_KANBAN_COLUMN_STEP_ID } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
@@ -61,7 +60,7 @@ function buildSortedColumns(steps: StepResponse[]): { stepId: string; order: num
   const emptyTasks: TaskLike[] = [];
   const emptyAgentMap = new Map<string, AgentResponse>();
   const columns = buildColumns(emptyTasks, sorted, emptyAgentMap, 'Test Agency');
-  return columns.filter((col) => col.stepId !== INTEGRATED_KANBAN_COLUMN_STEP_ID).map((col) => ({ stepId: col.stepId, order: col.order }));
+  return columns.map((col) => ({ stepId: col.stepId, order: col.order }));
 }
 
 // ---------------------------------------------------------------------------

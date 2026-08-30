@@ -1,12 +1,5 @@
 import type { StatusKind } from '@/client/lilka/components/molecules/StatusChip';
-import {
-  buildSpawnedTaskGroups,
-  groupCanIntegrateFromKanban,
-  INTEGRATED_KANBAN_COLUMN_STEP_ID,
-  resolveGroupIntegrationScope,
-  type TaskIntegrationInfo,
-  taskBelongsInIntegratedColumn,
-} from '@/client/lilka/features/task-workflow/utils/taskIntegration';
+import { buildSpawnedTaskGroups } from '@/client/lilka/features/task-workflow/utils/spawnedTaskGroups';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -58,7 +51,6 @@ export interface TaskLike {
   agencyId?: string | null;
   projectId?: string | null;
   debugTraceId?: string | null;
-  tigRootId?: string | null;
   stepId?: string | null;
   startStepId?: string | null;
   targetStepId?: string | null;
@@ -72,7 +64,6 @@ export interface TaskLike {
   worktreeBranch?: string | null;
   worktreeHeadSha?: string | null;
   worktreePersistedAt?: string | Date | null;
-  worktreeCompletionAction?: 'none' | 'merge_local' | 'open_pr' | null;
   agentFinalReport?: string | null;
   dependsOnTaskId?: string | null;
   spawnedByTaskId?: string | null;
@@ -313,7 +304,6 @@ export function buildCardForStep(
   agent: AgentResponse | undefined,
   agencyName: string,
   allSteps?: StepResponse[],
-  integration?: TaskIntegrationInfo,
 ): StepExecutionCardData {
   const record = latestRecordForStep(task, step.id);
   const agentVersion = task.agentVersions?.find((item) => item.stepId === step.id);
@@ -358,31 +348,6 @@ export function buildCardForStep(
     agencyVersionLabel: task.agencyVersionLabel ?? 'draft',
     agentVersionLabel: record?.agentVersionLabel ?? agentVersion?.agentVersionLabel ?? null,
     validationStatus,
-    integration: integration ?? null,
-  };
-}
-
-function buildIntegratedTaskCard(task: TaskLike, agencyName: string, integration: TaskIntegrationInfo | undefined): StepExecutionCardData {
-  const finalStepName = 'Integrado';
-  return {
-    key: `${task.id}:${INTEGRATED_KANBAN_COLUMN_STEP_ID}`,
-    taskId: task.id,
-    stepId: INTEGRATED_KANBAN_COLUMN_STEP_ID,
-    attempt: null,
-    stepName: finalStepName,
-    taskLabel: taskLabel(task, agencyName),
-    shortId: toShortId(task.id),
-    startedLabel: toStartedLabel(task.createdAt),
-    status: 'done',
-    input: task.input ?? null,
-    output: task.output ?? task.agentFinalReport ?? null,
-    error: null,
-    agentName: null,
-    agentId: null,
-    agencyVersionLabel: task.agencyVersionLabel ?? 'draft',
-    agentVersionLabel: null,
-    validationStatus: 'approved',
-    integration: integration ?? null,
   };
 }
 
@@ -390,13 +355,9 @@ export function isTaskLiveStatus(status: TaskStatus | string | null | undefined)
   return status === 'running' || status === 'pending';
 }
 
-export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[], integration?: TaskIntegrationInfo): string | null {
+export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): string | null {
   if (steps.length === 0) return null;
   const stepIds = new Set(steps.map((step) => step.id));
-
-  if (taskBelongsInIntegratedColumn(task, integration)) {
-    return INTEGRATED_KANBAN_COLUMN_STEP_ID;
-  }
 
   // Terminal tasks go to their respective terminal columns
   if (task.status === 'completed') {
@@ -454,20 +415,18 @@ export function upsertTaskCache(utils: ReturnType<typeof trpc.useUtils>, agencyI
 
 function buildGroupedExecutionCard(
   card: StepExecutionCardData,
-  task: TaskLike,
+  _task: TaskLike,
   step: StepResponse,
   agencyName: string,
   steps: StepResponse[],
   spawnedMembers: TaskLike[],
   agentMap: Map<string, AgentResponse>,
-  taskIntegrationById: Map<string, TaskIntegrationInfo>,
 ): StepExecutionCardData {
-  const groupIntegration = resolveGroupIntegrationScope(task, spawnedMembers, taskIntegrationById);
   const groupMembers = spawnedMembers.map((member) => {
-    const memberStepId = pickTaskColumnStepId(member, steps, taskIntegrationById.get(member.id));
+    const memberStepId = pickTaskColumnStepId(member, steps);
     const memberStep = steps.find((item) => item.id === memberStepId) ?? step;
     const memberAgent = memberStep.agentId ? agentMap.get(memberStep.agentId) : undefined;
-    const memberCard = buildCardForStep(member, memberStep, memberAgent, agencyName, steps, taskIntegrationById.get(member.id));
+    const memberCard = buildCardForStep(member, memberStep, memberAgent, agencyName, steps);
     return {
       key: memberCard.key,
       taskId: memberCard.taskId,
@@ -476,29 +435,16 @@ function buildGroupedExecutionCard(
       shortId: memberCard.shortId,
       status: memberCard.status,
       stepName: memberCard.stepName,
-      integration: memberCard.integration ?? null,
     };
   });
 
   return {
     ...card,
-    integration: groupIntegration
-      ? {
-          ...groupIntegration,
-          canIntegrate: groupCanIntegrateFromKanban(task, spawnedMembers, groupIntegration),
-        }
-      : card.integration,
     groupMembers,
   };
 }
 
-export function buildColumns(
-  tasks: TaskLike[],
-  steps: StepResponse[],
-  agentMap: Map<string, AgentResponse>,
-  agencyName: string,
-  taskIntegrationById: Map<string, TaskIntegrationInfo> = new Map(),
-): RunColumnData[] {
+export function buildColumns(tasks: TaskLike[], steps: StepResponse[], agentMap: Map<string, AgentResponse>, agencyName: string): RunColumnData[] {
   // Cancelled runs are terminal outcomes and belong in the system-managed
   // failure step alongside failed runs. Hiding them makes the operational
   // graph lose the task's final position.
@@ -511,7 +457,7 @@ export function buildColumns(
   const taskStepMap = new Map<string, string | null>();
   for (const task of sortedTasks) {
     if (groupedChildTaskIds.has(task.id)) continue;
-    taskStepMap.set(task.id, pickTaskColumnStepId(task, steps, taskIntegrationById.get(task.id)));
+    taskStepMap.set(task.id, pickTaskColumnStepId(task, steps));
   }
 
   const workflowColumns = steps.map((step) => {
@@ -527,43 +473,16 @@ export function buildColumns(
         .filter((task) => !groupedChildTaskIds.has(task.id) && taskStepMap.get(task.id) === step.id)
         .map((task) => {
           const spawnedMembers = spawnedGroups.get(task.id) ?? [];
-          const card = buildCardForStep(task, step, agent, agencyName, steps, taskIntegrationById.get(task.id));
+          const card = buildCardForStep(task, step, agent, agencyName, steps);
           if (spawnedMembers.length === 0) return card;
-          return buildGroupedExecutionCard(card, task, step, agencyName, steps, spawnedMembers, agentMap, taskIntegrationById);
+          return buildGroupedExecutionCard(card, task, step, agencyName, steps, spawnedMembers, agentMap);
         }),
     };
   });
 
   if (steps.length === 0) return [];
 
-  const integratedOrder = steps.reduce((max, step) => Math.max(max, step.order), Number.NEGATIVE_INFINITY) + 1;
-  const integratedColumn: RunColumnData = {
-    stepId: INTEGRATED_KANBAN_COLUMN_STEP_ID,
-    stepName: 'Integrado',
-    order: integratedOrder,
-    agentName: null,
-    agentId: null,
-    agentDescription: null,
-    executions: sortedTasks
-      .filter((task) => !groupedChildTaskIds.has(task.id) && taskStepMap.get(task.id) === INTEGRATED_KANBAN_COLUMN_STEP_ID)
-      .map((task) => {
-        const spawnedMembers = spawnedGroups.get(task.id) ?? [];
-        const card = buildIntegratedTaskCard(task, agencyName, taskIntegrationById.get(task.id));
-        if (spawnedMembers.length === 0) return card;
-        return buildGroupedExecutionCard(
-          card,
-          task,
-          { id: INTEGRATED_KANBAN_COLUMN_STEP_ID, name: 'Integrado', order: integratedOrder, agentId: null } as StepResponse,
-          agencyName,
-          steps,
-          spawnedMembers,
-          agentMap,
-          taskIntegrationById,
-        );
-      }),
-  };
-
-  return [...workflowColumns, integratedColumn];
+  return workflowColumns;
 }
 
 export function computeMetrics(tasks: TaskLike[]): { running: number; done: number; errored: number } {

@@ -100,14 +100,16 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text, streamParts: [] };
         },
       } as any,
-      { bound: () => [] } as any,
       {
         execute: async (input: any) => {
           prepareCalls += 1;
           expect(input.history).toEqual(activeHistory);
-          expect(input.model).toBe(model);
           expect(input.contextOverhead).toEqual(['remembered context']);
-          return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
+          if (input.backend === 'model') {
+            expect(input.model).toBe(model);
+            return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
+          }
+          return { history: activeHistory, excluded: [] };
         },
       } as any,
       { generateAndUpdate: async () => null } as any,
@@ -123,7 +125,7 @@ describe('GenerateConversationStreamUseCase', () => {
       chunks.push(chunk);
     }
 
-    expect(prepareCalls).toBe(1);
+    expect(prepareCalls).toBe(2);
     expect(chunks).toContainEqual({ type: 'provider-fallback', from: 'acp-primary', to: 'fallback-model', providerType: 'model' });
     expect(capturedModelInput.history).toEqual(recomposedHistory);
     expect(capturedModelInput.conversationContext).toBe('checkpoint');
@@ -183,7 +185,6 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text, streamParts: [] };
         },
       } as any,
-      /* historyWindow */ { bound: () => [] } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
       /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ { buildContext: async () => '' } as any,
@@ -248,8 +249,26 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text, streamParts: [] };
         },
       } as any,
-      /* historyWindow */ { bound: () => [] } as any,
-      /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
+      /* prepareConversationContext */ {
+        execute: async () => ({
+          history: [],
+          conversationContext: 'checkpoint handoff',
+          checkpointCreated: true,
+          checkpoint: {
+            id: 'checkpoint-1',
+            version: 1,
+            summary: 'checkpoint handoff',
+            createdAt: new Date('2026-08-30T12:00:00.000Z'),
+            sourceReferences: ['message:old-1'],
+            tokensBefore: 100,
+            summaryTokens: 10,
+            retainedTokens: 20,
+            tokensAfter: 30,
+            reason: 'conversation-context-window',
+            modelMetadata: { backend: 'acp' },
+          },
+        }),
+      } as any,
       /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ {
         buildContext: async () => {
@@ -263,12 +282,16 @@ describe('GenerateConversationStreamUseCase', () => {
       /* logger */ createLogger(),
     );
 
-    for await (const _chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) {
-      // Drain the stream.
-    }
+    const chunks = [];
+    for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) chunks.push(chunk);
 
     expect(memoryContextBuildCalls).toBe(1);
     expect(capturedAcpStreamParams.memoryContext).toBe('remembered: user likes concise answers');
+    expect(capturedAcpStreamParams.conversationContext).toBe('checkpoint handoff');
+    expect(chunks).toContainEqual({
+      type: 'context-compacted',
+      checkpoint: expect.objectContaining({ id: 'checkpoint-1', backend: 'acp', continuity: 'not_retransmitted', coveredUntilMessageId: 'old-1' }),
+    });
   });
 
   it('creates a conversation when no conversation id is provided', async () => {
@@ -323,7 +346,6 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text, streamParts: [] };
         },
       } as any,
-      /* historyWindow */ { bound: () => [] } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
       /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ { buildContext: async () => '' } as any,
@@ -392,7 +414,6 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text, streamParts: [] };
         },
       } as any,
-      /* historyWindow */ { bound: () => [] } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
       /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ { buildContext: async () => '' } as any,
@@ -462,7 +483,6 @@ describe('GenerateConversationStreamUseCase', () => {
           return { text, streamParts: [] };
         },
       } as any,
-      /* historyWindow */ { bound: () => [] } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
       /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ { buildContext: async () => '' } as any,

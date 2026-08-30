@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { workspaceBundleManifestPath, writeWorkspaceBundleManifest } from '@/server/shared/helpers/workspace-bundle.helper';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { createPinoLoggerMock } from '../../../../../utils/logger.mock';
 
@@ -70,6 +71,25 @@ describe('FileValidationService', () => {
     await expect(service.validatePath(linkPath, workspaceRoot)).rejects.toThrow('outside the workspace boundary');
 
     await rm(outsideDir, { recursive: true, force: true });
+  });
+
+  test('allows only declared repositories through a multi-repository workspace bundle', async () => {
+    const repository = await mkdtemp(join(tmpdir(), 'lilka-selected-repo-'));
+    const unselected = await mkdtemp(join(tmpdir(), 'lilka-unselected-repo-'));
+    const selectedFile = join(repository, 'selected.txt');
+    const unselectedFile = join(unselected, 'secret.txt');
+    await writeFile(selectedFile, 'selected');
+    await writeFile(unselectedFile, 'secret');
+    await symlink(repository, join(workspaceRoot, 'selected'), 'dir');
+    await symlink(unselected, join(workspaceRoot, 'unselected'), 'dir');
+    await writeWorkspaceBundleManifest(workspaceRoot, [await realpath(repository)]);
+
+    await expect(service.validatePath(join(workspaceRoot, 'selected', 'selected.txt'), workspaceRoot)).resolves.toBe(await realpath(selectedFile));
+    await expect(service.validatePath(join(workspaceRoot, 'unselected', 'secret.txt'), workspaceRoot)).rejects.toThrow('outside the workspace boundary');
+
+    await rm(repository, { recursive: true, force: true });
+    await rm(unselected, { recursive: true, force: true });
+    await rm(workspaceBundleManifestPath(workspaceRoot), { force: true });
   });
 
   test('allows creating new files inside projectRoot boundary', async () => {

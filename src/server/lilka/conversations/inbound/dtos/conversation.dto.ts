@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -25,29 +26,6 @@ const ConversationMediaPartSchema = z.object({
 
 export const ConversationMessageContentPartSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
-  z.object({
-    type: z.literal('review-comment'),
-    id: z.string(),
-    filePath: z.string(),
-    line: z.number().int().positive(),
-    side: z.enum(['added', 'removed', 'context']),
-    comment: z.string(),
-    hunk: z.string(),
-    revisionId: z.string(),
-    diffVersion: z.string(),
-    repositoryId: z.string().optional(),
-    repositoryRelativePath: z.string().optional(),
-    workspaceRelativePath: z.string().optional(),
-  }),
-  z.object({
-    type: z.literal('workspace-integration'),
-    title: z.literal('Trabalho integrado'),
-    revisionId: z.string(),
-    commitSha: z.string(),
-    checkpointSha: z.string(),
-    changedFiles: z.array(z.string()),
-    promotedAt: z.string(),
-  }),
   ConversationMediaPartSchema.extend({ type: z.literal('image') }),
   ConversationMediaPartSchema.extend({ type: z.literal('file') }),
 ]);
@@ -109,6 +87,23 @@ export const ConversationMessageSchema = z.object({
   createdAt: z.date(),
 });
 
+export const ConversationContextCheckpointSchema = z.object({
+  id: z.string(),
+  version: z.number().int().positive(),
+  summary: z.string().min(1),
+  createdAt: z.coerce.date(),
+  sourceMessageIds: z.array(z.string()),
+  sourceMessageCount: z.number().int().nonnegative(),
+  coveredUntilMessageId: z.string().nullable().optional(),
+  tokensBefore: z.number().int().nonnegative(),
+  summaryTokens: z.number().int().nonnegative(),
+  retainedTokens: z.number().int().nonnegative(),
+  tokensAfter: z.number().int().nonnegative(),
+  fallbackUsed: z.boolean(),
+  backend: z.enum(['model', 'acp']),
+  continuity: z.enum(['replaced', 'not_retransmitted']),
+});
+
 export const CreateConversationSchema = z.object({
   title: z.string().min(1).max(200),
   kind: z.enum(ConversationKind),
@@ -122,7 +117,8 @@ export const CreateConversationSchema = z.object({
     .regex(/^[0-9a-f]{7,64}$/i, 'Must be a valid git SHA')
     .nullable()
     .optional(),
-  tigRootId: z.string().min(1).nullable().optional(),
+  workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
+  newWorktreeBaseBranches: z.record(z.string(), z.string().min(1)).optional(),
 });
 
 export const UpdateConversationSchema = z.object({
@@ -137,7 +133,7 @@ export const UpdateConversationSchema = z.object({
     .regex(/^[0-9a-f]{7,64}$/i, 'Must be a valid git SHA')
     .nullable()
     .optional(),
-  tigRootId: z.string().min(1).nullable().optional(),
+  workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   archived: z.boolean().optional(),
 });
 
@@ -165,7 +161,7 @@ export const ConversationListItemResponseSchema = z.object({
   projectId: z.string().nullable().optional(),
   linkedTaskId: z.string().nullable().optional(),
   baselineSha: z.string().nullable().optional(),
-  tigRootId: z.string().nullable().optional(),
+  workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   lastMemoryExtractionAt: z.coerce.date().nullable().optional(),
   memoryExtractionStatus: z.enum(MemoryExtractionStatus).optional(),
   memoryExtractionAttemptedAt: z.coerce.date().nullable().optional(),
@@ -181,6 +177,7 @@ export const ConversationListItemResponseSchema = z.object({
 
 export const ConversationResponseSchema = ConversationListItemResponseSchema.extend({
   messages: z.array(ConversationMessageSchema),
+  contextCheckpoints: z.array(ConversationContextCheckpointSchema).default([]),
 });
 
 export const ConversationListResponseSchema = z.array(ConversationListItemResponseSchema);

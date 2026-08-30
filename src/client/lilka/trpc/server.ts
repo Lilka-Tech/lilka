@@ -22,7 +22,6 @@ import { AppearanceIconListResponseSchema, AppearanceIconResponseSchema, SaveApp
 import { AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema, AppearanceThemeIdInputSchema, DeleteAppearanceThemeResponseSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
 import { AppleIntelligenceStatusResponseSchema } from "../../../server/lilka/apple-intelligence/inbound/routers/../dtos/apple-intelligence.dto";
 import { QueryBrowseSessionsSchema, BrowseSessionListResponseSchema, QueryBrowseSessionByIdSchema, BrowseSessionResponseSchema, CreateBrowseSessionSchema, UpdateBrowseSessionSchema, OpenBrowseLoginWindowSchema, TestBrowseSessionSchema, BrowseSessionTestResponseSchema } from "../../../server/lilka/browse-sessions/inbound/routers/../dtos/browse-session.dto";
-import { QueryProjectChangeIndexSchema, ProjectChangeIndexResponseSchema, QueryOwnerChangeScopeSchema, OwnerChangeScopeResponseSchema, QueryChangeScopeDiffSchema, ChangeScopeDiffResponseSchema, QueryProjectPathDiffSchema, ProjectPathDiffResponseSchema, ProjectRepositoryFileContentSchema, WriteProjectRepositoryFileSchema, WriteProjectRepositoryFileResponseSchema, ReadScopeWorkspaceFileSchema, ScopeWorkspaceFileContentSchema, WriteScopeWorkspaceFileSchema, WriteScopeWorkspaceFileResponseSchema, SetChangeScopePendingFeedbackSchema, ChangeScopeActionSchema, AdoptWorkspaceFileVersionSchema, SubscribeProjectChangesSchema } from "../../../server/lilka/change-scopes/inbound/routers/../dtos/change-scope.dto";
 import { QueryCommandsSchema, CommandListResponseSchema, QueryCommandByIdSchema, CommandResponseSchema, CreateCommandSchema, UpdateCommandSchema, DeleteCommandSchema, CopyCommandToProjectSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversationByIdSchema, ConversationResponseSchema, CreateConversationSchema, UpdateConversationSchema, DeleteConversationSchema, DeleteConversationResponseSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { QueryExecutionTraceInputSchema, ExecutionTraceDetailResponseSchema, ListExecutionRunsInputSchema, ExecutionRunsSchema, ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ListExecutionEventsInputSchema, ExecutionEventsPageSchema, ExportExecutionEventsInputSchema, ExecutionEventsExportSchema } from "../../../server/lilka/execution-traces/inbound/routers/../dtos/execution-trace.dto";
@@ -51,13 +50,13 @@ import { SearchSkillCatalogInputSchema, ReadSkillCatalogInputSchema, InstallCata
 import { StepPagedListResponseSchema, QueryStepByIdSchema, StepResponseSchema, QueryStepsByAgencySchema, StepListResponseSchema, CreateStepSchema, UpdateStepSchema, DeleteStepSchema, DeleteStepResponseSchema, MoveStepSchema, ApplyModelConfigToAgencyAgentsSchema, ApplyModelConfigToAgencyAgentsResponseSchema } from "@/server/lilka/steps/inbound/dtos/steps.dto";
 import { QueryTasksInput, TaskListResponseSchema, QueryTaskByIdInput, TaskResponseSchema, QueryTaskExecutionTimelineInput, TaskExecutionTimelineResponseSchema, QueryTaskCommentsInput, TaskCommentPageResponseSchema, MutationPostTaskCommentInput, TaskCommentResponseSchema, QueryTasksByAgencyInput, QueryTasksByStatusInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationUpdateTaskInput, MutationDeleteTaskInput, DeleteTaskResponseSchema, MutationRetryTaskInput, MutationCancelTaskInput, MutationStartTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, QueryAnalyticsDashboardInput, QueryAnalyticsDashboardOutput, SubscriptionTaskExecutionEventsInput, SubscriptionAgencyTaskExecutionEventsInput } from "@/server/lilka/tasks/inbound/dtos/task.dto";
 import { TerminalSessionListResponseSchema, CreateTerminalInput, TerminalSessionResponseSchema, TerminalWriteInput, TerminalSuccessResponseSchema, TerminalResizeInput, TerminalDestroyInput, TerminalSubscribeInput, TerminalDataResponseSchema } from "../../../server/lilka/terminal/inbound/routers/../dtos/terminal.dto";
-import { TigReadinessSchema, ProjectIdInput, TigRootSchema, SetActiveRootInput, CreateRootInput, RenameRootInput, RootIdInput, TigRootStatusSchema, TigScopeSchema, TigGitContextInput, TigGitContextSchema, SwitchScopeGitBaseInput, SwitchScopeGitBaseResponse, SetRootGitBaseInput, RunScopeGitActionInput } from "../../../server/lilka/tig/inbound/routers/../dtos/tig.dto";
 import { GiveToolCallPermissionSchema, ToolCallPermissionResponseSchema, RemoveToolCallPermissionSchema } from "../../../server/lilka/tool-call-permissions/inbound/routers/../dtos/tool-call-permission.dto";
 import { OfficeDocumentToMarkdownSchema, OfficeMarkdownResponseSchema, OfficeMarkdownToDocumentSchema, OfficeBinaryResponseSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/office.dto";
 import { ToolGroupListResponseSchema, QueryToolGroupBySlugInput, ToolGroupResponseSchema, ToolListResponseSchema, QueryToolByIdInput, ToolResponseSchema } from "@/server/lilka/tools/inbound/dtos/tool.dto";
 import { QueryCapabilityCatalogInput, CapabilityCatalogResponseSchema } from "@/server/lilka/tools/inbound/dtos/capability-catalog.dto";
 import { QueryTriggersInput, TriggerListResponseSchema, QueryTriggerByIdInput, TriggerResponseSchema, QueryValidateCronInput, ValidateCronResponseSchema, MutationCreateTriggerInput, MutationUpdateTriggerInput, MutationDeleteTriggerInput, DeleteTriggerResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
 import { QueryUserSettingsSchema, UserSettingsResponseSchema, UpdateUserSettingsSchema, AddModelPreferenceSchema, ModelPreferenceResponseSchema, RemoveModelPreferenceSchema, RemoveModelPreferenceResponseSchema, QueryModelPreferencesSchema, ModelPreferenceListResponseSchema, SaveRemotePreferencesSchema } from "@/server/lilka/user-settings/inbound/dtos/user-settings.dto";
+import { LegacyWorkspaceCleanupStatusSchema, ListProjectWorktreesInputSchema, ProjectWorktreesResponseSchema, WorkspaceSelectionSchema, OwnerWorkspaceInputSchema, OwnerWorkspaceResponseSchema, SetProjectWorkspaceSelectionInputSchema, SetOwnerWorkspaceInputSchema, CreateManagedWorktreeInputSchema, WorkspaceSelectionMemberSchema, QueryWorkspaceChangesInputSchema, WorkspaceChangesResponseSchema } from "../../../server/lilka/worktrees/inbound/routers/../dtos/worktree.dto";
 
 const appRouter = t.router({
   acpRouter: t.router({
@@ -278,52 +277,6 @@ const appRouter = t.router({
       .input(TestBrowseSessionSchema)
       .output(BrowseSessionTestResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  changeScopeRouter: t.router({
-    queryProjectChangeIndex: publicProcedure
-      .input(QueryProjectChangeIndexSchema)
-      .output(ProjectChangeIndexResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryOwnerChangeScope: publicProcedure
-      .input(QueryOwnerChangeScopeSchema)
-      .output(OwnerChangeScopeResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryChangeScopeDiff: publicProcedure
-      .input(QueryChangeScopeDiffSchema)
-      .output(ChangeScopeDiffResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryProjectPathDiff: publicProcedure
-      .input(QueryProjectPathDiffSchema)
-      .output(ProjectPathDiffResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    readProjectRepositoryFile: publicProcedure
-      .input(QueryProjectPathDiffSchema)
-      .output(ProjectRepositoryFileContentSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    writeProjectRepositoryFile: publicProcedure
-      .input(WriteProjectRepositoryFileSchema)
-      .output(WriteProjectRepositoryFileResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    readScopeWorkspaceFile: publicProcedure
-      .input(ReadScopeWorkspaceFileSchema)
-      .output(ScopeWorkspaceFileContentSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    writeScopeWorkspaceFile: publicProcedure
-      .input(WriteScopeWorkspaceFileSchema)
-      .output(WriteScopeWorkspaceFileResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    setPendingFeedback: publicProcedure
-      .input(SetChangeScopePendingFeedbackSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    deferIntegration: publicProcedure
-      .input(ChangeScopeActionSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    adoptWorkspaceFileVersion: publicProcedure
-      .input(AdoptWorkspaceFileVersionSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    subscribeProjectChanges: publicProcedure
-      .input(SubscribeProjectChangesSchema)
-      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({
     queryCommands: publicProcedure
@@ -1430,63 +1383,6 @@ const appRouter = t.router({
       .output(TerminalSessionListResponseSchema)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
-  tigRouter: t.router({
-    getReadiness: publicProcedure
-      .output(TigReadinessSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    listRoots: publicProcedure
-      .input(ProjectIdInput)
-      .output(z.array(TigRootSchema))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getActiveRoot: publicProcedure
-      .input(ProjectIdInput)
-      .output(TigRootSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    setActiveRoot: publicProcedure
-      .input(SetActiveRootInput)
-      .output(TigRootSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createRoot: publicProcedure
-      .input(CreateRootInput)
-      .output(TigRootSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    renameRoot: publicProcedure
-      .input(RenameRootInput)
-      .output(TigRootSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    archiveRoot: publicProcedure
-      .input(RootIdInput)
-      .output(TigRootSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getRootStatus: publicProcedure
-      .input(RootIdInput)
-      .output(TigRootStatusSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getScope: publicProcedure
-      .input(RootIdInput)
-      .output(TigScopeSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    retryIntegration: publicProcedure
-      .input(RootIdInput)
-      .output(TigRootSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getGitContext: publicProcedure
-      .input(TigGitContextInput)
-      .output(TigGitContextSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    switchScopeGitBase: publicProcedure
-      .input(SwitchScopeGitBaseInput)
-      .output(SwitchScopeGitBaseResponse)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    setRootGitBase: publicProcedure
-      .input(SetRootGitBaseInput)
-      .output(SwitchScopeGitBaseResponse)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    runScopeGitAction: publicProcedure
-      .input(RunScopeGitActionInput)
-      .output(SwitchScopeGitBaseResponse)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
   toolCallPermissionRouter: t.router({
     giveToolCallPermission: publicProcedure
       .input(GiveToolCallPermissionSchema)
@@ -1580,6 +1476,35 @@ const appRouter = t.router({
       .input(SaveRemotePreferencesSchema)
       .output(UserSettingsResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  worktreeRouter: t.router({
+    legacyCleanupStatus: publicProcedure
+      .output(LegacyWorkspaceCleanupStatusSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listProjectWorktrees: publicProcedure
+      .input(ListProjectWorktreesInputSchema)
+      .output(ProjectWorktreesResponseSchema.extend({ selection: WorkspaceSelectionSchema.nullable() }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getOwnerWorkspace: publicProcedure
+      .input(OwnerWorkspaceInputSchema)
+      .output(OwnerWorkspaceResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setProjectWorkspace: publicProcedure
+      .input(SetProjectWorkspaceSelectionInputSchema)
+      .output(WorkspaceSelectionSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setOwnerWorkspace: publicProcedure
+      .input(SetOwnerWorkspaceInputSchema)
+      .output(WorkspaceSelectionSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createManagedWorktree: publicProcedure
+      .input(CreateManagedWorktreeInputSchema)
+      .output(WorkspaceSelectionMemberSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryWorkspaceChanges: publicProcedure
+      .input(QueryWorkspaceChangesInputSchema)
+      .output(WorkspaceChangesResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     })
 });
 

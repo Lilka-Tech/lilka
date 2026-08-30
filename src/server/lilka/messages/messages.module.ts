@@ -2,9 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
-import { ChangeScopesModule } from '@/server/lilka/change-scopes/change-scopes.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
-import { ConversationChangesModule } from '@/server/lilka/conversation-changes/conversation-changes.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
@@ -18,10 +16,10 @@ import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
-import { TigModule } from '@/server/lilka/tig/tig.module';
+import { WorktreesModule } from '@/server/lilka/worktrees/worktrees.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
-import { TigGitSandboxPolicyService } from '@/server/shared/services/tig-git-sandbox-policy.service';
+import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { AcpStreamPort } from './domain/contracts/acp-stream.port';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
@@ -95,7 +93,6 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     SkillsModule,
     FilesystemModule,
     ConversationsModule,
-    ConversationChangesModule,
     StepsModule,
     MemoriesModule,
     KnowledgeLabsModule,
@@ -103,8 +100,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     SchedulerModule,
     ExecutionTracesModule,
     TaskCommentsModule,
-    ChangeScopesModule,
-    TigModule,
+    WorktreesModule,
   ],
   providers: [
     AiPort,
@@ -114,7 +110,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
     { provide: ConversationGenerationRunRepository, useClass: ConversationGenerationRunRepositoryAdapter },
     AcpProcessManager,
-    TigGitSandboxPolicyService,
+    WorkspaceCommandSafetyService,
     AcpStreamAdapter,
     { provide: AcpStreamPort, useExisting: AcpStreamAdapter },
     GenerateConversationStreamUseCase,

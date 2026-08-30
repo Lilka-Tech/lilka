@@ -1,6 +1,7 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
-import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { findDefaultChatAgent, isBuiltInChatAgent } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
@@ -24,9 +25,8 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
-import { ChangesPanel, type CommentKey, type CommentsMap, makeCommentKey, type ReviewCommentContext } from './components/ChangesPanel';
-import { type ChatAction } from './components/ChatActionsMenu';
-import { ChatComposer, type ChatComposerAttachment, isReviewCommentAttachment, type ReviewCommentAttachment } from './components/ChatComposer';
+import type { ChatAction } from './components/ChatActionsMenu';
+import { ChatComposer, type ChatComposerAttachment } from './components/ChatComposer';
 import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/ChatContextNav';
 import { type ActiveConversationMenuOptions, ChatSidebar } from './components/ChatSidebar';
 import { MessagesList } from './components/MessagesList';
@@ -34,7 +34,6 @@ import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
 import { pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
-import { useConversationChanges } from './hooks/useConversationChanges';
 import { uploadAttachments } from './uploadAttachments';
 
 const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0 bg-bg';
@@ -46,8 +45,20 @@ type ChatAgent = {
   name: string;
   description?: string | null;
   emoji?: string | null;
-  acpProvider?: { id: string; name: string; command: string; args?: string[]; envData?: Record<string, string> | null } | null;
-  executionSequence?: Array<{ type: string; id: string; name: string; command?: string; provider?: { id: string; name: string } | null }>;
+  acpProvider?: {
+    id: string;
+    name: string;
+    command: string;
+    args?: string[];
+    envData?: Record<string, string> | null;
+  } | null;
+  executionSequence?: Array<{
+    type: string;
+    id: string;
+    name: string;
+    command?: string;
+    provider?: { id: string; name: string } | null;
+  }>;
 };
 type ChatAgency = {
   id: string;
@@ -76,8 +87,7 @@ function titleFromPrompt(text: string, attachments: ChatComposerAttachment[]): s
     .find((line) => line.trim().length > 0)
     ?.trim();
   const firstAttachment = attachments[0];
-  const attachmentLabel =
-    firstAttachment && (isReviewCommentAttachment(firstAttachment) ? `${firstAttachment.filePath}:${firstAttachment.line}` : firstAttachment.name);
+  const attachmentLabel = firstAttachment?.name;
   const title = firstLine || attachmentLabel || 'Nova conversa';
   return title.length > 64 ? `${title.slice(0, 61)}...` : title;
 }
@@ -140,7 +150,10 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [shareConversationId, setShareConversationId] = useState<string | null>(null);
-  const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null);
+  const [renameTarget, setRenameTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [activeConversationMenu, setActiveConversationMenu] = useState<ActiveConversationMenuOptions>({});
   const activePaneMenuRef = useRef<((action: ChatAction) => void) | null>(null);
@@ -164,6 +177,28 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     setDraft,
     clearDraft,
   } = useChatShellState();
+  useEffect(() => {
+    const handleReviewComment = (event: Event) => {
+      const detail = (event as CustomEvent<{ filePath?: string; line?: number; content?: string; comment?: string }>).detail;
+      if (!detail?.filePath || !detail.comment) return;
+      const draftId = isDraftOpen || !activeConversationId ? 'new' : activeConversationId;
+      const current = getDraft(draftId);
+      setDraft(draftId, current.text, [
+        ...current.attachments,
+        {
+          kind: 'review-comment',
+          id: crypto.randomUUID(),
+          filePath: detail.filePath,
+          line: detail.line ?? 0,
+          selectedText: detail.content ?? '',
+          comment: detail.comment,
+        },
+      ]);
+      if (!activeConversationId) setIsDraftOpen(true);
+    };
+    window.addEventListener('lilka:broker:add-review-to-chat', handleReviewComment);
+    return () => window.removeEventListener('lilka:broker:add-review-to-chat', handleReviewComment);
+  }, [activeConversationId, getDraft, isDraftOpen, setDraft, setIsDraftOpen]);
   const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
   const { publish: publishActiveWork } = useActiveProjectWork();
   useEffect(() => {
@@ -186,6 +221,27 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     return [...linkedAgents, ...builtInAgents];
   }, [agentsQuery.data, projectScope]);
   const defaultAgent = useMemo(() => findDefaultChatAgent(agents), [agents]);
+  const chatWorktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery(
+    {
+      projectId: projectScope?.projectId ?? '00000000-0000-0000-0000-000000000000',
+    },
+    { enabled: Boolean(projectScope), staleTime: 5_000 },
+  );
+  const [chatWorkspacePaths, setChatWorkspacePaths] = useState<Record<string, string>>({});
+  const [chatUseWorkspace, setChatUseWorkspace] = useState(false);
+  useEffect(() => {
+    const repositories = chatWorktrees.data?.repositories;
+    if (!repositories?.length) return;
+    setChatWorkspacePaths((current) =>
+      Object.fromEntries(
+        repositories.map((repository) => [
+          repository.repositoryPath,
+          current[repository.repositoryPath] ??
+            `__new__:${repository.worktrees.find((worktree) => worktree.isMain && !worktree.detached)?.branch ?? repository.branches[0] ?? ''}`,
+        ]),
+      ),
+    );
+  }, [chatWorktrees.data]);
 
   const agencies = useMemo(() => {
     if (projectScope) return projectScope.linkedAgencies as ChatAgency[];
@@ -353,6 +409,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         showInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
       }
 
+      const newWorktreeBaseBranches = buildNewWorktreeBaseBranches(chatUseWorkspace, chatWorktrees.data?.repositories ?? [], chatWorkspacePaths);
       const next = await create.mutateAsync({
         kind: ConversationKind.AGENT,
         surface: ConversationSurface.CHAT,
@@ -360,13 +417,30 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         targetName: selectedAgent.name,
         title: titleFromPrompt(text, attachments),
         ...(projectScope ? { projectId: projectScope.projectId } : {}),
+        ...(newWorktreeBaseBranches && Object.keys(newWorktreeBaseBranches).length ? { newWorktreeBaseBranches } : {}),
       });
 
-      setPendingInitialSend({ conversationId: next.id, text, attachments: uploaded.length > 0 ? uploaded : undefined });
+      setPendingInitialSend({
+        conversationId: next.id,
+        text,
+        attachments: uploaded.length > 0 ? uploaded : undefined,
+      });
       setIsDraftOpen(false);
       setActiveConversationId(next.id);
     },
-    [agents, create, projectScope, setActiveConversationId, setIsDraftOpen, setPendingInitialSend, showError, showInfo],
+    [
+      agents,
+      chatUseWorkspace,
+      chatWorkspacePaths,
+      chatWorktrees.data,
+      create,
+      projectScope,
+      setActiveConversationId,
+      setIsDraftOpen,
+      setPendingInitialSend,
+      showError,
+      showInfo,
+    ],
   );
 
   const handleStartDraftSend = useCallback(
@@ -481,21 +555,34 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const renderMainPane = () => {
     if (isDraftOpen) {
       return (
-        <EmptyState
-          onSend={async (text, attachments, target) => {
-            await handleStartDraftSend(text, attachments, target);
-            clearDraft('new');
-          }}
-          agents={agents}
-          selectedAgentId={selectedAgentId}
-          onSelectedAgentChange={setSelectedAgentId}
-          allowedAgentIds={projectScope ? agents.map((agent) => agent.id) : undefined}
-          draftValue={getDraft('new').text}
-          onDraftValueChange={(text) => setDraft('new', text, getDraft('new').attachments)}
-          draftAttachments={getDraft('new').attachments}
-          onDraftAttachmentsChange={(attachments) => setDraft('new', getDraft('new').text, attachments)}
-          projectScope={projectScope}
-        />
+        <div className="flex-1 flex flex-col min-h-0">
+          <EmptyState
+            onSend={async (text, attachments, target) => {
+              await handleStartDraftSend(text, attachments, target);
+              clearDraft('new');
+            }}
+            agents={agents}
+            selectedAgentId={selectedAgentId}
+            onSelectedAgentChange={setSelectedAgentId}
+            allowedAgentIds={projectScope ? agents.map((agent) => agent.id) : undefined}
+            draftValue={getDraft('new').text}
+            onDraftValueChange={(text) => setDraft('new', text, getDraft('new').attachments)}
+            draftAttachments={getDraft('new').attachments}
+            onDraftAttachmentsChange={(attachments) => setDraft('new', getDraft('new').text, attachments)}
+            projectScope={projectScope}
+            workspaceControl={
+              projectScope && chatWorktrees.data?.repositories.length ? (
+                <ChatWorkspacePicker
+                  repositories={chatWorktrees.data.repositories}
+                  values={chatWorkspacePaths}
+                  onChange={setChatWorkspacePaths}
+                  enabled={chatUseWorkspace}
+                  onEnabledChange={setChatUseWorkspace}
+                />
+              ) : undefined
+            }
+          />
+        </div>
       );
     }
 
@@ -571,6 +658,119 @@ const activityOverlayStyle: CSSProperties = {
   background: 'var(--lk-bg)',
 };
 
+export type ChatWorkspaceRepository = {
+  repositoryPath: string;
+  repositoryRelativePath: string;
+  branches: string[];
+  worktrees: Array<{
+    worktreePath: string;
+    branch: string;
+    detached: boolean;
+    isMain: boolean;
+    assignedTo: Array<{ id: string }>;
+  }>;
+};
+
+export function buildNewWorktreeBaseBranches(
+  enabled: boolean,
+  repositories: ChatWorkspaceRepository[],
+  values: Record<string, string>,
+): Record<string, string> | undefined {
+  if (!enabled) return undefined;
+  return repositories.reduce<Record<string, string>>((result, repository) => {
+    const selected = values[repository.repositoryPath] ?? '';
+    if (selected.startsWith('__new__:')) result[repository.repositoryPath] = selected.slice('__new__:'.length);
+    return result;
+  }, {});
+}
+
+export function ChatWorkspacePicker({
+  repositories,
+  values,
+  onChange,
+  enabled,
+  onEnabledChange,
+}: {
+  repositories: ChatWorkspaceRepository[];
+  values: Record<string, string>;
+  onChange: (value: Record<string, string>) => void;
+  enabled: boolean;
+  onEnabledChange: (enabled: boolean) => void;
+}) {
+  const [selectedRepositoryPath, setSelectedRepositoryPath] = useState(repositories[0]?.repositoryPath ?? '');
+  const selectedRepository = repositories.find((repository) => repository.repositoryPath === selectedRepositoryPath) ?? repositories[0];
+  const branchOptions = selectedRepository?.branches ?? [];
+  const selectedBaseBranch = (values[selectedRepository?.repositoryPath ?? ''] ?? '').replace(/^__new__:/, '');
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={enabled}
+        aria-label="Trabalhar em workspace"
+        onClick={() => onEnabledChange(!enabled)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 5,
+          minHeight: 28,
+          padding: '0 8px',
+          borderRadius: 6,
+          cursor: 'pointer',
+          color: 'var(--lk-fg-3)',
+          background: 'transparent',
+          fontSize: 11,
+          fontWeight: 600,
+          border: '1px solid var(--lk-border)',
+        }}
+      >
+        <Icon name="Git" size="sm" />
+        Workspace
+        <span style={{ color: enabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }}>{enabled ? 'Sim' : 'Não'}</span>
+      </button>
+      {enabled && selectedRepository ? (
+        <>
+          <select
+            className="lk-input"
+            aria-label="Repositório Git"
+            title="Repositório Git"
+            value={selectedRepository.repositoryPath}
+            onChange={(event) => setSelectedRepositoryPath(event.target.value)}
+            style={{ width: 150, minWidth: 110, height: 28, padding: '2px 24px 2px 7px', fontSize: 10.5 }}
+          >
+            {repositories.map((repository) => (
+              <option key={repository.repositoryPath} value={repository.repositoryPath}>
+                {repository.repositoryRelativePath}
+              </option>
+            ))}
+          </select>
+          <span style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, whiteSpace: 'nowrap' }}>Base da worktree:</span>
+          <select
+            className="lk-input"
+            aria-label={`Branch base de ${selectedRepository.repositoryRelativePath}`}
+            title="Branch base da nova worktree"
+            value={selectedBaseBranch}
+            onChange={(event) =>
+              onChange({
+                ...values,
+                [selectedRepository.repositoryPath]: `__new__:${event.target.value}`,
+              })
+            }
+            style={{ width: 190, minWidth: 130, height: 28, padding: '2px 24px 2px 7px', fontSize: 10.5 }}
+          >
+            {branchOptions.map((branch) => (
+              <option key={branch} value={branch}>
+                {branch}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 interface ActiveChatPaneProps {
   conversation: ClientConversationListItem;
   onToastInfo: (message: string) => void;
@@ -592,6 +792,15 @@ interface ActiveChatPaneProps {
   projectScope?: ProjectScope | null;
   onRegisterMenuHandler?: (handler: ((action: ChatAction) => void) | null, options: ActiveConversationMenuOptions) => void;
 }
+
+const chatColumnStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  minWidth: 0,
+  minHeight: 0,
+  position: 'relative',
+};
 
 /**
  * ActiveChatPane — agent conversations stream through `useConversationStream`.
@@ -633,7 +842,9 @@ function ActiveChatPane({
   // `targetName` snapshot persisted on the conversation row.
   const agentQuery = trpc.agentRouter.queryAgentById.useQuery(
     { id: conversationTargetId ?? '' },
-    { enabled: conversation.kind === ConversationKind.AGENT && Boolean(conversationTargetId) },
+    {
+      enabled: conversation.kind === ConversationKind.AGENT && Boolean(conversationTargetId),
+    },
   );
   const agent = agentQuery.data as ChatAgent | undefined;
   const resolvedAgentName = agent?.name ?? (typeof conversation.targetName === 'string' ? conversation.targetName : null);
@@ -665,6 +876,7 @@ function ActiveChatPane({
   const canManageAgent = conversation.kind === ConversationKind.AGENT && agent ? !isBuiltInChatAgent(agent) : false;
   const promptFileCandidates = useRootPromptFileCandidates('code', {
     includeGitIgnoredFilter: false,
+    promptValue: draftValue,
     projectRoot: projectScope?.project?.localFolderPath || undefined,
     projectRootRequired: !!projectScope,
   });
@@ -673,7 +885,9 @@ function ActiveChatPane({
   // drive `AgencyFlowInline`. Skipped for agent-kind conversations.
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(
     { id: conversationTargetId ?? '' },
-    { enabled: conversation.kind === ConversationKind.AGENCY && Boolean(conversationTargetId) },
+    {
+      enabled: conversation.kind === ConversationKind.AGENCY && Boolean(conversationTargetId),
+    },
   );
   const agency = agencyQuery.data as ChatAgency | undefined;
   const resolvedTargetName =
@@ -699,7 +913,11 @@ function ActiveChatPane({
         return;
       }
 
-      await updateConversation.mutateAsync({ id: conversation.id, targetId: nextAgent.id, targetName: nextAgent.name });
+      await updateConversation.mutateAsync({
+        id: conversation.id,
+        targetId: nextAgent.id,
+        targetName: nextAgent.name,
+      });
       onToastSuccess('Agente da conversa atualizado');
     },
     [agents, conversation.id, conversation.kind, conversationTargetId, onSelectedAgentChange, onToastError, onToastSuccess, updateConversation],
@@ -733,6 +951,7 @@ function ActiveChatPane({
           createdAt: conversation.createdAt,
           updatedAt: conversation.updatedAt,
           messages,
+          contextCheckpoints: [],
         };
         if (action === 'export-json') exportConversationAsJson(snapshot as unknown as ConversationResponse);
         else exportConversationAsMarkdown(snapshot as unknown as ConversationResponse);
@@ -763,7 +982,10 @@ function ActiveChatPane({
   }, []);
 
   useEffect(() => {
-    onRegisterMenuHandler?.(dispatchMenuAction, { canManageAgent, canInspect: Boolean(projectId) });
+    onRegisterMenuHandler?.(dispatchMenuAction, {
+      canManageAgent,
+      canInspect: Boolean(projectId),
+    });
     return () => onRegisterMenuHandler?.(null, {});
   }, [canManageAgent, dispatchMenuAction, onRegisterMenuHandler, projectId]);
 
@@ -773,7 +995,16 @@ function ActiveChatPane({
 
   if (isAgencyConversation && conversationTargetId) {
     return (
-      <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
+      <div
+        className={paneChromeClassName}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          minHeight: 0,
+          position: 'relative',
+        }}
+      >
         <AgencyConversationExecutionPanel
           agencyId={conversationTargetId}
           agencyName={resolvedTargetName}
@@ -824,57 +1055,9 @@ function ActiveChatPane({
   );
 }
 
-// ─── Split Layout Constants ────────────────────────────────────────────────────
-
-const CHANGES_PANEL_MIN_WIDTH = 320;
-const CHANGES_PANEL_DEFAULT_WIDTH = 400;
-const CHANGES_PANEL_COMPACT_QUERY = '(max-width: 1100px)';
-
-const splitContainerStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'row',
-  flex: 1,
-  minHeight: 0,
-  minWidth: 0,
-  position: 'relative',
-};
-
-const chatColumnStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0,
-  minHeight: 0,
-  position: 'relative',
-};
-
-const resizeHandleStyle: CSSProperties = {
-  width: 5,
-  cursor: 'col-resize',
-  background: 'transparent',
-  flexShrink: 0,
-  position: 'relative',
-  zIndex: 2,
-};
-
-const resizeHandleBarStyle: CSSProperties = {
-  position: 'absolute',
-  top: 0,
-  bottom: 0,
-  left: 2,
-  width: 1,
-  background: 'var(--lk-border)',
-  transition: 'background 0.15s',
-};
-
-function clampPanelWidth(value: number): number {
-  return Math.max(CHANGES_PANEL_MIN_WIDTH, Math.round(value));
-}
-
 /**
- * ActiveChatPaneWithChanges — wraps the agent conversation UI with the optional
- * ChangesPanel split. This separation avoids adding too much state to the main
- * ActiveChatPane component while keeping props pass-through clean.
+ * Conversation pane. File changes are intentionally rendered only by Cowork's
+ * project-level Changes category.
  */
 function ActiveChatPaneWithChanges({
   conversation,
@@ -942,152 +1125,18 @@ function ActiveChatPaneWithChanges({
   debugOpen: boolean;
   onDebugClose: () => void;
 }) {
-  const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
-  const { chatChangesPanelHidden, panelSizes, setPanelSize, setChatChangesPanelHidden } = useWorkspaceChrome();
-  const [isCompactViewport, setIsCompactViewport] = useState(() => typeof window !== 'undefined' && window.matchMedia(CHANGES_PANEL_COMPACT_QUERY).matches);
-  const showChangesPanel = !chatChangesPanelHidden && Boolean(projectScope);
-  const renderChangesPanel = showChangesPanel && isWorkspaceSurfaceActive;
-
-  // ─── Changes Panel State ───────────────────────────────────────────
   const projectId = projectScope?.projectId ?? null;
-  const {
-    changes,
-    revisionId,
-    diffVersion,
-    scopeId,
-    snapshotId,
-    changeVersion,
-    freshness,
-    repositories,
-    readOnly: changesReadOnly,
-    isLoading: changesLoading,
-    error: changesError,
-    refetch: refetchChanges,
-  } = useConversationChanges({
-    conversationId: conversation.id,
-    projectId,
-    taskId: conversation.linkedTaskId ?? null,
-    enabled: Boolean(projectId),
-  });
-
-  const [focusedCommentKey, setFocusedCommentKey] = useState<CommentKey | null>(null);
-  const comments = useMemo<CommentsMap>(
-    () => new Map(draftAttachments.filter(isReviewCommentAttachment).map((attachment) => [makeCommentKey(attachment), attachment.comment])),
-    [draftAttachments],
-  );
-
-  const setScopePendingFeedback = trpc.changeScopeRouter.setPendingFeedback.useMutation({ onSuccess: refetchChanges });
-  const pendingFeedbackQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const displayChangesPanel = renderChangesPanel && (changesLoading || Boolean(scopeId) || Boolean(changesError));
-
-  useEffect(() => {
-    const media = window.matchMedia(CHANGES_PANEL_COMPACT_QUERY);
-    const update = () => setIsCompactViewport(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-
-  useEffect(() => {
-    if (!displayChangesPanel || !isCompactViewport) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setChatChangesPanelHidden(true);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [displayChangesPanel, isCompactViewport, setChatChangesPanelHidden]);
-
-  const updatePendingFeedback = useCallback(
-    (pending: boolean) => {
-      if (!scopeId) return Promise.resolve();
-      pendingFeedbackQueue.current = pendingFeedbackQueue.current.catch(() => undefined).then(() => setScopePendingFeedback.mutateAsync({ scopeId, pending }));
-      return pendingFeedbackQueue.current;
-    },
-    [scopeId, setScopePendingFeedback],
-  );
-
-  const handleAddComment = useCallback(
-    (key: CommentKey, text: string, context: ReviewCommentContext) => {
-      if (!revisionId || !diffVersion || (scopeId && (!snapshotId || changeVersion == null))) {
-        onToastError('A revisão ainda não está disponível. Aguarde a atualização das alterações.');
-        return;
-      }
-      const attachment: ReviewCommentAttachment = {
-        kind: 'review-comment',
-        id: `review:${revisionId}:${key}`,
-        ...context,
-        comment: text,
-        revisionId,
-        diffVersion,
-        ...(scopeId && snapshotId && changeVersion != null ? { scopeId, snapshotId, changeVersion } : {}),
-      };
-      onDraftAttachmentsChange([...draftAttachments.filter((item) => item.id !== attachment.id), attachment]);
-      updatePendingFeedback(true);
-    },
-    [changeVersion, diffVersion, draftAttachments, onDraftAttachmentsChange, onToastError, revisionId, scopeId, snapshotId, updatePendingFeedback],
-  );
-
-  const handleRemoveComment = useCallback(
-    (key: CommentKey) => {
-      const next = draftAttachments.filter((item) => !isReviewCommentAttachment(item) || makeCommentKey(item) !== key);
-      onDraftAttachmentsChange(next);
-      updatePendingFeedback(next.some(isReviewCommentAttachment));
-    },
-    [draftAttachments, onDraftAttachmentsChange, updatePendingFeedback],
-  );
-
-  // ─── Resize Logic ─────────────────────────────────────────────────
-  const [panelWidth, setPanelWidth] = useState(() => panelSizes.chatChangesSide ?? CHANGES_PANEL_DEFAULT_WIDTH);
-  const dragging = useRef(false);
-  const startX = useRef(0);
-  const startWidth = useRef(CHANGES_PANEL_DEFAULT_WIDTH);
-
-  const handlePointerDown = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      dragging.current = true;
-      startX.current = e.clientX;
-      startWidth.current = panelWidth;
-      (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    },
-    [panelWidth],
-  );
-
-  const handlePointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!dragging.current) return;
-    const delta = startX.current - e.clientX;
-    setPanelWidth(clampPanelWidth(startWidth.current + delta));
-  }, []);
-
-  const handlePointerUp = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (!dragging.current) return;
-      dragging.current = false;
-      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
-      const finalWidth = clampPanelWidth(panelWidth);
-      setPanelSize('chatChangesSide', finalWidth);
-    },
-    [panelWidth, setPanelSize],
-  );
-
-  const handleSeparatorKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      const step = e.shiftKey ? 50 : 10;
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        const delta = e.key === 'ArrowRight' ? -step : step;
-        const next = clampPanelWidth(panelWidth + delta);
-        setPanelWidth(next);
-        setPanelSize('chatChangesSide', next);
-      }
-    },
-    [panelWidth, setPanelSize],
-  );
-
-  // ─── Render ────────────────────────────────────────────────────────
   const chatContent = (
     <div style={chatColumnStyle}>
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'relative',
+        }}
+      >
         <MessagesList
           conversation={
             {
@@ -1117,13 +1166,6 @@ function ActiveChatPaneWithChanges({
           onValueChange={onDraftValueChange}
           attachments={draftAttachments}
           onAttachmentsChange={onDraftAttachmentsChange}
-          onAttachmentOpen={(attachment) => {
-            if (isReviewCommentAttachment(attachment)) {
-              const key = makeCommentKey(attachment);
-              setFocusedCommentKey(null);
-              window.requestAnimationFrame(() => setFocusedCommentKey(key));
-            }
-          }}
           onSend={async (text, attachments) => {
             const uploaded = await uploadAttachments(attachments, onToastError);
             if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
@@ -1140,12 +1182,10 @@ function ActiveChatPaneWithChanges({
               });
             }
             await send(text, uploaded.length > 0 ? uploaded : undefined);
-            if (attachments.some(isReviewCommentAttachment)) await updatePendingFeedback(false);
             onClearDraft();
           }}
           disabled={isLoading || streaming !== null}
           projectId={projectScope?.projectId ?? null}
-          conversationId={conversation.id}
           fileCandidates={promptFileCandidates}
           agents={agents}
           selectedAgentId={selectedAgentId}
@@ -1166,116 +1206,18 @@ function ActiveChatPaneWithChanges({
     </div>
   );
 
-  if (!displayChangesPanel) {
-    return (
-      <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
-        {chatContent}
-      </div>
-    );
-  }
-
-  if (isCompactViewport) {
-    return (
-      <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
-        {chatContent}
-        <button
-          type="button"
-          aria-label="Fechar painel de alterações"
-          onClick={() => setChatChangesPanelHidden(true)}
-          style={{ position: 'absolute', inset: 0, border: 0, background: 'color-mix(in oklab, var(--lk-bg) 45%, transparent)', zIndex: 20 }}
-        />
-        <aside
-          role="dialog"
-          aria-modal="true"
-          aria-label="Alterações da conversa"
-          style={{
-            position: 'absolute',
-            inset: '0 0 0 auto',
-            width: 'min(90vw, 440px)',
-            minWidth: 0,
-            zIndex: 21,
-            background: 'var(--lk-bg)',
-            boxShadow: '-12px 0 30px color-mix(in oklab, var(--lk-fg) 18%, transparent)',
-          }}
-        >
-          <button
-            type="button"
-            aria-label="Fechar alterações"
-            onClick={() => setChatChangesPanelHidden(true)}
-            style={{
-              position: 'absolute',
-              top: 7,
-              right: 8,
-              zIndex: 2,
-              width: 32,
-              height: 32,
-              borderRadius: 6,
-              border: '1px solid var(--lk-border)',
-              background: 'var(--lk-panel)',
-              color: 'var(--lk-fg)',
-              cursor: 'pointer',
-            }}
-          >
-            ×
-          </button>
-          <ChangesPanel
-            changes={changes}
-            isLoading={changesLoading}
-            error={changesError}
-            comments={comments}
-            onAddComment={handleAddComment}
-            onRemoveComment={handleRemoveComment}
-            focusedCommentKey={focusedCommentKey}
-            freshness={freshness}
-            repositoryIssues={repositories.filter(
-              (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
-                repository.freshness === 'stale' || repository.freshness === 'failed',
-            )}
-            readOnly={changesReadOnly}
-          />
-        </aside>
-      </div>
-    );
-  }
-
   return (
-    <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'row', height: '100%', minHeight: 0, position: 'relative' }}>
-      <div style={splitContainerStyle}>
-        {chatContent}
-        {/* biome-ignore lint/a11y/useSemanticElements: separator role is semantically correct for a resize handle */}
-        <div
-          style={resizeHandleStyle}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onKeyDown={handleSeparatorKeyDown}
-          role="separator"
-          tabIndex={0}
-          aria-orientation="vertical"
-          aria-valuenow={panelWidth}
-          aria-valuemin={CHANGES_PANEL_MIN_WIDTH}
-          aria-label="Redimensionar painel de alterações"
-        >
-          <div style={resizeHandleBarStyle} />
-        </div>
-        <div style={{ width: panelWidth, flexShrink: 0, minWidth: 0, minHeight: 0 }}>
-          <ChangesPanel
-            changes={changes}
-            isLoading={changesLoading}
-            error={changesError}
-            comments={comments}
-            onAddComment={handleAddComment}
-            onRemoveComment={handleRemoveComment}
-            focusedCommentKey={focusedCommentKey}
-            freshness={freshness}
-            repositoryIssues={repositories.filter(
-              (repository): repository is typeof repository & { freshness: 'stale' | 'failed' } =>
-                repository.freshness === 'stale' || repository.freshness === 'failed',
-            )}
-            readOnly={changesReadOnly}
-          />
-        </div>
-      </div>
+    <div
+      className={paneChromeClassName}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        minHeight: 0,
+        position: 'relative',
+      }}
+    >
+      {chatContent}
     </div>
   );
 }
@@ -1291,6 +1233,7 @@ interface EmptyStateProps {
   draftAttachments: ChatComposerAttachment[];
   onDraftAttachmentsChange: (attachments: ChatComposerAttachment[]) => void;
   projectScope?: ProjectScope | null;
+  workspaceControl?: ReactNode;
 }
 
 /** EmptyState — nova conversa com agente. Tasks de agência ficam na aba Agências. */
@@ -1305,6 +1248,7 @@ function EmptyState({
   draftAttachments,
   onDraftAttachmentsChange,
   projectScope = null,
+  workspaceControl,
 }: EmptyStateProps) {
   const allowedAgents = useMemo(() => (allowedAgentIds ? agents.filter((agent) => allowedAgentIds.includes(agent.id)) : agents), [agents, allowedAgentIds]);
   const selectedAgent = selectedAgentId ?? allowedAgents[0]?.id ?? null;
@@ -1323,12 +1267,38 @@ function EmptyState({
   });
 
   return (
-    <div className={paneChromeClassName} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, position: 'relative' }}>
+    <div
+      className={paneChromeClassName}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        minHeight: 0,
+        position: 'relative',
+      }}
+    >
       <div
         className={emptyStateClassName}
-        style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
-        <img src={lilkaLogo} alt="Lilka" style={{ width: 72, height: 72, borderRadius: 16, boxShadow: 'var(--lk-sh-2)', opacity: 0.9 }} />
+        <img
+          src={lilkaLogo}
+          alt="Lilka"
+          style={{
+            width: 72,
+            height: 72,
+            borderRadius: 16,
+            boxShadow: 'var(--lk-sh-2)',
+            opacity: 0.9,
+          }}
+        />
       </div>
 
       <ChatComposer
@@ -1351,6 +1321,7 @@ function EmptyState({
         acpWarmStatus={acpWarm.status}
         onAcpRefresh={acpWarm.refresh}
         projectId={projectScope?.projectId ?? null}
+        workspaceControl={workspaceControl}
       />
     </div>
   );

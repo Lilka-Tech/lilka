@@ -95,15 +95,13 @@ describe('AgencyKanbanPane — Column rendering (Requirement 3.2)', () => {
     const sorted = [...steps].sort((a, b) => a.order - b.order);
     const columns = buildColumns([], sorted, new Map(), 'Test Agency');
 
-    expect(columns).toHaveLength(4);
+    expect(columns).toHaveLength(3);
     expect(columns[0].stepName).toBe('Intake');
     expect(columns[0].order).toBe(1);
     expect(columns[1].stepName).toBe('Process');
     expect(columns[1].order).toBe(2);
     expect(columns[2].stepName).toBe('Review');
     expect(columns[2].order).toBe(3);
-    expect(columns[3].stepName).toBe('Integrado');
-    expect(columns[3].order).toBe(4);
   });
 
   it('returns empty columns array when no steps exist', () => {

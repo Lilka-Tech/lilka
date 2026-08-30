@@ -83,7 +83,6 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
             worktreeBranch: task.worktreeBranch ?? null,
             worktreeHeadSha: task.worktreeHeadSha ?? null,
             worktreePersistedAt: task.worktreePersistedAt?.toISOString() ?? null,
-            worktreeCompletionAction: task.worktreeCompletionAction ?? null,
             spawnedTaskIds: spawnedChildren.map((child) => child.id),
             notificationKind: 'final_report',
           },

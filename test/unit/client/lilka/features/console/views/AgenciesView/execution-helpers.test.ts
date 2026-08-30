@@ -7,8 +7,6 @@ import {
   pickTaskColumnStepId,
   type TaskLike,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import type { TaskIntegrationInfo } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
-import { INTEGRATED_KANBAN_COLUMN_STEP_ID } from '@/client/lilka/features/task-workflow/utils/taskIntegration';
 
 const steps = [
   { id: 'step-1', name: 'Draft', order: 1, agentId: null },
@@ -68,33 +66,6 @@ describe('execution-helpers kanban placement', () => {
 
   it('places pending tasks with startStepId on the intended starting step', () => {
     expect(pickTaskColumnStepId(makeTask({ status: 'pending', startStepId: 'step-3', stepExecutions: [], completedStepIds: [] }), [...steps])).toBe('step-3');
-  });
-
-  it('appends an Integrado column and moves integrated completed tasks there', () => {
-    const finalSteps = [...steps, { id: 'step-final', name: 'Finalizado', order: 4, agentId: null, stepKind: 'final' }] as const;
-    const integration = new Map<string, TaskIntegrationInfo>([
-      ['task-integrated', { scopeId: 'scope-1', integrated: true, pendingFeedback: false, canIntegrate: false }],
-      ['task-pending-integration', { scopeId: 'scope-2', integrated: false, pendingFeedback: false, canIntegrate: true }],
-    ]);
-
-    const columns = buildColumns(
-      [makeTask({ id: 'task-integrated', status: 'completed' }), makeTask({ id: 'task-pending-integration', status: 'completed' })],
-      [...finalSteps],
-      new Map(),
-      'Agency',
-      integration,
-    );
-
-    expect(columns.at(-1)?.stepId).toBe(INTEGRATED_KANBAN_COLUMN_STEP_ID);
-    expect(columns.at(-1)?.stepName).toBe('Integrado');
-    expect(columns.at(-1)?.executions.map((card) => card.taskId)).toEqual(['task-integrated']);
-
-    const finalizado = columns.find((column) => column.stepName === 'Finalizado');
-    expect(finalizado?.executions.map((card) => card.taskId)).toEqual(['task-pending-integration']);
-    expect(finalizado?.executions[0]?.integration?.canIntegrate).toBe(true);
-    expect(pickTaskColumnStepId(makeTask({ id: 'task-integrated', status: 'completed' }), [...finalSteps], integration.get('task-integrated'))).toBe(
-      INTEGRATED_KANBAN_COLUMN_STEP_ID,
-    );
   });
 
   it('groups spawned step tasks under the root card and hides child cards from other columns', () => {

@@ -603,6 +603,47 @@ body[data-electron="true"] .lk-electron-titlebar__profile-avatar {
   letter-spacing: 0.02em;
 }
 
+.lk-auto-update-notice {
+  position: fixed;
+  top: 48px;
+  right: 12px;
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--lk-bg-2) 96%, transparent);
+  box-shadow: 0 8px 28px color-mix(in oklab, #000 16%, transparent);
+  color: var(--lk-fg-2);
+  font-size: 12px;
+  -webkit-app-region: no-drag;
+}
+
+.lk-auto-update-notice[data-status="checking"] .lk-i,
+.lk-auto-update-notice[data-status="downloading"] .lk-i {
+  color: var(--lk-accent);
+}
+
+.lk-auto-update-notice button {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--lk-accent);
+  color: var(--lk-accent-contrast, white);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.lk-auto-update-notice button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 body[data-electron="true"] .lk-electron-bottombar {
   position: fixed;
   bottom: 0;
@@ -626,445 +667,11 @@ body[data-electron="true"] .lk-electron-bottombar__right {
   justify-content: flex-end;
   gap: 6px;
   height: 34px;
-  padding: 0 10px;
+  padding: 0;
   pointer-events: auto;
   -webkit-app-region: no-drag;
   min-width: 0;
 }
-
-body[data-electron="true"] .lk-electron-bottombar__tig-cluster {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-width: 0;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-bar {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-shell {
-  display: inline-flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  height: 30px;
-  border: 1px solid color-mix(in oklab, var(--lk-border) 88%, transparent);
-  border-radius: 8px;
-  background: color-mix(in oklab, var(--lk-panel) 88%, var(--lk-bg));
-  box-shadow: inset 0 1px 0 color-mix(in oklab, #fff 4%, transparent);
-  overflow: hidden;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__no-git {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px dashed var(--lk-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--lk-fg-3);
-  cursor: pointer;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__no-git:hover {
-  border-style: solid;
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__no-git span {
-  color: var(--lk-fg-4);
-  font-size: 10px;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__context-trigger {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  height: 100%;
-  flex: 1 1 50%;
-  gap: 6px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--lk-fg-2);
-  font: inherit;
-  cursor: pointer;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__context-trigger:hover {
-  background: color-mix(in oklab, var(--lk-bg-2) 88%, transparent);
-  color: var(--lk-fg);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__context-trigger[aria-expanded="true"] {
-  background: color-mix(in oklab, var(--lk-accent-soft) 42%, var(--lk-bg-2));
-  color: var(--lk-fg);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__context-trigger strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__context-meta {
-  flex: 0 0 auto;
-  color: var(--lk-fg-4);
-  font-size: 10px;
-  white-space: nowrap;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__context-chevron {
-  width: 12px;
-  height: 12px;
-  margin-left: auto;
-  flex: 0 0 auto;
-  color: var(--lk-fg-4);
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-root-icon {
-  width: 13px;
-  height: 13px;
-  margin-left: 0;
-  flex-shrink: 0;
-  color: var(--lk-fg-4);
-}
-
-.lk-tig-context-popover__backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 139;
-  border: 0;
-  background: transparent;
-  cursor: default;
-}
-
-.lk-tig-context-popover {
-  position: fixed;
-  left: 50%;
-  bottom: 40px;
-  z-index: 140;
-  display: flex;
-  flex-direction: column;
-  width: min(520px, calc(100vw - 24px));
-  max-height: min(620px, calc(100vh - 64px));
-  overflow: auto;
-  transform: translateX(-50%);
-  border: 1px solid var(--lk-border);
-  border-radius: 12px;
-  background: var(--lk-panel);
-  box-shadow: var(--lk-sh-pop, var(--lk-sh-3));
-  color: var(--lk-fg);
-}
-
-.lk-tig-context-popover > header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--lk-border);
-}
-
-.lk-tig-context-popover p {
-  margin: 4px 0 0;
-  color: var(--lk-fg-3);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.lk-tig-context-popover__section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--lk-border);
-}
-
-.lk-tig-context-popover__section:last-child {
-  border-bottom: 0;
-}
-
-.lk-tig-context-popover__section-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-}
-
-.lk-tig-context-popover label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--lk-fg-3);
-  font-size: 11px;
-}
-
-.lk-tig-context-popover select {
-  min-width: 170px;
-  max-width: 260px;
-  height: 30px;
-  border: 1px solid var(--lk-border);
-  border-radius: 7px;
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-  font: inherit;
-  padding: 0 26px 0 8px;
-}
-
-.lk-tig-context-popover__primary-action,
-.lk-tig-context-popover__create button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 30px;
-  border: 1px solid var(--lk-border);
-  border-radius: 7px;
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-  font: inherit;
-  cursor: pointer;
-}
-
-.lk-tig-context-popover__primary-action {
-  align-self: flex-start;
-  padding: 0 10px;
-}
-
-.lk-tig-context-popover__create {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 6px;
-}
-
-.lk-tig-context-popover__create input {
-  min-width: 0;
-  height: 30px;
-  padding: 0 9px;
-  border: 1px solid var(--lk-border);
-  border-radius: 7px;
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-  font: inherit;
-}
-
-.lk-tig-context-popover__create button {
-  padding: 0 9px;
-}
-
-.lk-tig-context-popover__create button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.lk-tig-context-popover__repository {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--lk-border);
-  border-radius: 9px;
-  background: color-mix(in oklab, var(--lk-bg-2) 72%, transparent);
-}
-
-.lk-tig-context-popover__explanation,
-.lk-tig-context-popover__notice {
-  padding: 10px;
-  border: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
-  border-radius: 8px;
-  background: color-mix(in oklab, var(--lk-bg-2) 72%, transparent);
-}
-
-.lk-tig-context-popover__notice > strong {
-  font-size: 11.5px;
-}
-
-.lk-tig-context-popover__repository > div:first-child {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 11.5px;
-}
-
-.lk-tig-context-popover__repository > div:first-child span {
-  color: var(--lk-fg-4);
-  font-size: 10.5px;
-}
-
-.lk-tig-context-popover__repository details {
-  color: var(--lk-fg-4);
-  font-size: 10.5px;
-}
-
-.lk-tig-context-popover__hint {
-  color: var(--lk-fg-4) !important;
-}
-
-.lk-tig-context-popover__git-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding-top: 8px;
-  border-top: 1px solid var(--lk-border);
-}
-
-.lk-tig-context-popover__commit-row,
-.lk-tig-context-popover__remote-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.lk-tig-context-popover__commit-row input {
-  min-width: 0;
-  flex: 1;
-  height: 30px;
-  padding: 0 9px;
-  border: 1px solid var(--lk-border);
-  border-radius: 7px;
-  background: var(--lk-bg);
-  color: var(--lk-fg);
-}
-
-.lk-tig-context-popover__git-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--lk-border);
-  border-radius: 7px;
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-  cursor: pointer;
-}
-
-.lk-tig-context-popover__git-actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.lk-tig-context-popover__blocked {
-  padding: 8px;
-  border-radius: 7px;
-  background: var(--lk-run-soft);
-  color: var(--lk-run) !important;
-}
-
-.lk-tig-context-popover__blocked button {
-  margin-left: 6px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.lk-tig-context-popover__error {
-  padding: 8px;
-  border-radius: 7px;
-  background: var(--lk-err-soft);
-  color: var(--lk-err) !important;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-label {
-  flex: 0 0 auto;
-  padding: 0;
-  color: var(--lk-fg-3);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-empty {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  width: 100%;
-  justify-content: center;
-  padding: 0 9px 0 6px;
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-empty-detail {
-  flex: 0 0 auto;
-  padding: 0 8px;
-  color: var(--lk-fg-4);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-shell--error {
-  border-color: color-mix(in oklab, var(--lk-err) 42%, var(--lk-border));
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-sep {
-  width: 1px;
-  align-self: stretch;
-  background: color-mix(in oklab, var(--lk-border) 92%, transparent);
-  flex-shrink: 0;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-root-select {
-  height: 100%;
-  min-width: 0;
-  width: auto;
-  max-width: none;
-  flex: 1 1 150px;
-  padding: 0 24px 0 5px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: var(--lk-fg-3);
-  font-size: 11px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__tig-root-select:hover {
-  background: color-mix(in oklab, var(--lk-bg-2) 88%, transparent);
-  color: var(--lk-fg);
-}
-
-@media (max-width: 760px) {
-  body[data-electron="true"] .lk-electron-bottombar__tig-empty-detail {
-    display: none;
-  }
-
-}
-
-body[data-electron="true"] .lk-electron-bottombar__divider {
-  width: 1px;
-  height: 18px;
-  background: color-mix(in oklab, var(--lk-border) 92%, transparent);
-  flex-shrink: 0;
-}
-
-body[data-electron="true"] .lk-electron-bottombar__right:not(:has(.lk-electron-bottombar__tig-bar)) .lk-electron-bottombar__divider {
-  display: none;
-}
-
 body[data-electron="true"] .lk-electron-bottombar__side {
   display: inline-flex;
   align-items: center;

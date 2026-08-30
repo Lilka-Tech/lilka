@@ -28,7 +28,7 @@ export class AgentCapabilityResolverService {
   /**
    * True when the agent has at least one MCP tool-call permission whose
    * declared tools (or, failing that, its name) look like they can open
-   * GitHub pull requests. Used to gate the "open_pr" worktree completion
+   * GitHub pull requests. Used to gate pull-request tooling
    * action so we don't silently no-op when no such MCP is attached.
    */
   async hasGithubPrCapableMcp(agentId: UUID): Promise<boolean> {

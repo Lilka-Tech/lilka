@@ -47,9 +47,7 @@ describe('CodeChatPanel persisted-conversation migration (04.2)', () => {
 
   it('uses the shared ChatComposer, enriched with fileCandidates and agent switching', () => {
     const code = source();
-    expect(code).toContain(
-      "import { ChatComposer, type ChatComposerAttachment, isReviewCommentAttachment } from '@/client/lilka/features/chat/components/ChatComposer'",
-    );
+    expect(code).toContain("import { ChatComposer, type ChatComposerAttachment } from '@/client/lilka/features/chat/components/ChatComposer'");
     expect(code).toContain('<ChatComposer');
     expect(code).toContain('fileCandidates={fileCandidates}');
     // Agent switching is now integrated into the ChatComposer via agents/onAgentChange props
@@ -78,14 +76,9 @@ describe('useCodeChatTarget create-or-reuse semantics', () => {
   });
 });
 
-describe('CodeChatPanel Cowork review fixes', () => {
+describe('CodeChatPanel Cowork composer', () => {
   it('uses functional composer attachment updates to avoid stale closure drops', () => {
     const code = source();
     expect(code).toContain('setComposerAttachments((prev) => value(prev))');
-  });
-
-  it('focuses the matching change scope when opening a review comment attachment', () => {
-    const code = source();
-    expect(code).toContain('if (attachment.scopeId) cowork?.setActiveScopeId(attachment.scopeId)');
   });
 });

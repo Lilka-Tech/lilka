@@ -13,6 +13,7 @@ import type { ConversationMessageInput } from '@/server/lilka/conversations/inbo
 import type { ConversationStreamAttachmentInput, WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import type { AgentMsgPart, AgentMsgProps, AgentMsgToolCall } from '../components/molecules/AgentMsg/AgentMsg';
 
 export type ConversationMessage = ConversationMessageInput;
@@ -34,6 +35,7 @@ export interface ConversationStreamingState {
   agencySteps: ConversationAgencyStep[];
   /** Provider fallback events that occurred during generation. */
   fallbackEvents: ProviderFallbackEvent[];
+  contextCheckpoints: ConversationContextCheckpoint[];
   /** Final usage metrics. */
   usage?: AgentMsgProps['usage'];
 }
@@ -174,10 +176,11 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
       const streamState = createStreamUiState();
       const agencySteps: ConversationAgencyStep[] = [];
       const fallbackEvents: ProviderFallbackEvent[] = [];
+      const contextCheckpoints: ConversationContextCheckpoint[] = [];
       const eventIndexRef = { current: 0 };
       setError(null);
       setPendingUserMessage(null);
-      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [], fallbackEvents: [] });
+      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [], fallbackEvents: [], contextCheckpoints: [] });
       void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
 
       let settled = false;
@@ -228,6 +231,7 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
         streamState,
         agencySteps,
         fallbackEvents,
+        contextCheckpoints,
         eventIndexRef,
         settle,
         isCurrentConversation: () => visibleConversationIdRef.current === conversationId,
@@ -294,7 +298,8 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
       const streamState = createStreamUiState();
       const agencySteps: ConversationAgencyStep[] = [];
       const fallbackEvents: ProviderFallbackEvent[] = [];
-      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [], fallbackEvents: [] });
+      const contextCheckpoints: ConversationContextCheckpoint[] = [];
+      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [], fallbackEvents: [], contextCheckpoints: [] });
 
       return new Promise<void>((resolve) => {
         let settled = false;
@@ -354,6 +359,7 @@ export function useConversationStream({ conversationId, agentId, warmSessionId, 
               streamState,
               agencySteps,
               fallbackEvents,
+              contextCheckpoints,
               eventIndexRef,
               settle,
               isCurrentConversation: () => visibleConversationIdRef.current === conversationId,
@@ -396,6 +402,7 @@ function subscribeConversationGeneration(input: {
   streamState: ReturnType<typeof createStreamUiState>;
   agencySteps: ConversationAgencyStep[];
   fallbackEvents: ProviderFallbackEvent[];
+  contextCheckpoints: ConversationContextCheckpoint[];
   eventIndexRef: { current: number };
   settle: () => void;
   isCurrentConversation: () => boolean;
@@ -451,6 +458,12 @@ function subscribeConversationGeneration(input: {
           const to = typeof p.to === 'string' ? p.to : '';
           const providerType = p.providerType === 'acp' ? 'acp' : 'model';
           input.fallbackEvents.push({ from, to, providerType });
+        } else if (p.type === 'context-compacted') {
+          const checkpoint = p.checkpoint as ConversationContextCheckpoint | undefined;
+          if (checkpoint?.id && !input.contextCheckpoints.some((existing) => existing.id === checkpoint.id)) {
+            input.contextCheckpoints.push(checkpoint);
+            void input.utils.conversationRouter.queryConversationById.invalidate({ id: input.conversationId });
+          }
         } else {
           return;
         }
@@ -460,6 +473,7 @@ function subscribeConversationGeneration(input: {
           parts: input.streamState.parts.map(toAgentPart),
           agencySteps: [...input.agencySteps],
           fallbackEvents: [...input.fallbackEvents],
+          contextCheckpoints: [...input.contextCheckpoints],
           usage: input.streamState.usage,
         });
         // `finish` is the protocol-level terminal event. Waiting only for the
@@ -506,21 +520,16 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
 }
 
 function buildPendingUserMessage(userPrompt: string, attachments?: ConversationStreamAttachmentInput[]): ConversationMessage {
-  const fileAttachments = attachments
-    ?.filter((attachment) => attachment.kind !== 'review-comment')
-    .map((attachment) => ({
-      id: attachment.id ?? crypto.randomUUID(),
-      name: attachment.name ?? attachment.path?.split('/').pop() ?? 'Arquivo',
-      mimeType: attachment.mimeType ?? 'application/octet-stream',
-      size: attachment.size ?? 0,
-    }));
+  const fileAttachments = attachments?.map((attachment) => ({
+    id: attachment.id ?? crypto.randomUUID(),
+    name: attachment.name ?? attachment.path?.split('/').pop() ?? 'Arquivo',
+    mimeType: attachment.mimeType ?? 'application/octet-stream',
+    size: attachment.size ?? 0,
+  }));
   return {
     id: `pending-${Date.now()}` as ConversationMessage['id'],
     role: MessageRole.USER,
-    content: [
-      { type: 'text', text: userPrompt },
-      ...(attachments ?? []).flatMap((attachment) => (attachment.kind === 'review-comment' ? [{ type: 'review-comment' as const, ...attachment }] : [])),
-    ],
+    content: [{ type: 'text', text: userPrompt }],
     attachments: fileAttachments,
     createdAt: new Date(),
   };

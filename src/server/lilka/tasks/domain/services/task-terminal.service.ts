@@ -4,7 +4,6 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
-import { ProjectAutoIntegrationService } from '@/server/lilka/change-scopes/domain/services/project-auto-integration.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { HarnessCheckpointService } from '@/server/lilka/harness/domain/services/harness-checkpoint.service';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -102,17 +101,7 @@ export class TaskTerminalService {
       } catch (error) {
         this.logger.warn(`taskId="${task.id}" failed to trace terminal outcome: ${error instanceof Error ? error.message : String(error)}`);
       }
-      if (input.status === TaskStatus.COMPLETED && task) {
-        void this.moduleRef
-          ?.get(ProjectAutoIntegrationService, { strict: false })
-          ?.onTaskCompleted(task)
-          .catch((error) => {
-            this.logger.warn(`taskId="${task.id}" auto-integration failed: ${error instanceof Error ? error.message : String(error)}`);
-          });
-      }
-      void this.moduleRef
-        ?.get(HarnessCheckpointService, { strict: false })
-        ?.taskCompleted(task);
+      void this.moduleRef?.get(HarnessCheckpointService, { strict: false })?.taskCompleted(task);
     }
     const acceptedOutcome = task?.terminalOutcome ?? terminalOutcome;
     const acceptedAttemptId = acceptedOutcome.executionAttemptId ?? input.executionAttemptId ?? 'unscoped';

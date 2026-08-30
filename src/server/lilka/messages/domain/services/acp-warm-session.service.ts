@@ -3,8 +3,8 @@ import { Injectable, NotFoundException, OnModuleDestroy, Optional } from '@nestj
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ChangeScopeRepository } from '@/server/lilka/change-scopes/domain/repositories/change-scope.repository';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AcpDiscoveryResult, AcpLiveConnectionHandle, AcpPermittedMcp } from '../contracts/acp-stream.port';
@@ -53,7 +53,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     private readonly acpStream: AcpStreamPort,
     private readonly agentService: AgentContract,
     private readonly capabilityResolver: AgentCapabilityResolverService,
-    private readonly scopes: ChangeScopeRepository,
+    private readonly worktrees: WorktreeService,
     @InjectPinoLogger(AcpWarmSessionService.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly moduleRef?: ModuleRef,
@@ -163,10 +163,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
   private async warmSession(entry: WarmSessionEntry, agent: AgentEntity, input: EnsureAcpWarmSessionInput, useRtk: boolean): Promise<AcpWarmSessionSnapshot> {
     try {
-      const [{ skills }, scope] = await Promise.all([
+      const [{ skills }, selection] = await Promise.all([
         this.capabilityResolver.resolve(input.agentId, input.projectId),
-        this.scopes.findActiveByConversationId(input.conversationId),
+        this.worktrees.getOwnerSelection({ kind: 'conversation', id: input.conversationId }),
       ]);
+      const workspaceCwd = selection ? await this.worktrees.resolveExecutionPath('conversation', input.conversationId, selection) : input.workspaceCwd;
       const provider = this.resolvePrimaryProvider(agent);
       if (!provider) {
         throw new Error(`Agent ${agent.id} has no ACP provider configured`);
@@ -181,7 +182,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         // The server-owned conversation worktree is authoritative. The client still
         // sends workspaceCwd for backwards compatibility, but that path is the Cowork
         // project root and must never replace the isolated chat workspace.
-        workspaceCwd: scope?.workspacePath ?? input.workspaceCwd,
+        workspaceCwd,
         skills,
         permittedMcps: this.resolvePermittedMcps(agent),
         acpCommand: provider.command,

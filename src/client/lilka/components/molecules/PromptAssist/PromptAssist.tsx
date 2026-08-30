@@ -6,7 +6,6 @@ import { trpc } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 type PromptCommand = { name: string; description?: string };
-type PromptSkill = { name: string; description?: string };
 
 export interface PromptFileCandidate {
   path: string;
@@ -17,7 +16,7 @@ export interface PromptFileCandidate {
 }
 
 export interface PromptAssistOption {
-  kind: 'command' | 'skill' | 'file';
+  kind: 'command' | 'file';
   label: string;
   description?: string;
   replacement: string;
@@ -43,7 +42,7 @@ export interface UsePromptAssistOptions {
 
 type TriggerKind = PromptAssistOption['kind'];
 
-interface PromptTrigger {
+export interface PromptTrigger {
   kind: TriggerKind;
   start: number;
   end: number;
@@ -100,21 +99,18 @@ const optionDescriptionStyle: CSSProperties = {
 
 function iconForKind(kind: TriggerKind): IconName {
   if (kind === 'command') return 'Hash';
-  if (kind === 'skill') return 'Sparkles';
   return 'File';
 }
 
-function getTrailingTrigger(value: string): PromptTrigger | null {
+export function getTrailingPromptTrigger(value: string): PromptTrigger | null {
   const command = /(^|\s)\/([^/\s]*)$/.exec(value);
-  const skill = /(^|\s)\/\/([^\s/]*)$/.exec(value);
   const file = /(^|\s)@([^\s]*)$/.exec(value);
-  const match = skill ?? command ?? file;
+  const match = command ?? file;
   if (!match || match.index === undefined) return null;
   const prefixLength = match[1]?.length ?? 0;
   const token = match[0].slice(prefixLength);
   const start = match.index + prefixLength;
   const query = match[2] ?? '';
-  if (token.startsWith('//')) return { kind: 'skill', start, end: value.length, query };
   if (token.startsWith('/')) return { kind: 'command', start, end: value.length, query };
   if (token.startsWith('@')) return { kind: 'file', start, end: value.length, query };
   return null;
@@ -152,9 +148,6 @@ function noMatchesOption(trigger: PromptTrigger): PromptAssistOption {
   if (trigger.kind === 'command') {
     return stateOption('command', 'empty', query ? `Nenhum comando para /${query}` : 'Nenhum comando disponível', 'Tente outro nome de comando.');
   }
-  if (trigger.kind === 'skill') {
-    return stateOption('skill', 'empty', query ? `Nenhuma skill para //${query}` : 'Nenhuma skill disponível', 'Tente outro nome de skill.');
-  }
   return stateOption('file', 'empty', query ? `Nenhum arquivo para @${query}` : 'Nenhum arquivo disponível', 'Tente outro nome ou caminho.');
 }
 
@@ -169,15 +162,15 @@ function uniqFiles(files: PromptFileCandidate[]): PromptFileCandidate[] {
   return result;
 }
 
-function formatFileReplacement(path: string): string {
+export function formatPromptFileReplacement(path: string, isDirectory = false): string {
+  if (isDirectory) return `@${path.replace(/\/$/, '')}/`;
   if (!/\s/.test(path)) return `@${path} `;
   return `@"${path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" `;
 }
 
 export function usePromptAssist({ value, projectId, fileCandidates = [], limit = 8 }: UsePromptAssistOptions): PromptAssistState {
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId), staleTime: 30_000 });
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery(undefined, { staleTime: 30_000 });
-  const trigger = getTrailingTrigger(value);
+  const trigger = getTrailingPromptTrigger(value);
   const optionLimit = normalizeLimit(limit);
 
   const options = useMemo<PromptAssistOption[]>(() => {
@@ -201,25 +194,6 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         }));
       return matches.length > 0 ? matches : [noMatchesOption(trigger)];
     }
-    if (trigger.kind === 'skill') {
-      if (skillsQuery.isError) {
-        return [stateOption('skill', 'error', 'Não foi possível carregar skills', 'Verifique a conexão e tente novamente.')];
-      }
-      if (skillsQuery.isLoading && !skillsQuery.data) {
-        return [stateOption('skill', 'loading', 'Carregando skills', 'A lista aparecerá aqui em instantes.')];
-      }
-      const matches = ((skillsQuery.data ?? []) as PromptSkill[])
-        .filter((skill) => skill.name?.trim())
-        .filter((skill) => scoreText(skill.name, trigger.query))
-        .slice(0, optionLimit)
-        .map((skill) => ({
-          kind: 'skill' as const,
-          label: cleanText(skill.name, 'Skill sem nome'),
-          description: skill.description?.trim() || undefined,
-          replacement: `//${skill.name} `,
-        }));
-      return matches.length > 0 ? matches : [noMatchesOption(trigger)];
-    }
     const matches = uniqFiles(fileCandidates)
       .filter((file) => scoreText(file.name, trigger.query) || scoreText(file.path, trigger.query))
       .slice(0, optionLimit)
@@ -227,23 +201,13 @@ export function usePromptAssist({ value, projectId, fileCandidates = [], limit =
         kind: 'file' as const,
         label: cleanText(file.name, 'Arquivo sem nome'),
         description: cleanText(file.path, 'Caminho indisponível'),
-        replacement: formatFileReplacement(file.path),
+        replacement: formatPromptFileReplacement(file.path, file.isDirectory),
         isDirectory: file.isDirectory,
         icon: file.icon,
         resolvedIcon: file.resolvedIcon,
       }));
     return matches.length > 0 ? matches : [noMatchesOption(trigger)];
-  }, [
-    commandsQuery.data,
-    commandsQuery.isError,
-    commandsQuery.isLoading,
-    fileCandidates,
-    optionLimit,
-    skillsQuery.data,
-    skillsQuery.isError,
-    skillsQuery.isLoading,
-    trigger,
-  ]);
+  }, [commandsQuery.data, commandsQuery.isError, commandsQuery.isLoading, fileCandidates, optionLimit, trigger]);
 
   return {
     isOpen: Boolean(trigger && options.length > 0),

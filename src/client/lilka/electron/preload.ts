@@ -1,5 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron';
-import type { BrowserCookieImportRequest, ElectronAPI } from '../types/electron';
+import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
+import type { AutoUpdateState, BrowserCookieImportRequest, ElectronAPI } from '../types/electron';
 
 async function initPreload() {
   const appVersion: string = await ipcRenderer.invoke('get-app-version');
@@ -15,6 +15,13 @@ async function initPreload() {
     setPendingDesktopCaptureSource: (sourceId: string | null) => ipcRenderer.invoke('set-pending-desktop-capture-source', sourceId),
     injectCookies: (input: BrowserCookieImportRequest) => ipcRenderer.invoke('inject-cookies', input),
     captureWebview: (webContentsId: number) => ipcRenderer.invoke('capture-webview', webContentsId),
+    getAutoUpdateState: () => ipcRenderer.invoke('get-auto-update-state'),
+    onAutoUpdateState: (listener: (state: AutoUpdateState) => void) => {
+      const handler = (_event: IpcRendererEvent, state: AutoUpdateState) => listener(state);
+      ipcRenderer.on('auto-update-state', handler);
+      return () => ipcRenderer.removeListener('auto-update-state', handler);
+    },
+    restartToUpdate: () => ipcRenderer.invoke('restart-to-update'),
   };
 
   contextBridge.exposeInMainWorld('electronAPI', electronAPI);

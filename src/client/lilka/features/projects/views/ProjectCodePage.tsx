@@ -1,4 +1,4 @@
-import { Activity, type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, type CSSProperties, type SelectHTMLAttributes, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -7,6 +7,8 @@ import { ResourceExplorer, ResourceListItem } from '@/client/lilka/components/sh
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
 import { CodePageContent, CodePageProviders } from '@/client/lilka/features/code/CodePage';
 import { CodeChatPanel } from '@/client/lilka/features/code/components/organisms/CodeChatPanel';
 import { CoworkWorkspaceProvider } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
@@ -23,7 +25,12 @@ import type { ProjectScope } from '../types';
 
 type CoworkCategory = 'chat' | 'tasks';
 
-const codeSurfaceStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex' };
+const codeSurfaceStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  display: 'flex',
+};
 
 const RESPONSIVE_CSS = `
 @media (max-width: 1200px) {
@@ -39,12 +46,13 @@ function ProjectCodePageContent() {
   const { scope } = useActiveProject();
   const [searchParams] = useSearchParams();
   const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
-  const [category, setCategory] = useState<CoworkCategory>(() => readCoworkDeepLink(searchParams).category);
+  const [category, setCategory] = useState<CoworkCategory>(() => normalizeCoworkCategory(readCoworkDeepLink(searchParams).category));
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(() => readCoworkDeepLink(searchParams).selectedConversationId);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(() => readCoworkDeepLink(searchParams).selectedTaskId);
   const [creatingTask, setCreatingTask] = useState(false);
   const [listCollapsed, setListCollapsed] = useState(false);
   const [chatIsRunning, setChatIsRunning] = useState(false);
+  const { setCodeSidebarHidden } = useWorkspaceChrome();
   const [unreadCompletedTaskIds, setUnreadCompletedTaskIds] = useState<Set<string>>(() => new Set());
   const previousTaskStatus = useRef(new Map<string, string>());
   const { publish: publishActiveWork } = useActiveProjectWork();
@@ -57,13 +65,27 @@ function ProjectCodePageContent() {
   const hasRunningTask = tasks.some((task) => task.status === 'pending' || task.status === 'running');
   const hasUnreadTasks = unreadCompletedTaskIds.size > 0;
   const coworkCategories: ContextNavItem[] = [
-    { id: 'chat', label: 'Chat', icon: 'Chat', status: chatIsRunning ? 'running' : undefined },
-    { id: 'tasks', label: 'Tasks', icon: 'Check', status: hasRunningTask ? 'running' : hasUnreadTasks ? 'unread' : undefined },
+    {
+      id: 'chat',
+      label: 'Chat',
+      icon: 'Chat',
+      status: chatIsRunning ? 'running' : undefined,
+    },
+    {
+      id: 'tasks',
+      label: 'Tasks',
+      icon: 'Check',
+      status: hasRunningTask ? 'running' : hasUnreadTasks ? 'unread' : undefined,
+    },
   ];
 
   useEffect(() => {
+    if (isWorkspaceSurfaceActive) setCodeSidebarHidden(false);
+  }, [isWorkspaceSurfaceActive, setCodeSidebarHidden]);
+
+  useEffect(() => {
     const deepLink = readCoworkDeepLink(searchParams);
-    setCategory(deepLink.category);
+    setCategory(normalizeCoworkCategory(deepLink.category));
     setSelectedConversationId(deepLink.selectedConversationId);
     setSelectedTaskId(deepLink.selectedTaskId);
   }, [searchParams]);
@@ -72,7 +94,13 @@ function ProjectCodePageContent() {
     if (!isWorkspaceSurfaceActive) return;
     publishActiveWork(
       'code',
-      category === 'chat' ? (selectedConversationId ? { conversationId: selectedConversationId } : null) : selectedTaskId ? { taskId: selectedTaskId } : null,
+      category === 'chat'
+        ? selectedConversationId
+          ? { conversationId: selectedConversationId }
+          : null
+        : category === 'tasks' && selectedTaskId
+          ? { taskId: selectedTaskId }
+          : null,
     );
   }, [category, isWorkspaceSurfaceActive, publishActiveWork, selectedConversationId, selectedTaskId]);
 
@@ -133,13 +161,7 @@ function ProjectCodePageContent() {
   );
 
   return (
-    <CoworkWorkspaceProvider
-      projectScope={scope}
-      category={category}
-      selectedConversationId={selectedConversationId}
-      taskId={selectedTaskId}
-      initialActiveScopeId={readCoworkDeepLink(searchParams).scopeId}
-    >
+    <CoworkWorkspaceProvider projectScope={scope} category={category} selectedConversationId={selectedConversationId} taskId={selectedTaskId}>
       <WorkspaceShell responsiveCss={RESPONSIVE_CSS}>
         <ContextNav items={coworkCategories} activeId={category} onSelect={(id) => resetPanel(id as CoworkCategory)} ariaLabel="Navegação do Cowork" />
         <div style={codeSurfaceStyle}>
@@ -247,6 +269,160 @@ function CoworkPanel({
       )}
     </div>
   );
+}
+
+const workspaceSelectStyle: CSSProperties = {
+  width: '100%',
+  height: 28,
+  appearance: 'none',
+  padding: '0 27px 0 8px',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'var(--lk-bg)',
+  color: 'var(--lk-fg)',
+  fontFamily: 'var(--lk-ff)',
+  fontSize: 10.5,
+  outline: 'none',
+  cursor: 'pointer',
+};
+
+function WorkspaceSelect({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div style={{ position: 'relative', minWidth: 0 }}>
+      <select {...props} style={workspaceSelectStyle}>
+        {children}
+      </select>
+      <Icon name="Chev" size="sm" style={{ position: 'absolute', right: 8, top: 8, width: 11, height: 11, color: 'var(--lk-fg-3)', pointerEvents: 'none' }} />
+    </div>
+  );
+}
+
+export function WorkspaceChangesView({ projectId }: { projectId: string }) {
+  const utils = trpc.useUtils();
+  const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { refetchInterval: 15_000 });
+  const repositories = worktrees.data?.repositories ?? [];
+  const [selectedRepositoryPath, setSelectedRepositoryPath] = useState('');
+  const fallbackSelection = useMemo(() => {
+    if (!repositories.length) return null;
+    const members = repositories.map((repository) => repository.worktrees.find((worktree) => worktree.isMain) ?? repository.worktrees[0]).filter(Boolean);
+    return members.length === repositories.length ? { version: 1 as const, members } : null;
+  }, [repositories]);
+  const selection = useMemo(() => {
+    if (!repositories.length) return null;
+    const storedMembers = worktrees.data?.selection?.members ?? [];
+    const members = repositories
+      .map(
+        (repository) =>
+          storedMembers.find((member) => member.repositoryPath === repository.repositoryPath) ??
+          fallbackSelection?.members.find((member) => member.repositoryPath === repository.repositoryPath),
+      )
+      .filter((member): member is NonNullable<typeof member> => Boolean(member));
+    return members.length === repositories.length ? { version: 1 as const, members } : null;
+  }, [fallbackSelection, repositories, worktrees.data?.selection?.members]);
+  const activeRepository = repositories.find((repository) => repository.repositoryPath === selectedRepositoryPath) ?? repositories[0] ?? null;
+  const activeMember = activeRepository
+    ? (selection?.members.find((member) => member.repositoryPath === activeRepository.repositoryPath) ?? activeRepository.worktrees[0] ?? null)
+    : null;
+  const setSelection = trpc.worktreeRouter.setProjectWorkspace.useMutation({
+    onSuccess: async () => utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId }),
+  });
+  const changes = trpc.worktreeRouter.queryWorkspaceChanges.useQuery(
+    { projectId, selection: selection ?? { version: 1, members: [] }, repositoryPath: activeRepository?.repositoryPath },
+    { enabled: Boolean(selection?.members.length && activeRepository), refetchInterval: 10_000 },
+  );
+  const visibleChanges = (changes.data?.changes ?? []).filter(
+    (change) => change.repositoryId === activeRepository?.repositoryPath || change.repositoryRelativePath === activeRepository?.repositoryRelativePath,
+  );
+
+  const choose = (repositoryPath: string, worktreePath: string) => {
+    if (!selection) return;
+    const member = repositories
+      .find((repository) => repository.repositoryPath === repositoryPath)
+      ?.worktrees.find((worktree) => worktree.worktreePath === worktreePath);
+    if (!member) return;
+    setSelection.mutate({
+      projectId,
+      selection: {
+        version: 1,
+        members: selection.members.map((current) => (current.repositoryPath === repositoryPath ? member : current)),
+      },
+    });
+  };
+
+  return (
+    <aside
+      style={{
+        flex: 1,
+        width: '100%',
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+        borderRight: '1px solid var(--lk-border)',
+        background: 'var(--lk-bg-2)',
+      }}
+      aria-label="Revisão do workspace"
+    >
+      <ChangesPanel
+        changes={visibleChanges}
+        isLoading={worktrees.isLoading || changes.isLoading}
+        error={(worktrees.error ?? changes.error) as Error | null}
+        emptyTitle="Worktree limpo"
+        emptyDescription="Não há alterações staged, unstaged ou untracked neste worktree."
+        showHeader={false}
+        showRepositoryGroups={false}
+        onSendLineComment={(comment) => {
+          window.dispatchEvent(new CustomEvent('lilka:broker:add-review-to-chat', { detail: comment }));
+        }}
+      />
+      <footer
+        style={{
+          display: 'grid',
+          gridTemplateColumns: repositories.length > 1 ? 'minmax(0, 0.9fr) minmax(0, 1.1fr)' : 'minmax(0, 1fr)',
+          gap: 6,
+          padding: 7,
+          borderTop: '1px solid var(--lk-border)',
+          background: 'var(--lk-bg-2)',
+          flexShrink: 0,
+        }}
+      >
+        {repositories.length > 1 ? (
+          <WorkspaceSelect
+            id="workspace-changes-repository"
+            aria-label="Repositório"
+            title="Repositório"
+            value={activeRepository?.repositoryPath ?? ''}
+            onChange={(event) => setSelectedRepositoryPath(event.target.value)}
+          >
+            {repositories.map((repository) => (
+              <option key={repository.repositoryPath} value={repository.repositoryPath}>
+                {repository.repositoryRelativePath}
+              </option>
+            ))}
+          </WorkspaceSelect>
+        ) : null}
+        <WorkspaceSelect
+          id="workspace-changes-branch"
+          aria-label="Branch"
+          title="Branch"
+          value={activeMember?.worktreePath ?? ''}
+          disabled={!activeRepository}
+          onChange={(event) => activeRepository && choose(activeRepository.repositoryPath, event.target.value)}
+        >
+          {activeRepository?.worktrees.map((worktree) => (
+            <option key={worktree.worktreePath} value={worktree.worktreePath}>
+              {worktree.branch || 'detached'}
+              {worktree.isMain ? ' · principal' : ''}
+            </option>
+          ))}
+        </WorkspaceSelect>
+      </footer>
+    </aside>
+  );
+}
+
+function normalizeCoworkCategory(category: string): CoworkCategory {
+  return category === 'tasks' ? 'tasks' : 'chat';
 }
 
 function ConversationList({ projectId, selectedId, onOpen }: { projectId: string; selectedId: string | null; onOpen: (id: string | null) => void }) {
@@ -371,7 +547,10 @@ function TaskDetail({
 }) {
   const taskQuery = trpc.taskRouter.queryTaskById.useQuery(
     { id: taskId ?? '00000000-0000-0000-0000-000000000000' },
-    { enabled: Boolean(taskId), refetchInterval: (query) => (['pending', 'running'].includes(query.state.data?.status ?? '') ? 500 : false) },
+    {
+      enabled: Boolean(taskId),
+      refetchInterval: (query) => (['pending', 'running'].includes(query.state.data?.status ?? '') ? 500 : false),
+    },
   );
   const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
     { taskId: taskId ?? '' },
@@ -395,7 +574,16 @@ function TaskDetail({
       }}
       aria-label={creating ? 'Nova task' : 'Andamento da task'}
     >
-      <div style={{ display: 'flex', alignItems: 'center', minHeight: 42, padding: '6px 8px', borderBottom: '1px solid var(--lk-border)', flexShrink: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          minHeight: 42,
+          padding: '6px 8px',
+          borderBottom: '1px solid var(--lk-border)',
+          flexShrink: 0,
+        }}
+      >
         <Button
           variant="ghost"
           size="sm"
@@ -414,7 +602,15 @@ function TaskDetail({
       {creating ? (
         <div style={{ padding: 12 }}>
           {projectScope.linkedAgencies.length > 1 && (
-            <label style={{ display: 'grid', gap: 6, marginBottom: 10, fontSize: 11, color: 'var(--lk-fg-3)' }}>
+            <label
+              style={{
+                display: 'grid',
+                gap: 6,
+                marginBottom: 10,
+                fontSize: 11,
+                color: 'var(--lk-fg-3)',
+              }}
+            >
               Agência
               <select value={agencyId} onChange={(event) => setAgencyId(event.target.value)} className="lk-input">
                 <option value="">Selecione uma agência</option>
@@ -450,7 +646,16 @@ function TaskDetail({
           </div>
           <div>
             <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginBottom: 4 }}>SOLICITAÇÃO</div>
-            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{task.input || 'Sem descrição'}</p>
+            <p
+              style={{
+                margin: 0,
+                fontSize: 13,
+                lineHeight: 1.5,
+                whiteSpace: 'pre-wrap',
+              }}
+            >
+              {task.input || 'Sem descrição'}
+            </p>
           </div>
           {task.stepExecutions?.length ? (
             <TaskExecutionHistory
@@ -461,11 +666,13 @@ function TaskDetail({
               agentFinalReport={task.agentFinalReport}
               task={task as TaskLike}
               agencyName={projectScope.linkedAgencies.find((agency) => agency.id === task.agencyId)?.name}
-              supportsConversationChanges={projectScope.project.supportsConversationChanges}
               liveExecution={
                 <LiveProgress
                   lines={[]}
-                  records={(task.stepExecutions ?? []).map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
+                  records={(task.stepExecutions ?? []).map((record) => ({
+                    stepName: record.stepName,
+                    parentStepId: record.parentStepId,
+                  }))}
                   status={task.status}
                 />
               }
@@ -485,6 +692,14 @@ function TaskDetail({
 
 function taskStatusLabel(status: string): string {
   return (
-    ({ pending: 'Pendente', running: 'Executando', completed: 'Concluída', failed: 'Erro', cancelled: 'Cancelada' } as Record<string, string>)[status] ?? status
+    (
+      {
+        pending: 'Pendente',
+        running: 'Executando',
+        completed: 'Concluída',
+        failed: 'Erro',
+        cancelled: 'Cancelada',
+      } as Record<string, string>
+    )[status] ?? status
   );
 }

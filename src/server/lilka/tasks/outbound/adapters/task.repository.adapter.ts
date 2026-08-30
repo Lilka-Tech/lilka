@@ -76,6 +76,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
   async create(data: TaskCreateData) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     const task = this.repo.create({
+      ...(data.id ? { id: data.id } : {}),
       type: data.type,
       input: data.input ?? '',
       agencyId: data.agencyId as string,
@@ -96,9 +97,9 @@ export class TaskRepositoryAdapter implements TaskRepository {
       stepExecutions: [],
       useWorktree: data.useWorktree ?? false,
       worktreeBaseBranch: data.worktreeBaseBranch ?? null,
-      worktreeCompletionAction: data.worktreeCompletionAction ?? 'none',
       prAgentId: data.prAgentId ?? null,
       workspaceStrategy: data.workspaceStrategy ?? null,
+      workspaceSelection: data.workspaceSelection ?? null,
       workspaceBaseSha: data.workspaceBaseSha ?? null,
     });
     const saved = await this.repo.save(task);
@@ -111,6 +112,7 @@ export class TaskRepositoryAdapter implements TaskRepository {
     this.logger.debug(`input=${JSON.stringify(inputs)}`);
     const tasks = inputs.map((input) =>
       this.repo.create({
+        ...(input.id ? { id: input.id } : {}),
         type: input.type,
         input: input.input ?? '',
         agencyId: input.agencyId as string,
@@ -131,7 +133,6 @@ export class TaskRepositoryAdapter implements TaskRepository {
         stepExecutions: [],
         useWorktree: input.useWorktree ?? false,
         worktreeBaseBranch: input.worktreeBaseBranch ?? null,
-        worktreeCompletionAction: input.worktreeCompletionAction ?? 'none',
         prAgentId: input.prAgentId ?? null,
         workspaceStrategy: input.workspaceStrategy ?? null,
         workspaceBaseSha: input.workspaceBaseSha ?? null,

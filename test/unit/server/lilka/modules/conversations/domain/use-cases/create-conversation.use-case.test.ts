@@ -1,37 +1,55 @@
 import { describe, expect, it } from 'bun:test';
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
-import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-const makeLogger = () => createPinoLoggerMock() as any;
+const logger = { info() {}, warn() {}, error() {}, debug() {} } as never;
 
 describe('CreateConversationUseCase', () => {
-  it('persists projectId when creating a project conversation', async () => {
+  it('persists the explicitly selected workspace', async () => {
     const projectId = crypto.randomUUID() as UUID;
-    const repository = {
-      createConversation: async (data: any) => ({
-        id: crypto.randomUUID() as UUID,
-        title: data.title,
-        kind: data.kind,
-        surface: data.surface,
-        projectId: data.projectId,
-        tigRootId: data.tigRootId,
-        messages: [],
-        pinned: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }),
+    const selection = {
+      version: 1 as const,
+      members: [{ repositoryPath: '/repo', repositoryRelativePath: '.', worktreePath: '/repo', branch: 'main', detached: false, managed: false }],
     };
-    const useCase = new CreateConversationUseCase(makeLogger(), repository as any, { ensurePrincipal: async () => ({ id: 'tig-principal' }) } as any);
-
+    let captured: Record<string, unknown> | null = null;
+    const repository = { createConversation: async (data: Record<string, unknown>) => (captured = { id: crypto.randomUUID(), ...data }) } as never;
+    const worktrees = { createManagedSelection: async () => selection, removeManagedSelection: async () => {} } as never;
+    const useCase = new CreateConversationUseCase(logger, repository, worktrees);
     const conversation = await useCase.execute({
       title: 'Projeto',
-      kind: 'agent' as any,
-      surface: 'chat' as any,
+      kind: 'agent' as never,
+      surface: 'chat' as never,
       projectId,
+      workspaceSelection: selection,
     });
+    expect(conversation.workspaceSelection).toEqual(selection);
+  });
 
-    expect(conversation.projectId).toBe(projectId);
-    expect((conversation as any).tigRootId).toBe('tig-principal');
+  it('provisions before persistence and rolls back when persistence fails', async () => {
+    const selection = {
+      version: 1 as const,
+      members: [{ repositoryPath: '/repo', repositoryRelativePath: '.', worktreePath: '/managed', branch: 'lilka/chat-id', detached: false, managed: true }],
+    };
+    const calls: string[] = [];
+    const worktrees = {
+      createManagedSelection: async () => {
+        calls.push('provision');
+        return selection;
+      },
+      removeManagedSelection: async () => {
+        calls.push('rollback');
+      },
+    } as never;
+    const repository = {
+      createConversation: async () => {
+        calls.push('persist');
+        throw new Error('db failed');
+      },
+    } as never;
+    const useCase = new CreateConversationUseCase(logger, repository, worktrees);
+    await expect(
+      useCase.execute({ title: 'Projeto', kind: 'agent' as never, projectId: crypto.randomUUID() as UUID, newWorktreeBaseBranches: { '/repo': 'main' } }),
+    ).rejects.toThrow('db failed');
+    expect(calls).toEqual(['provision', 'persist', 'rollback']);
   });
 });

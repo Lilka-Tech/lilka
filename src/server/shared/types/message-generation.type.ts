@@ -3,8 +3,6 @@ import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum
 
 export type MessageContentPart =
   | { type: 'text'; text: string }
-  | ReviewCommentContentPart
-  | WorkspaceIntegrationContentPart
   | {
       type: 'file';
       mediaType: string;
@@ -17,31 +15,6 @@ export type MessageContentPart =
       size?: number;
     }
   | ({ type: string } & Record<string, unknown>);
-
-export type ReviewCommentContentPart = {
-  type: 'review-comment';
-  id: string;
-  filePath: string;
-  line: number;
-  side: 'added' | 'removed' | 'context';
-  comment: string;
-  hunk: string;
-  revisionId: string;
-  diffVersion: string;
-  repositoryId?: string;
-  repositoryRelativePath?: string;
-  workspaceRelativePath?: string;
-};
-
-export type WorkspaceIntegrationContentPart = {
-  type: 'workspace-integration';
-  title: 'Trabalho integrado';
-  revisionId: string;
-  commitSha: string;
-  checkpointSha: string;
-  changedFiles: string[];
-  promotedAt: string;
-};
 
 export type LocalAttachmentRef = {
   path: string;
@@ -58,7 +31,7 @@ export type WorkspaceContext = {
   };
 };
 
-export type ParsedUserPrompt = Extract<MessageContentPart, { type: 'text' | 'file' | 'review-comment' }>;
+export type ParsedUserPrompt = Extract<MessageContentPart, { type: 'text' | 'file' }>;
 
 export type AttachedSkillMetadata = {
   id: string;
@@ -92,7 +65,6 @@ export type ToolSetBuildOptions = {
     taskId: string;
     stepId: string | null;
     agencyId: string | null;
-    tigRootId?: string | null;
     terminalStep?: boolean;
     canExitSubagency?: boolean;
     finalStepId?: string | null;
@@ -125,12 +97,6 @@ export type ToolSetBuildOptions = {
   agentId?: string;
   projectId?: string;
   useRtk?: boolean;
-  tigGitContext?: {
-    turnId: string;
-    scopeId: string;
-    repositoryId: string;
-    userInstruction: string;
-  };
 };
 
 export type SubagentStreamEvent =
@@ -140,7 +106,26 @@ export type SubagentStreamEvent =
   | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
   | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
 
-export type ConversationStreamEvent = { type: 'conversation-created'; conversationId: string };
+export type ConversationContextCheckpoint = {
+  id: string;
+  version: number;
+  summary: string;
+  createdAt: string;
+  sourceMessageIds: string[];
+  sourceMessageCount: number;
+  coveredUntilMessageId?: string | null;
+  tokensBefore: number;
+  summaryTokens: number;
+  retainedTokens: number;
+  tokensAfter: number;
+  fallbackUsed: boolean;
+  backend: 'model' | 'acp';
+  continuity: 'replaced' | 'not_retransmitted';
+};
+
+export type ConversationStreamEvent =
+  | { type: 'conversation-created'; conversationId: string }
+  | { type: 'context-compacted'; checkpoint: ConversationContextCheckpoint };
 
 export type DomainLanguageModelUsage = {
   inputTokens?: number;

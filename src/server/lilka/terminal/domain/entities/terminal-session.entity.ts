@@ -6,10 +6,6 @@ export type TerminalSession = {
   cwd: string;
   createdAt: Date;
   projectId?: string | null;
-  tigRootId?: string | null;
-  scopeId?: string | null;
-  workspacePath?: string | null;
-  integrationStatus?: 'active' | 'integrated' | 'conflicted' | 'failed';
 };
 
 export type TerminalOutput = {

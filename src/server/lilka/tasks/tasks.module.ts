@@ -3,7 +3,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ChangeScopesModule } from '@/server/lilka/change-scopes/change-scopes.module';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
@@ -13,9 +12,9 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
-import { TigModule } from '@/server/lilka/tig/tig.module';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { WorktreesModule } from '@/server/lilka/worktrees/worktrees.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 
@@ -79,8 +78,7 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     StepsModule,
     ExecutionTracesModule,
     TaskCommentsModule,
-    ChangeScopesModule,
-    TigModule,
+    WorktreesModule,
   ],
 
   providers: [

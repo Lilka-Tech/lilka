@@ -1,29 +1,8 @@
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
+import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/conversation-changes/domain/types/file-change.types';
-
-// ─── Comment System Types ──────────────────────────────────────────────────────
-
-export type CommentKey = string;
-export type CommentsMap = Map<CommentKey, string>;
-export type ReviewCommentContext = {
-  repositoryId?: string;
-  repositoryRelativePath?: string;
-  workspaceRelativePath?: string;
-  filePath: string;
-  line: number;
-  side: 'added' | 'removed' | 'context';
-  hunk: string;
-};
-
-export function makeCommentKey(context: ReviewCommentContext): CommentKey {
-  return context.repositoryId
-    ? JSON.stringify([context.repositoryId, context.filePath, context.side, context.line, context.hunk])
-    : JSON.stringify([context.filePath, context.side, context.line, context.hunk]);
-}
+import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/worktrees/domain/file-change.types';
 
 // ─── Props ─────────────────────────────────────────────────────────────────────
 
@@ -31,19 +10,14 @@ export interface ChangesPanelProps {
   changes: FileChangeEntry[];
   isLoading: boolean;
   error: Error | null;
-  comments: CommentsMap;
-  onAddComment: (key: CommentKey, text: string, context: ReviewCommentContext) => void;
-  onRemoveComment: (key: CommentKey) => void;
-  focusedCommentKey?: CommentKey | null;
   focusedFilePath?: string | null;
-  commentsEnabled?: boolean;
-  readOnly?: boolean;
   showHeader?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
   freshness?: 'live' | 'reconciling' | 'stale' | 'failed' | null;
   repositoryIssues?: Array<{ repositoryRelativePath: string; freshness: 'stale' | 'failed'; statusReason?: string | null }>;
   showRepositoryGroups?: boolean;
+  onSendLineComment?: (comment: { filePath: string; line: number; content: string; comment: string }) => void;
 }
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
@@ -90,18 +64,6 @@ const badgeStyle: CSSProperties = {
   fontWeight: 600,
   background: 'var(--lk-accent-soft)',
   color: 'var(--lk-accent)',
-};
-
-const commentBadgeStyle: CSSProperties = {
-  ...badgeStyle,
-  background: 'color-mix(in oklab, var(--lk-warning) 15%, transparent)',
-  color: 'var(--lk-warning)',
-};
-
-const integratedBadgeStyle: CSSProperties = {
-  ...badgeStyle,
-  background: 'color-mix(in oklab, var(--lk-ok) 15%, transparent)',
-  color: 'var(--lk-ok)',
 };
 
 const scrollerStyle: CSSProperties = {
@@ -216,69 +178,6 @@ const lineContentStyle: CSSProperties = {
   alignItems: 'center',
 };
 
-const lineGutterStyle: CSSProperties = {
-  width: 22,
-  flexShrink: 0,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-};
-
-const gutterButtonStyle: CSSProperties = {
-  width: 16,
-  height: 16,
-  borderRadius: 4,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  color: 'var(--lk-accent)',
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 0,
-  flexShrink: 0,
-  transition: 'opacity 0.1s, border-color 0.1s, background 0.1s',
-};
-
-const commentInputContainerStyle: CSSProperties = {
-  padding: '6px 14px 6px 42px',
-  background: 'color-mix(in oklab, var(--lk-warning) 5%, var(--lk-bg-2))',
-  borderTop: '1px solid color-mix(in oklab, var(--lk-warning) 20%, var(--lk-border))',
-  borderBottom: '1px solid color-mix(in oklab, var(--lk-warning) 20%, var(--lk-border))',
-};
-
-const commentTextareaStyle: CSSProperties = {
-  width: '100%',
-  minHeight: 48,
-  padding: '6px 8px',
-  borderRadius: 6,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  fontSize: 11.5,
-  fontFamily: 'var(--lk-ff)',
-  color: 'var(--lk-fg)',
-  resize: 'vertical',
-  outline: 'none',
-};
-
-const commentActionsStyle: CSSProperties = {
-  display: 'flex',
-  gap: 6,
-  marginTop: 4,
-  justifyContent: 'flex-end',
-};
-
-const existingCommentStyle: CSSProperties = {
-  padding: '4px 14px 4px 42px',
-  background: 'color-mix(in oklab, var(--lk-warning) 5%, var(--lk-bg-2))',
-  borderTop: '1px solid color-mix(in oklab, var(--lk-warning) 15%, var(--lk-border))',
-  fontSize: 11,
-  color: 'var(--lk-fg-2)',
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: 6,
-};
-
 const emptyWrapStyle: CSSProperties = {
   flex: 1,
   display: 'flex',
@@ -355,179 +254,409 @@ function StatusBadge({ status }: { status: FileChangeStatus }) {
 
 // ─── Diff Line Component ───────────────────────────────────────────────────────
 
+type SelectionPoint = { line: number; offset: number };
+type DiffSelection = { start: SelectionPoint; end: SelectionPoint };
+
+function pointComesBefore(left: SelectionPoint, right: SelectionPoint): boolean {
+  return left.line < right.line || (left.line === right.line && left.offset < right.offset);
+}
+
+function selectionText(lines: DiffLine[], selection: DiffSelection): string {
+  return lines
+    .slice(selection.start.line, selection.end.line + 1)
+    .map((line, index, selectedLines) => {
+      const start = index === 0 ? selection.start.offset : 0;
+      const end = index === selectedLines.length - 1 ? selection.end.offset : line.content.length;
+      return line.content.slice(start, end);
+    })
+    .join('\n');
+}
+
 function DiffLineRow({
   line,
-  filePath,
-  reviewIdentity,
-  hunk,
-  commentKey,
-  hasComment,
-  commentText,
-  activeCommentKey,
-  onStartComment,
-  onAddComment,
-  onRemoveComment,
-  onCancelComment,
-  commentsEnabled,
+  lineIndex,
+  selection,
+  onDrag,
+  onAdd,
 }: {
   line: DiffLine;
-  filePath: string;
-  reviewIdentity?: Pick<ReviewCommentContext, 'repositoryId' | 'repositoryRelativePath' | 'workspaceRelativePath'>;
-  hunk: string;
-  commentKey: CommentKey;
-  hasComment: boolean;
-  commentText?: string;
-  activeCommentKey: CommentKey | null;
-  onStartComment: (key: CommentKey) => void;
-  onAddComment: (key: CommentKey, text: string, context: ReviewCommentContext) => void;
-  onRemoveComment: (key: CommentKey) => void;
-  onCancelComment: () => void;
-  commentsEnabled: boolean;
+  lineIndex: number;
+  selection: DiffSelection | null;
+  onDrag: (edge: 'start' | 'end') => void;
+  onAdd: () => void;
 }) {
-  const [draft, setDraft] = useState('');
-  const commentInputRef = useRef<HTMLTextAreaElement>(null);
-  const isActive = activeCommentKey === commentKey;
   const lineNum = line.type === '-' ? line.oldLineNumber : line.newLineNumber;
-
   const rowStyle = line.type === '+' ? lineAddedStyle : line.type === '-' ? lineRemovedStyle : lineContextStyle;
-
-  useEffect(() => {
-    if (!isActive) return;
-    setDraft(commentText ?? '');
-    window.requestAnimationFrame(() => commentInputRef.current?.focus());
-  }, [commentText, isActive]);
-
-  const handleSave = () => {
-    if (draft.trim()) {
-      onAddComment(commentKey, draft.trim(), {
-        ...reviewIdentity,
-        filePath,
-        line: lineNum ?? 1,
-        side: line.type === '+' ? 'added' : line.type === '-' ? 'removed' : 'context',
-        hunk,
-      });
-    }
-    onCancelComment();
-    setDraft('');
-  };
+  const isSelected = selection !== null && lineIndex >= selection.start.line && lineIndex <= selection.end.line;
+  const start = isSelected && lineIndex === selection.start.line ? selection.start.offset : 0;
+  const end = isSelected && lineIndex === selection.end.line ? selection.end.offset : line.content.length;
 
   return (
-    <>
-      <section
-        style={rowStyle}
-        className="lk-diff-line-row"
-        data-comment-key={commentKey}
-        tabIndex={hasComment ? -1 : undefined}
-        aria-label={hasComment ? `Linha ${lineNum ?? ''} com comentário` : undefined}
-      >
-        {commentsEnabled && (
-          <div style={lineGutterStyle}>
-            {!hasComment && (
-              <button
-                type="button"
-                className="lk-gutter-btn"
-                style={gutterButtonStyle}
-                onClick={() => onStartComment(commentKey)}
-                aria-label="Adicionar comentário"
-              >
-                <Icon name="Plus" size="sm" style={{ width: 10, height: 10 }} />
-              </button>
-            )}
-          </div>
-        )}
-        <div style={lineNumberStyle}>
-          <span>{lineNum ?? ''}</span>
-        </div>
-        <div style={lineContentStyle}>
-          <span style={{ color: line.type === '+' ? 'var(--lk-ok)' : line.type === '-' ? 'var(--lk-err)' : 'inherit' }}>
-            {line.type !== ' ' ? line.type : '\u00A0'}
-          </span>
-          <span style={{ marginLeft: 4 }}>{line.content}</span>
-        </div>
-      </section>
+    <div
+      data-selection-row={lineIndex}
+      style={{
+        ...rowStyle,
+        width: '100%',
+        padding: 0,
+        color: 'inherit',
+        textAlign: 'left',
+        cursor: 'text',
+        zIndex: isSelected ? 2 : undefined,
+      }}
+      className="lk-diff-line-row"
+      title="Selecione um trecho para comentar"
+    >
+      <div style={lineNumberStyle}>
+        <span>{lineNum ?? ''}</span>
+      </div>
+      <div style={{ ...lineContentStyle, overflow: 'visible' }}>
+        <span style={{ color: line.type === '+' ? 'var(--lk-ok)' : line.type === '-' ? 'var(--lk-err)' : 'inherit' }}>
+          {line.type !== ' ' ? line.type : '\u00A0'}
+        </span>
+        <span data-selection-line={lineIndex} style={{ marginLeft: 4, position: 'relative' }}>
+          {isSelected ? (
+            <>
+              {line.content.slice(0, start)}
+              {lineIndex === selection.start.line ? <SelectionStick edge="start" onDrag={() => onDrag('start')} /> : null}
+              <span style={selectedExcerptStyle}>{line.content.slice(start, end)}</span>
+              {lineIndex === selection.end.line ? <SelectionStick edge="end" onDrag={() => onDrag('end')} onAdd={onAdd} /> : null}
+              {line.content.slice(end)}
+            </>
+          ) : (
+            line.content
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
 
-      {hasComment && !isActive && (
-        <div style={existingCommentStyle}>
-          <Icon name="Chat" size="sm" style={{ flexShrink: 0, marginTop: 1, width: 12, height: 12 }} />
-          <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{commentText}</span>
-          <button
-            type="button"
-            onClick={() => onStartComment(commentKey)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-fg-3)', fontSize: 10 }}
-            aria-label="Editar comentário"
-          >
-            Editar
-          </button>
-          <button
-            type="button"
-            onClick={() => onRemoveComment(commentKey)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lk-fg-4)', fontSize: 10 }}
-            aria-label="Remover comentário"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; filePath: string; onSendLineComment?: ChangesPanelProps['onSendLineComment'] }) {
+  const selectionId = useId();
+  const [selection, setSelection] = useState<DiffSelection | null>(null);
+  const [draggingEdge, setDraggingEdge] = useState<'start' | 'end' | null>(null);
+  const [commenting, setCommenting] = useState(false);
+  const [comment, setComment] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const selectedText = selection ? selectionText(lines, selection) : '';
 
-      {isActive && (
-        <div style={commentInputContainerStyle}>
-          <textarea
-            ref={commentInputRef}
-            style={commentTextareaStyle}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Adicione um comentário sobre esta alteração..."
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSave();
-              if (e.key === 'Escape') {
-                onCancelComment();
-                setDraft('');
-              }
+  useEffect(() => {
+    const clearSelection = (event: Event) => {
+      const activeId = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (activeId === selectionId) return;
+      setSelection(null);
+      setCommenting(false);
+      setComment('');
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setSelection(null);
+      setCommenting(false);
+      setComment('');
+      window.getSelection()?.removeAllRanges();
+    };
+    const handleOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('[data-diff-selection-ui]')) return;
+      setSelection(null);
+      setCommenting(false);
+      setComment('');
+    };
+    window.addEventListener('lilka:diff-selection-active', clearSelection);
+    window.addEventListener('keydown', handleEscape);
+    document.addEventListener('pointerdown', handleOutsidePointer);
+    return () => {
+      window.removeEventListener('lilka:diff-selection-active', clearSelection);
+      window.removeEventListener('keydown', handleEscape);
+      document.removeEventListener('pointerdown', handleOutsidePointer);
+    };
+  }, [selectionId]);
+
+  const pointFromDom = useCallback(
+    (node: Node, offset: number): SelectionPoint | null => {
+      const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+      const content = element?.closest<HTMLElement>('[data-selection-line]');
+      if (!content || !rootRef.current?.contains(content)) return null;
+      const lineIndex = Number(content.dataset.selectionLine);
+      const range = document.createRange();
+      range.selectNodeContents(content);
+      range.setEnd(node, offset);
+      return { line: lineIndex, offset: Math.max(0, Math.min(lines[lineIndex]?.content.length ?? 0, range.toString().length)) };
+    },
+    [lines],
+  );
+
+  const pointAtPointer = useCallback(
+    (x: number, y: number): SelectionPoint | null => {
+      const target = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-selection-line]');
+      if (!target || !rootRef.current?.contains(target)) return null;
+      const lineIndex = Number(target.dataset.selectionLine);
+      const caretApi = document as Document & {
+        caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+        caretRangeFromPoint?: (x: number, y: number) => Range | null;
+      };
+      const position = caretApi.caretPositionFromPoint?.(x, y);
+      const fallback = caretApi.caretRangeFromPoint?.(x, y);
+      const node = position?.offsetNode ?? fallback?.startContainer;
+      const offset = position?.offset ?? fallback?.startOffset;
+      if (node && offset !== undefined && target.contains(node)) return pointFromDom(node, offset);
+      const rect = target.getBoundingClientRect();
+      return { line: lineIndex, offset: x < rect.left + rect.width / 2 ? 0 : (lines[lineIndex]?.content.length ?? 0) };
+    },
+    [lines, pointFromDom],
+  );
+
+  useEffect(() => {
+    if (!draggingEdge || !selection) return;
+    const move = (event: PointerEvent) => {
+      const point = pointAtPointer(event.clientX, event.clientY);
+      if (!point) return;
+      setSelection((current) => {
+        if (!current) return current;
+        if (draggingEdge === 'start') return pointComesBefore(point, current.end) ? { start: point, end: current.end } : current;
+        return pointComesBefore(current.start, point) ? { start: current.start, end: point } : current;
+      });
+    };
+    const stop = () => setDraggingEdge(null);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop, { once: true });
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+    };
+  }, [draggingEdge, pointAtPointer, selection]);
+
+  const captureSelection = () => {
+    if (!onSendLineComment) return;
+    const nativeSelection = window.getSelection();
+    if (!nativeSelection || nativeSelection.isCollapsed || nativeSelection.rangeCount === 0) return;
+    const range = nativeSelection.getRangeAt(0);
+    const start = pointFromDom(range.startContainer, range.startOffset);
+    const end = pointFromDom(range.endContainer, range.endOffset);
+    if (!start || !end || !pointComesBefore(start, end)) return;
+    window.dispatchEvent(new CustomEvent('lilka:diff-selection-active', { detail: { id: selectionId } }));
+    setSelection({ start, end });
+    setCommenting(false);
+    nativeSelection.removeAllRanges();
+  };
+
+  const firstLine = selection ? lines[selection.start.line] : null;
+  const firstLineNumber = firstLine?.type === '-' ? firstLine.oldLineNumber : firstLine?.newLineNumber;
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the diff block captures native text selection across multiple rows.
+    <div ref={rootRef} onMouseUp={captureSelection}>
+      {lines.map((line, lineIndex) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are immutable within a parsed hunk.
+        <DiffLineRow key={lineIndex} line={line} lineIndex={lineIndex} selection={selection} onDrag={setDraggingEdge} onAdd={() => setCommenting(true)} />
+      ))}
+      {commenting && selection ? (
+        <div
+          data-diff-selection-ui="comment"
+          style={{
+            margin: '14px 8px 10px 44px',
+            padding: 12,
+            border: '1px solid color-mix(in oklab, var(--lk-accent) 28%, var(--lk-border))',
+            borderRadius: 10,
+            background: 'color-mix(in oklab, var(--lk-panel) 96%, var(--lk-accent))',
+            boxShadow: 'var(--lk-sh-pop)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              marginBottom: 9,
+              color: 'var(--lk-fg)',
+              fontFamily: 'var(--lk-ff-sans)',
+              fontSize: 11.5,
+              fontWeight: 650,
             }}
-          />
-          <div style={commentActionsStyle}>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                onCancelComment();
-                setDraft('');
+          >
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                display: 'grid',
+                placeItems: 'center',
+                borderRadius: 6,
+                background: 'var(--lk-accent-soft)',
+                color: 'var(--lk-accent)',
               }}
             >
+              <Icon name="Chat" size="sm" />
+            </span>
+            Comentar seleção
+          </div>
+          <div
+            style={{
+              marginBottom: 9,
+              padding: '7px 9px',
+              borderLeft: '2px solid var(--lk-accent)',
+              borderRadius: '2px 6px 6px 2px',
+              background: 'color-mix(in oklab, var(--lk-accent) 7%, var(--lk-bg-2))',
+              color: 'var(--lk-fg-2)',
+              fontSize: 10.5,
+              fontFamily: 'var(--lk-ff-mono)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={selectedText}
+          >
+            “{selectedText}”
+          </div>
+          <textarea
+            className="lk-input"
+            value={comment}
+            onInput={(event) => setComment(event.currentTarget.value)}
+            placeholder="Comente o trecho selecionado…"
+            aria-label={`Comentário em ${filePath}:${firstLineNumber ?? 0}`}
+            style={{ width: '100%', minHeight: 68, resize: 'vertical', fontSize: 11.5, lineHeight: 1.45 }}
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 6 }}>
+            <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setCommenting(false)}>
               Cancelar
-            </Button>
-            <Button variant="primary" size="sm" onClick={handleSave} disabled={!draft.trim()}>
-              Salvar
-            </Button>
+            </button>
+            <button
+              type="button"
+              className="lk-btn lk-primary lk-sm"
+              disabled={!comment.trim()}
+              onClick={() => {
+                if (!comment.trim() || !selectedText || !onSendLineComment) return;
+                onSendLineComment({ filePath, line: firstLineNumber ?? 0, content: selectedText, comment: comment.trim() });
+                setComment('');
+                setSelection(null);
+                setCommenting(false);
+              }}
+            >
+              Adicionar ao chat
+            </button>
           </div>
         </div>
-      )}
-    </>
+      ) : null}
+    </div>
+  );
+}
+
+const selectedExcerptStyle: CSSProperties = {
+  background: 'color-mix(in oklab, var(--lk-accent) 22%, transparent)',
+  color: 'var(--lk-fg)',
+  borderRadius: 2,
+  boxDecorationBreak: 'clone',
+};
+
+function SelectionStick({ edge, onDrag, onAdd }: { edge: 'start' | 'end'; onDrag: () => void; onAdd?: () => void }) {
+  return (
+    <span
+      data-diff-selection-ui="stick"
+      aria-hidden="true"
+      onPointerDown={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onDrag();
+      }}
+      style={{
+        position: 'relative',
+        display: 'inline-block',
+        width: 0,
+        height: '1em',
+        verticalAlign: 'text-bottom',
+        cursor: 'ew-resize',
+        zIndex: 3,
+      }}
+    >
+      <span
+        style={{
+          position: 'absolute',
+          left: -1,
+          top: -2,
+          width: 2,
+          height: 'calc(1em + 4px)',
+          borderRadius: 999,
+          background: 'var(--lk-accent)',
+          boxShadow: '0 0 0 1px var(--lk-bg-2)',
+        }}
+      />
+      <span
+        style={{
+          position: 'absolute',
+          left: -3,
+          top: edge === 'start' ? -5 : 'auto',
+          bottom: edge === 'end' ? -5 : 'auto',
+          width: 6,
+          height: 6,
+          borderRadius: 999,
+          background: 'var(--lk-accent)',
+        }}
+      />
+      {onAdd ? (
+        <button
+          type="button"
+          aria-label="Adicionar comentário à seleção"
+          title="Comentar seleção"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onAdd();
+          }}
+          style={{
+            position: 'absolute',
+            left: -9,
+            top: 'calc(100% + 7px)',
+            width: 19,
+            height: 19,
+            display: 'grid',
+            placeItems: 'center',
+            padding: 0,
+            border: '1px solid color-mix(in oklab, var(--lk-accent) 55%, var(--lk-border))',
+            borderRadius: 6,
+            background: 'var(--lk-accent)',
+            color: 'var(--lk-on-accent, white)',
+            boxShadow: 'var(--lk-sh-2)',
+            cursor: 'pointer',
+          }}
+        >
+          <Icon name="Plus" size="sm" />
+        </button>
+      ) : null}
+    </span>
   );
 }
 
 // ─── File Change Card ──────────────────────────────────────────────────────────
 
-function FileChangeCard({
-  entry,
-  comments,
-  activeCommentKey,
-  onStartComment,
-  onAddComment,
-  onRemoveComment,
-  onCancelComment,
-  commentsEnabled,
-}: {
-  entry: FileChangeEntry;
-  comments: CommentsMap;
-  activeCommentKey: CommentKey | null;
-  onStartComment: (key: CommentKey) => void;
-  onAddComment: (key: CommentKey, text: string, context: ReviewCommentContext) => void;
-  onRemoveComment: (key: CommentKey) => void;
-  onCancelComment: () => void;
-  commentsEnabled: boolean;
-}) {
-  const [collapsed, setCollapsed] = useState(false);
+const INITIAL_DIFF_LINE_LIMIT = 240;
+const DIFF_LINE_PAGE_SIZE = 500;
+
+export function limitDiffHunks(hunks: FileChangeEntry['hunks'], lineLimit: number): FileChangeEntry['hunks'] {
+  const visible: FileChangeEntry['hunks'] = [];
+  let remaining = Math.max(0, lineLimit);
+  for (const hunk of hunks) {
+    if (remaining === 0) break;
+    const lines = hunk.lines.slice(0, remaining);
+    if (lines.length > 0) visible.push(lines.length === hunk.lines.length ? hunk : { ...hunk, lines });
+    remaining -= lines.length;
+  }
+  return visible;
+}
+
+function FileChangeCard({ entry, onSendLineComment }: { entry: FileChangeEntry; onSendLineComment?: ChangesPanelProps['onSendLineComment'] }) {
+  // Rendering every diff line for a large multi-repository workspace can create
+  // thousands of DOM nodes and makes opening/closing the sidebar noticeably
+  // block the main thread. Keep the lightweight file list mounted and render a
+  // diff only after the user asks to inspect that file.
+  const [collapsed, setCollapsed] = useState(true);
+  const [visibleLineLimit, setVisibleLineLimit] = useState(INITIAL_DIFF_LINE_LIMIT);
+  const totalLineCount = useMemo(() => entry.hunks.reduce((total, hunk) => total + hunk.lines.length, 0), [entry.hunks]);
+  const visibleHunks = useMemo(() => limitDiffHunks(entry.hunks, visibleLineLimit), [entry.hunks, visibleLineLimit]);
+  const visibleLineCount = Math.min(totalLineCount, visibleLineLimit);
+  const diffFingerprint = `${entry.path}:${entry.status}:${entry.changeArea ?? ''}:${entry.hunks.length}:${totalLineCount}`;
+
+  useEffect(() => {
+    if (diffFingerprint) setVisibleLineLimit(INITIAL_DIFF_LINE_LIMIT);
+  }, [diffFingerprint]);
 
   const displayPath = entry.oldPath && entry.oldPath !== entry.path ? `${entry.oldPath} → ${entry.path}` : entry.path;
 
@@ -546,54 +675,34 @@ function FileChangeCard({
         <span style={filePathStyle} title={displayPath}>
           {displayPath}
         </span>
+        {entry.changeArea && (
+          <span style={badgeStyle}>{entry.changeArea === 'staged' ? 'staged' : entry.changeArea === 'unstaged' ? 'unstaged' : 'untracked'}</span>
+        )}
         <StatusBadge status={entry.status} />
       </button>
 
       {!collapsed &&
-        entry.hunks.map((hunk, hunkIdx) => (
+        visibleHunks.map((hunk, hunkIdx) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: hunks are stable per entry
           <div key={hunkIdx} style={hunkContainerStyle}>
             <div style={hunkHeaderStyle}>
               @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@
             </div>
-            {hunk.lines.map((line, lineIdx) => {
-              const lineNum = line.type === '-' ? line.oldLineNumber : line.newLineNumber;
-              const hunkLabel = `@@ -${hunk.oldStart},${hunk.oldCount} +${hunk.newStart},${hunk.newCount} @@`;
-              const key = makeCommentKey({
-                repositoryId: entry.repositoryId,
-                repositoryRelativePath: entry.repositoryRelativePath,
-                workspaceRelativePath: entry.workspaceRelativePath,
-                filePath: entry.path,
-                line: lineNum ?? lineIdx,
-                side: line.type === '+' ? 'added' : line.type === '-' ? 'removed' : 'context',
-                hunk: hunkLabel,
-              });
-              return (
-                <DiffLineRow
-                  // biome-ignore lint/suspicious/noArrayIndexKey: lines are stable within a hunk
-                  key={lineIdx}
-                  line={line}
-                  filePath={entry.path}
-                  reviewIdentity={{
-                    repositoryId: entry.repositoryId,
-                    repositoryRelativePath: entry.repositoryRelativePath,
-                    workspaceRelativePath: entry.workspaceRelativePath,
-                  }}
-                  hunk={hunkLabel}
-                  commentKey={key}
-                  hasComment={comments.has(key)}
-                  commentText={comments.get(key)}
-                  activeCommentKey={activeCommentKey}
-                  onStartComment={onStartComment}
-                  onAddComment={onAddComment}
-                  onRemoveComment={onRemoveComment}
-                  onCancelComment={onCancelComment}
-                  commentsEnabled={commentsEnabled}
-                />
-              );
-            })}
+            <HunkDiff lines={hunk.lines} filePath={entry.path} onSendLineComment={onSendLineComment} />
           </div>
         ))}
+      {!collapsed && visibleLineCount < totalLineCount ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 10px 12px' }}>
+          <button
+            type="button"
+            className="lk-btn lk-ghost lk-sm"
+            onClick={() => setVisibleLineLimit((current) => Math.min(totalLineCount, current + DIFF_LINE_PAGE_SIZE))}
+            aria-label={`Carregar mais linhas de ${entry.path}`}
+          >
+            Mostrar mais {Math.min(DIFF_LINE_PAGE_SIZE, totalLineCount - visibleLineCount)} linhas
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -604,23 +713,16 @@ export function ChangesPanel({
   changes,
   isLoading,
   error,
-  comments,
-  onAddComment,
-  onRemoveComment,
-  focusedCommentKey,
   focusedFilePath = null,
-  commentsEnabled = true,
-  readOnly = false,
   showHeader = true,
   emptyTitle = 'Nenhuma alteração nesta conversa',
   emptyDescription = 'Quando o agente editar arquivos, o diff aparecerá aqui para você revisar.',
   freshness = null,
   repositoryIssues = [],
   showRepositoryGroups: showRepositoryGroupsProp,
+  onSendLineComment,
 }: ChangesPanelProps) {
-  const [activeCommentKey, setActiveCommentKey] = useState<CommentKey | null>(null);
   const { containerRef } = useAutoScroll([changes.length]);
-  const commentCount = comments.size;
   const repositoryGroups = changes.reduce<Array<{ id: string; label: string; changes: FileChangeEntry[] }>>((groups, change) => {
     const id = change.repositoryId ?? '__legacy__';
     const existing = groups.find((group) => group.id === id);
@@ -631,35 +733,11 @@ export function ChangesPanel({
   const showRepositoryGroups = showRepositoryGroupsProp ?? (repositoryGroups.length > 1 || repositoryGroups.some((group) => group.id !== '__legacy__'));
 
   useEffect(() => {
-    if (!focusedCommentKey) return;
-    const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(focusedCommentKey) : focusedCommentKey.replace(/["\\]/gu, '\\$&');
-    const row = document.querySelector<HTMLElement>(`[data-comment-key="${escapedKey}"]`);
-    row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    row?.focus({ preventScroll: true });
-  }, [focusedCommentKey]);
-
-  useEffect(() => {
     if (!focusedFilePath) return;
     const escapedPath = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(focusedFilePath) : focusedFilePath.replace(/["\\]/gu, '\\$&');
     const card = document.querySelector<HTMLElement>(`[data-change-path="${escapedPath}"]`);
     card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [focusedFilePath]);
-
-  const handleStartComment = useCallback((key: CommentKey) => {
-    setActiveCommentKey(key);
-  }, []);
-
-  const handleCancelComment = useCallback(() => {
-    setActiveCommentKey(null);
-  }, []);
-
-  const handleAddComment = useCallback(
-    (key: CommentKey, text: string, context: ReviewCommentContext) => {
-      onAddComment(key, text, context);
-      setActiveCommentKey(null);
-    },
-    [onAddComment],
-  );
 
   if (isLoading) {
     return (
@@ -711,12 +789,6 @@ export function ChangesPanel({
         <div style={panelHeaderStyle}>
           <span style={panelTitleStyle}>Alterações</span>
           {changes.length > 0 && <span style={badgeStyle}>{changes.length}</span>}
-          {commentCount > 0 && (
-            <span style={commentBadgeStyle} title={`${commentCount} comentário(s) pendente(s)`}>
-              {commentCount}
-            </span>
-          )}
-          {readOnly && <span style={integratedBadgeStyle}>Integrado</span>}
         </div>
       )}
 
@@ -762,15 +834,9 @@ export function ChangesPanel({
               )}
               {group.changes.map((entry) => (
                 <FileChangeCard
-                  key={`${entry.repositoryId ?? ''}:${entry.path}`}
+                  key={`${entry.repositoryId ?? ''}:${entry.changeArea ?? ''}:${entry.path}`}
                   entry={entry}
-                  comments={comments}
-                  activeCommentKey={activeCommentKey}
-                  onStartComment={handleStartComment}
-                  onAddComment={handleAddComment}
-                  onRemoveComment={onRemoveComment}
-                  onCancelComment={handleCancelComment}
-                  commentsEnabled={commentsEnabled && !readOnly}
+                  onSendLineComment={onSendLineComment}
                 />
               ))}
             </div>

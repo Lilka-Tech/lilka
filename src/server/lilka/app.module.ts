@@ -17,10 +17,8 @@ import { AppearanceThemesModule } from './appearance-themes/appearance-themes.mo
 import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
 import { BrowseSessionsModule } from './browse-sessions/browse-sessions.module';
-import { ChangeScopesModule } from './change-scopes/change-scopes.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
-import { ConversationChangesModule } from './conversation-changes/conversation-changes.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DapModule } from './dap/dap.module';
@@ -32,8 +30,8 @@ import { HarnessModule } from './harness/harness.module';
 import { ImprovementsModule } from './improvements/improvements.module';
 import { KnowledgeLabsModule } from './knowledge-labs/knowledge-labs.module';
 import { LspModule } from './lsp/lsp.module';
-import { McpsModule } from './mcps/mcps.module';
 import { MarketplaceCatalogModule } from './marketplace-catalog/marketplace-catalog.module';
+import { McpsModule } from './mcps/mcps.module';
 import { MemoriesModule } from './memories/memories.module';
 import type { PromptDirectiveFileMentionErrorCause } from './messages/domain/services/prompt-directive-resolver.service';
 import { MessagesModule } from './messages/messages.module';
@@ -49,12 +47,12 @@ import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { TasksModule } from './tasks/tasks.module';
 import { TerminalModule } from './terminal/terminal.module';
-import { TigModule } from './tig/tig.module';
 import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-permissions.module';
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
+import { WorktreesModule } from './worktrees/worktrees.module';
 
 const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(os.homedir(), '.lilka', 'lilka.db');
 
@@ -124,10 +122,8 @@ const DomainModules = [
   DapModule,
   ExecutionTracesModule,
   ConnectorsModule,
-  ConversationChangesModule,
   AppleIntelligenceModule,
-  ChangeScopesModule,
-  TigModule,
+  WorktreesModule,
 ];
 
 function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {

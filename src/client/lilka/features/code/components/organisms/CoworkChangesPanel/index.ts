@@ -1,1 +1,0 @@
-export { CoworkChangesPanel } from './CoworkChangesPanel';

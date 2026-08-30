@@ -1,14 +1,17 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { CodeSidebarFooter } from '@/client/lilka/features/code/components/molecules/CodeSidebarFooter';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from '@/client/lilka/features/code/components/organisms/CodeExplorerPanel';
-import { useCoworkWorkspace } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
-import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
-import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
-import { useProjectFileOverlay } from '@/client/lilka/features/code/hooks/useProjectFileOverlay';
-import { overlayEntriesForNormalizedPath, overlayEntryToOpenTarget } from '@/client/lilka/features/code/utils/projectFileOverlay';
-import type { ProjectScope } from '@/client/lilka/features/projects/types';
 
 const STORAGE_KEY = 'lilka:cowork:codeSidebarWidth';
 
@@ -39,30 +42,20 @@ const sidebarShellStyle: CSSProperties = {
 };
 
 export interface CodeWorkspaceSidebarProps {
-  projectScope: ProjectScope;
   filesPlacement: 'left' | 'right';
   refreshToken: number;
   workspaceVersion: number;
   changedPaths?: string[];
+  content?: ReactNode;
+  ariaLabel?: string;
 }
 
-export function CodeWorkspaceSidebar({ projectScope, filesPlacement, refreshToken, workspaceVersion, changedPaths }: CodeWorkspaceSidebarProps) {
+export function CodeWorkspaceSidebar({ filesPlacement, refreshToken, workspaceVersion, changedPaths, content, ariaLabel }: CodeWorkspaceSidebarProps) {
   const { codeSidebarHidden } = useWorkspaceChrome();
-  const cowork = useCoworkWorkspace();
-  const { openFile } = useEditor();
-  const { projectRoot } = useProject();
-  const supportsConversationChanges = projectScope.project.supportsConversationChanges;
   const [sidebarWidth, setSidebarWidth] = useState(() => clamp(readWidth(280), 200, 560));
   const [resizing, setResizing] = useState(false);
   const dragStartRef = useRef<{ x: number; width: number } | null>(null);
 
-  const { overlayEntries, conflicts } = useProjectFileOverlay(
-    projectScope.projectId,
-    projectRoot,
-    supportsConversationChanges && Boolean(projectScope.projectId),
-  );
-
-  const conflictPaths = useMemo(() => new Set(conflicts.map((conflict) => conflict.normalizedPath)), [conflicts]);
   useEffect(() => {
     if (resizing) return;
     try {
@@ -139,36 +132,14 @@ export function CodeWorkspaceSidebar({ projectScope, filesPlacement, refreshToke
         transition: resizing ? 'none' : 'width 0.2s ease',
       }}
     >
-      <CodeExplorerPanel ariaLabel="Arquivos do projeto" embedded>
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          <CodeExplorer
-            refreshToken={refreshToken}
-            workspaceVersion={workspaceVersion}
-            changedPaths={changedPaths}
-            overlayEntries={overlayEntries}
-            conflictPaths={conflictPaths}
-            activeScopeId={cowork?.activeScopeId ?? null}
-            onRegisterFileBinding={(target) => {
-              if (!target) return;
-              cowork?.registerFileBinding(target);
-              cowork?.focusChangeFile(target.normalizedPath);
-            }}
-            onFocusChangeFile={(path) => {
-              cowork?.focusChangeFile(path);
-            }}
-            onAgentChangeSelect={({ path, scopeId }) => {
-              if (scopeId) cowork?.setActiveScopeId(scopeId);
-              cowork?.focusChangeFile(path);
-              const matches = overlayEntriesForNormalizedPath(overlayEntries, path);
-              const entry = (scopeId ? matches.find((item) => item.scopeId === scopeId) : null) ?? matches[0];
-              if (!entry) return;
-              cowork?.registerFileBinding(overlayEntryToOpenTarget(entry));
-              openFile(entry.displayAbsolutePath);
-            }}
-          />
-          <CodeSidebarFooter />
-        </div>
-      </CodeExplorerPanel>
+      {content ?? (
+        <CodeExplorerPanel ariaLabel={ariaLabel ?? 'Arquivos do projeto'} embedded>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <CodeExplorer refreshToken={refreshToken} workspaceVersion={workspaceVersion} changedPaths={changedPaths} />
+          </div>
+        </CodeExplorerPanel>
+      )}
+      <CodeSidebarFooter />
 
       {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
       <div

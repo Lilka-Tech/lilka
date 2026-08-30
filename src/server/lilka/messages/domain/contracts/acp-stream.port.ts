@@ -71,12 +71,12 @@ export type AcpGenerateStreamParams = {
   userPrompt: string;
   workspaceCwd?: string;
   projectId?: string;
-  tigGitContext?: { turnId: string; scopeId: string; repositoryId: string; userInstruction: string };
   abortSignal?: AbortSignal;
   skills?: SkillWithFiles[];
   permissions?: ToolCallPermissionEntity[];
   permittedMcps?: AcpPermittedMcp[];
   memoryContext?: string;
+  conversationContext?: string;
   conversationId?: string;
   autoApprove?: boolean;
   modeId?: string | null;

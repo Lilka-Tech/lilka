@@ -1,1 +1,0 @@
-export { TigRootBar } from './TigRootBar';

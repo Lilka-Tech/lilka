@@ -106,4 +106,115 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     expect(result.history).toEqual(history);
     expect(result.conversationContext).toContain('authoritative checkpoint summary');
   });
+
+  it('compacts ACP history by message count without resolving a Lilka model', async () => {
+    const old = { id: 'message-1', content: 'old message' } as any;
+    const recent = { id: 'message-2', content: 'recent message' } as any;
+    let modelResolutionAttempted = false;
+    const service = new PrepareConversationContextUseCase(
+      {
+        boundByCount: () => ({ history: [recent], excluded: [old] }),
+      } as any,
+      { markMessagesExcludedFromContext: async () => undefined } as any,
+      { findActive: async () => null } as any,
+      {
+        compact: async (input: any) => ({
+          id: 'checkpoint-acp',
+          summary: 'ACP handoff',
+          modelMetadata: input.modelMetadata,
+        }),
+      } as any,
+      {
+        getModelInstanceAsync: async () => {
+          modelResolutionAttempted = true;
+          return {};
+        },
+      } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    const result = await service.execute({
+      conversationId: 'conversation-id' as any,
+      strategy: AgentContextStrategy.COMPACTION,
+      history: [old, recent],
+      currentPrompt: [{ type: 'text', text: 'continue' }],
+      backend: 'acp',
+    });
+
+    expect(result.history).toEqual([recent]);
+    expect(result.conversationContext).toContain('ACP handoff');
+    expect(result.checkpoint?.modelMetadata).toMatchObject({ backend: 'acp', provider: 'ACP', contextWindow: null });
+    expect(modelResolutionAttempted).toBeFalse();
+  });
+
+  it('rebuilds the first compaction from durable history after sliding-window exclusions', async () => {
+    const previouslyExcluded = { id: 'message-1', content: 'old', contextExcluded: true, contextExclusionReason: AgentContextStrategy.SLIDING_WINDOW } as any;
+    const recent = { id: 'message-2', content: 'recent', contextExcluded: false } as any;
+    let compacted: any[] = [];
+    const service = new PrepareConversationContextUseCase(
+      {
+        boundWithExclusions: (input: any) => ({ history: [recent], excluded: [input.history[0]] }),
+      } as any,
+      { markMessagesExcludedFromContext: async () => undefined } as any,
+      { findActive: async () => null } as any,
+      {
+        compact: async (input: any) => {
+          compacted = input.messages;
+          return { id: 'checkpoint-rebuilt', summary: 'rebuilt summary' };
+        },
+      } as any,
+      { getModelInstanceAsync: async () => ({}) } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    await service.execute({
+      conversationId: 'conversation-id' as any,
+      strategy: AgentContextStrategy.COMPACTION,
+      history: [recent],
+      durableHistory: [previouslyExcluded, recent],
+      currentPrompt: [{ type: 'text', text: 'continue' }],
+      backend: 'model',
+      model: { id: 'model-1', name: 'Qwen' } as any,
+    });
+
+    expect(compacted).toEqual([previouslyExcluded]);
+  });
+
+  it('does not reuse an active checkpoint whose source was superseded by a revision', async () => {
+    const superseded = {
+      id: 'message-old',
+      content: 'stale instruction',
+      supersededAt: new Date(),
+      contextExclusionReason: 'superseded_by_revision',
+    } as any;
+    const canonical = { id: 'message-new', content: 'corrected instruction' } as any;
+    let existingCheckpoint: unknown = 'not-called';
+    const service = new PrepareConversationContextUseCase(
+      { boundWithExclusions: () => ({ history: [], excluded: [canonical] }) } as any,
+      { markMessagesExcludedFromContext: async () => undefined } as any,
+      {
+        findActive: async () => ({ id: 'stale-checkpoint', summary: 'stale summary', sourceReferences: ['message:message-old'] }),
+      } as any,
+      {
+        compact: async (input: any) => {
+          existingCheckpoint = input.existingCheckpoint;
+          return { id: 'replacement-checkpoint', summary: 'corrected summary' };
+        },
+      } as any,
+      { getModelInstanceAsync: async () => ({}) } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    const result = await service.execute({
+      conversationId: 'conversation-id' as any,
+      strategy: AgentContextStrategy.COMPACTION,
+      history: [canonical],
+      durableHistory: [superseded, canonical],
+      currentPrompt: [{ type: 'text', text: 'continue' }],
+      model: { id: 'model-1', name: 'Qwen' } as any,
+    });
+
+    expect(existingCheckpoint).toBeNull();
+    expect(result.conversationContext).toContain('corrected summary');
+  });
 });

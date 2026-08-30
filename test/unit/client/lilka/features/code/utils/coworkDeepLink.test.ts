@@ -2,13 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { readCoworkDeepLink } from '@/client/lilka/features/code/utils/coworkDeepLink';
 
 describe('readCoworkDeepLink', () => {
-  test('hydrates chat conversation and scopeId from URL on first read', () => {
+  test('hydrates chat conversation from URL on first read', () => {
     const params = new URLSearchParams('conversationId=conv-1&scopeId=scope-a');
     expect(readCoworkDeepLink(params)).toEqual({
       category: 'chat',
       selectedConversationId: 'conv-1',
       selectedTaskId: null,
-      scopeId: 'scope-a',
     });
   });
 
@@ -18,7 +17,6 @@ describe('readCoworkDeepLink', () => {
       category: 'tasks',
       selectedConversationId: null,
       selectedTaskId: 'task-1',
-      scopeId: 'scope-b',
     });
   });
 
@@ -27,7 +25,6 @@ describe('readCoworkDeepLink', () => {
       category: 'chat',
       selectedConversationId: null,
       selectedTaskId: null,
-      scopeId: null,
     });
   });
 });

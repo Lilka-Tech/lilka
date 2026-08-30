@@ -27,7 +27,6 @@ import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
 import { HarnessSharingContent } from './sections/HarnessSharingContent';
 import { HarnessTeamContent } from './sections/HarnessTeamContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
-import { HarnessWorkspacesContent } from './sections/HarnessWorkspacesContent';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -81,11 +80,11 @@ interface HarnessShellProps {
 function HarnessShell({ toast }: HarnessShellProps) {
   const params = useParams<{ sectionId?: string; '*'?: string }>();
   const navigate = useNavigate();
-  const { projectId, project } = useActiveProject();
+  const { projectId } = useActiveProject();
 
   // Derive category and section from URL
   const { activeCategory, activeSection } = resolveFromUrl(params, window.location.pathname);
-  const activeSections = getSectionsForCategory(activeCategory).filter((section) => section.id !== 'workspaces' || (project?.gitRepositories.length ?? 0) > 0);
+  const activeSections = getSectionsForCategory(activeCategory);
 
   const handleCategoryChange = (category: HarnessCategory) => {
     if (category === 'workshop') {
@@ -276,7 +275,6 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   recordings: 'Vídeos capturados e salvos neste projeto. Inicie novas gravações e gerencie o histórico em um só lugar.',
   triggers: 'Automações e gatilhos configurados para o projeto.',
   improvements: 'Propostas do Improvement Manager, aprovação automática e agendamento via Self Improvement.',
-  workspaces: 'Linhas de trabalho isoladas do projeto. Escolha a Root ativa na barra inferior e gerencie as demais aqui.',
   general: 'Nome, pasta local e configurações gerais do projeto.',
   team: 'Convites, sincronização e prévia do snapshot remoto.',
 };
@@ -335,8 +333,6 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return null; // Handled directly in HarnessContentArea with flush mode
     case 'improvements':
       return <HarnessImprovementsContent />;
-    case 'workspaces':
-      return <HarnessWorkspacesContent />;
     case 'general':
       return <HarnessGeneralContent />;
     case 'team':

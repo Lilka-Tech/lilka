@@ -1,19 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ChangeScopeService } from '@/server/lilka/change-scopes/domain/services/change-scope.service';
-import { ChangeScopeLiveTrackingService } from '@/server/lilka/change-scopes/domain/services/change-scope-live-tracking.service';
-import { ChangeSnapshotService } from '@/server/lilka/change-scopes/domain/services/change-snapshot.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
-import { TigRootService } from '@/server/lilka/tig/domain/services/tig-root.service';
-import { TigSessionProvisioningService } from '@/server/lilka/tig/domain/services/tig-session-provisioning.service';
-import { TigScopeWorkspaceService } from '@/server/lilka/tig/domain/services/tig-scope-workspace.service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 import type { WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyContract } from '../contracts/agency.contract';
@@ -45,7 +41,6 @@ type WorktreeExecutionInfo = {
   sessionId?: string;
   baseSha?: string;
   repositoryId?: string;
-  scopeId?: string;
   members?: Array<{
     repositoryId: string;
     repositoryRelativePath: string;
@@ -74,17 +69,12 @@ export class ExecuteTaskUseCase {
     private readonly stepPrep: StepPreparationService,
     private readonly taskStepTraversal: TaskStepTraversalService,
     private readonly agencyFinalStepService: AgencyFinalStepService,
-    private readonly tigSessions: TigSessionProvisioningService,
-    private readonly tigRoots: TigRootService,
-    private readonly tigScopeWorkspaces: TigScopeWorkspaceService,
+    private readonly worktrees: WorktreeService,
     @Optional() private readonly taskDependencyService?: TaskDependencyService,
     @Optional() private readonly taskFinalReportService?: TaskFinalReportService,
-    @Optional() private readonly agentCapabilityResolver?: AgentCapabilityResolverService,
+    @Optional() readonly _agentCapabilityResolver?: AgentCapabilityResolverService,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly taskTerminal?: TaskTerminalService,
-    @Optional() private readonly changeScopes?: ChangeScopeService,
-    @Optional() private readonly changeSnapshots?: ChangeSnapshotService,
-    @Optional() private readonly changeScopeTracking?: ChangeScopeLiveTrackingService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -122,22 +112,9 @@ export class ExecuteTaskUseCase {
     let terminalStatus: TaskStatus = TaskStatus.COMPLETED;
     let outputSuffix = '';
     let caughtError: unknown = null;
-    let rootLeaseOpened = false;
 
     try {
       worktreeInfo = await this.prepareWorktree(task);
-      if (worktreeInfo?.scopeId && task.agentId) {
-        await this.changeScopes?.openLease({
-          scopeId: worktreeInfo.scopeId,
-          executionId: task.id,
-          agentId: task.agentId ?? `agency:${task.agencyId ?? 'unknown'}`,
-          attemptId: runnerId,
-        });
-        rootLeaseOpened = true;
-      }
-      if (worktreeInfo?.scopeId) {
-        this.changeScopeTracking?.start(worktreeInfo.scopeId, worktreeInfo.path, runnerId);
-      }
       executionResult = await this.runExecution(task, usage, abortController.signal, worktreeInfo, runnerId);
       terminalStatus = executionResult.terminalStatus ?? TaskStatus.COMPLETED;
     } catch (err) {
@@ -161,14 +138,6 @@ export class ExecuteTaskUseCase {
           if (executionResult?.terminalOutcome && finalized.taskRevisionId) {
             executionResult.terminalOutcome.revisionId = finalized.taskRevisionId;
           }
-          if (worktreeInfo.scopeId && this.changeScopes && this.changeSnapshots) {
-            await this.changeScopes.markFilesystemChanged(worktreeInfo.scopeId, []);
-            await this.changeSnapshots.capture(worktreeInfo.scopeId, {
-              executionId: task.id,
-              attemptId: runnerId,
-              validationSummary: finalized.agentFinalReport,
-            });
-          }
         } catch (finalizeErr) {
           this.logger.error(`Task ${task.id} worktree finalization failed: ${finalizeErr}`);
           const finalizeMessage = finalizeErr instanceof Error ? finalizeErr.message : String(finalizeErr);
@@ -177,10 +146,6 @@ export class ExecuteTaskUseCase {
             terminalStatus = TaskStatus.FAILED;
           }
         }
-      }
-      if (worktreeInfo?.scopeId) {
-        await this.changeScopeTracking?.stop(worktreeInfo.scopeId, runnerId, false).catch(() => undefined);
-        if (rootLeaseOpened) await this.changeScopes?.closeLease(worktreeInfo.scopeId, task.id, runnerId).catch(() => undefined);
       }
       this.abortRegistry.unregister(task.id);
       stopLeaseHeartbeat();
@@ -477,25 +442,6 @@ export class ExecuteTaskUseCase {
       persist,
       agencyStack: [agency.id],
       messageService: this.messageService,
-      onAgentStepStart:
-        worktreeInfo?.scopeId && this.changeScopes
-          ? async (step, attemptId) => {
-              if (!step.agent?.id) return;
-              await this.changeScopes?.openLease({
-                scopeId: worktreeInfo.scopeId as string,
-                executionId: `${executionTask.id}:${step.id}`,
-                agentId: step.agent.id,
-                stepId: step.id,
-                attemptId,
-              });
-            }
-          : undefined,
-      onAgentStepEnd:
-        worktreeInfo?.scopeId && this.changeScopes
-          ? async (step, attemptId) => {
-              await this.changeScopes?.closeLease(worktreeInfo.scopeId as string, `${executionTask.id}:${step.id}`, attemptId);
-            }
-          : undefined,
       commitTerminalOutcome:
         this.taskTerminal && executionAttemptId
           ? async (outcome) => {
@@ -619,53 +565,39 @@ export class ExecuteTaskUseCase {
   }
 
   private async prepareWorktree(task: TaskEntity): Promise<WorktreeExecutionInfo | null> {
-    if (!task.useWorktree) return null;
-    if (!task.projectId || !this.changeScopes) throw new Error(`Task ${task.id} não possui projeto ou serviço de Change Scope.`);
-    const rootId = task.tigRootId ?? (await this.tigRoots.getActiveRoot(task.projectId)).id;
-    const provisioned = await this.tigRoots.ensureProjectMembers(task.projectId, rootId);
-    const primaryMember = provisioned.members[0];
-    if (!primaryMember?.currentCheckpointId) throw new Error(`TIG Root ${rootId} não possui membro primário provisionado.`);
-    const baseCheckpoint = await this.tigSessions.getCheckpoint(primaryMember.currentCheckpointId);
-    if (!baseCheckpoint) throw new Error(`Checkpoint TIG ${primaryMember.currentCheckpointId} não encontrado.`);
-    const scope = await this.changeScopes.attachTaskWorkspace({
-      taskId: task.id,
-      projectId: task.projectId,
-      repositoryPath: primaryMember.repositoryPath,
-      destinationBranch: 'HEAD',
-      baseSha: baseCheckpoint.checkpointCommitSha,
-      headSha: baseCheckpoint.checkpointCommitSha,
-      workspacePath: primaryMember.materializedPath,
-      tigRootId: rootId,
-    });
-    const prepared = await this.tigScopeWorkspaces.prepare({ projectId: task.projectId, rootId, scopeId: scope.id });
-    if (!prepared?.members.length) throw new Error(`Não foi possível provisionar a sessão TIG da task ${task.id}.`);
-    const primary = prepared.members[0];
-    await this.repo.update({ id: task.id, tigRootId: rootId, worktreePath: prepared.path,
-      worktreeBranch: null, workspaceBaseSha: primary.checkpointCommitSha, worktreeHeadSha: primary.gitHeadSha });
-    for (const member of prepared.members) {
-      await this.changeScopes.attachRepositoryWorkspace(scope.id, {
-        repositoryId: member.repositoryId,
-        repositoryRelativePath: member.repositoryRelativePath,
-        repositoryPath: member.repositoryPath,
-        workspacePath: member.workspacePath,
-        destinationBranch: 'HEAD',
-        baseSha: member.checkpointCommitSha,
-        headSha: member.checkpointCommitSha,
-      });
+    const selection = task.workspaceSelection;
+    if (!selection?.members.length) {
+      if (task.projectId) throw new Error(`Escolha um checkout ou worktree para a task ${task.id} antes de executá-la.`);
+      return null;
     }
+    const preparedPath = await this.worktrees.resolveExecutionPath('task', task.id, selection);
+    const primary = selection.members[0];
+    const head = await ExecHelper.execFile('git', ['rev-parse', 'HEAD'], { cwd: primary.worktreePath, timeout: 8_000 });
+    const baseSha = head.stdout.trim();
+    await this.repo.update({ id: task.id, worktreePath: preparedPath, worktreeBranch: primary.branch, workspaceBaseSha: baseSha, worktreeHeadSha: baseSha });
     await this.traceSafely(task.id, () =>
       this.executionTraces?.appendTaskEvent(task.id, {
         type: 'workspace.created',
         source: 'workspace',
-        payload: { tigRootId: rootId, scopeId: scope.id, worktreePath: prepared.path, repositories: prepared.members.length },
+        payload: { worktreePath: preparedPath, repositories: selection.members.length },
       }),
     );
     return {
-      path: prepared.path, branch: '', repoPath: primary.repositoryPath, baseBranch: 'HEAD',
-      baseSha: primary.checkpointCommitSha, repositoryId: primary.repositoryId, scopeId: scope.id,
-      members: prepared.members.map((member) => ({ repositoryId: member.repositoryId,
-        repositoryRelativePath: member.repositoryRelativePath, repoPath: member.repositoryPath,
-        path: member.workspacePath, branch: '', baseBranch: 'HEAD', baseSha: member.checkpointCommitSha })),
+      path: preparedPath,
+      branch: primary.branch,
+      repoPath: primary.repositoryPath,
+      baseBranch: primary.branch,
+      baseSha,
+      repositoryId: primary.repositoryPath,
+      members: selection.members.map((member) => ({
+        repositoryId: member.repositoryPath,
+        repositoryRelativePath: member.repositoryRelativePath,
+        repoPath: member.repositoryPath,
+        path: member.worktreePath,
+        branch: member.branch,
+        baseBranch: member.branch,
+        baseSha,
+      })),
     };
   }
 
@@ -701,40 +633,48 @@ export class ExecuteTaskUseCase {
       usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
     },
   ): Promise<{ outputSuffix: string; agentFinalReport: string; worktreeHeadSha: string; worktreePersistedAt: Date; taskRevisionId: string | null }> {
-    if (!worktreeInfo.scopeId || !worktreeInfo.members?.length) throw new Error(`Task ${task.id} não possui sessões TIG provisionadas.`);
-    const captures = await Promise.all(worktreeInfo.members.map((member) => this.tigSessions.captureAndIntegrate({
-      scopeId: worktreeInfo.scopeId!, repositoryId: member.repositoryId, executionId: input.executionAttemptId,
-    })));
-    const primary = captures[0];
-    if (!primary) throw new Error(`Task ${task.id} não produziu checkpoint TIG.`);
     const worktreePersistedAt = new Date();
-    const gitState = { previousHeadSha: worktreeInfo.baseSha ?? primary.checkpointCommitSha,
-      headSha: primary.checkpointCommitSha, committed: primary.checkpointCommitSha !== worktreeInfo.baseSha };
+    const headResult = await ExecHelper.execFile('git', ['rev-parse', 'HEAD'], { cwd: worktreeInfo.members?.[0]?.path ?? worktreeInfo.path, timeout: 8_000 });
+    const headSha = headResult.stdout.trim() || worktreeInfo.baseSha || '';
+    const gitState = { previousHeadSha: worktreeInfo.baseSha ?? headSha, headSha, committed: headSha !== worktreeInfo.baseSha };
     const refreshedTask = (await this.repo.findById(task.id)) ?? task;
     const agentFinalReport = this.taskFinalReportService
-      ? await this.taskFinalReportService.generateFinalReport({ task: refreshedTask, worktreeInfo,
-          terminalStatus: input.terminalStatus, gitState, executionOutput: input.executionOutput })
-      : buildTaskFinalReportFallback({ task: refreshedTask, worktreeInfo,
-          terminalStatus: input.terminalStatus, gitState, executionOutput: input.executionOutput });
-    await this.repo.update({ id: task.id, agentFinalReport, worktreeHeadSha: primary.gitHeadSha ?? primary.checkpointCommitSha,
-      worktreePersistedAt, worktreePath: worktreeInfo.path, taskRevisionId: primary.checkpointId });
-    await this.traceSafely(task.id, () => this.executionTraces?.appendTaskEvent(task.id, {
-      type: 'workspace.persisted', source: 'workspace', payload: { tigRootId: task.tigRootId,
-        scopeId: worktreeInfo.scopeId, checkpointId: primary.checkpointId, memberCount: captures.length,
-        persistedAt: worktreePersistedAt },
-    }));
-    return { outputSuffix: `\n\n[Lilka] Checkpoint TIG ${primary.checkpointId.slice(0, 8)} capturado e integrado em ${captures.length} membro(s).`,
-      agentFinalReport, worktreeHeadSha: primary.gitHeadSha ?? primary.checkpointCommitSha,
-      worktreePersistedAt, taskRevisionId: primary.checkpointId };
-  }
-
-  private async resolveLastStepAgentId(taskId: string): Promise<string | null> {
-    const refreshed = await this.repo.findById(taskId);
-    const executions = refreshed?.stepExecutions ?? [];
-    for (let i = executions.length - 1; i >= 0; i -= 1) {
-      if (executions[i].agentId) return executions[i].agentId as string;
-    }
-    return null;
+      ? await this.taskFinalReportService.generateFinalReport({
+          task: refreshedTask,
+          worktreeInfo,
+          terminalStatus: input.terminalStatus,
+          gitState,
+          executionOutput: input.executionOutput,
+        })
+      : buildTaskFinalReportFallback({
+          task: refreshedTask,
+          worktreeInfo,
+          terminalStatus: input.terminalStatus,
+          gitState,
+          executionOutput: input.executionOutput,
+        });
+    await this.repo.update({
+      id: task.id,
+      agentFinalReport,
+      worktreeHeadSha: headSha,
+      worktreePersistedAt,
+      worktreePath: worktreeInfo.path,
+      taskRevisionId: null,
+    });
+    await this.traceSafely(task.id, () =>
+      this.executionTraces?.appendTaskEvent(task.id, {
+        type: 'workspace.persisted',
+        source: 'workspace',
+        payload: { worktreePath: worktreeInfo.path, memberCount: worktreeInfo.members?.length ?? 1, persistedAt: worktreePersistedAt },
+      }),
+    );
+    return {
+      outputSuffix: `\n\n[Lilka] Workspace mantido em ${worktreeInfo.path}; nenhuma integração automática foi executada.`,
+      agentFinalReport,
+      worktreeHeadSha: headSha,
+      worktreePersistedAt,
+      taskRevisionId: null,
+    };
   }
 
   private snapshotTaskUpdatePayload(taskId: string, input: Omit<TaskUpdatePayload, 'id'>): TaskUpdatePayload {

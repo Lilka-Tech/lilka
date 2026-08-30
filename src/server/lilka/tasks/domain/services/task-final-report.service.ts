@@ -90,7 +90,7 @@ export class TaskFinalReportService {
       `Repositório: ${input.worktreeInfo.repoPath}`,
       `Worktree: ${input.worktreeInfo.path}`,
       `HEAD SHA: ${input.gitState.headSha}`,
-      `Checkpoint TIG contém mudanças: ${input.gitState.committed ? 'sim' : 'não'}`,
+      `Workspace contém mudanças: ${input.gitState.committed ? 'sim' : 'não'}`,
       '',
       '## Entrada da task',
       input.task.input?.trim() || '(vazia)',

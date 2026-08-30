@@ -2,9 +2,6 @@ import { Injectable, Optional } from '@nestjs/common';
 import { jsonSchema, tool } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
-import { GitMutationGrantService } from '@/server/lilka/tig/domain/services/git-mutation-grant.service';
-import { TigGitGatewayService } from '@/server/lilka/tig/domain/services/tig-git-gateway.service';
-import { TigGitOperationCatalogService } from '@/server/lilka/tig/domain/services/tig-git-operation-catalog.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
@@ -30,9 +27,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly workspaceDispatcher: WorkspaceToolDispatcher,
     private readonly discoveryService: ToolDiscoveryService,
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
-    private readonly gitGrants: GitMutationGrantService,
-    private readonly tigGitGateway: TigGitGatewayService,
-    private readonly tigGitCatalog: TigGitOperationCatalogService,
     @Optional() private readonly taskComments?: TaskCommentService,
   ) {}
 
@@ -87,7 +81,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           if (!this.taskComments) return { success: false, code: 'TASK_COMMENTS_UNAVAILABLE', error: 'Task comments are unavailable.' };
           const comment = await this.taskComments.append({
             taskId: options.taskContext?.taskId ?? '',
-            tigRootId: options.taskContext?.tigRootId ?? null,
             stepId: options.taskContext?.stepId ?? null,
             type,
             body,
@@ -113,7 +106,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           if (!this.taskComments) return { comments: [], nextCursor: null, error: 'Task comments are unavailable.' };
           const page = await this.taskComments.list({
             taskId: options.taskContext?.taskId,
-            tigRootId: options.taskContext?.tigRootId ?? undefined,
             types,
             stepId,
             attempt,
@@ -323,9 +315,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   args.conversationId = options.conversationId;
                 }
 
-                return this.executeWithTigGit(definition.name, args, options, () =>
-                  this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal),
-                );
+                return this.executeTool(() => this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal));
               }
             : definition.execute
               ? async (input: unknown, signal?: AbortSignal) => {
@@ -362,7 +352,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     args.conversationId = options.conversationId;
                   }
                   try {
-                    return await this.executeWithTigGit(definition.name, args, options, () => definition.execute!(args, signal ?? abortSignal));
+                    return await this.executeTool(() => definition.execute!(args, signal ?? abortSignal));
                   } catch (error) {
                     return this.toToolFailure(definition.name, error);
                   }
@@ -404,31 +394,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }));
   }
 
-  private async executeWithTigGit<T>(
-    name: string,
-    args: Record<string, unknown>,
-    options: ToolSetBuildOptions | undefined,
-    execute: () => Promise<T>,
-  ): Promise<T> {
-    const mapped = this.tigGitCatalog.resolve(name, args);
-    if (!mapped) return execute();
-    const context = options?.tigGitContext;
-    if (!context) throw new Error(`A operação Git ${name} requer autorização TIG vinculada ao turno e ao scope.`);
-    const cwd = typeof args.cwd === 'string' ? args.cwd : options?.workspaceCwd;
-    if (!cwd) throw new Error('A operação Git requer a sessão TIG como cwd.');
-    const grants = (mapped.operations ?? [mapped]).map((operation) =>
-      this.gitGrants.require(context.turnId, context.scopeId, operation.operation, operation.argv),
-    );
-    const grant = grants[0];
-    return this.tigGitGateway.execute({
-      grant,
-      operation: mapped.operation,
-      args: mapped.argv,
-      cwd,
-      repositoryId: context.repositoryId,
-      shellCommand: mapped.shellCommand,
-      execute,
-    });
+  private async executeTool<T>(execute: () => Promise<T>): Promise<T> {
+    return execute();
   }
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {

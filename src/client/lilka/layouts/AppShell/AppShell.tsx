@@ -15,6 +15,7 @@ import { RecordingNavigationGuard } from '@/client/lilka/features/projects/compo
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
+import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
 import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc } from '@/client/lilka/service';
 
@@ -146,6 +147,7 @@ function AppShellRoutes() {
       {recordingModalOpen ? <RecordingSetupModal onClose={() => setRecordingModalOpen(false)} /> : null}
       <InboxModal isOpen={inboxModalOpen} onClose={() => setInboxModalOpen(false)} />
       <div className="lk-shell" style={shellStyle}>
+        <AutoUpdateNotice />
         <AppModeRail />
         <div style={routeContainerStyle}>
           <Routes>

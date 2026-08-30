@@ -33,7 +33,6 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
   { id: 'recordings', label: 'Gravações', icon: 'PlayO', category: 'resources', path: 'resources/recordings' },
   { id: 'triggers', label: 'Triggers', icon: 'Zap', category: 'resources', path: 'resources/triggers' },
   { id: 'improvements', label: 'Melhorias', icon: 'Sparkles', category: 'resources', path: 'resources/improvements' },
-  { id: 'workspaces', label: 'TIG Roots', icon: 'GitBranch', category: 'resources', path: 'resources/workspaces' },
 
   // Workshop
   { id: 'workshop-agents', label: 'Agentes', icon: 'Agents', category: 'workshop', path: 'workshop/agents' },

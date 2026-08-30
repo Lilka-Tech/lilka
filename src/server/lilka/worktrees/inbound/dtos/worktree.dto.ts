@@ -1,0 +1,66 @@
+import { z } from 'zod';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+
+export const WorkspaceSelectionMemberSchema = z.object({
+  repositoryPath: z.string().min(1),
+  repositoryRelativePath: z.string(),
+  worktreePath: z.string().min(1),
+  branch: z.string(),
+  detached: z.boolean(),
+  managed: z.boolean(),
+});
+
+export const WorkspaceSelectionSchema = z.object({ version: z.literal(1), members: z.array(WorkspaceSelectionMemberSchema).min(1) });
+export const WorktreeAssignmentSchema = z.object({ kind: z.enum(['conversation', 'task']), id: z.string(), label: z.string() });
+export const WorktreeDescriptorSchema = WorkspaceSelectionMemberSchema.extend({ isMain: z.boolean(), assignedTo: z.array(WorktreeAssignmentSchema) });
+export const ListProjectWorktreesInputSchema = z.object({ projectId: UuidSchema });
+export const ProjectWorktreesResponseSchema = z.object({
+  repositories: z.array(
+    z.object({ repositoryPath: z.string(), repositoryRelativePath: z.string(), branches: z.array(z.string()), worktrees: z.array(WorktreeDescriptorSchema) }),
+  ),
+  workspacePath: z.string(),
+});
+export const SetProjectWorkspaceSelectionInputSchema = z.object({ projectId: UuidSchema, selection: WorkspaceSelectionSchema });
+export const OwnerWorkspaceInputSchema = z.object({ kind: z.enum(['conversation', 'task']), id: z.string().min(1) });
+export const OwnerWorkspaceResponseSchema = WorkspaceSelectionSchema.nullable();
+export const SetOwnerWorkspaceInputSchema = OwnerWorkspaceInputSchema.extend({ selection: WorkspaceSelectionSchema });
+export const CreateManagedWorktreeInputSchema = z.object({
+  projectId: UuidSchema,
+  ownerKind: z.enum(['conversation', 'task']),
+  ownerId: z.string().min(1),
+  repositoryPath: z.string().min(1),
+  baseBranch: z.string().min(1),
+});
+export const QueryWorkspaceChangesInputSchema = z.object({
+  projectId: UuidSchema,
+  selection: WorkspaceSelectionSchema,
+  repositoryPath: z.string().min(1).optional(),
+});
+export const LegacyWorkspaceCleanupStatusSchema = z.object({
+  complete: z.boolean(),
+  candidates: z.array(
+    z.object({ path: z.string(), repositoryPath: z.string().nullable(), state: z.enum(['clean', 'dirty', 'conflicted', 'in-use', 'unavailable']) }),
+  ),
+  blockers: z.array(z.object({ path: z.string(), repositoryPath: z.string().nullable(), state: z.enum(['dirty', 'conflicted', 'in-use', 'unavailable']) })),
+});
+export const FileChangeEntrySchema = z.object({
+  repositoryId: z.string().optional(),
+  repositoryRelativePath: z.string().optional(),
+  workspaceRelativePath: z.string().optional(),
+  changeArea: z.enum(['staged', 'unstaged', 'untracked']).optional(),
+  path: z.string(),
+  status: z.enum(['added', 'modified', 'deleted', 'renamed']),
+  oldPath: z.string().optional(),
+  hunks: z.array(
+    z.object({
+      oldStart: z.number(),
+      oldCount: z.number(),
+      newStart: z.number(),
+      newCount: z.number(),
+      lines: z.array(
+        z.object({ type: z.enum(['+', '-', ' ']), content: z.string(), oldLineNumber: z.number().optional(), newLineNumber: z.number().optional() }),
+      ),
+    }),
+  ),
+});
+export const WorkspaceChangesResponseSchema = z.object({ changes: z.array(FileChangeEntrySchema) });

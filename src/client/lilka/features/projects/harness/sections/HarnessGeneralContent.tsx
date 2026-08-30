@@ -277,7 +277,7 @@ export function HarnessGeneralContent() {
         </div>
         <p style={helperStyle}>
           {project.workspaceKind === 'repository_container'
-            ? `Workspace compartilhado com ${project.gitRepositories.length} repositório(s). O Lilka não altera a estrutura Git e não cria worktrees por conversa neste modo.`
+            ? `Workspace lógico com ${project.gitRepositories.length} repositório(s). Cada chat ou task pode usar o checkout principal, um worktree existente ou um novo worktree.`
             : 'Selecione a raiz de um repositório Git ou uma pasta que contenha repositórios.'}
         </p>
       </div>
