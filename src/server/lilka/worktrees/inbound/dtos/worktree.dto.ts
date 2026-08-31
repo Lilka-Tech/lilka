@@ -16,7 +16,11 @@ export const WorkspaceSelectionMemberSchema = z.object({
 export const WorkspaceSelectionSchema = z.object({ version: z.literal(1), members: z.array(WorkspaceSelectionMemberSchema).min(1) });
 export const WorkspaceRequestSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('current') }),
-  z.object({ mode: z.literal('isolated'), baseBranches: z.record(z.string(), z.string().min(1)).optional() }),
+  z.object({
+    mode: z.literal('isolated'),
+    baseBranches: z.record(z.string(), z.string().min(1)).optional(),
+    branchNames: z.record(z.string(), z.string().min(1)).optional(),
+  }),
 ]);
 export const WorktreeAssignmentSchema = z.object({ kind: z.enum(['conversation', 'task']), id: z.string(), label: z.string() });
 export const WorktreeDescriptorSchema = WorkspaceSelectionMemberSchema.extend({ isMain: z.boolean(), assignedTo: z.array(WorktreeAssignmentSchema) });
@@ -37,6 +41,7 @@ export const CreateManagedWorktreeInputSchema = z.object({
   ownerId: z.string().min(1),
   repositoryPath: z.string().min(1),
   baseBranch: z.string().min(1),
+  branchName: z.string().min(1).optional(),
 });
 export const CreateProjectWorktreeInputSchema = z.object({
   projectId: UuidSchema,

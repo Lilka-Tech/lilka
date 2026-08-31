@@ -26,6 +26,8 @@ export interface ChatSidebarProps {
   onNewConversation?: () => void;
   onNewConversationInWorktree?: () => void;
   worktreeBasePicker?: ReactNode;
+  worktreeCreationDisabled?: boolean;
+  worktreeCreationDisabledReason?: string;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
   activeConversationMenu?: ActiveConversationMenuOptions;
   targetIdentity: TargetIdentityMap;
@@ -159,6 +161,19 @@ function matchesConversationQuery(conversation: ConversationListItemResponse, ta
   return `${conversation.title} ${target}`.toLowerCase().includes(query);
 }
 
+/**
+ * Returns a branch label when a conversation runs in one or more Lilka-managed
+ * worktrees, so the sidebar row can show a worktree indicator. Joins distinct
+ * branch names across repositories (multi-repo isolated workspaces). Returns
+ * null for conversations that use the current (non-isolated) workspace.
+ */
+export function conversationWorktreeBranch(conversation: ConversationListItemResponse): string | null {
+  const managed = conversation.workspaceSelection?.members.filter((member) => member.managed && member.branch?.trim()) ?? [];
+  if (managed.length === 0) return null;
+  const branches = [...new Set(managed.map((member) => member.branch))];
+  return branches.join(', ');
+}
+
 function rowActionItems(
   conversation: ConversationListItemResponse,
   activeId: string | null,
@@ -238,6 +253,7 @@ function ConversationRow({
   const [hovered, setHovered] = useState(false);
   const muted = isPlaceholderConversation(conversation);
   const isActive = conversation.id === activeId;
+  const worktreeBranch = conversationWorktreeBranch(conversation);
 
   return (
     <li
@@ -267,6 +283,7 @@ function ConversationRow({
             kind={conversation.kind}
             muted={muted}
             active={isActive}
+            worktreeBranch={worktreeBranch}
             onClick={() => onSelect(conversation.id)}
           />
         </div>
@@ -291,6 +308,8 @@ export function ChatSidebar({
   onNewConversation,
   onNewConversationInWorktree,
   worktreeBasePicker,
+  worktreeCreationDisabled = false,
+  worktreeCreationDisabledReason,
   onConversationAction,
   activeConversationMenu,
   targetIdentity,
@@ -350,7 +369,13 @@ export function ChatSidebar({
         </div>
 
         {onNewConversation && (
-          <NewConversationButton onCurrent={onNewConversation} onWorktree={onNewConversationInWorktree} worktreeBasePicker={worktreeBasePicker} />
+          <NewConversationButton
+            onCurrent={onNewConversation}
+            onWorktree={onNewConversationInWorktree}
+            worktreeBasePicker={worktreeBasePicker}
+            worktreeCreationDisabled={worktreeCreationDisabled}
+            worktreeCreationDisabledReason={worktreeCreationDisabledReason}
+          />
         )}
       </div>
     </WorkspaceSidebar>
@@ -361,10 +386,14 @@ function NewConversationButton({
   onCurrent,
   onWorktree,
   worktreeBasePicker,
+  worktreeCreationDisabled = false,
+  worktreeCreationDisabledReason,
 }: {
   onCurrent: () => void;
   onWorktree?: () => void;
   worktreeBasePicker?: ReactNode;
+  worktreeCreationDisabled?: boolean;
+  worktreeCreationDisabledReason?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [worktreeMenuOpen, setWorktreeMenuOpen] = useState(false);
@@ -466,9 +495,22 @@ function NewConversationButton({
             <span style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, lineHeight: 1.35 }}>Escolha a branch usada como base da worktree.</span>
           </div>
           {worktreeBasePicker}
-          <Button variant="primary" size="sm" onClick={onWorktree} style={{ width: '100%', justifyContent: 'center' }}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onWorktree}
+            disabled={worktreeCreationDisabled}
+            title={worktreeCreationDisabled ? worktreeCreationDisabledReason : undefined}
+            aria-describedby={worktreeCreationDisabled && worktreeCreationDisabledReason ? 'lk-worktree-create-reason' : undefined}
+            style={{ width: '100%', justifyContent: 'center' }}
+          >
             Criar em worktree
           </Button>
+          {worktreeCreationDisabled && worktreeCreationDisabledReason ? (
+            <span id="lk-worktree-create-reason" role="alert" style={{ color: 'var(--lk-err)', fontSize: 10.5, lineHeight: 1.35 }}>
+              {worktreeCreationDisabledReason}
+            </span>
+          ) : null}
         </div>
       ) : null}
     </fieldset>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdir, mkdtemp, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DiffParserService } from '@/server/lilka/worktrees/domain/services/diff-parser.service';
@@ -112,6 +112,64 @@ describe('WorktreeService', () => {
     expect(selection.members[0].branch).toBe('lilka/task-owner-full-id');
     expect(selection.members[0].managed).toBe(true);
     await service.removeManagedSelection(selection);
+  });
+
+  it('creates managed worktrees with a user-chosen branch name and cleans them up', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-named-'));
+    const managed = await mkdtemp(join(tmpdir(), 'lilka-named-managed-'));
+    roots.push(root, managed);
+    process.env.LILKA_WORKTREE_ROOT = managed;
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const repositoryPath = (await service.defaultSelection(projectId)).members[0].repositoryPath;
+
+    // A blank/unusable name falls back to the auto-generated managed branch.
+    const fallback = await service.createManagedSelection({
+      projectId,
+      ownerKind: 'conversation',
+      ownerId: 'named-owner',
+      baseBranches: { [repositoryPath]: 'main' },
+      branchNames: { [repositoryPath]: '   ' },
+    });
+    expect(fallback.members[0].branch).toBe('lilka/chat-named-owner');
+    await service.removeManagedSelection(fallback);
+
+    // A valid custom name is sanitized and used verbatim; the worktree stays
+    // managed (path under the managed root) so cleanup still owns it.
+    const named = await service.createManagedSelection({
+      projectId,
+      ownerKind: 'conversation',
+      ownerId: 'named-owner',
+      baseBranches: { [repositoryPath]: 'main' },
+      branchNames: { [repositoryPath]: 'minha feature nova' },
+    });
+    expect(named.members[0].branch).toBe('minha-feature-nova');
+    expect(named.members[0].managed).toBe(true);
+    expect(named.members[0].worktreePath.startsWith(await realpath(managed))).toBe(true);
+    const cleaned = await service.cleanupOwnedSelection('conversation', 'named-owner', named);
+    expect(cleaned).toEqual([expect.objectContaining({ outcome: 'removed' })]);
+
+    // A custom name colliding with a pre-existing local branch is rejected up front.
+    await git(root, 'branch', 'develop');
+    await expect(
+      service.createManagedSelection({
+        projectId,
+        ownerKind: 'conversation',
+        ownerId: 'named-owner-2',
+        baseBranches: { [repositoryPath]: 'main' },
+        branchNames: { [repositoryPath]: 'develop' },
+      }),
+    ).rejects.toThrow('Já existe uma branch chamada "develop"');
   });
 
   it('builds one logical workspace for multiple repositories and rejects sibling paths', async () => {

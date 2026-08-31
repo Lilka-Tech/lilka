@@ -1,7 +1,6 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { findDefaultChatAgent, isBuiltInChatAgent } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
@@ -23,6 +22,7 @@ import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import type { ChatAction } from './components/ChatActionsMenu';
@@ -238,6 +238,10 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   );
   const [chatWorkspacePaths, setChatWorkspacePaths] = useState<Record<string, string>>({});
   const [chatUseWorkspace, setChatUseWorkspace] = useState(false);
+  // Per-repository branch name for a new isolated worktree. Seeded from the
+  // draft title's slug; a manual edit marks the repo dirty so re-seeding stops.
+  const [chatWorktreeBranchNames, setChatWorktreeBranchNames] = useState<Record<string, string>>({});
+  const [chatWorktreeBranchNameDirty, setChatWorktreeBranchNameDirty] = useState<Record<string, boolean>>({});
   useEffect(() => {
     const repositories = chatWorktrees.data?.repositories;
     if (!repositories?.length) return;
@@ -251,6 +255,46 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       ),
     );
   }, [chatWorktrees.data]);
+  const draftTitle = getDraft('new').text;
+  useEffect(() => {
+    const repositories = chatWorktrees.data?.repositories;
+    if (!repositories?.length) return;
+    const suggestion = suggestBranchNameFromTitle(draftTitle);
+    // Merge into the existing map: re-seed only repos the user hasn't edited,
+    // and never overwrite an edited value. Repos that entered `repositories`
+    // after mount get initialized here too.
+    setChatWorktreeBranchNames((current) => {
+      const next = { ...current };
+      for (const repository of repositories) {
+        const path = repository.repositoryPath;
+        if (!chatWorktreeBranchNameDirty[path]) next[path] = suggestion;
+        else if (next[path] === undefined) next[path] = '';
+      }
+      return next;
+    });
+  }, [chatWorktrees.data, draftTitle, chatWorktreeBranchNameDirty]);
+  const handleWorktreeBranchNamesChange = useCallback(
+    (next: Record<string, string>) => {
+      // A cleared field (blank) reverts to "not dirty" so the auto-suggestion
+      // can resume, matching the backend's blank -> auto-generated fallback.
+      setChatWorktreeBranchNameDirty((dirty) => {
+        const updated = { ...dirty };
+        for (const [path, value] of Object.entries(next)) {
+          if (value === chatWorktreeBranchNames[path]) continue;
+          updated[path] = value.trim().length > 0;
+        }
+        return updated;
+      });
+      setChatWorktreeBranchNames(next);
+    },
+    [chatWorktreeBranchNames],
+  );
+  // Reset the isolated-worktree draft state whenever a fresh new-chat draft
+  // opens, so a previous chat's branch names/dirty flags don't leak forward.
+  const resetChatWorktreeBranchState = useCallback(() => {
+    setChatWorktreeBranchNames({});
+    setChatWorktreeBranchNameDirty({});
+  }, []);
 
   const agencies = useMemo(() => {
     if (projectScope) return projectScope.linkedAgencies as ChatAgency[];
@@ -420,6 +464,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       }
 
       const baseBranches = buildNewWorktreeBaseBranches(chatUseWorkspace, chatWorktrees.data?.repositories ?? [], chatWorkspacePaths);
+      const branchNames = buildNewWorktreeBranchNames(chatUseWorkspace, chatWorktrees.data?.repositories ?? [], chatWorktreeBranchNames);
       const next = await create.mutateAsync({
         kind: ConversationKind.AGENT,
         surface: ConversationSurface.CHAT,
@@ -427,7 +472,11 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         targetName: selectedAgent.name,
         title: titleFromPrompt(text, attachments),
         ...(projectScope ? { projectId: projectScope.projectId } : {}),
-        ...(projectScope ? { workspace: chatUseWorkspace ? { mode: 'isolated' as const, baseBranches } : { mode: 'current' as const } } : {}),
+        ...(projectScope
+          ? {
+              workspace: chatUseWorkspace ? { mode: 'isolated' as const, baseBranches, ...(branchNames ? { branchNames } : {}) } : { mode: 'current' as const },
+            }
+          : {}),
       });
 
       setPendingInitialSend({
@@ -437,14 +486,17 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       });
       setIsDraftOpen(false);
       setActiveConversationId(next.id);
+      resetChatWorktreeBranchState();
     },
     [
       agents,
       chatUseWorkspace,
       chatWorkspacePaths,
+      chatWorktreeBranchNames,
       chatWorktrees.data,
       create,
       projectScope,
+      resetChatWorktreeBranchState,
       setActiveConversationId,
       setIsDraftOpen,
       setPendingInitialSend,
@@ -466,13 +518,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   const handleStartAgentDraft = useCallback(() => {
     setChatUseWorkspace(false);
+    resetChatWorktreeBranchState();
     handleStartDraft();
-  }, [handleStartDraft]);
+  }, [handleStartDraft, resetChatWorktreeBranchState]);
 
   const handleStartAgentDraftInWorktree = useCallback(() => {
     setChatUseWorkspace(true);
+    resetChatWorktreeBranchState();
     handleStartDraft();
-  }, [handleStartDraft]);
+  }, [handleStartDraft, resetChatWorktreeBranchState]);
 
   // Share/rename/delete/archive live on each sidebar row. Export, inspect, and
   // manage-agent also live there for the active conversation, delegated to the
@@ -552,16 +606,30 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   // Determine which sidebar to render
   const renderSidebar = () => {
     if (chatSidebarHidden) return null;
+    const worktreeRepositories = projectScope ? (chatWorktrees.data?.repositories ?? []) : [];
+    const invalidBranchRepos = invalidWorktreeBranchRepos(worktreeRepositories, chatWorktreeBranchNames);
+    const worktreeDisabledReason =
+      invalidBranchRepos.length > 0
+        ? `Nome de branch inválido em: ${invalidBranchRepos.map((repository) => repository.repositoryRelativePath).join(', ')}.`
+        : undefined;
     return (
       <ChatSidebar
         conversations={filteredConversations as unknown as ConversationListItemResponse[]}
         activeId={isDraftOpen ? null : activeConversationId}
         onSelect={handleSelectConversation}
         onNewConversation={handleStartAgentDraft}
-        onNewConversationInWorktree={projectScope && chatWorktrees.data?.repositories.length ? handleStartAgentDraftInWorktree : undefined}
+        onNewConversationInWorktree={projectScope && worktreeRepositories.length ? handleStartAgentDraftInWorktree : undefined}
+        worktreeCreationDisabled={Boolean(worktreeDisabledReason)}
+        worktreeCreationDisabledReason={worktreeDisabledReason}
         worktreeBasePicker={
-          projectScope && chatWorktrees.data?.repositories.length ? (
-            <NewChatWorktreeBasePicker repositories={chatWorktrees.data.repositories} values={chatWorkspacePaths} onValuesChange={setChatWorkspacePaths} />
+          projectScope && worktreeRepositories.length ? (
+            <NewChatWorktreeBasePicker
+              repositories={worktreeRepositories}
+              values={chatWorkspacePaths}
+              onValuesChange={setChatWorkspacePaths}
+              branchNames={chatWorktreeBranchNames}
+              onBranchNamesChange={handleWorktreeBranchNamesChange}
+            />
           ) : undefined
         }
         onConversationAction={handleSidebarConversationAction}
@@ -660,18 +728,33 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   );
 }
 
-function NewChatWorktreeBasePicker({
+export function NewChatWorktreeBasePicker({
   repositories,
   values,
   onValuesChange,
+  branchNames,
+  onBranchNamesChange,
 }: {
   repositories: ChatWorkspaceRepository[];
   values: Record<string, string>;
   onValuesChange: (value: Record<string, string>) => void;
+  branchNames: Record<string, string>;
+  onBranchNamesChange: (value: Record<string, string>) => void;
 }) {
   const [selectedRepositoryPath, setSelectedRepositoryPath] = useState(repositories[0]?.repositoryPath ?? '');
   const selectedRepository = repositories.find((repository) => repository.repositoryPath === selectedRepositoryPath) ?? repositories[0];
   const selectedBranch = (values[selectedRepository?.repositoryPath ?? ''] ?? '').replace(/^__new__:/, '');
+  const rawBranchName = branchNames[selectedRepository?.repositoryPath ?? ''] ?? '';
+  const sanitizedBranchName = sanitizeGitBranchName(rawBranchName);
+  const branchNameInvalid = rawBranchName.trim().length > 0 && sanitizedBranchName.length === 0;
+  const branchNameNormalized = rawBranchName.trim().length > 0 && sanitizedBranchName !== rawBranchName.trim();
+  const isRepositoryNameInvalid = (repository: ChatWorkspaceRepository): boolean => {
+    const raw = (branchNames[repository.repositoryPath] ?? '').trim();
+    return raw.length > 0 && sanitizeGitBranchName(raw).length === 0;
+  };
+  const invalidOtherRepos = repositories.filter(
+    (repository) => repository.repositoryPath !== selectedRepository?.repositoryPath && isRepositoryNameInvalid(repository),
+  );
 
   if (!selectedRepository) return null;
 
@@ -689,7 +772,7 @@ function NewChatWorktreeBasePicker({
           >
             {repositories.map((repository) => (
               <option key={repository.repositoryPath} value={repository.repositoryPath}>
-                {repository.repositoryRelativePath}
+                {isRepositoryNameInvalid(repository) ? `⚠ ${repository.repositoryRelativePath}` : repository.repositoryRelativePath}
               </option>
             ))}
           </select>
@@ -711,9 +794,50 @@ function NewChatWorktreeBasePicker({
           ))}
         </select>
       </label>
+      <label style={{ display: 'grid', gap: 4, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
+        Nome da branch
+        <input
+          className="lk-input"
+          aria-label={`Nome da branch de ${selectedRepository.repositoryRelativePath}`}
+          aria-invalid={branchNameInvalid}
+          aria-describedby="lk-worktree-branch-hint"
+          value={rawBranchName}
+          placeholder="ex.: minha-feature"
+          maxLength={100}
+          onChange={(event) => onBranchNamesChange({ ...branchNames, [selectedRepository.repositoryPath]: event.target.value })}
+          style={{
+            width: '100%',
+            height: 30,
+            padding: '2px 8px',
+            fontSize: 11.5,
+            boxSizing: 'border-box',
+            border: branchNameInvalid ? '1px solid var(--lk-err)' : undefined,
+          }}
+        />
+        {branchNameInvalid ? (
+          <span id="lk-worktree-branch-hint" role="alert" style={{ color: 'var(--lk-err)', fontSize: 10, lineHeight: 1.35 }}>
+            Nome inválido para uma branch Git. Use letras, números, hífen ou barra.
+          </span>
+        ) : branchNameNormalized ? (
+          <span id="lk-worktree-branch-hint" style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
+            Será criada como “{sanitizedBranchName}”.
+          </span>
+        ) : rawBranchName.trim().length === 0 ? (
+          <span id="lk-worktree-branch-hint" style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
+            Em branco: um nome gerenciado será gerado automaticamente.
+          </span>
+        ) : (
+          <span id="lk-worktree-branch-hint" />
+        )}
+      </label>
       {repositories.length > 1 ? (
         <span style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
-          {repositories.length} repositórios serão isolados. Selecione outro repositório acima para ajustar sua base.
+          {repositories.length} repositórios serão isolados. Selecione outro repositório acima para ajustar sua base e o nome da branch.
+        </span>
+      ) : null}
+      {invalidOtherRepos.length > 0 ? (
+        <span role="alert" style={{ color: 'var(--lk-err)', fontSize: 10, lineHeight: 1.35 }}>
+          Nome de branch inválido em: {invalidOtherRepos.map((repository) => repository.repositoryRelativePath).join(', ')}.
         </span>
       ) : null}
     </div>
@@ -755,91 +879,40 @@ export function buildNewWorktreeBaseBranches(
   }, {});
 }
 
-export function ChatWorkspacePicker({
-  repositories,
-  values,
-  onChange,
-  enabled,
-  onEnabledChange,
-}: {
-  repositories: ChatWorkspaceRepository[];
-  values: Record<string, string>;
-  onChange: (value: Record<string, string>) => void;
-  enabled: boolean;
-  onEnabledChange: (enabled: boolean) => void;
-}) {
-  const [selectedRepositoryPath, setSelectedRepositoryPath] = useState(repositories[0]?.repositoryPath ?? '');
-  const selectedRepository = repositories.find((repository) => repository.repositoryPath === selectedRepositoryPath) ?? repositories[0];
-  const branchOptions = selectedRepository?.branches ?? [];
-  const selectedBaseBranch = (values[selectedRepository?.repositoryPath ?? ''] ?? '').replace(/^__new__:/, '');
+/**
+ * Builds the per-repository branch names for a new isolated workspace,
+ * sanitizing each value. Repositories with a blank/unusable name are omitted so
+ * the backend falls back to an auto-generated managed branch. Returns undefined
+ * when the workspace toggle is off, or an empty object when no repo has a name.
+ */
+export function buildNewWorktreeBranchNames(
+  enabled: boolean,
+  repositories: ChatWorkspaceRepository[],
+  branchNames: Record<string, string>,
+): Record<string, string> | undefined {
+  if (!enabled) return undefined;
+  return repositories.reduce<Record<string, string>>((result, repository) => {
+    const sanitized = sanitizeGitBranchName(branchNames[repository.repositoryPath] ?? '');
+    if (sanitized) result[repository.repositoryPath] = sanitized;
+    return result;
+  }, {});
+}
 
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={enabled}
-        aria-label="Trabalhar em workspace"
-        onClick={() => onEnabledChange(!enabled)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 5,
-          minHeight: 28,
-          padding: '0 8px',
-          borderRadius: 6,
-          cursor: 'pointer',
-          color: 'var(--lk-fg-3)',
-          background: 'transparent',
-          fontSize: 11,
-          fontWeight: 600,
-          border: '1px solid var(--lk-border)',
-        }}
-      >
-        <Icon name="Git" size="sm" />
-        Workspace
-        <span style={{ color: enabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }}>{enabled ? 'Sim' : 'Não'}</span>
-      </button>
-      {enabled && selectedRepository ? (
-        <>
-          <select
-            className="lk-input"
-            aria-label="Repositório Git"
-            title="Repositório Git"
-            value={selectedRepository.repositoryPath}
-            onChange={(event) => setSelectedRepositoryPath(event.target.value)}
-            style={{ width: 150, minWidth: 110, height: 28, padding: '2px 24px 2px 7px', fontSize: 10.5 }}
-          >
-            {repositories.map((repository) => (
-              <option key={repository.repositoryPath} value={repository.repositoryPath}>
-                {repository.repositoryRelativePath}
-              </option>
-            ))}
-          </select>
-          <span style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, whiteSpace: 'nowrap' }}>Base da worktree:</span>
-          <select
-            className="lk-input"
-            aria-label={`Branch base de ${selectedRepository.repositoryRelativePath}`}
-            title="Branch base da nova worktree"
-            value={selectedBaseBranch}
-            onChange={(event) =>
-              onChange({
-                ...values,
-                [selectedRepository.repositoryPath]: `__new__:${event.target.value}`,
-              })
-            }
-            style={{ width: 190, minWidth: 130, height: 28, padding: '2px 24px 2px 7px', fontSize: 10.5 }}
-          >
-            {branchOptions.map((branch) => (
-              <option key={branch} value={branch}>
-                {branch}
-              </option>
-            ))}
-          </select>
-        </>
-      ) : null}
-    </div>
-  );
+/**
+ * Every repository's branch name must be either blank (auto-generated fallback)
+ * or sanitize to a non-empty value. A name that becomes empty after
+ * sanitization (only forbidden characters) blocks creation.
+ */
+export function areWorktreeBranchNamesValid(repositories: ChatWorkspaceRepository[], branchNames: Record<string, string>): boolean {
+  return invalidWorktreeBranchRepos(repositories, branchNames).length === 0;
+}
+
+/** Repositories whose (non-blank) branch name sanitizes to an empty string. */
+export function invalidWorktreeBranchRepos(repositories: ChatWorkspaceRepository[], branchNames: Record<string, string>): ChatWorkspaceRepository[] {
+  return repositories.filter((repository) => {
+    const raw = (branchNames[repository.repositoryPath] ?? '').trim();
+    return raw.length > 0 && sanitizeGitBranchName(raw).length === 0;
+  });
 }
 
 interface ActiveChatPaneProps {

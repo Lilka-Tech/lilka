@@ -10,6 +10,7 @@ import { ConversationEntity } from '@/server/lilka/conversations/domain/entities
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
+import { sanitizeGitBranchName } from '@/server/shared/helpers/git-branch.helper';
 import { inspectGitWorkspace } from '@/server/shared/helpers/git-workspace.helper';
 import { writeWorkspaceBundleManifest } from '@/server/shared/helpers/workspace-bundle.helper';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -95,12 +96,18 @@ export class WorktreeService {
     const current = input.fallback ?? (await this.currentSelection(input.projectId));
     if (input.request.mode === 'current') return structuredClone(current);
     const requestedBases = input.request.baseBranches ?? {};
+    const requestedNames = input.request.branchNames ?? {};
     return this.createManagedSelection({
       projectId: input.projectId,
       ownerKind: input.ownerKind,
       ownerId: input.ownerId,
       baseBranches: Object.fromEntries(
         current.members.map((member) => [member.repositoryPath, requestedBases[member.repositoryPath] ?? requestedBases['*'] ?? member.branch]),
+      ),
+      branchNames: Object.fromEntries(
+        current.members
+          .map((member) => [member.repositoryPath, requestedNames[member.repositoryPath] ?? requestedNames['*']] as const)
+          .filter((entry): entry is [string, string] => Boolean(entry[1])),
       ),
       fallback: current,
     });
@@ -137,26 +144,48 @@ export class WorktreeService {
     const prefix = input.ownerKind === 'conversation' ? 'chat' : 'task';
     const repositoryKey = createHash('sha256').update(repositoryPath).digest('hex').slice(0, 8);
     const suffix = repositories.length > 1 ? `-${repositoryKey}` : '';
-    const branch = `lilka/${prefix}-${input.ownerId}${suffix}`;
+    // A blank/unusable custom name falls back to the auto-generated managed branch.
+    const customBranch = sanitizeGitBranchName(input.branchName ?? '');
+    const branch = customBranch || `lilka/${prefix}-${input.ownerId}${suffix}`;
     const managedRoot = managedWorktreeRoot();
-    const worktreePath = join(managedRoot, `${prefix}-${input.ownerId}${suffix}`);
+    // The managed worktree path stays under the managed root (so cleanup keeps
+    // treating it as Lilka-owned) and is unique per owner+repo. When a custom
+    // branch name is used, its slug is folded into the path so several named
+    // worktrees for the same owner do not collide on disk.
+    const pathSlug = customBranch ? `-${createHash('sha256').update(customBranch).digest('hex').slice(0, 8)}` : '';
+    const worktreePath = join(managedRoot, `${prefix}-${input.ownerId}${suffix}${pathSlug}`);
     await mkdir(managedRoot, { recursive: true });
     const listed = await this.listRepositoryWorktrees(repositoryPath);
     const existingAtPath = listed.find((entry) => entry.worktreePath === canonicalPath(worktreePath));
     const existingForBranch = listed.find((entry) => entry.branch === branch);
     if (existingForBranch && existingForBranch.worktreePath !== worktreePath) {
-      throw new BadRequestException(`A branch técnica já está aberta em outro worktree: ${existingForBranch.worktreePath}`);
+      throw new BadRequestException(`A branch "${branch}" já está aberta em outro worktree: ${existingForBranch.worktreePath}`);
     }
     if (existingAtPath && existingAtPath.branch !== branch) {
       throw new BadRequestException(`O caminho gerenciado já pertence à branch ${existingAtPath.branch || 'detached'}.`);
     }
     const existing = existingAtPath;
     if (!existing) {
+      // For a user-chosen branch name, reject up-front if the branch already
+      // exists as a local ref (outside any worktree). `git worktree add -b`
+      // would otherwise fail with a raw English message.
+      if (customBranch) {
+        const branchRef = await ExecHelper.execFile('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], {
+          cwd: repositoryPath,
+          timeout: GIT_TIMEOUT_MS,
+        });
+        if (branchRef.exitCode === 0) {
+          throw new BadRequestException(`Já existe uma branch chamada "${branch}" neste repositório. Escolha outro nome.`);
+        }
+      }
       const result = await ExecHelper.execFile('git', ['worktree', 'add', '-b', branch, worktreePath, input.baseBranch], {
         cwd: repositoryPath,
         timeout: 30_000,
       });
-      if (result.exitCode !== 0) throw new BadRequestException(result.stderr || result.stdout || 'Não foi possível criar o worktree.');
+      if (result.exitCode !== 0) {
+        const detail = (result.stderr || result.stdout || '').trim();
+        throw new BadRequestException(detail ? `Não foi possível criar o worktree: ${detail}` : 'Não foi possível criar o worktree.');
+      }
     }
     const canonicalWorktreePath = canonicalPath(worktreePath);
     const descriptor = existing ?? (await this.listRepositoryWorktrees(repositoryPath)).find((entry) => entry.worktreePath === canonicalWorktreePath);
@@ -232,6 +261,7 @@ export class WorktreeService {
     ownerKind: 'conversation' | 'task';
     ownerId: string;
     baseBranches: Record<string, string>;
+    branchNames?: Record<string, string>;
     fallback?: WorkspaceSelection | null;
   }): Promise<WorkspaceSelection> {
     const listed = await this.listProjectWorktrees(input.projectId);
@@ -247,6 +277,7 @@ export class WorktreeService {
               ownerId: input.ownerId,
               repositoryPath: repository.repositoryPath,
               baseBranch,
+              branchName: input.branchNames?.[repository.repositoryPath],
             }),
           );
           continue;

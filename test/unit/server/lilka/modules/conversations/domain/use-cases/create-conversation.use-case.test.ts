@@ -25,6 +25,33 @@ describe('CreateConversationUseCase', () => {
     expect(conversation.workspaceSelection).toEqual(selection);
   });
 
+  it('forwards a chosen branch name per repository to the worktree service', async () => {
+    const projectId = crypto.randomUUID() as UUID;
+    const selection = {
+      version: 1 as const,
+      members: [{ repositoryPath: '/repo', repositoryRelativePath: '.', worktreePath: '/managed', branch: 'minha-feature', detached: false, managed: true }],
+    };
+    let capturedRequest: { request?: { branchNames?: Record<string, string> } } | null = null;
+    const repository = { createConversation: async (data: Record<string, unknown>) => ({ id: crypto.randomUUID(), ...data }) } as never;
+    const worktrees = {
+      currentSelection: async () => selection,
+      resolveRequest: async (input: { request?: { branchNames?: Record<string, string> } }) => {
+        capturedRequest = input;
+        return selection;
+      },
+      removeManagedSelection: async () => {},
+    } as never;
+    const useCase = new CreateConversationUseCase(logger, repository, worktrees);
+    await useCase.execute({
+      title: 'Projeto',
+      kind: 'agent' as never,
+      surface: 'chat' as never,
+      projectId,
+      workspace: { mode: 'isolated', baseBranches: { '/repo': 'main' }, branchNames: { '/repo': 'minha-feature' } },
+    });
+    expect(capturedRequest?.request?.branchNames).toEqual({ '/repo': 'minha-feature' });
+  });
+
   it('provisions before persistence and rolls back when persistence fails', async () => {
     const selection = {
       version: 1 as const,
