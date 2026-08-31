@@ -1,4 +1,4 @@
-import { Activity, type CSSProperties, type SelectHTMLAttributes, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -12,7 +12,6 @@ import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPan
 import { CodePageContent, CodePageProviders } from '@/client/lilka/features/code/CodePage';
 import { CodeChatPanel } from '@/client/lilka/features/code/components/organisms/CodeChatPanel';
 import { CoworkWorkspaceProvider } from '@/client/lilka/features/code/contexts/CoworkWorkspaceContext';
-import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { readCoworkDeepLink } from '@/client/lilka/features/code/utils/coworkDeepLink';
 import type { TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
@@ -20,10 +19,12 @@ import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/comp
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
 import { projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { trpc } from '@/client/lilka/service';
+import { CoworkWorkspaceSwitcher } from '../components/CoworkWorkspaceSwitcher';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useActiveProjectWork } from '../contexts/ActiveProjectWorkContext';
 import { useWorkspaceSurfaceActive } from '../contexts/WorkspaceSurfaceActivityContext';
 import type { ProjectScope } from '../types';
+import { WorkspaceChangesBar } from './WorkspaceChangesBar';
 
 type CoworkCategory = 'chat' | 'tasks';
 
@@ -179,119 +180,6 @@ function ProjectCodePageContent() {
   );
 }
 
-function CoworkWorkspaceSwitcher({ projectId }: { projectId: string }) {
-  const { openFiles, openTerminals, isWriting } = useEditor();
-  const utils = trpc.useUtils();
-  const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { staleTime: 1_000 });
-  const repositories = worktrees.data?.repositories ?? [];
-  const [paths, setPaths] = useState<Record<string, string>>({});
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    if (!repositories.length) return;
-    setPaths(
-      Object.fromEntries(
-        repositories.map((repository) => [
-          repository.repositoryPath,
-          worktrees.data?.selection?.members.find((member) => member.repositoryPath === repository.repositoryPath)?.worktreePath ??
-            repository.worktrees.find((member) => member.isMain)?.worktreePath ??
-            repository.worktrees[0]?.worktreePath ??
-            '',
-        ]),
-      ),
-    );
-  }, [repositories, worktrees.data?.selection?.members]);
-  const setWorkspace = trpc.worktreeRouter.setProjectWorkspace.useMutation({
-    onSuccess: async () => {
-      await utils.worktreeRouter.listProjectWorktrees.invalidate({ projectId });
-      setExpanded(false);
-    },
-  });
-  if (!repositories.length) return null;
-  const apply = () => {
-    if (isWriting) return;
-    const dirtyCount = openFiles.filter((file) => file.isDirty).length;
-    if (
-      (dirtyCount || openTerminals.length) &&
-      !window.confirm(`Trocar workspace com ${dirtyCount} arquivo(s) não salvo(s) e ${openTerminals.length} terminal(is) aberto(s)?`)
-    )
-      return;
-    const members = repositories
-      .map((repository) => repository.worktrees.find((member) => member.worktreePath === paths[repository.repositoryPath]))
-      .filter((member): member is NonNullable<typeof member> => Boolean(member));
-    if (members.length !== repositories.length) return;
-    setWorkspace.mutate({ projectId, selection: { version: 1, members } });
-  };
-  const select = (repositoryPath: string, worktreePath: string) => {
-    if (repositories.length === 1) {
-      if (isWriting) return;
-      const dirtyCount = openFiles.filter((file) => file.isDirty).length;
-      if (
-        (dirtyCount || openTerminals.length) &&
-        !window.confirm(`Trocar workspace com ${dirtyCount} arquivo(s) não salvo(s) e ${openTerminals.length} terminal(is) aberto(s)?`)
-      )
-        return;
-      const member = repositories[0].worktrees.find((candidate) => candidate.worktreePath === worktreePath);
-      if (member) setWorkspace.mutate({ projectId, selection: { version: 1, members: [member] } });
-    }
-    setPaths((current) => ({ ...current, [repositoryPath]: worktreePath }));
-  };
-  return (
-    <div
-      style={{
-        minHeight: 32,
-        borderBottom: '1px solid var(--lk-border)',
-        background: 'var(--lk-bg-2)',
-        padding: '3px 6px',
-        display: 'flex',
-        gap: 6,
-        alignItems: 'center',
-        flexShrink: 0,
-      }}
-    >
-      <Icon name="Git" size="sm" />
-      {repositories.length === 1 ? (
-        <WorkspaceSelect
-          aria-label="Workspace do Cowork"
-          disabled={isWriting || setWorkspace.isPending}
-          value={paths[repositories[0].repositoryPath] ?? ''}
-          onChange={(event) => select(repositories[0].repositoryPath, event.target.value)}
-        >
-          {repositories[0].worktrees.map((member) => (
-            <option key={member.worktreePath} value={member.worktreePath}>
-              {member.branch || 'detached'}
-            </option>
-          ))}
-        </WorkspaceSelect>
-      ) : (
-        <>
-          <Button size="sm" variant="ghost" onClick={() => setExpanded((value) => !value)}>
-            Workspaces · {repositories.length} repos
-          </Button>
-          {expanded ? (
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-              {repositories.map((repository) => (
-                <div key={repository.repositoryPath} style={{ display: 'flex', gap: 4, alignItems: 'center', fontSize: 10.5 }}>
-                  {repository.repositoryRelativePath}
-                  <WorkspaceSelect value={paths[repository.repositoryPath] ?? ''} onChange={(event) => select(repository.repositoryPath, event.target.value)}>
-                    {repository.worktrees.map((member) => (
-                      <option key={member.worktreePath} value={member.worktreePath}>
-                        {member.branch || 'detached'}
-                      </option>
-                    ))}
-                  </WorkspaceSelect>
-                </div>
-              ))}
-              <Button size="sm" onClick={apply} disabled={isWriting || setWorkspace.isPending}>
-                {isWriting ? 'Salvando…' : 'Aplicar'}
-              </Button>
-            </div>
-          ) : null}
-        </>
-      )}
-    </div>
-  );
-}
-
 /**
  * Owns Cowork's editor and PTY lifetime outside Activity. Hiding Cowork may
  * disconnect view effects/subscriptions for performance, while provider state
@@ -391,32 +279,6 @@ function CoworkPanel({
   );
 }
 
-const workspaceSelectStyle: CSSProperties = {
-  width: '100%',
-  height: 28,
-  appearance: 'none',
-  padding: '0 27px 0 8px',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg)',
-  color: 'var(--lk-fg)',
-  fontFamily: 'var(--lk-ff)',
-  fontSize: 10.5,
-  outline: 'none',
-  cursor: 'pointer',
-};
-
-function WorkspaceSelect({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <div style={{ position: 'relative', minWidth: 0 }}>
-      <select {...props} style={workspaceSelectStyle}>
-        {children}
-      </select>
-      <Icon name="Chev" size="sm" style={{ position: 'absolute', right: 8, top: 8, width: 11, height: 11, color: 'var(--lk-fg-3)', pointerEvents: 'none' }} />
-    </div>
-  );
-}
-
 export function WorkspaceChangesView({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const utils = trpc.useUtils();
@@ -424,6 +286,7 @@ export function WorkspaceChangesView({ projectId }: { projectId: string }) {
   const repositories = worktrees.data?.repositories ?? [];
   const [selectedRepositoryPath, setSelectedRepositoryPath] = useState('');
   const [reviewWorktreePaths, setReviewWorktreePaths] = useState<Record<string, string>>({});
+  const hasMultipleRepositories = repositories.length > 1;
   const fallbackSelection = useMemo(() => {
     if (!repositories.length) return null;
     const members = repositories.map((repository) => repository.worktrees.find((worktree) => worktree.isMain) ?? repository.worktrees[0]).filter(Boolean);
@@ -506,69 +369,38 @@ export function WorkspaceChangesView({ projectId }: { projectId: string }) {
           window.dispatchEvent(new CustomEvent('lilka:broker:add-review-to-chat', { detail: comment }));
         }}
       />
-      <footer
-        style={{
-          display: 'grid',
-          gridTemplateColumns: repositories.length > 1 ? 'minmax(0, 0.9fr) minmax(0, 1.1fr)' : 'minmax(0, 1fr)',
-          gap: 6,
-          padding: 7,
-          borderTop: '1px solid var(--lk-border)',
-          background: 'var(--lk-bg-2)',
-          flexShrink: 0,
+      <WorkspaceChangesBar
+        repositories={repositories}
+        activeRepository={activeRepository}
+        activeMember={activeMember}
+        showRepositoryPicker={hasMultipleRepositories}
+        actionsDisabled={cleanupOrphan.isPending || setCoworkWorkspace.isPending}
+        onSelectRepository={setSelectedRepositoryPath}
+        onSelectWorktree={choose}
+        onActivateWorkspace={(worktree) => {
+          // Persist the picked worktree as the project workspace so the isolated
+          // context becomes the active one across Cowork. The Changes panel lives
+          // in the Broker (outside EditorProvider), so we cannot inspect open
+          // editor files/terminals here as CoworkWorkspaceSwitcher does; guard
+          // with a plain confirmation before changing the active workspace.
+          const alreadyActive = activeMember?.worktreePath === worktree.worktreePath;
+          if (alreadyActive) return;
+          // Base the next selection on the full current/default selection so that
+          // multi-repo projects keep a member per repository. Only replace the
+          // member for the target repo. Abort if we cannot build a complete
+          // selection (mid-load), rather than persisting a truncated workspace.
+          const baseMembers = selection?.members ?? fallbackSelection?.members ?? [];
+          const nextMembers = baseMembers.map((member) => (member.repositoryPath === worktree.repositoryPath ? worktree : member));
+          if (nextMembers.length !== repositories.length || !nextMembers.some((member) => member.repositoryPath === worktree.repositoryPath)) return;
+          if (!window.confirm('Trocar o workspace ativo do projeto para este worktree? Arquivos e terminais abertos no Cowork podem ser afetados.')) return;
+          setCoworkWorkspace.mutate({ projectId, selection: { version: 1, members: nextMembers } });
         }}
-      >
-        {repositories.length > 1 ? (
-          <WorkspaceSelect
-            id="workspace-changes-repository"
-            aria-label="Repositório"
-            title="Repositório"
-            value={activeRepository?.repositoryPath ?? ''}
-            onChange={(event) => setSelectedRepositoryPath(event.target.value)}
-          >
-            {repositories.map((repository) => (
-              <option key={repository.repositoryPath} value={repository.repositoryPath}>
-                {repository.repositoryRelativePath}
-              </option>
-            ))}
-          </WorkspaceSelect>
-        ) : null}
-        <WorkspaceSelect
-          id="workspace-changes-branch"
-          aria-label="Branch"
-          title="Branch"
-          value={activeMember?.worktreePath ?? ''}
-          disabled={!activeRepository}
-          onChange={(event) => activeRepository && choose(activeRepository.repositoryPath, event.target.value)}
-        >
-          {activeRepository?.worktrees.map((worktree) => (
-            <option key={worktree.worktreePath} value={worktree.worktreePath}>
-              {worktree.branch || 'detached'}
-              {worktree.isMain ? ' · principal' : ''}
-              {worktree.managed ? ' · gerenciada' : ''}
-              {worktree.managed && worktree.assignedTo.length === 0 ? ' · órfã' : ''}
-              {worktree.assignedTo.length ? ` · ${worktree.assignedTo.map((owner) => owner.label).join(', ')}` : ''}
-            </option>
-          ))}
-        </WorkspaceSelect>
-        {activeMember?.managed && activeMember.assignedTo.length === 0 ? (
-          <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
-            <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(activeMember.worktreePath)}>
-              Copiar caminho
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => reviewSelection && setCoworkWorkspace.mutate({ projectId, selection: reviewSelection })}>
-              Abrir no Cowork
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={cleanupOrphan.isPending}
-              onClick={() => cleanupOrphan.mutate({ projectId, repositoryPath: activeMember.repositoryPath, worktreePath: activeMember.worktreePath })}
-            >
-              Remover órfã
-            </Button>
-          </div>
-        ) : null}
-      </footer>
+        onCopyPath={(worktree) => {
+          navigator.clipboard.writeText(worktree.worktreePath).catch(() => undefined);
+        }}
+        onOpenInCowork={() => reviewSelection && setCoworkWorkspace.mutate({ projectId, selection: reviewSelection })}
+        onCleanupOrphan={(worktree) => cleanupOrphan.mutate({ projectId, repositoryPath: worktree.repositoryPath, worktreePath: worktree.worktreePath })}
+      />
     </aside>
   );
 }

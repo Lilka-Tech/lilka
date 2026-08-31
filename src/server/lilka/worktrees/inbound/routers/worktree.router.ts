@@ -5,6 +5,7 @@ import { WorktreeMigrationSeed } from '../../outbound/seed/worktree-migration.se
 import {
   CleanupOrphanInputSchema,
   CreateManagedWorktreeInputSchema,
+  CreateProjectWorktreeInputSchema,
   LegacyWorkspaceCleanupStatusSchema,
   ListProjectWorktreesInputSchema,
   ManagedWorktreeCleanupResultSchema,
@@ -54,6 +55,11 @@ export class WorktreeRouter {
   @Mutation({ input: CreateManagedWorktreeInputSchema, output: WorkspaceSelectionMemberSchema })
   createManagedWorktree(@Input() input: CreateManagedWorktreeInput) {
     return this.worktrees.createManagedWorktree(input);
+  }
+
+  @Mutation({ input: CreateProjectWorktreeInputSchema, output: WorkspaceSelectionMemberSchema })
+  createProjectWorktree(@Input() input: Parameters<WorktreeService['createProjectWorktree']>[0]) {
+    return this.worktrees.createProjectWorktree(input);
   }
 
   @Query({ input: QueryWorkspaceChangesInputSchema, output: WorkspaceChangesResponseSchema })

@@ -38,6 +38,13 @@ export const CreateManagedWorktreeInputSchema = z.object({
   repositoryPath: z.string().min(1),
   baseBranch: z.string().min(1),
 });
+export const CreateProjectWorktreeInputSchema = z.object({
+  projectId: UuidSchema,
+  repositoryPath: z.string().min(1),
+  baseBranch: z.string().min(1),
+  /** Optional branch name for the new worktree. When omitted, one is derived from the base branch. */
+  branchName: z.string().min(1).optional(),
+});
 export const QueryWorkspaceChangesInputSchema = z.object({
   projectId: UuidSchema,
   selection: WorkspaceSelectionSchema,

@@ -198,4 +198,67 @@ describe('WorktreeService', () => {
     expect(dirtyResult).toEqual([expect.objectContaining({ outcome: 'preserved', reason: 'dirty' })]);
     expect(await Bun.file(join(dirty.members[0].worktreePath, 'untracked.txt')).exists()).toBe(true);
   });
+
+  it('creates project-scoped worktrees from a base branch with owner-independent naming', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-project-wt-repo-'));
+    const managed = await mkdtemp(join(tmpdir(), 'lilka-project-wt-managed-'));
+    roots.push(root, managed);
+    process.env.LILKA_WORKTREE_ROOT = managed;
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const repositoryPath = (await service.defaultSelection(projectId)).members[0].repositoryPath;
+
+    const created = await service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'main', branchName: 'feature/new work' });
+    expect(created.branch).toBe('feature/new-work');
+    expect(created.managed).toBe(true);
+    expect(created.baseBranch).toBe('main');
+    const listed = await service.listProjectWorktrees(projectId);
+    expect(listed.repositories[0].worktrees.some((entry) => entry.branch === 'feature/new-work')).toBe(true);
+
+    // Derives a branch name from the base branch when none is provided.
+    await git(root, 'branch', 'release');
+    const derived = await service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'release' });
+    expect(derived.branch).toBe('release');
+
+    await service.removeManagedSelection({ version: 1, members: [created, derived] });
+  });
+
+  it('rejects invalid project worktree creation inputs', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-project-wt-invalid-'));
+    const managed = await mkdtemp(join(tmpdir(), 'lilka-project-wt-invalid-managed-'));
+    roots.push(root, managed);
+    process.env.LILKA_WORKTREE_ROOT = managed;
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const repositoryPath = (await service.defaultSelection(projectId)).members[0].repositoryPath;
+
+    await expect(service.createProjectWorktree({ projectId, repositoryPath: tmpdir(), baseBranch: 'main' })).rejects.toThrow('não pertence ao projeto');
+    await expect(service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'does-not-exist' })).rejects.toThrow('Branch-base não encontrada');
+
+    const first = await service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'main', branchName: 'dup' });
+    await expect(service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'main', branchName: 'dup' })).rejects.toThrow(
+      'já está aberta em outro worktree',
+    );
+    await service.removeManagedSelection({ version: 1, members: [first] });
+  });
 });

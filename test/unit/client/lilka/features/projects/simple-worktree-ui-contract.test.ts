@@ -91,9 +91,10 @@ describe('simple worktree UI contract', () => {
     const documentViewer = read('src/client/lilka/features/code/components/organisms/DocumentViewerHost/DocumentViewerHost.tsx');
     const explorer = read('src/client/lilka/features/code/components/organisms/CodeExplorer/CodeExplorer.tsx');
     const fileActions = read('src/client/lilka/features/workspace-files/hooks/useWorkspaceFileActions.ts');
+    const switcher = read('src/client/lilka/features/projects/components/CoworkWorkspaceSwitcher/CoworkWorkspaceSwitcher.tsx');
     expect(editor).toContain('pendingWrites');
     expect(editor).toContain('beginWrite');
-    expect(cowork).toContain('disabled={isWriting || setWorkspace.isPending}');
+    expect(switcher).toContain('disabled={isWriting || setWorkspace.isPending}');
     expect(cowork).toContain('workspaceSidebarHeader={<CoworkWorkspaceSwitcher');
     expect(cowork.indexOf('workspaceSidebarHeader={<CoworkWorkspaceSwitcher')).toBeGreaterThan(cowork.indexOf('<CodePageContent'));
     expect(read('src/client/lilka/features/code/components/organisms/CodeWorkspaceSidebar/CodeWorkspaceSidebar.tsx')).toContain('{header}');

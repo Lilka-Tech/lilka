@@ -53,4 +53,11 @@ export type CreateManagedWorktreeInput = {
   baseBranch: string;
 };
 
+export type CreateProjectWorktreeInput = {
+  projectId: string;
+  repositoryPath: string;
+  baseBranch: string;
+  branchName?: string;
+};
+
 export type SetOwnerWorkspaceInput = { kind: 'conversation' | 'task'; id: string; selection: WorkspaceSelection };
