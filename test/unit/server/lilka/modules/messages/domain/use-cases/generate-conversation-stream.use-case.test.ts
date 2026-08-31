@@ -112,7 +112,6 @@ describe('GenerateConversationStreamUseCase', () => {
           return { history: activeHistory, excluded: [] };
         },
       } as any,
-      { generateAndUpdate: async () => null } as any,
       { buildContext: async () => 'remembered context' } as any,
       createModuleRef(),
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
@@ -186,7 +185,6 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ { buildContext: async () => '' } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
@@ -269,7 +267,6 @@ describe('GenerateConversationStreamUseCase', () => {
           },
         }),
       } as any,
-      /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ {
         buildContext: async () => {
           memoryContextBuildCalls++;
@@ -347,7 +344,6 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ { buildContext: async () => '' } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
@@ -415,7 +411,6 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ { buildContext: async () => '' } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
@@ -484,7 +479,6 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* prepareConversationContext */ { execute: async () => ({ history: [], excluded: [] }) } as any,
-      /* conversationTitleService */ { generateAndUpdate: async () => null } as any,
       /* memoryContext */ { buildContext: async () => '' } as any,
       /* moduleRef */ createModuleRef(),
       /* capabilityResolver */ { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,

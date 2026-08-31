@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { jsonSchema, type ToolSet, tool } from 'ai';
+import type { ToolSet } from 'ai';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { UUID } from '@/server/shared/types/uuid';
 import { MemoryExtractionContextContract } from '../../domain/contracts/memory-extraction-context.contract';
 import {
@@ -24,11 +25,13 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
     private readonly memoryRepository: MemoryRepository,
   ) {}
 
-  build(input: MemoryExtractionToolSetInput): { tools: ToolSet; changes: MemoryExtractionChange[] } {
+  async build(input: MemoryExtractionToolSetInput): Promise<{ tools: ToolSet; changes: MemoryExtractionChange[] }> {
+    const { jsonSchema, tool } = await loadAiRuntime();
     const changes: MemoryExtractionChange[] = [];
     const source = `memory-manager.conversation.${input.conversationId}`;
     const activeScopes = new Map(input.scopes.map((scope) => [this.scopeKey(scope.scopeType, scope.scopeId ?? null), scope]));
-    const projectScope = input.scopes.find((scope) => scope.scopeType === MemoryScopeType.PROJECT && scope.scopeId === input.projectId);
+    if (input.scopes.length !== 1) throw new Error('Memory extraction tools require exactly one isolated scope');
+    const exactScope = input.scopes[0];
 
     const tools: ToolSet = {
       // biome-ignore lint/style/useNamingConvention: LLM tool name
@@ -45,7 +48,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       query_memories: tool({
-        description: 'Query existing memories for the active project before creating duplicates.',
+        description: "Query existing memories for this extraction's single isolated scope before creating duplicates.",
         inputSchema: jsonSchema<{ scopeType?: MemoryScopeType; scopeId?: string | null; search?: string; active?: boolean; take?: number }>({
           type: 'object',
           properties: {
@@ -57,7 +60,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
           },
         }),
         execute: async ({ scopeType, scopeId, search, active, take }) => {
-          const requestedScope = this.requireProjectScope(projectScope, scopeType, scopeId);
+          const requestedScope = this.requireExactScope(exactScope, scopeType, scopeId);
           return this.context.queryMemories({
             scopeType: requestedScope.scopeType,
             scopeId: requestedScope.scopeId as UUID,
@@ -69,7 +72,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       create_memory: tool({
-        description: 'Create a granular memory entry for the active project.',
+        description: "Create a granular memory entry in this extraction's single isolated scope.",
         inputSchema: jsonSchema<{
           title: string;
           content: string;
@@ -88,7 +91,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
           required: ['title', 'content', 'scopeType'],
         }),
         execute: async (data) => {
-          const scope = this.requireProjectScope(projectScope, data.scopeType, data.scopeId);
+          const scope = this.requireExactScope(exactScope, data.scopeType, data.scopeId);
           const memory = await this.upsertConversationMemory(
             {
               ...data,
@@ -109,7 +112,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       create_contextual_memories: tool({
-        description: 'Create one or more granular memories for the active project in one audited operation.',
+        description: "Create one or more granular memories in this extraction's single isolated scope.",
         inputSchema: jsonSchema<{
           memories: Array<{
             scopeType: MemoryScopeType;
@@ -126,7 +129,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
               items: {
                 type: 'object',
                 properties: {
-                  scopeType: { type: 'string', enum: [MemoryScopeType.PROJECT] },
+                  scopeType: { type: 'string', enum: [exactScope.scopeType] },
                   scopeId: { type: ['string', 'null'] },
                   title: { type: 'string' },
                   content: { type: 'string' },
@@ -141,7 +144,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
         execute: async ({ memories }) => {
           const created: Array<{ id: UUID; title: string; scopeType: MemoryScopeType; scopeId: UUID | null }> = [];
           for (const item of memories) {
-            const scope = this.requireProjectScope(projectScope, item.scopeType, item.scopeId);
+            const scope = this.requireExactScope(exactScope, item.scopeType, item.scopeId);
             const scopeId = scope.scopeId as UUID;
             const memory = await this.upsertConversationMemory(
               {
@@ -205,7 +208,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       query_memory_profiles: tool({
-        description: 'Query the principal memory profile injected for the active project.',
+        description: "Query the principal memory profile for this extraction's single isolated scope.",
         inputSchema: jsonSchema<{ scopeType?: MemoryScopeType; scopeId?: string | null }>({
           type: 'object',
           properties: {
@@ -214,17 +217,17 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
           },
         }),
         execute: async ({ scopeType, scopeId }) => {
-          const scope = this.requireProjectScope(projectScope, scopeType, scopeId);
+          const scope = this.requireExactScope(exactScope, scopeType, scopeId);
           return this.context.queryProfiles({ scopeType: scope.scopeType, scopeId: scope.scopeId as UUID });
         },
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
       update_memory_profile: tool({
-        description: 'Create or replace the principal memory profile for the active project.',
+        description: "Create or replace the principal memory profile for this extraction's single isolated scope.",
         inputSchema: jsonSchema<{ scopeType: MemoryScopeType; scopeId?: string | null; content: string; active?: boolean }>({
           type: 'object',
           properties: {
-            scopeType: { type: 'string', enum: [MemoryScopeType.PROJECT] },
+            scopeType: { type: 'string', enum: [exactScope.scopeType] },
             scopeId: { type: ['string', 'null'] },
             content: { type: 'string' },
             active: { type: 'boolean' },
@@ -232,7 +235,7 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
           required: ['scopeType', 'content'],
         }),
         execute: async (data) => {
-          const scope = this.requireProjectScope(projectScope, data.scopeType, data.scopeId);
+          const scope = this.requireExactScope(exactScope, data.scopeType, data.scopeId);
           const profile = await this.upsertMemoryProfileUseCase.execute({
             ...data,
             scopeType: scope.scopeType,
@@ -266,21 +269,21 @@ export class MemoryExtractionToolSetAdapter implements MemoryExtractionToolSetCo
     return `${scopeType}:${scopeId ?? ''}`;
   }
 
-  private requireProjectScope(
-    projectScope: MemoryExtractionToolSetInput['scopes'][number] | undefined,
+  private requireExactScope(
+    exactScope: MemoryExtractionToolSetInput['scopes'][number] | undefined,
     requestedType?: MemoryScopeType,
     requestedId?: string | null,
   ): MemoryExtractionToolSetInput['scopes'][number] {
-    if (!projectScope) throw new Error('Project memory extraction requires an active project scope');
-    if (requestedType && requestedType !== MemoryScopeType.PROJECT) throw new Error('Memory Manager may write only project-scoped memory');
-    if (requestedId && requestedId !== projectScope.scopeId) throw new Error('Memory Manager may access only the active project scope');
-    return projectScope;
+    if (!exactScope?.scopeId) throw new Error('Memory extraction requires an exact non-global scope');
+    if (requestedType && requestedType !== exactScope.scopeType) throw new Error('Memory Manager may write only its isolated extraction scope');
+    if (requestedId && requestedId !== exactScope.scopeId) throw new Error('Memory Manager may access only its isolated extraction scope');
+    return exactScope;
   }
 
   private async requireOwnedMemory(id: UUID, activeScopes: Map<string, MemoryExtractionToolSetInput['scopes'][number]>): Promise<void> {
     const memory = await this.memoryRepository.findMemoryById(id);
     if (!memory || !activeScopes.has(this.scopeKey(memory.scopeType, memory.scopeId ?? null))) {
-      throw new Error('Memory Manager may mutate only memory from the active project scope');
+      throw new Error('Memory Manager may mutate only memory from its isolated extraction scope');
     }
   }
 

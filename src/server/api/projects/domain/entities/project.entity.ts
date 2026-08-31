@@ -3,6 +3,8 @@ import { UserEntity } from '../../../users/domain/entities/user.entity';
 
 @Entity('api_project')
 export class ProjectEntity {
+  membershipRole?: 'owner' | 'admin' | 'editor' | 'viewer';
+
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 

@@ -5,4 +5,5 @@ export abstract class UserRepository {
   abstract findById(id: string): Promise<UserEntity | null>;
   abstract create(data: Partial<UserEntity>): UserEntity;
   abstract save(user: UserEntity): Promise<UserEntity>;
+  abstract updateMemoryIfRevision(id: string, expectedRevision: number, snapshot: Record<string, unknown>): Promise<boolean>;
 }

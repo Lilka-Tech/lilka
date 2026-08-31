@@ -72,7 +72,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const key = this.buildKey(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
     const useRtk = await this.resolveProjectRtkPreference(input.projectId);
-    const fingerprint = this.buildFingerprint(agent, useRtk);
+    const fingerprint = await this.buildFingerprint(agent, useRtk);
 
     const existingId = this.keyIndex.get(key);
     if (existingId) {
@@ -223,17 +223,41 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return `${input.projectId}:${input.conversationId}:${input.agentId}`;
   }
 
-  private buildFingerprint(agent: AgentEntity, useRtk = false): string {
+  private async buildFingerprint(agent: AgentEntity, useRtk = false): Promise<string> {
     const provider = this.resolvePrimaryProvider(agent);
+    const pluginDigests = await this.resolvePluginDigests(agent);
     return createHash('sha256')
       .update(
         JSON.stringify({
           provider: provider ? { command: provider.command, args: provider.args, envData: provider.envData } : null,
           acpOptions: agent.acpOptions ?? {},
+          pluginDigests,
           useRtk,
         }),
       )
       .digest('hex');
+  }
+
+  private async resolvePluginDigests(agent: AgentEntity): Promise<string[]> {
+    if (!this.moduleRef) return [];
+    const capabilityIds = (agent.toolCallPermissions ?? []).flatMap((permission) => {
+      if (permission.kind === ToolCallPermissionKind.MCP && permission.mcp?.originCapabilityId) return [permission.mcp.originCapabilityId];
+      if (permission.kind === ToolCallPermissionKind.SKILL && permission.skill?.originCapabilityId) return [permission.skill.originCapabilityId];
+      return [];
+    });
+    if (!capabilityIds.length) return [];
+    try {
+      const { DataSource } = await import('typeorm');
+      const dataSource = this.moduleRef.get(DataSource, { strict: false });
+      const placeholders = capabilityIds.map(() => '?').join(',');
+      const rows = (await dataSource.query(
+        `SELECT DISTINCT version.digest AS digest FROM native_plugin_component component JOIN native_plugin_version version ON version.id = component.versionId WHERE component.id IN (${placeholders}) ORDER BY version.digest`,
+        capabilityIds,
+      )) as Array<{ digest: string }>;
+      return rows.map((row) => row.digest);
+    } catch {
+      return [];
+    }
   }
 
   private async resolveProjectRtkPreference(projectId: UUID): Promise<boolean> {

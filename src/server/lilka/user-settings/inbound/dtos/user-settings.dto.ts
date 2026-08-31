@@ -18,6 +18,8 @@ export const UpdateUserSettingsSchema = z.object({
   taskTitleRegenerateEvery: z.number().int().min(2).max(100).nullable().optional(),
 });
 
+export const SyncActiveAccountSchema = z.object({ userId: z.uuid().nullable() });
+
 export const AddModelPreferenceSchema = z.object({
   settingsId: z.uuid(),
   purpose: z.enum(ModelPurpose),
@@ -34,6 +36,7 @@ export const QueryModelPreferencesSchema = z.uuid();
 
 export const UserSettingsResponseSchema = z.object({
   id: z.uuid(),
+  activeAccountId: z.uuid().nullable(),
   defaultTemperature: z.number().nullable(),
   defaultTopP: z.number().nullable(),
   defaultPresencePenalty: z.number().nullable(),
@@ -75,6 +78,7 @@ export const SaveRemotePreferencesSchema = z.object({
 });
 
 export type UpdateUserSettingsInput = z.infer<typeof UpdateUserSettingsSchema>;
+export type SyncActiveAccountInput = z.infer<typeof SyncActiveAccountSchema>;
 export type SaveRemotePreferencesInput = z.infer<typeof SaveRemotePreferencesSchema>;
 export type AddModelPreferenceInput = z.infer<typeof AddModelPreferenceSchema>;
 export type RemoveModelPreferenceInput = z.infer<typeof RemoveModelPreferenceSchema>;
@@ -84,6 +88,7 @@ export type ModelPreferenceResponse = z.infer<typeof ModelPreferenceResponseSche
 export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettingsResponse {
   return {
     id: entity.id,
+    activeAccountId: entity.activeAccountId ?? null,
     defaultTemperature: entity.defaultTemperature ?? null,
     defaultTopP: entity.defaultTopP ?? null,
     defaultPresencePenalty: entity.defaultPresencePenalty ?? null,

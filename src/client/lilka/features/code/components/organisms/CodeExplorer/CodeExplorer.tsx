@@ -307,7 +307,7 @@ const CODE_GIT_REFRESH_EVENT = 'lilka:code:refresh-git';
 
 export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPaths }: CodeExplorerProps) {
   const { projectRoot, configuredProjectRoot, workspaceBoundaryRoot, projectRootStatus } = useProject();
-  const { openFile, closeFile, openFiles, activeFilePath } = useEditor();
+  const { openFile, closeFile, openFiles, activeFilePath, beginWrite } = useEditor();
   const { preferences, updatePreferences } = useWorkspacePreferences();
   const [pendingHiddenPatterns, setPendingHiddenPatterns] = useState<string[]>([]);
   const [contextMenu, setContextMenu] = useState<{ node: FileNode | null; x: number; y: number } | null>(null);
@@ -410,6 +410,7 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
 
   const fileActions = useWorkspaceFileActions({
     projectRoot: workspaceBoundaryRoot,
+    beginWrite,
     onActionSettled: () => {
       setContextMenu(null);
       void refreshTree();
@@ -658,10 +659,15 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
           const path = joinWorkspacePath(createTarget.directory, name);
           const isFolder = createTarget.kind === 'folder';
           const run = async () => {
-            if (isFolder) {
-              await trpcClient.filesystemRouter.createDirectory.mutate({ path, projectRoot: workspaceBoundaryRoot });
-            } else {
-              await trpcClient.filesystemRouter.writeFile.mutate({ path, content: '', projectRoot: workspaceBoundaryRoot });
+            const endWrite = beginWrite();
+            try {
+              if (isFolder) {
+                await trpcClient.filesystemRouter.createDirectory.mutate({ path, projectRoot: workspaceBoundaryRoot });
+              } else {
+                await trpcClient.filesystemRouter.writeFile.mutate({ path, content: '', projectRoot: workspaceBoundaryRoot });
+              }
+            } finally {
+              endWrite();
             }
           };
           void run()

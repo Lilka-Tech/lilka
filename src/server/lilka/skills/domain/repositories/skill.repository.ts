@@ -12,7 +12,7 @@ export abstract class SkillRepository {
   abstract findByIds(ids: string[]): Promise<SkillWithFiles[]>;
   abstract findByOriginProjectId(projectId: string): Promise<SkillWithFiles[]>;
   abstract findByName(name: string): Promise<SkillWithFiles | null>;
-  abstract create(data: z.infer<typeof SkillDto.CreateInput>): Promise<SkillEntity>;
+  abstract create(data: z.infer<typeof SkillDto.CreateInput> & { originProjectId?: string | null; originCapabilityId?: string | null }): Promise<SkillEntity>;
   abstract update(data: SkillUpdateData): Promise<SkillWithFiles | null>;
   abstract delete(id: string): Promise<DeleteResult>;
   abstract findByIdWithGroup(id: string): Promise<SkillEntity | null>;

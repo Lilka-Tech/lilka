@@ -33,7 +33,7 @@ const config = defineConfig({
     port: 5173,
     proxy: {
       '/trpc': {
-        target: 'http://localhost:3000',
+        target: 'http://127.0.0.1:3000',
         changeOrigin: true,
         timeout: 0,
         proxyTimeout: 0,
@@ -47,15 +47,15 @@ const config = defineConfig({
         },
       },
       '/api/recordings': {
-        target: 'http://localhost:3000',
+        target: 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
       '/api/workspace-asset': {
-        target: 'http://localhost:3000',
+        target: 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
       '/api/trpc': {
-        target: 'http://localhost:3001',
+        target: 'http://127.0.0.1:3001',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

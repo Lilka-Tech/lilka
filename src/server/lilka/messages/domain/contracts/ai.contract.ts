@@ -65,12 +65,4 @@ export abstract class AiContract {
       activeTools?: string[];
     };
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;
-
-  abstract generateConversationTitle(data: {
-    agent: AgentEntity;
-    userSettings: UserSettingsEntity;
-    model: ModelEntity;
-    userPrompt: string;
-    abortSignal?: AbortSignal;
-  }): Promise<string>;
 }

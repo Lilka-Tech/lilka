@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import Ajv from 'ajv';
+import type Ajv from 'ajv';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
+import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-tool-client.contract';
@@ -12,6 +13,9 @@ import { WorkspaceToolDispatcher } from './workspace-tool-dispatcher.service';
 
 export type { ToolSearchResult as SearchResult } from '../types/tool.types';
 
+type AjvConstructor = new (options?: import('ajv').Options) => Ajv;
+const loadAjv = lazyModule(async () => (await import('ajv')).default as unknown as AjvConstructor);
+
 export type ToolDiscoveryExecuteContext = {
   attachedSkills?: AttachedSkillMetadata[];
   subagentDiscovery?: SubagentDiscoveryContext;
@@ -19,7 +23,7 @@ export type ToolDiscoveryExecuteContext = {
 
 @Injectable()
 export class ToolDiscoveryService {
-  private readonly ajv = new Ajv({ allErrors: true, strict: false, validateFormats: false });
+  private ajv?: Ajv;
   private readonly validatorCache = new Map<string, import('ajv').ValidateFunction>();
   private readonly skillAccessToolNames = ['search_skills', 'read_skill', 'execute_skill_script'];
 
@@ -142,7 +146,7 @@ export class ToolDiscoveryService {
       return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
     }
 
-    const validation = this.validate(tool.parametersSchema, args);
+    const validation = await this.validate(tool.parametersSchema, args);
     if (!validation.valid) {
       this.logger.debug(`completed`);
       return { error: `Validation error: ${validation.message}` };
@@ -203,7 +207,7 @@ export class ToolDiscoveryService {
       return { error: `Permission denied for MCP tool "${tool.name}"` };
     }
 
-    const validation = this.validate(tool.parametersSchema, args);
+    const validation = await this.validate(tool.parametersSchema, args);
     if (!validation.valid) {
       this.logger.debug(`completed`);
       return { error: `Validation error: ${validation.message}` };
@@ -242,14 +246,15 @@ export class ToolDiscoveryService {
     return ref.trim().toLowerCase();
   }
 
-  private validate(schema: ToolParametersSchema, args: Record<string, unknown>): { valid: boolean; message?: string } {
+  private async validate(schema: ToolParametersSchema, args: Record<string, unknown>): Promise<{ valid: boolean; message?: string }> {
     if (!schema || !schema.properties) {
       return { valid: true };
     }
     const cacheKey = JSON.stringify(schema);
     let validate = this.validatorCache.get(cacheKey);
     if (!validate) {
-      validate = this.ajv.compile(schema);
+      const ajv = this.ajv ?? (this.ajv = new (await loadAjv())({ allErrors: true, strict: false, validateFormats: false }));
+      validate = ajv.compile(schema);
       this.validatorCache.set(cacheKey, validate);
     }
     const valid = validate(args);

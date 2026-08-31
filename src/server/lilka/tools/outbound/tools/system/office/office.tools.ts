@@ -43,7 +43,7 @@ export class OfficeToolsProvider {
         async execute({ path, sheet }) {
           const validatedPath = await fileValidator.validatePath(String(path));
           const buffer = await readFile(validatedPath);
-          const data = office.readSpreadsheet(buffer);
+          const data = await office.readSpreadsheet(buffer);
           const selected = sheet ? data.sheets.filter((s) => s.name === sheet) : data.sheets;
           if (sheet && selected.length === 0) {
             return { error: `Sheet "${sheet}" not found. Available: ${data.sheets.map((s) => s.name).join(', ')}` };
@@ -82,7 +82,7 @@ export class OfficeToolsProvider {
           const validatedPath = await fileValidator.validateWritablePath(String(path));
           const data = toSpreadsheetData(sheets);
           const bookType = extname(validatedPath).toLowerCase() === '.csv' ? 'csv' : 'xlsx';
-          const buffer = office.writeSpreadsheet(data, bookType);
+          const buffer = await office.writeSpreadsheet(data, bookType);
           await writeFile(validatedPath, buffer);
           return `Wrote spreadsheet ${path} (${data.sheets.length} sheet(s)).`;
         },
@@ -117,7 +117,7 @@ export class OfficeToolsProvider {
         async execute({ path, sheet, cells }) {
           const validatedPath = await fileValidator.validateWritablePath(String(path));
           const buffer = await readFile(validatedPath);
-          const data = office.readSpreadsheet(buffer);
+          const data = await office.readSpreadsheet(buffer);
           if (data.sheets.length === 0) {
             return { error: 'The spreadsheet has no sheets to edit.' };
           }
@@ -132,7 +132,7 @@ export class OfficeToolsProvider {
             row[cell.col] = cell.value;
           }
           const bookType = extname(validatedPath).toLowerCase() === '.csv' ? 'csv' : 'xlsx';
-          await writeFile(validatedPath, office.writeSpreadsheet(data, bookType));
+          await writeFile(validatedPath, await office.writeSpreadsheet(data, bookType));
           return `Updated ${asCellEdits(cells).length} cell(s) in ${path}.`;
         },
       },

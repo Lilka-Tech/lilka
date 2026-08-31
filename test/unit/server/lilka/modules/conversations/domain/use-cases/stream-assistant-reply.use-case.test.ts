@@ -11,14 +11,6 @@ function createStreamCollector() {
   return new AssistantStreamCollectorService();
 }
 
-function createHistoryWindow() {
-  return { bound: ({ history }: any) => history } as any;
-}
-
-function createTitleGenerator() {
-  return { generateAndUpdate: async () => null } as any;
-}
-
 function createMemoryContext() {
   return { buildContext: async () => '' } as any;
 }
@@ -69,9 +61,7 @@ describe('GenerateConversationStreamUseCase', () => {
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
-      createHistoryWindow(),
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
-      createTitleGenerator(),
       createMemoryContext(),
       createModuleRef(),
       createCapabilityResolver(),
@@ -122,9 +112,7 @@ describe('GenerateConversationStreamUseCase', () => {
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
-      createHistoryWindow(),
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
-      createTitleGenerator(),
       createMemoryContext(),
       createModuleRef(),
       createCapabilityResolver(),
@@ -174,9 +162,7 @@ describe('GenerateConversationStreamUseCase', () => {
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
-      createHistoryWindow(),
       { execute: async (opts: any) => ({ history: opts.history ?? [], excluded: [] }) } as any,
-      createTitleGenerator(),
       createMemoryContext(),
       createModuleRef(),
       createCapabilityResolver(),

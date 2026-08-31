@@ -5,6 +5,10 @@ export class UserSettingsEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  /** Authenticated Lilka account currently owning private desktop state. */
+  @Column({ type: 'varchar', nullable: true })
+  activeAccountId?: string | null;
+
   @Column({ type: 'float', default: 0.7 })
   defaultTemperature!: number;
 

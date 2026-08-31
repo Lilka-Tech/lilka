@@ -6,10 +6,8 @@ import type { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
-import { type GitWorkspaceInspection, GitWorkspaceKind, inspectGitWorkspace, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
-import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import { StepPreparationService } from '../services/step-preparation.service';
 import type { CreateTaskInput } from '../types/task.types';
@@ -47,14 +45,21 @@ export class CreateTaskUseCase {
 
       const enriched = await this.enrichCreatePayload(data);
 
+      const workspaceRequest =
+        enriched.workspace ??
+        (enriched.newWorktreeBaseBranches
+          ? { mode: 'isolated' as const, baseBranches: enriched.newWorktreeBaseBranches }
+          : enriched.useWorktree
+            ? { mode: 'isolated' as const, baseBranches: enriched.worktreeBaseBranch ? { '*': enriched.worktreeBaseBranch } : undefined }
+            : undefined);
       let provisionedSelection = enriched.workspaceSelection ?? null;
-      const taskId = enriched.newWorktreeBaseBranches ? randomUUID() : undefined;
-      if (enriched.newWorktreeBaseBranches && enriched.projectId && taskId) {
-        provisionedSelection = await this.worktrees.createManagedSelection({
+      const taskId = workspaceRequest && enriched.projectId ? randomUUID() : undefined;
+      if (workspaceRequest && enriched.projectId && taskId) {
+        provisionedSelection = await this.worktrees.resolveRequest({
           projectId: enriched.projectId,
           ownerKind: 'task',
           ownerId: taskId,
-          baseBranches: enriched.newWorktreeBaseBranches,
+          request: workspaceRequest,
           fallback: enriched.workspaceSelection,
         });
       }
@@ -69,11 +74,11 @@ export class CreateTaskUseCase {
       try {
         task = await this.taskRepository.create(payload);
       } catch (error) {
-        if (taskId && provisionedSelection) await this.worktrees.removeManagedSelection(provisionedSelection);
+        if (taskId && workspaceRequest?.mode === 'isolated' && provisionedSelection) await this.worktrees.removeManagedSelection(provisionedSelection);
         throw error;
       }
       if (!task) {
-        if (taskId && provisionedSelection) await this.worktrees.removeManagedSelection(provisionedSelection);
+        if (taskId && workspaceRequest?.mode === 'isolated' && provisionedSelection) await this.worktrees.removeManagedSelection(provisionedSelection);
         this.logger.warn(`error=Failed to create task`);
         this.logger.debug(`completed`);
         return task;
@@ -110,56 +115,14 @@ export class CreateTaskUseCase {
     const parentTask = parentTaskId ? await this.taskRepository.findById(parentTaskId) : null;
     if (!next.projectId && parentTask?.projectId) next.projectId = parentTask.projectId;
     if (!next.workspaceSelection && parentTask?.workspaceSelection) next.workspaceSelection = parentTask.workspaceSelection;
-    if (!next.workspaceSelection && next.projectId && !next.newWorktreeBaseBranches)
-      next.workspaceSelection = await this.worktrees.defaultSelection(next.projectId);
+    if (!next.workspaceSelection && next.projectId && !next.workspace && !next.newWorktreeBaseBranches)
+      next.workspaceSelection = await this.worktrees.currentSelection(next.projectId);
     const project = next.projectId ? await this.projects.findOne({ where: { id: next.projectId } }) : null;
-    const projectIsHome = isHomeProjectPath(project?.localFolderPath);
-    const projectHasLocalWorkspace = Boolean(project?.localFolderPath && !projectIsHome);
-    let projectWorkspace: GitWorkspaceInspection | null = null;
-    if (projectHasLocalWorkspace && project?.localFolderPath) {
-      try {
-        projectWorkspace = await inspectGitWorkspace(project.localFolderPath, { fresh: true });
-      } catch {
-        // Preserve legacy behavior for temporarily unavailable paths. Execution
-        // will still report the authoritative filesystem/Git failure.
-      }
-    }
-    const projectSupportsWorktree =
-      (projectWorkspace?.kind === GitWorkspaceKind.SingleRepository && projectWorkspace.repositories[0] === projectWorkspace.root) ||
-      projectWorkspace?.kind === GitWorkspaceKind.RepositoryContainer;
-    if (projectHasLocalWorkspace && !next.context?.currentPath) {
+    if (project?.localFolderPath && !next.context?.currentPath) {
       next.context = { ...(next.context ?? {}), currentPath: project?.localFolderPath ?? undefined };
     }
-    // Isolation is a server-owned project policy. Legacy persisted tasks may
-    // still carry false, but new tasks in non-default projects always opt in.
-    const shouldUseWorktree =
-      !projectIsHome && (projectSupportsWorktree || (!projectWorkspace && projectHasLocalWorkspace) || parentTask?.useWorktree || data.useWorktree === true);
-    if (shouldUseWorktree) {
-      next.useWorktree = true;
-      next.workspaceStrategy = next.workspaceStrategy ?? data.workspaceStrategy ?? (parentTask ? WorkspaceStrategy.INHERIT : WorkspaceStrategy.NEW);
-      if (parentTask) {
-        next.workspaceStrategy = WorkspaceStrategy.INHERIT;
-        next.worktreeBaseBranch = next.worktreeBaseBranch ?? parentTask.worktreeBaseBranch ?? undefined;
-        if (!next.context?.currentPath && parentTask.context?.currentPath) {
-          next.context = { ...(next.context ?? {}), currentPath: parentTask.context.currentPath };
-        }
-      }
-    } else if (projectIsHome) {
-      next.useWorktree = false;
-    }
-
-    if (data.type !== TaskType.AGENCY || !data.agencyId || !data.useWorktree) return next;
-
-    const siblings = await this.taskRepository.findByAgencyId(data.agencyId);
-    const worktreeTemplate =
-      (data.dependsOnTaskId ? siblings.find((task) => task.id === data.dependsOnTaskId) : undefined) ??
-      siblings.find((task) => task.useWorktree && task.context?.currentPath);
-
-    if (worktreeTemplate) {
-      next.worktreeBaseBranch = next.worktreeBaseBranch ?? worktreeTemplate.worktreeBaseBranch ?? undefined;
-      if (!next.context?.currentPath && worktreeTemplate.context?.currentPath) {
-        next.context = { ...(next.context ?? {}), currentPath: worktreeTemplate.context.currentPath };
-      }
+    if (parentTask?.context?.currentPath && !next.context?.currentPath) {
+      next.context = { ...(next.context ?? {}), currentPath: parentTask.context.currentPath };
     }
 
     return next;

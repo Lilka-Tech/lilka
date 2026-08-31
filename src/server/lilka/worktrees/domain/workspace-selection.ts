@@ -7,11 +7,37 @@ export type WorkspaceSelectionMember = {
   branch: string;
   detached: boolean;
   managed: boolean;
+  /** Branch/ref used when Lilka provisioned this managed worktree. */
+  baseBranch?: string;
+  /** Immutable creation point used by safe cleanup. Missing on legacy rows. */
+  baseSha?: string;
+  createdAt?: string;
 };
 
 export type WorkspaceSelection = {
   version: 1;
   members: WorkspaceSelectionMember[];
+};
+
+export type WorkspaceRequest = { mode: 'current' } | { mode: 'isolated'; baseBranches?: Record<string, string> };
+
+export type WorkspaceExecutionSnapshot = {
+  version: 1;
+  members: Array<{
+    repositoryPath: string;
+    worktreePath: string;
+    branch: string;
+    baseSha: string;
+    headSha: string;
+  }>;
+};
+
+export type ManagedWorktreeCleanupResult = {
+  repositoryPath: string;
+  worktreePath: string;
+  branch: string;
+  outcome: 'removed' | 'preserved';
+  reason?: 'dirty' | 'conflicted' | 'locked' | 'unpublished' | 'legacy' | 'unavailable' | 'outside-managed-root';
 };
 
 export type WorktreeDescriptor = WorkspaceSelectionMember & {

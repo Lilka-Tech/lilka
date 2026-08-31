@@ -12,6 +12,8 @@ import {
   RemoveModelPreferenceSchema,
   type SaveRemotePreferencesInput,
   SaveRemotePreferencesSchema,
+  type SyncActiveAccountInput,
+  SyncActiveAccountSchema,
   toModelPreferenceListResponse,
   toModelPreferenceResponse,
   toUserSettingsResponse,
@@ -115,5 +117,12 @@ export class UserSettingsRouter {
     const updated = await this.updateUserSettingsUseCase.execute(payload);
 
     return toUserSettingsResponse(updated ?? settings);
+  }
+
+  @Mutation({ input: SyncActiveAccountSchema, output: UserSettingsResponseSchema })
+  async syncActiveAccount(@Input() data: SyncActiveAccountInput) {
+    const settings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
+    await this.updateUserSettingsUseCase.execute({ id: settings.id, activeAccountId: data.userId });
+    return toUserSettingsResponse({ ...settings, activeAccountId: data.userId });
   }
 }

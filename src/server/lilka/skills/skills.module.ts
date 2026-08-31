@@ -48,7 +48,6 @@ import { SkillsShCatalogSourceAdapter } from './outbound/adapters/catalog/skills
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
 import { SkillRepositoryAdapter } from './outbound/adapters/skill.repository.adapter';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
-import { SkillDirectoryScanner } from './outbound/adapters/skill-directory.scanner';
 import { SkillFileRepositoryAdapter } from './outbound/adapters/skill-file.repository.adapter';
 import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.adapter';
 import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.parser';
@@ -72,7 +71,6 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
     SkillScriptService,
     SkillValidatorService,
     SkillFrontmatterParser,
-    SkillDirectoryScanner,
     SkillsRegistry,
     SkillBashAdapter,
     QuerySkillsUseCase,
@@ -104,10 +102,7 @@ import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
     CoreSkillsSeed,
     {
       provide: SKILL_CATALOG_SOURCE,
-      useFactory: (
-        installed: InstalledSkillCatalogSourceAdapter,
-        marketplace: LilkaMarketplaceCatalogSourceAdapter,
-      ) => [installed, marketplace],
+      useFactory: (installed: InstalledSkillCatalogSourceAdapter, marketplace: LilkaMarketplaceCatalogSourceAdapter) => [installed, marketplace],
       inject: [InstalledSkillCatalogSourceAdapter, LilkaMarketplaceCatalogSourceAdapter],
     },
     {

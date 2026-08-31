@@ -189,6 +189,8 @@ export function ResourceExplorer({
 
 const itemStyle: CSSProperties = {
   width: '100%',
+  minWidth: 0,
+  boxSizing: 'border-box',
   border: '1px solid transparent',
   borderRadius: 8,
   padding: '10px 12px',

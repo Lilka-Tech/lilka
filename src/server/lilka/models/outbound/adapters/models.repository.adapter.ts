@@ -78,6 +78,9 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
       contextWindow: data.contextWindow,
       pricePerMTokensIn: data.pricePerMTokensIn,
       pricePerMTokensOut: data.pricePerMTokensOut,
+      inputModalities: data.inputModalities,
+      outputModalities: data.outputModalities,
+      openRouterId: data.openRouterId,
     });
 
     const result = await this.repo.save(model);

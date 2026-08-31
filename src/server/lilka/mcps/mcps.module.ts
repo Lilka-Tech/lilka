@@ -5,6 +5,7 @@ import { McpEntity } from './domain/entities/mcp.entity';
 import { McpRepository } from './domain/repositories/mcp.repository';
 import { McpToolRepository } from './domain/repositories/mcp-tool.repository';
 import { McpSecurityPolicyService } from './domain/services/mcp-security-policy.service';
+import { PluginMcpSecretResolverService } from './domain/services/plugin-mcp-secret-resolver.service';
 import { ConnectMcpUseCase } from './domain/use-cases/connect-mcp.use-case';
 import { CreateMcpUseCase } from './domain/use-cases/create-mcp.use-case';
 import { DeleteMcpUseCase } from './domain/use-cases/delete-mcp.use-case';
@@ -25,6 +26,7 @@ import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter
     { provide: McpRepository, useClass: McpRepositoryAdapter },
     McpToolRepository,
     McpSecurityPolicyService,
+    PluginMcpSecretResolverService,
     QueryMcpsUseCase,
     QueryMcpToolsUseCase,
     QueryMcpByIdUseCase,

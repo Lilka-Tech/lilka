@@ -24,6 +24,8 @@ export interface ChatSidebarProps {
   activeId: string | null;
   onSelect: (id: string) => void;
   onNewConversation?: () => void;
+  onNewConversationInWorktree?: () => void;
+  worktreeBasePicker?: ReactNode;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
   activeConversationMenu?: ActiveConversationMenuOptions;
   targetIdentity: TargetIdentityMap;
@@ -287,6 +289,8 @@ export function ChatSidebar({
   activeId,
   onSelect,
   onNewConversation,
+  onNewConversationInWorktree,
+  worktreeBasePicker,
   onConversationAction,
   activeConversationMenu,
   targetIdentity,
@@ -346,18 +350,142 @@ export function ChatSidebar({
         </div>
 
         {onNewConversation && (
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Icon name="Pencil" size="sm" />}
-            onClick={onNewConversation}
-            aria-label="Nova conversa"
-            style={{ width: '100%', justifyContent: 'center' }}
-          >
-            Nova conversa
-          </Button>
+          <NewConversationButton onCurrent={onNewConversation} onWorktree={onNewConversationInWorktree} worktreeBasePicker={worktreeBasePicker} />
         )}
       </div>
     </WorkspaceSidebar>
   );
 }
+
+function NewConversationButton({
+  onCurrent,
+  onWorktree,
+  worktreeBasePicker,
+}: {
+  onCurrent: () => void;
+  onWorktree?: () => void;
+  worktreeBasePicker?: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [worktreeMenuOpen, setWorktreeMenuOpen] = useState(false);
+  const canChooseWorkspace = Boolean(onWorktree && worktreeBasePicker);
+
+  if (!canChooseWorkspace) {
+    return (
+      <Button
+        variant="primary"
+        size="sm"
+        leftIcon={<Icon name="Pencil" size="sm" />}
+        onClick={onCurrent}
+        aria-label="Nova conversa"
+        style={{ width: '100%', justifyContent: 'center' }}
+      >
+        Nova conversa
+      </Button>
+    );
+  }
+
+  return (
+    <fieldset
+      aria-label="Criar nova conversa"
+      style={{ position: 'relative', minWidth: 0, margin: 0, padding: 0, border: 0 }}
+      onMouseEnter={() => setExpanded(true)}
+      onMouseLeave={() => {
+        setExpanded(false);
+        setWorktreeMenuOpen(false);
+      }}
+      onFocusCapture={() => setExpanded(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setExpanded(false);
+          setWorktreeMenuOpen(false);
+        }
+      }}
+    >
+      {!expanded ? (
+        <Button
+          variant="primary"
+          size="sm"
+          leftIcon={<Icon name="Pencil" size="sm" />}
+          onClick={onCurrent}
+          aria-label="Nova conversa"
+          style={{ width: '100%', justifyContent: 'center' }}
+        >
+          Nova conversa
+        </Button>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%' }}>
+          <button
+            type="button"
+            onClick={onCurrent}
+            aria-label="Nova conversa no workspace atual"
+            style={{ ...newConversationSegmentStyle, borderRadius: '6px 0 0 6px' }}
+          >
+            <Icon name="Folder" size="sm" />
+            Atual
+          </button>
+          <button
+            type="button"
+            onClick={() => setWorktreeMenuOpen((open) => !open)}
+            aria-label="Nova conversa em uma worktree"
+            aria-haspopup="menu"
+            aria-expanded={worktreeMenuOpen}
+            style={{
+              ...newConversationSegmentStyle,
+              borderLeft: '1px solid color-mix(in srgb, var(--lk-accent-contrast) 25%, transparent)',
+              borderRadius: '0 6px 6px 0',
+            }}
+          >
+            <Icon name="Git" size="sm" />
+            Worktree
+            <Icon name="Chev" size="sm" />
+          </button>
+        </div>
+      )}
+      {worktreeMenuOpen ? (
+        <div
+          role="menu"
+          aria-label="Selecionar base da nova worktree"
+          style={{
+            position: 'absolute',
+            left: 0,
+            width: 'min(380px, calc(100vw - 24px))',
+            bottom: 'calc(100% + 6px)',
+            zIndex: 30,
+            padding: 12,
+            border: '1px solid var(--lk-border)',
+            borderRadius: 10,
+            background: 'var(--lk-panel)',
+            boxShadow: 'var(--lk-sh-3)',
+            display: 'grid',
+            gap: 10,
+          }}
+        >
+          <div style={{ display: 'grid', gap: 2 }}>
+            <strong style={{ color: 'var(--lk-fg)', fontSize: 12.5 }}>Nova conversa isolada</strong>
+            <span style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, lineHeight: 1.35 }}>Escolha a branch usada como base da worktree.</span>
+          </div>
+          {worktreeBasePicker}
+          <Button variant="primary" size="sm" onClick={onWorktree} style={{ width: '100%', justifyContent: 'center' }}>
+            Criar em worktree
+          </Button>
+        </div>
+      ) : null}
+    </fieldset>
+  );
+}
+
+const newConversationSegmentStyle: CSSProperties = {
+  height: 32,
+  padding: '0 8px',
+  border: 0,
+  color: 'var(--lk-accent-contrast)',
+  background: 'var(--lk-accent)',
+  fontSize: 11.5,
+  fontWeight: 650,
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 5,
+};

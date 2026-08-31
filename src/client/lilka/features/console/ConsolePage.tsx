@@ -14,7 +14,9 @@ import { AppearanceView } from './views/AppearanceView';
 import { IntelligenceCatalogView } from './views/IntelligenceCatalogView';
 import { KnowledgeLabsView } from './views/KnowledgeLabsView';
 import { McpView } from './views/McpView/McpView';
+import { MemoryView } from './views/MemoryView';
 import { SkillsView } from './views/SkillsView';
+import { PluginsView } from './views/PluginsView/PluginsView';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -49,7 +51,9 @@ const emptyStateStyle: CSSProperties = {
 const CONSOLE_NAV_LABELS: Record<ConsoleNavId, string> = {
   intelligence: 'Intelligence',
   knowledge: 'Knowledge',
+  memory: 'Memory',
   skills: 'Skills',
+  plugins: 'Plugins',
   mcp: 'MCP',
   acp: 'ACP',
   appearance: 'Appearance',
@@ -62,8 +66,12 @@ function renderConsoleView(nav: ConsoleNavId): ReactNode {
       return <IntelligenceCatalogView />;
     case 'knowledge':
       return <KnowledgeLabsView />;
+    case 'memory':
+      return <MemoryView />;
     case 'skills':
       return <SkillsView />;
+    case 'plugins':
+      return <PluginsView />;
     case 'mcp':
       return <McpView />;
     case 'acp':

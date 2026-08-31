@@ -1,4 +1,4 @@
-import { createEntitySchemas } from 'typeorm-zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { AgencyBaseSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import type { UUID } from '@/server/shared/types/uuid';

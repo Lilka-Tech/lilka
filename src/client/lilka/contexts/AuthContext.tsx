@@ -9,7 +9,7 @@ import {
   saveApiAuthSession,
 } from '../features/account/api-auth-session';
 import { env } from '../lib/env';
-import { apiTrpcClient, setApiTokenGetter } from '../service';
+import { apiTrpcClient, setApiTokenGetter, trpcClient } from '../service';
 
 interface AuthContextValue {
   isAuthenticated: boolean;
@@ -35,6 +35,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<ApiSessionUser | MockUser | null>(null);
   const sessionRef = useRef(readStoredApiAuthSession());
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
+  const memoryRevisionRef = useRef(0);
+  const memorySyncPromiseRef = useRef<Promise<void> | null>(null);
 
   const isAuthEnabled = Boolean(GOOGLE_CLIENT_ID);
   const isMockAuth = !isAuthEnabled;
@@ -179,6 +181,55 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     setApiTokenGetter(getAccessToken);
   }, [getAccessToken]);
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!isAuthenticated || isMockAuth) {
+      void trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: null });
+      memoryRevisionRef.current = 0;
+      return;
+    }
+    let disposed = false;
+    const performMemorySync = async (pullFirst: boolean) => {
+      const profile = await apiTrpcClient.userRouter.getMyProfile.query();
+      await trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: profile.id });
+      if (pullFirst) {
+        const remote = await apiTrpcClient.userRouter.getMyMemory.query();
+        memoryRevisionRef.current = remote.revision;
+        if (remote.snapshot.profile || remote.snapshot.entries.length || remote.snapshot.scopeSetting) {
+          await trpcClient.memoryRouter.importUserMemory.mutate({ snapshot: remote.snapshot });
+        }
+      }
+      const local = await trpcClient.memoryRouter.exportUserMemory.query();
+      try {
+        const pushed = await apiTrpcClient.userRouter.updateMyMemory.mutate({
+          expectedRevision: memoryRevisionRef.current,
+          snapshot: local.snapshot,
+        });
+        memoryRevisionRef.current = pushed.revision;
+      } catch {
+        const latest = await apiTrpcClient.userRouter.getMyMemory.query();
+        memoryRevisionRef.current = latest.revision;
+        await trpcClient.memoryRouter.importUserMemory.mutate({ snapshot: latest.snapshot });
+      }
+    };
+    const syncMemory = (pullFirst: boolean) => {
+      if (memorySyncPromiseRef.current) return memorySyncPromiseRef.current;
+      memorySyncPromiseRef.current = performMemorySync(pullFirst).finally(() => {
+        memorySyncPromiseRef.current = null;
+      });
+      return memorySyncPromiseRef.current;
+    };
+    void syncMemory(true).catch(() => undefined);
+    const interval = window.setInterval(() => {
+      if (!disposed) void syncMemory(false).catch(() => undefined);
+    }, 30_000);
+    return () => {
+      disposed = true;
+      window.clearInterval(interval);
+      memorySyncPromiseRef.current = null;
+    };
+  }, [isAuthenticated, isLoading, isMockAuth]);
 
   const value = useMemo(
     () => ({

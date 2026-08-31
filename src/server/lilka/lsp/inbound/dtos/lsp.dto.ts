@@ -1,4 +1,4 @@
-import { createEntitySchemas } from 'typeorm-zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { LspEntity } from '../../domain/entities/lsp.entity';
 

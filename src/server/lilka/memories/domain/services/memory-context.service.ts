@@ -5,14 +5,11 @@ import { MemoryRepository, type MemoryScope } from '../repositories/memory.repos
 export type BuildMemoryContextInput = {
   userProfileId?: string | null;
   projectId?: string | null;
-  agencyId?: string | null;
-  agentId?: string | null;
-  skillId?: string | null;
   conversationId?: string | null;
   query?: string;
 };
 
-const SCOPE_PRECEDENCE: MemoryScopeType[] = [MemoryScopeType.AGENT, MemoryScopeType.AGENCY, MemoryScopeType.PROJECT, MemoryScopeType.USER];
+const SCOPE_PRECEDENCE: MemoryScopeType[] = [MemoryScopeType.PROJECT, MemoryScopeType.USER];
 
 @Injectable()
 export class MemoryContextService {
@@ -28,14 +25,7 @@ export class MemoryContextService {
         const setting = await this.repository.findScopeSetting(scope);
         const maxEntries = setting?.maxContextEntries ?? 12;
         const profile = await this.repository.findProfile(scope);
-        let memories = searchTerm ? await this.repository.queryMemories({ ...scope, active: true, query: searchTerm, take: maxEntries }) : [];
-        if (memories.length === 0) {
-          memories = await this.repository.queryMemories({
-            ...scope,
-            active: true,
-            take: Math.min(maxEntries, 8),
-          });
-        }
+        const memories = searchTerm ? await this.repository.queryMemories({ ...scope, active: true, query: searchTerm, take: maxEntries }) : [];
         return { scope, setting, profile, memories, maxEntries };
       }),
     );
@@ -48,7 +38,8 @@ export class MemoryContextService {
       if ((!profile?.active || !profile.content.trim()) && memories.length === 0) continue;
 
       activeScopeLines.push(this.formatActiveScope(scope));
-      const lines = [`### Escopo: ${scope.scopeType}${scope.scopeId ? `/${scope.scopeId}` : ''}`];
+      const visibility = scope.scopeType === MemoryScopeType.USER ? 'Privada · Usuário' : 'Compartilhada · Projeto';
+      const lines = [`### ${visibility}${scope.scopeId ? ` [${scope.scopeId}]` : ''}`];
 
       if (profile?.active && profile.content.trim()) {
         lines.push(`#### Memória principal (injetada — siga estas diretrizes)${profile.id ? ` [profile=${profile.id}; version=${profile.version ?? 1}]` : ''}`);
@@ -56,9 +47,7 @@ export class MemoryContextService {
       }
 
       if (memories.length > 0) {
-        const label = searchTerm
-          ? '#### Memórias granulares relevantes (amostra — use query_memories para buscar mais)'
-          : '#### Memórias granulares recentes (amostra — use query_memories para buscar mais)';
+        const label = '#### Memórias granulares relevantes (amostra — use query_memories para buscar mais)';
         lines.push(label);
         for (const memory of memories) {
           lines.push(`- **${memory.title}**: ${memory.content}`);
@@ -80,7 +69,8 @@ export class MemoryContextService {
       '- **Memória principal**: diretrizes consolidadas e obrigatórias para este contexto.',
       '- **Memórias granulares abaixo**: amostra recente ou relacionada ao pedido atual. Não é o arquivo completo.',
       '- **Busca adicional**: quando precisar de fatos, decisões ou correções que não aparecem abaixo, chame `query_memories` ou `search_memories` filtrando pelo escopo adequado.',
-      '- **Precedência em conflito**: agente > agência > projeto > usuário/global.',
+      '- **Separação obrigatória**: memória privada do usuário e memória compartilhada do projeto são fontes independentes; não transfira conteúdo entre elas.',
+      '- **Precedência em conflito**: regras específicas do projeto prevalecem somente dentro desse projeto; preferências privadas do usuário não se tornam regras compartilhadas.',
       '',
       '## Conteúdo por escopo',
       ...sections,
@@ -96,10 +86,8 @@ export class MemoryContextService {
 
   private toScopes(input: BuildMemoryContextInput): MemoryScope[] {
     const scopes: Array<MemoryScope | null> = [
-      { scopeType: MemoryScopeType.USER, scopeId: input.userProfileId ?? null },
+      input.userProfileId ? { scopeType: MemoryScopeType.USER, scopeId: input.userProfileId } : null,
       input.projectId ? { scopeType: MemoryScopeType.PROJECT, scopeId: input.projectId } : null,
-      input.agencyId ? { scopeType: MemoryScopeType.AGENCY, scopeId: input.agencyId } : null,
-      input.agentId ? { scopeType: MemoryScopeType.AGENT, scopeId: input.agentId } : null,
     ];
     return scopes.filter((scope): scope is MemoryScope => Boolean(scope));
   }

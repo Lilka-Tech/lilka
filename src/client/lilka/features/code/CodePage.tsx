@@ -209,6 +209,8 @@ export interface CodePageProps extends ProjectScopedPageProps {
   filesPlacement?: 'left' | 'right';
   /** Replaces the project explorer while an auxiliary right-side panel is active. */
   workspaceSidebarContent?: ReactNode;
+  /** Compact control rendered above the project explorer. */
+  workspaceSidebarHeader?: ReactNode;
 }
 
 export function CodePageProviders({ projectScope = null, children }: Pick<CodePageProps, 'projectScope'> & { children: ReactNode }) {
@@ -230,13 +232,19 @@ export function CodePageProviders({ projectScope = null, children }: Pick<CodePa
   );
 }
 
-export function CodePageContent({ projectScope = null, coworkPanel, filesPlacement = 'left', workspaceSidebarContent }: CodePageProps) {
+export function CodePageContent({ projectScope = null, coworkPanel, filesPlacement = 'left', workspaceSidebarContent, workspaceSidebarHeader }: CodePageProps) {
   return (
-    <CodePageInner projectScope={projectScope} coworkPanel={coworkPanel} filesPlacement={filesPlacement} workspaceSidebarContent={workspaceSidebarContent} />
+    <CodePageInner
+      projectScope={projectScope}
+      coworkPanel={coworkPanel}
+      filesPlacement={filesPlacement}
+      workspaceSidebarContent={workspaceSidebarContent}
+      workspaceSidebarHeader={workspaceSidebarHeader}
+    />
   );
 }
 
-function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'left', workspaceSidebarContent }: CodePageProps) {
+function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'left', workspaceSidebarContent, workspaceSidebarHeader }: CodePageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [harnessConversationId, setHarnessConversationId] = useState<string | null>(null);
   const utils = trpc.useUtils();
@@ -394,6 +402,7 @@ function CodePageInner({ projectScope = null, coworkPanel, filesPlacement = 'lef
       workspaceVersion={workspaceChange?.version ?? 0}
       changedPaths={workspaceChange?.changedPaths}
       content={workspaceSidebarContent}
+      header={workspaceSidebarHeader}
       ariaLabel={workspaceSidebarContent ? 'Alterações do projeto' : 'Arquivos do projeto'}
     />
   ) : (

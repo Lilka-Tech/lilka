@@ -4,14 +4,32 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
+import {
+  type HarnessEventV1,
+  HarnessEventV1Schema,
+  type HarnessReconciliationResult,
+  type HarnessResourceType,
+} from '@/server/shared/schemas/harness-git.schema';
 import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
-import type { HarnessReconciliationResult, HarnessResourceType } from '@/server/shared/schemas/harness-git.schema';
 import { HarnessProjectionStateEntity } from '../entities/harness-projection-state.entity';
 import { HarnessTrustDecisionEntity } from '../entities/harness-trust-decision.entity';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
 import { HarnessTrustPolicy } from './harness-trust-policy.service';
 
-const DIRECTORY_TO_TYPE: Record<string, HarnessResourceType> = { agents: 'agent', agencies: 'agency', skills: 'skill', commands: 'command', mcps: 'mcp', triggers: 'trigger', memories: 'memory', recordings: 'recording', 'browser-sessions': 'browser-session' };
+const DIRECTORY_TO_TYPE: Record<string, HarnessResourceType> = {
+  providers: 'provider',
+  models: 'model',
+  agents: 'agent',
+  agencies: 'agency',
+  skills: 'skill',
+  commands: 'command',
+  mcps: 'mcp',
+  plugins: 'plugin',
+  triggers: 'trigger',
+  memories: 'memory',
+  recordings: 'recording',
+  'browser-sessions': 'browser-session',
+};
 type Document = { path: string; type: HarnessResourceType; value: Record<string, unknown>; digest: string; approved: boolean };
 
 @Injectable()
@@ -26,12 +44,30 @@ export class HarnessReconciliationService {
     @InjectRepository(HarnessProjectionStateEntity) private readonly states: Repository<HarnessProjectionStateEntity>,
   ) {}
 
-  async inspect(projectRoot: string, projectId?: string): Promise<HarnessReconciliationResult> { return (await this.analyze(projectRoot, projectId)).result; }
+  async inspect(projectRoot: string, projectId?: string): Promise<HarnessReconciliationResult> {
+    return (await this.analyze(projectRoot, projectId)).result;
+  }
 
-  async decide(projectId: string, projectRoot: string, input: { path: string; digest: string; decision: 'trusted' | 'rejected'; reason?: string; userId?: string }): Promise<void> {
+  async decide(
+    projectId: string,
+    projectRoot: string,
+    input: { path: string; digest: string; decision: 'trusted' | 'rejected'; reason?: string; userId?: string },
+  ): Promise<void> {
     const document = (await this.analyze(projectRoot, projectId)).documents.find((item) => item.path === input.path && item.digest === input.digest);
     if (!document) throw new ConflictException('The reviewed resource changed; refresh the diff before deciding');
-    await this.decisions.upsert({ id: randomUUID(), projectId, resourcePath: input.path, resourceType: document.type, digest: input.digest, decision: input.decision, reason: input.reason ?? null, userId: input.userId ?? null }, ['projectId', 'resourcePath', 'digest']);
+    await this.decisions.upsert(
+      {
+        id: randomUUID(),
+        projectId,
+        resourcePath: input.path,
+        resourceType: document.type,
+        digest: input.digest,
+        decision: input.decision,
+        reason: input.reason ?? null,
+        userId: input.userId ?? null,
+      },
+      ['projectId', 'resourcePath', 'digest'],
+    );
   }
 
   async apply(projectId: string, projectRoot: string): Promise<HarnessReconciliationResult> {
@@ -41,8 +77,9 @@ export class HarnessReconciliationService {
     if (!approved.length) return analysis.result;
     const snapshot = await this.snapshots.execute(projectId);
     this.projectDocuments(snapshot, approved);
+    await this.projectEvents(projectRoot, snapshot);
     try {
-      await this.applySnapshot.execute(projectId, snapshot);
+      await this.applySnapshot.execute(projectId, snapshot, { reviewedHarness: true });
       await this.persistStates(projectId, approved, 'applied', null);
     } catch (error) {
       await this.persistStates(projectId, approved, 'error', error instanceof Error ? error.message : String(error));
@@ -53,14 +90,30 @@ export class HarnessReconciliationService {
 
   private async persistStates(projectId: string, documents: Document[], status: 'applied' | 'error', error: string | null): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      for (const item of documents) await manager.getRepository(HarnessProjectionStateEntity).upsert({ id: randomUUID(), projectId, resourcePath: item.path, resourceType: item.type, appliedDigest: status === 'applied' ? item.digest : null, status, lastError: error }, ['projectId', 'resourcePath']);
+      for (const item of documents)
+        await manager.getRepository(HarnessProjectionStateEntity).upsert(
+          {
+            id: randomUUID(),
+            projectId,
+            resourcePath: item.path,
+            resourceType: item.type,
+            appliedDigest: status === 'applied' ? item.digest : null,
+            status,
+            lastError: error,
+          },
+          ['projectId', 'resourcePath'],
+        );
     });
   }
 
   private async analyze(projectRoot: string, projectId?: string): Promise<{ result: HarnessReconciliationResult; documents: Document[] }> {
     const manifest = await this.filesystem.readManifest(projectRoot);
     const files = await this.filesystem.listResourceFiles(projectRoot);
-    const declared = new Set(Object.values(manifest.resources).flat().map((entry) => entry.path));
+    const declared = new Set(
+      Object.values(manifest.resources)
+        .flat()
+        .map((entry) => entry.path),
+    );
     const states = projectId ? await this.states.findBy({ projectId }) : [];
     const stateByPath = new Map(states.map((state) => [state.resourcePath, state]));
     const decisions = projectId ? await this.decisions.findBy({ projectId }) : [];
@@ -69,21 +122,36 @@ export class HarnessReconciliationService {
     const documents: Document[] = [];
     const lowerPaths = new Set<string>();
     for (const path of files) {
-      if (lowerPaths.has(path.toLowerCase())) { result.rejected.push({ path, reason: 'case-insensitive path collision' }); continue; }
+      if (lowerPaths.has(path.toLowerCase())) {
+        result.rejected.push({ path, reason: 'case-insensitive path collision' });
+        continue;
+      }
       lowerPaths.add(path.toLowerCase());
       try {
         const type = DIRECTORY_TO_TYPE[path.split('/')[1] ?? ''];
-        if (!type) { result.rejected.push({ path, reason: 'unknown resource directory' }); continue; }
-        const value = await this.filesystem.readResource(projectRoot, path) as Record<string, unknown>;
+        if (!type) {
+          result.rejected.push({ path, reason: 'unknown resource directory' });
+          continue;
+        }
+        const value = (await this.filesystem.readResource(projectRoot, path)) as Record<string, unknown>;
         const digest = createHash('sha256').update(this.canonical(value)).digest('hex');
         const policy = this.trust.evaluate(type, value);
         const decision = decisionByKey.get(`${path}:${digest}`);
         if (!declared.has(path)) result.conflicts.push({ path, message: 'resource file is not declared in manifest.yaml' });
         else if (decision === 'rejected') result.rejected.push({ path, reason: 'rejected by local trust decision' });
-        else if (policy.decision === 'review-required' && decision !== 'trusted') result.pendingReview.push({ path, reason: `${policy.reason ?? 'review required'} [sha256:${digest}]` });
+        else if (policy.decision === 'review-required' && decision !== 'trusted')
+          result.pendingReview.push({ path, reason: `${policy.reason ?? 'review required'} [sha256:${digest}]` });
         else (stateByPath.get(path)?.appliedDigest ? result.updated : result.created).push(path);
-        documents.push({ path, type, value, digest, approved: declared.has(path) && decision !== 'rejected' && (policy.decision === 'trusted' || decision === 'trusted') });
-      } catch (error) { result.rejected.push({ path, reason: error instanceof Error ? error.message : String(error) }); }
+        documents.push({
+          path,
+          type,
+          value,
+          digest,
+          approved: declared.has(path) && decision !== 'rejected' && (policy.decision === 'trusted' || decision === 'trusted'),
+        });
+      } catch (error) {
+        result.rejected.push({ path, reason: error instanceof Error ? error.message : String(error) });
+      }
     }
     const existing = new Set(files);
     for (const path of declared) if (!existing.has(path)) result.conflicts.push({ path, message: 'declared resource file is missing' });
@@ -94,20 +162,72 @@ export class HarnessReconciliationService {
   private projectDocuments(snapshot: ProjectSnapshot, documents: Document[]): void {
     const grouped = new Map<HarnessResourceType, Record<string, unknown>[]>();
     for (const item of documents) grouped.set(item.type, [...(grouped.get(item.type) ?? []), item.value]);
+    if (grouped.has('provider')) snapshot.harness.providers = grouped.get('provider') as ProjectSnapshot['harness']['providers'];
+    if (grouped.has('model')) snapshot.harness.models = grouped.get('model') as ProjectSnapshot['harness']['models'];
     if (grouped.has('agent')) snapshot.harness.agents = grouped.get('agent') as ProjectSnapshot['harness']['agents'];
     if (grouped.has('agency')) snapshot.harness.agencies = grouped.get('agency') as ProjectSnapshot['harness']['agencies'];
     if (grouped.has('skill')) snapshot.harness.skills = grouped.get('skill') as ProjectSnapshot['harness']['skills'];
     if (grouped.has('command')) snapshot.harness.commands = grouped.get('command') as ProjectSnapshot['harness']['commands'];
     if (grouped.has('mcp')) snapshot.harness.mcps = grouped.get('mcp') as ProjectSnapshot['harness']['mcps'];
+    if (grouped.has('plugin')) snapshot.harness.plugins = grouped.get('plugin') as ProjectSnapshot['harness']['plugins'];
     if (grouped.has('trigger')) snapshot.triggers = grouped.get('trigger') as ProjectSnapshot['triggers'];
-    if (grouped.has('memory')) snapshot.memories.entries = grouped.get('memory') as ProjectSnapshot['memories']['entries'];
+    if (grouped.has('memory')) {
+      const memories = grouped.get('memory') ?? [];
+      const profile = memories.find((value) => value.kind === 'profile');
+      snapshot.memories.profile = profile
+        ? ({
+            content: profile.content,
+            active: profile.active,
+            version: profile.version,
+            source: profile.source,
+            updatedAt: profile.updatedAt,
+          } as ProjectSnapshot['memories']['profile'])
+        : snapshot.memories.profile;
+      snapshot.memories.entries = memories.filter((value) => value.kind !== 'profile') as ProjectSnapshot['memories']['entries'];
+    }
     if (grouped.has('recording')) snapshot.recordings = grouped.get('recording') as ProjectSnapshot['recordings'];
     if (grouped.has('browser-session')) snapshot.browserSessions = grouped.get('browser-session') as ProjectSnapshot['browserSessions'];
   }
 
+  private async projectEvents(projectRoot: string, snapshot: ProjectSnapshot): Promise<void> {
+    const events: HarnessEventV1[] = [];
+    for (const path of await this.filesystem.listEventFiles(projectRoot)) {
+      const event = HarnessEventV1Schema.parse(JSON.parse(await this.filesystem.readText(projectRoot, path)));
+      events.push(event);
+    }
+    events.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
+    const upsert = <T extends { ref: string }>(items: T[], value: T) => {
+      const index = items.findIndex((item) => item.ref === value.ref);
+      if (index >= 0) items[index] = value;
+      else items.push(value);
+    };
+    for (const event of events) {
+      if (event.type === 'conversation') {
+        const patch = event.payload.patch as { updatedAt?: string; messages?: ProjectSnapshot['conversations']['items'][number]['messages'] } | undefined;
+        const ref = String(event.payload.ref ?? event.entityRef);
+        if (patch) {
+          const conversation = snapshot.conversations.items.find((item) => item.ref === ref);
+          if (!conversation) continue;
+          const messages = new Map(conversation.messages.map((message) => [message.ref, message]));
+          for (const message of patch.messages ?? []) messages.set(message.ref, message);
+          conversation.messages = [...messages.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+          conversation.updatedAt = patch.updatedAt ?? conversation.updatedAt;
+        } else {
+          upsert(snapshot.conversations.items, event.payload as ProjectSnapshot['conversations']['items'][number]);
+        }
+      } else if (event.type === 'task') upsert(snapshot.tasks.items, event.payload as ProjectSnapshot['tasks']['items'][number]);
+      else if (event.type === 'trace') upsert(snapshot.tasks.traces, event.payload as ProjectSnapshot['tasks']['traces'][number]);
+      else if (event.type === 'improvement') upsert(snapshot.improvements, event.payload as ProjectSnapshot['improvements'][number]);
+    }
+  }
+
   private canonical(value: unknown): string {
     if (Array.isArray(value)) return `[${value.map((item) => this.canonical(item)).join(',')}]`;
-    if (value && typeof value === 'object') return `{${Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${this.canonical(item)}`).join(',')}}`;
+    if (value && typeof value === 'object')
+      return `{${Object.entries(value as Record<string, unknown>)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => `${JSON.stringify(key)}:${this.canonical(item)}`)
+        .join(',')}}`;
     return JSON.stringify(value);
   }
 }

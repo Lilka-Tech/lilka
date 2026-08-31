@@ -12,6 +12,9 @@ import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/ent
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/memory.repository';
+import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
+import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
+import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
@@ -36,7 +39,7 @@ function unique<T>(items: T[]): T[] {
 }
 type PortableTaskEntity = TaskEntity & { status: TaskStatus.COMPLETED | TaskStatus.FAILED | TaskStatus.CANCELLED };
 
-/** Builds the portable, allowlisted V3 project package. Secret-bearing runtime configuration is intentionally absent. */
+/** Builds the portable, allowlisted V5 project package. Credential values are intentionally absent. */
 @Injectable()
 export class BuildProjectSnapshotUseCase {
   constructor(
@@ -59,6 +62,9 @@ export class BuildProjectSnapshotUseCase {
     @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
     @Optional() private readonly agencyVersionRepository?: AgencyVersionRepository,
     @Optional() private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
+    @Optional() private readonly modelsRepository?: ModelsRepository,
+    @Optional() private readonly providersRepository?: ProvidersRepository,
+    @Optional() private readonly plugins?: NativePluginService,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
@@ -69,6 +75,14 @@ export class BuildProjectSnapshotUseCase {
     }
     const refreshedProject = (await this.projectRepository.findById(projectId)) ?? project;
     const agents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
+    const modelIds = unique(agents.flatMap((agent) => (agent.model?.id ? [agent.model.id] : [])));
+    const models = this.modelsRepository ? await this.modelsRepository.findByIds(modelIds) : [];
+    const providerIds = unique(models.map((model) => model.provider.id));
+    const providers = this.providersRepository
+      ? (await Promise.all(providerIds.map((id) => this.providersRepository?.findById(id)))).filter((provider) => provider != null)
+      : [];
+    const providerRefs = new Map(providers.map((provider) => [provider.id, buildHarnessRef('provider', provider.id)]));
+    const modelRefs = new Map(models.map((model) => [model.id, buildHarnessRef('model', model.id)]));
     const agencies = await this.agencyRepository.findAgenciesByIds(
       (project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : [])) as UUID[],
     );
@@ -102,16 +116,7 @@ export class BuildProjectSnapshotUseCase {
           skillUseMode: agent.skillUseMode,
           mcpUseMode: agent.mcpUseMode,
           toolExecutionMode: agent.toolExecutionMode,
-          modelRequirement: agent.model
-            ? {
-                displayName: agent.model.name,
-                supportsTools: agent.model.supportsTools,
-                supportsStreaming: agent.model.supportsStreaming,
-                minimumContextWindow: agent.model.contextWindow ?? null,
-                inputModalities: agent.model.inputModalities ?? [],
-                outputModalities: agent.model.outputModalities ?? [],
-              }
-            : null,
+          modelRef: agent.model?.id ? (modelRefs.get(agent.model.id) ?? null) : null,
           temperature: agent.temperature ?? null,
           topP: agent.topP ?? null,
           presencePenalty: agent.presencePenalty ?? null,
@@ -184,6 +189,9 @@ export class BuildProjectSnapshotUseCase {
     }));
     const memories = await this.memoryRepository.queryMemories({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
     const scopeSetting = await this.memoryRepository.findScopeSetting({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId });
+    const memoryProfile = this.memoryRepository.findProfile
+      ? await this.memoryRepository.findProfile({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId })
+      : null;
     const conversations = await this.conversationRepository.findAllByProjectId(projectId as UUID);
     const conversationItems = await Promise.all(
       conversations.map(async (c) => {
@@ -230,8 +238,43 @@ export class BuildProjectSnapshotUseCase {
         remoteVersion: refreshedProject.remoteVersion,
         gitOrigins: snapshotGitOrigins(refreshedProject.gitOrigins),
       },
-      harness: { agents: serializedAgents, agencies: serializedAgencies, commands: serializedCommands, mcps, skills },
+      harness: {
+        plugins: this.plugins ? await this.plugins.portableRequirements(projectId, agentRefs) : [],
+        providers: providers.map((provider) => ({
+          ref: providerRefs.get(provider.id) ?? buildHarnessRef('provider', provider.id),
+          name: provider.name,
+          baseUrl: provider.baseUrl,
+          authFields: (provider.authFields ?? []).map(({ target, name, prefix }) => ({ target, name, prefix: prefix ?? null })),
+        })),
+        models: models.map((model) => ({
+          ref: modelRefs.get(model.id) ?? buildHarnessRef('model', model.id),
+          providerRef: providerRefs.get(model.provider.id) ?? buildHarnessRef('provider', model.provider.id),
+          name: model.name,
+          supportsTools: model.supportsTools,
+          supportsStreaming: model.supportsStreaming,
+          contextWindow: model.contextWindow ?? null,
+          inputModalities: model.inputModalities ?? [],
+          outputModalities: model.outputModalities ?? [],
+          remoteId: model.openRouterId ?? null,
+          pricePerMTokensIn: model.pricePerMTokensIn ?? null,
+          pricePerMTokensOut: model.pricePerMTokensOut ?? null,
+        })),
+        agents: serializedAgents,
+        agencies: serializedAgencies,
+        commands: serializedCommands,
+        mcps,
+        skills,
+      },
       memories: {
+        profile: memoryProfile
+          ? {
+              content: memoryProfile.content,
+              active: memoryProfile.active,
+              version: memoryProfile.version,
+              source: memoryProfile.source ?? null,
+              updatedAt: memoryProfile.updatedAt.toISOString(),
+            }
+          : null,
         entries: await Promise.all(
           memories.map(async (m) => ({
             ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'memory', m.id),
@@ -329,8 +372,9 @@ export class BuildProjectSnapshotUseCase {
           createdAt: i.createdAt.toISOString(),
           updatedAt: i.updatedAt.toISOString(),
         })),
+      workspaces: { bundles: [], lineages: [], revisionSets: [], promotions: [] },
     };
-    this.logger.info(`Built safe V3 project snapshot for ${projectId}`);
+    this.logger.info(`Built safe V5 project snapshot for ${projectId}`);
     return ProjectSnapshotSchema.parse(snapshot);
   }
 }

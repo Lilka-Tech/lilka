@@ -1,7 +1,6 @@
 import type { UUID } from '@/server/shared/types/uuid';
-import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';

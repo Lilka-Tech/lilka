@@ -10,10 +10,10 @@ function createMockCustomFactory() {
 }
 
 describe('AiPort', () => {
-  it('delegates to custom factory for unsupported provider', () => {
+  it('delegates to custom factory for unsupported provider', async () => {
     const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
 
-    const model = port.getModelInstance({
+    const model = await port.getModelInstanceAsync({
       name: 'test-model',
       provider: { name: 'unknown', apiKey: '', authFields: [] },
     } as any);
@@ -22,10 +22,10 @@ describe('AiPort', () => {
     expect((model as any).provider).toBe('unknown');
   });
 
-  it('creates custom OpenAI-compatible models for unknown providers with base URL', () => {
+  it('creates custom OpenAI-compatible models for unknown providers with base URL', async () => {
     const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
 
-    const model = port.getModelInstance({
+    const model = await port.getModelInstanceAsync({
       name: 'test-model',
       provider: {
         name: 'unknown',
@@ -39,33 +39,30 @@ describe('AiPort', () => {
     expect((model as any).modelId).toBe('test-model');
   });
 
-  it('has a factory entry for every ProviderName enum value', () => {
-    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
-    const factoryMap = (port as any).providerFactories as Record<string, unknown>;
-    const allProviders = Object.values(ProviderName);
+  it('blocks an imported provider before creating a network-capable model', async () => {
+    const customFactory = createMockCustomFactory();
+    const port = new AiPort(createPinoLoggerMock() as any, customFactory as any);
+    const model = {
+      name: 'imported-model',
+      provider: { name: 'unknown', apiKey: '', authFields: [], configurationRequired: true },
+    } as any;
 
-    for (const provider of allProviders) {
-      expect(factoryMap[provider]).toBeDefined();
-      expect(typeof factoryMap[provider]).toBe('function');
-    }
+    await expect(port.getModelInstanceAsync(model)).rejects.toThrow('imported without credentials');
   });
 
-  it('factory map contains no extra keys beyond ProviderName values', () => {
+  it('creates a model for every ProviderName enum value', async () => {
     const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
-    const factoryMap = (port as any).providerFactories as Record<string, unknown>;
-    const allProviderValues = new Set(Object.values(ProviderName) as string[]);
-    const factoryKeys = Object.keys(factoryMap);
-
-    for (const key of factoryKeys) {
-      expect(allProviderValues.has(key)).toBe(true);
+    for (const provider of Object.values(ProviderName)) {
+      const config = {
+        name: 'test-model',
+        provider: { name: provider, apiKey: 'test', baseUrl: 'http://localhost:8080/v1', authFields: [] },
+      } as any;
+      if (provider === ProviderName.REPLICATE) {
+        await expect(port.getModelInstanceAsync(config)).rejects.toThrow('No such languageModel');
+        continue;
+      }
+      const model = await port.getModelInstanceAsync(config);
+      expect(model).toBeDefined();
     }
-  });
-
-  it('factory map size matches ProviderName enum size', () => {
-    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
-    const factoryMap = (port as any).providerFactories as Record<string, unknown>;
-    const allProviders = Object.values(ProviderName);
-
-    expect(Object.keys(factoryMap).length).toBe(allProviders.length);
   });
 });

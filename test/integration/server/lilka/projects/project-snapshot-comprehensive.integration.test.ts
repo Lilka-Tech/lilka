@@ -15,7 +15,10 @@ import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/en
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { MemoryEntryEntity } from '@/server/lilka/memories/domain/entities/memory-entry.entity';
 import { MemoryScopeSettingEntity } from '@/server/lilka/memories/domain/entities/memory-scope-setting.entity';
+import { MemoryProfileEntity } from '@/server/lilka/memories/domain/entities/memory-profile.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
@@ -54,16 +57,18 @@ class LateFailingProjectRepositoryAdapter extends ProjectRepositoryAdapter {
 
 function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     meta: {
       name,
       emoji: '🧪',
-      description: 'Every V3 collection',
+      description: 'Every V4 collection',
       visibility: ProjectVisibility.PRIVATE,
       linkedAgentRefs: ['agent:main'],
       linkedAgencyRefs: ['agency:main', 'agency:source'],
     },
     harness: {
+      providers: [{ ref: 'provider:main', name: 'Imported provider', baseUrl: 'https://models.example.test/v1', authFields: [{ target: 'header', name: 'Authorization', prefix: 'Bearer ' }] }],
+      models: [{ ref: 'model:main', providerRef: 'provider:main', name: 'imported-model', supportsTools: true, supportsStreaming: true, contextWindow: 128000, inputModalities: ['text'], outputModalities: ['text'], remoteId: 'vendor/imported-model', pricePerMTokensIn: 1, pricePerMTokensOut: 2 }],
       agents: [
         {
           ref: 'agent:main',
@@ -76,6 +81,7 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           mcpRefs: ['mcp:main'],
           skillRefs: ['skill:main'],
           toolPermissionRefs: [],
+          modelRef: 'model:main',
         },
       ],
       agencies: [
@@ -113,6 +119,7 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
       skills: [{ ref: 'skill:main', name: 'Fixture skill', description: 'Skill', files: [{ path: 'SKILL.md', content: '# Skill' }] }],
     },
     memories: {
+      profile: { content: '# Project memory\n## Architecture and business behavior\nFixture project profile.', active: true, version: 2, source: 'test', updatedAt: now },
       entries: [{ ref: 'memory:main', title: 'Memory', content: 'Remember this', tags: ['fixture'], active: true, source: 'test', updatedAt: now }],
       scopeSetting: { enabled: true, maxContextEntries: 12, config: { mode: 'fixture' } },
     },
@@ -243,7 +250,10 @@ describe('project snapshot comprehensive integration', () => {
     SkillEntity,
     SkillFileEntity,
     MemoryEntryEntity,
+    MemoryProfileEntity,
     MemoryScopeSettingEntity,
+    ProviderEntity,
+    ModelEntity,
     ConversationEntity,
     MessageEntity,
     TaskEntity,
@@ -260,7 +270,7 @@ describe('project snapshot comprehensive integration', () => {
     return Object.fromEntries(await Promise.all(aggregateEntities.map(async (entity) => [entity.name, await dataSource.getRepository(entity).count()])));
   }
 
-  it('reapplies every V3 collection idempotently and preserves all trigger references', async () => {
+  it('reapplies every V4 collection idempotently and preserves all trigger references', async () => {
     const snapshot = comprehensiveSnapshot();
     await applySnapshot.execute(project.id, snapshot);
     const firstCounts = await counts();
@@ -291,7 +301,20 @@ describe('project snapshot comprehensive integration', () => {
       RecordingEntity: 1,
       TriggerEntity: 1,
       ImprovementProposalEntity: 1,
+      ProviderEntity: 1,
+      ModelEntity: 1,
+      MemoryProfileEntity: 1,
     });
+
+    const importedProvider = await dataSource.getRepository(ProviderEntity).findOneByOrFail({ name: 'Imported provider' });
+    expect(importedProvider).toMatchObject({ baseUrl: 'https://models.example.test/v1', configurationRequired: true });
+    expect(importedProvider.apiKey).toBeFalsy();
+    expect(importedProvider.authFields?.[0]).toMatchObject({ name: 'Authorization', value: '' });
+    const roundTrip = await buildSnapshot.execute(project.id);
+    expect(roundTrip.harness.providers[0]).not.toHaveProperty('apiKey');
+    expect(JSON.stringify(roundTrip)).not.toContain('value');
+    expect(roundTrip.harness.agents[0]?.modelRef).toBe(roundTrip.harness.models[0]?.ref);
+    expect(roundTrip.memories.profile?.content).toContain('Fixture project profile');
 
     const trigger = await dataSource.getRepository(TriggerEntity).findOneByOrFail({ projectId: project.id });
     const mappings = new Map(firstMappings.map((mapping) => [mapping.harnessRef, mapping.localId]));
@@ -303,7 +326,9 @@ describe('project snapshot comprehensive integration', () => {
       isActive: false,
     });
 
-    const roundTrip = await buildSnapshot.execute(project.id);
+    await applySnapshot.execute(project.id, snapshot, { reviewedHarness: true });
+    expect((await dataSource.getRepository(TriggerEntity).findOneByOrFail({ projectId: project.id })).isActive).toBe(true);
+
     expect(roundTrip.tasks.items).toHaveLength(1);
   });
 

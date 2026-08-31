@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
+import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -118,6 +118,8 @@ export const CreateConversationSchema = z.object({
     .nullable()
     .optional(),
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
+  workspace: WorkspaceRequestSchema.optional(),
+  /** @deprecated Compatibility with clients from before workspace requests. */
   newWorktreeBaseBranches: z.record(z.string(), z.string().min(1)).optional(),
 });
 

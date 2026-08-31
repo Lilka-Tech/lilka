@@ -29,7 +29,9 @@ export class TypeOrmProjectRepository extends ProjectRepository {
 
   async findByMemberId(userId: string, tenantId?: string): Promise<ProjectEntity[]> {
     const members = await this.memberRepo.find({ where: { userId }, relations: ['project'] });
-    return members.map((m) => m.project).filter((project) => !tenantId || project.tenantId === tenantId);
+    return members
+      .map((member) => Object.assign(member.project, { membershipRole: member.role as ProjectEntity['membershipRole'] }))
+      .filter((project) => !tenantId || project.tenantId === tenantId);
   }
 
   async save(project: Partial<ProjectEntity>): Promise<ProjectEntity> {

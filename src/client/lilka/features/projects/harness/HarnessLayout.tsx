@@ -25,7 +25,6 @@ import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
 import { HarnessSharingContent } from './sections/HarnessSharingContent';
-import { HarnessTeamContent } from './sections/HarnessTeamContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
 
 const rootStyle: CSSProperties = {
@@ -62,6 +61,7 @@ export function HarnessLayout() {
         <Route path="overview" element={<Navigate to="../resources/sharing" replace />} />
         <Route path="resources/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="harness-improvements" element={<Navigate to="resources/improvements" replace />} />
+        <Route path="settings/team" element={<Navigate to="../settings/general" replace />} />
         <Route path="settings/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="workshop" element={<Navigate to="workshop/agents" replace />} />
         <Route path="workshop/:resourceType" element={<HarnessWorkshopShell toast={{ showSuccess, showInfo, showError }} />} />
@@ -276,7 +276,6 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   triggers: 'Automações e gatilhos configurados para o projeto.',
   improvements: 'Propostas do Improvement Manager, aprovação automática e agendamento via Self Improvement.',
   general: 'Nome, pasta local e configurações gerais do projeto.',
-  team: 'Convites, sincronização e prévia do snapshot remoto.',
 };
 
 function HarnessContentArea({ section, category, sections, onSectionSelect, toast }: ContentAreaProps) {
@@ -335,8 +334,6 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessImprovementsContent />;
     case 'general':
       return <HarnessGeneralContent />;
-    case 'team':
-      return <HarnessTeamContent />;
     default:
       return <div style={{ padding: 20, color: 'var(--lk-fg-3)' }}>Seção não encontrada.</div>;
   }

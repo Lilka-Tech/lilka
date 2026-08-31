@@ -55,6 +55,8 @@ interface EditorContextValue {
   setActiveFile: (path: string) => void;
   markDirty: (path: string, dirty: boolean) => void;
   markChangedOnDisk: (path: string, changed: boolean) => void;
+  isWriting: boolean;
+  beginWrite: () => () => void;
 
   // Terminal operations
   openTerminals: OpenTerminalTab[];
@@ -147,6 +149,7 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
   const [initialEditorState] = useState(() => readStoredEditorState(storageKey));
   const [openTabs, setOpenTabs] = useState<OpenTab[]>(initialEditorState.openFiles);
   const [activeTabKey, setActiveTabKey] = useState<string | null>(initialEditorState.activeFilePath);
+  const [pendingWrites, setPendingWrites] = useState(0);
   const openTabsRef = useRef(openTabs);
   const activeTabKeyRef = useRef(activeTabKey);
 
@@ -205,6 +208,16 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
     setOpenTabs((prev) => prev.map((tab) => (isFileTab(tab) && tab.path === path && tab.changedOnDisk !== changed ? { ...tab, changedOnDisk: changed } : tab)));
   }, []);
 
+  const beginWrite = useCallback(() => {
+    let ended = false;
+    setPendingWrites((count) => count + 1);
+    return () => {
+      if (ended) return;
+      ended = true;
+      setPendingWrites((count) => Math.max(0, count - 1));
+    };
+  }, []);
+
   // --- Terminal operations ---
   const openTerminal = useCallback((sessionId: string, label: string) => {
     const id = nextTerminalId();
@@ -260,6 +273,8 @@ export function EditorProvider({ children, projectId }: { children: ReactNode; p
         setActiveFile,
         markDirty,
         markChangedOnDisk,
+        isWriting: pendingWrites > 0,
+        beginWrite,
         openTerminals,
         openTerminal,
         closeTerminal,

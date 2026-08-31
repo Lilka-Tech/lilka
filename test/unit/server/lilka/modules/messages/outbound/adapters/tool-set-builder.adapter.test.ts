@@ -24,7 +24,7 @@ describe('ToolSetBuilderAdapter', () => {
       description: `${name} description`,
       parametersSchema: { type: 'object', properties: {} },
     });
-    const workspaceToolNames = ['list_skills'];
+    const workspaceToolNames = ['list_skills', 'rename_current_conversation', 'update_conversation_title'];
     const workspaceDispatcher: any = {
       getSchema: (name: string) =>
         name.startsWith('file_') ||
@@ -76,6 +76,34 @@ describe('ToolSetBuilderAdapter', () => {
   };
 
   describe('buildToolSet', () => {
+    it('injects the authoritative conversation and project context into title tools', async () => {
+      const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+      const adapter = createAdapter();
+      const dispatcher = (adapter as any).workspaceDispatcher;
+      dispatcher.execute = async (name: string, args: Record<string, unknown>) => {
+        calls.push({ name, args });
+        return { success: true };
+      };
+      const tools = (await adapter.buildToolSet(
+        [{ tool: { name: 'rename_current_conversation' } }, { tool: { name: 'update_conversation_title' } }] as any,
+        { projectId: 'project-1', conversationId: 'conversation-1' } as any,
+      )) as Record<string, any>;
+
+      await tools.rename_current_conversation.execute({ title: 'Current title' });
+      await tools.update_conversation_title.execute({ conversationId: 'conversation-2', title: 'Other title' });
+
+      expect(calls).toEqual([
+        {
+          name: 'rename_current_conversation',
+          args: { title: 'Current title', __activeProjectId: 'project-1', __activeConversationId: 'conversation-1' },
+        },
+        {
+          name: 'update_conversation_title',
+          args: { conversationId: 'conversation-2', title: 'Other title', __activeProjectId: 'project-1' },
+        },
+      ]);
+    });
+
     it('returns direct tools when the agent uses direct tool mode', async () => {
       const adapter = createAdapter();
       const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'file_write' } }];
@@ -409,10 +437,10 @@ describe('ToolSetBuilderAdapter', () => {
         executeMcp: async () => ({}),
       };
       const builder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry as any);
-      const tools = builder.build(['file_read'], [], {
+      const tools = (await builder.build(['file_read'], [], {
         abortSignal: parentController.signal,
         toolExecutionMode: ToolExecutionMode.ASYNC,
-      }) as Record<string, any>;
+      })) as Record<string, any>;
 
       const result = await tools.execute_tool.execute({ name: 'file_read', args: {}, blocking: false });
 

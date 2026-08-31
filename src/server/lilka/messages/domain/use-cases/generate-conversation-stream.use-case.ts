@@ -17,7 +17,6 @@ import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktr
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
-import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
@@ -44,7 +43,6 @@ import { MessagesRepository } from '../repositories/messages.repository';
 import { AcpWarmSessionService } from '../services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
-import { ConversationTitleService } from '../services/conversation-title.service';
 import { primeAsyncGenerator } from '../services/lazy-stream-fallback.helper';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
@@ -65,7 +63,6 @@ export class GenerateConversationStreamUseCase {
     private readonly localAttachmentResolver: LocalAttachmentResolverService,
     private readonly streamCollector: AssistantStreamCollectorService,
     private readonly prepareConversationContext: PrepareConversationContextUseCase,
-    private readonly conversationTitleService: ConversationTitleService,
     private readonly memoryContext: MemoryContextContract,
     private readonly moduleRef: ModuleRef,
     private readonly capabilityResolver: AgentCapabilityResolverService,
@@ -91,6 +88,7 @@ export class GenerateConversationStreamUseCase {
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
     warmSessionId?: UUID;
+    accountUserId?: UUID;
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
     this.logger.info(
       `Generating conversation message stream: ${JSON.stringify({
@@ -142,6 +140,7 @@ export class GenerateConversationStreamUseCase {
       agent.model ? this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model) : Promise.resolve([]),
       this.userSettingsService.getOrCreateDefault(),
     ]);
+    const activeAccountId = input.accountUserId ?? userSettings.activeAccountId ?? null;
 
     const parsedPrompt: ParsedUserPrompt[] = [
       ...this.userPromptParser.parse(resolvedPrompt.prompt),
@@ -165,7 +164,6 @@ export class GenerateConversationStreamUseCase {
       this.messagesRepository.findHistoryByConversationId(conversationId),
       this.messagesRepository.findContextHistoryByConversationId(conversationId),
     ]);
-    const titleMessageCount = loadedConversationHistory.filter((m) => m.role === MessageRole.USER).length + 1;
     const executionSequence = agent.resolvedExecutionSequence ?? [];
     let history = activeContextHistory;
     let executionContextHistory = activeContextHistory;
@@ -175,9 +173,8 @@ export class GenerateConversationStreamUseCase {
     const activeProjectId = conversation.projectId ?? input.projectId ?? null;
     const [memoryOnlyContext, linkedKnowledgeContext] = await Promise.all([
       this.memoryContext.buildContext({
-        agentId: input.agentId,
+        userProfileId: activeAccountId,
         projectId: activeProjectId,
-        agencyId: conversation.kind === ConversationKind.AGENCY ? (conversation.targetId ?? null) : null,
         conversationId,
         query: input.userPrompt,
       }),
@@ -185,7 +182,7 @@ export class GenerateConversationStreamUseCase {
     ]);
     const memoryContext = [memoryOnlyContext, linkedKnowledgeContext].filter(Boolean).join('\n\n');
 
-    const userMessage = await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt);
+    const userMessage = await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt, activeAccountId as UUID | null);
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!conversationTrace || !this.executionJournal) return null;
@@ -511,7 +508,7 @@ export class GenerateConversationStreamUseCase {
         generation.usage.contextWindow = costModel.contextWindow ?? undefined;
       }
 
-      const assistantMessage = await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
+      const assistantMessage = await this.messagesRepository.createAssistantConversationMessage(conversationId, generation, activeAccountId as UUID | null);
       if (journalState.call) {
         await this.executionJournal?.correlateMessage(journalState.call.id, assistantMessage.id);
         await this.executionJournal?.closeModelCall(journalState.call.id, 'completed', { finishReason: generation.finishReason, usage: generation.usage });
@@ -547,26 +544,13 @@ export class GenerateConversationStreamUseCase {
         void this.moduleRef.get(HarnessCheckpointService, { strict: false }).conversationCompleted({
           projectId: checkpointProjectId,
           conversationId,
-          messageId: assistantMessage.id,
-          textLength: generation.text.length,
+          messages: [userMessage, assistantMessage],
           occurredAt: assistantMessage.persistedAt ?? new Date(),
         });
 
-      // Title generation starts AFTER the main stream completes.
-      // This avoids contention with local models that serialize inference requests.
-      const titleGeneration = this.conversationTitleService
-        .generateAndUpdate({
-          conversationId,
-          agentId: input.agentId,
-          userPrompt: input.userPrompt,
-          messageCount: titleMessageCount,
-          isTask: false,
-          userSettings,
-        })
-        .catch((err) => {
-          this.logger.warn(`Title generation failed (fire-and-forget): ${this.errorMessage(err)}`);
-        });
-      void titleGeneration.finally(() => this.scheduleProjectMemoryExtraction(conversationId));
+      // Conversation titles are maintained by triggered agents. Keep memory
+      // extraction independent from that optional automation.
+      this.scheduleProjectMemoryExtraction(conversationId);
 
       this.logger.info(
         `Generated conversation message stream: ${JSON.stringify({
@@ -581,10 +565,14 @@ export class GenerateConversationStreamUseCase {
       if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error }).catch(() => undefined);
       if (conversationTrace) await this.executionTraces?.closeExecution(conversationTrace.id, 'failed', { error }).catch(() => undefined);
       if (!assistantPersisted && resolvedConversationId && (partialText.trim().length > 0 || partialStreamParts.length > 0)) {
-        const failedMessage = await this.messagesRepository.createAssistantConversationMessage(resolvedConversationId, {
-          text: partialText,
-          streamParts: partialStreamParts,
-        });
+        const failedMessage = await this.messagesRepository.createAssistantConversationMessage(
+          resolvedConversationId,
+          {
+            text: partialText,
+            streamParts: partialStreamParts,
+          },
+          activeAccountId as UUID | null,
+        );
         await this.messagesRepository.updateMessage(failedMessage.id, {
           lifecycleStatus: 'failed',
           failedAt: new Date(),

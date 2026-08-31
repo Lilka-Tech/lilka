@@ -144,9 +144,10 @@ export interface ChatPageProps {
   hideContextNav?: boolean;
   category?: ChatCategory;
   sidebarHeader?: ReactNode;
+  openInLocalDraft?: boolean;
 }
 
-export function ChatPage({ projectScope = null, hideContextNav = false, category, sidebarHeader }: ChatPageProps) {
+export function ChatPage({ projectScope = null, hideContextNav = false, category, sidebarHeader, openInLocalDraft = false }: ChatPageProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [shareConversationId, setShareConversationId] = useState<string | null>(null);
@@ -200,7 +201,15 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     return () => window.removeEventListener('lilka:broker:add-review-to-chat', handleReviewComment);
   }, [activeConversationId, getDraft, isDraftOpen, setDraft, setIsDraftOpen]);
   const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
+  const wasWorkspaceSurfaceActive = useRef(false);
   const { publish: publishActiveWork } = useActiveProjectWork();
+  useEffect(() => {
+    const opened = isWorkspaceSurfaceActive && !wasWorkspaceSurfaceActive.current;
+    wasWorkspaceSurfaceActive.current = isWorkspaceSurfaceActive;
+    if (!openInLocalDraft || !opened || searchParams.has('conversation')) return;
+    setChatUseWorkspace(false);
+    handleStartDraft();
+  }, [handleStartDraft, isWorkspaceSurfaceActive, openInLocalDraft, searchParams]);
   useEffect(() => {
     if (!isWorkspaceSurfaceActive) return;
     publishActiveWork('broker', projectScope && !isDraftOpen && activeConversationId ? { conversationId: activeConversationId } : null);
@@ -332,6 +341,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   // Auto-select the most recent conversation that already has content; otherwise open a draft.
   useEffect(() => {
+    if (openInLocalDraft) return;
     if (!activeConversationId && !isDraftOpen && conversations.length > 0) {
       const preferred = pickPreferredConversation(conversations);
       if (preferred) {
@@ -340,7 +350,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       }
       setIsDraftOpen(true);
     }
-  }, [conversations, activeConversationId, isDraftOpen, setActiveConversationId, setIsDraftOpen]);
+  }, [conversations, activeConversationId, isDraftOpen, openInLocalDraft, setActiveConversationId, setIsDraftOpen]);
 
   // If the selected conversation disappears (deleted, filtered, or project changed), fall back.
   useEffect(() => {
@@ -409,7 +419,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         showInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
       }
 
-      const newWorktreeBaseBranches = buildNewWorktreeBaseBranches(chatUseWorkspace, chatWorktrees.data?.repositories ?? [], chatWorkspacePaths);
+      const baseBranches = buildNewWorktreeBaseBranches(chatUseWorkspace, chatWorktrees.data?.repositories ?? [], chatWorkspacePaths);
       const next = await create.mutateAsync({
         kind: ConversationKind.AGENT,
         surface: ConversationSurface.CHAT,
@@ -417,7 +427,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         targetName: selectedAgent.name,
         title: titleFromPrompt(text, attachments),
         ...(projectScope ? { projectId: projectScope.projectId } : {}),
-        ...(newWorktreeBaseBranches && Object.keys(newWorktreeBaseBranches).length ? { newWorktreeBaseBranches } : {}),
+        ...(projectScope ? { workspace: chatUseWorkspace ? { mode: 'isolated' as const, baseBranches } : { mode: 'current' as const } } : {}),
       });
 
       setPendingInitialSend({
@@ -455,6 +465,12 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   );
 
   const handleStartAgentDraft = useCallback(() => {
+    setChatUseWorkspace(false);
+    handleStartDraft();
+  }, [handleStartDraft]);
+
+  const handleStartAgentDraftInWorktree = useCallback(() => {
+    setChatUseWorkspace(true);
     handleStartDraft();
   }, [handleStartDraft]);
 
@@ -542,6 +558,12 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         activeId={isDraftOpen ? null : activeConversationId}
         onSelect={handleSelectConversation}
         onNewConversation={handleStartAgentDraft}
+        onNewConversationInWorktree={projectScope && chatWorktrees.data?.repositories.length ? handleStartAgentDraftInWorktree : undefined}
+        worktreeBasePicker={
+          projectScope && chatWorktrees.data?.repositories.length ? (
+            <NewChatWorktreeBasePicker repositories={chatWorktrees.data.repositories} values={chatWorkspacePaths} onValuesChange={setChatWorkspacePaths} />
+          ) : undefined
+        }
         onConversationAction={handleSidebarConversationAction}
         activeConversationMenu={activeConversationMenu}
         targetIdentity={targetIdentity}
@@ -570,17 +592,6 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
             draftAttachments={getDraft('new').attachments}
             onDraftAttachmentsChange={(attachments) => setDraft('new', getDraft('new').text, attachments)}
             projectScope={projectScope}
-            workspaceControl={
-              projectScope && chatWorktrees.data?.repositories.length ? (
-                <ChatWorkspacePicker
-                  repositories={chatWorktrees.data.repositories}
-                  values={chatWorkspacePaths}
-                  onChange={setChatWorkspacePaths}
-                  enabled={chatUseWorkspace}
-                  onEnabledChange={setChatUseWorkspace}
-                />
-              ) : undefined
-            }
           />
         </div>
       );
@@ -646,6 +657,66 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         onConfirm={handleRenameConfirm}
       />
     </WorkspaceShell>
+  );
+}
+
+function NewChatWorktreeBasePicker({
+  repositories,
+  values,
+  onValuesChange,
+}: {
+  repositories: ChatWorkspaceRepository[];
+  values: Record<string, string>;
+  onValuesChange: (value: Record<string, string>) => void;
+}) {
+  const [selectedRepositoryPath, setSelectedRepositoryPath] = useState(repositories[0]?.repositoryPath ?? '');
+  const selectedRepository = repositories.find((repository) => repository.repositoryPath === selectedRepositoryPath) ?? repositories[0];
+  const selectedBranch = (values[selectedRepository?.repositoryPath ?? ''] ?? '').replace(/^__new__:/, '');
+
+  if (!selectedRepository) return null;
+
+  return (
+    <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+      {repositories.length > 1 ? (
+        <label style={{ display: 'grid', gap: 4, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
+          Repositório
+          <select
+            className="lk-input"
+            aria-label="Repositório da nova worktree"
+            value={selectedRepository.repositoryPath}
+            onChange={(event) => setSelectedRepositoryPath(event.target.value)}
+            style={{ width: '100%', height: 30, padding: '2px 26px 2px 8px', fontSize: 11.5 }}
+          >
+            {repositories.map((repository) => (
+              <option key={repository.repositoryPath} value={repository.repositoryPath}>
+                {repository.repositoryRelativePath}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <label style={{ display: 'grid', gap: 4, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
+        Branch base{repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
+        <select
+          className="lk-input"
+          aria-label={`Branch base de ${selectedRepository.repositoryRelativePath}`}
+          value={selectedBranch}
+          onChange={(event) => onValuesChange({ ...values, [selectedRepository.repositoryPath]: `__new__:${event.target.value}` })}
+          style={{ width: '100%', height: 30, padding: '2px 26px 2px 8px', fontSize: 11.5 }}
+        >
+          {selectedRepository.branches.map((branch) => (
+            <option key={branch} value={branch}>
+              {branch}
+            </option>
+          ))}
+        </select>
+      </label>
+      {repositories.length > 1 ? (
+        <span style={{ color: 'var(--lk-fg-3)', fontSize: 10, lineHeight: 1.35 }}>
+          {repositories.length} repositórios serão isolados. Selecione outro repositório acima para ajustar sua base.
+        </span>
+      ) : null}
+    </div>
   );
 }
 

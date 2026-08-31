@@ -67,7 +67,7 @@ export class SkillRepositoryAdapter implements SkillRepository {
     return result;
   }
 
-  async create(data: z.infer<typeof SkillDto.CreateInput>) {
+  async create(data: z.infer<typeof SkillDto.CreateInput> & { originProjectId?: string | null }) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     const skill = this.repo.create(data);
     const result = this.repo.save(skill);

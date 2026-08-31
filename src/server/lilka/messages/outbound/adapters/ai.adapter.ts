@@ -271,38 +271,11 @@ export class AiAdapter implements AiContract {
     throw lastError instanceof Error ? lastError : new Error(AiAdapter.rateLimitErrorMessage(lastError));
   }
 
-  async generateConversationTitle(params: {
-    agent: AgentEntity;
-    userSettings: UserSettingsEntity;
-    model: ModelEntity;
-    userPrompt: string;
-    abortSignal?: AbortSignal;
-  }): Promise<string> {
-    this.logger.debug(`input=${JSON.stringify({ agentId: params.agent.id, promptLength: params.userPrompt.length })}`);
-    const systemPrompt = 'Crie um titulo curto e direto para esta conversa. Responda apenas o titulo, sem aspas, sem pontuação extra.';
-    const result = this.aiStreamMapper.buildStreamResult({
-      settings: {
-        temperature: 0.2,
-        maxOutputTokens: 256,
-        abortSignal: this.buildAbortSignal(params.userSettings.defaultTimeout, params.abortSignal),
-      },
-      model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(params.model)),
-      systemPrompt,
-      sendSystemPrompt: !this.usesOAuthAccountProvider(params.model),
-      providerOptions: this.buildProviderOptions(params.model, params.agent, systemPrompt),
-      messages: [{ role: 'user', content: params.userPrompt }],
-      tools: {},
-    });
-    const title = this.sanitizeTitle(await result.text);
-    this.logger.debug(`completed=${JSON.stringify({ titleLength: title.length })}`);
-    return title;
-  }
-
   private async *processStream(
     agent: AgentEntity,
     model: ModelEntity,
     userSettings: UserSettingsEntity,
-    result: ReturnType<AiStreamMapper['buildStreamResult']>,
+    result: Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>,
     state: AiStreamState,
     abortSignal?: AbortSignal,
     onStreamPart?: (part: MessageStreamChunk) => Promise<void>,
@@ -656,7 +629,7 @@ export class AiAdapter implements AiContract {
     return /(thinking|reasoning|deepseek-r1|qwen3|gpt-5|sonar-reasoning|kimi-k2)/i.test(modelName);
   }
 
-  private async *tryFallbackText(result: ReturnType<AiStreamMapper['buildStreamResult']>, state: AiStreamState): AsyncGenerator<MessageStreamChunk> {
+  private async *tryFallbackText(result: Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>, state: AiStreamState): AsyncGenerator<MessageStreamChunk> {
     if (state.accumulatedText) return;
 
     try {
@@ -830,14 +803,6 @@ export class AiAdapter implements AiContract {
     const trimmed = conversationContext?.trim();
     if (!trimmed) return '';
     return trimmed;
-  }
-
-  private sanitizeTitle(title: string): string {
-    const normalized = title
-      .replace(/^["'“”]+|["'“”]+$/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return normalized.length > 80 ? normalized.slice(0, 80).trim() : normalized;
   }
 
   private logChunk(chunk: TextStreamPart<ToolSet>): void {

@@ -53,6 +53,7 @@ type McpItemData = {
   command?: string | null;
   args?: string[] | null;
   url?: string | null;
+  originCapabilityId?: string | null;
 };
 
 function mcpTransportLabel(transport: McpItemData['transport']): 'stdio' | 'streamable-http' {
@@ -218,6 +219,31 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
   const capabilityCatalogQuery = trpc.toolRouter.queryCapabilityCatalog.useQuery({ agentId: agent.id });
   const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
+  const pluginsQuery = trpc.pluginRouter.listPlugins.useQuery();
+  const pluginBindingsQuery = trpc.pluginRouter.listAgentPluginBindings.useQuery({ agentId: agent.id });
+  const pluginComponentsByProjection = useMemo(
+    () =>
+      new Map(
+        (pluginsQuery.data ?? []).flatMap((plugin) =>
+          plugin.components.flatMap((component) => (component.projectionId ? [[component.projectionId, { plugin, component }] as const] : [])),
+        ),
+      ),
+    [pluginsQuery.data],
+  );
+  const bindPlugin = trpc.pluginRouter.bindPluginComponent.useMutation({
+    onSuccess: () => {
+      void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
+      void utils.pluginRouter.listPlugins.invalidate();
+      void utils.pluginRouter.listAgentPluginBindings.invalidate({ agentId: agent.id });
+    },
+  });
+  const unbindPlugin = trpc.pluginRouter.unbindPluginComponent.useMutation({
+    onSuccess: () => {
+      void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
+      void utils.pluginRouter.listPlugins.invalidate();
+      void utils.pluginRouter.listAgentPluginBindings.invalidate({ agentId: agent.id });
+    },
+  });
   const updateAgent = trpc.agentRouter.updateAgent.useMutation({
     onSuccess: () => {
       void utils.agentRouter.queryAgents.invalidate();
@@ -258,7 +284,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const mcps = useMemo(() => filterMcps(mcpList, mcpSearch), [mcpList, mcpSearch]);
   const skillsCatalogError = skillsQuery.isError || skillGroupsQuery.isError;
   const toolsCatalogError = capabilityCatalogQuery.isError;
-  const isSavingCapability = updateAgent.isPending;
+  const isSavingCapability = updateAgent.isPending || bindPlugin.isPending || unbindPlugin.isPending;
 
   const automaticCapabilityCount = catalogTools.filter((tool) => tool.automatic).length;
   const effectiveCapabilityCount = catalogTools.filter((tool) => tool.effective).length;
@@ -290,6 +316,13 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     if (checked) next.add(skillId);
     else next.delete(skillId);
     setSelectedSkillIdsDraft(next);
+    const projected = pluginComponentsByProjection.get(skillId);
+    if (projected) {
+      if (!projected.component.id) return resetCapabilityDrafts();
+      const mutation = checked ? bindPlugin : unbindPlugin;
+      mutation.mutate({ componentId: projected.component.id, agentId: agent.id }, { onError: resetCapabilityDrafts });
+      return;
+    }
     updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next) }, { onError: resetCapabilityDrafts });
   };
 
@@ -316,6 +349,13 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     if (checked) next.add(mcpId);
     else next.delete(mcpId);
     setSelectedMcpIdsDraft(next);
+    const projected = pluginComponentsByProjection.get(mcpId);
+    if (projected) {
+      if (!projected.component.id) return resetCapabilityDrafts();
+      const mutation = checked ? bindPlugin : unbindPlugin;
+      mutation.mutate({ componentId: projected.component.id, agentId: agent.id }, { onError: resetCapabilityDrafts });
+      return;
+    }
     updateAgent.mutate({ id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, next, selectedSkillIds) }, { onError: resetCapabilityDrafts });
   };
 
@@ -416,6 +456,85 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             disabled={updateAgent.isPending}
             onChange={(value) => updateCapabilityMode('skillUseMode', value)}
           />
+        </div>
+      </CollapsibleCard>
+
+      <CollapsibleCard
+        defaultExpanded
+        title="Plugins"
+        subtitle="Skills e MCPs nativos Codex/Claude habilitados explicitamente para este agente"
+        right={<Chip className="lk-mono">{pluginBindingsQuery.data?.filter((binding) => binding.active).length ?? 0} ativos</Chip>}
+      >
+        <div style={cardContentStyle}>
+          {pluginsQuery.isLoading || pluginBindingsQuery.isLoading ? <InlineStatus compact>Carregando plugins e vínculos.</InlineStatus> : null}
+          {pluginsQuery.data?.map((plugin) => {
+            const components = plugin.components.filter((component) => component.kind === 'skill' || component.kind === 'mcp');
+            const missingSecrets = plugin.secrets.filter((secret) => !secret.configured).map((secret) => secret.name);
+            const ready = plugin.status === 'active' && plugin.trusted && missingSecrets.length === 0;
+            return (
+              <section key={plugin.id} style={{ ...itemStyle, alignItems: 'stretch', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 13 }}>{plugin.name}</strong>
+                  <Chip className="lk-mono">{plugin.format}</Chip>
+                  <Chip className="lk-mono">v{plugin.version}</Chip>
+                  <Chip className="lk-mono">{plugin.scope}</Chip>
+                  <span style={{ fontSize: 11, color: ready ? 'var(--lk-ok)' : 'var(--lk-fg-3)' }}>{ready ? 'confiável e ativo' : plugin.status}</span>
+                </div>
+                <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                  {plugin.namespace} · {plugin.digest.slice(0, 12)}
+                </div>
+                {missingSecrets.length ? (
+                  <InlineStatus compact tone="warning">
+                    Secrets pendentes no Console: {missingSecrets.join(', ')}
+                  </InlineStatus>
+                ) : null}
+                {components.map((component) => {
+                  const binding = pluginBindingsQuery.data?.find((item) => item.componentId === component.id);
+                  const selectable = ready && component.compatibility === 'supported' && Boolean(component.projectionId);
+                  return (
+                    <div
+                      key={component.id ?? component.ref}
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 8, borderTop: '1px solid var(--lk-border)' }}
+                    >
+                      <Toggle
+                        on={binding?.active ?? false}
+                        disabled={!selectable || isSavingCapability}
+                        onChange={(checked) => {
+                          if (!component.id) return;
+                          (checked ? bindPlugin : unbindPlugin).mutate({ componentId: component.id, agentId: agent.id });
+                        }}
+                        ariaLabel={`${binding?.active ? 'Desativar' : 'Ativar'} ${component.namespace}`}
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <code>{component.namespace}</code>
+                          <Chip className="lk-mono">{component.kind}</Chip>
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{component.description || component.ref}</div>
+                        {binding?.degradedReason ? <div style={{ fontSize: 11, color: 'var(--lk-warn)' }}>{binding.degradedReason}</div> : null}
+                      </div>
+                    </div>
+                  );
+                })}
+                {!components.length ? <InlineStatus compact>O plugin não possui Skills ou MCPs executáveis na v1.</InlineStatus> : null}
+              </section>
+            );
+          })}
+          {pluginBindingsQuery.data
+            ?.filter((binding) => !binding.active && binding.degradedReason && !pluginsQuery.data?.some((plugin) => plugin.id === binding.pluginId))
+            .map((binding) => (
+              <InlineStatus key={binding.id} compact tone="warning">
+                {binding.pluginName} / {binding.componentNamespace}: {binding.degradedReason}
+              </InlineStatus>
+            ))}
+          {!pluginsQuery.isLoading && !pluginsQuery.data?.length ? (
+            <EmptyState
+              icon="Box"
+              title="Nenhum plugin instalado"
+              description="Importe e aprove um plugin no Console para disponibilizá-lo neste agente."
+              density="inline"
+            />
+          ) : null}
         </div>
       </CollapsibleCard>
 
@@ -688,6 +807,7 @@ function McpItem({
             {mcp.name}
           </div>
           <Chip className="lk-mono">{transport}</Chip>
+          {mcp.originCapabilityId ? <Chip className="lk-mono">plugin nativo</Chip> : null}
         </div>
         <div
           className="lk-mono lk-agent-capability-secondary"
@@ -917,10 +1037,13 @@ function ToolExecutionModePicker({
 function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: string }>, queryRaw: string): Array<Section<SkillResponse>> {
   const query = queryRaw.trim().toLowerCase();
   const filtered = skills.filter((skill) => !query || `${skill.name} ${skill.description} ${skill.group?.name ?? ''}`.toLowerCase().includes(query));
+  const pluginSkills = filtered.filter((skill) => skill.originCapabilityId);
+  const ordinarySkills = filtered.filter((skill) => !skill.originCapabilityId);
   const sections = groups
-    .map((group) => ({ id: group.id, title: group.name, items: filtered.filter((skill) => skill.groupId === group.id) }))
+    .map((group) => ({ id: group.id, title: group.name, items: ordinarySkills.filter((skill) => skill.groupId === group.id) }))
     .filter((section) => section.items.length > 0);
-  const ungrouped = filtered.filter((skill) => !skill.groupId);
+  if (pluginSkills.length > 0) sections.unshift({ id: 'plugins', title: 'Plugins nativos', items: pluginSkills });
+  const ungrouped = ordinarySkills.filter((skill) => !skill.groupId);
   if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: 'Sem grupo', items: ungrouped });
   return sections;
 }

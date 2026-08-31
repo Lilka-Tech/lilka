@@ -47,10 +47,11 @@ export interface CodeWorkspaceSidebarProps {
   workspaceVersion: number;
   changedPaths?: string[];
   content?: ReactNode;
+  header?: ReactNode;
   ariaLabel?: string;
 }
 
-export function CodeWorkspaceSidebar({ filesPlacement, refreshToken, workspaceVersion, changedPaths, content, ariaLabel }: CodeWorkspaceSidebarProps) {
+export function CodeWorkspaceSidebar({ filesPlacement, refreshToken, workspaceVersion, changedPaths, content, header, ariaLabel }: CodeWorkspaceSidebarProps) {
   const { codeSidebarHidden } = useWorkspaceChrome();
   const [sidebarWidth, setSidebarWidth] = useState(() => clamp(readWidth(280), 200, 560));
   const [resizing, setResizing] = useState(false);
@@ -132,6 +133,7 @@ export function CodeWorkspaceSidebar({ filesPlacement, refreshToken, workspaceVe
         transition: resizing ? 'none' : 'width 0.2s ease',
       }}
     >
+      {header}
       {content ?? (
         <CodeExplorerPanel ariaLabel={ariaLabel ?? 'Arquivos do projeto'} embedded>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>

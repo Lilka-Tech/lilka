@@ -29,7 +29,8 @@ export class UpdateProviderUseCase {
     const shouldSeedModels = isKnown && (apiKeyChanged || authFieldsChanged || (isLocal && baseUrlChanged));
 
     const { id, ...payload } = data;
-    await this.providersRepository.update(id, payload);
+    const configuredLocally = Boolean(data.apiKey || data.authFields?.some((field) => field.value) || (isLocal && data.baseUrl));
+    await this.providersRepository.update(id, { ...payload, ...(configuredLocally ? { configurationRequired: false } : {}) });
     const updatedProvider = await this.queryProviderByIdUseCase.execute(id);
 
     if (shouldSeedModels && updatedProvider) {

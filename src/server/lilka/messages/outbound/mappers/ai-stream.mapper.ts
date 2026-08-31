@@ -4,15 +4,13 @@ import {
   type LanguageModel,
   type LanguageModelUsage,
   type ModelMessage,
-  modelMessageSchema,
   type ProviderMetadata,
-  stepCountIs,
-  streamText,
   type TextStreamPart,
   type ToolSet,
 } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type {
   AssistantGenerationResult,
   DomainLanguageModelUsage,
@@ -77,7 +75,8 @@ export class AiStreamMapper {
     return { accumulatedText: '', streamParts: [] };
   }
 
-  buildStreamResult(input: BuildStreamResultInput): AiStreamResult {
+  async buildStreamResult(input: BuildStreamResultInput): Promise<AiStreamResult> {
+    const { stepCountIs, streamText } = await loadAiRuntime();
     this.assertWithinPreflightBudget(input);
     const contextWindow = input.contextWindow;
     const safeInputTokens = contextWindow ? this.safeInputBudget(input) : undefined;
@@ -123,7 +122,7 @@ export class AiStreamMapper {
     const contextWindow = buildInput.contextWindow;
 
     if (!contextWindow || contextWindow <= 0) {
-      const result = this.buildStreamResult(buildInput);
+      const result = await this.buildStreamResult(buildInput);
       yield* result.fullStream;
       return;
     }
@@ -134,7 +133,7 @@ export class AiStreamMapper {
     let compactionIteration = 0;
 
     while (true) {
-      const result = this.buildStreamResult({
+      const result = await this.buildStreamResult({
         ...buildInput,
         messages: currentMessages,
         systemPrompt: currentSystemPrompt,
@@ -190,12 +189,13 @@ export class AiStreamMapper {
         compactionIteration: ++compactionIteration,
       });
 
-      currentMessages = this.buildCompactedMessages(compactionResult.summary, compactionResult.retainedSteps, userPrompt);
+      currentMessages = await this.buildCompactedMessages(compactionResult.summary, compactionResult.retainedSteps, userPrompt);
       currentSystemPrompt = buildInput.systemPrompt;
     }
   }
 
-  buildCompactedMessages(summary: string, steps: StoredStreamPart[], userPrompt: string): ModelMessage[] {
+  async buildCompactedMessages(summary: string, steps: StoredStreamPart[], userPrompt: string): Promise<ModelMessage[]> {
+    const { modelMessageSchema } = await loadAiRuntime();
     const messages: ModelMessage[] = [];
     messages.push({ role: 'assistant', content: `[CONTEXT CHECKPOINT]\n${summary}` });
     const calls = new Map<string, { toolName: string; input: unknown }>();

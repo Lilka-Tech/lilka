@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -23,6 +23,7 @@ export class UpdateMcpUseCase {
     this.logger.info(`Updating MCP with id ${id}`);
 
     const current = await this.mcpRepository.findById(id);
+    if (current.originCapabilityId) throw new BadRequestException('Plugin-projected MCPs are read-only; update the source plugin instead');
     const sanitizedConfig = (await this.securityPolicy.validateConfigWithResolvedHost({ ...current, ...data })) as DeepPartial<McpEntity>;
 
     if (this.mcpConnection.isConnected(id)) {

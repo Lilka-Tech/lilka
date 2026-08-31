@@ -1,5 +1,4 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { jsonSchema, tool } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -11,13 +10,32 @@ import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool
 import { getAgencyRuntimeCapability } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 
+const CONVERSATION_MEMORY_TOOL_NAMES = [
+  'list_recent_conversations',
+  'search_conversations',
+  'read_conversation_messages',
+  'rename_current_conversation',
+  'update_conversation_title',
+  'query_memories',
+  'search_memories',
+  'create_memory',
+  'update_memory',
+  'delete_memory',
+  'query_memory_profiles',
+  'update_memory_profile',
+] as const;
+
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
+  private tool!: (typeof import('ai'))['tool'];
+  private jsonSchema!: (typeof import('ai'))['jsonSchema'];
+
   constructor(
     @InjectPinoLogger(ToolSetBuilderAdapter.name)
     private readonly logger: PinoLogger,
@@ -31,6 +49,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
+    ({ tool: this.tool, jsonSchema: this.jsonSchema } = await loadAiRuntime());
     this.logger.debug(`input=permissions.length=${permissions.length}`);
     const toolUseMode = options?.toolUseMode ?? AgentCapabilityMode.DIRECT;
     const skillUseMode = options?.skillUseMode ?? AgentCapabilityMode.DIRECT;
@@ -53,9 +72,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const finalStepId = options.taskContext.finalStepId ?? null;
       const failStepId = options.taskContext.failStepId ?? null;
       const sendTaskDefinition = getAgencyRuntimeCapability('send_task');
-      tools.send_task = tool({
+      tools.send_task = this.tool({
         description: sendTaskDefinition.description,
-        inputSchema: jsonSchema<{ instruction: string; targetStepId: string }>(sendTaskDefinition.parametersSchema),
+        inputSchema: this.jsonSchema<{ instruction: string; targetStepId: string }>(sendTaskDefinition.parametersSchema),
         execute: async ({ instruction, targetStepId }) => {
           if ((finalStepId && targetStepId === finalStepId) || (failStepId && targetStepId === failStepId)) {
             return {
@@ -70,9 +89,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }) as unknown as DomainToolSet[string];
 
       const postTaskCommentDefinition = getAgencyRuntimeCapability('post_task_comment');
-      tools.post_task_comment = tool({
+      tools.post_task_comment = this.tool({
         description: postTaskCommentDefinition.description,
-        inputSchema: jsonSchema<{
+        inputSchema: this.jsonSchema<{
           type: 'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary';
           body: string;
           evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
@@ -93,9 +112,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }) as unknown as DomainToolSet[string];
 
       const listTaskCommentsDefinition = getAgencyRuntimeCapability('list_task_comments');
-      tools.list_task_comments = tool({
+      tools.list_task_comments = this.tool({
         description: listTaskCommentsDefinition.description,
-        inputSchema: jsonSchema<{
+        inputSchema: this.jsonSchema<{
           types?: Array<'handoff' | 'finding' | 'decision' | 'risk' | 'question' | 'validation' | 'summary'>;
           stepId?: string;
           attempt?: number;
@@ -131,11 +150,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }) as unknown as DomainToolSet[string];
 
       const finishTaskDefinition = getAgencyRuntimeCapability('finish_task_with_status');
-      tools.finish_task_with_status = tool({
+      tools.finish_task_with_status = this.tool({
         description: options.taskContext.terminalStep
           ? 'Finishes the current task. Use exactly once after the terminal work is complete.'
           : 'Terminal completion tool. This step is nonterminal, so calling it returns a typed error; use send_task.',
-        inputSchema: jsonSchema<{
+        inputSchema: this.jsonSchema<{
           status: 'completed' | 'failed' | 'cancelled';
           summary: string;
           validation?: string;
@@ -173,9 +192,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }) as unknown as DomainToolSet[string];
 
       const listExecutionsDefinition = getAgencyRuntimeCapability('list_executions');
-      tools.list_executions = tool({
+      tools.list_executions = this.tool({
         description: listExecutionsDefinition.description,
-        inputSchema: jsonSchema<Record<string, never>>(listExecutionsDefinition.parametersSchema),
+        inputSchema: this.jsonSchema<Record<string, never>>(listExecutionsDefinition.parametersSchema),
         execute: async () => {
           const resolveExecutions = options.taskContext?.resolveStepExecutions;
           if (!resolveExecutions) return { executions: [], message: 'No execution history available.' };
@@ -198,9 +217,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }) as unknown as DomainToolSet[string];
 
       const readExecutionDefinition = getAgencyRuntimeCapability('read_execution');
-      tools.read_execution = tool({
+      tools.read_execution = this.tool({
         description: readExecutionDefinition.description,
-        inputSchema: jsonSchema<{ stepId?: string; index?: number }>(readExecutionDefinition.parametersSchema),
+        inputSchema: this.jsonSchema<{ stepId?: string; index?: number }>(readExecutionDefinition.parametersSchema),
         execute: async ({ stepId, index }) => {
           const resolveExecutions = options.taskContext?.resolveStepExecutions;
           if (!resolveExecutions) return { error: 'No execution history available.' };
@@ -233,9 +252,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
       if (options.taskContext.canExitSubagency) {
         const completeSubagencyDefinition = getAgencyRuntimeCapability('complete_subagency');
-        tools.complete_subagency = tool({
+        tools.complete_subagency = this.tool({
           description: completeSubagencyDefinition.description,
-          inputSchema: jsonSchema<{ output: string; targetStepId?: string | null }>(completeSubagencyDefinition.parametersSchema),
+          inputSchema: this.jsonSchema<{ output: string; targetStepId?: string | null }>(completeSubagencyDefinition.parametersSchema),
           execute: async ({ output, targetStepId }) => `Sub-agency completed${targetStepId ? `; returning to ${targetStepId}` : ''}: ${output.slice(0, 50)}...`,
         }) as unknown as DomainToolSet[string];
       }
@@ -249,7 +268,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     if (progressiveNames.length > 0 || includeDiscoveryMcp) {
       Object.assign(
         tools,
-        this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
+        await this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
           abortSignal: options?.abortSignal,
           permittedSkillRefs: options?.skillRefs ?? [],
           attachedSkills: options?.attachedSkills,
@@ -276,6 +295,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
       const isSubagentTool = (SUBAGENT_TOOL_NAMES as readonly string[]).includes(definition.name);
       const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);
+      const definitionExecute = definition.execute;
       const rawExecute: ((input: unknown, signal?: AbortSignal) => Promise<unknown>) | undefined = isSubagentTool
         ? undefined // Subagent tools are intercepted in processStream for streaming events
         : definition.name === 'list_skills' && Array.isArray(options?.attachedSkills)
@@ -317,7 +337,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
                 return this.executeTool(() => this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal));
               }
-            : definition.execute
+            : definitionExecute
               ? async (input: unknown, signal?: AbortSignal) => {
                   const args = this.toToolInput(input);
                   if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
@@ -352,7 +372,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     args.conversationId = options.conversationId;
                   }
                   try {
-                    return await this.executeTool(() => definition.execute!(args, signal ?? abortSignal));
+                    return await this.executeTool(() => definitionExecute(args, signal ?? abortSignal));
                   } catch (error) {
                     return this.toToolFailure(definition.name, error);
                   }
@@ -371,10 +391,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
       const inputSchema =
         toolExecutionMode === ToolExecutionMode.ASYNC
-          ? jsonSchema(this.withBlockingParam(definition.parametersSchema) as never)
-          : jsonSchema(definition.parametersSchema as never);
+          ? this.jsonSchema(this.withBlockingParam(definition.parametersSchema) as never)
+          : this.jsonSchema(definition.parametersSchema as never);
 
-      tools[definition.name] = tool({
+      tools[definition.name] = this.tool({
         description: definition.description,
         inputSchema,
         ...(execute ? { execute } : {}),
@@ -400,6 +420,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {
     if (name === 'run_shell' && options?.useRtk) args.useRtk = true;
+    if ((CONVERSATION_MEMORY_TOOL_NAMES as readonly string[]).includes(name)) args.__activeProjectId = options?.projectId ?? null;
+    if (name === 'rename_current_conversation') args.__activeConversationId = options?.conversationId ?? null;
     return args;
   }
 
@@ -420,9 +442,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const tools: DomainToolSet = {};
     const mcpTools = await this.discoveryService.findMcp('', true, permittedMcpNames);
     for (const mcpTool of mcpTools) {
-      tools[mcpTool.name] = tool({
+      tools[mcpTool.name] = this.tool({
         description: mcpTool.description,
-        inputSchema: jsonSchema((mcpTool.parameters ?? {}) as never),
+        inputSchema: this.jsonSchema((mcpTool.parameters ?? {}) as never),
         execute: async (input: unknown) => this.discoveryService.executeMcp(mcpTool.name, this.toToolInput(input), permittedMcpNames, abortSignal),
       } as never) as unknown as DomainToolSet[string];
     }
@@ -497,9 +519,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   }
 
   private injectBackgroundProcessTools(tools: DomainToolSet, abortSignal?: AbortSignal): DomainToolSet {
-    tools.check_process = tool({
+    tools.check_process = this.tool({
       description: 'Check the status of a background process. Returns status and result if completed.',
-      inputSchema: jsonSchema<{ processId: string }>({
+      inputSchema: this.jsonSchema<{ processId: string }>({
         type: 'object',
         properties: { processId: { type: 'string', description: 'The process ID to check.' } },
         required: ['processId'],
@@ -510,9 +532,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       },
     }) as unknown as DomainToolSet[string];
 
-    tools.await_process = tool({
+    tools.await_process = this.tool({
       description: 'Wait for a background process to complete. Blocks until the process finishes and returns the result.',
-      inputSchema: jsonSchema<{ processId: string }>({
+      inputSchema: this.jsonSchema<{ processId: string }>({
         type: 'object',
         properties: { processId: { type: 'string', description: 'The process ID to wait for.' } },
         required: ['processId'],

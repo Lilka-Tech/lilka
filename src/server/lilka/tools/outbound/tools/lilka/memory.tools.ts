@@ -7,6 +7,7 @@ import { QueryMemoriesUseCase } from '@/server/lilka/memories/domain/use-cases/q
 import { QueryMemoryProfilesUseCase } from '@/server/lilka/memories/domain/use-cases/query-memory-profiles.use-case';
 import { UpdateMemoryUseCase } from '@/server/lilka/memories/domain/use-cases/update-memory.use-case';
 import { UpsertMemoryProfileUseCase } from '@/server/lilka/memories/domain/use-cases/upsert-memory-profile.use-case';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { registerTools } from '../register-tool';
@@ -32,7 +33,34 @@ export class MemoryTools {
     private readonly queryMemoryProfilesUseCase: QueryMemoryProfilesUseCase,
     private readonly upsertMemoryProfileUseCase: UpsertMemoryProfileUseCase,
     private readonly memoryRepository: MemoryRepository,
+    private readonly getUserSettings: GetOrCreateDefaultUserSettingsUseCase,
   ) {}
+
+  private async authoritativeScope(
+    scopeType: MemoryScopeType,
+    _scopeId?: string | null,
+    activeProjectId?: string | null,
+  ): Promise<{ scopeType: MemoryScopeType; scopeId: string }> {
+    if (scopeType === MemoryScopeType.USER) {
+      const { activeAccountId } = await this.getUserSettings.execute();
+      if (!activeAccountId) throw new Error('Sign in to access private user memory');
+      return { scopeType, scopeId: activeAccountId };
+    }
+    if (!activeProjectId) throw new Error('Project memory is unavailable without an active project');
+    return { scopeType: MemoryScopeType.PROJECT, scopeId: activeProjectId };
+  }
+
+  private async assertMemoryAccess(id: UUID, activeProjectId?: string | null): Promise<void> {
+    const memory = await this.memoryRepository.findMemoryById(id);
+    if (!memory) throw new Error(`Memory not found: ${id}`);
+    if (memory.scopeType === MemoryScopeType.USER) {
+      const expected = await this.authoritativeScope(MemoryScopeType.USER);
+      if (memory.scopeId !== expected.scopeId) throw new Error('This private memory belongs to another account');
+    }
+    if (memory.scopeType === MemoryScopeType.PROJECT && (!activeProjectId || memory.scopeId !== activeProjectId)) {
+      throw new Error('This memory is outside the active project');
+    }
+  }
 
   registerAll(): void {
     registerTools(this.toolRegistry, [
@@ -41,7 +69,7 @@ export class MemoryTools {
         group: WORKSPACE_TOOL_GROUP,
         description:
           'Perform a targeted search over granular MemPalace memory entries. ' +
-          'MemPalace stores long-term knowledge, facts, and context across different scopes (user, project, agency, etc.). ' +
+          'MemPalace stores long-term knowledge in private user and shared project scopes. ' +
           'Granular memories are NOT automatically injected into agent prompts; use this tool when you need to retrieve specific background information, past decisions, or documentation relevant to your current task.',
         parametersSchema: {
           type: 'object',
@@ -49,7 +77,7 @@ export class MemoryTools {
             scopeType: {
               type: 'string',
               enum: Object.values(MemoryScopeType),
-              description: 'Constraint search to a specific context (e.g., "project", "agent").',
+              description: 'Constrain search to "user" or "project".',
             },
             scopeId: { type: 'string', description: 'The unique ID of the target scope (e.g., specific project ID).' },
             search: { type: 'string', description: 'Semantic or keyword search query to match against memory titles or content.' },
@@ -61,15 +89,17 @@ export class MemoryTools {
           scopeId,
           search,
           active,
+          __activeProjectId,
         }: {
           scopeType?: MemoryScopeType;
           scopeId?: string | null;
           search?: string;
           active?: boolean;
+          __activeProjectId?: string | null;
         }) => {
+          const scope = await this.authoritativeScope(scopeType ?? MemoryScopeType.USER, scopeId, __activeProjectId);
           const memories = await this.queryMemoriesUseCase.execute({
-            scopeType: scopeType ?? MemoryScopeType.USER,
-            scopeId: scopeId ?? null,
+            ...scope,
             search,
             active: active ?? true,
           });
@@ -88,17 +118,23 @@ export class MemoryTools {
             scopeType: {
               type: 'string',
               enum: Object.values(MemoryScopeType),
-              description: 'Constraint search to a specific context (e.g., "project", "agent").',
+              description: 'Constrain search to "user" or "project".',
             },
             scopeId: { type: 'string', description: 'The unique ID of the target scope (e.g., specific project ID).' },
             search: { type: 'string', description: 'Semantic or keyword search query to match against memory titles or content.' },
             active: { type: 'boolean', description: 'Filter by activation status. Defaults to true.' },
           },
         },
-        execute: async (input: { scopeType?: MemoryScopeType; scopeId?: string | null; search?: string; active?: boolean }) => {
+        execute: async (input: {
+          scopeType?: MemoryScopeType;
+          scopeId?: string | null;
+          search?: string;
+          active?: boolean;
+          __activeProjectId?: string | null;
+        }) => {
+          const scope = await this.authoritativeScope(input.scopeType ?? MemoryScopeType.USER, input.scopeId, input.__activeProjectId);
           const memories = await this.queryMemoriesUseCase.execute({
-            scopeType: input.scopeType ?? MemoryScopeType.USER,
-            scopeId: input.scopeId ?? null,
+            ...scope,
             search: input.search,
             active: input.active ?? true,
           });
@@ -128,8 +164,17 @@ export class MemoryTools {
           },
           required: ['title', 'content', 'scopeType'],
         },
-        execute: async (input: { title: string; content: string; scopeType: MemoryScopeType; scopeId?: string; tags?: string[]; source?: string }) => {
-          const memory = await this.createMemoryUseCase.execute(input);
+        execute: async (input: {
+          title: string;
+          content: string;
+          scopeType: MemoryScopeType;
+          scopeId?: string;
+          tags?: string[];
+          source?: string;
+          __activeProjectId?: string | null;
+        }) => {
+          const scope = await this.authoritativeScope(input.scopeType, input.scopeId, input.__activeProjectId);
+          const memory = await this.createMemoryUseCase.execute({ ...input, ...scope });
           return WorkspaceToolResultHelper.build('memory', 'created', { id: memory.id, name: memory.title });
         },
       },
@@ -150,7 +195,8 @@ export class MemoryTools {
           },
           required: ['id'],
         },
-        execute: async (input: { id: string; title?: string; content?: string; tags?: string[]; active?: boolean }) => {
+        execute: async (input: { id: string; title?: string; content?: string; tags?: string[]; active?: boolean; __activeProjectId?: string | null }) => {
+          await this.assertMemoryAccess(input.id as UUID, input.__activeProjectId);
           const memory = await this.updateMemoryUseCase.execute({ ...input, id: input.id as UUID });
           return WorkspaceToolResultHelper.build('memory', 'updated', { id: memory.id, name: memory.title });
         },
@@ -166,7 +212,8 @@ export class MemoryTools {
           },
           required: ['id'],
         },
-        execute: async ({ id }: { id: string }) => {
+        execute: async ({ id, __activeProjectId }: { id: string; __activeProjectId?: string | null }) => {
+          await this.assertMemoryAccess(id as UUID, __activeProjectId);
           await this.memoryRepository.deleteMemory(id as UUID);
           return WorkspaceToolResultHelper.build('memory', 'deleted', { id });
         },
@@ -185,11 +232,9 @@ export class MemoryTools {
             scopeId: { type: 'string', description: 'Optional specific scope instance ID.' },
           },
         },
-        execute: async ({ scopeType, scopeId }: { scopeType?: MemoryScopeType; scopeId?: string }) => {
-          const profiles = await this.queryMemoryProfilesUseCase.execute({
-            ...(scopeType ? { scopeType } : {}),
-            ...(scopeId !== undefined ? { scopeId } : {}),
-          });
+        execute: async ({ scopeType, scopeId, __activeProjectId }: { scopeType?: MemoryScopeType; scopeId?: string; __activeProjectId?: string | null }) => {
+          const scope = await this.authoritativeScope(scopeType ?? MemoryScopeType.USER, scopeId, __activeProjectId);
+          const profiles = await this.queryMemoryProfilesUseCase.execute(scope);
           return WorkspaceToolResultHelper.build('memory_profiles', 'listed', { extra: { count: profiles.length, profiles } });
         },
       },
@@ -198,23 +243,31 @@ export class MemoryTools {
         group: WORKSPACE_TOOL_GROUP,
         description:
           'Create or overwrite a principal memory profile (Memory Profile). ' +
-          'Use this to define the primary rules, style guides, or permanent instructions for a user, project, agency, or agent. ' +
+          'Use this to define the principal profile for one exact user or project scope. ' +
           'Active profile content is injected into every relevant agent prompt, making it the most powerful way to control behavior at scale.',
         parametersSchema: {
           type: 'object',
           properties: {
-            scopeType: { type: 'string', enum: [MemoryScopeType.USER, MemoryScopeType.PROJECT, MemoryScopeType.AGENCY, MemoryScopeType.AGENT] },
-            scopeId: { type: 'string', description: 'The UUID of the instance. Required except for the global "user" scope.' },
+            scopeType: { type: 'string', enum: [MemoryScopeType.USER, MemoryScopeType.PROJECT] },
+            scopeId: { type: 'string', description: 'The exact authenticated user or active project UUID.' },
             content: { type: 'string', description: 'The comprehensive instruction set or context to be injected.' },
             active: { type: 'boolean', description: 'Whether this profile should be currently active and injected.' },
             source: { type: 'string', description: 'Optional origin identifier.' },
           },
           required: ['scopeType', 'content'],
         },
-        execute: async (input: { scopeType: MemoryScopeType; scopeId?: string; content: string; active?: boolean; source?: string }) => {
+        execute: async (input: {
+          scopeType: MemoryScopeType;
+          scopeId?: string;
+          content: string;
+          active?: boolean;
+          source?: string;
+          __activeProjectId?: string | null;
+        }) => {
+          const scope = await this.authoritativeScope(input.scopeType, input.scopeId, input.__activeProjectId);
           const profile = await this.upsertMemoryProfileUseCase.execute({
             ...input,
-            scopeId: input.scopeId ?? null,
+            ...scope,
             updatedBy: 'memory-manager',
           });
           return WorkspaceToolResultHelper.build('memory_profile', 'updated', { id: profile.id, name: profile.scopeType });

@@ -18,18 +18,14 @@ const layerStyle: CSSProperties = {
 
 type MemoryExplainerCardProps = {
   compact?: boolean;
-  focus?: 'global' | 'project' | 'agency' | 'agent';
+  focus?: 'global' | 'project';
 };
 
 export function MemoryExplainerCard({ compact = false, focus = 'global' }: MemoryExplainerCardProps) {
   const focusLine =
     focus === 'project'
-      ? 'Neste projeto, a memória principal e as entradas granulares do escopo projeto entram automaticamente no prompt dos agentes.'
-      : focus === 'agency'
-        ? 'Quando uma agência executa, memórias da agência, do projeto e do usuário podem ser injetadas conforme o contexto.'
-        : focus === 'agent'
-          ? 'Cada agente pode ter memória própria, além das camadas de projeto, agência e usuário.'
-          : 'O MemPalace organiza contexto persistente em camadas. A memória principal guia o comportamento; as granulares guardam fatos pesquisáveis.';
+      ? 'Neste projeto, a memória principal compartilhada entra em toda execução e somente as entradas granulares relevantes são acrescentadas.'
+      : 'O MemPalace combina a memória principal privada do usuário com a do projeto ativo. Entradas granulares são recuperadas apenas quando relevantes.';
 
   return (
     <div style={memoryCardStyle}>
@@ -58,7 +54,7 @@ export function MemoryExplainerCard({ compact = false, focus = 'global' }: Memor
 
       {!compact && (
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-4)', marginTop: 10, lineHeight: 1.45 }}>
-          Precedência em conflitos: agente → agência → projeto → usuário/global.
+          Os blocos “Privada · Usuário” e “Compartilhada · Projeto” permanecem separados no contexto e na extração.
         </div>
       )}
     </div>

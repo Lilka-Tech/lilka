@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Delete, Get, Headers, Param, Post } from '@nestjs/common';
 import { RestTenantContextService } from '../../cloud/inbound/rest-tenant-context.service';
+import type { MarketplacePluginMetadata } from '../domain/entities/marketplace.entities';
 import type { ApiKeyScope } from '../domain/services/api-key.service';
 import { API_KEY_SCOPES, ApiKeyService } from '../domain/services/api-key.service';
 import { MarketplaceService } from '../domain/services/marketplace.service';
@@ -14,12 +15,73 @@ export class MarketplaceController {
     private readonly context: RestTenantContextService,
   ) {}
   @Post('submissions') async submission(
-    @Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Body() body: { artifactRef: string; version: string; digest: string; priceMinor: number; currency: string; licenseCode: string; permissions?: Record<string, unknown>; support?: Record<string, unknown> },
-  ) { const tenant = await this.tenant(auth, tenantId, 'resources:write'); return this.packages.createSubmission({ ...body, sellerTenantId: tenant.tenantId, idempotencyKey: idempotencyKey ?? '' }); }
-  @Post('submissions/:id/confirm') async confirmSubmission(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) { const tenant = await this.tenant(auth, tenantId, 'resources:write'); return this.packages.confirmUpload(id, tenant.tenantId); }
-  @Post('packages/:versionId/download-ticket') async downloadTicket(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('versionId') versionId: string) { const tenant = await this.tenant(auth, tenantId, 'resources:read'); return this.packages.createTicket(tenant.tenantId, versionId); }
-  @Post('download-tickets/redeem') async redeemTicket(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Body() body: { token: string }) { const tenant = await this.tenant(auth, tenantId, 'resources:read'); return this.packages.redeemTicket(tenant.tenantId, body.token); }
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body() body: {
+      artifactRef: string;
+      version: string;
+      digest: string;
+      priceMinor: number;
+      currency: string;
+      licenseCode: string;
+      permissions?: Record<string, unknown>;
+      support?: Record<string, unknown>;
+      pluginMetadata?: MarketplacePluginMetadata;
+    },
+  ) {
+    const tenant = await this.tenant(auth, tenantId, 'resources:write');
+    return this.packages.createSubmission({ ...body, sellerTenantId: tenant.tenantId, idempotencyKey: idempotencyKey ?? '' });
+  }
+  @Post('submissions/:id/confirm') async confirmSubmission(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('id') id: string,
+  ) {
+    const tenant = await this.tenant(auth, tenantId, 'resources:write');
+    return this.packages.confirmUpload(id, tenant.tenantId);
+  }
+  @Post('moderation/submissions/:id/approve') async approveSubmission(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('id') id: string,
+  ) {
+    await this.tenant(auth, tenantId, 'tenant:manage');
+    return this.packages.approve(id);
+  }
+  @Post('moderation/submissions/:id/publication') async confirmPublication(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('id') id: string,
+    @Body() body: { commitSha: string },
+  ) {
+    await this.tenant(auth, tenantId, 'tenant:manage');
+    return this.packages.confirmPublication(id, body.commitSha);
+  }
+  @Post('packages/:versionId/download-ticket') async downloadTicket(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('versionId') versionId: string,
+  ) {
+    const tenant = await this.tenant(auth, tenantId, 'resources:read');
+    return this.packages.createTicket(tenant.tenantId, versionId);
+  }
+  @Post('download-tickets/redeem') async redeemTicket(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Body() body: { token: string },
+  ) {
+    const tenant = await this.tenant(auth, tenantId, 'resources:read');
+    return this.packages.redeemTicket(tenant.tenantId, body.token);
+  }
+  @Post('download-tickets/:id/complete') async completeTicket(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('id') id: string,
+  ) {
+    const tenant = await this.tenant(auth, tenantId, 'resources:read');
+    return this.packages.completeTicket(tenant.tenantId, id);
+  }
   private tenant(auth: string | undefined, tenantId: string | undefined, permission: 'resources:read' | 'resources:write' | 'tenant:manage') {
     return this.context.require(auth, tenantId, permission);
   }
@@ -105,6 +167,15 @@ export class MarketplaceController {
   ) {
     const tenant = await this.tenant(auth, tenantId, 'resources:write');
     return this.marketplace.appealModeration(id, tenant.tenantId, body.details);
+  }
+  @Post('moderation/:id/decision') async decideModeration(
+    @Headers('authorization') auth: string | undefined,
+    @Headers('x-lilka-tenant-id') tenantId: string | undefined,
+    @Param('id') id: string,
+    @Body() body: { decision: 'suspend' | 'dismiss'; reason: string },
+  ) {
+    await this.tenant(auth, tenantId, 'tenant:manage');
+    return this.marketplace.decideModeration({ caseId: id, ...body });
   }
   @Get('api-keys') async listKeys(@Headers('authorization') auth?: string, @Headers('x-lilka-tenant-id') tenantId?: string) {
     const tenant = await this.tenant(auth, tenantId, 'tenant:manage');

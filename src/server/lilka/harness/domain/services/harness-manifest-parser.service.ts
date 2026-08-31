@@ -3,8 +3,8 @@ import { parseDocument, stringify } from 'yaml';
 import {
   type HarnessLockV1,
   HarnessLockV1Schema,
-  type HarnessManifestV1,
-  HarnessManifestV1Schema,
+  type HarnessManifestV2,
+  HarnessManifestSchema,
   type WorkspaceManifestV1,
   WorkspaceManifestV1Schema,
 } from '@/server/shared/schemas/harness-git.schema';
@@ -14,8 +14,8 @@ import { HarnessSecurityService } from './harness-security.service';
 export class HarnessManifestParser {
   constructor(private readonly security: HarnessSecurityService) {}
 
-  parseManifest(source: string): HarnessManifestV1 {
-    return this.parse(source, HarnessManifestV1Schema, 'manifest.yaml');
+  parseManifest(source: string): HarnessManifestV2 {
+    return this.parse(source, HarnessManifestSchema, 'manifest.yaml');
   }
 
   parseWorkspace(source: string): WorkspaceManifestV1 {
@@ -35,7 +35,7 @@ export class HarnessManifestParser {
     return value;
   }
 
-  stringify(value: HarnessManifestV1 | WorkspaceManifestV1 | HarnessLockV1): string {
+  stringify(value: HarnessManifestV2 | WorkspaceManifestV1 | HarnessLockV1): string {
     return this.stringifyUnknown(value);
   }
 

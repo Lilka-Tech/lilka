@@ -4,14 +4,12 @@ import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shell
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { ModelsTab } from '../SettingsView/tabs/ModelsTab';
 import { ProvidersTab } from '../SettingsView/tabs/ProvidersTab';
-import { BehaviorTab } from './BehaviorTab';
 import { OAuthTab } from './OAuthTab';
 import { UsageTab } from './UsageTab';
 
-type AiCategory = 'behavior' | 'models' | 'providers' | 'oauth' | 'usage';
+type AiCategory = 'models' | 'providers' | 'oauth' | 'usage';
 
 const AI_CATEGORIES: ContextNavItem[] = [
-  { id: 'behavior', label: 'Behavior', icon: 'Settings' },
   { id: 'models', label: 'Models', icon: 'Model' },
   { id: 'providers', label: 'Providers', icon: 'Tool' },
   { id: 'oauth', label: 'OAuth', icon: 'Lock' },
@@ -30,17 +28,6 @@ export function AiView() {
 }
 function AiContentArea({ category }: { category: AiCategory }) {
   switch (category) {
-    case 'behavior':
-      return (
-        <ContentShell
-          breadcrumbs={['Console', 'AI', 'Behavior']}
-          title="Behavior"
-          description="Preferências de comportamento da AI e geração automática."
-          icon="Settings"
-        >
-          <BehaviorTab />
-        </ContentShell>
-      );
     case 'models':
       return (
         <ContentShell

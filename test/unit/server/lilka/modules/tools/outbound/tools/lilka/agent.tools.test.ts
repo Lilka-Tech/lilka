@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { AgentTools } from '@/server/lilka/tools/outbound/tools/lilka/agent.tools';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 
 function createAgentTools() {
@@ -104,6 +105,25 @@ describe('AgentTools', () => {
           parameterHints: ['path: Absolute path of the file to inspect.'],
         },
       ],
+    });
+  });
+
+  it('creates migrated agents inside the active project scope', async () => {
+    const { registeredTools, createAgentUseCase } = createAgentTools();
+
+    await registeredTools.get('create_agent').execute({
+      name: 'Imported reviewer',
+      description: 'Imported project reviewer.',
+      systemPrompt: 'Review this project.',
+      __activeProjectId: 'project-1',
+    });
+
+    expect(createAgentUseCase.execute).toHaveBeenCalledWith({
+      name: 'Imported reviewer',
+      description: 'Imported project reviewer.',
+      systemPrompt: 'Review this project.',
+      scopeType: AgentScopeType.PROJECT,
+      scopeProjectId: 'project-1',
     });
   });
 });

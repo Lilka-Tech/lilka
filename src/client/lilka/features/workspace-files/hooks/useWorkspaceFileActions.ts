@@ -10,6 +10,7 @@ interface WorkspaceFileActionDialogs {
 }
 
 interface UseWorkspaceFileActionsOptions extends WorkspaceFileActionDialogs {
+  beginWrite?: () => () => void;
   onActionSettled?: WorkspaceFileActionSettledHandler;
   onPathCreated?: (path: string, isDirectory: boolean) => void;
   onPathDeleted?: (path: string) => void;
@@ -79,6 +80,7 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
 
   const run = useCallback(
     async (operation: () => Promise<void>) => {
+      const endWrite = options.beginWrite?.();
       try {
         setIsRunning(true);
         await operation();
@@ -87,9 +89,10 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
         alertUser(error instanceof Error ? error.message : String(error));
       } finally {
         setIsRunning(false);
+        endWrite?.();
       }
     },
-    [alertUser, settle],
+    [alertUser, options.beginWrite, settle],
   );
 
   const rename = useCallback(

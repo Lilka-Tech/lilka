@@ -1,6 +1,7 @@
 import { type CSSProperties, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { buildWorkspaceAssetUrl } from '@/client/lilka/features/code/documents/useWorkspaceAssetUrl';
 import { trpcClient } from '@/client/lilka/service';
 import { uint8ToBase64 } from '../../../documents/binary';
@@ -45,6 +46,7 @@ type LoadState =
   | { status: 'error'; message: string };
 
 export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, isDirty, onDirtyChange, onOpenAsText }: DocumentViewerHostProps) {
+  const { beginWrite } = useEditor();
   const [state, setState] = useState<LoadState>({ status: 'idle' });
   const [override, setOverride] = useState(false);
 
@@ -109,21 +111,31 @@ export function DocumentViewerHost({ path, descriptor, strategy, boundaryRoot, i
 
   const save = useCallback(
     async (content: string) => {
-      await trpcClient.filesystemRouter.writeFile.mutate({ path, content, projectRoot: boundaryRoot });
-      onDirtyChange(false);
-      window.dispatchEvent(new Event('lilka:code:refresh-git'));
+      const endWrite = beginWrite();
+      try {
+        await trpcClient.filesystemRouter.writeFile.mutate({ path, content, projectRoot: boundaryRoot });
+        onDirtyChange(false);
+        window.dispatchEvent(new Event('lilka:code:refresh-git'));
+      } finally {
+        endWrite();
+      }
     },
-    [boundaryRoot, onDirtyChange, path],
+    [beginWrite, boundaryRoot, onDirtyChange, path],
   );
 
   const saveBinary = useCallback(
     async (bytes: Uint8Array) => {
-      const base64 = uint8ToBase64(bytes);
-      await trpcClient.filesystemRouter.writeFileBinary.mutate({ path, base64, projectRoot: boundaryRoot });
-      onDirtyChange(false);
-      window.dispatchEvent(new Event('lilka:code:refresh-git'));
+      const endWrite = beginWrite();
+      try {
+        const base64 = uint8ToBase64(bytes);
+        await trpcClient.filesystemRouter.writeFileBinary.mutate({ path, base64, projectRoot: boundaryRoot });
+        onDirtyChange(false);
+        window.dispatchEvent(new Event('lilka:code:refresh-git'));
+      } finally {
+        endWrite();
+      }
     },
-    [boundaryRoot, onDirtyChange, path],
+    [beginWrite, boundaryRoot, onDirtyChange, path],
   );
 
   const ai = useMemo<DocumentViewerContext['ai']>(

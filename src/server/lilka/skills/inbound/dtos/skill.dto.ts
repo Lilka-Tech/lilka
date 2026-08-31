@@ -36,6 +36,8 @@ export const SkillResponseSchema = z.object({
   files: SkillFileResponseSchema.array().optional(),
   groupId: z.string().nullable().optional(),
   group: SkillGroupRefSchema,
+  originCapabilityId: z.uuid().nullable().optional(),
+  originProjectId: z.uuid().nullable().optional(),
 });
 
 export const SkillListResponseSchema = SkillResponseSchema.array();

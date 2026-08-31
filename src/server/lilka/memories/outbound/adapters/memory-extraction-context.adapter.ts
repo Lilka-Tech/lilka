@@ -55,6 +55,7 @@ export class MemoryExtractionContextAdapter implements MemoryExtractionContextCo
     return messages.reverse().map((message) => ({
       role: message.role,
       content: this.contentToText(message.content),
+      actorUserId: message.actorUserId ?? null,
       createdAt: message.createdAt,
     }));
   }

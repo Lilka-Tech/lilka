@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const HARNESS_MANIFEST_VERSION = 1 as const;
+export const HARNESS_MANIFEST_VERSION = 2 as const;
+export const HARNESS_DOCUMENT_VERSION = 1 as const;
 export const HARNESS_DIRECTORY_NAME = '.lilka' as const;
 
 export const WorkspaceRepositoryRoleSchema = z.enum(['code', 'workspace-control', 'workspace-files']);
@@ -27,7 +28,7 @@ const GitRemoteSchema = z.object({
 
 export const WorkspaceManifestV1Schema = z
   .object({
-    schemaVersion: z.literal(HARNESS_MANIFEST_VERSION),
+    schemaVersion: z.literal(HARNESS_DOCUMENT_VERSION),
     repositories: z
       .array(
         z.object({
@@ -56,18 +57,35 @@ export const WorkspaceManifestV1Schema = z
 export const HarnessTrustDecisionSchema = z.enum(['trusted', 'review-required', 'rejected']);
 export type HarnessTrustDecision = z.infer<typeof HarnessTrustDecisionSchema>;
 
-export const HarnessResourceTypeSchema = z.enum(['agent', 'agency', 'skill', 'command', 'mcp', 'trigger', 'memory', 'recording', 'browser-session']);
+export const HarnessResourceTypeSchema = z.enum([
+  'provider',
+  'model',
+  'agent',
+  'agency',
+  'skill',
+  'command',
+  'mcp',
+  'trigger',
+  'memory',
+  'recording',
+  'browser-session',
+  'plugin',
+]);
 export type HarnessResourceType = z.infer<typeof HarnessResourceTypeSchema>;
 
 export const HarnessResourceReferenceSchema = z.object({
   id: PortableIdSchema,
   path: PortableRelativePathSchema,
-  digest: z.string().regex(/^[a-f0-9]{64}$/i).nullable().optional(),
+  digest: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/i)
+    .nullable()
+    .optional(),
 });
 
 export const HarnessManifestV1Schema = z
   .object({
-    schemaVersion: z.literal(HARNESS_MANIFEST_VERSION),
+    schemaVersion: z.literal(HARNESS_DOCUMENT_VERSION),
     project: z.object({
       id: PortableIdSchema,
       name: z.string().min(1).max(100),
@@ -83,12 +101,17 @@ export const HarnessManifestV1Schema = z
   })
   .strict();
 
+export const HarnessManifestV2Schema = HarnessManifestV1Schema.extend({ schemaVersion: z.literal(HARNESS_MANIFEST_VERSION) });
+export const HarnessManifestSchema = z
+  .union([HarnessManifestV2Schema, HarnessManifestV1Schema])
+  .transform((value): z.infer<typeof HarnessManifestV2Schema> => (value.schemaVersion === 1 ? { ...value, schemaVersion: 2 } : value));
+
 export const HarnessEventTypeSchema = z.enum(['conversation', 'task', 'trace', 'improvement']);
 export type HarnessEventType = z.infer<typeof HarnessEventTypeSchema>;
 
 export const HarnessEventV1Schema = z
   .object({
-    schemaVersion: z.literal(HARNESS_MANIFEST_VERSION),
+    schemaVersion: z.literal(HARNESS_DOCUMENT_VERSION),
     id: z.uuid(),
     type: HarnessEventTypeSchema,
     projectRef: PortableIdSchema,
@@ -101,7 +124,7 @@ export const HarnessEventV1Schema = z
 
 export const HarnessLockV1Schema = z
   .object({
-    schemaVersion: z.literal(HARNESS_MANIFEST_VERSION),
+    schemaVersion: z.literal(HARNESS_DOCUMENT_VERSION),
     generatedAt: z.iso.datetime(),
     lilkaVersion: z.string().min(1).max(100),
     repositories: z.record(PortableIdSchema, z.object({ revision: z.string().max(512), branch: z.string().max(256).nullable().optional() })).default({}),
@@ -121,5 +144,6 @@ export type HarnessReconciliationResult = z.infer<typeof HarnessReconciliationRe
 
 export type WorkspaceManifestV1 = z.infer<typeof WorkspaceManifestV1Schema>;
 export type HarnessManifestV1 = z.infer<typeof HarnessManifestV1Schema>;
+export type HarnessManifestV2 = z.infer<typeof HarnessManifestV2Schema>;
 export type HarnessEventV1 = z.infer<typeof HarnessEventV1Schema>;
 export type HarnessLockV1 = z.infer<typeof HarnessLockV1Schema>;

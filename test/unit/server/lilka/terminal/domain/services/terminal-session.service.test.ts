@@ -50,8 +50,8 @@ describe('TerminalSessionService', () => {
     terminalSessionService = new TerminalSessionService(ptyContract, mockLogger);
   });
 
-  test('should create a terminal session correctly', () => {
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+  test('should create a terminal session correctly', async () => {
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
 
     expect(sessionInfo).toBeDefined();
     expect(sessionInfo.cols).toBe(80);
@@ -67,20 +67,20 @@ describe('TerminalSessionService', () => {
     expect(callArgs?.shell).toBe(process.env.SHELL || '/bin/zsh');
   });
 
-  test('should enforce the active terminal session quota before spawning', () => {
+  test('should enforce the active terminal session quota before spawning', async () => {
     terminalSessionService = new TerminalSessionService(ptyContract, mockLogger, { maxSessions: 1 });
 
-    terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
 
-    expect(() => {
-      terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
-    }).toThrow('Terminal session quota exceeded: maximum 1 active sessions allowed');
+    await expect(terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' })).rejects.toThrow(
+      'Terminal session quota exceeded: maximum 1 active sessions allowed',
+    );
     expect(ptySpawn).toHaveBeenCalledTimes(1);
   });
 
   test('should expire sessions automatically after the configured TTL', async () => {
     terminalSessionService = new TerminalSessionService(ptyContract, mockLogger, { sessionTtlMs: 5 });
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
 
     await new Promise((resolve) => setTimeout(resolve, 15));
 
@@ -89,8 +89,8 @@ describe('TerminalSessionService', () => {
     expect(ptyKill).toHaveBeenCalledTimes(1);
   });
 
-  test('should resize an existing terminal session', () => {
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+  test('should resize an existing terminal session', async () => {
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
 
     terminalSessionService.resize(sessionInfo.id, { cols: 80, rows: 24 });
     expect(ptyResize).not.toHaveBeenCalled();
@@ -104,8 +104,8 @@ describe('TerminalSessionService', () => {
     expect(ptyResize).toHaveBeenCalledTimes(1);
   });
 
-  test('should delete session on destroy', () => {
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+  test('should delete session on destroy', async () => {
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
 
     expect(terminalSessionService.list().length).toBe(1);
     terminalSessionService.destroy(sessionInfo.id);
@@ -118,12 +118,12 @@ describe('TerminalSessionService', () => {
     await expect(iter.next()).rejects.toThrow(NotFoundException);
   });
 
-  test('should omit sensitive env vars when spawning a terminal', () => {
+  test('should omit sensitive env vars when spawning a terminal', async () => {
     const previousSecret = process.env.TEST_API_KEY;
     process.env.TEST_API_KEY = 'super-secret';
 
     try {
-      terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+      await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
       const env = ptySpawn.mock.calls[0]?.[0]?.env as Record<string, string>;
       expect(env.TEST_API_KEY).toBeUndefined();
       if (process.env.PATH !== undefined) {
@@ -139,7 +139,7 @@ describe('TerminalSessionService', () => {
   });
 
   test('should log kill failures when destroying a session', async () => {
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
     const pty = ptySpawn.mock.results[0]?.value as { kill: ReturnType<typeof mock> };
     pty.kill.mockImplementation(() => {
       throw new Error('kill failed');
@@ -151,7 +151,7 @@ describe('TerminalSessionService', () => {
   });
 
   test('should notify output subscribers before destroying a session', async () => {
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
     const iter = terminalSessionService.subscribeOutput(sessionInfo.id);
     const nextPromise = iter.next();
 
@@ -171,9 +171,9 @@ describe('TerminalSessionService', () => {
     }).toThrow(NotFoundException);
   });
 
-  test('should reject input larger than the configured byte limit', () => {
+  test('should reject input larger than the configured byte limit', async () => {
     terminalSessionService = new TerminalSessionService(ptyContract, mockLogger, { maxInputBytes: 4 });
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
 
     expect(() => {
       terminalSessionService.write(sessionInfo.id, '12345');
@@ -188,7 +188,7 @@ describe('TerminalSessionService', () => {
   });
 
   test('should replay buffered terminal output to late subscribers', async () => {
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
 
     ptyDataHandlers[0]?.('first chunk');
     ptyDataHandlers[0]?.('second chunk');
@@ -206,7 +206,7 @@ describe('TerminalSessionService', () => {
   });
 
   test('subscribeOutput aborts cleanly when AbortSignal fires', async () => {
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
     const abortController = new AbortController();
     const subscription = terminalSessionService.subscribeOutput(sessionInfo.id, abortController.signal);
     const next = subscription.next();
@@ -236,7 +236,7 @@ describe('TerminalSessionService', () => {
     expect(initial.value).toEqual([]);
 
     const createdSnapshot = snapshots.next();
-    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    const sessionInfo = await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
     const created = await nextSnapshot(createdSnapshot);
     const createdSessions = created.value as Array<{ id: string }>;
     expect(createdSessions.map((session) => session.id)).toEqual([sessionInfo.id]);

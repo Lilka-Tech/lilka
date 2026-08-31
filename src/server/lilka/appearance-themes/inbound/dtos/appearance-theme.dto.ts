@@ -1,4 +1,4 @@
-import { createEntitySchemas } from 'typeorm-zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';

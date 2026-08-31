@@ -90,6 +90,41 @@ describe('ImportMarketplacePackageUseCase', () => {
     expect(createdAgents[0]?.name).toBe('General Assistant');
   });
 
+  it('resolves marketplace toolRefs into agent permissions', async () => {
+    let createdInput: Record<string, unknown> | undefined;
+    const migrationPackage = {
+      ...GENERAL_ASSISTANT_PACKAGE,
+      agent: { ...testAgent('Migration Assistant'), toolRefs: ['discover_agent_migration_sources', 'create_skill'] },
+      entrypoint: { kind: 'agent', name: 'Migration Assistant' },
+    };
+    const useCase = new ImportMarketplacePackageUseCase(
+      { info: () => {} } as never,
+      { execute: async () => [] } as never,
+      { execute: async () => [] } as never,
+      {
+        execute: async (input) => {
+          createdInput = input as Record<string, unknown>;
+          return { id: 'migration-agent', name: 'Migration Assistant' };
+        },
+      } as never,
+      { execute: async () => ({ id: 'agency-1' }) } as never,
+      { execute: async () => ({ id: 'step-1' }) } as never,
+      { execute: async () => ({}) } as never,
+      terminalService as never,
+      orderService,
+      {
+        findOne: async ({ where }: { where: { name: string } }) => ({ id: `tool-${where.name}`, name: where.name }),
+      } as never,
+    );
+
+    await useCase.execute({ packageJson: migrationPackage });
+
+    expect(createdInput?.toolCallPermissions).toEqual([
+      { kind: 'tool', toolId: 'tool-discover_agent_migration_sources' },
+      { kind: 'tool', toolId: 'tool-create_skill' },
+    ]);
+  });
+
   it('imports a marketplace agency package with steps', async () => {
     const createdAgents: Array<{ id: string; name: string }> = [];
     const createdSteps: Array<{ id: string; name: string; agencyId: string }> = [];

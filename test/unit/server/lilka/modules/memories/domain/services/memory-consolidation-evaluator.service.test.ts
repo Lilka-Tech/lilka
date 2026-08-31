@@ -51,7 +51,7 @@ describe('MemoryConsolidationEvaluatorService', () => {
 
     expect(managementAi.generateText).toHaveBeenCalledWith(
       expect.objectContaining({
-        userPrompt: expect.stringContaining('principal project profile'),
+        userPrompt: expect.stringContaining('shared project profile'),
       }),
     );
     expect(repository.upsertProfile).toHaveBeenCalledWith(
@@ -80,12 +80,12 @@ describe('MemoryConsolidationEvaluatorService', () => {
     expect(result).toEqual({ processed: true, changes: [] });
   });
 
-  it('does not consolidate user, agent, or agency profiles', async () => {
+  it('rejects removed legacy scope values', async () => {
     const { service, managementAi, repository } = createService();
 
-    const result = await service.consolidateScope({ scopeType: MemoryScopeType.AGENT, scopeId: projectId });
+    const result = await service.consolidateScope({ scopeType: 'agent' as MemoryScopeType, scopeId: projectId });
 
-    expect(result).toEqual({ processed: true, changes: [], skippedReason: 'project-scope-required' });
+    expect(result).toEqual({ processed: true, changes: [], skippedReason: 'exact-user-or-project-scope-required' });
     expect(managementAi.generateText).not.toHaveBeenCalled();
     expect(repository.queryMemories).not.toHaveBeenCalled();
   });

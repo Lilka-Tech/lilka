@@ -32,6 +32,7 @@ export function toTaskResponse(entity: TaskEntity): TaskResponse {
     worktreeHeadSha: entity.worktreeHeadSha ?? null,
     workspaceStrategy: entity.workspaceStrategy ?? null,
     workspaceBaseSha: entity.workspaceBaseSha ?? null,
+    workspaceExecutionSnapshot: entity.workspaceExecutionSnapshot ?? null,
     taskRevisionId: entity.taskRevisionId ?? null,
     agentFinalReport: entity.agentFinalReport ?? null,
     terminalOutcome: entity.terminalOutcome ?? null,

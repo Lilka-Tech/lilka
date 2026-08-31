@@ -1,4 +1,3 @@
-import { createOpenAI } from '@ai-sdk/openai';
 import { Injectable } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { OPENAI_OAUTH_CONFIG } from '../../domain/config/oauth-providers.config';
@@ -18,6 +17,7 @@ export class OAuthProviderAdapter {
 
     const token = await this.tokenRefresh.getValidToken(connection);
 
+    const { createOpenAI } = await import('@ai-sdk/openai');
     const openai = createOpenAI({
       apiKey: token,
       baseURL: OPENAI_OAUTH_CONFIG.codexBaseUrl,

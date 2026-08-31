@@ -3,9 +3,11 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import { LilkaMarketplaceMetadataVerifier } from '../../skills/outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
+import { NativePluginService } from '../../plugins/domain/services/native-plugin.service';
 import {
   type BrowseMarketplaceCatalogInput,
   type DownloadMarketplacePackageInput,
@@ -30,6 +32,7 @@ export class MarketplaceCatalogService {
   constructor(
     @InjectPinoLogger(MarketplaceCatalogService.name) private readonly logger: PinoLogger,
     private readonly metadata: LilkaMarketplaceMetadataVerifier,
+    private readonly plugins: NativePluginService,
   ) {}
 
   async browse(input: BrowseMarketplaceCatalogInput): Promise<MarketplaceCatalogEntry[]> {
@@ -56,6 +59,25 @@ export class MarketplaceCatalogService {
       throw new Error(`Marketplace package identity mismatch: ${entry.id}@${entry.version}`);
     }
     return { entry, packageJson };
+  }
+
+  async installGitPlugin(input: DownloadMarketplacePackageInput & { scope: 'personal' | 'project'; projectId?: string | null }) {
+    const entry = (await this.loadCatalog()).find((candidate) => candidate.id === input.id && candidate.version === input.version && candidate.type === 'plugin');
+    if (!entry?.archivePath || !entry.archiveDigest || !entry.pluginFormat) throw new Error(`Marketplace plugin not found: ${input.id}@${input.version}`);
+    const response = await fetch(`https://raw.githubusercontent.com/${entry.repository}/${entry.commit}/${entry.archivePath}`);
+    if (!response.ok) throw new Error(`Marketplace plugin download failed: HTTP ${response.status}`);
+    const declaredSize = Number(response.headers.get('content-length') ?? 0);
+    if (declaredSize > 64 * 1024 * 1024) throw new Error('Marketplace plugin exceeds 64 MiB');
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.byteLength > 64 * 1024 * 1024) throw new Error('Marketplace plugin exceeds 64 MiB');
+    const digest = `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+    if (digest !== entry.archiveDigest) throw new Error(`Marketplace plugin digest mismatch: ${entry.id}@${entry.version}`);
+    const temporary = await mkdtemp(path.join(os.tmpdir(), 'lilka-market-plugin-'));
+    const archive = path.join(temporary, 'plugin.zip');
+    try {
+      await writeFile(archive, bytes, { flag: 'wx', mode: 0o600 });
+      return await this.plugins.import(archive, input.scope, input.projectId, entry.pluginFormat, `git:${entry.id}@${entry.commit}`);
+    } finally { await rm(temporary, { recursive: true, force: true }); }
   }
 
   private async loadCatalog(): Promise<MarketplaceCatalogEntry[]> {

@@ -8,9 +8,16 @@ export const WorkspaceSelectionMemberSchema = z.object({
   branch: z.string(),
   detached: z.boolean(),
   managed: z.boolean(),
+  baseBranch: z.string().optional(),
+  baseSha: z.string().optional(),
+  createdAt: z.string().optional(),
 });
 
 export const WorkspaceSelectionSchema = z.object({ version: z.literal(1), members: z.array(WorkspaceSelectionMemberSchema).min(1) });
+export const WorkspaceRequestSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('current') }),
+  z.object({ mode: z.literal('isolated'), baseBranches: z.record(z.string(), z.string().min(1)).optional() }),
+]);
 export const WorktreeAssignmentSchema = z.object({ kind: z.enum(['conversation', 'task']), id: z.string(), label: z.string() });
 export const WorktreeDescriptorSchema = WorkspaceSelectionMemberSchema.extend({ isMain: z.boolean(), assignedTo: z.array(WorktreeAssignmentSchema) });
 export const ListProjectWorktreesInputSchema = z.object({ projectId: UuidSchema });
@@ -64,3 +71,11 @@ export const FileChangeEntrySchema = z.object({
   ),
 });
 export const WorkspaceChangesResponseSchema = z.object({ changes: z.array(FileChangeEntrySchema) });
+export const CleanupOrphanInputSchema = z.object({ projectId: UuidSchema, repositoryPath: z.string().min(1), worktreePath: z.string().min(1) });
+export const ManagedWorktreeCleanupResultSchema = z.object({
+  repositoryPath: z.string(),
+  worktreePath: z.string(),
+  branch: z.string(),
+  outcome: z.enum(['removed', 'preserved']),
+  reason: z.enum(['dirty', 'conflicted', 'locked', 'unpublished', 'legacy', 'unavailable', 'outside-managed-root']).optional(),
+});

@@ -1,4 +1,4 @@
-import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceExecutionSnapshot, WorkspaceRequest, WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { TaskStatus as TaskStatusValue } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskType as TaskTypeValue } from '@/server/shared/enums/workflows/task-type.enum';
@@ -71,6 +71,9 @@ export type CreateTaskInput = {
   prAgentId?: string | null;
   workspaceStrategy?: WorkspaceStrategy;
   workspaceSelection?: WorkspaceSelection | null;
+  workspaceExecutionSnapshot?: WorkspaceExecutionSnapshot | null;
+  workspace?: WorkspaceRequest;
+  /** @deprecated Compatibility with pre-workspace-request callers. */
   newWorktreeBaseBranches?: Record<string, string>;
   workspaceBaseSha?: string | null;
 };
@@ -129,6 +132,7 @@ export type TaskUpdatePayload = {
   worktreePersistedAt?: Date | null;
   workspaceStrategy?: WorkspaceStrategy | null;
   workspaceBaseSha?: string | null;
+  workspaceExecutionSnapshot?: WorkspaceExecutionSnapshot | null;
   taskRevisionId?: string | null;
   terminalOutcome?: TaskTerminalOutcome | null;
 };

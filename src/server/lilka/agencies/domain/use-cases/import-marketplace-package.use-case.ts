@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -8,9 +10,11 @@ import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/age
 import { AgencyStepOrderService } from '@/server/lilka/steps/domain/services/agency-step-order.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import { CreateAgencyUseCase } from './create-agency.use-case';
 
@@ -24,9 +28,14 @@ type MarketplacePackageAgent = {
   frequencyPenalty?: number | null;
   executionSequence?: ExecutionBackendEntry[];
   modelPolicy?: {
-    requirements?: { supportsTools?: boolean; supportsStreaming?: boolean; minimumContextWindow?: number };
+    requirements?: {
+      supportsTools?: boolean;
+      supportsStreaming?: boolean;
+      minimumContextWindow?: number;
+    };
     preferences?: Array<{ family: string }>;
   };
+  toolRefs?: string[];
 };
 
 type MarketplacePackageStep = {
@@ -88,6 +97,9 @@ export class ImportMarketplacePackageUseCase {
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly agencyFinalStepService: AgencyFinalStepService,
     private readonly agencyStepOrderService: AgencyStepOrderService,
+    @Optional()
+    @InjectRepository(ToolEntity)
+    private readonly tools?: Repository<ToolEntity>,
   ) {}
 
   async execute(input: ImportMarketplacePackageInput): Promise<ImportMarketplacePackageOutput> {
@@ -106,7 +118,13 @@ export class ImportMarketplacePackageUseCase {
       const agentId = entryName ? agentIdsByName.get(entryName) : undefined;
       if (!agentId) throw new BadRequestException('Pacote de agente inválido: entrypoint não encontrado.');
       this.logger.info(`Imported marketplace agent id=${agentId}`);
-      return { success: true, type: 'agent', agentId, agentIds: [...agentIdsByName.values()], projectId: input.projectId };
+      return {
+        success: true,
+        type: 'agent',
+        agentId,
+        agentIds: [...agentIdsByName.values()],
+        projectId: input.projectId,
+      };
     }
 
     if (pkg.type === 'agency') {
@@ -125,12 +143,21 @@ export class ImportMarketplacePackageUseCase {
       const orderable = steps.map((step, index) => ({
         id: `${index}:${step.name}`,
         order: step.order ?? index,
-        stepKind: this.agencyFinalStepService.classifyTerminalStep({ name: step.name, stepKind: step.stepKind ?? 'normal' }) ?? step.stepKind ?? 'normal',
+        stepKind:
+          this.agencyFinalStepService.classifyTerminalStep({
+            name: step.name,
+            stepKind: step.stepKind ?? 'normal',
+          }) ??
+          step.stepKind ??
+          'normal',
       }));
       const canonicalOrders = this.agencyStepOrderService.canonicalOrders(orderable);
 
       for (const [index, stepDef] of steps.entries()) {
-        const terminalKind = this.agencyFinalStepService.classifyTerminalStep({ name: stepDef.name, stepKind: stepDef.stepKind ?? 'normal' });
+        const terminalKind = this.agencyFinalStepService.classifyTerminalStep({
+          name: stepDef.name,
+          stepKind: stepDef.stepKind ?? 'normal',
+        });
         if (terminalKind) {
           stepIdsByName.set(stepDef.name, terminalKind === 'final' ? terminalSteps.finalStep.id : terminalSteps.failStep.id);
           continue;
@@ -169,7 +196,11 @@ export class ImportMarketplacePackageUseCase {
         const stepId = stepIdsByName.get(stepDef.name);
         if (!stepId) continue;
 
-        const updates: { id: string; parentId?: string | null; allowedNextStepIds?: string[] } = { id: stepId };
+        const updates: {
+          id: string;
+          parentId?: string | null;
+          allowedNextStepIds?: string[];
+        } = { id: stepId };
         if (stepDef.parentRef) {
           const parentId = stepIdsByName.get(stepDef.parentRef);
           if (parentId) updates.parentId = parentId;
@@ -189,7 +220,13 @@ export class ImportMarketplacePackageUseCase {
       }
 
       this.logger.info(`Imported marketplace agency id=${agency.id}`);
-      return { success: true, type: 'agency', agencyId: agency.id, agentIds: [...agentIdsByName.values()], projectId: input.projectId };
+      return {
+        success: true,
+        type: 'agency',
+        agencyId: agency.id,
+        agentIds: [...agentIdsByName.values()],
+        projectId: input.projectId,
+      };
     }
 
     throw new BadRequestException(`Tipo de pacote não suportado: ${pkg.type ?? 'desconhecido'}`);
@@ -203,6 +240,7 @@ export class ImportMarketplacePackageUseCase {
     const matched = existingAgents.find((agent) => agent.name === name);
     if (matched) return matched.id;
 
+    const toolCallPermissions = await this.resolveToolPermissions(agentDef.toolRefs ?? []);
     const created = await this.createAgentUseCase.execute({
       type: AgentType.INTERNAL,
       name,
@@ -214,8 +252,22 @@ export class ImportMarketplacePackageUseCase {
       frequencyPenalty: agentDef.frequencyPenalty ?? 0,
       ...(agentDef.executionSequence?.length ? { executionSequence: agentDef.executionSequence } : {}),
       ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
+      ...(toolCallPermissions.length ? { toolCallPermissions } : {}),
     });
     return created.id;
+  }
+
+  private async resolveToolPermissions(toolRefs: string[]) {
+    if (toolRefs.length === 0) return [];
+    if (!this.tools) throw new BadRequestException('Este pacote requer tools, mas o catálogo de tools local não está disponível.');
+    const uniqueNames = [...new Set(toolRefs.map((name) => name.trim()).filter(Boolean))];
+    const resolved = await Promise.all(uniqueNames.map((name) => this.tools?.findOne({ where: { name } })));
+    const missing = uniqueNames.filter((_, index) => !resolved[index]);
+    if (missing.length > 0) throw new BadRequestException(`Tools requeridas pelo pacote não estão disponíveis: ${missing.join(', ')}`);
+    return resolved.map((tool) => ({
+      kind: ToolCallPermissionKind.TOOL,
+      toolId: tool?.id,
+    }));
   }
 
   /** Marketplace policies describe capability and preference, never a local provider or model ID. */
@@ -232,7 +284,12 @@ export class ImportMarketplacePackageUseCase {
       .flatMap((preference) => compatible.filter((model) => model.name.toLowerCase().includes(preference.family.toLowerCase().replace(/-/g, ' '))))
       .filter((model, index, all) => all.findIndex((candidate) => candidate.id === model.id) === index);
     const primary = ranked[0];
-    return primary ? { modelId: primary.id, fallbackModelIds: ranked.slice(1).map((model) => model.id) } : {};
+    return primary
+      ? {
+          modelId: primary.id,
+          fallbackModelIds: ranked.slice(1).map((model) => model.id),
+        }
+      : {};
   }
 }
 

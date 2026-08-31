@@ -26,6 +26,8 @@ export class CreateSkillUseCase {
         description: data.description,
         promptTemplate: data.content ?? data.promptTemplate ?? `# ${data.name}\n\n${data.description}\n`,
         groupId: data.groupId,
+        originProjectId: data.originProjectId ?? null,
+        originCapabilityId: data.originCapabilityId ?? null,
       };
       const skill = await this.skillRepository.create(repoData);
       await this.fileSyncService.createDefaultFiles(skill);

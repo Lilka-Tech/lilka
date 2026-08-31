@@ -15,6 +15,9 @@ import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repos
 import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/memory.repository';
 import { CreateMemoryUseCase } from '@/server/lilka/memories/domain/use-cases/create-memory.use-case';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
+import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
+import { NativePluginService } from '@/server/lilka/plugins/domain/services/native-plugin.service';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
@@ -25,6 +28,7 @@ import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
@@ -39,7 +43,7 @@ import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { HarnessRefResolverService } from '../services/harness-ref-resolver.service';
 
-/** Imports V3 as fresh project-owned resources. Name lookup is deliberately forbidden. */
+/** Imports V4/V5 as project-owned resources while preserving local credentials. */
 @Injectable()
 export class ApplyProjectSnapshotUseCase {
   constructor(
@@ -69,9 +73,12 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() private readonly createAgencyVersion?: CreateVersionUseCase,
     @Optional() private readonly unitOfWork?: ProjectSnapshotUnitOfWorkContract,
     @Optional() private readonly agencyVersions?: AgencyVersionRepository,
+    @Optional() private readonly models?: ModelsRepository,
+    @Optional() private readonly providers?: ProvidersRepository,
+    @Optional() private readonly plugins?: NativePluginService,
   ) {}
 
-  async execute(projectId: string, input: ProjectSnapshot): Promise<ProjectEntity> {
+  async execute(projectId: string, input: ProjectSnapshot, options: { reviewedHarness?: boolean } = {}): Promise<ProjectEntity> {
     const project = await this.projects.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
     const snapshot = ProjectSnapshotSchema.parse(input);
@@ -79,16 +86,84 @@ export class ApplyProjectSnapshotUseCase {
     if (!this.unitOfWork) {
       // Kept only for isolated legacy unit tests that construct the use case by
       // hand. Nest always provides the real TypeORM unit of work.
-      return this.applyValidatedSnapshot(projectId, snapshot, project);
+      return this.applyValidatedSnapshot(projectId, snapshot, project, options);
     }
-    return this.unitOfWork.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project));
+    return this.unitOfWork.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project, options));
   }
 
-  private async applyValidatedSnapshot(projectId: string, snapshot: ProjectSnapshot, project: ProjectEntity): Promise<ProjectEntity> {
+  private async applyValidatedSnapshot(
+    projectId: string,
+    snapshot: ProjectSnapshot,
+    project: ProjectEntity,
+    options: { reviewedHarness?: boolean },
+  ): Promise<ProjectEntity> {
     await this.projects.update(projectId, { lastSyncStatus: ProjectSyncStatus.SYNCING, lastSyncError: null });
     const ids = new Map<string, string>();
     const newAgencyIds = new Set<string>();
-    // The recipient selects a compatible local model after import: model/provider and all credentials are absent from V3.
+    const providersRepository = this.providers;
+    const modelsRepository = this.models;
+    if ((snapshot.harness.providers.length || snapshot.harness.models.length) && (!providersRepository || !modelsRepository)) {
+      throw new NotFoundException('Provider/model repositories are unavailable for Harness v4 import');
+    }
+    for (const item of snapshot.harness.providers) {
+      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
+      const existing = existingId ? await providersRepository?.findById(existingId) : null;
+      const authFields = item.authFields.map((field) => {
+        const configured = existing?.authFields?.find((candidate) => candidate.target === field.target && candidate.name === field.name);
+        return { ...field, target: field.target as AuthFieldTarget, prefix: field.prefix ?? undefined, value: configured?.value ?? '' };
+      });
+      if (existing) {
+        await providersRepository?.update(existing.id, {
+          name: item.name,
+          baseUrl: item.baseUrl,
+          authFields,
+          configurationRequired: !existing.apiKey && !authFields.some((field) => field.value),
+        });
+        ids.set(item.ref, existing.id);
+      } else {
+        if (!providersRepository) throw new NotFoundException('Provider repository is unavailable for Harness v4 import');
+        const created = await providersRepository.create({ name: item.name, baseUrl: item.baseUrl, authFields, configurationRequired: true });
+        ids.set(item.ref, created.id);
+      }
+      await this.refs.registerMapping({
+        projectId,
+        entityType: 'provider',
+        harnessRef: item.ref,
+        localId: this.requiredMapping(ids, item.ref, 'provider'),
+        remoteRef: item.ref,
+      });
+    }
+    for (const item of snapshot.harness.models) {
+      const providerId = this.requiredMapping(ids, item.providerRef, 'model provider');
+      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
+      const existing = existingId ? await modelsRepository?.findById(existingId) : null;
+      const payload = {
+        name: item.name,
+        supportsTools: item.supportsTools,
+        supportsStreaming: item.supportsStreaming,
+        contextWindow: item.contextWindow ?? undefined,
+        inputModalities: item.inputModalities,
+        outputModalities: item.outputModalities,
+        openRouterId: item.remoteId ?? undefined,
+        pricePerMTokensIn: item.pricePerMTokensIn ?? undefined,
+        pricePerMTokensOut: item.pricePerMTokensOut ?? undefined,
+      };
+      if (existing) {
+        await modelsRepository?.update(existing.id, payload);
+        ids.set(item.ref, existing.id);
+      } else {
+        if (!modelsRepository) throw new NotFoundException('Model repository is unavailable for Harness v4 import');
+        const created = await modelsRepository.create({ providerId, ...payload });
+        ids.set(item.ref, created.id);
+      }
+      await this.refs.registerMapping({
+        projectId,
+        entityType: 'model',
+        harnessRef: item.ref,
+        localId: this.requiredMapping(ids, item.ref, 'model'),
+        remoteRef: item.ref,
+      });
+    }
     for (const item of snapshot.harness.agents) {
       const existingId = await this.resolveExistingAgent(projectId, item.ref);
       const payload = {
@@ -109,6 +184,7 @@ export class ApplyProjectSnapshotUseCase {
         frequencyPenalty: item.frequencyPenalty ?? null,
         reasoningEffort: item.reasoningEffort ?? null,
         executionSequence: item.executionSequence ?? [],
+        model: item.modelRef ? ({ id: this.requiredMapping(ids, item.modelRef, 'agent model') } as never) : null,
       };
       const created = existingId ? await this.agents.updateAgent(existingId as UUID, payload) : await this.agents.createAgent(payload);
       ids.set(item.ref, created.id);
@@ -168,6 +244,7 @@ export class ApplyProjectSnapshotUseCase {
       // Internal tool permissions are intentionally absent from the portable package.
       await this.agents.updateAgent(agentId as UUID, { toolCallPermissions: toolCallPermissions as never });
     }
+    if (this.plugins) await this.plugins.applyPortableRequirements(projectId, snapshot.harness.plugins, ids);
     const agencyIds: string[] = [];
     for (const item of snapshot.harness.agencies) {
       const existingId = await this.resolveExistingAgency(projectId, item.ref);
@@ -275,6 +352,16 @@ export class ApplyProjectSnapshotUseCase {
     }
     if (snapshot.memories.scopeSetting)
       await this.memories.upsertScopeSetting({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId, ...snapshot.memories.scopeSetting });
+    if (snapshot.memories.profile) {
+      await this.memories.upsertProfile({
+        scopeType: MemoryScopeType.PROJECT,
+        scopeId: projectId as UUID,
+        content: snapshot.memories.profile.content,
+        active: snapshot.memories.profile.active,
+        source: snapshot.memories.profile.source ?? 'harness-import',
+        updatedBy: 'harness-import',
+      });
+    }
     for (const conversation of snapshot.conversations.items) await this.importConversation(projectId, conversation, ids);
     for (const item of snapshot.tasks.items) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
@@ -364,7 +451,7 @@ export class ApplyProjectSnapshotUseCase {
       );
       await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: item.ref, localId: saved.id, remoteRef: item.ref });
     }
-    // Imported triggers are inert until their destination-specific folder and schedule are reviewed.
+    // Desired activation is preserved, but unsafe absolute paths never activate.
     for (const item of snapshot.triggers) {
       const existingId = await this.resolveExistingTrigger(projectId, item.ref);
       const payload = {
@@ -375,7 +462,7 @@ export class ApplyProjectSnapshotUseCase {
         agentId: item.agentRef ? this.requiredMapping(ids, item.agentRef, 'trigger agent') : null,
         sourceAgencyId: item.sourceAgencyRef ? this.requiredMapping(ids, item.sourceAgencyRef, 'trigger source agency') : null,
         conversationId: item.conversationRef ? this.requiredMapping(ids, item.conversationRef, 'trigger conversation') : null,
-        isActive: false,
+        isActive: Boolean(options.reviewedHarness) && item.isActive && this.isLocallySafeTrigger(item),
         folderPath: item.folderPath ?? null,
         watchForAdditions: item.watchForAdditions,
         watchForModifications: item.watchForModifications,
@@ -508,12 +595,21 @@ export class ApplyProjectSnapshotUseCase {
     return id;
   }
 
+  private isLocallySafeTrigger(item: ProjectSnapshot['triggers'][number]): boolean {
+    const path = item.folderPath ?? item.filePattern;
+    if (path && (path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path) || path.split(/[\\/]/).includes('..'))) return false;
+    if (item.cronExpression && !item.timezone) return false;
+    return true;
+  }
+
   private assertAllReferences(snapshot: ProjectSnapshot): void {
     const agencies = new Set(snapshot.harness.agencies.map((item) => item.ref));
     const agents = new Set(snapshot.harness.agents.map((item) => item.ref));
     const mcps = new Set(snapshot.harness.mcps.map((item) => item.ref));
     const skills = new Set(snapshot.harness.skills.map((item) => item.ref));
     const conversations = new Set(snapshot.conversations.items.map((item) => item.ref));
+    const providers = new Set(snapshot.harness.providers.map((item) => item.ref));
+    const models = new Set(snapshot.harness.models.map((item) => item.ref));
     const tasks = new Set(snapshot.tasks.items.map((item) => item.ref));
     for (const ref of snapshot.meta.linkedAgentRefs) {
       if (!agents.has(ref)) throw new NotFoundException(`Snapshot linked agent ref is missing: ${ref}`);
@@ -522,11 +618,15 @@ export class ApplyProjectSnapshotUseCase {
       if (!agencies.has(ref)) throw new NotFoundException(`Snapshot linked agency ref is missing: ${ref}`);
     }
     for (const agent of snapshot.harness.agents) {
+      if (agent.modelRef && !models.has(agent.modelRef)) throw new NotFoundException(`Snapshot agent model ref is missing: ${agent.modelRef}`);
       for (const ref of agent.toolPermissionRefs) {
         throw new NotFoundException(`Snapshot internal tool permission ref is not portable: ${ref}`);
       }
       for (const ref of agent.mcpRefs) if (!mcps.has(ref)) throw new NotFoundException(`Snapshot agent MCP ref is missing: ${ref}`);
       for (const ref of agent.skillRefs) if (!skills.has(ref)) throw new NotFoundException(`Snapshot agent skill ref is missing: ${ref}`);
+    }
+    for (const model of snapshot.harness.models) {
+      if (!providers.has(model.providerRef)) throw new NotFoundException(`Snapshot model provider ref is missing: ${model.providerRef}`);
     }
     for (const agency of snapshot.harness.agencies) {
       const steps = new Set(agency.steps.map((step) => step.ref));

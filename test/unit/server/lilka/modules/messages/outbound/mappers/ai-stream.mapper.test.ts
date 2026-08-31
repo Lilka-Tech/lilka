@@ -93,8 +93,8 @@ describe('AiStreamMapper', () => {
     expect(mapper.normalizeChunk({ type: 'start-step' } as any)).toEqual({ type: 'stream-event', eventType: 'start-step' });
   });
 
-  it('builds AI SDK-valid compacted messages and drops orphan tool parts', () => {
-    const messages = mapper.buildCompactedMessages(
+  it('builds AI SDK-valid compacted messages and drops orphan tool parts', async () => {
+    const messages = await mapper.buildCompactedMessages(
       'summary',
       [
         { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: 'a.ts' } },
@@ -112,8 +112,8 @@ describe('AiStreamMapper', () => {
     ]);
   });
 
-  it('rejects a request above the known safe context budget before provider I/O', () => {
-    expect(() =>
+  it('rejects a request above the known safe context budget before provider I/O', async () => {
+    await expect(
       mapper.buildStreamResult({
         settings: {},
         model: {} as any,
@@ -121,6 +121,6 @@ describe('AiStreamMapper', () => {
         tools: {},
         contextWindow: 100,
       }),
-    ).toThrow(AiContextBudgetExceededError);
+    ).rejects.toBeInstanceOf(AiContextBudgetExceededError);
   });
 });

@@ -1,5 +1,5 @@
 import type { DeepPartial } from 'typeorm';
-import { createEntitySchemas } from 'typeorm-zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
@@ -69,6 +69,8 @@ export const ConversationStreamInputSchema = z
     context: WorkspaceContextSchema.optional(),
     attachments: z.array(ConversationStreamAttachmentSchema).max(10).optional(),
     warmSessionId: UuidSchema.optional(),
+    /** Set by the desktop from the authenticated Lilka account, then persisted as local active identity. */
+    accountUserId: UuidSchema.optional(),
   })
   .refine((input) => input.userPrompt.trim().length > 0 || Boolean(input.attachments?.length), {
     message: 'A mensagem precisa ter texto ou ao menos um anexo.',

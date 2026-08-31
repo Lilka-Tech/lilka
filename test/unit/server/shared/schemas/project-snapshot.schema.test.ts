@@ -8,8 +8,8 @@ import {
   ProjectSnapshotSchema,
 } from '@/server/shared/schemas/project-snapshot.schema';
 
-describe('ProjectSnapshotSchema V3', () => {
-  test('accepts only the canonical V3 envelope', () => {
+describe('ProjectSnapshotSchema V5', () => {
+  test('accepts only the canonical V4 envelope', () => {
     expect(ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT)).toEqual(EMPTY_PROJECT_SNAPSHOT);
     expect(ProjectSnapshotSchema.safeParse({ ...EMPTY_PROJECT_SNAPSHOT, schemaVersion: 2 }).success).toBe(false);
   });
@@ -19,6 +19,37 @@ describe('ProjectSnapshotSchema V3', () => {
     delete legacy.workspaces;
 
     expect(ProjectSnapshotSchema.parse(legacy).workspaces).toEqual({ bundles: [], lineages: [], revisionSets: [], promotions: [] });
+  });
+
+  test('migrates V4 to V5 and adds an empty plugin requirement set', () => {
+    const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as unknown as Record<string, unknown>;
+    legacy.schemaVersion = 4;
+    const harness = legacy.harness as Record<string, unknown>;
+    delete harness.plugins;
+    const migrated = ProjectSnapshotSchema.parse(legacy);
+    expect(migrated.schemaVersion).toBe(5);
+    expect(migrated.harness.plugins).toEqual([]);
+  });
+
+  test('keeps plugin requirements portable and rejects private source paths', () => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.harness.plugins.push({
+      ref: 'plugin:native',
+      format: 'codex',
+      version: '1.0.0',
+      digest: 'a'.repeat(64),
+      source: { type: 'git', catalogId: 'native', commit: 'b'.repeat(40) },
+      componentRefs: ['skill:one'],
+      bindings: [],
+      resolved: true,
+    });
+    expect(ProjectSnapshotSchema.parse(snapshot).harness.plugins).toHaveLength(1);
+    expect(
+      ProjectSnapshotSchema.safeParse({
+        ...snapshot,
+        harness: { ...snapshot.harness, plugins: [{ ...snapshot.harness.plugins[0], sourcePath: '/Users/private/plugin' }] },
+      }).success,
+    ).toBe(false);
   });
 
   test.each(['/tmp/repo', '../repo', 'C:\\repo'])('rejects non-portable workspace repository path %s', (repositoryRelativePath) => {

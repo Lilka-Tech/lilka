@@ -32,7 +32,7 @@ const selectorStyle: CSSProperties = {
 
 const fieldStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 };
 
-const scopeTypes = [MemoryScopeType.USER, MemoryScopeType.PROJECT, MemoryScopeType.AGENCY, MemoryScopeType.AGENT] as const;
+const scopeTypes = [MemoryScopeType.USER, MemoryScopeType.PROJECT] as const;
 type ScopeType = (typeof scopeTypes)[number];
 
 export type MemoryScopeSelection = {
@@ -49,16 +49,12 @@ export type MemoryScopeSelection = {
 export function useMemoryScopeSelection(initialScopeType: ScopeType = MemoryScopeType.USER, fixedScopeId?: string | null): MemoryScopeSelection {
   const [scopeType, setScopeTypeState] = useState<ScopeType>(initialScopeType);
   const [scopeId, setScopeIdState] = useState(fixedScopeId ?? '');
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery();
 
   const options = useMemo(() => {
-    if (scopeType === MemoryScopeType.AGENT) return (agentsQuery.data ?? []).map((item) => ({ id: item.id, name: item.name }));
-    if (scopeType === MemoryScopeType.AGENCY) return (agenciesQuery.data ?? []).map((item) => ({ id: item.id, name: item.name }));
     if (scopeType === MemoryScopeType.PROJECT) return (projectsQuery.data ?? []).map((item) => ({ id: item.id, name: item.name }));
     return [];
-  }, [agenciesQuery.data, agentsQuery.data, projectsQuery.data, scopeType]);
+  }, [projectsQuery.data, scopeType]);
 
   const lockedScopeId = fixedScopeId ?? null;
   const effectiveScopeId = scopeType === MemoryScopeType.USER ? null : (lockedScopeId ?? (scopeId || null));
@@ -148,8 +144,7 @@ type MemoryScopeDetailProps = {
   showExplainer?: boolean;
   showInjectionPreview?: boolean;
   projectIdForPreview?: string | null;
-  agencyIdForPreview?: string | null;
-  agentIdForPreview?: string | null;
+  editable?: boolean;
 };
 
 export function MemoryScopeDetail({
@@ -159,8 +154,7 @@ export function MemoryScopeDetail({
   showExplainer = false,
   showInjectionPreview = true,
   projectIdForPreview,
-  agencyIdForPreview,
-  agentIdForPreview,
+  editable = true,
 }: MemoryScopeDetailProps) {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const profileQuery = trpc.memoryRouter.queryProfiles.useQuery(ready ? { scopeType, scopeId } : undefined, { enabled: ready });
@@ -177,13 +171,11 @@ export function MemoryScopeDetail({
   }
 
   const previewProjectId = projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null);
-  const previewAgencyId = agencyIdForPreview ?? (scopeType === MemoryScopeType.AGENCY ? scopeId : null);
-  const previewAgentId = agentIdForPreview ?? (scopeType === MemoryScopeType.AGENT ? scopeId : null);
 
   return (
     <>
       {showExplainer && <MemoryExplainerCard compact focus={scopeFocus(scopeType)} />}
-      {showInjectionPreview && <MemoryInjectionPreview projectId={previewProjectId} agencyId={previewAgencyId} agentId={previewAgentId} />}
+      {showInjectionPreview && <MemoryInjectionPreview projectId={previewProjectId} />}
 
       <div style={memoryEntryStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
@@ -226,12 +218,18 @@ export function MemoryScopeDetail({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 13, fontWeight: 700 }}>Memórias granulares</span>
           <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>{memories.length} entradas</span>
-          <Button size="sm" variant="ghost" onClick={() => setShowCreateForm((prev) => !prev)} style={{ marginLeft: 'auto' }}>
-            {showCreateForm ? 'Cancelar' : '+ Nova memória'}
-          </Button>
+          {editable ? (
+            <Button size="sm" variant="ghost" onClick={() => setShowCreateForm((prev) => !prev)} style={{ marginLeft: 'auto' }}>
+              {showCreateForm ? 'Cancelar' : '+ Nova memória'}
+            </Button>
+          ) : (
+            <InlineStatus compact style={{ marginLeft: 'auto' }}>
+              Somente leitura
+            </InlineStatus>
+          )}
         </div>
 
-        {showCreateForm && (
+        {editable && showCreateForm && (
           <CreateMemoryInlineForm
             scopeType={scopeType}
             scopeId={scopeId}
@@ -273,10 +271,8 @@ export function MemoryScopeDetail({
   );
 }
 
-function scopeFocus(scopeType: MemoryScopeType): 'global' | 'project' | 'agency' | 'agent' {
+function scopeFocus(scopeType: MemoryScopeType): 'global' | 'project' {
   if (scopeType === MemoryScopeType.PROJECT) return 'project';
-  if (scopeType === MemoryScopeType.AGENCY) return 'agency';
-  if (scopeType === MemoryScopeType.AGENT) return 'agent';
   return 'global';
 }
 

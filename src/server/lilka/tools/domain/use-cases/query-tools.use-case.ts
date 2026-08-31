@@ -13,7 +13,7 @@ export class QueryToolsUseCase {
   ) {}
 
   async execute(filter?: ToolQueryFilter): Promise<ToolEntity[]> {
-    this.logger.info(`Querying tools with filter: ${JSON.stringify(filter)}`);
+    this.logger.debug(`Querying tools with filter: ${JSON.stringify(filter)}`);
     if (filter?.name !== undefined) {
       return this.toolsRepository.findByName(filter.name);
     }

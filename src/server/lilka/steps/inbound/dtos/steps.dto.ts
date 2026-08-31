@@ -1,4 +1,4 @@
-import { createEntitySchemas } from 'typeorm-zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { STEP_KINDS, type StepKind } from '@/server/shared/constants/step-kind.constants';

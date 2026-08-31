@@ -49,7 +49,7 @@ export class TerminalSessionService {
 
   private readonly policy: TerminalSessionPolicy;
 
-  create(options: {
+  async create(options: {
     id?: string;
     cols: number;
     rows: number;
@@ -58,14 +58,14 @@ export class TerminalSessionService {
     deniedReadPaths?: string[];
     projectId?: string;
     env?: Record<string, string>;
-  }): TerminalSession {
+  }): Promise<TerminalSession> {
     this.enforceSessionQuota();
 
     const id = options.id ?? randomUUID();
     const userShell = process.env.SHELL || '/bin/zsh';
     const sandbox = this.workspaceCommandSafety?.sandboxProcess(options.sandboxRoot ?? options.cwd, options.deniedReadPaths);
 
-    const pty = this.ptyContract.spawn({
+    const pty = await this.ptyContract.spawn({
       cols: options.cols,
       rows: options.rows,
       cwd: options.cwd,
@@ -173,7 +173,7 @@ export class TerminalSessionService {
     let timedOut = false;
     let settled = false;
 
-    const pty = this.ptyContract.spawn({
+    const pty = await this.ptyContract.spawn({
       cols: 80,
       rows: 24,
       cwd: options.cwd,

@@ -42,53 +42,63 @@ export class MemoryExtractionEvaluatorService {
 
     const conversation = await this.context.queryConversation(conversationId);
     if (!conversation) return { processed: false, changes: [], skippedReason: 'conversation-not-found' };
-    if (!conversation.projectId) return { processed: true, changes: [], skippedReason: 'project-scope-missing' };
-
     const history = await this.context.queryConversationHistory(conversationId);
     if (history.length === 0) return { processed: true, changes: [] };
 
-    const activeScopes = this.resolveActiveScopes(conversation);
-    const agentId = this.resolveAgentId(conversation);
-    const agencyId = this.resolveAgencyId(conversation);
-    const { tools, changes } = this.toolSet.build({
-      conversationId,
-      agentId,
-      agencyId,
-      projectId: conversation.projectId ?? null,
-      scopes: activeScopes,
-    });
-
-    try {
-      await this.managementAi.run({
-        config: resolvedConfig,
-        userPrompt: this.formatExtractionPrompt(conversation, history, activeScopes),
-        tools,
-        maxSteps: 30,
+    const scopes: MemoryExtractionScope[] = [];
+    const userIds = [...new Set(history.map((message) => message.actorUserId).filter((id): id is UUID => Boolean(id)))];
+    for (const userId of userIds) {
+      scopes.push({
+        scopeType: MemoryScopeType.USER,
+        scopeId: userId,
+        label: `Usuário privado ${userId}`,
+        reason: 'Personal preferences, working style, and durable cross-project learnings owned exclusively by this account.',
       });
-
-      this.logger.info(`Memory extraction completed for conversation ${conversationId}: changes=${changes.length}`);
-      return { processed: true, changes };
-    } catch (error) {
-      this.logger.error(`Memory extraction failed for conversation ${conversationId}: ${this.errorMessage(error)}`);
-      if (changes.length > 0) {
-        this.logger.warn(`Memory extraction failed after ${changes.length} changes; treating conversation as processed to avoid duplicate writes`);
-        return { processed: true, changes };
-      }
-      throw error;
     }
+    if (conversation.projectId) {
+      scopes.push({
+        scopeType: MemoryScopeType.PROJECT,
+        scopeId: conversation.projectId,
+        label: `Projeto compartilhado ${conversation.projectId}`,
+        reason: 'Shareable architecture, business rules, decisions, technical handles, conventions, boundaries, and pitfalls.',
+      });
+    }
+    if (!scopes.length) return { processed: true, changes: [], skippedReason: 'memory-scope-missing' };
+
+    const allChanges: MemoryExtractionChange[] = [];
+    const failures: string[] = [];
+    for (const scope of scopes) {
+      const scopedHistory = scope.scopeType === MemoryScopeType.USER ? history.filter((message) => message.actorUserId === scope.scopeId) : history;
+      if (!scopedHistory.length) continue;
+      const { tools, changes } = await this.toolSet.build({
+        conversationId,
+        agentId: this.resolveAgentId(conversation),
+        agencyId: this.resolveAgencyId(conversation),
+        projectId: conversation.projectId ?? null,
+        scopes: [scope],
+      });
+      try {
+        await this.managementAi.run({
+          config: resolvedConfig,
+          userPrompt: this.formatExtractionPrompt(conversation, scopedHistory, scope),
+          tools,
+          maxSteps: 30,
+        });
+        allChanges.push(...changes);
+      } catch (error) {
+        allChanges.push(...changes);
+        failures.push(`${scope.scopeType}/${scope.scopeId}: ${this.errorMessage(error)}`);
+        this.logger.error(
+          `Memory extraction pass failed for conversation ${conversationId} (${scope.scopeType}/${scope.scopeId}): ${this.errorMessage(error)}`,
+        );
+      }
+    }
+    this.logger.info(`Memory extraction completed for conversation ${conversationId}: changes=${allChanges.length}, failedPasses=${failures.length}`);
+    if (failures.length === scopes.length && allChanges.length === 0) throw new Error(failures.join('; '));
+    return { processed: true, changes: allChanges, skippedReason: failures.length ? `partial-failure: ${failures.join('; ')}` : undefined };
   }
 
-  private formatExtractionPrompt(
-    conversation: MemoryExtractionConversation,
-    history: MemoryExtractionMessage[],
-    activeScopes: MemoryExtractionScope[],
-  ): string {
-    const agentId = this.resolveAgentId(conversation);
-    const agencyId = this.resolveAgencyId(conversation);
-    const agentScope = agentId ? `${MemoryScopeType.AGENT}/${agentId}` : 'none';
-    const agencyScope = agencyId ? `${MemoryScopeType.AGENCY}/${agencyId}` : 'none';
-    const projectScope = conversation.projectId ? `${MemoryScopeType.PROJECT}/${conversation.projectId}` : 'none';
-    const formattedScopes = activeScopes.map((scope) => `- ${scope.scopeType}${scope.scopeId ? `/${scope.scopeId}` : ''}: ${scope.reason}`).join('\n');
+  private formatExtractionPrompt(conversation: MemoryExtractionConversation, history: MemoryExtractionMessage[], scope: MemoryExtractionScope): string {
     const formattedHistory = history
       .map((message, index) =>
         [`## Message ${index + 1}`, `- Role: ${message.role}`, `- Created: ${message.createdAt.toISOString()}`, message.content].join('\n'),
@@ -102,39 +112,24 @@ export class MemoryExtractionEvaluatorService {
       `- Title: ${conversation.title}`,
       `- Kind: ${conversation.kind}`,
       `- Surface: ${conversation.surface}`,
-      `- User/global scope: ${MemoryScopeType.USER}`,
-      `- Agent scope: ${agentScope}`,
-      `- Agency scope: ${agencyScope}`,
-      `- Project scope: ${projectScope}`,
+      `- Exact isolated scope: ${scope.scopeType}/${scope.scopeId}`,
       `- Created: ${conversation.createdAt.toISOString()}`,
       `- Last updated: ${conversation.updatedAt.toISOString()}`,
       '',
-      '## Active memory scopes for this extraction',
-      formattedScopes,
+      '## Active memory scope for this extraction',
+      `- ${scope.scopeType}/${scope.scopeId}: ${scope.reason}`,
       '',
       '## Execution contract',
-      '- Follow the canonical project-memory curation policy from your system prompt.',
-      `- Read and write only project scope ${MemoryScopeType.PROJECT}/${conversation.projectId}.`,
-      '- Query the current project memories and principal profile before writing.',
-      '- Update the complete principal project profile in this run only when durable project knowledge changed.',
+      `- Follow the canonical ${scope.scopeType}-memory curation policy from your system prompt.`,
+      `- Read and write only ${scope.scopeType} scope ${scope.scopeType}/${scope.scopeId}.`,
+      '- Query the current memories and principal profile for this exact scope before writing.',
+      '- Update the complete principal profile only when durable knowledge for this exact scope changed.',
       '- If nothing durable changed, call `finish_memory_extraction` without mutating memory.',
-      '- Never create or update user, agent, or agency memory in this workflow.',
+      `- Never create, read, or update ${scope.scopeType === MemoryScopeType.USER ? 'project' : 'user'} memory in this pass.`,
       '',
       '## Conversation history',
       formattedHistory,
     ].join('\n');
-  }
-
-  private resolveActiveScopes(conversation: MemoryExtractionConversation): MemoryExtractionScope[] {
-    if (!conversation.projectId) return [];
-    return [
-      {
-        scopeType: MemoryScopeType.PROJECT,
-        scopeId: conversation.projectId,
-        label: `Projeto ${conversation.projectId}`,
-        reason: 'Project-specific architecture, decisions, paths, commands, constraints, validation rules, and recurring pitfalls.',
-      },
-    ];
   }
 
   private resolveAgentId(conversation: MemoryExtractionConversation): UUID | null {
