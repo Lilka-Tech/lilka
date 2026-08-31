@@ -1,0 +1,5 @@
+{
+  "name": "@nestjs/microservices",
+  "private": true,
+  "type": "commonjs"
+}

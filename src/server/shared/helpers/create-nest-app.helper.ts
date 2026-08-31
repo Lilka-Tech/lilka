@@ -19,7 +19,7 @@ export class CreateNestAppHelper {
       // development log level instead of flooding stdout first.
       // Do not buffer and replay Nest's module/route inventory. Application
       // logging is attached below and keeps its configured `info` level.
-      logger: compactLogs ? false : undefined,
+      logger: compactLogs ? ['error', 'warn'] : undefined,
     });
 
     if (options.rawBodyRoutes?.length) {
