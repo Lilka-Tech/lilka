@@ -10,6 +10,16 @@ async function bootstrap() {
   // The desktop runtime owns local project data (including traces and prompts).
   // Keep that trust boundary on the current OS profile, never the LAN.
   await app.listen(process.env.PORT ?? 3000, '127.0.0.1');
+  const desktopParentPid = Number(process.env.LILKA_DESKTOP_PARENT_PID);
+  if (Number.isInteger(desktopParentPid) && desktopParentPid > 0) {
+    setInterval(() => {
+      try {
+        process.kill(desktopParentPid, 0);
+      } catch {
+        process.exit(0);
+      }
+    }, 1_000).unref();
+  }
   console.info(
     JSON.stringify({
       event: 'lilka-server-ready',

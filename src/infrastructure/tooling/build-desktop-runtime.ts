@@ -20,9 +20,14 @@ function ptyFilename(): string {
 
 function copyPrunedNativeDependencies(): void {
   const sqliteFiles = ['package.json', 'lib/sqlite3.js', 'lib/sqlite3-binding.js', 'lib/trace.js', 'build/Release/node_sqlite3.node'];
-  for (const file of sqliteFiles) copy(`node_modules/sqlite3/${file}`, `node_modules/sqlite3/${file}`);
-  for (const file of ['package.json', 'bindings.js']) copy(`node_modules/bindings/${file}`, `node_modules/bindings/${file}`);
-  for (const file of ['package.json', 'index.js']) copy(`node_modules/file-uri-to-path/${file}`, `node_modules/file-uri-to-path/${file}`);
+  // Bun's dynamic require() resolution needs a real node_modules directory.
+  // electron-builder prunes directories with that name, so keep a neutral
+  // staging copy that the packaging config maps back to runtime/node_modules.
+  for (const destinationRoot of ['node_modules', 'modules']) {
+    for (const file of sqliteFiles) copy(`node_modules/sqlite3/${file}`, `${destinationRoot}/sqlite3/${file}`);
+    for (const file of ['package.json', 'bindings.js']) copy(`node_modules/bindings/${file}`, `${destinationRoot}/bindings/${file}`);
+    for (const file of ['package.json', 'index.js']) copy(`node_modules/file-uri-to-path/${file}`, `${destinationRoot}/file-uri-to-path/${file}`);
+  }
 
   const pty = ptyFilename();
   copy(`node_modules/bun-pty/rust-pty/target/release/${pty}`, `native/${pty}`);
@@ -48,6 +53,7 @@ async function main(): Promise<void> {
   mkdirSync(path.join(outputRoot, 'bin'), { recursive: true });
   mkdirSync(path.join(outputRoot, 'server'), { recursive: true });
   mkdirSync(path.join(outputRoot, 'node_modules'), { recursive: true });
+  mkdirSync(path.join(outputRoot, 'modules'), { recursive: true });
 
   const build = await Bun.build({
     entrypoints: [path.join(projectRoot, 'src/server/lilka/main.ts')],

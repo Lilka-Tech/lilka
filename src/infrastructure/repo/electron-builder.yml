@@ -21,8 +21,18 @@ files:
   - "!.claude/**/*"
   - "!.kiro/**/*"
 extraResources:
-  - from: dist-lilka-runtime
-    to: runtime
+  - from: dist-lilka-runtime/bin
+    to: runtime/bin
+  - from: dist-lilka-runtime/server
+    to: runtime/server
+  - from: dist-lilka-runtime/native
+    to: runtime/native
+  - from: dist-lilka-runtime/modules
+    to: runtime/node_modules
+  - from: dist-lilka-runtime/runtime-manifest.json
+    to: runtime/runtime-manifest.json
+  - from: dist-lilka-runtime/package.json
+    to: runtime/package.json
     filter:
       - "**/*"
 npmRebuild: false

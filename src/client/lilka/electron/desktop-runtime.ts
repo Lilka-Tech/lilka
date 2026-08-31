@@ -130,7 +130,7 @@ function stopOwnedProcess(child: ChildProcess, platform: NodeJS.Platform, spawnI
         child.kill('SIGKILL');
       }
       finish();
-    }, 5_000).unref();
+    }, 5_000);
   });
 }
 
@@ -172,6 +172,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       ['PORT']: String(DESKTOP_PORT),
       ['LILKA_DESKTOP_RUNTIME']: 'true',
       ['LILKA_APP_VERSION']: options.version,
+      ['LILKA_DESKTOP_PARENT_PID']: String(process.pid),
       ['LILKA_DATABASE_PATH']: path.join(options.userDataPath, 'lilka.db'),
       ['LILKA_COMPACT_LOGS']: 'true',
       ['BUN_PTY_LIB']: runtime.ptyLibrary,

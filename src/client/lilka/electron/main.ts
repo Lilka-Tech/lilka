@@ -129,6 +129,8 @@ function createWindow(): BrowserWindow {
 
 let desktopRuntime: DesktopRuntimeController | null = null;
 let shuttingDown = false;
+let shutdownPromise: Promise<void> | null = null;
+let readyToQuit = false;
 
 function appendMainLog(message: string, details: Record<string, unknown> = {}): void {
   if (!app.isPackaged || typeof app.getPath !== 'function') return;
@@ -278,15 +280,16 @@ app.whenReady().then(async () => {
 
   app.on('before-quit', (event: ElectronEvent) => {
     autoUpdates?.stop();
-    if (!shuttingDown && desktopRuntime?.owned) {
-      shuttingDown = true;
+    if (!readyToQuit) {
+      // Electron may emit before-quit more than once while windows are closing.
+      // Block every attempt until the owned backend tree has actually stopped.
       event.preventDefault();
-      void desktopRuntime.stop().finally(() => {
+      shuttingDown = true;
+      shutdownPromise ??= (desktopRuntime?.owned ? desktopRuntime.stop() : Promise.resolve()).finally(() => {
         desktopRuntime = null;
+        readyToQuit = true;
         app.quit();
       });
-    } else {
-      shuttingDown = true;
     }
     ipcMain.removeHandler('get-app-version');
     ipcMain.removeHandler('get-auto-update-state');

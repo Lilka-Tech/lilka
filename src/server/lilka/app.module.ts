@@ -80,10 +80,14 @@ const LogModule = LoggerModule.forRoot({
     autoLogging: process.env.LILKA_COMPACT_LOGS !== 'true',
     quietReqLogger: process.env.LILKA_COMPACT_LOGS === 'true',
     ...(process.env.LILKA_COMPACT_LOGS === 'true' ? { hooks: { logMethod: compactLogMethod } } : {}),
-    transport: {
-      target: 'pino-pretty',
-      options: { singleLine: true },
-    },
+    ...(process.env.LILKA_COMPACT_LOGS === 'true'
+      ? {}
+      : {
+          transport: {
+            target: 'pino-pretty',
+            options: { singleLine: true },
+          },
+        }),
   },
 });
 
