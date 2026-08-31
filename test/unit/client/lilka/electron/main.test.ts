@@ -96,6 +96,12 @@ const mockDesktopCapturer = {
 
 const mockSystemPreferences = {
   getMediaAccessStatus: mock((_type: string) => 'granted'),
+  getAccentColor: mock(() => '6f4bf2'),
+};
+
+const mockScreen = {
+  getAllDisplays: mock(() => [{ bounds: { x: 0, y: 0, width: 1440, height: 900 } }]),
+  getPrimaryDisplay: mock(() => ({ bounds: { x: 0, y: 0, width: 1440, height: 900 } })),
 };
 
 const mockDialog = {
@@ -128,6 +134,7 @@ mock.module('electron', () => ({
     systemPreferences: mockSystemPreferences,
     dialog: mockDialog,
     webContents: mockWebContents,
+    screen: mockScreen,
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -140,6 +147,7 @@ mock.module('electron', () => ({
   systemPreferences: mockSystemPreferences,
   dialog: mockDialog,
   webContents: mockWebContents,
+  screen: mockScreen,
 }));
 
 // --- Helpers ---

@@ -1,11 +1,13 @@
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { Event as ElectronEvent, WebContents } from 'electron';
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, session, shell, systemPreferences, webContents } from 'electron';
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 import { type AutoUpdateController, startAutoUpdates } from './auto-update';
 import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
+import { CursorOverlay } from './cursor-overlay';
+import { startCursorOverlayBridge } from './cursor-overlay-bridge';
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
 // an immediately-ended "System audio" track and silent WebM output. Force the legacy
@@ -125,6 +127,50 @@ function createWindow(): BrowserWindow {
   });
 
   return win;
+}
+
+
+/**
+ * Wire up the Computer Use virtual cursor overlay: create the transparent
+ * click-through window, register `overlay:*` IPC, start the token-protected
+ * loopback bridge for the (separate) server process, and publish the bridge
+ * coordinates to a runtime file the server reads. Gated by the
+ * LILKA_COMPUTER_USE_ENABLED toggle so it stays fully inert by default.
+ *
+ * Best-effort: any failure here must never block app startup, so it's wrapped
+ * and logged rather than thrown.
+ */
+async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
+  if (process.env.LILKA_COMPUTER_USE_ENABLED !== 'true') return null;
+
+  try {
+    const overlay = new CursorOverlay({
+      BrowserWindow,
+      ipcMain,
+      screen,
+      getAccentColor: () => {
+        try {
+          // macOS/Windows expose a system accent; fall back to Lilka's brand color.
+          return `#${systemPreferences.getAccentColor?.() || '6f4bf2'}`.replace('##', '#').slice(0, 7);
+        } catch {
+          return '#6f4bf2';
+        }
+      },
+    });
+    overlay.registerIpc();
+
+    const bridge = await startCursorOverlayBridge(overlay);
+
+    const baseDir = path.join(homedir(), '.lilka');
+    mkdirSync(baseDir, { recursive: true });
+    writeFileSync(path.join(baseDir, 'cursor-overlay-bridge.json'), JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }), { mode: 0o600 });
+
+    app.on('before-quit', () => bridge.close());
+    return overlay;
+  } catch (error) {
+    console.error('[computer-use] Failed to set up cursor overlay:', error);
+    return null;
+  }
 }
 
 let desktopRuntime: DesktopRuntimeController | null = null;
@@ -277,6 +323,8 @@ app.whenReady().then(async () => {
 
   createWindow();
   autoUpdates = startAutoUpdates(app.isPackaged, broadcastAutoUpdateState, (message, details) => appendMainLog(message, details));
+
+  void setupComputerUseOverlay();
 
   app.on('before-quit', (event: ElectronEvent) => {
     autoUpdates?.stop();

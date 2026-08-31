@@ -2,18 +2,20 @@ import { useState } from 'react';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { ComputerUseTab } from '../SettingsView/tabs/ComputerUseTab';
 import { ModelsTab } from '../SettingsView/tabs/ModelsTab';
 import { ProvidersTab } from '../SettingsView/tabs/ProvidersTab';
 import { OAuthTab } from './OAuthTab';
 import { UsageTab } from './UsageTab';
 
-type AiCategory = 'models' | 'providers' | 'oauth' | 'usage';
+type AiCategory = 'models' | 'providers' | 'oauth' | 'usage' | 'computer-use';
 
 const AI_CATEGORIES: ContextNavItem[] = [
   { id: 'models', label: 'Models', icon: 'Model' },
   { id: 'providers', label: 'Providers', icon: 'Tool' },
   { id: 'oauth', label: 'OAuth', icon: 'Lock' },
   { id: 'usage', label: 'Usage', icon: 'Activity' },
+  { id: 'computer-use', label: 'Computer Use', icon: 'Lock' },
 ];
 
 export function AiView() {
@@ -60,6 +62,17 @@ function AiContentArea({ category }: { category: AiCategory }) {
       return (
         <ContentShell breadcrumbs={['Console', 'AI', 'Usage']} title="Usage" description="Consumo registrado por provider e modelo." icon="Activity">
           <UsageTab />
+        </ContentShell>
+      );
+    case 'computer-use':
+      return (
+        <ContentShell
+          breadcrumbs={['Console', 'AI', 'Computer Use']}
+          title="Computer Use"
+          description="Apps que o agente pode operar via Computer Use e permissões do sistema."
+          icon="Lock"
+        >
+          <ComputerUseTab />
         </ContentShell>
       );
   }

@@ -41,6 +41,10 @@ import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { McpToolClientAdapter } from './outbound/adapters/mcp-tool-client.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
+import { CursorOverlayHttpAdapter } from './outbound/adapters/cursor-overlay-http.adapter';
+import { CursorOverlayPort } from './domain/contracts/cursor-overlay.port';
+import { AppPermissionPolicy, FilePermissionStore } from './outbound/tools/system/computer-use/permissions/app-permission.policy';
+import { AppPermissionRouter } from './inbound/routers/app-permission.router';
 import { TranscriptionToolsProvider } from './outbound/tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from './outbound/tools/system/bash/shell.tools';
 import { BrowseCliToolsProvider } from './outbound/tools/system/browser/browse-cli.tools';
@@ -109,6 +113,17 @@ import { OfficeToolsProvider } from './outbound/tools/system/office/office.tools
       provide: ToolRegistryContract,
       useExisting: ToolRegistryAdapter,
     },
+    CursorOverlayHttpAdapter,
+    {
+      provide: CursorOverlayPort,
+      useExisting: CursorOverlayHttpAdapter,
+    },
+    {
+      // Single shared per-app allow-list, used by both the tools and the UI router.
+      provide: AppPermissionPolicy,
+      useFactory: () => new AppPermissionPolicy(new FilePermissionStore()),
+    },
+    AppPermissionRouter,
     HttpToolsProvider,
     DirToolsProvider,
     FileOpsToolsProvider,
