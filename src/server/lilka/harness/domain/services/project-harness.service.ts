@@ -29,7 +29,7 @@ export class ProjectHarnessService {
     const project = await this.project(projectId);
     if (await this.filesystem.isConfigured(project.localFolderPath as string)) throw new ConflictException('The project harness is already configured');
     const snapshot = await this.snapshots.execute(projectId);
-    const migrated = await this.migration.migrateV3(project.localFolderPath as string, snapshot);
+    const migrated = await this.migration.migrateV4(project.localFolderPath as string, snapshot);
     await this.ensureGitOwnership(project.localFolderPath as string);
     return { projectId, projectRef: migrated.manifest.project.id, events: migrated.events, status: await this.status(projectId) };
   }
@@ -37,7 +37,7 @@ export class ProjectHarnessService {
   async migrate(projectId: string, snapshot: unknown) {
     const project = await this.project(projectId);
     if (await this.filesystem.isConfigured(project.localFolderPath as string)) throw new ConflictException('The project harness is already configured');
-    const migrated = await this.migration.migrateV3(project.localFolderPath as string, snapshot);
+    const migrated = await this.migration.migrateV4(project.localFolderPath as string, snapshot);
     await this.ensureGitOwnership(project.localFolderPath as string);
     return { projectId, projectRef: migrated.manifest.project.id, events: migrated.events, status: await this.status(projectId) };
   }

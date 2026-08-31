@@ -10,19 +10,11 @@ const mockLogger = {
 const mockCustomFactory = { create: mock(() => ({})) } as any;
 
 describe('AiPort - Apple Intelligence factory', () => {
-  it('has a factory registered for APPLE_INTELLIGENCE provider', () => {
-    const aiPort = new AiPort(mockLogger, mockCustomFactory);
-    const factories = (aiPort as any).providerFactories;
-
-    expect(factories[ProviderName.APPLE_INTELLIGENCE]).toBeDefined();
-    expect(typeof factories[ProviderName.APPLE_INTELLIGENCE]).toBe('function');
-  });
-
-  it('creates a model instance for a dynamically discovered Apple Intelligence model without throwing', () => {
+  it('creates a model instance for a dynamically discovered Apple Intelligence model without throwing', async () => {
     const aiPort = new AiPort(mockLogger, mockCustomFactory);
 
     // The factory should create an OpenAI-compatible model pointing to local server
-    const model = aiPort.getModelInstance({
+    const model = await aiPort.getModelInstanceAsync({
       name: 'apple-foundationmodel',
       provider: {
         name: ProviderName.APPLE_INTELLIGENCE,

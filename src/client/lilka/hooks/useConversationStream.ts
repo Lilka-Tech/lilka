@@ -480,6 +480,8 @@ function subscribeConversationGeneration(input: {
         // transport to close can leave the subscription registered after the
         // composer is enabled, blocking the next message.
         if (p.type === 'finish') {
+          void input.utils.conversationRouter.queryConversations.invalidate();
+          void input.utils.conversationRouter.queryConversationById.invalidate({ id: input.conversationId });
           input.settle();
         }
       },

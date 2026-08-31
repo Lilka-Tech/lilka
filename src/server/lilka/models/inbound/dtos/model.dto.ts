@@ -1,4 +1,4 @@
-import { createEntitySchemas } from 'typeorm-zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ProjectHarnessService } from './project-harness.service';
 
@@ -9,6 +11,7 @@ import { ProjectHarnessService } from './project-harness.service';
 export class HarnessCheckpointService {
   constructor(
     private readonly harness: ProjectHarnessService,
+    private readonly refs: HarnessRefResolverService,
     @InjectPinoLogger(HarnessCheckpointService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -17,22 +20,26 @@ export class HarnessCheckpointService {
     try {
       const status = await this.harness.status(task.projectId);
       if (!status.configured || status.state === 'incompatible') return;
+      const taskRef = await this.refs.getOrCreateHarnessRef(task.projectId, 'tool', task.id);
+      const agencyRef = task.agencyId ? await this.refs.getOrCreateHarnessRef(task.projectId, 'agency', task.agencyId) : null;
+      const traceRef = task.debugTraceId ? await this.refs.getOrCreateHarnessRef(task.projectId, 'tool', task.debugTraceId) : null;
       await this.harness.append(task.projectId, {
         schemaVersion: 1,
         id: this.uuid(`task:${task.id}:${task.updatedAt?.toISOString() ?? task.status}`),
         type: 'task',
-        entityRef: `task:${task.id}`,
+        entityRef: taskRef,
         checkpoint: task.status === 'completed' ? 'completed' : task.status === 'cancelled' ? 'cancelled' : 'failed',
         occurredAt: (task.updatedAt ?? new Date()).toISOString(),
         payload: {
-          id: task.id,
+          ref: taskRef,
+          type: task.type,
           status: task.status,
           input: task.input ?? null,
           output: task.output ?? null,
-          terminalOutcome: task.terminalOutcome ?? null,
-          agencyId: task.agencyId ?? null,
-          agentId: task.agentId ?? null,
-          revisionId: task.taskRevisionId ?? null,
+          agencyRef,
+          traceRef,
+          createdAt: task.createdAt.toISOString(),
+          updatedAt: task.updatedAt.toISOString(),
         },
       });
     } catch (error) {
@@ -41,19 +48,38 @@ export class HarnessCheckpointService {
     }
   }
 
-  async conversationCompleted(input: { projectId: string; conversationId: string; messageId: string; textLength: number; occurredAt?: Date }): Promise<void> {
+  async conversationCompleted(input: {
+    projectId: string;
+    conversationId: string;
+    messages: Pick<MessageEntity, 'id' | 'role' | 'content' | 'input' | 'output' | 'createdAt'>[];
+    occurredAt?: Date;
+  }): Promise<void> {
     try {
       const status = await this.harness.status(input.projectId);
       if (!status.configured || status.state === 'incompatible') return;
       const occurredAt = input.occurredAt ?? new Date();
+      const conversationRef = await this.refs.getOrCreateHarnessRef(input.projectId, 'conversation', input.conversationId);
       await this.harness.append(input.projectId, {
         schemaVersion: 1,
-        id: this.uuid(`conversation:${input.conversationId}:message:${input.messageId}`),
+        id: this.uuid(`conversation:${input.conversationId}:message:${input.messages.at(-1)?.id ?? occurredAt.toISOString()}`),
         type: 'conversation',
-        entityRef: `conversation:${input.conversationId}`,
+        entityRef: conversationRef,
         checkpoint: 'completed',
         occurredAt: occurredAt.toISOString(),
-        payload: { conversationId: input.conversationId, assistantMessageId: input.messageId, textLength: input.textLength },
+        payload: {
+          ref: conversationRef,
+          patch: {
+            updatedAt: occurredAt.toISOString(),
+            messages: input.messages.map((message) => ({
+              ref: `message:${encodeURIComponent(message.id)}`,
+              role: message.role,
+              content: message.content,
+              input: message.input ?? null,
+              output: message.output ?? null,
+              createdAt: message.createdAt.toISOString(),
+            })),
+          },
+        },
       });
     } catch (error) {
       this.logger.warn(`conversationId="${input.conversationId}" harness checkpoint failed: ${error instanceof Error ? error.message : String(error)}`);

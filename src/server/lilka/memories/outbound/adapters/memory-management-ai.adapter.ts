@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { generateText, stepCountIs, streamText, type ToolSet } from 'ai';
+import type { ToolSet } from 'ai';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
   type GenerateMemoryManagementTextInput,
@@ -13,6 +14,7 @@ export class MemoryManagementAiAdapter implements MemoryManagementAiContract {
   constructor(private readonly aiPort: AiPort) {}
 
   async run(input: RunMemoryManagementInput): Promise<void> {
+    const { stepCountIs, streamText } = await loadAiRuntime();
     await this.withModelFallback(input.config, async (modelConfig) => {
       const model = await this.aiPort.getModelInstanceAsync(modelConfig);
       const result = streamText({
@@ -32,6 +34,7 @@ export class MemoryManagementAiAdapter implements MemoryManagementAiContract {
   }
 
   async generateText(input: GenerateMemoryManagementTextInput): Promise<string> {
+    const { generateText } = await loadAiRuntime();
     return this.withModelFallback(input.config, async (modelConfig) => {
       const model = await this.aiPort.getModelInstanceAsync(modelConfig);
       const result = await generateText({

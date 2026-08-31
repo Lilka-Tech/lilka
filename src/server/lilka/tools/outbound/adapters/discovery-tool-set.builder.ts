@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { jsonSchema, type ToolSet, tool } from 'ai';
+import type { ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import { BackgroundProcessRegistry } from '../../domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
@@ -25,7 +26,8 @@ export class DiscoveryToolSetBuilder {
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
   ) {}
 
-  build(permittedNames: string[], permittedMcpNames: string[] = [], options: DiscoveryToolSetBuildOptions = {}): ToolSet {
+  async build(permittedNames: string[], permittedMcpNames: string[] = [], options: DiscoveryToolSetBuildOptions = {}): Promise<ToolSet> {
+    const { jsonSchema, tool } = await loadAiRuntime();
     this.logger.debug(`input=permittedNames.length=${permittedNames.length}, permittedMcpNames.length=${permittedMcpNames.length}`);
     const tools: ToolSet = {};
     const { abortSignal, permittedSkillRefs = [], attachedSkills, subagentDiscovery } = options;

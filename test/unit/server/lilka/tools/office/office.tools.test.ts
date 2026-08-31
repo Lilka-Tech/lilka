@@ -66,7 +66,7 @@ describe('OfficeToolsProvider — spreadsheet tools', () => {
 
   it('rejects reading a missing sheet', async () => {
     const path = join(baseDir, 'planilha2.xlsx');
-    writeFileSync(path, office.writeSpreadsheet({ sheets: [{ name: 'Only', rows: [['x']] }] }));
+    writeFileSync(path, await office.writeSpreadsheet({ sheets: [{ name: 'Only', rows: [['x']] }] }));
     const result = (await tools.spreadsheet_read.execute?.({ path, sheet: 'Missing' }, undefined)) as { error?: string };
     expect(result.error).toContain('not found');
   });

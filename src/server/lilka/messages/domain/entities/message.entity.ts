@@ -1,7 +1,6 @@
 import type { UUID } from '@/server/shared/types/uuid';
-import '@/server/shared/zod/typeorm-zod.schema';
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
@@ -16,6 +15,10 @@ export class MessageEntity {
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)
   id!: UUID;
+
+  /** Lilka account that initiated this message/run; never inferred from project ownership. */
+  @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
+  actorUserId?: UUID | null;
 
   @ZodColumn({ type: 'varchar' }, z.enum(MessageRole))
   role!: MessageRole;

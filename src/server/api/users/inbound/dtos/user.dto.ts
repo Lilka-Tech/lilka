@@ -44,3 +44,29 @@ export const SellerProfileResponseSchema = z.object({
   bio: z.string().nullable(),
   listingsCount: z.number(),
 });
+
+const UserMemoryProfileSchema = z.object({
+  content: z.string().max(100_000),
+  active: z.boolean(),
+  version: z.number().int().positive(),
+  source: z.string().nullable().optional(),
+});
+const UserMemoryEntrySchema = z.object({
+  ref: z.string().min(1),
+  title: z.string().min(1).max(200),
+  content: z.string().min(1).max(50_000),
+  tags: z.array(z.string()).nullable().optional(),
+  active: z.boolean(),
+  source: z.string().nullable().optional(),
+  updatedAt: z.string(),
+});
+export const UserMemorySnapshotSchema = z.object({
+  profile: UserMemoryProfileSchema.nullable(),
+  entries: z.array(UserMemoryEntrySchema).max(10_000),
+  scopeSetting: z
+    .object({ enabled: z.boolean(), maxContextEntries: z.number().int().positive(), config: z.record(z.string(), z.unknown()).nullable().optional() })
+    .nullable(),
+});
+export const UserMemoryResponseSchema = z.object({ revision: z.number().int().nonnegative(), snapshot: UserMemorySnapshotSchema });
+export const UpdateUserMemoryInputSchema = z.object({ expectedRevision: z.number().int().nonnegative(), snapshot: UserMemorySnapshotSchema });
+export type UpdateUserMemoryInput = z.infer<typeof UpdateUserMemoryInputSchema>;

@@ -48,7 +48,6 @@ import { ConversationGenerationBootstrapService } from './domain/services/conver
 import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
-import { ConversationTitleService } from './domain/services/conversation-title.service';
 import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
 import { MessageQueryService } from './domain/services/message-query.service';
 import { MessageStreamService } from './domain/services/message-stream.service';
@@ -123,7 +122,6 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     ConversationGenerationSubscribeGuardService,
     ConversationHistoryWindowService,
     ConversationCompactionService,
-    ConversationTitleService,
     MessageQueryService,
     MessageStreamService,
     MidGenerationCompactionService,

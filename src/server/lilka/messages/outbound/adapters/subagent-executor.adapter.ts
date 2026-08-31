@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { type FinishReason, type LanguageModelUsage, type ProviderMetadata, streamText, type ToolSet } from 'ai';
+import type { FinishReason, LanguageModelUsage, ProviderMetadata, ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -12,6 +12,7 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type {
   AttachedSkillMetadata,
@@ -190,6 +191,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(parentAgent.id);
     const tools = await this.buildToolsForDepth(parentAgent, model, userSettings, depth, role, resolvedCapabilities, abortSignal);
 
+    const { streamText } = await loadAiRuntime();
     return streamText({
       ...applyAiCallSettingsPolicy(model, {
         temperature: parentAgent?.temperature ?? userSettings?.defaultTemperature,
@@ -226,7 +228,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
   }
 
   private async *processStream(
-    result: ReturnType<typeof streamText>,
+    result: ReturnType<(typeof import('ai'))['streamText']>,
     subagentId: string,
     depth: number,
     parentAgent: AgentEntity,

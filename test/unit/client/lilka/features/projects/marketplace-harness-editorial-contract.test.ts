@@ -47,11 +47,14 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(layout).toContain('activeSections.length > 1');
     expect(layout).toContain('path="resources/:sectionId"');
     expect(layout).toContain('path="settings/:sectionId"');
+    expect(layout).toContain('<Route path="settings/team" element={<Navigate to="../settings/general" replace />} />');
     expect(layout).toContain('path="workshop/:resourceType/:resourceId/:section"');
     expect(layout).toContain('<Route path="overview" element={<Navigate to="../resources/sharing" replace />} />');
     expect(types).not.toContain("label: 'Visão geral'");
     expect(types).not.toContain("category: 'overview'");
     expect(types).not.toContain("label: 'TIG Roots'");
+    expect(types).not.toContain("label: 'Equipe e sincronização'");
+    expect(layout).not.toContain('<HarnessTeamContent />');
     expect(styles).toContain('background: var(--lk-bg);');
     expect(styles).not.toContain('var(--lk-bg) 96%, var(--lk-accent)');
     expect(styles).toContain('.sectionItem:focus-visible');

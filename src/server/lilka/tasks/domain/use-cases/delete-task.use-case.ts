@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { CancelTaskUseCase } from './cancel-task.use-case';
@@ -9,6 +10,7 @@ export class DeleteTaskUseCase {
   constructor(
     private readonly taskRepository: TaskRepository,
     private readonly cancelTaskUseCase: CancelTaskUseCase,
+    private readonly worktrees: WorktreeService,
     @InjectPinoLogger(DeleteTaskUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -23,6 +25,12 @@ export class DeleteTaskUseCase {
       const task = await this.taskRepository.delete(id);
       if (!task) {
         this.logger.warn(`error=Task ${id} not found for deletion`);
+      }
+      if (task) {
+        const cleanup = await this.worktrees.cleanupOwnedSelection('task', id, task.workspaceSelection);
+        for (const preserved of cleanup.filter((entry) => entry.outcome === 'preserved')) {
+          this.logger.warn(`Preserved orphan worktree ${preserved.worktreePath}: ${preserved.reason}`);
+        }
       }
       this.logger.debug(`completed`);
       return task;

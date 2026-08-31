@@ -26,8 +26,8 @@ export class MemoryConsolidationEvaluatorService {
   }
 
   async consolidateScope(scope: MemoryScope, config?: MemoryManagementConfig): Promise<MemoryConsolidationResult> {
-    if (scope.scopeType !== MemoryScopeType.PROJECT || !scope.scopeId) {
-      return { processed: true, changes: [], skippedReason: 'project-scope-required' };
+    if (![MemoryScopeType.USER, MemoryScopeType.PROJECT].includes(scope.scopeType) || !scope.scopeId) {
+      return { processed: true, changes: [], skippedReason: 'exact-user-or-project-scope-required' };
     }
     const resolvedConfig = config ?? (await this.queryConfig());
     if (!resolvedConfig) return { processed: false, changes: [], skippedReason: 'memory-manager-model-missing' };
@@ -75,17 +75,20 @@ export class MemoryConsolidationEvaluatorService {
       '',
       'You are a Knowledge Architect. Your goal is to distill individual granular logs into a cohesive, high-signal "operational manual" for this scope.',
       '',
-      'This principal project profile is injected as a separate complement to an ordinary agent system prompt. It must describe durable project behavior and must not rewrite user or agent instructions.',
+      scope.scopeType === MemoryScopeType.USER
+        ? 'This is a private cross-project user profile. Keep only personal working preferences and reusable learnings; never include project facts.'
+        : 'This is a shared project profile. Keep only durable project behavior and never include private user preferences.',
       '',
       '## Consolidation Strategy',
       '- **Transform Logs into Directives**: Do NOT summarize what happened. Instead, transform recent events into durable "Rules", "Conventions", or "Methodologies".',
-      '- **Be Technical and Precise**: Preserve exact paths, command flags, and architectural patterns. Use headings for organization (e.g., # Architecture, # Workflow, # Preferences).',
-      '- **Distill Methodology**: If several memories show a pattern of how the user works, distill that into a "Methodology" section.',
+      scope.scopeType === MemoryScopeType.USER
+        ? '- **Keep it Personal and Portable**: Preserve stable preferences and cross-project methods, without customer, repository, architecture, or business facts.'
+        : '- **Be Technical and Precise**: Preserve exact paths, command flags, business rules, and architectural patterns.',
       '- **Remove Low-Value Noise**: Discard transient facts, one-off corrections, or debugging steps that are no longer relevant.',
       '',
       '## Output rules',
       '- Return ONLY the full new principal profile content in Markdown.',
-      '- Use the canonical project-profile headings from the Memory Manager system prompt and omit empty sections.',
+      `- Use the canonical ${scope.scopeType}-profile headings from the Memory Manager system prompt and omit empty sections.`,
       '- Keep it under 2500 characters if possible, focusing on the highest-impact signal.',
       '- Never include secrets, tokens, passwords, private keys, or payment data.',
       '- If the current profile is already perfect and no new info changes it, return exactly <NO_CHANGE>.',

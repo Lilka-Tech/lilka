@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { spawn } from 'bun-pty';
+import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import { TerminalPtyContract, type TerminalPtyHandle } from '../../domain/contracts/terminal-pty.contract';
+
+const loadBunPty = lazyModule(() => import('bun-pty'));
 
 @Injectable()
 export class BunPtyAdapter extends TerminalPtyContract {
-  spawn(options: { cols: number; rows: number; cwd: string; shell: string; args?: string[]; env: Record<string, string> }): TerminalPtyHandle {
+  async spawn(options: { cols: number; rows: number; cwd: string; shell: string; args?: string[]; env: Record<string, string> }): Promise<TerminalPtyHandle> {
+    const { spawn } = await loadBunPty();
     const shell = options.shell || process.env.SHELL || '/bin/zsh';
     const proc = spawn(shell, options.args ?? [], {
       name: 'xterm-256color',

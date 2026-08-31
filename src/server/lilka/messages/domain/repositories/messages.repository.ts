@@ -8,10 +8,10 @@ export abstract class MessagesRepository {
   abstract findHistoryByTaskId(taskId: UUID): Promise<MessageEntity[]>;
   abstract findHistoryByConversationId(conversationId: UUID): Promise<MessageEntity[]>;
   abstract findContextHistoryByConversationId(conversationId: UUID): Promise<MessageEntity[]>;
-  abstract createUserConversationMessage(conversationId: UUID, prompt: ParsedUserPrompt[]): Promise<MessageEntity>;
-  abstract createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult): Promise<MessageEntity>;
-  abstract createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[]): Promise<MessageEntity>;
-  abstract createAssistantTaskMessage(taskId: UUID, stepId: UUID | null, result: AssistantGenerationResult): Promise<MessageEntity>;
+  abstract createUserConversationMessage(conversationId: UUID, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity>;
+  abstract createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity>;
+  abstract createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity>;
+  abstract createAssistantTaskMessage(taskId: UUID, stepId: UUID | null, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity>;
   abstract updateMessage(id: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity>;
   abstract deleteConversationMessagesFrom(message: MessageEntity): Promise<number>;
   abstract markMessagesExcludedFromContext(ids: UUID[], reason: string): Promise<void>;

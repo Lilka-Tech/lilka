@@ -229,7 +229,13 @@ export class GenerateTaskStepMessageUseCase {
       ...attachmentParts,
     ];
 
-    const userTaskMessage = await this.messagesRepository.createUserTaskMessage(input.taskId as UUID, persistedStepId, parsedPrompt);
+    const activeAccountId = userSettings.activeAccountId ?? null;
+    const userTaskMessage = await this.messagesRepository.createUserTaskMessage(
+      input.taskId as UUID,
+      persistedStepId,
+      parsedPrompt,
+      activeAccountId as UUID | null,
+    );
 
     this.logger.info(
       `Prepared task prompt: ${JSON.stringify({
@@ -262,8 +268,7 @@ export class GenerateTaskStepMessageUseCase {
     // memory boundary.
     const [memoryOnlyContext, linkedKnowledgeContext] = await Promise.all([
       this.memoryContext.buildContext({
-        agentId: step.agentId as UUID,
-        agencyId: (step.agencyId ?? null) as UUID | null,
+        userProfileId: activeAccountId,
         projectId: (input.projectId ?? null) as UUID | null,
         conversationId: null,
         query: input.input,
@@ -671,7 +676,12 @@ export class GenerateTaskStepMessageUseCase {
         generation.usage.contextWindow = costModel.contextWindow ?? undefined;
       }
 
-      const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, generation);
+      const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(
+        input.taskId as UUID,
+        persistedStepId,
+        generation,
+        activeAccountId as UUID | null,
+      );
       if (journalState.call && taskTrace) {
         await this.executionJournal?.correlateMessage(journalState.call.id, assistantMessage.id);
         await this.executionJournal?.closeModelCall(journalState.call.id, 'completed', { finishReason: generation.finishReason, usage: generation.usage });
@@ -728,10 +738,15 @@ export class GenerateTaskStepMessageUseCase {
       if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error }).catch(() => undefined);
       await this.recordTraceFailure(input.taskId, persistedStepId, error);
       if (!assistantPersisted && partialText.trim().length > 0) {
-        const failedMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, {
-          text: partialText,
-          streamParts: partialStreamParts,
-        });
+        const failedMessage = await this.messagesRepository.createAssistantTaskMessage(
+          input.taskId as UUID,
+          persistedStepId,
+          {
+            text: partialText,
+            streamParts: partialStreamParts,
+          },
+          activeAccountId as UUID | null,
+        );
         await this.messagesRepository.updateMessage(failedMessage.id, {
           lifecycleStatus: 'failed',
           failedAt: new Date(),

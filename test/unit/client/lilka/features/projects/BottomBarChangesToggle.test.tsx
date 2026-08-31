@@ -73,8 +73,9 @@ describe('Broker changes bottom-bar toggle', () => {
 
 describe('Broker changes panel resizing', () => {
   it('keeps dragged widths inside the supported range', () => {
-    expect(clampChangesPanelWidth(120)).toBe(280);
-    expect(clampChangesPanelWidth(497.6)).toBe(498);
-    expect(clampChangesPanelWidth(900)).toBe(720);
+    expect(clampChangesPanelWidth(120, 1600)).toBe(280);
+    expect(clampChangesPanelWidth(497.6, 1600)).toBe(498);
+    expect(clampChangesPanelWidth(1500, 1600)).toBe(1120);
+    expect(clampChangesPanelWidth(900, 1000)).toBe(700);
   });
 });

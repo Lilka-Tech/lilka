@@ -28,17 +28,19 @@ describe('simple worktree UI contract', () => {
     expect(cowork).not.toContain('Integrar agora');
     expect(cowork).toContain('refetchInterval: 10_000');
     expect(bottomBar).toContain("activeTab === 'broker'");
+    expect(broker).toContain('hasGitRepositories && !codeSidebarHidden');
+    expect(broker).toContain('if (scope && !hasGitRepositories) setCodeSidebarHidden(true)');
     expect(bottomBar).toContain("setCodeSidebarTab('changes')");
     expect(bottomBar).toContain("label={changesOpen ? 'Ocultar alterações' : 'Mostrar alterações'}");
   });
 
-  it('offers a compact branch-based worktree choice for chats while preserving task choices', () => {
+  it('offers worktree selection directly in the new-conversation button and a simple isolation toggle for tasks', () => {
     const chat = read('src/client/lilka/features/chat/ChatPage.tsx');
     const task = read('src/client/lilka/features/task-workflow/components/AgencyTaskCreateForm/AgencyTaskCreateForm.tsx');
     const composer = read('src/client/lilka/features/chat/components/ChatComposer/ChatComposer.tsx');
     expect(chat).not.toContain('Onde executar este chat');
     expect(chat).toContain('Workspace');
-    expect(chat).toContain('Trabalhar em workspace');
+    expect(chat).toContain('NewChatWorktreeBasePicker');
     expect(chat).toContain('chatUseWorkspace');
     expect(chat).not.toContain('checkout principal');
     expect(chat).toContain('Base da worktree:');
@@ -47,8 +49,57 @@ describe('simple worktree UI contract', () => {
     expect(chat).toContain('__new__:');
     expect(composer).toContain('{workspaceControl && <div');
     expect(composer.indexOf('{workspaceControl && <div')).toBeLessThan(composer.indexOf('<AttachmentPicker'));
-    expect(task).toContain('Onde executar esta task');
-    expect(task).toContain('Nova worktree + branch');
+    expect(chat).toContain('handleStartAgentDraftInWorktree');
+    expect(chat).toContain('Branch base');
+    expect(read('src/client/lilka/features/chat/components/ChatSidebar/ChatSidebar.tsx')).toContain('Criar em worktree');
+    expect(task).toContain('Worktree separada');
+    expect(task).toContain('Avançado · editar bases');
     expect(task).toContain('__new__:');
+  });
+
+  it('keeps full-view task creation inline, agency-aware, and ordered from execution settings to worktree', () => {
+    const page = read('src/client/lilka/features/projects/views/ProjectAgenciesPage.tsx');
+    const task = read('src/client/lilka/features/task-workflow/components/AgencyTaskCreateForm/AgencyTaskCreateForm.tsx');
+    expect(page).not.toContain('Criar task com');
+    expect(page).toContain('aria-label="Agência que executará a task"');
+    expect(page).toContain('onChange={(event) => handleSelectAgency(event.target.value)}');
+    expect(task).toContain('aria-label="Configurar execução e anexos"');
+    expect(task).not.toContain('createPortal');
+    expect(task).not.toContain('aria-haspopup="dialog"');
+    expect(task.indexOf('aria-label="Configurar execução e anexos"')).toBeLessThan(task.indexOf('<span>Worktree separada</span>'));
+  });
+
+  it('makes the agency list and task form split resizable and persistent', () => {
+    const page = read('src/client/lilka/features/projects/views/ProjectAgenciesPage.tsx');
+    const resourceExplorer = read('src/client/lilka/components/shells/ResourceExplorer.tsx');
+    expect(page).toContain("const AGENCIES_LIST_WIDTH_KEY = 'lilka:broker:agenciesListWidth'");
+    expect(page).toContain('aria-label="Redimensionar lista de agências e criação de task"');
+    expect(page).toContain('onPointerDown={startAgenciesResize}');
+    expect(page).toContain('onKeyDown={resizeAgenciesWithKeyboard}');
+    expect(page).toContain('localStorage.setItem(AGENCIES_LIST_WIDTH_KEY');
+    expect(page).toContain('minWidth: agenciesSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH');
+    expect(page).toContain("overflowX: 'hidden'");
+    expect(page).toContain("gridTemplateColumns: 'minmax(0, 1fr) 44px'");
+    expect(resourceExplorer).toContain("boxSizing: 'border-box'");
+    expect(resourceExplorer).toContain('minWidth: 0');
+  });
+
+  it('blocks Cowork workspace changes for every editor and explorer write path', () => {
+    const editor = read('src/client/lilka/features/code/contexts/EditorContext.tsx');
+    const cowork = read('src/client/lilka/features/projects/views/ProjectCodePage.tsx');
+    const codeEditor = read('src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx');
+    const documentViewer = read('src/client/lilka/features/code/components/organisms/DocumentViewerHost/DocumentViewerHost.tsx');
+    const explorer = read('src/client/lilka/features/code/components/organisms/CodeExplorer/CodeExplorer.tsx');
+    const fileActions = read('src/client/lilka/features/workspace-files/hooks/useWorkspaceFileActions.ts');
+    expect(editor).toContain('pendingWrites');
+    expect(editor).toContain('beginWrite');
+    expect(cowork).toContain('disabled={isWriting || setWorkspace.isPending}');
+    expect(cowork).toContain('workspaceSidebarHeader={<CoworkWorkspaceSwitcher');
+    expect(cowork.indexOf('workspaceSidebarHeader={<CoworkWorkspaceSwitcher')).toBeGreaterThan(cowork.indexOf('<CodePageContent'));
+    expect(read('src/client/lilka/features/code/components/organisms/CodeWorkspaceSidebar/CodeWorkspaceSidebar.tsx')).toContain('{header}');
+    expect(codeEditor).toContain('const endWrite = beginWrite()');
+    expect(documentViewer.match(/const endWrite = beginWrite\(\)/g)?.length).toBe(2);
+    expect(explorer).toContain('beginWrite,');
+    expect(fileActions).toContain('options.beginWrite?.()');
   });
 });

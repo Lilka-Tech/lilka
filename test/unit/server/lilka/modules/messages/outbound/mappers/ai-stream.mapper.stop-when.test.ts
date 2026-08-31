@@ -16,7 +16,7 @@ describe('AiStreamMapper buildStreamResult', () => {
     const { AiStreamMapper, MAX_AGENT_STREAM_STEPS } = await import('@/server/lilka/messages/outbound/mappers/ai-stream.mapper');
     const mapper = new AiStreamMapper();
 
-    mapper.buildStreamResult({
+    await mapper.buildStreamResult({
       settings: { temperature: 0.2 },
       model: { modelId: 'test-model' } as never,
       messages: [{ role: 'user', content: 'hello' }],
@@ -46,7 +46,7 @@ describe('AiStreamMapper buildStreamResult', () => {
     const { AiStreamMapper } = await import('@/server/lilka/messages/outbound/mappers/ai-stream.mapper');
     const mapper = new AiStreamMapper();
 
-    mapper.buildStreamResult({
+    await mapper.buildStreamResult({
       settings: { temperature: 0.2 },
       model: { modelId: 'test-model' } as never,
       messages: [{ role: 'user', content: 'handoff' }],

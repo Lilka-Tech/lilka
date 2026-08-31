@@ -1,25 +1,35 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
-import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import {
   HARNESS_MANIFEST_VERSION,
   type HarnessEventType,
-  type HarnessManifestV1,
+  type HarnessManifestV2,
   type HarnessResourceType,
   type WorkspaceManifestV1,
 } from '@/server/shared/schemas/harness-git.schema';
+import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
+import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { HarnessEventJournal } from './harness-event-journal.service';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
 
 const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; values: (snapshot: ProjectSnapshot) => Array<Record<string, unknown>> }> = [
+  { type: 'provider', directory: 'providers', values: (snapshot) => snapshot.harness.providers },
+  { type: 'model', directory: 'models', values: (snapshot) => snapshot.harness.models },
   { type: 'agent', directory: 'agents', values: (snapshot) => snapshot.harness.agents },
   { type: 'agency', directory: 'agencies', values: (snapshot) => snapshot.harness.agencies },
   { type: 'skill', directory: 'skills', values: (snapshot) => snapshot.harness.skills },
   { type: 'command', directory: 'commands', values: (snapshot) => snapshot.harness.commands },
   { type: 'mcp', directory: 'mcps', values: (snapshot) => snapshot.harness.mcps },
+  { type: 'plugin', directory: 'plugins', values: (snapshot) => snapshot.harness.plugins },
   { type: 'trigger', directory: 'triggers', values: (snapshot) => snapshot.triggers },
-  { type: 'memory', directory: 'memories', values: (snapshot) => snapshot.memories.entries },
+  {
+    type: 'memory',
+    directory: 'memories',
+    values: (snapshot) => [
+      ...(snapshot.memories.profile ? [{ ref: 'memory-profile:project', kind: 'profile', ...snapshot.memories.profile }] : []),
+      ...snapshot.memories.entries.map((entry) => ({ kind: 'entry', ...entry })),
+    ],
+  },
   { type: 'recording', directory: 'recordings', values: (snapshot) => snapshot.recordings },
   { type: 'browser-session', directory: 'browser-sessions', values: (snapshot) => snapshot.browserSessions },
 ];
@@ -31,18 +41,18 @@ export class HarnessMigrationService {
     private readonly journal: HarnessEventJournal,
   ) {}
 
-  async migrateV3(projectRoot: string, rawSnapshot: unknown): Promise<{ manifest: HarnessManifestV1; events: number }> {
+  async migrateV4(projectRoot: string, rawSnapshot: unknown): Promise<{ manifest: HarnessManifestV2; events: number }> {
     const snapshot = ProjectSnapshotSchema.parse(rawSnapshot);
     const projectId = this.slug(snapshot.meta.name);
-    const resources: HarnessManifestV1['resources'] = {};
-    const manifest: HarnessManifestV1 = {
+    const resources: HarnessManifestV2['resources'] = {};
+    const manifest: HarnessManifestV2 = {
       schemaVersion: HARNESS_MANIFEST_VERSION,
       project: { id: projectId, name: snapshot.meta.name, description: snapshot.meta.description ?? null },
       resources,
       trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
     };
     const workspace: WorkspaceManifestV1 = {
-      schemaVersion: HARNESS_MANIFEST_VERSION,
+      schemaVersion: 1,
       repositories: snapshot.meta.gitOrigins.map((origin, index) => ({
         id: this.slug(origin.name || `repository-${index + 1}`),
         role: 'code',
@@ -82,8 +92,8 @@ export class HarnessMigrationService {
       const entityRef = String(value.ref ?? `${type}:${JSON.stringify(value).slice(0, 64)}`);
       const occurredAt = this.date(value.updatedAt ?? value.createdAt);
       await this.journal.append(projectRoot, {
-        schemaVersion: HARNESS_MANIFEST_VERSION,
-        id: this.deterministicUuid(`${projectRef}:${type}:${entityRef}`),
+        schemaVersion: 1,
+        id: this.deterministicUuid(`${projectRef}:${type}:${entityRef}:${occurredAt}:${this.digest(value)}`),
         type,
         projectRef,
         entityRef,
@@ -107,7 +117,12 @@ export class HarnessMigrationService {
   }
 
   private slug(value: string): string {
-    const slug = value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+    const slug = value
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
     return slug || 'resource';
   }
 
@@ -117,5 +132,9 @@ export class HarnessMigrationService {
     hash[16] = ['8', '9', 'a', 'b'][Number.parseInt(hash[16] ?? '0', 16) % 4] ?? '8';
     const compact = hash.join('');
     return `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`;
+  }
+
+  private digest(value: unknown): string {
+    return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
   }
 }

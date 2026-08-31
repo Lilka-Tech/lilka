@@ -1,16 +1,20 @@
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
-import * as chokidar from 'chokidar';
+import type { FSWatcher } from 'chokidar';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import { type FolderFileChangeEvent, PersistentFolderWatchContract } from '../../domain/contracts/persistent-folder-watch.contract';
 
 interface FolderEntry {
-  watcher: chokidar.FSWatcher;
+  watcher: FSWatcher;
   refCount: number;
 }
+
+const loadChokidar = lazyModule(() => import('chokidar'));
 
 @Injectable()
 export class ChokidarPersistentWatchAdapter implements PersistentFolderWatchContract, OnApplicationShutdown {
   private readonly folders = new Map<string, FolderEntry>();
+  private readonly pendingRefCounts = new Map<string, number>();
   private handler?: (event: FolderFileChangeEvent) => void;
 
   constructor(
@@ -30,21 +34,34 @@ export class ChokidarPersistentWatchAdapter implements PersistentFolderWatchCont
       return;
     }
 
+    const pendingRefs = (this.pendingRefCounts.get(folderPath) ?? 0) + 1;
+    this.pendingRefCounts.set(folderPath, pendingRefs);
+    if (pendingRefs > 1) return;
     this.logger.info({ folderPath }, 'Starting persistent folder watch');
-    const watcher = chokidar.watch(folderPath, {
-      ignored: /(^|[/\\])\../,
-      persistent: true,
-      ignoreInitial: true,
-    });
-
-    watcher.on('add', (filePath) => this.emit({ folderPath, filePath, event: 'add' }));
-    watcher.on('change', (filePath) => this.emit({ folderPath, filePath, event: 'change' }));
-
-    this.folders.set(folderPath, { watcher, refCount: 1 });
-    this.logger.debug({ folderPath }, 'Persistent folder watch started');
+    void loadChokidar()
+      .then((chokidar) => {
+        const refCount = this.pendingRefCounts.get(folderPath) ?? 0;
+        this.pendingRefCounts.delete(folderPath);
+        if (refCount === 0) return;
+        const watcher = chokidar.watch(folderPath, { ignored: /(^|[/\\])\../, persistent: true, ignoreInitial: true });
+        watcher.on('add', (filePath) => this.emit({ folderPath, filePath, event: 'add' }));
+        watcher.on('change', (filePath) => this.emit({ folderPath, filePath, event: 'change' }));
+        this.folders.set(folderPath, { watcher, refCount });
+        this.logger.debug({ folderPath }, 'Persistent folder watch started');
+      })
+      .catch((error) => {
+        this.pendingRefCounts.delete(folderPath);
+        this.logger.error({ folderPath, error }, 'Persistent folder watch failed to start');
+      });
   }
 
   release(folderPath: string): void {
+    const pendingRefs = this.pendingRefCounts.get(folderPath);
+    if (pendingRefs !== undefined) {
+      if (pendingRefs <= 1) this.pendingRefCounts.delete(folderPath);
+      else this.pendingRefCounts.set(folderPath, pendingRefs - 1);
+      return;
+    }
     const entry = this.folders.get(folderPath);
     if (!entry) return;
 
@@ -60,6 +77,7 @@ export class ChokidarPersistentWatchAdapter implements PersistentFolderWatchCont
   }
 
   onApplicationShutdown(): void {
+    this.pendingRefCounts.clear();
     for (const [folderPath, entry] of this.folders.entries()) {
       void entry.watcher.close();
       this.folders.delete(folderPath);

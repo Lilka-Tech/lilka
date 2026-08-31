@@ -129,14 +129,23 @@ export class SkillTools {
           groupId,
           content,
           files,
+          __activeProjectId,
         }: {
           name: string;
           description: string;
           groupId?: string;
           content?: string;
           files?: Array<{ path: string; content: string }>;
+          __activeProjectId?: string | null;
         }) => {
-          const [skill, error] = await this.createSkillUseCase.execute({ name, description, groupId, content, files });
+          const [skill, error] = await this.createSkillUseCase.execute({
+            name,
+            description,
+            groupId,
+            content,
+            files,
+            originProjectId: __activeProjectId ?? null,
+          });
           if (error) throw error;
           return WorkspaceToolResultHelper.build('skill', 'created', { id: skill?.id, name: skill?.name });
         },

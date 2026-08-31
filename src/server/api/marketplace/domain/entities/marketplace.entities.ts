@@ -8,7 +8,25 @@ const TIMESTAMP_COLUMN: ColumnOptions = { type: API_USES_POSTGRES ? 'timestamptz
 
 export type MarketplaceListingStatus = 'draft' | 'published' | 'suspended';
 export type MarketplaceOrderStatus = 'pending' | 'paid' | 'refunded' | 'disputed' | 'expired';
-export type MarketplaceSubmissionStatus = 'created' | 'uploaded' | 'validating' | 'rejected' | 'awaiting_moderation' | 'publishing' | 'published' | 'publication_failed';
+export type MarketplaceSubmissionStatus =
+  | 'created'
+  | 'uploaded'
+  | 'validating'
+  | 'rejected'
+  | 'awaiting_moderation'
+  | 'publishing'
+  | 'published'
+  | 'publication_failed';
+export type MarketplacePluginMetadata = {
+  artifactType: 'plugin';
+  format: 'codex' | 'claude';
+  nativeVersion: string;
+  reportVersion: number;
+  compatibilityReport: Record<string, unknown>;
+  componentSummary: Record<string, unknown>;
+  permissionSummary: Record<string, unknown>;
+  redistributionAttested: boolean;
+};
 
 @Entity('marketplace_package_submission')
 @Index(['sellerTenantId', 'idempotencyKey'], { unique: true })
@@ -19,7 +37,14 @@ export class MarketplacePackageSubmissionEntity {
   @Column() artifactRef!: string;
   @Column() version!: string;
   @Column() declaredDigest!: string;
-  @Column(jsonColumn({})) commercial!: { priceMinor?: number; currency?: string; licenseCode?: string; permissions?: Record<string, unknown>; support?: Record<string, unknown> };
+  @Column(jsonColumn({})) commercial!: {
+    priceMinor?: number;
+    currency?: string;
+    licenseCode?: string;
+    permissions?: Record<string, unknown>;
+    support?: Record<string, unknown>;
+  };
+  @Column(jsonColumn({})) pluginMetadata!: MarketplacePluginMetadata | Record<string, never>;
   @Column() temporaryObjectKey!: string;
   @Column({ nullable: true }) immutableObjectKey!: string | null;
   @Column({ nullable: true }) etag!: string | null;
@@ -61,6 +86,7 @@ export class MarketplaceListingVersionEntity {
   @Column() licenseCode!: string;
   @Column(jsonColumn({})) permissions!: Record<string, unknown>;
   @Column(jsonColumn({})) support!: Record<string, unknown>;
+  @Column(jsonColumn({})) pluginMetadata!: MarketplacePluginMetadata | Record<string, never>;
   @Column({ type: 'varchar', default: 'draft' }) status!: MarketplaceListingStatus;
   @CreateDateColumn() createdAt!: Date;
   @Column(NULLABLE_TIMESTAMP_COLUMN) publishedAt!: Date | null;

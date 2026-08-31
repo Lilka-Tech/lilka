@@ -5,6 +5,7 @@ export type ProviderCreateData = {
   baseUrl: string;
   apiKey?: string;
   authFields?: ProviderAuthField[];
+  configurationRequired?: boolean;
 };
 
 export type ProviderUpdateData = Partial<ProviderCreateData> & { id: string };

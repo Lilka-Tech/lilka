@@ -18,6 +18,7 @@ export type RemoveModelPreferenceData = {
 };
 
 export type UserSettingsUpdatePayload = {
+  activeAccountId?: string | null;
   defaultTemperature?: number;
   defaultTopP?: number;
   defaultPresencePenalty?: number;

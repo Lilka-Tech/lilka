@@ -1,26 +1,36 @@
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Injectable, InternalServerErrorException, type OnApplicationShutdown } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { isRemoteMcpTransport, McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract, type McpDiscoveredTool } from '../../domain/contracts/mcp-connection.contract';
 import { McpEntity } from '../../domain/entities/mcp.entity';
 import { McpSecurityPolicyService } from '../../domain/services/mcp-security-policy.service';
+import { PluginMcpSecretResolverService } from '../../domain/services/plugin-mcp-secret-resolver.service';
 
 const MCP_CONNECTION_TIMEOUT_MS = 30_000;
-type McpClientTransport = StdioClientTransport | StreamableHTTPClientTransport;
+const loadMcpRuntime = lazyModule(async () => {
+  const [client, stdio, http] = await Promise.all([
+    import('@modelcontextprotocol/sdk/client/index.js'),
+    import('@modelcontextprotocol/sdk/client/stdio.js'),
+    import('@modelcontextprotocol/sdk/client/streamableHttp.js'),
+  ]);
+  return { Client: client.Client, StdioClientTransport: stdio.StdioClientTransport, StreamableHTTPClientTransport: http.StreamableHTTPClientTransport };
+});
+type McpRuntime = Awaited<ReturnType<typeof loadMcpRuntime>>;
+type McpClient = InstanceType<McpRuntime['Client']>;
+type McpClientTransport = InstanceType<McpRuntime['StdioClientTransport']> | InstanceType<McpRuntime['StreamableHTTPClientTransport']>;
 
 @Injectable()
 export class McpConnectionAdapter implements McpConnectionContract, OnApplicationShutdown {
-  private readonly clients = new Map<string, Client>();
+  private readonly clients = new Map<string, McpClient>();
   private readonly connecting = new Map<string, Promise<McpDiscoveredTool[]>>();
 
   constructor(
     @InjectPinoLogger(McpConnectionAdapter.name)
     private readonly logger: PinoLogger,
     private readonly securityPolicy: McpSecurityPolicyService,
+    private readonly pluginSecrets: PluginMcpSecretResolverService,
   ) {}
 
   async connect(mcp: McpEntity): Promise<McpDiscoveredTool[]> {
@@ -94,6 +104,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
       throw new InternalServerErrorException(`Invalid configuration for MCP ${mcp.name}`);
     }
 
+    const { Client } = await loadMcpRuntime();
     const client = new Client({ version: '1.0.0', name: mcp.name });
 
     try {
@@ -111,7 +122,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     }
   }
 
-  private async connectClientWithTimeout(client: Client, transport: McpClientTransport): Promise<void> {
+  private async connectClientWithTimeout(client: McpClient, transport: McpClientTransport): Promise<void> {
     let timeout: NodeJS.Timeout | undefined;
 
     try {
@@ -128,7 +139,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     }
   }
 
-  private async listTools(client: Client): Promise<McpDiscoveredTool[]> {
+  private async listTools(client: McpClient): Promise<McpDiscoveredTool[]> {
     const toolsResult = await client.listTools();
     const tools = toolsResult.tools ?? [];
 
@@ -140,7 +151,8 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
   }
 
   private async createTransport(mcp: McpEntity): Promise<McpClientTransport | null> {
-    const config = (await this.securityPolicy.validateConfigWithResolvedHost(mcp)) as Pick<McpEntity, 'transport' | 'command' | 'args' | 'url' | 'envData'>;
+    const { StdioClientTransport, StreamableHTTPClientTransport } = await loadMcpRuntime();
+    const config = (await this.securityPolicy.validateConfigWithResolvedHost({ ...mcp, envData: await this.pluginSecrets.resolve(mcp) })) as Pick<McpEntity, 'transport' | 'command' | 'args' | 'url' | 'envData'>;
 
     if (config.transport === McpTransport.STDIO && config.command) {
       const args = config.args || [];

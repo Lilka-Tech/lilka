@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { generateText } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { TaskEntity } from '../entities/task.entity';
@@ -47,6 +47,7 @@ export class TaskFinalReportService {
     }
 
     try {
+      const { generateText } = await loadAiRuntime();
       const model = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(agent.model));
       const result = await generateText({
         model,

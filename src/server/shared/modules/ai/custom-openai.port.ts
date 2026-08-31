@@ -1,12 +1,12 @@
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { Injectable } from '@nestjs/common';
-import { LanguageModel } from 'ai';
+import type { LanguageModel } from 'ai';
 import { AuthFieldTarget } from '../../enums/auth/auth-field-target.enum';
 import { CustomProviderAuth, ProviderAuthField } from '../../types/ai-provider.type';
 
 @Injectable()
 export class CustomOpenAiCompatibleProviderFactory {
-  create(params: { modelName: string; providerName: string; baseUrl: string; apiKey: string; authFields: ProviderAuthField[] }): LanguageModel {
+  async create(params: { modelName: string; providerName: string; baseUrl: string; apiKey: string; authFields: ProviderAuthField[] }): Promise<LanguageModel> {
+    const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
     const auth = this.buildAuth(params.authFields, params.apiKey);
 
     return createOpenAICompatible({

@@ -3,6 +3,7 @@ import { AppModule } from '../app.module';
 
 async function main() {
   const app = await CreateNestAppHelper.create(AppModule);
+  await app.init();
   await app.close();
   console.log('Lilka local bootstrap completed successfully.');
 }

@@ -1,7 +1,6 @@
 import type { UUID } from '@/server/shared/types/uuid';
-import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
 import { FilesystemWatcherEntity } from '@/server/lilka/filesystem-watcher/domain/entities/filesystem-watcher.entity';

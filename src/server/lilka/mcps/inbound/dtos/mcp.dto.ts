@@ -1,5 +1,5 @@
 import type { DeepPartial } from 'typeorm';
-import { createEntitySchemas } from 'typeorm-zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { LEGACY_SSE_MCP_TRANSPORT, McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { UUID } from '@/server/shared/types/uuid';

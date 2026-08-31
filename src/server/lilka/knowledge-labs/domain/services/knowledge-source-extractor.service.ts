@@ -3,14 +3,16 @@ import { realpath } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import JSZip from 'jszip';
+import { loadJsZip } from '@/server/shared/helpers/jszip-runtime.helper';
 import { DataSource } from 'typeorm';
-import * as Xlsx from 'xlsx';
 import { KnowledgeSourceType } from '@/server/shared/enums/knowledge-labs/knowledge-source-type.enum';
+import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import { KnowledgeConnectorReader } from '../contracts/knowledge-connector-reader.contract';
 import type { KnowledgeSourceEntity } from '../entities/knowledge-source.entity';
 
 const MAX_BYTES = 25 * 1024 * 1024;
+const loadXlsx = lazyModule(() => import('xlsx'));
+const loadPdfJs = lazyModule(() => import('pdfjs-dist/legacy/build/pdf.mjs'));
 const TEXT_EXTENSIONS = new Set([
   '.txt',
   '.md',
@@ -151,11 +153,13 @@ export class KnowledgeSourceExtractorService {
       return { content: extension.startsWith('.htm') ? this.htmlToText(raw) : raw, parser: extension.startsWith('.htm') ? 'html' : 'text', metadata: {} };
     }
     if (['.csv', '.tsv', '.xls', '.xlsx', '.xlsm'].includes(extension)) {
+      const Xlsx = await loadXlsx();
       const workbook = Xlsx.read(bytes, { type: 'array', cellFormula: true });
       const sections = workbook.SheetNames.map((name) => `# Sheet: ${name}\n\n${Xlsx.utils.sheet_to_csv(workbook.Sheets[name], { blankrows: false })}`);
       return { content: sections.join('\n\n'), parser: 'sheetjs', metadata: { sheets: workbook.SheetNames } };
     }
     if (extension === '.docx' || extension === '.pptx') {
+      const JSZip = await loadJsZip();
       const zip = await JSZip.loadAsync(bytes);
       const pattern = extension === '.docx' ? /^word\/document\.xml$/ : /^ppt\/slides\/slide\d+\.xml$/;
       const names = Object.keys(zip.files)
@@ -171,7 +175,7 @@ export class KnowledgeSourceExtractorService {
       return { content: sections.join('\n\n'), parser: extension.slice(1), metadata: { sections: names.length } };
     }
     if (extension === '.pdf') {
-      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+      const pdfjs = await loadPdfJs();
       const document = await pdfjs.getDocument({ data: new Uint8Array(bytes), useWorkerFetch: false }).promise;
       const pages: string[] = [];
       for (let index = 1; index <= Math.min(document.numPages, 500); index++) {

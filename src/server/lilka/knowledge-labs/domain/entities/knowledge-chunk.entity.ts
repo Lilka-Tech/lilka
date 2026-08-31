@@ -1,6 +1,5 @@
-import '@/server/shared/zod/typeorm-zod.schema';
 import { CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import { KnowledgeChunkType } from '@/server/shared/enums/knowledge-labs/knowledge-chunk-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';

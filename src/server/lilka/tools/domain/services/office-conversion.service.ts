@@ -4,10 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import JSZip from 'jszip';
-import * as Xlsx from 'xlsx';
+import type JSZip from 'jszip';
+import { loadJsZip } from '@/server/shared/helpers/jszip-runtime.helper';
+import type { BookType } from 'xlsx';
+import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 
 const execFileAsync = promisify(execFile);
+const loadXlsx = lazyModule(() => import('xlsx'));
 
 export type SpreadsheetCell = string | number | boolean | null;
 
@@ -35,7 +38,8 @@ export class OfficeConversionService {
 
   // --- Spreadsheets (SheetJS, in-process) ---
 
-  readSpreadsheet(buffer: Buffer): SpreadsheetData {
+  async readSpreadsheet(buffer: Buffer): Promise<SpreadsheetData> {
+    const Xlsx = await loadXlsx();
     const workbook = Xlsx.read(buffer, { type: 'buffer' });
     const sheets: SpreadsheetSheet[] = workbook.SheetNames.map((name) => {
       const worksheet = workbook.Sheets[name];
@@ -45,7 +49,8 @@ export class OfficeConversionService {
     return { sheets };
   }
 
-  writeSpreadsheet(data: SpreadsheetData, bookType: Xlsx.BookType = 'xlsx'): Buffer {
+  async writeSpreadsheet(data: SpreadsheetData, bookType: BookType = 'xlsx'): Promise<Buffer> {
+    const Xlsx = await loadXlsx();
     if (data.sheets.length === 0) {
       throw new BadRequestException('A spreadsheet must contain at least one sheet.');
     }
@@ -110,7 +115,7 @@ export class OfficeConversionService {
   private async pptxToMarkdown(buffer: Buffer): Promise<string> {
     let archive: JSZip;
     try {
-      archive = await JSZip.loadAsync(buffer);
+      archive = await (await loadJsZip()).loadAsync(buffer);
     } catch {
       throw new BadRequestException('The PowerPoint file is not a valid .pptx archive.');
     }

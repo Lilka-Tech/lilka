@@ -47,6 +47,7 @@ export const ProviderResponseSchema = z.object({
   baseUrl: z.string(),
   hasApiKey: z.boolean(),
   authFields: z.array(ProviderAuthFieldResponseSchema).nullable().optional(),
+  configurationRequired: z.boolean(),
 });
 
 export const ProviderListResponseSchema = z.array(ProviderResponseSchema);
@@ -71,6 +72,7 @@ export function toProviderResponse(entity: ProviderEntity): ProviderResponse {
     name: entity.name,
     baseUrl: entity.baseUrl,
     hasApiKey: Boolean(entity.apiKey),
+    configurationRequired: entity.configurationRequired,
     authFields:
       entity.authFields?.map((field) => ({
         target: field.target,

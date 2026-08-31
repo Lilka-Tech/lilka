@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
-import { lstat, mkdir, readFile, realpath, symlink, unlink } from 'node:fs/promises';
+import { lstat, mkdir, readFile, realpath, rm, symlink, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
@@ -16,7 +16,9 @@ import type { UUID } from '@/server/shared/types/uuid';
 import type { FileChangeEntry } from '../file-change.types';
 import type {
   CreateManagedWorktreeInput,
+  ManagedWorktreeCleanupResult,
   SetOwnerWorkspaceInput,
+  WorkspaceRequest,
   WorkspaceSelection,
   WorkspaceSelectionMember,
   WorktreeDescriptor,
@@ -74,6 +76,35 @@ export class WorktreeService {
     };
   }
 
+  async currentSelection(projectId: string): Promise<WorkspaceSelection> {
+    const project = await this.projects.findOneBy({ id: projectId });
+    if (!project) throw new NotFoundException('Projeto não encontrado.');
+    const selection = project.workspaceSelection ?? (await this.defaultSelection(projectId));
+    await this.validateSelection(projectId, selection);
+    return selection;
+  }
+
+  async resolveRequest(input: {
+    projectId: string;
+    ownerKind: 'conversation' | 'task';
+    ownerId: string;
+    request: WorkspaceRequest;
+    fallback?: WorkspaceSelection | null;
+  }): Promise<WorkspaceSelection> {
+    const current = input.fallback ?? (await this.currentSelection(input.projectId));
+    if (input.request.mode === 'current') return structuredClone(current);
+    const requestedBases = input.request.baseBranches ?? {};
+    return this.createManagedSelection({
+      projectId: input.projectId,
+      ownerKind: input.ownerKind,
+      ownerId: input.ownerId,
+      baseBranches: Object.fromEntries(
+        current.members.map((member) => [member.repositoryPath, requestedBases[member.repositoryPath] ?? requestedBases['*'] ?? member.branch]),
+      ),
+      fallback: current,
+    });
+  }
+
   async setProjectSelection(projectId: string, selection: WorkspaceSelection): Promise<WorkspaceSelection> {
     await this.validateSelection(projectId, selection);
     const updated = await this.projects.update(projectId, { workspaceSelection: selection });
@@ -101,6 +132,7 @@ export class WorktreeService {
     const repositoryPath = await realpath(input.repositoryPath);
     if (!repositories.includes(repositoryPath)) throw new BadRequestException('O repositório não pertence ao projeto.');
     await this.assertBranch(repositoryPath, input.baseBranch);
+    const baseSha = (await this.runGit(repositoryPath, ['rev-parse', `${input.baseBranch}^{commit}`])).trim();
     const prefix = input.ownerKind === 'conversation' ? 'chat' : 'task';
     const repositoryKey = createHash('sha256').update(repositoryPath).digest('hex').slice(0, 8);
     const suffix = repositories.length > 1 ? `-${repositoryKey}` : '';
@@ -128,7 +160,13 @@ export class WorktreeService {
     const canonicalWorktreePath = canonicalPath(worktreePath);
     const descriptor = existing ?? (await this.listRepositoryWorktrees(repositoryPath)).find((entry) => entry.worktreePath === canonicalWorktreePath);
     if (!descriptor) throw new Error('O worktree foi criado, mas não pôde ser descoberto.');
-    return { ...descriptor, repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)) };
+    return {
+      ...descriptor,
+      repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)),
+      baseBranch: input.baseBranch,
+      baseSha,
+      createdAt: new Date().toISOString(),
+    };
   }
 
   async createManagedSelection(input: {
@@ -176,6 +214,23 @@ export class WorktreeService {
       if (!isInside(expectedRoot, path)) continue;
       await ExecHelper.execFile('git', ['worktree', 'remove', path], { cwd: member.repositoryPath, timeout: 30_000 }).catch(() => null);
     }
+  }
+
+  async cleanupOwnedSelection(ownerKind: 'conversation' | 'task', ownerId: string, selection: WorkspaceSelection | null | undefined) {
+    const results: ManagedWorktreeCleanupResult[] = [];
+    for (const member of selection?.members.filter((candidate) => candidate.managed) ?? []) {
+      results.push(await this.cleanupManagedMember(member));
+    }
+    await rm(join(workspaceBundleRoot(), `${ownerKind}-${ownerId}`), { recursive: true, force: true }).catch(() => undefined);
+    return results;
+  }
+
+  async cleanupOrphan(projectId: string, repositoryPath: string, worktreePath: string): Promise<ManagedWorktreeCleanupResult> {
+    const listed = await this.listProjectWorktrees(projectId);
+    const repository = listed.repositories.find((candidate) => candidate.repositoryPath === canonicalPath(repositoryPath));
+    const member = repository?.worktrees.find((candidate) => candidate.worktreePath === canonicalPath(worktreePath));
+    if (!member || !member.managed || member.assignedTo.length) throw new BadRequestException('A worktree não é uma órfã gerenciada deste projeto.');
+    return this.cleanupManagedMember(member);
   }
 
   async queryChanges(projectId: string, selection: WorkspaceSelection, repositoryPath?: string): Promise<{ changes: FileChangeEntry[] }> {
@@ -250,6 +305,37 @@ export class WorktreeService {
       parsed.push(this.decorate({ path, status: 'added', changeArea: 'untracked', hunks }, member));
     }
     return parsed;
+  }
+
+  private async cleanupManagedMember(member: WorkspaceSelectionMember): Promise<ManagedWorktreeCleanupResult> {
+    const base = { repositoryPath: member.repositoryPath, worktreePath: member.worktreePath, branch: member.branch };
+    const expectedRoot = managedWorktreeRoot();
+    const path = await realpath(member.worktreePath).catch(() => resolve(member.worktreePath));
+    if (!isInside(expectedRoot, path)) return { ...base, outcome: 'preserved', reason: 'outside-managed-root' };
+    if (!member.baseSha) return { ...base, outcome: 'preserved', reason: 'legacy' };
+    try {
+      const porcelain = await this.runGit(path, ['status', '--porcelain=v2', '--untracked-files=all']);
+      if (/^u /m.test(porcelain)) return { ...base, outcome: 'preserved', reason: 'conflicted' };
+      if (porcelain.trim()) return { ...base, outcome: 'preserved', reason: 'dirty' };
+      const worktrees = await this.runGit(member.repositoryPath, ['worktree', 'list', '--porcelain']);
+      const block = worktrees.split(/\n\n+/).find((entry) => entry.startsWith(`worktree ${path}\n`) || entry.trim() === `worktree ${path}`);
+      if (block && /^locked(?:\s|$)/m.test(block)) return { ...base, outcome: 'preserved', reason: 'locked' };
+      const head = (await this.runGit(path, ['rev-parse', 'HEAD'])).trim();
+      if (head !== member.baseSha) {
+        const upstream = await ExecHelper.execFile('git', ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], {
+          cwd: path,
+          timeout: GIT_TIMEOUT_MS,
+        });
+        if (upstream.exitCode !== 0) return { ...base, outcome: 'preserved', reason: 'unpublished' };
+        const ahead = Number((await this.runGit(path, ['rev-list', '--count', '@{upstream}..HEAD'])).trim());
+        if (ahead > 0) return { ...base, outcome: 'preserved', reason: 'unpublished' };
+      }
+      const removed = await ExecHelper.execFile('git', ['worktree', 'remove', path], { cwd: member.repositoryPath, timeout: 30_000 });
+      if (removed.exitCode !== 0) return { ...base, outcome: 'preserved', reason: 'unavailable' };
+      return { ...base, outcome: 'removed' };
+    } catch {
+      return { ...base, outcome: 'preserved', reason: 'unavailable' };
+    }
   }
 
   private decorate(entry: FileChangeEntry, member: WorkspaceSelectionMember): FileChangeEntry {

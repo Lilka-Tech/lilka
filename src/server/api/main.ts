@@ -9,7 +9,7 @@ async function bootstrap() {
     await runApiMigrations();
   }
 
-  const app = await CreateNestAppHelper.create(AppModule);
+  const app = await CreateNestAppHelper.create(AppModule, { rawBodyRoutes: ['/webhook/stripe'] });
   NestShutdownHelper.register(app);
   await app.listen(process.env.PORT ?? 3001, '0.0.0.0');
 }

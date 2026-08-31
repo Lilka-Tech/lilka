@@ -1,6 +1,6 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 
-export type ConsoleNavId = 'intelligence' | 'knowledge' | 'skills' | 'mcp' | 'acp' | 'appearance' | 'ai';
+export type ConsoleNavId = 'intelligence' | 'knowledge' | 'memory' | 'skills' | 'plugins' | 'mcp' | 'acp' | 'appearance' | 'ai';
 
 export interface ConsoleNavItem {
   id: ConsoleNavId;
@@ -11,7 +11,9 @@ export interface ConsoleNavItem {
 export const CONSOLE_NAV_ITEMS: readonly ConsoleNavItem[] = [
   { id: 'intelligence', label: 'Intelligence', icon: 'Agents' },
   { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles' },
+  { id: 'memory', label: 'Memory', icon: 'Brain' },
   { id: 'skills', label: 'Skills', icon: 'Sparkles' },
+  { id: 'plugins', label: 'Plugins', icon: 'Box' },
   { id: 'mcp', label: 'MCP', icon: 'Web' },
   { id: 'acp', label: 'ACP', icon: 'Model' },
   { id: 'appearance', label: 'Appearance', icon: 'Settings' },
@@ -30,7 +32,15 @@ export const consoleSectionPath = (nav: ConsoleNavId): string => `/console?nav=$
 const REMOVED_CONSOLE_NAV_IDS = new Set(['browserSessions', 'triggers', 'memories', 'improvements', 'analytics']);
 
 const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
-  value === 'skills' || value === 'mcp' || value === 'acp' || value === 'appearance' || value === 'ai' || value === 'knowledge' || value === 'intelligence';
+  value === 'skills' ||
+  value === 'plugins' ||
+  value === 'mcp' ||
+  value === 'acp' ||
+  value === 'appearance' ||
+  value === 'ai' ||
+  value === 'memory' ||
+  value === 'knowledge' ||
+  value === 'intelligence';
 
 export const readStoredConsoleNav = (): ConsoleNavId => {
   try {

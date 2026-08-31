@@ -22,18 +22,14 @@ const previewStyle: CSSProperties = {
 
 type MemoryInjectionPreviewProps = {
   projectId?: string | null;
-  agencyId?: string | null;
-  agentId?: string | null;
   title?: string;
 };
 
-export function MemoryInjectionPreview({ projectId, agencyId, agentId, title = 'Prévia do que os agentes recebem' }: MemoryInjectionPreviewProps) {
+export function MemoryInjectionPreview({ projectId, title = 'Prévia do que os agentes recebem' }: MemoryInjectionPreviewProps) {
   const [expanded, setExpanded] = useState(false);
   const contextQuery = trpc.memoryRouter.buildMemoryContext.useQuery(
     {
       projectId: projectId ?? null,
-      agencyId: agencyId ?? null,
-      agentId: agentId ?? null,
       query: '',
     },
     { enabled: expanded, staleTime: 30_000 },

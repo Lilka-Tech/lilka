@@ -9,6 +9,7 @@ export function toProjectOutput(project: ProjectEntity) {
     description: project.description,
     visibility: project.visibility,
     ownerId: project.ownerId,
+    role: project.membershipRole ?? null,
     snapshot: project.snapshot,
     version: project.version,
     createdAt: project.createdAt instanceof Date ? project.createdAt.toISOString() : String(project.createdAt),

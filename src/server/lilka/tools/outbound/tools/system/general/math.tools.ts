@@ -1,9 +1,9 @@
 import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
-import { all, create } from 'mathjs';
+import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 
-const math = create(all, {
-  number: 'BigNumber',
-  precision: 64,
+const loadMath = lazyModule(async () => {
+  const { all, create } = await import('mathjs');
+  return create(all, { number: 'BigNumber', precision: 64 });
 });
 
 export const MathTools: Record<string, ToolDefinition> = {
@@ -21,6 +21,7 @@ export const MathTools: Record<string, ToolDefinition> = {
     },
     async execute({ expression }: { expression: string }) {
       try {
+        const math = await loadMath();
         const result = math.evaluate(expression);
         return result.toString();
       } catch {

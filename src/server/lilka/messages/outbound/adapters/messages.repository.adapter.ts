@@ -68,12 +68,13 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return result.reverse();
   }
 
-  async createUserConversationMessage(conversationId: UUID, prompt: ParsedUserPrompt[]): Promise<MessageEntity> {
+  async createUserConversationMessage(conversationId: UUID, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity> {
     this.logger.info(`Creating user conversation message: ${JSON.stringify({ conversationId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
     const result = await this.messageRepo.save({
       role: MessageRole.USER,
+      actorUserId: actorUserId ?? null,
       content: prompt,
       input: this.stringifyPrompt(prompt),
       conversationId: conversationId,
@@ -89,7 +90,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return result;
   }
 
-  async createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult): Promise<MessageEntity> {
+  async createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity> {
     const normalizedText = this.normalizeAssistantText(result.text);
     this.logger.info(
       `Creating assistant conversation message: ${JSON.stringify({ conversationId, textLength: normalizedText.length, streamParts: result.streamParts.length })}`,
@@ -99,6 +100,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
     const message = await this.messageRepo.save({
       role: MessageRole.ASSISTANT,
+      actorUserId: actorUserId ?? null,
       content: normalizedText,
       output: normalizedText,
       streamParts: result.streamParts,
@@ -120,12 +122,13 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return message;
   }
 
-  async createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[]): Promise<MessageEntity> {
+  async createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity> {
     this.logger.info(`Creating user task message: ${JSON.stringify({ taskId, stepId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
     const result = await this.messageRepo.save({
       role: MessageRole.USER,
+      actorUserId: actorUserId ?? null,
       content: prompt,
       input: this.stringifyPrompt(prompt),
       taskId,
@@ -143,7 +146,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return result;
   }
 
-  async createAssistantTaskMessage(taskId: UUID, stepId: UUID | null, result: AssistantGenerationResult): Promise<MessageEntity> {
+  async createAssistantTaskMessage(taskId: UUID, stepId: UUID | null, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity> {
     const normalizedText = this.normalizeAssistantText(result.text);
     this.logger.info(
       `Creating assistant task message: ${JSON.stringify({ taskId, stepId, textLength: normalizedText.length, streamParts: result.streamParts.length })}`,
@@ -153,6 +156,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
     const message = await this.messageRepo.save({
       role: MessageRole.ASSISTANT,
+      actorUserId: actorUserId ?? null,
       content: normalizedText,
       output: normalizedText,
       streamParts: result.streamParts,

@@ -36,6 +36,7 @@ export interface ElectronAPI {
   isElectron: true;
   openPath?: (path: string) => Promise<{ success: boolean }>;
   selectFiles?: () => Promise<string[]>;
+  selectPluginSource?: () => Promise<string | null>;
   getDesktopSources?: () => Promise<DesktopSource[]>;
   getScreenAccess?: () => Promise<boolean>;
   /** Must be set before getDisplayMedia() so the main process picks the right source. */

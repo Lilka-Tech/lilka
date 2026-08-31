@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AgencyTools } from './lilka/agency.tools';
 import { AgentTools } from './lilka/agent.tools';
+import { AgentMigrationTools } from './lilka/agent-migration.tools';
 import { CommandTools } from './lilka/command.tools';
 import { ConversationTools } from './lilka/conversation.tools';
 import { ImprovementTools } from './lilka/improvement.tools';
@@ -21,6 +22,7 @@ import { ValidationTools } from './lilka/validation.tools';
 export class LilkaToolsOrchestrator {
   constructor(
     private readonly agencyTools: AgencyTools,
+    private readonly agentMigrationTools: AgentMigrationTools,
     private readonly agentTools: AgentTools,
     private readonly modelTools: ModelTools,
     private readonly projectTools: ProjectTools,
@@ -41,6 +43,7 @@ export class LilkaToolsOrchestrator {
 
   registerAll(): void {
     this.agencyTools.registerAll();
+    this.agentMigrationTools.registerAll();
     this.agentTools.registerAll();
     this.modelTools.registerAll();
     this.projectTools.registerAll();

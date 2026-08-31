@@ -7,6 +7,7 @@ import { ProjectsModule } from '../projects/projects.module';
 import { StepEntity } from '../steps/domain/entities/step.entity';
 import { StepsModule } from '../steps/steps.module';
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
+import { ToolEntity } from '../tools/domain/entities/tool.entity';
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
 import { TriggersModule } from '../triggers/triggers.module';
 import { AgencyCoreModule } from './agencies-core.module';
@@ -25,7 +26,7 @@ import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([StepEntity, TaskEntity, TriggerEntity]),
+    TypeOrmModule.forFeature([StepEntity, TaskEntity, TriggerEntity, ToolEntity]),
     AgencyCoreModule,
     AgencyVersionsModule,
     AgentsModule,

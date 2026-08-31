@@ -20,12 +20,14 @@ describe('ProjectSnapshotSchema', () => {
         remoteVersion: 2,
       },
       harness: {
+        providers: [{ ref: 'provider:p1', name: 'OpenAI compatible', baseUrl: 'https://example.test/v1', authFields: [{ target: 'header', name: 'Authorization' }] }],
+        models: [{ ref: 'model:m1', providerRef: 'provider:p1', name: 'fixture-model', supportsTools: true, supportsStreaming: true }],
         agents: [
           {
             ref: 'agent:agent-1',
             name: 'Planner',
             description: 'Plans work',
-            modelRequirement: { supportsTools: true, supportsStreaming: true, inputModalities: [], outputModalities: [] },
+            modelRef: 'model:m1',
           },
         ],
         agencies: [{ ref: 'agency:agency-1', name: 'Delivery', description: 'Ships work', steps: [] }],
@@ -33,6 +35,7 @@ describe('ProjectSnapshotSchema', () => {
         skills: [],
       },
       memories: {
+        profile: { content: '# Project memory', active: true, version: 1, updatedAt: '2026-01-01T00:00:00.000Z' },
         entries: [
           {
             ref: 'memory:memory-1',
@@ -88,5 +91,19 @@ describe('ProjectSnapshotSchema', () => {
         schemaVersion: 99,
       }),
     ).toThrow();
+  });
+
+  it('keeps provider metadata but strips auth values and rejects private user memory', () => {
+    const withProvider = structuredClone(EMPTY_PROJECT_SNAPSHOT) as any;
+    withProvider.harness.providers.push({
+      ref: 'provider:portable',
+      name: 'Portable',
+      baseUrl: 'https://provider.example/v1',
+      authFields: [{ target: 'header', name: 'Authorization', prefix: 'Bearer ', value: 'must-not-travel' }],
+    });
+    const parsed = ProjectSnapshotSchema.parse(withProvider);
+    expect(JSON.stringify(parsed)).not.toContain('must-not-travel');
+    expect(parsed.harness.providers[0]?.authFields[0]).toEqual({ target: 'header', name: 'Authorization', prefix: 'Bearer ' });
+    expect(ProjectSnapshotSchema.safeParse({ ...EMPTY_PROJECT_SNAPSHOT, userMemory: { profile: 'private' } }).success).toBe(false);
   });
 });

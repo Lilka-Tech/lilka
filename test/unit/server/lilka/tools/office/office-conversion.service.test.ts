@@ -4,7 +4,7 @@ import { OfficeConversionService } from '@/server/lilka/tools/domain/services/of
 const service = new OfficeConversionService();
 
 describe('OfficeConversionService — spreadsheets (SheetJS, in-process)', () => {
-  it('round-trips sheet data through write/read', () => {
+  it('round-trips sheet data through write/read', async () => {
     const data = {
       sheets: [
         {
@@ -18,10 +18,10 @@ describe('OfficeConversionService — spreadsheets (SheetJS, in-process)', () =>
         { name: 'Resumo', rows: [['Total', '2']] },
       ],
     };
-    const buffer = service.writeSpreadsheet(data, 'xlsx');
+    const buffer = await service.writeSpreadsheet(data, 'xlsx');
     expect(Buffer.isBuffer(buffer)).toBe(true);
 
-    const parsed = service.readSpreadsheet(buffer);
+    const parsed = await service.readSpreadsheet(buffer);
     expect(parsed.sheets.map((s) => s.name)).toEqual(['Dados', 'Resumo']);
     expect(parsed.sheets[0].rows).toEqual([
       ['Nome', 'Idade'],
@@ -31,8 +31,8 @@ describe('OfficeConversionService — spreadsheets (SheetJS, in-process)', () =>
     expect(parsed.sheets[1].rows).toEqual([['Total', '2']]);
   });
 
-  it('throws when writing a workbook with no sheets', () => {
-    expect(() => service.writeSpreadsheet({ sheets: [] })).toThrow();
+  it('throws when writing a workbook with no sheets', async () => {
+    await expect(service.writeSpreadsheet({ sheets: [] })).rejects.toThrow();
   });
 });
 

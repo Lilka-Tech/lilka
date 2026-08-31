@@ -9,6 +9,7 @@ import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import type { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { registerTools } from '../register-tool';
@@ -143,6 +144,7 @@ export class AgentTools {
           modelId,
           fallbackModelIds,
           toolIds,
+          __activeProjectId,
         }: {
           name: string;
           description: string;
@@ -150,6 +152,7 @@ export class AgentTools {
           modelId?: string;
           fallbackModelIds?: string[];
           toolIds?: string[];
+          __activeProjectId?: string | null;
         }) => {
           const agent = await this.createAgentUseCase.execute({
             name,
@@ -158,6 +161,7 @@ export class AgentTools {
             ...(modelId ? { modelId } : {}),
             ...(fallbackModelIds ? { fallbackModelIds } : {}),
             ...(toolIds ? { toolCallPermissions: this.mapToolIdsToPermissions(toolIds) } : {}),
+            ...(__activeProjectId ? { scopeType: AgentScopeType.PROJECT, scopeProjectId: __activeProjectId as UUID } : {}),
           });
           return WorkspaceToolResultHelper.build('agent', 'created', {
             id: agent.id,

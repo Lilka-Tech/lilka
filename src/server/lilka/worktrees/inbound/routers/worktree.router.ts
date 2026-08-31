@@ -3,9 +3,11 @@ import { WorktreeService } from '../../domain/services/worktree.service';
 import type { CreateManagedWorktreeInput } from '../../domain/workspace-selection';
 import { WorktreeMigrationSeed } from '../../outbound/seed/worktree-migration.seed';
 import {
+  CleanupOrphanInputSchema,
   CreateManagedWorktreeInputSchema,
   LegacyWorkspaceCleanupStatusSchema,
   ListProjectWorktreesInputSchema,
+  ManagedWorktreeCleanupResultSchema,
   OwnerWorkspaceInputSchema,
   OwnerWorkspaceResponseSchema,
   ProjectWorktreesResponseSchema,
@@ -57,5 +59,10 @@ export class WorktreeRouter {
   @Query({ input: QueryWorkspaceChangesInputSchema, output: WorkspaceChangesResponseSchema })
   queryWorkspaceChanges(@Input() input: { projectId: string; selection: Parameters<WorktreeService['queryChanges']>[1]; repositoryPath?: string }) {
     return this.worktrees.queryChanges(input.projectId, input.selection, input.repositoryPath);
+  }
+
+  @Mutation({ input: CleanupOrphanInputSchema, output: ManagedWorktreeCleanupResultSchema })
+  cleanupOrphan(@Input() input: { projectId: string; repositoryPath: string; worktreePath: string }) {
+    return this.worktrees.cleanupOrphan(input.projectId, input.repositoryPath, input.worktreePath);
   }
 }

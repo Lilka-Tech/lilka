@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UserMemorySnapshotSchema } from '@/server/api/users/inbound/dtos/user.dto';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { MemoryEntryEntity } from '../../domain/entities/memory-entry.entity';
 import type { MemoryProfileEntity } from '../../domain/entities/memory-profile.entity';
@@ -12,6 +13,8 @@ const OptionalScopeIdSchema = z.preprocess((value) => (typeof value === 'string'
 
 export const MemoryScopeSchema = z.object({
   scopeType: z.enum(MemoryScopeType),
+  // USER identity is optional on the wire because the backend replaces it
+  // with the account bound to the authenticated desktop session.
   scopeId: OptionalScopeIdSchema,
 });
 
@@ -58,17 +61,16 @@ export const UpdateMemorySchema = z.object({
 });
 
 export const BuildMemoryContextSchema = z.object({
-  userProfileId: z.uuid().nullable().optional(),
   projectId: z.uuid().nullable().optional(),
-  agencyId: z.uuid().nullable().optional(),
-  agentId: z.uuid().nullable().optional(),
-  skillId: z.uuid().nullable().optional(),
   conversationId: z.uuid().nullable().optional(),
   query: z.string().optional(),
 });
 
 export const RetryProjectMemoryExtractionSchema = z.object({ projectId: z.uuid() });
 export const RetryProjectMemoryExtractionResponseSchema = z.object({ scheduledCount: z.number().int().nonnegative() });
+export const UserMemorySyncResponseSchema = z.object({ snapshot: UserMemorySnapshotSchema });
+export const ImportUserMemorySchema = z.object({ snapshot: UserMemorySnapshotSchema });
+export type ImportUserMemoryInput = z.infer<typeof ImportUserMemorySchema>;
 
 export const MemoryResponseSchema = z.object({
   id: z.uuid(),

@@ -131,7 +131,14 @@ function mergeMemories(local: ProjectSnapshot, remote: ProjectSnapshot): Project
   const remoteScope = remote.memories.scopeSetting;
   const scopeSetting = !localScope ? remoteScope : !remoteScope ? localScope : remoteScope;
 
-  return { entries: [...byRef.values()], scopeSetting };
+  const profile = !local.memories.profile
+    ? remote.memories.profile
+    : !remote.memories.profile
+      ? local.memories.profile
+      : new Date(local.memories.profile.updatedAt) >= new Date(remote.memories.profile.updatedAt)
+        ? local.memories.profile
+        : remote.memories.profile;
+  return { profile, entries: [...byRef.values()], scopeSetting };
 }
 
 function mergeConversations(local: ProjectSnapshot, remote: ProjectSnapshot): ProjectSnapshot['conversations'] {
@@ -175,11 +182,14 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
     schemaVersion: PROJECT_SNAPSHOT_VERSION,
     meta: mergeMeta(local, remote, conflicts),
     harness: {
+      providers: mergeByRef(local.harness.providers, remote.harness.providers),
+      models: mergeByRef(local.harness.models, remote.harness.models),
       agents: mergeHarnessEntities(local.harness.agents, remote.harness.agents, 'Agente', conflicts),
       agencies: mergeHarnessEntities(local.harness.agencies, remote.harness.agencies, 'Agência', conflicts),
       commands: mergeByRef(local.harness.commands, remote.harness.commands),
       mcps: mergeByRef(local.harness.mcps, remote.harness.mcps),
       skills: mergeByRef(local.harness.skills, remote.harness.skills),
+      plugins: mergeByRef(local.harness.plugins, remote.harness.plugins),
     },
     memories: mergeMemories(local, remote),
     conversations: mergeConversations(local, remote),
@@ -192,6 +202,12 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
     recordings: mergeByRef(local.recordings, remote.recordings),
     triggers: mergeByRef(local.triggers, remote.triggers),
     improvements: mergeByRef(local.improvements, remote.improvements),
+    workspaces: {
+      bundles: mergeByRef(local.workspaces.bundles, remote.workspaces.bundles),
+      lineages: mergeByRef(local.workspaces.lineages, remote.workspaces.lineages),
+      revisionSets: remote.workspaces.revisionSets,
+      promotions: remote.workspaces.promotions,
+    },
   };
 
   return { merged, conflicts };

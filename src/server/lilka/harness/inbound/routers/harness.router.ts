@@ -27,7 +27,7 @@ export class HarnessRouter {
   }
 
   @Mutation({ input: MigrateHarnessInputSchema, output: InitializeHarnessResponseSchema })
-  migrateV3(@Input() input: { projectId: string; snapshot: unknown }) {
+  migrateV4(@Input() input: { projectId: string; snapshot: unknown }) {
     return this.harness.migrate(input.projectId, input.snapshot);
   }
 

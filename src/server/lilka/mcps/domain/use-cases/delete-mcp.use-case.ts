@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
@@ -18,6 +18,9 @@ export class DeleteMcpUseCase {
 
   async execute(id: UUID): Promise<McpEntity> {
     this.logger.info(`Deleting MCP with id ${id}`);
+
+    const current = await this.mcpRepository.findById(id);
+    if (current.originCapabilityId) throw new BadRequestException('Plugin-projected MCPs are read-only; remove the source plugin instead');
 
     if (this.mcpConnection.isConnected(id)) {
       await this.mcpConnection.disconnect(id);

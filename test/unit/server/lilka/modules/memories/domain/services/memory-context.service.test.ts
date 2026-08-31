@@ -35,20 +35,21 @@ describe('MemoryContextService', () => {
     });
 
     const projectId = '00000000-0000-0000-0000-000000000001';
-    const context = await service.build({ projectId, query: 'tests' });
+    const userProfileId = '00000000-0000-0000-0000-000000000002';
+    const context = await service.build({ userProfileId, projectId, query: 'tests' });
 
     expect(scopes).toEqual([
-      { scopeType: MemoryScopeType.USER, scopeId: null },
+      { scopeType: MemoryScopeType.USER, scopeId: userProfileId },
       { scopeType: MemoryScopeType.PROJECT, scopeId: projectId },
     ]);
     expect(context).toContain('# MemPalace — contexto de memória desta execução');
     expect(context).toContain('## Escopos ativos');
     expect(context).toContain('query_memories');
-    expect(context).toContain('### Escopo: user');
+    expect(context).toContain('### Privada · Usuário');
     expect(context).toContain('#### Memória principal');
     expect(context).toContain('[profile=profile-project; version=3]');
     expect(context).toContain('Prefere respostas diretas.');
-    expect(context).toContain('### Escopo: project/00000000-0000-0000-0000-000000000001');
+    expect(context).toContain('### Compartilhada · Projeto');
     expect(context).toContain('#### Memórias granulares');
     expect(context).toContain('**Fix Bug**: Fixed the auth bug.');
   });
@@ -67,6 +68,7 @@ describe('MemoryContextService', () => {
     });
 
     const context = await service.build({
+      userProfileId: '00000000-0000-0000-0000-000000000002',
       projectId: '00000000-0000-0000-0000-000000000001',
       query: 'auth',
     });
@@ -86,17 +88,20 @@ describe('MemoryContextService', () => {
       },
     });
 
-    await service.build({ agentId: '00000000-0000-0000-0000-000000000002' });
+    await service.build({ userProfileId: '00000000-0000-0000-0000-000000000002', query: 'bounded' });
   });
 
   it('skips disabled scope settings', async () => {
     const service = createService({
-      findScopeSetting: async ({ scopeType }: any) => (scopeType === MemoryScopeType.AGENT ? { enabled: false } : null),
+      findScopeSetting: async ({ scopeType }: any) => (scopeType === MemoryScopeType.PROJECT ? { enabled: false } : null),
       findProfile: async (scope: any) =>
-        scope.scopeType === MemoryScopeType.AGENT ? { active: true, content: 'Should not be injected.' } : { active: true, content: 'Global profile.' },
+        scope.scopeType === MemoryScopeType.PROJECT ? { active: true, content: 'Should not be injected.' } : { active: true, content: 'Global profile.' },
     });
 
-    const context = await service.build({ agentId: '00000000-0000-0000-0000-000000000001' });
+    const context = await service.build({
+      userProfileId: '00000000-0000-0000-0000-000000000002',
+      projectId: '00000000-0000-0000-0000-000000000001',
+    });
 
     expect(context).toContain('Global profile.');
     expect(context).not.toContain('Should not be injected.');

@@ -1,5 +1,6 @@
 import { AGENCY_WORKSPACE_TOOL_NAMES } from './agency.tools';
 import { AGENT_WORKSPACE_TOOL_NAMES } from './agent.tools';
+import { AGENT_MIGRATION_WORKSPACE_TOOL_NAMES } from './agent-migration.tools';
 import { COMMAND_WORKSPACE_TOOL_NAMES } from './command.tools';
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from './conversation.tools';
 import { IMPROVEMENT_WORKSPACE_TOOL_NAMES } from './improvement.tools';
@@ -17,6 +18,7 @@ import { VALIDATION_WORKSPACE_TOOL_NAMES } from './validation.tools';
 
 export const WORKSPACE_TOOL_NAMES = [
   ...AGENCY_WORKSPACE_TOOL_NAMES,
+  ...AGENT_MIGRATION_WORKSPACE_TOOL_NAMES,
   ...AGENT_WORKSPACE_TOOL_NAMES,
   ...MODEL_WORKSPACE_TOOL_NAMES,
   ...PROJECT_WORKSPACE_TOOL_NAMES,

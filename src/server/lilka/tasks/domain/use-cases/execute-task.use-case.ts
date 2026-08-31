@@ -572,9 +572,23 @@ export class ExecuteTaskUseCase {
     }
     const preparedPath = await this.worktrees.resolveExecutionPath('task', task.id, selection);
     const primary = selection.members[0];
-    const head = await ExecHelper.execFile('git', ['rev-parse', 'HEAD'], { cwd: primary.worktreePath, timeout: 8_000 });
-    const baseSha = head.stdout.trim();
-    await this.repo.update({ id: task.id, worktreePath: preparedPath, worktreeBranch: primary.branch, workspaceBaseSha: baseSha, worktreeHeadSha: baseSha });
+    const snapshotMembers = await Promise.all(
+      selection.members.map(async (member) => {
+        const head = await ExecHelper.execFile('git', ['rev-parse', 'HEAD'], { cwd: member.worktreePath, timeout: 8_000 });
+        const headSha = head.stdout.trim();
+        return { repositoryPath: member.repositoryPath, worktreePath: member.worktreePath, branch: member.branch, baseSha: member.baseSha ?? headSha, headSha };
+      }),
+    );
+    const baseSha = snapshotMembers[0].baseSha;
+    await this.repo.update({
+      id: task.id,
+      workspaceExecutionSnapshot: { version: 1, members: snapshotMembers },
+      // Compatibility fields remain readable until the contract migration is complete.
+      worktreePath: preparedPath,
+      worktreeBranch: primary.branch,
+      workspaceBaseSha: baseSha,
+      worktreeHeadSha: snapshotMembers[0].headSha,
+    });
     await this.traceSafely(task.id, () =>
       this.executionTraces?.appendTaskEvent(task.id, {
         type: 'workspace.created',

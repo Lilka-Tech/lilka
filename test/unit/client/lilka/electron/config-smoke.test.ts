@@ -30,8 +30,21 @@ describe('package.json Electron scripts', () => {
   const scripts = pkg.scripts as Record<string, string>;
 
   it('start:dev launches Electron after waiting for the local server', () => {
-    expect(scripts['start:dev']).toContain('ELECTRON=true');
     expect(scripts['start:dev']).toContain('wait-for-dev-server');
+    expect(scripts['start:dev']).toContain('bun run dev:electron');
+    expect(scripts['dev:electron']).toContain('start-electron-dev.mjs');
+  });
+
+  it('keeps repetitive framework logs out of embedded terminals without raising the application log level', () => {
+    expect(scripts['start:dev'].match(/LILKA_COMPACT_LOGS=true/g)).toHaveLength(3);
+    expect(scripts['start:dev']).not.toContain('LILKA_LOG_LEVEL=warn');
+  });
+
+  it('releases dependency-optimization memory before starting the persistent stack', () => {
+    expect(scripts['start:dev']).toMatch(/generate && bun run dev:optimize && concurrently/);
+    expect(scripts['dev:optimize']).toContain('vite optimize');
+    expect(scripts['start:dev']).toContain('bun run dev:electron');
+    expect(scripts['dev:diagnose']).toContain('diagnose-dev-memory.mjs');
   });
 
   it('uses an explicit production profile for the remote API', () => {

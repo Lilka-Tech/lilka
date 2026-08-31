@@ -4,11 +4,10 @@ import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-typ
 export const MEMORY_MANAGER_AGENT_NAME = 'Memory Manager';
 export const MEMORY_EXTRACTION_AGENCY_NAME = 'Memory Extraction';
 
-export const memoryGranularProductHint =
-  'Somente leitura. Uma amostra entra no prompt automaticamente; os agentes podem buscar mais entradas durante a conversa.';
+export const memoryGranularProductHint = 'Recuperação seletiva. Somente entradas relevantes entram no prompt; os agentes podem buscar mais durante a conversa.';
 
 export const memoryGranularExplainerHint =
-  'Fatos, decisões e correções pesquisáveis. Uma amostra recente ou relevante entra no prompt; o restante fica disponível para busca pelos agentes.';
+  'Fatos, decisões e correções pesquisáveis. Somente os itens relevantes entram no prompt; o restante fica disponível para busca pelos agentes.';
 
 export type MemoryContentSummary = {
   label: string;
@@ -126,21 +125,13 @@ export const memorySectionTitleStyle: CSSProperties = {
 };
 
 export const scopeTypeLabels: Record<MemoryScopeType, string> = {
-  [MemoryScopeType.USER]: 'Usuário / global',
-  [MemoryScopeType.PROJECT]: 'Projeto',
-  [MemoryScopeType.AGENCY]: 'Agência',
-  [MemoryScopeType.AGENT]: 'Agente',
-  [MemoryScopeType.SKILL]: 'Skill',
-  [MemoryScopeType.CONVERSATION]: 'Conversa',
+  [MemoryScopeType.USER]: 'Minha memória',
+  [MemoryScopeType.PROJECT]: 'Memória do projeto',
 };
 
 export const scopeInjectionHints: Record<MemoryScopeType, string> = {
-  [MemoryScopeType.USER]: 'Injetada em todas as conversas e tarefas.',
-  [MemoryScopeType.PROJECT]: 'Injetada quando você trabalha dentro deste projeto.',
-  [MemoryScopeType.AGENCY]: 'Injetada quando a agência participa da execução.',
-  [MemoryScopeType.AGENT]: 'Injetada quando este agente responde ou executa um passo.',
-  [MemoryScopeType.SKILL]: 'Injetada quando a skill participa da execução.',
-  [MemoryScopeType.CONVERSATION]: 'Injetada apenas nesta conversa.',
+  [MemoryScopeType.USER]: 'Privada · acompanha a conta e nunca entra no Harness.',
+  [MemoryScopeType.PROJECT]: 'Compartilhada · disponível a todos com acesso ao projeto.',
 };
 
 export function scopeKey(scopeType: MemoryScopeType, scopeId?: string | null): string {
@@ -155,10 +146,6 @@ export function formatScopeLabel(
   if (scopeType === MemoryScopeType.USER) return scopeTypeLabels[MemoryScopeType.USER];
   const name = scopeId ? nameMaps[scopeType]?.get(scopeId) : null;
   if (name) return name;
-  if (scopeType === MemoryScopeType.AGENT) return scopeId ? `Agente ${scopeId.slice(0, 8)}…` : 'Agente';
-  if (scopeType === MemoryScopeType.AGENCY) return scopeId ? `Agência ${scopeId.slice(0, 8)}…` : 'Agência';
   if (scopeType === MemoryScopeType.PROJECT) return scopeId ? `Projeto ${scopeId.slice(0, 8)}…` : 'Projeto';
-  if (scopeType === MemoryScopeType.SKILL) return scopeId ? `Skill ${scopeId.slice(0, 8)}…` : 'Skill';
-  if (scopeType === MemoryScopeType.CONVERSATION) return scopeId ? `Conversa ${scopeId.slice(0, 8)}…` : 'Conversa';
   return `${scopeType}${scopeId ? ` ${scopeId}` : ''}`;
 }

@@ -10,6 +10,7 @@ async function initPreload() {
     isElectron: true,
     openPath: (path: string) => ipcRenderer.invoke('open-path', path),
     selectFiles: () => ipcRenderer.invoke('select-files'),
+    selectPluginSource: () => ipcRenderer.invoke('select-plugin-source'),
     getDesktopSources: () => ipcRenderer.invoke('get-desktop-sources'),
     getScreenAccess: () => ipcRenderer.invoke('get-screen-access'),
     setPendingDesktopCaptureSource: (sourceId: string | null) => ipcRenderer.invoke('set-pending-desktop-capture-source', sourceId),

@@ -2,10 +2,13 @@ import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
-import ts from 'typescript';
+import type ts from 'typescript';
 import { FileSearchContract } from '@/server/lilka/filesystem/domain/contracts/file-search.contract';
 import { LspContract } from '@/server/lilka/lsp/domain/contracts/lsp.contract';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
+
+const loadTypeScript = lazyModule(async () => (await import('typescript')).default);
 
 @Injectable()
 export class CodeToolsProvider {
@@ -29,6 +32,7 @@ export class CodeToolsProvider {
           required: ['path'],
         },
         execute: async ({ path }: { path: string }) => {
+          const ts = await loadTypeScript();
           const validatedPath = await this.fileValidator.validatePath(path);
           const sourceText = await readFile(validatedPath, 'utf8');
           const sourceFile = ts.createSourceFile(validatedPath, sourceText, ts.ScriptTarget.Latest, true);
@@ -71,6 +75,7 @@ export class CodeToolsProvider {
           required: ['path'],
         },
         execute: async ({ path }: { path: string }) => {
+          const ts = await loadTypeScript();
           const validatedPath = await this.fileValidator.validatePath(path);
           const sourceText = await readFile(validatedPath, 'utf8');
           const sourceFile = ts.createSourceFile(validatedPath, sourceText, ts.ScriptTarget.Latest, true);
@@ -188,6 +193,7 @@ export class CodeToolsProvider {
           excludes?: string[];
           parseImportsExports?: boolean;
         }) => {
+          const ts = parseImportsExports ? await loadTypeScript() : undefined;
           const validatedPath = await this.fileValidator.validatePath(path);
 
           const pathStat = await stat(validatedPath);
@@ -234,35 +240,36 @@ export class CodeToolsProvider {
                     .map((l) => `${childPrefix}${l}\n`)
                     .join('');
                 }
-              } else if (parseImportsExports && /\.(ts|tsx|js|jsx)$/.test(entry.name)) {
+              } else if (parseImportsExports && ts && /\.(ts|tsx|js|jsx)$/.test(entry.name)) {
                 try {
+                  const parser = ts;
                   const sourceText = await readFile(fullPath, 'utf8');
-                  const sourceFile = ts.createSourceFile(fullPath, sourceText, ts.ScriptTarget.Latest, true);
+                  const sourceFile = parser.createSourceFile(fullPath, sourceText, parser.ScriptTarget.Latest, true);
                   const imports: string[] = [];
                   const exports: string[] = [];
 
                   function visit(node: ts.Node) {
-                    if (ts.isImportDeclaration(node)) {
+                    if (parser.isImportDeclaration(node)) {
                       const moduleSpecifier = node.moduleSpecifier;
-                      if (ts.isStringLiteral(moduleSpecifier)) {
+                      if (parser.isStringLiteral(moduleSpecifier)) {
                         imports.push(moduleSpecifier.text);
                       }
-                    } else if (ts.isExportDeclaration(node)) {
-                      if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+                    } else if (parser.isExportDeclaration(node)) {
+                      if (node.moduleSpecifier && parser.isStringLiteral(node.moduleSpecifier)) {
                         exports.push(node.moduleSpecifier.text);
                       }
-                    } else if (ts.isExportAssignment(node)) {
+                    } else if (parser.isExportAssignment(node)) {
                       exports.push('default');
-                    } else if (ts.isFunctionDeclaration(node) && node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) {
+                    } else if (parser.isFunctionDeclaration(node) && node.modifiers?.some((m) => m.kind === parser.SyntaxKind.ExportKeyword)) {
                       if (node.name) exports.push(node.name.text);
-                    } else if (ts.isClassDeclaration(node) && node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) {
+                    } else if (parser.isClassDeclaration(node) && node.modifiers?.some((m) => m.kind === parser.SyntaxKind.ExportKeyword)) {
                       if (node.name) exports.push(node.name.text);
-                    } else if (ts.isVariableStatement(node) && node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) {
+                    } else if (parser.isVariableStatement(node) && node.modifiers?.some((m) => m.kind === parser.SyntaxKind.ExportKeyword)) {
                       node.declarationList.declarations.forEach((decl) => {
-                        if (ts.isIdentifier(decl.name)) exports.push(decl.name.text);
+                        if (parser.isIdentifier(decl.name)) exports.push(decl.name.text);
                       });
                     }
-                    ts.forEachChild(node, visit);
+                    parser.forEachChild(node, visit);
                   }
                   visit(sourceFile);
 

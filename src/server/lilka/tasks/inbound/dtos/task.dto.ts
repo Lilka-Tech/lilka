@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { TASK_COMMENT_AUTHOR_TYPES, TASK_COMMENT_TYPES } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
-import { WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
+import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../domain/dtos/task-execution.dto';
@@ -93,6 +93,8 @@ export namespace TaskDto {
     prAgentId: z.uuid().nullable().optional(),
     workspaceStrategy: WorkspaceStrategyEnum.optional(),
     workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
+    workspace: WorkspaceRequestSchema.optional(),
+    /** @deprecated Compatibility with pre-workspace-request clients. */
     newWorktreeBaseBranches: z.record(z.string(), z.string()).optional(),
   });
   export const UpdateInput = z.object({
@@ -246,6 +248,13 @@ export namespace TaskDto {
       worktreeHeadSha: z.string().nullable().optional(),
       workspaceStrategy: WorkspaceStrategyEnum.nullable().optional(),
       workspaceBaseSha: z.string().nullable().optional(),
+      workspaceExecutionSnapshot: z
+        .object({
+          version: z.literal(1),
+          members: z.array(z.object({ repositoryPath: z.string(), worktreePath: z.string(), branch: z.string(), baseSha: z.string(), headSha: z.string() })),
+        })
+        .nullable()
+        .optional(),
       taskRevisionId: z.string().nullable().optional(),
       agentFinalReport: z.string().nullable().optional(),
       terminalOutcome: z

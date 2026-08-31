@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
-import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceRequest, WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
@@ -17,25 +17,25 @@ export class CreateConversationUseCase {
     private readonly worktrees: WorktreeService,
   ) {}
 
-  async execute(data: DeepPartial<ConversationEntity> & { newWorktreeBaseBranches?: Record<string, string> }): Promise<ConversationEntity> {
+  async execute(
+    data: DeepPartial<ConversationEntity> & { workspace?: WorkspaceRequest; newWorktreeBaseBranches?: Record<string, string> },
+  ): Promise<ConversationEntity> {
     this.logger.info(`Creating conversation with title ${data.title}`);
 
-    // Creation is intentionally cheap: the effective workspace is provisioned
-    // lazily by the central resolver on first use.
     const baselineSha = data.baselineSha ?? null;
-
-    const conversationId = data.newWorktreeBaseBranches ? randomUUID() : undefined;
+    const workspaceRequest = data.workspace ?? (data.newWorktreeBaseBranches ? { mode: 'isolated', baseBranches: data.newWorktreeBaseBranches } : undefined);
+    const conversationId = data.projectId && workspaceRequest ? randomUUID() : undefined;
     const requestedSelection = data.workspaceSelection as WorkspaceSelection | null | undefined;
     const workspaceSelection =
-      data.newWorktreeBaseBranches && data.projectId && conversationId
-        ? await this.worktrees.createManagedSelection({
+      workspaceRequest && data.projectId && conversationId
+        ? await this.worktrees.resolveRequest({
             projectId: data.projectId as string,
             ownerKind: 'conversation',
             ownerId: conversationId,
-            baseBranches: data.newWorktreeBaseBranches,
+            request: workspaceRequest,
             fallback: requestedSelection ?? null,
           })
-        : (requestedSelection ?? null);
+        : (requestedSelection ?? (data.projectId ? await this.worktrees.currentSelection(data.projectId as string) : null));
     let conversation: ConversationEntity;
     try {
       conversation = await this.conversationRepository.createConversation({
@@ -51,7 +51,7 @@ export class CreateConversationUseCase {
         workspaceSelection,
       });
     } catch (error) {
-      if (conversationId && workspaceSelection) await this.worktrees.removeManagedSelection(workspaceSelection);
+      if (conversationId && workspaceRequest?.mode === 'isolated' && workspaceSelection) await this.worktrees.removeManagedSelection(workspaceSelection);
       throw error;
     }
 

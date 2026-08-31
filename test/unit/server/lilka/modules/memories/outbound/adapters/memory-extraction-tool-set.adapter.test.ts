@@ -25,7 +25,7 @@ describe('MemoryExtractionToolSetAdapter', () => {
       { queryMemories: async () => [], deleteMemory: async () => undefined } as any,
     );
 
-    const { tools, changes } = adapter.build({ conversationId: conversationId as any, agentId: agentId as any, projectId: projectId as any, scopes });
+    const { tools, changes } = await adapter.build({ conversationId: conversationId as any, agentId: agentId as any, projectId: projectId as any, scopes });
     const result = await (tools as any).create_memory.execute({
       title: 'Validação focada',
       content: 'O projeto executa testes focados antes da suíte ampla.',
@@ -67,7 +67,7 @@ describe('MemoryExtractionToolSetAdapter', () => {
       { queryMemories: async () => [], deleteMemory: async () => undefined } as any,
     );
 
-    const { tools, changes } = adapter.build({
+    const { tools, changes } = await adapter.build({
       conversationId: conversationId as any,
       agentId: agentId as any,
       agencyId: agencyId as any,
@@ -110,7 +110,7 @@ describe('MemoryExtractionToolSetAdapter', () => {
       { deleteMemory: async () => undefined } as any,
     );
 
-    const { tools, changes } = adapter.build({ conversationId: conversationId as any, agentId: agentId as any, projectId: projectId as any, scopes });
+    const { tools, changes } = await adapter.build({ conversationId: conversationId as any, agentId: agentId as any, projectId: projectId as any, scopes });
     await (tools as any).update_memory_profile.execute({
       scopeType: MemoryScopeType.PROJECT,
       scopeId: projectId,
@@ -142,10 +142,10 @@ describe('MemoryExtractionToolSetAdapter', () => {
       { execute: async () => null } as any,
       { findMemoryById: async () => null, deleteMemory: async () => undefined } as any,
     );
-    const { tools } = adapter.build({ conversationId: conversationId as any, agentId: agentId as any, projectId: projectId as any, scopes });
+    const { tools } = await adapter.build({ conversationId: conversationId as any, agentId: agentId as any, projectId: projectId as any, scopes });
 
     expect((tools as any).create_memory.execute({ title: 'Wrong scope', content: 'Must not be written.', scopeType: MemoryScopeType.USER })).rejects.toThrow(
-      'only project-scoped memory',
+      'only its isolated extraction scope',
     );
   });
 
@@ -167,7 +167,7 @@ describe('MemoryExtractionToolSetAdapter', () => {
       { execute: async () => null } as any,
       { queryMemories: async () => [existing], deleteMemory: async () => undefined } as any,
     );
-    const { tools, changes } = adapter.build({ conversationId: conversationId as any, projectId: projectId as any, scopes });
+    const { tools, changes } = await adapter.build({ conversationId: conversationId as any, projectId: projectId as any, scopes });
 
     const result = await (tools as any).create_memory.execute({
       title: existing.title,

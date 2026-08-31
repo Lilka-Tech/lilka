@@ -9,6 +9,7 @@ import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { OAuthConnectionsModule } from '../oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '../oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
+import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { MemoryExtractionContextContract } from './domain/contracts/memory-extraction-context.contract';
 import { MemoryExtractionToolSetContract } from './domain/contracts/memory-extraction-tool-set.contract';
 import { MemoryManagementAiContract, MemoryManagementConfigContract } from './domain/contracts/memory-management-ai.contract';
@@ -36,6 +37,7 @@ import { MemoryExtractionToolSetAdapter } from './outbound/adapters/memory-extra
 import { MemoryManagementAiAdapter } from './outbound/adapters/memory-management-ai.adapter';
 import { MemoryManagerConfigAdapter } from './outbound/adapters/memory-manager-config.adapter';
 import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notifier-noop.adapter';
+import { MemoryScopeV2MigrationSeed } from './outbound/seed/memory-scope-v2-migration.seed';
 
 @Module({
   imports: [
@@ -43,12 +45,14 @@ import { SyncPushNotifierNoopAdapter } from './outbound/adapters/sync-push-notif
     forwardRef(() => AgentsModule),
     forwardRef(() => AgencyCoreModule),
     OAuthConnectionsModule,
+    UserSettingsModule,
   ],
   providers: [
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
     { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
     MemoryRouter,
+    MemoryScopeV2MigrationSeed,
     { provide: MemoryRepository, useClass: MemoryRepositoryAdapter },
     MemoryContextService,
     MemoryConsolidationEvaluatorService,

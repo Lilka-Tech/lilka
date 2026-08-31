@@ -34,6 +34,7 @@ export const ProjectOutputSchema = z.object({
   description: z.string().nullable(),
   visibility: z.string(),
   ownerId: z.string(),
+  role: z.enum(['owner', 'admin', 'editor', 'viewer']).nullable(),
   snapshot: z.record(z.string(), z.unknown()),
   version: z.number(),
   createdAt: z.string(),

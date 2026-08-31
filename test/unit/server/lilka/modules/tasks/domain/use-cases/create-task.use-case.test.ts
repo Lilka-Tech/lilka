@@ -19,7 +19,7 @@ describe('CreateTaskUseCase', () => {
       findById: async () => ({ id: 'parent', projectId: 'project-1', workspaceSelection: selection }),
       create: async (input: Record<string, unknown>) => (captured = { id: 'child', ...input }),
     } as never;
-    const worktrees = { defaultSelection: async () => selection } as never;
+    const worktrees = { currentSelection: async () => selection } as never;
     const useCase = new CreateTaskUseCase(repository, executor, agencies, steps, logger, projects, worktrees);
     await useCase.execute({ type: TaskType.RAW, spawnedByTaskId: 'parent', autoStart: false });
     expect(captured).toMatchObject({ projectId: 'project-1', workspaceSelection: selection });
@@ -35,7 +35,7 @@ describe('CreateTaskUseCase', () => {
       },
     } as never;
     const worktrees = {
-      createManagedSelection: async () => {
+      resolveRequest: async () => {
         calls.push('provision');
         return selection;
       },

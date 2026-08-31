@@ -10,5 +10,5 @@ export type TerminalPtyHandle = {
 };
 
 export abstract class TerminalPtyContract {
-  abstract spawn(options: { cols: number; rows: number; cwd: string; shell: string; args?: string[]; env: Record<string, string> }): TerminalPtyHandle;
+  abstract spawn(options: { cols: number; rows: number; cwd: string; shell: string; args?: string[]; env: Record<string, string> }): Promise<TerminalPtyHandle>;
 }

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import type { MarketplacePluginMetadata } from '../entities/marketplace.entities';
 import {
   MarketplaceFeePolicyEntity,
   MarketplaceLedgerEntryEntity,
@@ -31,6 +32,7 @@ export class MarketplaceService {
     permissions?: Record<string, unknown>;
     support?: Record<string, unknown>;
     objectKey?: string | null;
+    pluginMetadata?: MarketplacePluginMetadata | Record<string, never>;
   }) {
     if (!input.artifactRef.trim() || !input.version.trim() || !/^[a-f0-9]{64}$/i.test(input.digest))
       throw new BadRequestException('Artifact ref, version and SHA-256 digest are required');
@@ -41,7 +43,16 @@ export class MarketplaceService {
     if (await repo.findOneBy({ artifactRef: input.artifactRef, version: input.version }))
       throw new ConflictException('Listing version already exists and is immutable');
     return repo.save(
-      repo.create({ ...input, objectKey: input.objectKey ?? null, currency, permissions: input.permissions ?? {}, support: input.support ?? {}, status: 'draft', publishedAt: null }),
+      repo.create({
+        ...input,
+        objectKey: input.objectKey ?? null,
+        currency,
+        permissions: input.permissions ?? {},
+        support: input.support ?? {},
+        pluginMetadata: input.pluginMetadata ?? {},
+        status: 'draft',
+        publishedAt: null,
+      }),
     );
   }
 

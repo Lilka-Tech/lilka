@@ -1,14 +1,17 @@
 import { resolve } from 'node:path';
 import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import chokidar, { type FSWatcher } from 'chokidar';
+import type { FSWatcher } from 'chokidar';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { KnowledgeSourceStatus } from '@/server/shared/enums/knowledge-labs/knowledge-source-status.enum';
+import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeSourceRepository } from '../repositories/knowledge-source.repository';
 import { ProcessKnowledgeSourceUseCase } from '../use-cases/process-knowledge-source.use-case';
 import { LocalEmbeddingProviderService } from './local-embedding-provider.service';
+
+const loadChokidar = lazyModule(() => import('chokidar'));
 
 @Injectable()
 export class KnowledgeReconciliationService implements OnModuleInit, OnModuleDestroy {
@@ -74,6 +77,7 @@ export class KnowledgeReconciliationService implements OnModuleInit, OnModuleDes
        WHERE s.syncEnabled = 1 AND s.sourceType IN ('file', 'repository') AND s.uri IS NOT NULL AND p.localFolderPath IS NOT NULL`,
     )) as Array<{ id: UUID; uri: string; localFolderPath: string }>;
     if (rows.length === 0) return;
+    const chokidar = await loadChokidar();
     const sourceByPath = new Map(rows.map((row) => [resolve(row.localFolderPath, row.uri), row.id]));
     this.watcher = chokidar.watch([...sourceByPath.keys()], { ignoreInitial: true, awaitWriteFinish: { stabilityThreshold: 750, pollInterval: 100 } });
     this.watcher.on('all', (_event, path) => {

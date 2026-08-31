@@ -45,7 +45,6 @@ import { ProjectDangerSection } from './ProjectDangerSection';
 import { ProjectImprovementsSection } from './ProjectImprovementsSection';
 import { ProjectMemoriesSection } from './ProjectMemoriesSection';
 import { ProjectRecordingsSection } from './ProjectRecordingsSection';
-import { ProjectTeamSection } from './ProjectTeamSection';
 import { ProjectTriggersSection } from './ProjectTriggersSection';
 
 function formatDate(value: string) {
@@ -93,12 +92,12 @@ const harnessTocItems = [
   { id: 'harness-agents', label: 'Agentes vinculados', level: 0 },
   { id: 'harness-agencies', label: 'Agências vinculadas', level: 0 },
   { id: 'harness-conversations', label: 'Conversas', level: 0 },
+  { id: 'harness-plugins', label: 'Plugins', level: 1 },
   { id: 'harness-commands', label: 'Comandos', level: 1 },
   { id: 'harness-memories', label: 'Memórias', level: 1 },
   { id: 'harness-browser', label: 'Sessões Browser', level: 1 },
   { id: 'harness-triggers', label: 'Triggers', level: 1 },
   { id: 'harness-settings', label: 'Configuração', level: 0 },
-  { id: 'harness-team', label: 'Equipe e sincronização', level: 1 },
 ] as const;
 
 function HarnessTableOfContents({ counts }: { counts: Record<string, number | undefined> }) {
@@ -336,12 +335,20 @@ export function ProjectHarnessSection() {
       'harness-agents': linkedAgents.length,
       'harness-agencies': linkedAgencies.length,
       'harness-conversations': conversations.length,
+      'harness-plugins': snapshot?.harness.plugins.length,
       'harness-commands': commandsQuery.data?.length,
       'harness-browser': snapshot?.browserSessions.length,
       'harness-memories': undefined,
       'harness-triggers': undefined,
     }),
-    [linkedAgents.length, linkedAgencies.length, conversations.length, commandsQuery.data?.length, snapshot?.browserSessions.length],
+    [
+      linkedAgents.length,
+      linkedAgencies.length,
+      conversations.length,
+      commandsQuery.data?.length,
+      snapshot?.browserSessions.length,
+      snapshot?.harness.plugins.length,
+    ],
   );
 
   const mutateProjectRelation = useCallback(
@@ -709,6 +716,35 @@ export function ProjectHarnessSection() {
             )}
           </HarnessSection>
 
+          <HarnessSection
+            id="harness-plugins"
+            icon="Box"
+            title="Plugins"
+            description="Requisitos portáveis do projeto. Artefatos, paths e secrets permanecem fora do Harness."
+          >
+            <div style={harnessEntityGridStyle}>
+              {snapshot?.harness.plugins.map((plugin) => (
+                <div key={plugin.ref} style={harnessEntityItemStyle}>
+                  <Icon name="Box" size="sm" />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>{plugin.ref}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+                      {plugin.format} · {plugin.version} · {plugin.digest.slice(0, 12)} · {plugin.resolved ? 'resolvido' : 'pendente'}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--lk-fg-2)' }}>
+                      {plugin.bindings.length} vínculo(s) · {plugin.componentRefs.length} componente(s)
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {!snapshot?.harness.plugins.length ? (
+              <InlineStatus compact role="note">
+                Nenhum requisito de plugin neste projeto.
+              </InlineStatus>
+            ) : null}
+          </HarnessSection>
+
           <ProjectMemoriesSection />
           <ProjectCommandsSection />
           <ProjectRecordingsSection />
@@ -719,9 +755,8 @@ export function ProjectHarnessSection() {
 
         <div style={harnessPageGroupSeparatorStyle} />
 
-        <HarnessPageGroup groupKey="config" title="Configuração do projeto" description="Nome, pasta local, equipe e ações do projeto.">
+        <HarnessPageGroup groupKey="config" title="Configuração do projeto" description="Nome, pasta local e ações do projeto.">
           <ProjectConfigSection />
-          <ProjectTeamSection />
           <ProjectDangerSection />
         </HarnessPageGroup>
 

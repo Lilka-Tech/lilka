@@ -16,6 +16,7 @@ export type MemoryExtractionConversation = {
 export type MemoryExtractionMessage = {
   role: string;
   content: string;
+  actorUserId?: UUID | null;
   createdAt: Date;
 };
 

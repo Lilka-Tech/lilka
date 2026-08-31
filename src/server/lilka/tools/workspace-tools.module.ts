@@ -16,12 +16,14 @@ import { SkillsModule } from '../skills/skills.module';
 import { StepsModule } from '../steps/steps.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { ToolCallPermissionsModule } from '../tool-call-permissions/tool-call-permissions.module';
+import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { ToolBootstrapService } from './outbound/bootstrap/tool-bootstrap.service';
 import { ToolGroupsSeed } from './outbound/bootstrap/tool-groups.seed';
 import { ToolMetadataSyncSeed } from './outbound/bootstrap/tool-metadata-sync.seed';
 import { WorkspaceToolsPermissionsSeed } from './outbound/bootstrap/workspace-tools-permissions.seed';
 import { AgencyTools } from './outbound/tools/lilka/agency.tools';
 import { AgentTools } from './outbound/tools/lilka/agent.tools';
+import { AgentMigrationTools } from './outbound/tools/lilka/agent-migration.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
 import { ConversationTools } from './outbound/tools/lilka/conversation.tools';
 import { ImprovementTools } from './outbound/tools/lilka/improvement.tools';
@@ -59,10 +61,12 @@ import { ToolsModule } from './tools.module';
     TasksModule,
     ProjectsModule,
     ToolCallPermissionsModule,
+    UserSettingsModule,
   ],
   providers: [
     LilkaToolsOrchestrator,
     AgencyTools,
+    AgentMigrationTools,
     AgentTools,
     ModelTools,
     ProjectTools,

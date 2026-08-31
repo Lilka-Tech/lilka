@@ -1,5 +1,5 @@
 import type { DeepPartial } from 'typeorm';
-import { createEntitySchemas } from 'typeorm-zod';
+import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { z } from 'zod';
 import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';

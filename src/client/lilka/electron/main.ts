@@ -143,6 +143,14 @@ app.whenReady().then(() => {
     const result = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] });
     return result.canceled ? [] : result.filePaths;
   });
+  ipcMain.handle('select-plugin-source', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Selecione um plugin Codex/Claude',
+      properties: ['openFile', 'openDirectory'],
+      filters: [{ name: 'Plugin ZIP', extensions: ['zip'] }],
+    });
+    return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
   ipcMain.handle('get-desktop-sources', () => listDesktopSources());
   ipcMain.handle('get-screen-access', () => getScreenAccess());
   ipcMain.handle('set-pending-desktop-capture-source', (_event, sourceId: string | null) => {

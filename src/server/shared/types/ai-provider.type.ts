@@ -1,4 +1,3 @@
-import { LanguageModel } from 'ai';
 import { AuthFieldTarget } from '../enums/auth/auth-field-target.enum';
 
 export type ProviderAuthField = {
@@ -22,7 +21,6 @@ export type AiModelConfig = {
     apiKey: string;
     baseUrl: string;
     authFields: ProviderAuthField[];
+    configurationRequired?: boolean;
   };
 };
-
-export type ProviderFactory = (modelName: string, apiKey: string, baseUrl: string) => LanguageModel;

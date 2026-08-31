@@ -32,5 +32,5 @@ export type MemoryExtractionToolSet = {
 };
 
 export abstract class MemoryExtractionToolSetContract {
-  abstract build(input: MemoryExtractionToolSetInput): MemoryExtractionToolSet;
+  abstract build(input: MemoryExtractionToolSetInput): Promise<MemoryExtractionToolSet>;
 }

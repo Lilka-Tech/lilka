@@ -17,14 +17,17 @@ const BROKER_SECTIONS: ContextNavItem[] = [
 
 const BROKER_FOOTER_SECTIONS: ContextNavItem[] = [{ id: 'archived', label: 'Arquivados', icon: 'Archive' }];
 const CHANGES_PANEL_WIDTH_KEY = 'lilka:broker:changesPanelWidth';
+const CHANGES_PANEL_MIN_WIDTH = 280;
+const CHANGES_PANEL_MAX_VIEWPORT_RATIO = 0.7;
 
-export function clampChangesPanelWidth(value: number): number {
-  return Math.min(720, Math.max(280, Math.round(value)));
+export function clampChangesPanelWidth(value: number, viewportWidth = 1024): number {
+  const maxWidth = Math.max(CHANGES_PANEL_MIN_WIDTH, Math.floor(viewportWidth * CHANGES_PANEL_MAX_VIEWPORT_RATIO));
+  return Math.min(maxWidth, Math.max(CHANGES_PANEL_MIN_WIDTH, Math.round(value)));
 }
 
 function readChangesPanelWidth(): number {
   try {
-    return clampChangesPanelWidth(Number(localStorage.getItem(CHANGES_PANEL_WIDTH_KEY)) || 360);
+    return clampChangesPanelWidth(Number(localStorage.getItem(CHANGES_PANEL_WIDTH_KEY)) || 360, window.innerWidth);
   } catch {
     return 360;
   }
@@ -39,7 +42,7 @@ function ResizableChangesPanel({ projectId }: { projectId: string }) {
     if (!resizing) return;
     const handleMove = (event: PointerEvent) => {
       if (!dragStart.current) return;
-      setWidth(clampChangesPanelWidth(dragStart.current.width + dragStart.current.x - event.clientX));
+      setWidth(clampChangesPanelWidth(dragStart.current.width + dragStart.current.x - event.clientX, window.innerWidth));
     };
     const handleUp = () => {
       dragStart.current = null;
@@ -56,6 +59,12 @@ function ResizableChangesPanel({ projectId }: { projectId: string }) {
       document.body.style.userSelect = '';
     };
   }, [resizing]);
+
+  useEffect(() => {
+    const handleWindowResize = () => setWidth((current) => clampChangesPanelWidth(current, window.innerWidth));
+    window.addEventListener('resize', handleWindowResize);
+    return () => window.removeEventListener('resize', handleWindowResize);
+  }, []);
 
   useEffect(() => {
     if (resizing) return;
@@ -77,10 +86,10 @@ function ResizableChangesPanel({ projectId }: { projectId: string }) {
   const resizeWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      setWidth((current) => clampChangesPanelWidth(current + 16));
+      setWidth((current) => clampChangesPanelWidth(current + 16, window.innerWidth));
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      setWidth((current) => clampChangesPanelWidth(current - 16));
+      setWidth((current) => clampChangesPanelWidth(current - 16, window.innerWidth));
     }
   };
 
@@ -88,7 +97,7 @@ function ResizableChangesPanel({ projectId }: { projectId: string }) {
     <div
       style={{
         width,
-        minWidth: 280,
+        minWidth: CHANGES_PANEL_MIN_WIDTH,
         maxWidth: '70%',
         flexShrink: 0,
         display: 'flex',
@@ -105,8 +114,8 @@ function ResizableChangesPanel({ projectId }: { projectId: string }) {
         tabIndex={0}
         aria-label="Redimensionar painel de alterações"
         aria-orientation="vertical"
-        aria-valuemin={280}
-        aria-valuemax={720}
+        aria-valuemin={CHANGES_PANEL_MIN_WIDTH}
+        aria-valuemax={Math.max(CHANGES_PANEL_MIN_WIDTH, Math.floor(window.innerWidth * CHANGES_PANEL_MAX_VIEWPORT_RATIO))}
         aria-valuenow={width}
         onPointerDown={startResize}
         onKeyDown={resizeWithKeyboard}
@@ -135,9 +144,14 @@ export function ProjectBrokerPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { scope } = useActiveProject();
-  const { codeSidebarHidden, codeSidebarTab } = useWorkspaceChrome();
+  const { codeSidebarHidden, codeSidebarTab, setCodeSidebarHidden } = useWorkspaceChrome();
   const activeSection = brokerSectionFromLocation(location.pathname, searchParams.get('view'));
   const archiveType: BrokerArchiveType = searchParams.get('archive') === 'tasks' ? 'tasks' : 'conversations';
+  const hasGitRepositories = (scope?.project.gitRepositories.length ?? 0) > 0;
+
+  useEffect(() => {
+    if (scope && !hasGitRepositories) setCodeSidebarHidden(true);
+  }, [hasGitRepositories, scope, setCodeSidebarHidden]);
 
   const sectionItems = useMemo(
     () =>
@@ -210,11 +224,12 @@ export function ProjectBrokerPage() {
             projectScope={scope}
             hideContextNav
             category={activeSection === 'archived' ? 'archived' : 'all'}
+            openInLocalDraft={activeSection === 'conversations'}
             sidebarHeader={activeSection === 'archived' ? <BrokerArchiveTypeSwitch value={archiveType} onChange={handleArchiveTypeChange} /> : undefined}
           />
         )}
       </div>
-      {!codeSidebarHidden && codeSidebarTab === 'changes' ? <ResizableChangesPanel projectId={scope.projectId} /> : null}
+      {hasGitRepositories && !codeSidebarHidden && codeSidebarTab === 'changes' ? <ResizableChangesPanel projectId={scope.projectId} /> : null}
     </div>
   );
 }

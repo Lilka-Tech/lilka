@@ -1,25 +1,8 @@
-import { createAnthropic } from '@ai-sdk/anthropic';
-import { createCerebras } from '@ai-sdk/cerebras';
-import { createCohere } from '@ai-sdk/cohere';
-import { createDeepSeek } from '@ai-sdk/deepseek';
-import { createFireworks } from '@ai-sdk/fireworks';
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { createGroq } from '@ai-sdk/groq';
-import { createHuggingFace } from '@ai-sdk/huggingface';
-import { createMistral } from '@ai-sdk/mistral';
-import { createOpenAI } from '@ai-sdk/openai';
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import { createPerplexity } from '@ai-sdk/perplexity';
-import { createReplicate } from '@ai-sdk/replicate';
-import { createTogetherAI } from '@ai-sdk/togetherai';
-import { createXai } from '@ai-sdk/xai';
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { createOllama } from 'ollama-ai-provider-v2';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
-import type { AiModelConfig, ProviderFactory } from '@/server/shared/types/ai-provider.type';
+import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { OAuthProviderPort } from '@/server/shared/types/oauth-provider.port';
 import { CustomOpenAiCompatibleProviderFactory } from './custom-openai.port';
 
@@ -37,28 +20,74 @@ export class AiPort {
   ) {}
 
   async getModelInstanceAsync(model: AiModelConfig): Promise<LanguageModel> {
+    this.assertProviderConfigured(model);
     if (this.oauthProviderAdapter?.isOAuthProvider(model.provider.name)) {
       const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name);
       if (instance) return instance;
       throw new Error(`OAuth connection not available for ${model.provider.name}. Please reconnect your account.`);
     }
-    return this.getModelInstance(model);
+    return this.createModelInstance(model);
   }
 
-  getModelInstance(model: AiModelConfig): LanguageModel {
+  private async createModelInstance(model: AiModelConfig): Promise<LanguageModel> {
     this.logger.info(`Creating model instance for ${model.name}`);
+    this.assertProviderConfigured(model);
 
     const providerName = this.normalizeProviderName(model.provider.name);
-    const factory = this.providerFactories[providerName];
-
-    if (!factory) {
-      return this.createCustomModel(model, providerName);
+    const { apiKey, baseUrl } = model.provider;
+    switch (providerName) {
+      case ProviderName.OPENAI:
+      case ProviderName.LMSTUDIO:
+      case ProviderName.LLAMACPP:
+      case ProviderName.VLLM:
+      case ProviderName.OPENCODE:
+      case ProviderName.APPLE_INTELLIGENCE: {
+        const { createOpenAI } = await import('@ai-sdk/openai');
+        const resolvedApiKey = providerName === ProviderName.APPLE_INTELLIGENCE ? 'apple-intelligence-local' : apiKey;
+        const provider = createOpenAI({ apiKey: resolvedApiKey, baseURL: baseUrl });
+        return providerName === ProviderName.OPENAI ? provider(model.name) : provider.chat(model.name);
+      }
+      case ProviderName.ANTHROPIC:
+        return (await import('@ai-sdk/anthropic')).createAnthropic({ apiKey })(model.name);
+      case ProviderName.GOOGLE:
+        return (await import('@ai-sdk/google')).createGoogleGenerativeAI({ apiKey })(model.name);
+      case ProviderName.TOGETHER:
+        return (await import('@ai-sdk/togetherai')).createTogetherAI({ apiKey })(model.name);
+      case ProviderName.REPLICATE:
+        return (await import('@ai-sdk/replicate')).createReplicate({ apiToken: apiKey }).languageModel(model.name);
+      case ProviderName.GROQ:
+        return (await import('@ai-sdk/groq')).createGroq({ apiKey })(model.name);
+      case ProviderName.MISTRAL:
+        return (await import('@ai-sdk/mistral')).createMistral({ apiKey })(model.name);
+      case ProviderName.COHERE:
+        return (await import('@ai-sdk/cohere')).createCohere({ apiKey })(model.name);
+      case ProviderName.HUGGINGFACE:
+        return (await import('@ai-sdk/huggingface')).createHuggingFace({ apiKey })(model.name);
+      case ProviderName.OLLAMA:
+        return (await import('ollama-ai-provider-v2')).createOllama({ baseURL: baseUrl })(model.name);
+      case ProviderName.GROK:
+        return (await import('@ai-sdk/xai')).createXai({ apiKey })(model.name);
+      case ProviderName.DEEPSEEK:
+        return (await import('@ai-sdk/deepseek')).createDeepSeek({ apiKey })(model.name);
+      case ProviderName.PERPLEXITY:
+        return (await import('@ai-sdk/perplexity')).createPerplexity({ apiKey })(model.name);
+      case ProviderName.FIREWORKS:
+        return (await import('@ai-sdk/fireworks')).createFireworks({ apiKey })(model.name);
+      case ProviderName.CEREBRAS:
+        return (await import('@ai-sdk/cerebras')).createCerebras({ apiKey })(model.name);
+      case ProviderName.SAMBANOVA:
+      case ProviderName.NVIDIA_NIM: {
+        const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
+        return createOpenAICompatible({ name: providerName, apiKey, baseURL: baseUrl }).chatModel(model.name);
+      }
+      case ProviderName.OPENROUTER:
+        return (await import('@openrouter/ai-sdk-provider')).createOpenRouter({ apiKey })(model.name);
+      default:
+        return this.createCustomModel(model, providerName);
     }
-
-    return factory(model.name, model.provider.apiKey, model.provider.baseUrl);
   }
 
-  private createCustomModel(model: AiModelConfig, providerName: string): LanguageModel {
+  private createCustomModel(model: AiModelConfig, providerName: string): Promise<LanguageModel> {
     return this.customOpenAiCompatibleProviderFactory.create({
       modelName: model.name,
       providerName,
@@ -72,61 +101,10 @@ export class AiPort {
     return providerName.toLowerCase();
   }
 
-  private readonly providerFactories: Record<string, ProviderFactory> = {
-    [ProviderName.OPENAI]: (modelName, apiKey) => createOpenAI({ apiKey })(modelName),
+  private assertProviderConfigured(model: AiModelConfig): void {
+    if (model.provider.configurationRequired) {
+      throw new Error(`Provider ${model.provider.name} was imported without credentials. Configure its local authentication before running this model.`);
+    }
+  }
 
-    [ProviderName.ANTHROPIC]: (modelName, apiKey) => createAnthropic({ apiKey })(modelName),
-
-    [ProviderName.GOOGLE]: (modelName, apiKey) => createGoogleGenerativeAI({ apiKey })(modelName),
-
-    [ProviderName.TOGETHER]: (modelName, apiKey) => createTogetherAI({ apiKey })(modelName),
-
-    [ProviderName.REPLICATE]: (modelName, apiKey) => createReplicate({ apiToken: apiKey }).languageModel(modelName),
-
-    [ProviderName.GROQ]: (modelName, apiKey) => createGroq({ apiKey })(modelName),
-
-    [ProviderName.MISTRAL]: (modelName, apiKey) => createMistral({ apiKey })(modelName),
-
-    [ProviderName.COHERE]: (modelName, apiKey) => createCohere({ apiKey })(modelName),
-
-    [ProviderName.HUGGINGFACE]: (modelName, apiKey) => createHuggingFace({ apiKey })(modelName),
-
-    [ProviderName.OLLAMA]: (modelName, _apiKey, baseUrl) => createOllama({ baseURL: baseUrl })(modelName),
-
-    [ProviderName.LMSTUDIO]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
-
-    [ProviderName.LLAMACPP]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
-
-    [ProviderName.VLLM]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
-
-    [ProviderName.GROK]: (modelName, apiKey) => createXai({ apiKey })(modelName),
-
-    [ProviderName.DEEPSEEK]: (modelName, apiKey) => createDeepSeek({ apiKey })(modelName),
-
-    [ProviderName.PERPLEXITY]: (modelName, apiKey) => createPerplexity({ apiKey })(modelName),
-
-    [ProviderName.FIREWORKS]: (modelName, apiKey) => createFireworks({ apiKey })(modelName),
-
-    [ProviderName.CEREBRAS]: (modelName, apiKey) => createCerebras({ apiKey })(modelName),
-
-    [ProviderName.SAMBANOVA]: (modelName, apiKey, baseUrl) =>
-      createOpenAICompatible({
-        name: ProviderName.SAMBANOVA,
-        apiKey,
-        baseURL: baseUrl,
-      }).chatModel(modelName),
-
-    [ProviderName.NVIDIA_NIM]: (modelName, apiKey, baseUrl) =>
-      createOpenAICompatible({
-        name: ProviderName.NVIDIA_NIM,
-        apiKey,
-        baseURL: baseUrl,
-      }).chatModel(modelName),
-
-    [ProviderName.OPENROUTER]: (modelName, apiKey) => createOpenRouter({ apiKey })(modelName),
-
-    [ProviderName.OPENCODE]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
-
-    [ProviderName.APPLE_INTELLIGENCE]: (modelName, _apiKey, baseUrl) => createOpenAI({ apiKey: 'apple-intelligence-local', baseURL: baseUrl }).chat(modelName),
-  };
 }

@@ -1,12 +1,25 @@
-import { access, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { access, lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import type { HarnessLockV1, HarnessManifestV1, WorkspaceManifestV1 } from '@/server/shared/schemas/harness-git.schema';
+import type { HarnessLockV1, HarnessManifestV2, WorkspaceManifestV1 } from '@/server/shared/schemas/harness-git.schema';
 import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import { HarnessManifestParser } from './harness-manifest-parser.service';
 import { HarnessSecurityService } from './harness-security.service';
 
-export const HARNESS_RESOURCE_DIRECTORIES = ['agents', 'agencies', 'skills', 'commands', 'mcps', 'triggers', 'memories', 'recordings', 'browser-sessions'] as const;
+export const HARNESS_RESOURCE_DIRECTORIES = [
+  'providers',
+  'models',
+  'agents',
+  'agencies',
+  'skills',
+  'commands',
+  'mcps',
+  'plugins',
+  'triggers',
+  'memories',
+  'recordings',
+  'browser-sessions',
+] as const;
 export const HARNESS_EVENT_DIRECTORIES = ['conversations', 'tasks', 'traces', 'improvements'] as const;
 
 @Injectable()
@@ -29,7 +42,7 @@ export class HarnessFilesystemStore {
     }
   }
 
-  async initialize(projectRoot: string, manifest: HarnessManifestV1, workspace: WorkspaceManifestV1): Promise<void> {
+  async initialize(projectRoot: string, manifest: HarnessManifestV2, workspace: WorkspaceManifestV1): Promise<void> {
     const root = this.root(projectRoot);
     await mkdir(root, { recursive: true });
     const stats = await lstat(root);
@@ -44,7 +57,7 @@ export class HarnessFilesystemStore {
     await this.writeText(projectRoot, '.gitignore', '.runtime/\n*.tmp\n');
   }
 
-  readManifest(projectRoot: string): Promise<HarnessManifestV1> {
+  readManifest(projectRoot: string): Promise<HarnessManifestV2> {
     return this.readParsed(projectRoot, 'manifest.yaml', (source) => this.parser.parseManifest(source));
   }
 
@@ -61,7 +74,7 @@ export class HarnessFilesystemStore {
     }
   }
 
-  writeManifest(projectRoot: string, value: HarnessManifestV1): Promise<void> {
+  writeManifest(projectRoot: string, value: HarnessManifestV2): Promise<void> {
     return this.writeText(projectRoot, 'manifest.yaml', this.parser.stringify(value));
   }
 
@@ -109,6 +122,23 @@ export class HarnessFilesystemStore {
       }
     };
     await visit(resourceRoot);
+    return files.sort();
+  }
+
+  async listEventFiles(projectRoot: string): Promise<string[]> {
+    const root = this.root(projectRoot);
+    const eventRoot = join(root, 'events');
+    const files: string[] = [];
+    const visit = async (directory: string): Promise<void> => {
+      for (const entry of await readdir(directory, { withFileTypes: true }).catch(() => [])) {
+        const absolute = join(directory, entry.name);
+        const relativePath = absolute.slice(root.length + 1).replaceAll('\\', '/');
+        if (entry.isSymbolicLink()) throw new Error(`Symbolic links are not accepted in harness events: ${relativePath}`);
+        if (entry.isDirectory()) await visit(absolute);
+        else if (entry.isFile() && entry.name.endsWith('.json')) files.push(relativePath);
+      }
+    };
+    await visit(eventRoot);
     return files.sort();
   }
 

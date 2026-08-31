@@ -159,4 +159,43 @@ describe('WorktreeService', () => {
       }),
     ).rejects.toThrow();
   });
+
+  it('removes clean managed worktrees and preserves dirty worktrees as recoverable orphans', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-cleanup-repo-'));
+    const managed = await mkdtemp(join(tmpdir(), 'lilka-cleanup-managed-'));
+    roots.push(root, managed);
+    process.env.LILKA_WORKTREE_ROOT = managed;
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const repositoryPath = (await service.defaultSelection(projectId)).members[0].repositoryPath;
+    const clean = await service.createManagedSelection({
+      projectId,
+      ownerKind: 'conversation',
+      ownerId: 'clean-owner',
+      baseBranches: { [repositoryPath]: 'main' },
+    });
+    const cleanResult = await service.cleanupOwnedSelection('conversation', 'clean-owner', clean);
+    expect(cleanResult).toEqual([expect.objectContaining({ outcome: 'removed' })]);
+
+    const dirty = await service.createManagedSelection({
+      projectId,
+      ownerKind: 'task',
+      ownerId: 'dirty-owner',
+      baseBranches: { [repositoryPath]: 'main' },
+    });
+    await writeFile(join(dirty.members[0].worktreePath, 'untracked.txt'), 'keep me\n');
+    const dirtyResult = await service.cleanupOwnedSelection('task', 'dirty-owner', dirty);
+    expect(dirtyResult).toEqual([expect.objectContaining({ outcome: 'preserved', reason: 'dirty' })]);
+    expect(await Bun.file(join(dirty.members[0].worktreePath, 'untracked.txt')).exists()).toBe(true);
+  });
 });

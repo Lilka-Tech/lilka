@@ -47,7 +47,7 @@ export type GitMarketplaceCatalogEntry = {
   id: string;
   name: string;
   description: string;
-  type: 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme';
+  type: 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme';
   version: string;
   downloads: number;
   tags: string[];

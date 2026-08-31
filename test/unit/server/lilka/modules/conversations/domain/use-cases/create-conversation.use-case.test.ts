@@ -13,7 +13,7 @@ describe('CreateConversationUseCase', () => {
     };
     let captured: Record<string, unknown> | null = null;
     const repository = { createConversation: async (data: Record<string, unknown>) => (captured = { id: crypto.randomUUID(), ...data }) } as never;
-    const worktrees = { createManagedSelection: async () => selection, removeManagedSelection: async () => {} } as never;
+    const worktrees = { currentSelection: async () => selection, resolveRequest: async () => selection, removeManagedSelection: async () => {} } as never;
     const useCase = new CreateConversationUseCase(logger, repository, worktrees);
     const conversation = await useCase.execute({
       title: 'Projeto',
@@ -32,7 +32,7 @@ describe('CreateConversationUseCase', () => {
     };
     const calls: string[] = [];
     const worktrees = {
-      createManagedSelection: async () => {
+      resolveRequest: async () => {
         calls.push('provision');
         return selection;
       },

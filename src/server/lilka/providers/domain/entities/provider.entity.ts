@@ -18,6 +18,9 @@ export class ProviderEntity {
 
   @Column({ type: 'simple-json', nullable: true })
   authFields?: ProviderAuthField[];
+
+  @Column({ default: false })
+  configurationRequired!: boolean;
 }
 
 export type ProviderAuthFieldTarget = AuthFieldTarget;

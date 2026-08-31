@@ -41,7 +41,6 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
 
   // Settings
   { id: 'general', label: 'Configuração', icon: 'Settings', category: 'settings', path: 'settings/general' },
-  { id: 'team', label: 'Equipe e sincronização', icon: 'User', category: 'settings', path: 'settings/team' },
 ];
 
 export function getSectionsForCategory(category: HarnessCategory): HarnessSectionDef[] {

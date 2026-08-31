@@ -61,6 +61,39 @@ function createService(overrides: Record<string, any> = {}) {
 }
 
 describe('MemoryExtractionEvaluatorService', () => {
+  it('runs private user and shared project extraction as isolated passes', async () => {
+    const userId = '00000000-0000-0000-0000-000000000005';
+    const otherUserId = '00000000-0000-0000-0000-000000000006';
+    const builds: any[] = [];
+    const { service, managementAi } = createService({
+      context: {
+        queryConversationHistory: mock(async () => [
+          { role: 'user', content: 'I prefer concise answers.', actorUserId: userId, createdAt: new Date('2026-06-09T10:00:00.000Z') },
+          { role: 'assistant', content: 'For this user.', actorUserId: userId, createdAt: new Date('2026-06-09T10:01:00.000Z') },
+          { role: 'user', content: 'Another private author.', actorUserId: otherUserId, createdAt: new Date('2026-06-09T10:02:00.000Z') },
+        ]),
+      },
+      toolSet: {
+        build: mock((input: any) => {
+          builds.push(input);
+          return { tools: {}, changes: [] };
+        }),
+      },
+      changes: [],
+    });
+
+    await service.evaluateConversation(conversationId as any);
+
+    expect(builds.map((input) => input.scopes[0])).toEqual([
+      expect.objectContaining({ scopeType: MemoryScopeType.USER, scopeId: userId }),
+      expect.objectContaining({ scopeType: MemoryScopeType.USER, scopeId: otherUserId }),
+      expect.objectContaining({ scopeType: MemoryScopeType.PROJECT, scopeId: projectId }),
+    ]);
+    const prompts = (managementAi.run as ReturnType<typeof mock>).mock.calls.map((call) => (call[0] as any).userPrompt as string);
+    expect(prompts[0]).not.toContain('Another private author.');
+    expect(prompts[2]).toContain('Another private author.');
+  });
+
   it('runs Memory Manager against the conversation and returns recorded memory changes', async () => {
     const { service, managementAi, toolSet, changes } = createService();
 
@@ -130,7 +163,7 @@ describe('MemoryExtractionEvaluatorService', () => {
 
     const result = await service.evaluateConversation(conversationId as any);
 
-    expect(result).toEqual({ processed: true, changes: [], skippedReason: 'project-scope-missing' });
+    expect(result).toEqual({ processed: true, changes: [], skippedReason: 'memory-scope-missing' });
     expect(toolSet.build).not.toHaveBeenCalled();
     expect(managementAi.run).not.toHaveBeenCalled();
   });
@@ -158,6 +191,6 @@ describe('MemoryExtractionEvaluatorService', () => {
 
     const result = await service.evaluateConversation(conversationId as any);
 
-    expect(result).toEqual({ processed: true, changes });
+    expect(result).toEqual({ processed: true, changes, skippedReason: expect.stringContaining('partial-failure') });
   });
 });

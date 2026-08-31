@@ -8,6 +8,9 @@ export type ModelCreatePayload = {
   contextWindow?: number;
   pricePerMTokensIn?: number;
   pricePerMTokensOut?: number;
+  inputModalities?: string[];
+  outputModalities?: string[];
+  openRouterId?: string;
 };
 
 export type ModelUpdatePayload = {
@@ -17,6 +20,9 @@ export type ModelUpdatePayload = {
   contextWindow?: number;
   supportsTools?: boolean;
   supportsStreaming?: boolean;
+  inputModalities?: string[];
+  outputModalities?: string[];
+  openRouterId?: string;
 };
 
 export type ModelCapabilityData = {

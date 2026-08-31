@@ -9,7 +9,7 @@ import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/h
 import { HarnessGitStatusService } from '@/server/lilka/harness/domain/services/harness-git-status.service';
 import { HarnessManifestParser } from '@/server/lilka/harness/domain/services/harness-manifest-parser.service';
 import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/harness-security.service';
-import { HARNESS_MANIFEST_VERSION } from '@/server/shared/schemas/harness-git.schema';
+import { HARNESS_DOCUMENT_VERSION, HARNESS_MANIFEST_VERSION } from '@/server/shared/schemas/harness-git.schema';
 
 const exec = promisify(execFile);
 
@@ -37,7 +37,7 @@ describe('Git-native harness core', () => {
       resources: {},
       trust: { executableChanges: 'review-required' as const, externalLinks: 'review-required' as const },
     };
-    const workspace = { schemaVersion: HARNESS_MANIFEST_VERSION, repositories: [] };
+    const workspace = { schemaVersion: HARNESS_DOCUMENT_VERSION, repositories: [] };
 
     await filesystem.initialize(root, manifest, workspace);
 
@@ -55,7 +55,7 @@ describe('Git-native harness core', () => {
         resources: {},
         trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
       },
-      { schemaVersion: HARNESS_MANIFEST_VERSION, repositories: [] },
+      { schemaVersion: HARNESS_DOCUMENT_VERSION, repositories: [] },
     );
 
     await expect(filesystem.writeResource(root, 'resources/agents/unsafe.yaml', { name: 'unsafe', apiKey: 'secret-value' })).rejects.toThrow(
@@ -73,10 +73,10 @@ describe('Git-native harness core', () => {
         resources: {},
         trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
       },
-      { schemaVersion: HARNESS_MANIFEST_VERSION, repositories: [] },
+      { schemaVersion: HARNESS_DOCUMENT_VERSION, repositories: [] },
     );
     const event = {
-      schemaVersion: HARNESS_MANIFEST_VERSION,
+      schemaVersion: HARNESS_DOCUMENT_VERSION,
       id: 'bc7d51f5-73a4-4f09-b707-53ed5c5e097f',
       type: 'task' as const,
       projectRef: 'checkout',
@@ -100,7 +100,7 @@ describe('Git-native harness core', () => {
         resources: {},
         trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
       },
-      { schemaVersion: HARNESS_MANIFEST_VERSION, repositories: [] },
+      { schemaVersion: HARNESS_DOCUMENT_VERSION, repositories: [] },
     );
     const outside = await mkdtemp(join(tmpdir(), 'lilka-harness-outside-'));
     try {
@@ -121,7 +121,7 @@ describe('Git-native harness core', () => {
         resources: {},
         trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
       },
-      { schemaVersion: HARNESS_MANIFEST_VERSION, repositories: [] },
+      { schemaVersion: HARNESS_DOCUMENT_VERSION, repositories: [] },
     );
     await exec('git', ['init', '-b', 'main'], { cwd: join(root, '.lilka') });
     const status = await new HarnessGitStatusService(filesystem).inspect(root);

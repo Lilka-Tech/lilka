@@ -1,3 +1,4 @@
+import type { Dir } from 'node:fs';
 import { access, opendir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -9,6 +10,7 @@ import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 
 export const WORKTREE_SELECTION_MIGRATION_ID = '202608300001-simple-worktree-selection';
 export const LEGACY_WORKSPACE_CLEANUP_ID = '202608300002-remove-legacy-tig';
+export const WORKSPACE_EXECUTION_SNAPSHOT_MIGRATION_ID = '202608310001-workspace-execution-snapshot';
 
 type CleanupState = 'clean' | 'dirty' | 'conflicted' | 'in-use' | 'unavailable';
 export type LegacyCleanupCandidate = { path: string; repositoryPath: string | null; state: CleanupState };
@@ -42,6 +44,19 @@ export class WorktreeMigrationSeed implements OnModuleInit {
         JSON.stringify({ kind: 'expand-contract', owner: 'simple-worktrees' }),
       ]);
     }
+    const snapshotApplied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [
+      WORKSPACE_EXECUTION_SNAPSHOT_MIGRATION_ID,
+    ])) as unknown[];
+    if (!snapshotApplied.length) {
+      await this.dataSource.transaction(async (manager) => {
+        const columns = new Set(((await manager.query('PRAGMA table_info("task_entity")')) as Array<{ name: string }>).map(({ name }) => name));
+        if (!columns.has('workspaceExecutionSnapshot')) await manager.query('ALTER TABLE "task_entity" ADD COLUMN "workspaceExecutionSnapshot" text');
+        await manager.query('INSERT OR IGNORE INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+          WORKSPACE_EXECUTION_SNAPSHOT_MIGRATION_ID,
+          JSON.stringify({ kind: 'expand-contract', owner: 'workspace-execution-snapshot' }),
+        ]);
+      });
+    }
     await this.cleanupLegacyWorkspaceModel();
   }
 
@@ -50,10 +65,14 @@ export class WorktreeMigrationSeed implements OnModuleInit {
   }
 
   async refreshCleanupStatus(): Promise<LegacyCleanupStatus> {
-    if (await this.isComplete()) return (this.status = { complete: true, candidates: [], blockers: [] });
+    if (await this.isComplete()) {
+      this.status = { complete: true, candidates: [], blockers: [] };
+      return this.status;
+    }
     const inspected = await Promise.all((await this.inventoryLegacyWorkspaces()).map((path) => this.inspectCandidate(path)));
     const blockers = inspected.filter((candidate): candidate is LegacyCleanupStatus['blockers'][number] => candidate.state !== 'clean');
-    return (this.status = { complete: false, candidates: inspected, blockers });
+    this.status = { complete: false, candidates: inspected, blockers };
+    return this.status;
   }
 
   private async addColumn(table: string, name: string, definition: string): Promise<void> {
@@ -72,7 +91,9 @@ export class WorktreeMigrationSeed implements OnModuleInit {
     }
     for (const candidate of status.candidates) {
       if (!candidate.repositoryPath || candidate.path === candidate.repositoryPath) continue;
-      const removed = await ExecHelper.execFile('git', ['worktree', 'remove', candidate.path], { cwd: candidate.repositoryPath, timeout: 30_000 }).catch(() => null);
+      const removed = await ExecHelper.execFile('git', ['worktree', 'remove', candidate.path], { cwd: candidate.repositoryPath, timeout: 30_000 }).catch(
+        () => null,
+      );
       if (removed && removed.exitCode !== 0 && !/not a working tree|is not a working tree/i.test(`${removed.stderr} ${removed.stdout}`)) {
         this.status = { ...status, blockers: [{ ...candidate, state: 'in-use' }] };
         this.logger.warn(`Legacy workspace cleanup could not remove ${candidate.path}: ${removed.stderr || removed.stdout}`);
@@ -123,7 +144,9 @@ export class WorktreeMigrationSeed implements OnModuleInit {
     const repositoryPath = worktrees.stdout.match(/^worktree (.+)$/m)?.[1] ?? null;
     const canonicalPath = await ExecHelper.execFile('git', ['rev-parse', '--show-toplevel'], { cwd: path, timeout: 10_000 });
     const candidatePath = canonicalPath.exitCode === 0 ? canonicalPath.stdout.trim() : path;
-    const block = worktrees.stdout.split(/\n\n+/).find((entry) => entry.startsWith(`worktree ${candidatePath}\n`) || entry.trim() === `worktree ${candidatePath}`);
+    const block = worktrees.stdout
+      .split(/\n\n+/)
+      .find((entry) => entry.startsWith(`worktree ${candidatePath}\n`) || entry.trim() === `worktree ${candidatePath}`);
     if (block && /^locked(?:\s|$)/m.test(block)) return { path, repositoryPath, state: 'in-use' };
     const status = await ExecHelper.execFile('git', ['status', '--porcelain=v2', '--untracked-files=all'], { cwd: path, timeout: 10_000 }).catch(() => null);
     if (!status || status.exitCode !== 0) return { path, repositoryPath, state: 'unavailable' };
@@ -158,14 +181,16 @@ export class WorktreeMigrationSeed implements OnModuleInit {
 }
 
 async function pathExists(path: string): Promise<boolean> {
-  return access(path).then(() => true).catch(() => false);
+  return access(path)
+    .then(() => true)
+    .catch(() => false);
 }
 
 async function findGitWorktrees(root: string): Promise<string[]> {
   if (!(await pathExists(root))) return [];
   const found: string[] = [];
   const visit = async (directory: string): Promise<void> => {
-    let entries;
+    let entries: Dir;
     try {
       entries = await opendir(directory);
     } catch {

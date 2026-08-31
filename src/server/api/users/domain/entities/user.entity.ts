@@ -38,6 +38,12 @@ export class UserEntity {
   @Column({ type: 'simple-json', nullable: true })
   preferences!: Record<string, unknown> | null;
 
+  @Column({ type: 'simple-json', nullable: true })
+  memorySnapshot!: Record<string, unknown> | null;
+
+  @Column({ default: 0 })
+  memoryRevision!: number;
+
   @CreateDateColumn()
   createdAt!: Date;
 

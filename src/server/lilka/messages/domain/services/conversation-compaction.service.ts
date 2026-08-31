@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { generateText, type LanguageModel } from 'ai';
+import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
 import { MemoryManagementAiContract, MemoryManagementConfigContract } from '@/server/lilka/memories/domain/contracts/memory-management-ai.contract';
 import type { UUID } from '@/server/shared/types/uuid';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { MessageEntity } from '../entities/message.entity';
 import { ConversationHistoryWindowService } from './conversation-history-window.service';
 
@@ -96,6 +97,7 @@ export class ConversationCompactionService {
 
     if (agentModel) {
       try {
+        const { generateText } = await loadAiRuntime();
         const result = await generateText({
           model: agentModel,
           messages: [{ role: 'user', content: userPrompt }],

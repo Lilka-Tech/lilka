@@ -81,6 +81,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     closeFiles,
     markDirty,
     markChangedOnDisk,
+    beginWrite,
     openTerminals,
     openTerminal,
     closeTerminal,
@@ -317,6 +318,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     const content = getContent(activeFilePath);
     if (!activeFile || content === null) return;
 
+    const endWrite = beginWrite();
     try {
       await trpcClient.filesystemRouter.writeFile.mutate({
         path: resolveFilesystemPath(activeFile.path),
@@ -331,9 +333,12 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     } catch (error) {
       console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
       window.alert(`Não foi possível salvar ${basename(activeFile.path)}.`);
+    } finally {
+      endWrite();
     }
   }, [
     activeFilePath,
+    beginWrite,
     getContent,
     markChangedOnDisk,
     markDirty,

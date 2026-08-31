@@ -4,6 +4,7 @@ import { AuthModule } from '../auth/auth.module';
 import { BillingModule } from '../billing/billing.module';
 import { RestTenantContextService } from '../cloud/inbound/rest-tenant-context.service';
 import { TenancyModule } from '../tenancy/tenancy.module';
+import { MarketplacePackageStorageContract } from './domain/contracts/marketplace-package-storage.contract';
 import { TenantApiKeyEntity } from './domain/entities/api-key.entity';
 import {
   MarketplaceDownloadTicketEntity,
@@ -12,21 +13,21 @@ import {
   MarketplaceListingVersionEntity,
   MarketplaceModerationCaseEntity,
   MarketplaceOrderEntity,
-  MarketplacePaymentEntity,
   MarketplacePackageSubmissionEntity,
+  MarketplacePaymentEntity,
   MarketplacePayoutEntity,
   MarketplacePurchaseEntitlementEntity,
   MarketplaceSellerAccountEntity,
 } from './domain/entities/marketplace.entities';
-import { MarketplacePackageStorageContract } from './domain/contracts/marketplace-package-storage.contract';
-import { MarketplacePackageDeliveryService } from './domain/services/marketplace-package-delivery.service';
-import { S3MarketplacePackageStorageAdapter } from './outbound/s3-marketplace-package-storage.adapter';
 import { ApiKeyService } from './domain/services/api-key.service';
 import { MarketplaceService } from './domain/services/marketplace.service';
 import { MarketplaceEconomicsService } from './domain/services/marketplace-economics.service';
+import { MarketplacePackageDeliveryService } from './domain/services/marketplace-package-delivery.service';
+import { MarketplacePluginValidatorService } from './domain/services/marketplace-plugin-validator.service';
 import { MarketplaceController } from './inbound/marketplace.controller';
 import { PublicBillingController } from './inbound/public-billing.controller';
 import { PublicUsageController } from './inbound/public-usage.controller';
+import { S3MarketplacePackageStorageAdapter } from './outbound/s3-marketplace-package-storage.adapter';
 export const MARKETPLACE_ENTITIES = [
   TenantApiKeyEntity,
   MarketplaceListingVersionEntity,
@@ -44,7 +45,15 @@ export const MARKETPLACE_ENTITIES = [
 @Module({
   imports: [TypeOrmModule.forFeature(MARKETPLACE_ENTITIES), AuthModule, TenancyModule, BillingModule],
   controllers: [MarketplaceController, PublicUsageController, PublicBillingController],
-  providers: [ApiKeyService, MarketplaceEconomicsService, MarketplaceService, MarketplacePackageDeliveryService, RestTenantContextService, { provide: MarketplacePackageStorageContract, useClass: S3MarketplacePackageStorageAdapter }],
+  providers: [
+    ApiKeyService,
+    MarketplaceEconomicsService,
+    MarketplaceService,
+    MarketplacePackageDeliveryService,
+    MarketplacePluginValidatorService,
+    RestTenantContextService,
+    { provide: MarketplacePackageStorageContract, useClass: S3MarketplacePackageStorageAdapter },
+  ],
   exports: [ApiKeyService, MarketplaceEconomicsService, MarketplaceService, MarketplacePackageDeliveryService],
 })
 export class MarketplaceModule {}

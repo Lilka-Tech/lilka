@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { generateText, type LanguageModel } from 'ai';
+import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/domain/services/context-checkpoint.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
+import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 
 const MID_GENERATION_COMPACTION_PROMPT = `You are performing a CONTEXT CHECKPOINT COMPACTION of your own tool call history.
 
@@ -83,6 +84,7 @@ export class MidGenerationCompactionService {
     let fallbackUsed = false;
     let summaryFailure: unknown;
     try {
+      const { generateText } = await loadAiRuntime();
       const summaryMaxTokens = Math.min(SUMMARY_MAX_TOKENS_CAP, Math.floor(contextWindow * SUMMARY_MAX_TOKENS_RATIO));
       const result = await generateText({
         model,
