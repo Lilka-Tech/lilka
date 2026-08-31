@@ -186,6 +186,7 @@ describe('Electron Preload Script', () => {
         'platform',
         'restartToUpdate',
         'selectFiles',
+        'selectPluginSource',
         'setPendingDesktopCaptureSource',
       ]);
     });

@@ -1,0 +1,142 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createTRPCClient, httpLink } from '@trpc/client';
+
+const root = process.cwd();
+const runtime = process.env.LILKA_RUNTIME_ROOT ? path.resolve(process.env.LILKA_RUNTIME_ROOT) : path.join(root, 'dist-lilka-runtime');
+const manifest = JSON.parse(readFileSync(path.join(runtime, 'runtime-manifest.json'), 'utf8'));
+const bun = path.join(runtime, 'bin', process.platform === 'win32' ? 'bun.exe' : 'bun');
+const ptyName =
+  process.platform === 'win32'
+    ? 'rust_pty.dll'
+    : process.platform === 'darwin'
+      ? process.arch === 'arm64'
+        ? 'librust_pty_arm64.dylib'
+        : 'librust_pty.dylib'
+      : process.arch === 'arm64'
+        ? 'librust_pty_arm64.so'
+        : 'librust_pty.so';
+const temp = mkdtempSync(path.join(tmpdir(), 'lilka desktop runtime '));
+const database = path.join(temp, 'existing database.sqlite');
+const workspace = path.join(temp, 'workspace with unicode á');
+const workspaceFile = path.join(workspace, 'hello.txt');
+const siblingFile = path.join(temp, 'outside.txt');
+mkdirSync(workspace, { recursive: true });
+writeFileSync(workspaceFile, 'runtime boundary ok');
+writeFileSync(siblingFile, 'must stay private');
+const gitInit = Bun.spawnSync(['git', 'init', '--quiet', workspace]);
+if (gitInit.exitCode !== 0) throw new Error(`Could not create smoke Git repository: ${gitInit.stderr.toString()}`);
+
+async function reservePort() {
+  const server = createServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+const port = await reservePort();
+const client = createTRPCClient({ links: [httpLink({ url: `http://127.0.0.1:${port}/trpc` })] });
+
+async function validateApplicationBoundary() {
+  const project = await client.projectRouter.createProject.mutate({
+    name: 'Desktop Runtime Smoke',
+    localFolderPath: workspace,
+    useRtk: false,
+  });
+  const projects = await client.projectRouter.queryProjects.query();
+  if (!projects.some((candidate) => candidate.id === project.id)) throw new Error('Created project was not readable');
+
+  const theme = await client.appearanceThemeRouter.queryActiveAppearanceTheme.query();
+  if (!theme) throw new Error('Default appearance theme was not bootstrapped');
+
+  const inside = await client.filesystemRouter.readFile.query({ path: workspaceFile, projectRoot: workspace });
+  if (inside.content !== 'runtime boundary ok') throw new Error('Workspace file content did not round-trip');
+  let siblingBlocked = false;
+  try {
+    await client.filesystemRouter.readFile.query({ path: siblingFile, projectRoot: workspace });
+  } catch {
+    siblingBlocked = true;
+  }
+  if (!siblingBlocked) throw new Error('Filesystem read escaped the configured project root');
+
+  const terminal = await client.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId: project.id });
+  await client.terminalRouter.write.mutate({ sessionId: terminal.id, data: 'pwd\n' });
+  await client.terminalRouter.resize.mutate({ sessionId: terminal.id, cols: 100, rows: 30 });
+  await client.terminalRouter.destroySession.mutate({ sessionId: terminal.id });
+}
+
+async function stop(child) {
+  if (child.exitCode !== null) return;
+  if (process.platform === 'win32') child.kill();
+  else {
+    try {
+      process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      child.kill();
+    }
+  }
+  const exited = await Promise.race([child.exited.then(() => true), Bun.sleep(5_000).then(() => false)]);
+  if (!exited) {
+    child.kill('SIGKILL');
+    await child.exited;
+    throw new Error(`Runtime process ${child.pid} did not stop within five seconds`);
+  }
+}
+
+async function boot(label) {
+  const child = Bun.spawn([bun, path.join(runtime, 'server', 'main.js')], {
+    cwd: temp,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: {
+      ...process.env,
+      PORT: String(port),
+      LILKA_DESKTOP_RUNTIME: 'true',
+      LILKA_APP_VERSION: 'runtime-smoke',
+      LILKA_DATABASE_PATH: database,
+      LILKA_COMPACT_LOGS: 'true',
+      BUN_PTY_LIB: path.join(runtime, 'native', ptyName),
+      NODE_PATH: path.join(runtime, 'node_modules'),
+    },
+  });
+  const stdoutPromise = new Response(child.stdout).text();
+  const stderrPromise = new Response(child.stderr).text();
+
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < 45_000) {
+    if (child.exitCode !== null) {
+      const [stdout, stderr] = await Promise.all([stdoutPromise, stderrPromise]);
+      throw new Error(`${label} exited before health:\n${stdout}\n${stderr}`);
+    }
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/health`);
+      const health = await response.json();
+      if (response.ok && health.product === 'lilka' && health.runtime === 'desktop' && health.version === 'runtime-smoke' && health.database === 'ready') {
+        return child;
+      }
+    } catch {}
+    await Bun.sleep(250);
+  }
+  await stop(child);
+  const [stdout, stderr] = await Promise.all([stdoutPromise, stderrPromise]);
+  throw new Error(`${label} did not become healthy within 45 seconds:\n${stdout}\n${stderr}`);
+}
+
+try {
+  if (manifest.totalBytes >= 100 * 1024 * 1024) throw new Error('Runtime exceeds the 100 MiB budget');
+  const fresh = await boot('fresh database');
+  await validateApplicationBoundary();
+  await stop(fresh);
+  const existing = await boot('existing database');
+  await stop(existing);
+  console.info(`Desktop runtime smoke passed (${(manifest.totalBytes / 1024 / 1024).toFixed(1)} MiB)`);
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}

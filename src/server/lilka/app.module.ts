@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ConsoleLogger, Module } from '@nestjs/common';
@@ -23,6 +23,7 @@ import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DapModule } from './dap/dap.module';
+import { DesktopHealthController } from './desktop-health.controller';
 import { ExecutionTracesModule } from './execution-traces/execution-traces.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
@@ -39,8 +40,8 @@ import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
-import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { PluginsModule } from './plugins/plugins.module';
+import { ProjectSyncNotifierModule } from './projects/project-sync-notifier.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
 import { RecordingsModule } from './recordings/recordings.module';
@@ -57,15 +58,17 @@ import { UserSettingsModule } from './user-settings/user-settings.module';
 import { WorktreesModule } from './worktrees/worktrees.module';
 
 const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(os.homedir(), '.lilka', 'lilka.db');
+mkdirSync(path.dirname(databasePath), { recursive: true });
 
 const OrmModule = TypeOrmModule.forRootAsync({
   useFactory: async () => ({
     type: 'sqlite' as const,
     database: databasePath,
-    entities: [path.join(__dirname, '**/*.entity{.ts,.js}')],
     // Synchronize is reserved for a brand-new local database. Existing schemas
     // are upgraded only by versioned, transactional migrations.
     synchronize: !existsSync(databasePath),
+    // Every domain module registers its entities through forFeature(). Keeping
+    // this enabled avoids filesystem globs that disappear after Bun bundling.
     autoLoadEntities: true,
     logging: false,
   }),
@@ -84,8 +87,7 @@ const LogModule = LoggerModule.forRoot({
   },
 });
 
-const trpcLogger =
-  process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger('TRPC', { logLevels: ['error', 'warn'] }) : undefined;
+const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger('TRPC', { logLevels: ['error', 'warn'] }) : undefined;
 
 const DomainModules = [
   AcpsModule,
@@ -166,6 +168,7 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     OrmModule,
     ...DomainModules,
   ],
+  controllers: [DesktopHealthController],
   providers: [LilkaBootstrapOrchestrator],
 })
 export class AppModule {}

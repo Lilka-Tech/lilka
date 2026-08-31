@@ -19,6 +19,8 @@ qa/
 .playwright-mcp/
 dist-electron/
 dist-electron-out/
+dist-lilka-runtime/
+dist-bundle-report.json
 dist-runner/
 src/client/lilka/dist-electron/
 test/e2e/lilka/chat/.server-url

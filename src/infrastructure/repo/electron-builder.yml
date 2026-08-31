@@ -13,12 +13,19 @@ files:
   - dist/**/*
   - src/client/lilka/dist-electron/**/*
   - package.json
+  - "!node_modules/**/*"
   - "!src/client/lilka/electron/**/*"
   - "!src/server/**/*"
   - "!test/**/*"
   - "!docs/**/*"
   - "!.claude/**/*"
   - "!.kiro/**/*"
+extraResources:
+  - from: dist-lilka-runtime
+    to: runtime
+    filter:
+      - "**/*"
+npmRebuild: false
 mac:
   icon: src/assets/packaging/icon.icns
   category: public.app-category.developer-tools

@@ -14,7 +14,7 @@ import { trpc, trpcClient } from '../../service';
 import type { ProjectScopedPageProps } from '../projects/types';
 import { CodeSidebarFooter } from './components/molecules/CodeSidebarFooter';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
-import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
+import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea/CodeEditorArea';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from './components/organisms/CodeExplorerPanel';
 import { CodeWorkspaceSidebar } from './components/organisms/CodeWorkspaceSidebar';

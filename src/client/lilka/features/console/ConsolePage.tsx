@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   type ConsoleNavId,
@@ -8,15 +8,16 @@ import {
   parseConsoleNavFromParam,
   readStoredConsoleNav,
 } from '@/client/lilka/layouts/ConsoleSidebar';
-import { AcpView } from './views/AcpView/AcpView';
-import { AiView } from './views/AiView';
-import { AppearanceView } from './views/AppearanceView';
-import { IntelligenceCatalogView } from './views/IntelligenceCatalogView';
-import { KnowledgeLabsView } from './views/KnowledgeLabsView';
-import { McpView } from './views/McpView/McpView';
-import { MemoryView } from './views/MemoryView';
-import { SkillsView } from './views/SkillsView';
-import { PluginsView } from './views/PluginsView/PluginsView';
+
+const AcpView = lazy(() => import('./views/AcpView/AcpView.js').then((module) => ({ default: module.AcpView })));
+const AiView = lazy(() => import('./views/AiView/index.js').then((module) => ({ default: module.AiView })));
+const AppearanceView = lazy(() => import('./views/AppearanceView/index.js').then((module) => ({ default: module.AppearanceView })));
+const IntelligenceCatalogView = lazy(() => import('./views/IntelligenceCatalogView/index.js').then((module) => ({ default: module.IntelligenceCatalogView })));
+const KnowledgeLabsView = lazy(() => import('./views/KnowledgeLabsView/index.js').then((module) => ({ default: module.KnowledgeLabsView })));
+const McpView = lazy(() => import('./views/McpView/McpView.js').then((module) => ({ default: module.McpView })));
+const MemoryView = lazy(() => import('./views/MemoryView/index.js').then((module) => ({ default: module.MemoryView })));
+const SkillsView = lazy(() => import('./views/SkillsView/index.js').then((module) => ({ default: module.SkillsView })));
+const PluginsView = lazy(() => import('./views/PluginsView/PluginsView.js').then((module) => ({ default: module.PluginsView })));
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -61,25 +62,35 @@ const CONSOLE_NAV_LABELS: Record<ConsoleNavId, string> = {
 };
 
 function renderConsoleView(nav: ConsoleNavId): ReactNode {
+  let view: ReactNode;
   switch (nav) {
     case 'intelligence':
-      return <IntelligenceCatalogView />;
+      view = <IntelligenceCatalogView />;
+      break;
     case 'knowledge':
-      return <KnowledgeLabsView />;
+      view = <KnowledgeLabsView />;
+      break;
     case 'memory':
-      return <MemoryView />;
+      view = <MemoryView />;
+      break;
     case 'skills':
-      return <SkillsView />;
+      view = <SkillsView />;
+      break;
     case 'plugins':
-      return <PluginsView />;
+      view = <PluginsView />;
+      break;
     case 'mcp':
-      return <McpView />;
+      view = <McpView />;
+      break;
     case 'acp':
-      return <AcpView />;
+      view = <AcpView />;
+      break;
     case 'appearance':
-      return <AppearanceView />;
+      view = <AppearanceView />;
+      break;
     case 'ai':
-      return <AiView />;
+      view = <AiView />;
+      break;
     default:
       return (
         <div style={emptyStateStyle} role="status">
@@ -87,6 +98,7 @@ function renderConsoleView(nav: ConsoleNavId): ReactNode {
         </div>
       );
   }
+  return <Suspense fallback={<div style={emptyStateStyle}>Abrindo {CONSOLE_NAV_LABELS[nav]}.</div>}>{view}</Suspense>;
 }
 
 export function ConsolePage() {

@@ -19,7 +19,11 @@ export interface AutoUpdateController {
   stop: () => void;
 }
 
-export function startAutoUpdates(isPackaged: boolean, onState: (state: AutoUpdateState) => void = () => undefined): AutoUpdateController {
+export function startAutoUpdates(
+  isPackaged: boolean,
+  onState: (state: AutoUpdateState) => void = () => undefined,
+  log: (message: string, details?: Record<string, unknown>) => void = () => undefined,
+): AutoUpdateController {
   let state: AutoUpdateState = { status: 'unavailable' };
   const publish = (next: AutoUpdateState) => {
     state = next;
@@ -36,13 +40,20 @@ export function startAutoUpdates(isPackaged: boolean, onState: (state: AutoUpdat
   autoUpdater.allowPrerelease = false;
 
   autoUpdater.on('checking-for-update', () => publish({ status: 'checking' }));
-  autoUpdater.on('update-available', (info) => publish({ status: 'downloading', version: info.version, percent: 0 }));
+  autoUpdater.on('update-available', (info) => {
+    log('auto-update-available', { version: info.version });
+    publish({ status: 'downloading', version: info.version, percent: 0 });
+  });
   autoUpdater.on('download-progress', (progress) => publish({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.round(progress.percent))) }));
-  autoUpdater.on('update-downloaded', (info) => publish({ status: 'ready', version: info.version, percent: 100 }));
+  autoUpdater.on('update-downloaded', (info) => {
+    log('auto-update-ready', { version: info.version });
+    publish({ status: 'ready', version: info.version, percent: 100 });
+  });
   autoUpdater.on('update-not-available', () => publish({ status: 'idle' }));
 
   autoUpdater.on('error', (error) => {
     console.error('Lilka auto-update failed:', error);
+    log('auto-update-failed', { error: error.message });
     publish({ status: 'error', message: 'Não foi possível buscar a atualização.' });
   });
 

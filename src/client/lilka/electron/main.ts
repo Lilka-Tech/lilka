@@ -1,9 +1,11 @@
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { WebContents } from 'electron';
+import type { Event as ElectronEvent, WebContents } from 'electron';
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron';
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
-import { startAutoUpdates } from './auto-update';
+import { type AutoUpdateController, startAutoUpdates } from './auto-update';
+import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
 
 // Electron 39+/macOS 14.2+ defaults to CoreAudio Tap loopback, which currently yields
 // an immediately-ended "System audio" track and silent WebM output. Force the legacy
@@ -125,14 +127,71 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-app.whenReady().then(() => {
+let desktopRuntime: DesktopRuntimeController | null = null;
+let shuttingDown = false;
+
+function appendMainLog(message: string, details: Record<string, unknown> = {}): void {
+  if (!app.isPackaged || typeof app.getPath !== 'function') return;
+  const logsPath = app.getPath('logs');
+  mkdirSync(logsPath, { recursive: true });
+  appendFileSync(path.join(logsPath, 'lilka-main.log'), `${JSON.stringify({ timestamp: new Date().toISOString(), message, ...details })}\n`);
+}
+
+const singleInstance = typeof app.requestSingleInstanceLock !== 'function' || app.requestSingleInstanceLock();
+if (!singleInstance) app.quit();
+
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+
+app.whenReady().then(async () => {
+  if (!singleInstance) return;
+  const version = app.getVersion();
+  appendMainLog('desktop-starting', { version, platform: process.platform, arch: process.arch });
+
+  if (app.isPackaged) {
+    try {
+      desktopRuntime = await startDesktopRuntime({
+        resourcesPath: process.resourcesPath,
+        userDataPath: path.join(homedir(), '.lilka'),
+        logsPath: app.getPath('logs'),
+        version,
+        onUnexpectedExit: ({ code, signal, logPath }) => {
+          if (shuttingDown) return;
+          appendMainLog('desktop-server-exited', { code, signal, logPath });
+          void dialog.showMessageBox({
+            type: 'error',
+            title: 'O backend do Lilka foi encerrado',
+            message: 'A interface não pode continuar sem o serviço local.',
+            detail: `Consulte o log em ${logPath}.`,
+          });
+        },
+      });
+      appendMainLog('desktop-server-ready', { pid: desktopRuntime.pid, owned: desktopRuntime.owned });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      appendMainLog('desktop-server-start-failed', { error: message });
+      await dialog.showMessageBox({
+        type: 'error',
+        title: 'Não foi possível iniciar o Lilka',
+        message,
+        detail: `Consulte os logs em ${app.getPath('logs')}.`,
+      });
+      app.quit();
+      return;
+    }
+  }
+
   const broadcastAutoUpdateState = (state: AutoUpdateState) => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('auto-update-state', state);
   };
-  const autoUpdates = startAutoUpdates(app.isPackaged, broadcastAutoUpdateState);
+  let autoUpdates: AutoUpdateController | null = null;
   ipcMain.handle('get-app-version', () => app.getVersion());
-  ipcMain.handle('get-auto-update-state', () => autoUpdates.getState());
-  ipcMain.handle('restart-to-update', () => autoUpdates.restartToUpdate());
+  ipcMain.handle('get-auto-update-state', () => autoUpdates?.getState() ?? { status: 'unavailable' });
+  ipcMain.handle('restart-to-update', () => autoUpdates?.restartToUpdate() ?? false);
   ipcMain.handle('open-path', async (_event, targetPath: string) => {
     const expandedPath = targetPath.startsWith('~') ? targetPath.replace(/^~(?=$|\/)/, homedir()) : targetPath;
     const error = await shell.openPath(expandedPath);
@@ -215,9 +274,20 @@ app.whenReady().then(() => {
   );
 
   createWindow();
+  autoUpdates = startAutoUpdates(app.isPackaged, broadcastAutoUpdateState, (message, details) => appendMainLog(message, details));
 
-  app.on('before-quit', () => {
-    autoUpdates.stop();
+  app.on('before-quit', (event: ElectronEvent) => {
+    autoUpdates?.stop();
+    if (!shuttingDown && desktopRuntime?.owned) {
+      shuttingDown = true;
+      event.preventDefault();
+      void desktopRuntime.stop().finally(() => {
+        desktopRuntime = null;
+        app.quit();
+      });
+    } else {
+      shuttingDown = true;
+    }
     ipcMain.removeHandler('get-app-version');
     ipcMain.removeHandler('get-auto-update-state');
     ipcMain.removeHandler('restart-to-update');
