@@ -45,13 +45,16 @@ export class PrepareConversationContextUseCase {
     const backend = input.backend ?? 'model';
     const compression = await this.systemBehaviors?.resolve('context-compression', input.projectId);
     const strategy = compression?.enabled === false ? AgentContextStrategy.SLIDING_WINDOW : input.strategy;
-    this.logger.info(`Preparing conversation context: ${JSON.stringify({ conversationId: input.conversationId, requestedStrategy: input.strategy, strategy, backend })}`);
+    this.logger.info(
+      `Preparing conversation context: ${JSON.stringify({ conversationId: input.conversationId, requestedStrategy: input.strategy, strategy, backend })}`,
+    );
 
     if (strategy === AgentContextStrategy.COMPACTION) {
       return this.prepareCompactionContext(input);
     }
 
-    const window = backend === 'acp' ? this.historyWindow.boundByCount(input.history) : this.historyWindow.boundWithExclusions(this.requireModel(input));
+    if (backend === 'acp') return { history: input.history };
+    const window = this.historyWindow.boundWithExclusions(this.requireModel(input));
     await this.messagesRepository.markMessagesExcludedFromContext(
       window.excluded.map((message) => message.id),
       AgentContextStrategy.SLIDING_WINDOW,
@@ -89,13 +92,23 @@ export class PrepareConversationContextUseCase {
     const canonicalHistory = activeCheckpoint
       ? input.history
       : (input.durableHistory ?? input.history).filter((message) => !message.supersededAt && message.contextExclusionReason !== 'superseded_by_revision');
-    const window =
-      backend === 'acp'
-        ? this.historyWindow.boundByCount(canonicalHistory)
-        : this.historyWindow.boundWithExclusions({
-            ...this.requireModel({ ...input, history: canonicalHistory }),
-            contextOverhead: [...(input.contextOverhead ?? []), activeCheckpoint?.summary ?? '', this.summaryReserve()],
-          });
+    if (backend === 'acp') {
+      const compactedMessageIds = new Set(
+        (activeCheckpoint?.sourceReferences ?? [])
+          .filter((reference) => reference.startsWith('message:'))
+          .map((reference) => reference.slice('message:'.length)),
+      );
+      return {
+        history: canonicalHistory.filter((message) => !compactedMessageIds.has(message.id)),
+        conversationContext: activeCheckpoint?.summary ? this.formatConversationContext(activeCheckpoint.summary) : undefined,
+        checkpoint: activeCheckpoint ?? undefined,
+        checkpointCreated: false,
+      };
+    }
+    const window = this.historyWindow.boundWithExclusions({
+      ...this.requireModel({ ...input, history: canonicalHistory }),
+      contextOverhead: [...(input.contextOverhead ?? []), activeCheckpoint?.summary ?? '', this.summaryReserve()],
+    });
     const checkpoint = await this.updateCompaction(
       input.conversationId,
       activeCheckpoint,

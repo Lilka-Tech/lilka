@@ -11,6 +11,7 @@ export class AcpSessionUpdateMapper {
   private readonly thoughtSentTextByMessageId = new Map<string, string>();
   private readonly toolCallsSeen = new Set<string>();
   private readonly toolNameByCallId = new Map<string, string>();
+  private readonly toolInputByCallId = new Map<string, unknown>();
 
   constructor(private readonly extractText: ExtractTextFn) {}
 
@@ -32,11 +33,21 @@ export class AcpSessionUpdateMapper {
         return this.appendThought(messageId, this.extractText(candidate.content));
       case 'agent_thought':
         return this.upsertThought(messageId, candidate);
+      case 'tool_call':
       case 'tool_call_update':
         return this.mapToolCallUpdate(candidate);
+      case 'usage_update':
+        return this.mapUsageUpdate(candidate);
       default:
         return [];
     }
+  }
+
+  private mapUsageUpdate(candidate: Record<string, unknown>): MessageStreamChunk[] {
+    const usedTokens = typeof candidate.used === 'number' && candidate.used >= 0 ? candidate.used : null;
+    const contextWindow = typeof candidate.size === 'number' && candidate.size > 0 ? candidate.size : null;
+    if (usedTokens === null || contextWindow === null) return [];
+    return [{ type: 'context-usage', usedTokens, contextWindow, source: 'acp' }];
   }
 
   private appendAgentMessage(messageId: string, delta: string): MessageStreamChunk[] {
@@ -105,24 +116,32 @@ export class AcpSessionUpdateMapper {
     if (!toolCallId) return [];
 
     const status = typeof candidate.status === 'string' ? candidate.status : 'pending';
-    const title = typeof candidate.title === 'string' ? candidate.title : 'tool';
-    const kind = typeof candidate.kind === 'string' ? candidate.kind : 'other';
-    const toolName = title.trim() || kind;
-    const knownToolName = this.toolNameByCallId.get(toolCallId) ?? toolName;
+    const title = typeof candidate.title === 'string' && candidate.title.trim() ? candidate.title.trim() : null;
+    const kind = typeof candidate.kind === 'string' && candidate.kind.trim() ? candidate.kind.trim() : null;
+    const knownToolName = this.toolNameByCallId.get(toolCallId);
+    const toolName = title ?? knownToolName ?? kind ?? 'tool';
+    const hasInput = candidate.rawInput !== undefined || candidate.input !== undefined;
+    const knownInput = this.toolInputByCallId.get(toolCallId);
+    const input = candidate.rawInput ?? candidate.input ?? knownInput ?? { kind: kind ?? 'other', title: title ?? 'tool' };
+    const chunks: MessageStreamChunk[] = [];
 
     if (!this.toolCallsSeen.has(toolCallId)) {
       this.toolCallsSeen.add(toolCallId);
       this.toolNameByCallId.set(toolCallId, toolName);
-      const input = candidate.rawInput ?? candidate.input ?? { kind, title };
-      return [{ type: 'tool-call', toolCallId, toolName, input }];
+      this.toolInputByCallId.set(toolCallId, input);
+      chunks.push({ type: 'tool-call', toolCallId, toolName, input });
+    } else if (title || hasInput) {
+      this.toolNameByCallId.set(toolCallId, toolName);
+      this.toolInputByCallId.set(toolCallId, input);
+      chunks.push({ type: 'tool-call', toolCallId, toolName, input });
     }
 
     if (status === 'completed' || status === 'failed' || status === 'cancelled') {
       const output =
-        candidate.rawOutput ?? candidate.output ?? (Array.isArray(candidate.content) ? this.extractText(candidate.content) : { status, title: knownToolName });
-      return [{ type: 'tool-result', toolCallId, toolName: knownToolName, output }];
+        candidate.rawOutput ?? candidate.output ?? (Array.isArray(candidate.content) ? this.extractText(candidate.content) : { status, title: toolName });
+      chunks.push({ type: 'tool-result', toolCallId, toolName, output });
     }
 
-    return [];
+    return chunks;
   }
 }

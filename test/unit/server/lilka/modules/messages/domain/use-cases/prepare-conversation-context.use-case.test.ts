@@ -5,7 +5,9 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('PrepareConversationContextUseCase checkpoints', () => {
   it('forces sliding window and never calls compaction when Intelligence disables it globally', async () => {
-    const compact = mock(async () => { throw new Error('must not compact'); });
+    const compact = mock(async () => {
+      throw new Error('must not compact');
+    });
     const service = new PrepareConversationContextUseCase(
       { boundWithExclusions: () => ({ history: [], excluded: [] }), boundByCount: () => ({ history: [], excluded: [] }) } as never,
       { markMessagesExcludedFromContext: async () => undefined } as never,
@@ -15,7 +17,14 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       { info() {}, warn() {} } as never,
       { resolve: async () => ({ enabled: false }) } as never,
     );
-    await service.execute({ conversationId: crypto.randomUUID() as never, strategy: AgentContextStrategy.COMPACTION, history: [], currentPrompt: [], backend: 'model', model: { contextWindow: 1000 } as never });
+    await service.execute({
+      conversationId: crypto.randomUUID() as never,
+      strategy: AgentContextStrategy.COMPACTION,
+      history: [],
+      currentPrompt: [],
+      backend: 'model',
+      model: { contextWindow: 1000 } as never,
+    });
     expect(compact).not.toHaveBeenCalled();
   });
   it('sends only the bounded tail for sliding window and excludes old messages without deleting them', async () => {
@@ -121,7 +130,7 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     expect(result.conversationContext).toContain('authoritative checkpoint summary');
   });
 
-  it('compacts ACP history by message count without resolving a Lilka model', async () => {
+  it('leaves ACP history intact for token-aware compaction by the ACP adapter', async () => {
     const old = { id: 'message-1', content: 'old message' } as any;
     const recent = { id: 'message-2', content: 'recent message' } as any;
     let modelResolutionAttempted = false;
@@ -155,9 +164,9 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       backend: 'acp',
     });
 
-    expect(result.history).toEqual([recent]);
-    expect(result.conversationContext).toContain('ACP handoff');
-    expect(result.checkpoint?.modelMetadata).toMatchObject({ backend: 'acp', provider: 'ACP', contextWindow: null });
+    expect(result.history).toEqual([old, recent]);
+    expect(result.conversationContext).toBeUndefined();
+    expect(result.checkpoint).toBeUndefined();
     expect(modelResolutionAttempted).toBeFalse();
   });
 

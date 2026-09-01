@@ -35,6 +35,10 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         existing.resumeInterruptedTasks = true;
         needsSave = true;
       }
+      if (existing.contextWindowCapTokens === undefined) {
+        existing.contextWindowCapTokens = null;
+        needsSave = true;
+      }
       if (needsSave) {
         await this.userSettingsRepository.saveSettings(existing);
       }

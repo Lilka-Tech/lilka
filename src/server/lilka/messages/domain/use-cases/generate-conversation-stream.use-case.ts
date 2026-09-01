@@ -45,6 +45,7 @@ import { MessagesRepository } from '../repositories/messages.repository';
 import { AcpWarmSessionService } from '../services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import { resolveEffectiveContextWindow } from '../services/context-window-policy';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
@@ -286,6 +287,8 @@ export class GenerateConversationStreamUseCase {
             memoryContext,
             knowledgeContext: linkedKnowledgeContext,
             conversationContext,
+            contextWindowCapTokens: userSettings.contextWindowCapTokens,
+            conversationId,
             acpCommand: acpProviders[0].command,
             acpArgs: acpProviders[0].args?.length ? JSON.stringify(acpProviders[0].args) : null,
             acpEnv: acpProviders[0].envData ? JSON.stringify(acpProviders[0].envData) : null,
@@ -306,7 +309,7 @@ export class GenerateConversationStreamUseCase {
             durableHistory: loadedConversationHistory,
             currentPrompt: parsedPrompt,
             backend: 'model',
-            model: agent.model,
+            model: this.withContextWindowCap(agent.model, userSettings.contextWindowCapTokens),
             contextOverhead: [renderMemoryContextBundle(memoryContext)],
             projectId: conversation.projectId ?? input.projectId,
             traceId: conversationTrace?.id,
@@ -412,6 +415,8 @@ export class GenerateConversationStreamUseCase {
                   memoryContext,
                   knowledgeContext: linkedKnowledgeContext,
                   conversationContext: backendContext.conversationContext,
+                  contextWindowCapTokens: userSettings.contextWindowCapTokens,
+                  conversationId,
                   acpCommand: entry.entity.command,
                   acpArgs: entry.entity.args?.length ? JSON.stringify(entry.entity.args) : null,
                   acpEnv: entry.entity.envData ? JSON.stringify(entry.entity.envData) : null,
@@ -434,7 +439,7 @@ export class GenerateConversationStreamUseCase {
                   durableHistory: loadedConversationHistory,
                   currentPrompt: parsedPrompt,
                   backend: 'model',
-                  model: entry.entity,
+                  model: this.withContextWindowCap(entry.entity, userSettings.contextWindowCapTokens),
                   contextOverhead: [renderMemoryContextBundle(memoryContext)],
                   projectId: conversation.projectId ?? input.projectId,
                   traceId: conversationTrace?.id,
@@ -611,6 +616,7 @@ export class GenerateConversationStreamUseCase {
         generation.usage.costStatus = cost.status;
         generation.usage.costUsd = cost.amountUsd ?? undefined;
         generation.usage.contextWindow = costModel.contextWindow ?? undefined;
+        generation.usage.effectiveContextWindow = resolveEffectiveContextWindow(costModel.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
       }
 
       const assistantMessage = await this.messagesRepository.createAssistantConversationMessage(conversationId, generation, activeAccountId as UUID | null);
@@ -783,6 +789,11 @@ export class GenerateConversationStreamUseCase {
     }
 
     return providers;
+  }
+
+  private withContextWindowCap(model: ModelEntity, cap: number | null | undefined): ModelEntity {
+    const effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, cap);
+    return effectiveContextWindow === model.contextWindow ? model : ({ ...model, contextWindow: effectiveContextWindow } as ModelEntity);
   }
 
   private isAcpRetryableError(error: unknown): boolean {

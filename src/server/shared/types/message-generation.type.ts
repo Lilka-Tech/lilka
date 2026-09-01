@@ -169,6 +169,7 @@ export type DomainLanguageModelUsage = {
   costUsd?: number;
   costStatus?: 'local' | 'calculated' | 'unavailable';
   contextWindow?: number;
+  effectiveContextWindow?: number;
 };
 
 export type DomainProviderMetadata = Record<string, unknown>;
@@ -188,6 +189,7 @@ export type AssistantDomainStreamChunk =
   | { type: 'finish-step'; finishReason?: string; usage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
   | { type: 'error'; error: unknown }
   | { type: 'stream-event'; eventType: string }
+  | { type: 'context-usage'; usedTokens: number; contextWindow: number; effectiveContextWindow?: number; source: 'acp' }
   | { type: 'provider-fallback'; from: string; to: string; providerType: 'model' | 'acp'; reason?: string };
 
 export type GenerationInterruptionCode =

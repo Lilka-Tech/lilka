@@ -37,6 +37,15 @@ export class AcpProviderEntity {
   @ZodColumn({ nullable: true }, z.string().optional())
   installedVersion?: string;
 
+  @ZodColumn({ nullable: true, type: 'int' }, z.number().int().positive().nullable().optional())
+  lastObservedContextWindow?: number | null;
+
+  @ZodColumn({ nullable: true }, z.string().nullable().optional())
+  lastObservedContextSignature?: string | null;
+
+  @ZodColumn({ nullable: true, type: 'datetime' }, z.coerce.date().nullable().optional())
+  contextWindowObservedAt?: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

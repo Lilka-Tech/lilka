@@ -10,6 +10,7 @@ import { QueryModelPreferencesUseCase } from './domain/use-cases/query-model-pre
 import { RemoveModelPreferenceUseCase } from './domain/use-cases/remove-model-preference.use-case';
 import { UpdateUserSettingsUseCase } from './domain/use-cases/update-user-settings.use-case';
 import { UserSettingsRouter } from './inbound/routers/user-settings.router';
+import { ContextWindowCapMigrationSeed } from './outbound/seed/context-window-cap-migration.seed';
 import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
 import { UserSettingsRecoveryMigrationSeed } from './outbound/seed/user-settings-recovery-migration.seed';
 
@@ -20,6 +21,7 @@ import { UserSettingsRecoveryMigrationSeed } from './outbound/seed/user-settings
     UserSettingsRouter,
     ModelPreferenceSeed,
     UserSettingsRecoveryMigrationSeed,
+    ContextWindowCapMigrationSeed,
     GetOrCreateDefaultUserSettingsUseCase,
     GetUserSettingsByIdUseCase,
     UpdateUserSettingsUseCase,

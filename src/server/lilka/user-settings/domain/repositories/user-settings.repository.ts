@@ -34,6 +34,7 @@ export type UserSettingsUpdatePayload = {
   taskTitleTriggerMessage?: number;
   taskTitleRegenerateEvery?: number | null;
   resumeInterruptedTasks?: boolean;
+  contextWindowCapTokens?: number | null;
 };
 
 export type UserSettingsUpdateData = UserSettingsUpdatePayload & { id: string };

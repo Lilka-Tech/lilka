@@ -17,6 +17,7 @@ export const UpdateUserSettingsSchema = z.object({
   taskTitleTriggerMessage: z.number().int().min(1).max(10).optional(),
   taskTitleRegenerateEvery: z.number().int().min(2).max(100).nullable().optional(),
   resumeInterruptedTasks: z.boolean().optional(),
+  contextWindowCapTokens: z.number().int().positive().nullable().optional(),
 });
 
 export const SyncActiveAccountSchema = z.object({ userId: z.uuid().nullable() });
@@ -53,6 +54,7 @@ export const UserSettingsResponseSchema = z.object({
   taskTitleTriggerMessage: z.number(),
   taskTitleRegenerateEvery: z.number().nullable(),
   resumeInterruptedTasks: z.boolean(),
+  contextWindowCapTokens: z.number().int().positive().nullable(),
 });
 
 export const ModelPreferenceResponseSchema = z.object({
@@ -106,6 +108,7 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
     taskTitleTriggerMessage: entity.taskTitleTriggerMessage ?? 1,
     taskTitleRegenerateEvery: entity.taskTitleRegenerateEvery ?? null,
     resumeInterruptedTasks: entity.resumeInterruptedTasks ?? true,
+    contextWindowCapTokens: entity.contextWindowCapTokens ?? null,
   };
 }
 

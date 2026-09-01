@@ -33,6 +33,7 @@ import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import { resolveEffectiveContextWindow } from '../services/context-window-policy';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
@@ -340,6 +341,9 @@ export class GenerateTaskStepMessageUseCase {
                 agencyContext,
                 memoryContext,
                 knowledgeContext: linkedKnowledgeContext,
+                contextWindowCapTokens: userSettings.contextWindowCapTokens,
+                taskId: input.taskId,
+                stepId: persistedStepId,
                 orchestration: {
                   canExitSubagency: input.canExitSubagency ?? false,
                   terminalStep: input.terminalStep ?? false,
@@ -550,6 +554,9 @@ export class GenerateTaskStepMessageUseCase {
               agencyContext,
               memoryContext,
               knowledgeContext: linkedKnowledgeContext,
+              contextWindowCapTokens: userSettings.contextWindowCapTokens,
+              taskId: input.taskId,
+              stepId: persistedStepId,
               orchestration: {
                 canExitSubagency: input.canExitSubagency ?? false,
                 terminalStep: input.terminalStep ?? false,
@@ -727,6 +734,7 @@ export class GenerateTaskStepMessageUseCase {
         generation.usage.costStatus = cost.status;
         generation.usage.costUsd = cost.amountUsd ?? undefined;
         generation.usage.contextWindow = costModel.contextWindow ?? undefined;
+        generation.usage.effectiveContextWindow = resolveEffectiveContextWindow(costModel.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
       }
 
       const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(

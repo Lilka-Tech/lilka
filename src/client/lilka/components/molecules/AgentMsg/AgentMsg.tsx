@@ -45,6 +45,7 @@ export interface AgentMsgProps {
     costUsd?: number;
     costStatus?: 'local' | 'calculated' | 'unavailable';
     contextWindow?: number;
+    effectiveContextWindow?: number;
   } | null;
   duration?: string;
   /** Reduces font size — used inside multi-column grids. */
@@ -106,6 +107,9 @@ export const AgentMsg = memo(function AgentMsg({
     tooltipParts.push(`${fmt(total)} total`);
     if (usage.contextWindow) {
       tooltipParts.push(`Janela de contexto: ${fmt(usage.contextWindow)}`);
+    }
+    if (usage.effectiveContextWindow && usage.effectiveContextWindow !== usage.contextWindow) {
+      tooltipParts.push(`Limite efetivo: ${fmt(usage.effectiveContextWindow)}`);
     }
     const costStatus = usage.costStatus ?? (usage.costUsd != null ? 'calculated' : 'unavailable');
     const costLabel = costStatus === 'local' ? 'Local' : costStatus === 'calculated' ? formatUsdCost(usage.costUsd ?? 0) : 'Custo indisponível';

@@ -24,6 +24,7 @@ export class LanguageModelUsageHelper {
       costUsd: costStatus === CostStatus.UNAVAILABLE ? undefined : LanguageModelUsageHelper.addTokenCounts(base.costUsd, next.costUsd),
       costStatus,
       contextWindow: next.contextWindow ?? base.contextWindow,
+      effectiveContextWindow: next.effectiveContextWindow ?? base.effectiveContextWindow,
     };
   }
 

@@ -5,14 +5,14 @@ import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/domain/services/system-behavior.service';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/domain/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/domain/services/execution-trace.service';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -39,13 +39,9 @@ import { MessageEntity } from '../../domain/entities/message.entity';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
+import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
-import {
-  type InstructionBlock,
-  memoryInstructionBlocks,
-  resolveSystemMessageMode,
-  snapshotInstructionBlocks,
-} from '../../domain/services/instruction-context';
+import { type InstructionBlock, memoryInstructionBlocks, resolveSystemMessageMode, snapshotInstructionBlocks } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
@@ -179,6 +175,9 @@ export class AiAdapter implements AiContract {
     let streamPartIndex = 0;
 
     for (const [index, model] of models.entries()) {
+      const configuredCap = userSettings.contextWindowCapTokens ?? null;
+      const effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, configuredCap) ?? undefined;
+      const effectiveModel = effectiveContextWindow === model.contextWindow ? model : ({ ...model, contextWindow: effectiveContextWindow } as ModelEntity);
       const state = this.aiStreamMapper.createState();
       // A caller that owns the durable journal also owns the causal identity.
       // UUID fallback keeps standalone adapter consumers backwards compatible.
@@ -191,7 +190,7 @@ export class AiAdapter implements AiContract {
         const historyWindow = this.conversationHistoryWindow.bound({
           history,
           currentPrompt: parsedPrompt,
-          model,
+          model: effectiveModel,
           contextOverhead: [systemPrompt, ...serializedInstructionBlocks, '~'.repeat(toolOverhead), this.stringifyForHistoryBudget(providerOptions)],
         });
         this.logger.info(
@@ -204,7 +203,7 @@ export class AiAdapter implements AiContract {
         const message = this.attachKnowledgeContext(this.toModelMessages(parsedPrompt, historyWindow), params.knowledgeContext);
 
         const result = await this.buildStreamResult(settings, message, model, tools, systemPrompt, instructionBlocks, providerOptions, {
-          contextWindow: model.contextWindow,
+          contextWindow: effectiveContextWindow,
           userPrompt: [
             params.knowledgeContext?.trim() ?? '',
             parsedPrompt
@@ -498,12 +497,20 @@ export class AiAdapter implements AiContract {
       await this.executionTraces?.captureTaskContext(audit.taskId, {
         stepId: audit.stepId,
         modelCallId: journalCall.id,
-        context: { kind: 'context-compaction-request', scope: 'preflight', messages: [{ role: 'user', content: configuredPrompt ?? 'preflight' }, ...previousContext] },
+        context: {
+          kind: 'context-compaction-request',
+          scope: 'preflight',
+          messages: [{ role: 'user', content: configuredPrompt ?? 'preflight' }, ...previousContext],
+        },
       });
     } else if (journalCall && trace) {
       await this.executionTraces?.captureConversationContext(trace.id, {
         modelCallId: journalCall.id,
-        context: { kind: 'context-compaction-request', scope: 'preflight', messages: [{ role: 'user', content: configuredPrompt ?? 'preflight' }, ...previousContext] },
+        context: {
+          kind: 'context-compaction-request',
+          scope: 'preflight',
+          messages: [{ role: 'user', content: configuredPrompt ?? 'preflight' }, ...previousContext],
+        },
       });
     }
     if (journalCall) await this.executionJournal?.markModelCallSent(journalCall.id);
@@ -728,12 +735,7 @@ export class AiAdapter implements AiContract {
     );
   }
 
-  private toCallSettings(
-    model: ModelEntity,
-    agent: AgentEntity | undefined,
-    userSettings: UserSettingsEntity,
-    abortSignal?: AbortSignal,
-  ): CallSettings {
+  private toCallSettings(model: ModelEntity, agent: AgentEntity | undefined, userSettings: UserSettingsEntity, abortSignal?: AbortSignal): CallSettings {
     // Local inference speed is hardware/model dependent and can legitimately
     // spend minutes producing reasoning before visible text. A fixed wall-clock
     // timeout aborts healthy LM Studio streams; the caller's cancellation signal

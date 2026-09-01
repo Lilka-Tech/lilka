@@ -30,6 +30,7 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
+import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { type InstructionBlock, memoryInstructionBlocks, renderInstructionBlock, resolveSystemMessageMode } from '../../domain/services/instruction-context';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 
@@ -96,6 +97,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       generation.usage.costStatus = cost.status;
       generation.usage.costUsd = cost.amountUsd ?? undefined;
       generation.usage.contextWindow = model.contextWindow ?? undefined;
+      generation.usage.effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
     }
 
     yield { type: 'subagent-done', subagentId, depth, result: generation.text };

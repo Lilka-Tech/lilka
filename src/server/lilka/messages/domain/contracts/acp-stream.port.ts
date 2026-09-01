@@ -89,6 +89,9 @@ export type AcpGenerateStreamParams = {
   configOverrides?: Record<string, string | boolean>;
   connection?: AcpLiveConnectionHandle;
   keepAlive?: boolean;
+  contextWindowCapTokens?: number | null;
+  taskId?: string;
+  stepId?: string | null;
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   acpCommand?: string | null;
   acpArgs?: string | null;
