@@ -32,7 +32,11 @@ export class UpdateAgentUseCase {
   async execute(id: UUID, data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never);
+    const currentForPermissions = data.toolCallPermissions ? await this.agentRepository.findAgentById(id) : null;
+    await this.capabilityPermissions.assertSelectable(
+      data.toolCallPermissions as never,
+      (data.scopeProjectId ?? currentForPermissions?.scopeProjectId) as string | null | undefined,
+    );
     let mutationData = data;
     if (data.name) {
       const current = await this.agentRepository.findAgentById(id);

@@ -9,6 +9,7 @@ import { CloudDataLifecycle1730000001600 } from './migrations/1730000001600-Clou
 import { GitMarketplaceDelivery1730000001700 } from './migrations/1730000001700-GitMarketplaceDelivery';
 import { UserMemorySchema1730000001800 } from './migrations/1730000001800-UserMemorySchema';
 import { NativePluginMarketplace1730000001900 } from './migrations/1730000001900-NativePluginMarketplace';
+import { ToolMarketplaceArtifacts1730000002000 } from './migrations/1730000002000-ToolMarketplaceArtifacts';
 
 export const API_MIGRATIONS = [
   InitialApiSchema1730000000000,
@@ -22,4 +23,5 @@ export const API_MIGRATIONS = [
   GitMarketplaceDelivery1730000001700,
   UserMemorySchema1730000001800,
   NativePluginMarketplace1730000001900,
+  ToolMarketplaceArtifacts1730000002000,
 ];

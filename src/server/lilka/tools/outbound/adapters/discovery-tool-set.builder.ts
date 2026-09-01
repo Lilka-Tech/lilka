@@ -6,6 +6,7 @@ import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import { BackgroundProcessRegistry } from '../../domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
+import type { ToolDefinition } from '../../domain/types/tool.types';
 import { DiscoveryTools, EXECUTE_MCP_SCHEMA, EXECUTE_TOOL_SCHEMA, FIND_MCP_SCHEMA, SEARCH_TOOLS_SCHEMA } from '../tools/runtime';
 
 export type DiscoveryToolSetBuildOptions = {
@@ -15,6 +16,7 @@ export type DiscoveryToolSetBuildOptions = {
   subagentDiscovery?: SubagentDiscoveryContext;
   toolExecutionMode?: ToolExecutionMode;
   transformToolArgs?: (name: string, args: Record<string, unknown>) => Record<string, unknown>;
+  customTools?: Map<string, ToolDefinition>;
 };
 
 @Injectable()
@@ -33,13 +35,16 @@ export class DiscoveryToolSetBuilder {
     const { abortSignal, permittedSkillRefs = [], attachedSkills, subagentDiscovery } = options;
     const toolExecutionMode = options.toolExecutionMode ?? ToolExecutionMode.SYNC;
     const isAsync = toolExecutionMode === ToolExecutionMode.ASYNC;
-    const discoveryContext = { attachedSkills, subagentDiscovery };
+    const discoveryContext = { attachedSkills, subagentDiscovery, customTools: options.customTools };
 
     if (permittedNames.length > 0) {
       tools.search_tools = tool({
         description: DiscoveryTools.search_tools.description,
         inputSchema: jsonSchema(SEARCH_TOOLS_SCHEMA),
-        execute: async ({ query, include_schema }) => this.discoveryService.search(query, include_schema ?? false, permittedNames),
+        execute: async ({ query, include_schema }) =>
+          options.customTools?.size
+            ? this.discoveryService.search(query, include_schema ?? false, permittedNames, discoveryContext)
+            : this.discoveryService.search(query, include_schema ?? false, permittedNames),
       });
 
       const executeToolSchema = isAsync

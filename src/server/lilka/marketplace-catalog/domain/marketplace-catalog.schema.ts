@@ -5,7 +5,7 @@ export const MarketplaceCatalogEntrySchema = z
     id: z.string().min(1),
     name: z.string().min(1),
     description: z.string().default(''),
-    type: z.enum(['agent', 'agency', 'skill', 'theme', 'iconTheme', 'plugin']),
+    type: z.enum(['agent', 'agency', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack']),
     repository: z.literal('Lilka-Tech/lilka-marketplace'),
     path: z.string().regex(/^packages\/free\/[A-Za-z0-9._/-]+$/),
     commit: z.string().regex(/^[a-f0-9]{40}$/),
@@ -50,7 +50,7 @@ export const MarketplaceCatalogSchema = z.object({
 
 export const BrowseMarketplaceCatalogInputSchema = z.object({
   query: z.string().max(200).default(''),
-  types: z.array(MarketplaceCatalogEntrySchema.shape.type).max(6).optional(),
+  types: z.array(MarketplaceCatalogEntrySchema.shape.type).max(8).optional(),
   limit: z.number().int().min(1).max(200).default(100),
 });
 

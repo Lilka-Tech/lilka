@@ -1,0 +1,127 @@
+import JSZip from "jszip";
+import type { MarketItem } from "./types";
+
+type ApiRequest = (path: string, init?: RequestInit) => Promise<unknown>;
+
+export async function installPaidMarketplaceTool(input: {
+	item: MarketItem;
+	projectId: string;
+	request: ApiRequest;
+	saveTool: (input: {
+		projectId: string;
+		artifact: Record<string, unknown>;
+		approve: false;
+	}) => Promise<unknown>;
+	savePack: (input: {
+		projectId: string;
+		artifact: Record<string, unknown>;
+	}) => Promise<unknown>;
+}): Promise<"installed" | "checkout"> {
+	const listingId = input.item.paidListingVersionId;
+	const expectedDigest = input.item.paidDigest;
+	if (!listingId || !expectedDigest)
+		throw new Error("A versão paga selecionada está incompleta.");
+	const purchases = (await input.request(
+		"/v1/marketplace/purchases",
+	)) as Array<{
+		id: string;
+		listingVersionId: string;
+		status: string;
+	}>;
+	const purchase = purchases.find(
+		(item) => item.listingVersionId === listingId && item.status === "paid",
+	);
+	if (!purchase) {
+		const order = (await input.request("/v1/marketplace/orders", {
+			method: "POST",
+			headers: { "idempotency-key": crypto.randomUUID() },
+			body: JSON.stringify({ listingVersionId: listingId }),
+		})) as { id: string };
+		const returnUrl = new URL(window.location.href);
+		returnUrl.searchParams.set("marketplaceCheckout", "success");
+		const cancelUrl = new URL(window.location.href);
+		cancelUrl.searchParams.set("marketplaceCheckout", "cancelled");
+		localStorage.setItem(
+			"lilka:pending-marketplace-install",
+			JSON.stringify({ listingId, projectId: input.projectId }),
+		);
+		const checkout = (await input.request(
+			`/v1/marketplace/orders/${order.id}/checkout`,
+			{
+				method: "POST",
+				body: JSON.stringify({
+					successUrl: returnUrl.toString(),
+					cancelUrl: cancelUrl.toString(),
+				}),
+			},
+		)) as { url: string };
+		window.location.assign(checkout.url);
+		return "checkout";
+	}
+
+	const ticket = (await input.request(
+		`/v1/marketplace/packages/${listingId}/download-ticket`,
+		{ method: "POST" },
+	)) as { ticketId: string; token: string };
+	const redeemed = (await input.request(
+		"/v1/marketplace/download-tickets/redeem",
+		{
+			method: "POST",
+			body: JSON.stringify({ token: ticket.token }),
+		},
+	)) as { url: string; digest: string };
+	const response = await fetch(String(redeemed.url));
+	if (!response.ok) throw new Error("Falha ao baixar o package pago.");
+	const archive = await response.arrayBuffer();
+	const digest = [
+		...new Uint8Array(await crypto.subtle.digest("SHA-256", archive)),
+	]
+		.map((value) => value.toString(16).padStart(2, "0"))
+		.join("");
+	if (digest !== expectedDigest || digest !== String(redeemed.digest))
+		throw new Error("O SHA-256 do package pago não confere.");
+	const zip = await JSZip.loadAsync(archive, { checkCRC32: true });
+	const entry =
+		zip.file("package.json") ??
+		zip.file("tool.json") ??
+		zip.file("tool-pack.json");
+	if (!entry)
+		throw new Error("O package pago não contém um manifesto suportado.");
+	const manifest = JSON.parse(await entry.async("text")) as Record<
+		string,
+		unknown
+	>;
+	const definition =
+		manifest.artifact && typeof manifest.artifact === "object"
+			? (manifest.artifact as Record<string, unknown>)
+			: manifest;
+	const source = {
+		type: "marketplace",
+		catalog: "paid",
+		listingId,
+		digest,
+	};
+	if (input.item.type === "tool") {
+		await input.saveTool({
+			projectId: input.projectId,
+			artifact: { ...definition, source },
+			approve: false,
+		});
+	} else {
+		const tools = Array.isArray(definition.tools)
+			? definition.tools.map((tool) => ({ ...(tool as object), source }))
+			: [];
+		await input.savePack({
+			projectId: input.projectId,
+			artifact: { ...definition, tools },
+		});
+	}
+	await input.request(
+		`/v1/marketplace/download-tickets/${ticket.ticketId}/complete`,
+		{
+			method: "POST",
+		},
+	);
+	localStorage.removeItem("lilka:pending-marketplace-install");
+	return "installed";
+}

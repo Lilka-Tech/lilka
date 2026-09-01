@@ -21,6 +21,8 @@ const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; val
   { type: 'command', directory: 'commands', values: (snapshot) => snapshot.harness.commands },
   { type: 'mcp', directory: 'mcps', values: (snapshot) => snapshot.harness.mcps },
   { type: 'plugin', directory: 'plugins', values: (snapshot) => snapshot.harness.plugins },
+  { type: 'tool', directory: 'tools', values: (snapshot) => snapshot.harness.tools },
+  { type: 'tool-pack', directory: 'tool-packs', values: (snapshot) => snapshot.harness.toolPacks },
   { type: 'trigger', directory: 'triggers', values: (snapshot) => snapshot.triggers },
   {
     type: 'memory',
@@ -70,8 +72,18 @@ export class HarnessMigrationService {
         let id = this.slug(rawId);
         while (used.has(id)) id = `${id}-${index + 1}`;
         used.add(id);
-        const path = `resources/${layout.directory}/${id}.yaml`;
+        const path = layout.type === 'tool' ? `resources/${layout.directory}/${id}/tool.yaml` : `resources/${layout.directory}/${id}.yaml`;
         await this.filesystem.writeResource(projectRoot, path, value);
+        if (layout.type === 'tool') {
+          const artifact = (value as { artifact?: { executor?: { type?: string; files?: Record<string, string> } } }).artifact;
+          if (artifact?.executor?.type === 'script') {
+            for (const [sourcePath, source] of Object.entries(artifact.executor.files ?? {})) {
+              if (!/\.(?:ts|tsx|py)$/i.test(sourcePath)) throw new Error(`Unsupported custom tool source file: ${sourcePath}`);
+              if (Buffer.byteLength(source, 'utf8') > 1024 * 1024) throw new Error(`Custom tool source exceeds 1 MiB: ${sourcePath}`);
+              await this.filesystem.writeSource(projectRoot, `resources/${layout.directory}/${id}/src/${sourcePath}`, source);
+            }
+          }
+        }
         references.push({ id, path });
       }
       if (references.length) resources[layout.type] = references;

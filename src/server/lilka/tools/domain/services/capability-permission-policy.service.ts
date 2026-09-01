@@ -15,11 +15,16 @@ export class CapabilityPermissionPolicyService {
     private readonly registry: ToolRegistryContract,
   ) {}
 
-  async assertSelectable(permissions: PermissionInput[] | undefined): Promise<void> {
+  async assertSelectable(permissions: PermissionInput[] | undefined, projectId?: string | null): Promise<void> {
     const toolIds = [...new Set((permissions ?? []).flatMap((p) => (p.kind === ToolCallPermissionKind.TOOL && p.toolId ? [p.toolId] : [])))];
     for (const id of toolIds) {
       const entity = await this.tools.findById(id);
       if (!entity) throw new BadRequestException(`Unknown tool permission: ${id}`);
+      if (entity.kind === 'custom') {
+        if (!entity.projectId || !entity.executor || !entity.runtimeName) throw new BadRequestException(`Custom tool "${entity.name}" is incomplete`);
+        if (!projectId || entity.projectId !== projectId) throw new BadRequestException(`Custom tool "${entity.name}" belongs to another project`);
+        continue;
+      }
       const definition = this.registry.get(entity.name);
       if (!isToolPermissionSelectable(true, definition)) {
         throw new BadRequestException(`Tool "${entity.name}" is automatic and cannot be selected as a permission`);

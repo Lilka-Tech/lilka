@@ -18,6 +18,8 @@ export const HARNESS_RESOURCE_DIRECTORIES = [
   'triggers',
   'memories',
   'recordings',
+  'tools',
+  'tool-packs',
 ] as const;
 export const HARNESS_EVENT_DIRECTORIES = ['conversations', 'tasks', 'traces', 'improvements'] as const;
 
@@ -91,6 +93,14 @@ export class HarnessFilesystemStore {
     await this.writeText(projectRoot, relativePath, this.parser.stringifyUnknown(value));
   }
 
+  async writeSource(projectRoot: string, relativePath: string, source: string): Promise<void> {
+    if (!/^resources\/tools\/[A-Za-z0-9._-]+\/src\/[A-Za-z0-9._/-]+\.(?:ts|tsx|py)$/.test(relativePath) || relativePath.split('/').includes('..'))
+      throw new Error(`Unsafe custom tool source path: ${relativePath}`);
+    if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}/.test(source))
+      throw new Error(`Potential secret in custom tool source: ${relativePath}`);
+    await this.writeText(projectRoot, relativePath, source);
+  }
+
   async writeJson(projectRoot: string, relativePath: string, value: unknown, options?: { immutable?: boolean }): Promise<void> {
     this.security.assertSafeDocument(value, relativePath);
     await this.writeText(projectRoot, relativePath, `${JSON.stringify(value, null, 2)}\n`, options);
@@ -121,6 +131,23 @@ export class HarnessFilesystemStore {
       }
     };
     await visit(resourceRoot);
+    return files.sort();
+  }
+
+  async listToolSourceFiles(projectRoot: string): Promise<string[]> {
+    const root = this.root(projectRoot);
+    const sourceRoot = join(root, 'resources', 'tools');
+    const files: string[] = [];
+    const visit = async (directory: string): Promise<void> => {
+      for (const entry of await readdir(directory, { withFileTypes: true }).catch(() => [])) {
+        const absolute = join(directory, entry.name);
+        const relativePath = absolute.slice(root.length + 1).replaceAll('\\', '/');
+        if (entry.isSymbolicLink()) throw new Error(`Symbolic links are not accepted in tool sources: ${relativePath}`);
+        if (entry.isDirectory()) await visit(absolute);
+        else if (entry.isFile() && /\.(?:ts|tsx|py)$/i.test(entry.name)) files.push(relativePath);
+      }
+    };
+    await visit(sourceRoot);
     return files.sort();
   }
 

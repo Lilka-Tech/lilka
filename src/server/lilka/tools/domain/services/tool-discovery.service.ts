@@ -19,6 +19,7 @@ const loadAjv = lazyModule(async () => (await import('ajv')).default as unknown 
 export type ToolDiscoveryExecuteContext = {
   attachedSkills?: AttachedSkillMetadata[];
   subagentDiscovery?: SubagentDiscoveryContext;
+  customTools?: Map<string, ToolDefinition>;
 };
 
 @Injectable()
@@ -35,10 +36,11 @@ export class ToolDiscoveryService {
     private readonly mcpToolClient: McpToolClientContract,
   ) {}
 
-  search(query: string, includeSchema: boolean, permissions: string[]): SearchResult[] {
+  search(query: string, includeSchema: boolean, permissions: string[], context?: ToolDiscoveryExecuteContext): SearchResult[] {
     this.logger.debug(`input=query="${query}", includeSchema=${includeSchema}, permissions=${permissions.length}`);
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const allTools = this.getAllPermittedTools(permissions);
+    const custom = context?.customTools ?? new Map<string, ToolDefinition>();
+    const allTools = [...this.getAllPermittedTools(permissions), ...permissions.flatMap((name) => custom.get(name) ?? [])];
 
     let result: SearchResult[];
     if (terms.length === 0) {
@@ -120,7 +122,7 @@ export class ToolDiscoveryService {
       return result;
     }
 
-    const tool = this.resolve(name);
+    const tool = context?.customTools?.get(name) ?? this.resolve(name);
     if (!tool) {
       this.logger.debug(`completed`);
       return { error: `Tool "${name}" not found` };

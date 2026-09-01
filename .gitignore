@@ -26,4 +26,9 @@ src/client/lilka/dist-electron/
 test/e2e/lilka/chat/.server-url
 test/e2e/lilka/agency/.server-url
 docs/
+!docs/
+docs/*
+!docs/agent-guides/
+docs/agent-guides/*
+!docs/agent-guides/lilka-execution-workflows.md
 graphify-out/

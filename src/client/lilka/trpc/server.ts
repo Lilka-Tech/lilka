@@ -53,12 +53,13 @@ import { QueryTasksInput, TaskListResponseSchema, QueryTaskByIdInput, TaskRespon
 import { TerminalSessionListResponseSchema, CreateTerminalInput, TerminalSessionResponseSchema, TerminalWriteInput, TerminalSuccessResponseSchema, TerminalResizeInput, TerminalDestroyInput, TerminalSubscribeInput, TerminalDataResponseSchema } from "../../../server/lilka/terminal/inbound/routers/../dtos/terminal.dto";
 import { GiveToolCallPermissionSchema, ToolCallPermissionResponseSchema, RemoveToolCallPermissionSchema } from "../../../server/lilka/tool-call-permissions/inbound/routers/../dtos/tool-call-permission.dto";
 import { AppPermissionListResponseSchema, AlwaysAllowAppSchema, AlwaysAllowAppResponseSchema, RevokeAppSchema } from "@/server/lilka/tools/inbound/dtos/app-permission.dto";
+import { CustomToolProjectInputSchema, SaveCustomToolInputSchema, SaveCustomToolPackInputSchema, CustomToolSecretInputSchema, RemoveCustomToolSecretInputSchema, CustomToolSecretStatusInputSchema, CustomToolRefInputSchema, SetCustomToolEnabledInputSchema, ApplyCustomToolRevocationsInputSchema, DeleteCustomToolPackInputSchema, BindCustomToolMcpInputSchema, DeleteCustomToolInputSchema, TestCustomToolInputSchema, CustomToolTraceInputSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/custom-tool.dto";
 import { OfficeDocumentToMarkdownSchema, OfficeMarkdownResponseSchema, OfficeMarkdownToDocumentSchema, OfficeBinaryResponseSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/office.dto";
 import { ToolGroupListResponseSchema, QueryToolGroupBySlugInput, ToolGroupResponseSchema, ToolListResponseSchema, QueryToolByIdInput, ToolResponseSchema } from "@/server/lilka/tools/inbound/dtos/tool.dto";
 import { QueryCapabilityCatalogInput, CapabilityCatalogResponseSchema } from "@/server/lilka/tools/inbound/dtos/capability-catalog.dto";
 import { QueryTriggersInput, TriggerListResponseSchema, QueryTriggerByIdInput, TriggerResponseSchema, QueryValidateCronInput, ValidateCronResponseSchema, MutationCreateTriggerInput, MutationUpdateTriggerInput, MutationDeleteTriggerInput, DeleteTriggerResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
 import { QueryUserSettingsSchema, UserSettingsResponseSchema, UpdateUserSettingsSchema, AddModelPreferenceSchema, ModelPreferenceResponseSchema, RemoveModelPreferenceSchema, RemoveModelPreferenceResponseSchema, QueryModelPreferencesSchema, ModelPreferenceListResponseSchema, SaveRemotePreferencesSchema, SyncActiveAccountSchema } from "@/server/lilka/user-settings/inbound/dtos/user-settings.dto";
-import { LegacyWorkspaceCleanupStatusSchema, ListProjectWorktreesInputSchema, ProjectWorktreesResponseSchema, WorkspaceSelectionSchema, OwnerWorkspaceInputSchema, OwnerWorkspaceResponseSchema, SetProjectWorkspaceSelectionInputSchema, SetOwnerWorkspaceInputSchema, CreateManagedWorktreeInputSchema, WorkspaceSelectionMemberSchema, CreateProjectWorktreeInputSchema, QueryWorkspaceChangesInputSchema, WorkspaceChangesResponseSchema, CleanupOrphanInputSchema, ManagedWorktreeCleanupResultSchema } from "../../../server/lilka/worktrees/inbound/routers/../dtos/worktree.dto";
+import { LegacyWorkspaceCleanupStatusSchema, ListProjectWorktreesInputSchema, WorkspaceSelectionSchema, ProjectWorktreesResponseSchema, OwnerWorkspaceInputSchema, OwnerWorkspaceResponseSchema, SetProjectWorkspaceSelectionInputSchema, SetOwnerWorkspaceInputSchema, CreateManagedWorktreeInputSchema, WorkspaceSelectionMemberSchema, CreateProjectWorktreeInputSchema, QueryWorkspaceChangesInputSchema, WorkspaceChangesResponseSchema, CleanupOrphanInputSchema, ManagedWorktreeCleanupResultSchema } from "../../../server/lilka/worktrees/inbound/routers/../dtos/worktree.dto";
 
 const appRouter = t.router({
   acpRouter: t.router({
@@ -1471,6 +1472,56 @@ const appRouter = t.router({
       .input(RevokeAppSchema)
       .output(AppPermissionListResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  customToolRouter: t.router({
+    list: publicProcedure
+      .input(CustomToolProjectInputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    saveTool: publicProcedure
+      .input(SaveCustomToolInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    savePack: publicProcedure
+      .input(SaveCustomToolPackInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setSecret: publicProcedure
+      .input(CustomToolSecretInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    removeSecret: publicProcedure
+      .input(RemoveCustomToolSecretInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    secretStatus: publicProcedure
+      .input(CustomToolSecretStatusInputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    revisions: publicProcedure
+      .input(CustomToolRefInputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    dependencies: publicProcedure
+      .input(CustomToolRefInputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    approve: publicProcedure
+      .input(CustomToolRefInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    setEnabled: publicProcedure
+      .input(SetCustomToolEnabledInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    applyRevocations: publicProcedure
+      .input(ApplyCustomToolRevocationsInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    removePack: publicProcedure
+      .input(DeleteCustomToolPackInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    bindMcp: publicProcedure
+      .input(BindCustomToolMcpInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    remove: publicProcedure
+      .input(DeleteCustomToolInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    test: publicProcedure
+      .input(TestCustomToolInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    traces: publicProcedure
+      .input(CustomToolTraceInputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   officeRouter: t.router({
     documentToMarkdown: publicProcedure

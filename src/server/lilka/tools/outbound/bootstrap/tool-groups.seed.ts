@@ -40,6 +40,12 @@ const GROUPS = [
     icon: 'monitor',
   },
   {
+    name: 'Custom Tools',
+    slug: 'custom_tools',
+    description: 'Tools HTTP, MCP, compostas e de script criadas no projeto',
+    icon: 'wrench',
+  },
+  {
     name: 'Code',
     slug: 'code',
     description: 'Code intelligence tools: search, edit, AST, LSP, project structure, and debugging.',

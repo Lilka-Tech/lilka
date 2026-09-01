@@ -22,6 +22,8 @@ import { SkillsModule } from '../skills/skills.module';
 import { StepsModule } from '../steps/steps.module';
 import { TaskCommentEntity } from '../task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '../tasks/domain/entities/task.entity';
+import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntity } from '../tools/domain/entities/custom-tool-support.entities';
+import { ToolEntity } from '../tools/domain/entities/tool.entity';
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
 import { AgencyLookupContract } from './domain/contracts/agency-lookup.contract';
 import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
@@ -81,6 +83,10 @@ import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference
       ImprovementProposalEntity,
       SkillEntity,
       SkillFileEntity,
+      ToolEntity,
+      CustomToolPackEntity,
+      CustomToolRevisionEntity,
+      CustomToolApprovalEntity,
     ]),
     forwardRef(() => AgencyCoreModule),
     AgencyVersionsModule,

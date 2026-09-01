@@ -24,6 +24,9 @@ import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.re
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { ToolGroupEntity } from '@/server/lilka/tools/domain/entities/tool-group.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
@@ -33,6 +36,8 @@ import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-st
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
+import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -72,6 +77,11 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() private readonly models?: ModelsRepository,
     @Optional() private readonly providers?: ProvidersRepository,
     @Optional() private readonly plugins?: NativePluginService,
+    @Optional() @InjectRepository(ToolEntity) private readonly customTools?: Repository<ToolEntity>,
+    @Optional() @InjectRepository(ToolGroupEntity) private readonly toolGroups?: Repository<ToolGroupEntity>,
+    @Optional() @InjectRepository(CustomToolRevisionEntity) private readonly customToolRevisions?: Repository<CustomToolRevisionEntity>,
+    @Optional() @InjectRepository(CustomToolPackEntity) private readonly customToolPacks?: Repository<CustomToolPackEntity>,
+    @Optional() @InjectRepository(CustomToolApprovalEntity) private readonly customToolApprovals?: Repository<CustomToolApprovalEntity>,
   ) {}
 
   async execute(projectId: string, input: ProjectSnapshot, options: { reviewedHarness?: boolean } = {}): Promise<ProjectEntity> {
@@ -95,11 +105,118 @@ export class ApplyProjectSnapshotUseCase {
   ): Promise<ProjectEntity> {
     await this.projects.update(projectId, { lastSyncStatus: ProjectSyncStatus.SYNCING, lastSyncError: null });
     const ids = new Map<string, string>();
+    const resolvedToolRefs = new Set<string>();
     const newAgencyIds = new Set<string>();
     const providersRepository = this.providers;
     const modelsRepository = this.models;
     if ((snapshot.harness.providers.length || snapshot.harness.models.length) && (!providersRepository || !modelsRepository)) {
       throw new NotFoundException('Provider/model repositories are unavailable for Harness v4 import');
+    }
+    if (
+      (snapshot.harness.tools.length || snapshot.harness.toolPacks.length) &&
+      (!this.customTools || !this.toolGroups || !this.customToolRevisions || !this.customToolPacks)
+    )
+      throw new NotFoundException('Custom tool repositories are unavailable for Harness import');
+    const customTools = this.customTools;
+    const customToolRevisions = this.customToolRevisions;
+    const customToolPacks = this.customToolPacks;
+    const customToolGroup = await this.toolGroups?.findOneBy({ slug: 'custom_tools' });
+    for (const item of snapshot.harness.tools) {
+      const artifact: ToolArtifactV1 | null = item.delivery === 'embedded' ? item.artifact : null;
+      const reference = item.delivery === 'marketplace' ? item : null;
+      const ref = artifact?.ref ?? reference!.ref;
+      const existing = await customTools!.findOneBy({ projectId, ref });
+      const runtimeName = artifact?.runtimeName ?? reference!.runtimeName;
+      const collision = await customTools!.findOneBy({ projectId, runtimeName });
+      if (collision && collision.ref !== ref) throw new BadRequestException(`Custom tool runtime name conflict: ${runtimeName}`);
+      const digest = artifact ? customToolDigest(artifact) : reference!.digest;
+      const version = artifact?.version ?? reference!.version;
+      if (existing && existing.version === version && existing.digest && existing.digest !== digest) {
+        throw new BadRequestException(`Custom tool digest conflict for immutable version: ${ref}`);
+      }
+      const permissions = artifact?.permissions ?? reference!.permissions;
+      const compatibility = artifact?.compatibility ?? reference!.compatibility;
+      const requiredSecrets = permissions.secrets;
+      const requiresMcp = artifact?.executor.type === 'mcp';
+      const saved = await customTools!.save(
+        customTools!.create({
+          ...(existing ?? {}),
+          name: runtimeName,
+          displayName: artifact?.name ?? reference?.name,
+          runtimeName,
+          description: artifact?.description ?? reference!.description,
+          source: item.delivery === 'embedded' ? 'custom' : 'marketplace',
+          parametersSchema: artifact?.inputSchema ?? { type: 'object', properties: {} },
+          outputSchema: artifact?.outputSchema ?? null,
+          groupId: customToolGroup?.id ?? null,
+          kind: 'custom',
+          projectId,
+          ref,
+          executor: artifact?.executor ?? null,
+          permissionManifest: permissions,
+          compatibility,
+          version,
+          digest,
+          status:
+            item.delivery === 'marketplace'
+              ? reference!.catalog === 'paid'
+                ? 'entitlement-required'
+                : 'configuration-required'
+              : requiredSecrets.length || requiresMcp
+                ? 'configuration-required'
+                : options.reviewedHarness
+                  ? 'ready'
+                  : 'disabled',
+          origin:
+            item.delivery === 'marketplace'
+              ? { type: 'marketplace', catalog: reference!.catalog, listingId: reference!.listingId, digest: reference!.digest }
+              : { type: 'local' },
+          packRef: reference?.packRef ?? null,
+        }),
+      );
+      ids.set(ref, saved.id);
+      if (saved.status === 'ready') resolvedToolRefs.add(ref);
+      if (artifact) {
+        await customToolRevisions!.upsert({ projectId, toolRef: ref, version: artifact.version, digest, artifact: artifact as never }, [
+          'projectId',
+          'toolRef',
+          'version',
+          'digest',
+        ]);
+      }
+      if (saved.status === 'ready' && options.reviewedHarness && this.customToolApprovals) {
+        await this.customToolApprovals.upsert({ projectId, toolRef: ref, version, digest, permissions: permissions as never, approvedAt: new Date() }, [
+          'projectId',
+          'toolRef',
+          'version',
+          'digest',
+        ]);
+      }
+      await this.refs.registerMapping({ projectId, entityType: 'tool', harnessRef: ref, localId: saved.id, remoteRef: ref });
+    }
+    for (const item of snapshot.harness.toolPacks) {
+      const ref = item.delivery === 'embedded' ? item.artifact.ref : item.ref;
+      const version = item.delivery === 'embedded' ? item.artifact.version : item.version;
+      const digest = item.delivery === 'embedded' ? customToolDigest(item.artifact) : item.digest;
+      const existing = await customToolPacks!.findOneBy({ projectId, ref });
+      if (existing?.version === version && existing.digest !== digest) throw new BadRequestException(`Custom tool pack digest conflict: ${ref}`);
+      await customToolPacks!.save(
+        customToolPacks!.create({
+          ...(existing ?? {}),
+          projectId,
+          ref,
+          name: item.delivery === 'embedded' ? item.artifact.name : item.name,
+          description: item.delivery === 'embedded' ? item.artifact.description : item.description,
+          version,
+          digest,
+          artifact: item.delivery === 'embedded' ? item.artifact : null,
+          status: item.delivery === 'embedded' && options.reviewedHarness ? 'ready' : 'configuration-required',
+          origin:
+            item.delivery === 'marketplace'
+              ? { type: 'marketplace', catalog: item.catalog, listingId: item.listingId, digest: item.digest }
+              : { type: 'local' },
+        }),
+      );
     }
     for (const item of snapshot.harness.providers) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
@@ -236,6 +353,10 @@ export class ApplyProjectSnapshotUseCase {
       const agentId = ids.get(item.ref);
       if (!agentId) throw new NotFoundException(`Imported agent mapping is missing: ${item.ref}`);
       const toolCallPermissions = [
+        ...item.toolPermissionRefs.flatMap((ref) => {
+          const toolId = ids.get(ref);
+          return toolId && resolvedToolRefs.has(ref) ? [{ kind: ToolCallPermissionKind.TOOL, toolId }] : [];
+        }),
         ...item.mcpRefs.flatMap((ref) => {
           const mcpId = ids.get(ref);
           return mcpId ? [{ kind: ToolCallPermissionKind.MCP, mcpId }] : [];
@@ -245,7 +366,6 @@ export class ApplyProjectSnapshotUseCase {
           return skillId ? [{ kind: ToolCallPermissionKind.SKILL, skillId }] : [];
         }),
       ];
-      // Internal tool permissions are intentionally absent from the portable package.
       await this.agents.updateAgent(agentId as UUID, { toolCallPermissions: toolCallPermissions as never });
     }
     if (this.plugins) await this.plugins.applyPortableRequirements(projectId, snapshot.harness.plugins, ids);
@@ -589,6 +709,7 @@ export class ApplyProjectSnapshotUseCase {
     const providers = new Set(snapshot.harness.providers.map((item) => item.ref));
     const models = new Set(snapshot.harness.models.map((item) => item.ref));
     const tasks = new Set(snapshot.tasks.items.map((item) => item.ref));
+    const tools = new Set(snapshot.harness.tools.map((item) => (item.delivery === 'embedded' ? item.artifact.ref : item.ref)));
     for (const ref of snapshot.meta.linkedAgentRefs) {
       if (!agents.has(ref)) throw new NotFoundException(`Snapshot linked agent ref is missing: ${ref}`);
     }
@@ -598,7 +719,7 @@ export class ApplyProjectSnapshotUseCase {
     for (const agent of snapshot.harness.agents) {
       if (agent.modelRef && !models.has(agent.modelRef)) throw new NotFoundException(`Snapshot agent model ref is missing: ${agent.modelRef}`);
       for (const ref of agent.toolPermissionRefs) {
-        throw new NotFoundException(`Snapshot internal tool permission ref is not portable: ${ref}`);
+        if (!tools.has(ref)) throw new NotFoundException(`Snapshot internal tool permission ref is not portable: ${ref}`);
       }
       for (const ref of agent.mcpRefs) if (!mcps.has(ref)) throw new NotFoundException(`Snapshot agent MCP ref is missing: ${ref}`);
       for (const ref of agent.skillRefs) if (!skills.has(ref)) throw new NotFoundException(`Snapshot agent skill ref is missing: ${ref}`);
@@ -651,10 +772,7 @@ export class ApplyProjectSnapshotUseCase {
 
   private assertAcyclicSubAgencies(snapshot: ProjectSnapshot): void {
     const edges = new Map(
-      snapshot.harness.agencies.map((agency) => [
-        agency.ref,
-        agency.steps.flatMap((step) => (step.subAgencyRef ? [step.subAgencyRef] : [])),
-      ]),
+      snapshot.harness.agencies.map((agency) => [agency.ref, agency.steps.flatMap((step) => (step.subAgencyRef ? [step.subAgencyRef] : []))]),
     );
     const visiting = new Set<string>();
     const visited = new Set<string>();

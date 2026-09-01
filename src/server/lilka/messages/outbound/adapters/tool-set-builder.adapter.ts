@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
+import { CustomToolRuntimeService } from '@/server/lilka/tools/domain/services/custom-tool-runtime.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
@@ -46,6 +47,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly discoveryService: ToolDiscoveryService,
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
     @Optional() private readonly taskComments?: TaskCommentService,
+    @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
   ) {}
 
   async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -66,7 +68,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     ];
 
     const tools: DomainToolSet = {};
-    Object.assign(tools, this.buildDirectTools(directNames, options, toolExecutionMode));
+    Object.assign(tools, this.buildDirectTools(directNames, permissions, options, toolExecutionMode));
 
     if (options?.taskContext?.agencyId) {
       const finalStepId = options.taskContext.finalStepId ?? null;
@@ -266,6 +268,14 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     const includeDiscoveryMcp = mcpUseMode === AgentCapabilityMode.DISCOVERY && permittedMcpNames.length > 0;
     if (progressiveNames.length > 0 || includeDiscoveryMcp) {
+      const customTools = new Map(
+        permissions.flatMap((permission) => {
+          const entity = permission.tool?.kind === 'custom' ? permission.tool : null;
+          const permittedRefs = new Set(permissions.flatMap((item) => (item.tool?.kind === 'custom' && item.tool.ref ? [item.tool.ref] : [])));
+          const definition = entity ? (this.customToolRuntime?.definition(entity, options?.projectId, permittedRefs) ?? null) : null;
+          return definition ? [[definition.name, definition] as const] : [];
+        }),
+      );
       Object.assign(
         tools,
         (await this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
@@ -274,6 +284,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           attachedSkills: options?.attachedSkills,
           subagentDiscovery: options?.subagentDiscovery,
           toolExecutionMode,
+          customTools,
           transformToolArgs: (name, args) => this.applyProjectOutputFilters(name, args, options),
         })) as DomainToolSet,
       );
@@ -283,14 +294,23 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
   }
 
-  private buildDirectTools(names: string[], options?: ToolSetBuildOptions, toolExecutionMode: ToolExecutionMode = ToolExecutionMode.SYNC): DomainToolSet {
+  private buildDirectTools(
+    names: string[],
+    permissions: ToolCallPermissionEntity[],
+    options?: ToolSetBuildOptions,
+    toolExecutionMode: ToolExecutionMode = ToolExecutionMode.SYNC,
+  ): DomainToolSet {
     const tools: DomainToolSet = {};
     const abortSignal = options?.abortSignal;
     const workspaceCwd = options?.workspaceCwd;
     const skillRefs = options?.skillRefs ?? [];
     const permittedNames = Array.from(new Set(names));
+    const permittedCustomRefs = new Set(permissions.flatMap((item) => (item.tool?.kind === 'custom' && item.tool.ref ? [item.tool.ref] : [])));
     for (const name of permittedNames) {
-      const definition = this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name);
+      const customEntity = permissions.find((permission) => permission.tool?.name === name && permission.tool.kind === 'custom')?.tool ?? null;
+      const definition = customEntity
+        ? (this.customToolRuntime?.definition(customEntity, options?.projectId, permittedCustomRefs) ?? null)
+        : (this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name));
       if (!definition) continue;
 
       const isSubagentTool = (SUBAGENT_TOOL_NAMES as readonly string[]).includes(definition.name);

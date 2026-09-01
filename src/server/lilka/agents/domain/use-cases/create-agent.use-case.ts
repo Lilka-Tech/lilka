@@ -34,7 +34,7 @@ export class CreateAgentUseCase {
   async execute(data: AgentMutationData): Promise<AgentEntity> {
     this.logger.info(`Creating agent with name ${data.name}`);
 
-    await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never);
+    await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never, data.scopeProjectId as string | null | undefined);
     let mutationData = data;
     if (data.name) {
       const agents = data.scopeProjectId ? await this.agentRepository.findByProjectId(data.scopeProjectId as UUID) : await this.agentRepository.findAllAgents();

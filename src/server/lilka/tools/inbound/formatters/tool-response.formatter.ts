@@ -6,10 +6,20 @@ import type { ToolGroupResponse, ToolResponse } from '../dtos/tool.dto';
 export function toToolResponse(entity: ToolEntity): ToolResponse {
   return {
     id: entity.id,
-    name: entity.name,
+    name: entity.displayName ?? entity.name,
     description: entity.description,
     source: entity.source,
     parametersSchema: entity.parametersSchema ?? null,
+    version: entity.version ?? null,
+    kind: entity.kind,
+    projectId: entity.projectId ?? null,
+    ref: entity.ref ?? null,
+    runtimeName: entity.runtimeName ?? null,
+    executorType: entity.executor?.type ?? null,
+    status: entity.status,
+    digest: entity.digest ?? null,
+    permissionManifest: entity.permissionManifest ?? null,
+    compatibility: entity.compatibility ?? null,
     groupId: entity.groupId ?? null,
     group: entity.group
       ? {

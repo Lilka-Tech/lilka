@@ -69,6 +69,8 @@ export const HarnessResourceTypeSchema = z.enum([
   'memory',
   'recording',
   'plugin',
+  'tool',
+  'tool-pack',
 ]);
 export type HarnessResourceType = z.infer<typeof HarnessResourceTypeSchema>;
 

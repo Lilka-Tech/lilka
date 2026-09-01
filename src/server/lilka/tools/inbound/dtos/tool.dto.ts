@@ -12,6 +12,15 @@ export const ToolResponseSchema = z
     parametersSchema: z.record(z.string(), z.any()).nullable().optional(),
     isActive: z.boolean().optional(),
     version: z.string().nullable().optional(),
+    kind: z.enum(['builtin', 'custom']).optional(),
+    projectId: z.string().nullable().optional(),
+    ref: z.string().nullable().optional(),
+    runtimeName: z.string().nullable().optional(),
+    executorType: z.enum(['http', 'mcp', 'composition', 'script']).nullable().optional(),
+    status: z.string().optional(),
+    digest: z.string().nullable().optional(),
+    permissionManifest: z.record(z.string(), z.unknown()).nullable().optional(),
+    compatibility: z.record(z.string(), z.unknown()).nullable().optional(),
     groupId: z.string().nullable().optional(),
     group: z
       .object({

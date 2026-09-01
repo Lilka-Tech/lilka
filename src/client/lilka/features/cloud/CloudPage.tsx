@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { config } from '@/client/lilka/config';
+import { resolveApiRestOrigin } from '@/client/lilka/config';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { apiTrpc, apiTrpcClient } from '@/client/lilka/service';
 
@@ -33,7 +33,7 @@ export function CloudPage() {
   const [selected, setSelected] = useState<RecordRow | null>(null);
   const [detail, setDetail] = useState<any>(null);
   const [billing, setBilling] = useState<any>(null);
-  const apiOrigin = useMemo(() => new URL(config.apiUrl, window.location.href).origin, []);
+  const apiOrigin = useMemo(() => resolveApiRestOrigin(), []);
   useEffect(() => {
     if (!tenantId && tenants.data?.[0]) setTenantId(tenants.data[0].id);
   }, [tenantId, tenants.data]);
